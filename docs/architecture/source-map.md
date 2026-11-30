@@ -422,6 +422,7 @@ tests/
   measures/            css-measures.mjs: the CSS measures of a commit (spacing, font sizes, button classes, breakpoints, duplicate bodies); `node --test tests/measures/css-measures.test.mjs` for its tests. Not in `npm test` (LIN-3887)
   judge/               visual-replay.mjs: the visual replay judge, base commit against head on two exports at zero tolerance (own Playwright config, no committed images); `pages.mjs` is its page list (`node --test tests/judge/pages.test.mjs` for its helpers). Not in `npm test` (LIN-3887)
 docs/
+  architecture/runs-and-steps.md  The vocabulary (delivery → step → run → task; pass; reports-to), the step and run states, the one rule that decides them, and the old→new names table (LIN-4617, LIN-4620)
   architecture/ui-pieces.md    Who owns each shared UI decision Settings stands on, how to count its sites, what Consolidate deletes, and the measures at the series base (LIN-3886/LIN-3887)
   areas/                       The product's area registry and area notes (LIN-4371). `areas.json` lists the areas
                                in order, first match wins over code paths, each with a `name` and a `slug`; the
