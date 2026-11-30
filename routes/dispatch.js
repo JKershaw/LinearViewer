@@ -49,7 +49,8 @@ import { readHaltForPoll, projectHaltForPoll, POLL_HALT_READ_TIMEOUT_MS } from '
 import { ownerlessCompatEnabled } from '../lib/ownerless-token-policy.js';
 import { buildQueuedPollWarning, getConsumerLastSeenAt } from '../lib/consumer-poll-warning.js';
 import { HALT_MODES, HALT_MODE_ERROR } from '../lib/workspace-halt.js';
-import { deriveCompletedAt, deriveTerminalStatus, deriveWireTerminal, NEVER_RAN } from '../lib/dispatch-terminal.js';
+import { deriveCompletedAt, deriveTerminalStatus, NEVER_RAN } from '../lib/dispatch-terminal.js';
+import { isEndedState } from '../lib/step-state.js';
 import { renderRunStatusPill, renderRunTimesBody, runStatusMeta } from '../lib/render-run-steps.js';
 import { resolveOwnerMintRefusal } from '../lib/owner-mint-refusals.js';
 import { resolveRunnerOwnerRefusal, sendRunnerRefusal } from '../lib/runner-owner-gate.js';
@@ -763,8 +764,9 @@ export function createDispatchRoutes({ dispatchQueueStore, dispatchTokenStore, w
       const limit = Number.isFinite(requested) ? Math.min(Math.max(requested, 1), 100) : DISPATCH_HISTORY_DEFAULT_LIMIT;
       const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
 
-      // LIN-2122: `withLineage` adds each row's `outcome`, the same word the proxy list reports
-      // (lib/step-state.js `wireStatusOf`); `status` stays the stored value.
+      // LIN-2122 / LIN-4620: `withLineage` adds each row's `outcome`, the same word the proxy list reports
+      // (lib/step-state.js `statusWordOf`), and its step view (`stepState`, `stepWords`, `runState`);
+      // `status` stays the stored value.
       const result = await dispatchQueueStore.listHistoryWithBodies(workspace.urlKey, { limit, offset, withLineage: true });
       // LIN-3384: mask prose-mode bootstrap lines in non-owned prompts.
       // LIN-4560: each row's feedback carries the transcript's facts (lib/dispatch-transcript.js), the same the run page
@@ -806,14 +808,25 @@ export function createDispatchRoutes({ dispatchQueueStore, dispatchTokenStore, w
     const waitSeconds = clampWaitSeconds(req.query.wait);
     const urlKey = workspace.urlKey;
     const readToken = async () => JSON.stringify(await Promise.all(ids.map((id) => dispatchQueueStore.getItemWatchToken(urlKey, id))));
-    const readSnapshot = async () => (await Promise.all(ids.map((id) => dispatchQueueStore.getItemFeedback(urlKey, id)))).filter(Boolean);
-    const isLive = (item) => deriveWireTerminal(item) === null;
+    // LIN-4620: each row carries its step view (the stored step values, `stepViewOfId`), so live and the settled status
+    // are the step rule's, the same the history list and the proxy API report.
+    const readSnapshot = async () => (await Promise.all(ids.map(async (id) => {
+      const item = await dispatchQueueStore.getItemFeedback(urlKey, id);
+      return item ? { ...item, step: await dispatchQueueStore.stepViewOfId(urlKey, id) } : null;
+    }))).filter(Boolean);
+    const isLive = (item) => !isEndedState(item.step?.stepState);
     // A finished run also carries how it settled, so the page settles it whole without a reload (LIN-2546: no
-    // in-progress marker anywhere on a finished run): its wire status (Dispatch history's outcome pill) and its run-page
-    // face, drawn by the run page's own renderers (lib/render-run-steps.js) from the same derivations its loop uses.
+    // in-progress marker anywhere on a finished run): its status word and step state (Dispatch history's pill, LIN-4620:
+    // the step rule) and its run-page face, drawn by the run page's own renderers (lib/render-run-steps.js) from the
+    // derivations its loop uses (the run page moves onto the rule in P3).
     const settledOf = (item) => {
       const loop = { terminalStatus: deriveTerminalStatus(item.feedback), terminalCompletedAt: deriveCompletedAt(item.feedback), bookkeeping: item.bookkeeping || null, dispatchedAt: item.dispatchedAt };
-      return { status: deriveWireTerminal(item), face: { state: runStatusMeta(loop).state, status: renderRunStatusPill(loop), times: renderRunTimesBody(loop) } };
+      return {
+        status: item.step?.status ?? null,
+        stepState: item.step?.stepState ?? null,
+        stepWords: item.step?.stepWords ?? null,
+        face: { state: runStatusMeta(loop).state, status: renderRunStatusPill(loop), times: renderRunTimesBody(loop) }
+      };
     };
     const rowsOf = (items) => items.map((item) => ({ id: item.id, live: isLive(item), entries: transcriptEntries(item.feedback), ...(isLive(item) ? {} : settledOf(item)) }));
     let keepalive = null;

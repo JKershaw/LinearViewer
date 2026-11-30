@@ -6,7 +6,7 @@
  * Before: `GET /workspace/:urlKey/api/dispatch/history` returned only the stored `status`,
  * which is `taken` for every archived row, so a failed run read as a green success pill.
  * After: each history item also carries `outcome`, the same word `GET /api/proxy/dispatch`
- * reports for that dispatch (`wireStatusOf`: the lineage status, else the stored one).
+ * reports for that dispatch (`wireStatusOf` until LIN-4620; now `statusWordOf`, the step-state rule).
  * `status` is kept as stored, for compatibility.
  *
  * Every case runs over ONE real DispatchQueueStore (tests/fixtures/dispatch-list-store.js),

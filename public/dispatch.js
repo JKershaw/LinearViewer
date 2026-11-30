@@ -1095,31 +1095,60 @@ function liveHistoryIds() {
   return historyRows().filter((el) => el.getAttribute('data-live') === 'true').map((el) => el.getAttribute('data-row-id'))
 }
 
-/** The outcome pill's markup for `outcome` (the one place the history list draws it, LIN-2122). */
-function historyStatusPillHtml(outcome) {
-  const pill = historyOutcomePill(outcome)
+/**
+ * The outcome pill's markup for one row (the one place the history list draws it, LIN-2122). With the step view
+ * (LIN-4620: `stepState`, the step as shown in its run, and `stepWords`, its STATE_WORDS word sent by the server) the
+ * look and the label are the step's; a server that predates it answers only the outcome word, which draws as before.
+ * `status-<outcome>` and the row's `data-status` stay the outcome word (the E2E and semantic hooks).
+ */
+function historyStatusPillHtml(outcome, view = {}) {
+  const pill = view.stepState ? historyStatePill(view.stepState, outcome) : historyOutcomePill(outcome)
+  const label = view.stepState && view.stepWords ? view.stepWords : outcome
   const stateClass = pill.state ? ` status-pill--${pill.state}` : ''
   const charHtml = pill.char ? `<span class="status-pill__char">${pill.char}</span>` : ''
-  return `<span class="history-status status-pill${stateClass} status-${escapeHtml(outcome)}">`
-    + `${charHtml}<span class="status-pill__label">${escapeHtml(outcome)}</span></span>`
+  return `<span class="history-status status-pill${stateClass} status-${escapeHtml(outcome)}" data-step-state="${escapeHtml(view.stepState || '')}">`
+    + `${charHtml}<span class="status-pill__label">${escapeHtml(label)}</span></span>`
+}
+
+/**
+ * The pill for a step state (LIN-4620). A stopped step keeps its outcome's look (aborted and cancelled red, closed
+ * slate, expired dim); a step shown stopped while its own word still reads running (a quiet worker under a finished
+ * run) takes the closed look, so a finished run shows nothing as working.
+ */
+function historyStatePill(stepState, outcome) {
+  const STATES = {
+    queued: { state: 'todo', char: '\u25cb' },
+    working: { state: 'in-progress', char: '\u25d0' },
+    parked: { state: 'in-progress', char: '\u25d0' },
+    waiting: { state: 'in-progress', char: '\u2298' },
+    done: historyOutcomePill('done'),
+    failed: historyOutcomePill('failed')
+  }
+  if (stepState === 'stopped') return historyOutcomePill(outcome === 'taken' || outcome === 'blocked' ? 'closed' : outcome)
+  return Object.hasOwn(STATES, stepState) ? STATES[stepState] : historyOutcomePill(outcome)
+}
+
+/** Is this row still running? Its step state when the server sent one (LIN-4620), else its outcome word. */
+function historyRowLive(outcome, stepState) {
+  return stepState ? (stepState === 'working' || stepState === 'parked') : outcome === 'taken'
 }
 
 // A row that finished while the page was open settles whole (LIN-2546): its outcome pill becomes the finished run's
 // word (`row.status`, the wire status) and it stops reading as live, so no in-progress marker is left on it.
-function settleHistoryRow(item, status) {
+function settleHistoryRow(item, status, view = {}) {
   item.setAttribute('data-live', 'false')
   item.setAttribute('data-status', status)
   const pill = [...item.children].find((el) => el.classList.contains('history-status'))
   if (!pill) return
   const holder = document.createElement('span')
-  holder.innerHTML = historyStatusPillHtml(status)
+  holder.innerHTML = historyStatusPillHtml(status, view)
   if (holder.firstChild) item.replaceChild(holder.firstChild, pill)
 }
 
 function applyLiveHistoryRow(row) {
   const item = historyRows().find((el) => el.getAttribute('data-row-id') === row.id)
   if (!item) return
-  if (!row.live && row.status && item.getAttribute('data-live') === 'true') settleHistoryRow(item, row.status)
+  if (!row.live && row.status && item.getAttribute('data-live') === 'true') settleHistoryRow(item, row.status, { stepState: row.stepState, stepWords: row.stepWords })
   const info = [...item.children].find((el) => el.classList.contains('history-info')) || item
   let list = [...info.children].find((el) => el.getAttribute('data-testid') === 'history-transcript')
   // A row with no words yet gets no list: an empty transcript is not drawn.
@@ -1193,7 +1222,10 @@ function renderDispatchHistoryList(container, items, total, offset, urlKey) {
     // lib/components/status-pill.js \u2014 the shared contract is the global CSS
     // class API, which cards can't reach client-side. `history-status` and
     // `status-<outcome>` ride alongside as the existing E2E + semantic hooks.
-    const statusPillHtml = historyStatusPillHtml(outcome)
+    // LIN-4620: the step view (`stepState`, `stepWords`) decides the pill and whether the row is live.
+    const view = { stepState: item.stepState, stepWords: item.stepWords }
+    const live = historyRowLive(outcome, item.stepState)
+    const statusPillHtml = historyStatusPillHtml(outcome, view)
     const issueHtml = item.issueIdentifier
       ? (item.issueUrl
         ? ` <a class="history-issue" href="${escapeHtml(item.issueUrl)}" target="_blank">${escapeHtml(item.issueIdentifier)}</a>`
@@ -1223,10 +1255,10 @@ function renderDispatchHistoryList(container, items, total, offset, urlKey) {
     const promptHtml = hasPrompt
       ? `<div class="history-prompt">${formatPromptHtml(item.prompt)}</div>`
       : ''
-    const feedbackHtml = hasFeedback ? historyTranscriptHtml(item.feedback, outcome === 'taken') : ''
+    const feedbackHtml = hasFeedback ? historyTranscriptHtml(item.feedback, live) : ''
 
     return `
-      <div class="history-item${expandableClass}" data-status="${escapeHtml(outcome)}" data-row-id="${escapeHtml(item.id || '')}" data-live="${outcome === 'taken'}" data-drawn="${(item.feedback || []).length}">
+      <div class="history-item${expandableClass}" data-status="${escapeHtml(outcome)}" data-row-id="${escapeHtml(item.id || '')}" data-live="${live}" data-drawn="${(item.feedback || []).length}">
         ${statusPillHtml}
         <div class="history-info">
           <span class="history-name">${escapeHtml(item.promptName || 'Prompt')}</span>${issueHtml}${taskPageHtml}
@@ -1321,5 +1353,5 @@ document.addEventListener('DOMContentLoaded', () => {
 // Test seams (LIN-4560): the functions the suites drive. Nothing in the page reads these.
 export {
   HALT_MODE_LABELS, formatHaltStatusHtml, formatDispatchTokenExpiry, dispatchTokenModalBody,
-  historyTranscriptHtml, historyOutcomePill, renderDispatchHistoryList, applyLiveHistoryRow, liveHistoryIds
+  historyTranscriptHtml, historyOutcomePill, historyStatePill, historyRowLive, renderDispatchHistoryList, applyLiveHistoryRow, liveHistoryIds
 }

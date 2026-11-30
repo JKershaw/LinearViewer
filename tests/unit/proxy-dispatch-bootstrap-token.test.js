@@ -30,6 +30,7 @@ import { installHermeticLinearTransport } from '../fixtures/hermetic-linear.js';
 installHermeticLinearTransport();
 import express from 'express';
 import { createProxyRoutes } from '../../routes/proxy.js';
+import { withStepViews } from '../fixtures/step-view-stub.js';
 
 const MARKER = '## Workspace API access (auto-appended)';
 const MINTED = 'bootstrap-xyz';
@@ -56,7 +57,7 @@ function buildApp(captured, { workspaceHarnessDefault = null, itemForWatch = nul
     getWorkspaceAccessToken: async () => 'test-token',
     getWorkspaceOpenRouterKey: async () => null,
     agentStatusStore: {},
-    dispatchQueueStore: {
+    dispatchQueueStore: withStepViews({
       addItem: async (urlKey, item) => {
         captured.item = item;
         return { _id: 'disp-1', dispatchedAt: '2026-06-28T00:00:00.000Z', ...item };
@@ -68,7 +69,7 @@ function buildApp(captured, { workspaceHarnessDefault = null, itemForWatch = nul
       listHistory: async () => ({ items: [], total: 0 }),
       listHistoryLineageRows: async () => ({ items: [], total: 0 }),
       ensureLineageStatus: async () => {}
-    },
+    }),
     workspaceFromUrl: (req, res, next) => next(),
     workspacePreferencesStore: {
       getWorkspacePreferences: async () => (workspaceHarnessDefault ? { dispatchDefaults: { harness: workspaceHarnessDefault } } : {})

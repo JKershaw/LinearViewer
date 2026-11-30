@@ -42,6 +42,7 @@ import { DUPLICATE_DISPATCH_CODE } from '../../lib/dispatch-factory.js';
 import { createProxyRoutes } from '../../routes/proxy.js';
 import { BASE_DEPS } from './lib/proxy-fake-deps.js';
 import { appAround, request, SAMPLE_UUID } from './lib/entrance-route-sweep.js';
+import { withStepViews } from '../fixtures/step-view-stub.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -111,7 +112,7 @@ describe('assertion 1+2 (LIN-1870-F4): the sessionId asymmetry, both sides pinne
       bootstrapToken: 'fixture-bootstrap-token', prompt: 'fixture prompt', grantDeclaration: { grants: ['dispatch'] }, grantRefusal: { code: 'X' }, unknownKey: 'u'
     };
     const deps = BASE_DEPS();
-    deps.dispatchQueueStore = { ...deps.dispatchQueueStore, listItems: async () => [{ ...row }], listHistory: async () => ({ items: [], total: 0 }), listHistoryLineageRows: async () => ({ items: [], total: 0 }), ensureLineageStatus: async () => {} };
+    deps.dispatchQueueStore = withStepViews({ ...deps.dispatchQueueStore, listItems: async () => [{ ...row }], listHistory: async () => ({ items: [], total: 0 }), listHistoryLineageRows: async () => ({ items: [], total: 0 }), ensureLineageStatus: async () => {} });
     const res = await request(appAround(createProxyRoutes(deps)), 'GET', '/api/proxy/dispatch', { headers: { Authorization: 'Bearer anything' } });
     assert.equal(res.status, 200, res.text);
     const keys = Object.keys(res.body.items[0]);
@@ -124,7 +125,9 @@ describe('assertion 1+2 (LIN-1870-F4): the sessionId asymmetry, both sides pinne
       // stamping as absent when it was only unread.
       new Set(['id', 'status', 'promptName', 'kind', 'issueIdentifier', 'issueUrl', 'target',
         'sessionId', 'maxTasks', 'dispatchedAt', 'resolvedAt', 'completedAt', 'closedAt', 'closedReason',
-        'feedbackCount', 'consumerLastSeenAt', 'consumerPollWarning']),
+        'feedbackCount', 'consumerLastSeenAt', 'consumerPollWarning',
+        // LIN-4620: the step-state rule's fields (the step as shown in its run, the run's state, the step's clock).
+        'stepState', 'runState', 'stepLastActivityAt']),
       'list item field set drifted — check whether sessionId/maxTasks was silently dropped, or a bootstrapToken-shaped leak was added'
     );
     assert.ok(keys.includes('sessionId'), 'sessionId must appear on the list item');
@@ -139,11 +142,11 @@ describe('assertion 1+2 (LIN-1870-F4): the sessionId asymmetry, both sides pinne
   test('formatDispatchWatch includes sessionId, scoped to its own function body', async () => {
     const row = { id: SAMPLE_UUID, status: 'queued', promptName: 'Prompt', kind: 'custom', target: 'cli', sessionId: 'sess-watch', dispatchedAt: '2026-10-17T00:00:00.000Z', feedback: [] };
     const deps = BASE_DEPS();
-    deps.dispatchQueueStore = { ...deps.dispatchQueueStore, getItemFeedback: async () => ({ ...row }) };
+    deps.dispatchQueueStore = withStepViews({ ...deps.dispatchQueueStore, getItemFeedback: async () => ({ ...row }) });
     const res = await request(appAround(createProxyRoutes(deps)), 'GET', `/api/proxy/dispatch/${SAMPLE_UUID}`, { headers: { Authorization: 'Bearer anything' } });
     assert.equal(res.status, 200, res.text);
     assert.equal(res.body.sessionId, 'sess-watch');
-    const noSession = await request(appAround(createProxyRoutes({ ...deps, dispatchQueueStore: { ...deps.dispatchQueueStore, getItemFeedback: async () => ({ ...row, sessionId: undefined }) } })),
+    const noSession = await request(appAround(createProxyRoutes({ ...deps, dispatchQueueStore: withStepViews({ ...deps.dispatchQueueStore, getItemFeedback: async () => ({ ...row, sessionId: undefined }) }) })),
       'GET', `/api/proxy/dispatch/${SAMPLE_UUID}`, { headers: { Authorization: 'Bearer anything' } });
     assert.ok('sessionId' in noSession.body && noSession.body.sessionId === null, 'the key is present even with no session (null)');
   });

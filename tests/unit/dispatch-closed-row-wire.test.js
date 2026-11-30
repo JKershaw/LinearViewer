@@ -217,7 +217,8 @@ describe('LIN-3364 wire: proxy list + :id watch', () => {
     const store = makeStore();
     const app = buildApp({ dispatchQueueStore: store });
     const closed = await dispatchTaken(store, '[pending] waiting');
-    await stamp(store, closed._id);
+    // LIN-4620: a stamp with an outcome closes the step; handed-on does not (docs/architecture/runs-and-steps.md).
+    await stamp(store, closed._id, CLOSING_STAMP);
     const res = await call(app, `/api/proxy/dispatch/${closed._id}?wait=1`);
     assert.equal(res.body.reason, 'terminal');
     assert.equal(res.body.waitedMs, 0);
@@ -233,7 +234,8 @@ describe('LIN-3364 wire: proxy list + :id watch', () => {
     const store = makeStore();
     const app = buildApp({ dispatchQueueStore: store });
     const a = await dispatchTaken(store, '[pending] waiting');
-    setTimeout(() => { stamp(store, a._id); }, 150);
+    // LIN-4620: a stamp with an outcome (handed-on is not an end).
+    setTimeout(() => { stamp(store, a._id, CLOSING_STAMP); }, 150);
     const res = await call(app, `/api/proxy/dispatch/${a._id}?wait=5`);
     assert.equal(res.body.status, 'closed');
     assert.equal(res.body.reason, 'change');

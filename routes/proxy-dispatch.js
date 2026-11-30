@@ -14,8 +14,8 @@ import { clampWaitSeconds, holdForChange } from '../lib/dispatch-watch.js';
 import { maskFeedbackFields } from '../lib/dispatch-feedback-masking.js';
 import { jsonError, keepaliveError, notFound, replyStoreFault } from '../lib/errors.js';
 import { MAX_NAME_LENGTH, DANGEROUS_CHARS_REGEX } from '../lib/issue-write-validation.js';
-import { deriveCompletedAt, deriveWireStatus, deriveWireTerminal, closedProjection, NEVER_RAN } from '../lib/dispatch-terminal.js';
-import { wireStatusOf } from '../lib/step-state.js';
+import { closedProjection, NEVER_RAN } from '../lib/dispatch-terminal.js';
+import { isEndedState } from '../lib/step-state.js';
 import { buildQueuedPollWarning, getConsumerLastSeenAt } from '../lib/consumer-poll-warning.js';
 import { redactSessionItem } from '../lib/dispatch-session-redaction.js';
 import { enterProxyDispatch, enterRecommendDispatch, enterPeriodicalMint, refuseWithoutStore, rejectAudited } from '../lib/dispatch-entrance.js';
@@ -49,18 +49,25 @@ const isBadDispatchId = (id) => !id || id.length > MAX_IDENTIFIER_LENGTH || DANG
 // row — `{ wouldSkip, reason }` — or null on every non-wake row. It is a
 // READ-ONLY annotation: the shadow is recorded at mint time and nothing here
 // can suppress a wake.
+/** An ISO string for a stored Date (or the value as stored), null when absent. */
+const toIso = (v) => v?.toISOString?.() ?? v ?? null;
+
+/**
+ * Has the row's step ended (done, failed or stopped, by its STORED state)? The long poll's terminal test (LIN-4620):
+ * the same rule the list reports, so a watcher and the list never disagree. A `blocked` (waiting) or `[pending]`
+ * (parked) step has not ended and keeps holding the poll (LIN-2079).
+ */
+const stepEnded = (item) => isEndedState(item.step?.storedState);
+
 function formatDispatchWatch(item, meta = null, wakeShadow = null, liveConsumerLastSeenAt = null) {
-  // LIN-2079: the REPORTED status is the lifecycle one (terminal, else `blocked`
-  // when the lineage is parked on a human). `item.feedback` is already
-  // lineage-merged by getItemStatus({includeGroupFeedback:true}).
-  // LIN-3364: a row stamped `bookkeeping` (closed at the source) reads `closed`
-  // (terminal > closed > blocked). `alreadyTerminal`, the long-poll baseline and
-  // `dispatchWatchChanged` call `deriveWireTerminal` (terminal or closed), never
-  // this: a `blocked` item is NOT terminal and must keep holding the long poll.
-  const terminalStatus = deriveWireStatus(item);
+  // LIN-4620: the REPORTED status is the step's word (`statusWordOf`, lib/step-state.js), read from the step values
+  // stored on the row (`stepViewOfId`), the same word `GET /api/proxy/dispatch` reports for it. It replaced the per-row
+  // derivation over this read's merged feedback, which could disagree with the list (a `handed-on` row read closed
+  // here and running there). `item.feedback` (the transcript) is still lineage-merged by getItemFeedback.
+  const step = item.step || {};
   const body = {
     id: item.id,
-    status: terminalStatus || item.status,
+    status: step.status || item.status,
     promptName: item.promptName,
     kind: item.kind || 'custom',
     issueIdentifier: item.issueIdentifier,
@@ -93,7 +100,11 @@ function formatDispatchWatch(item, meta = null, wakeShadow = null, liveConsumerL
     // resolvedAt is take/archive time (when the runner claimed the item), NOT
     // completion. completedAt is the real completion time, null until terminal.
     resolvedAt: item.resolvedAt || null,
-    completedAt: deriveCompletedAt(item.feedback),
+    completedAt: toIso(step.completedAt),
+    // LIN-4620: the step as shown in its run, the run's state, and the step's last activity (as on the list).
+    stepState: step.stepState ?? null,
+    runState: step.runState ?? null,
+    stepLastActivityAt: toIso(step.lastActivityAt),
     // LIN-3364: the closed-row fact (`bookkeeping` stamp), normalised to the documented enum.
     ...closedProjection(item.bookkeeping),
     // Consumer poll-recency stamp + derived warning (LIN-2885): the stamp is
@@ -103,7 +114,7 @@ function formatDispatchWatch(item, meta = null, wakeShadow = null, liveConsumerL
     // and ONLY while the row is still queued — null once it is taken/terminal/
     // closed, and null when the workspace is (or has become) actively polled.
     consumerLastSeenAt: item.consumerLastSeenAt || null,
-    consumerPollWarning: buildQueuedPollWarning(terminalStatus || item.status, liveConsumerLastSeenAt),
+    consumerPollWarning: buildQueuedPollWarning(step.status || item.status, liveConsumerLastSeenAt),
     feedback: (item.feedback || []).map(f => {
       // LIN-4560: masked at read with piece A's masker (lib/dispatch-feedback-masking.js), the same fields intake masks,
       // so a row stored before intake masking (LIN-4556) reaches a driving session masked too. A clean field is the
@@ -144,7 +155,7 @@ function formatDispatchWatch(item, meta = null, wakeShadow = null, liveConsumerL
 // handler's first read.
 function dispatchWatchChanged(baseline, item) {
   return (
-    (deriveWireTerminal(item) || item.status) !== baseline.status ||
+    (item.step?.status || item.status) !== baseline.status ||
     (item.feedback || []).length !== baseline.feedbackLength
   );
 }
@@ -375,15 +386,17 @@ export function createDispatchRoutes({
         dispatchQueueStore.listHistoryLineageRows(req.proxyUrlKey, { ...scopeOpts, status: statusFilter, limit })
       ]);
 
+      // LIN-4620: a queued row's run state comes from the same run read the history half uses.
+      const queuedViews = queued.length ? await dispatchQueueStore.stepViewsOf(req.proxyUrlKey, [], { queued }) : new Map();
       const merged = [
-        ...queued.map(i => ({ ...i, status: 'queued', completedAt: null, feedbackCount: 0 })),
-        // The reported status is the lineage one (terminal, closed, blocked), else the stored one
-        // (LIN-2122: `wireStatusOf`, shared with the Dispatch page's history so they agree).
+        ...queued.map(i => ({ ...i, status: 'queued', completedAt: null, feedbackCount: 0, step: queuedViews.get(i.id) || null })),
+        // LIN-4620: the reported status is the step's word (`statusWordOf`, the step-state rule, lib/step-state.js),
+        // the same word the Dispatch page's history reports for the row, so the two agree.
         ...history.items.map(i => ({
           ...i,
-          status: wireStatusOf(i),
-          completedAt: i.lineage.completedAt?.toISOString?.() ?? i.lineage.completedAt,
-          feedbackCount: i.lineage.feedbackCount
+          status: i.step.status,
+          completedAt: i.step.completedAt?.toISOString?.() ?? i.step.completedAt,
+          feedbackCount: i.step.feedbackCount
         }))
       ];
       merged.sort((a, b) => {
@@ -420,6 +433,12 @@ export function createDispatchRoutes({
         // LIN-1470: lineage-wide (own + verified siblings), not just this row's
         // own stored feedback. Excludes any synthetic harvested-abort entry.
         feedbackCount: i.feedbackCount,
+        // LIN-4620: the step-state rule (docs/architecture/runs-and-steps.md). `stepState` is the row's step as shown
+        // in its run, `runState` the run's state (null when the run's root row is gone), `stepLastActivityAt` the
+        // step's last activity. `status` above is the stored step's word, the one `?status=` filters on.
+        stepState: i.step?.stepState ?? 'queued',
+        runState: i.step?.runState ?? null,
+        stepLastActivityAt: toIso(i.step?.lastActivityAt),
         // Consumer poll-recency stamp + derived warning (LIN-2885) — same
         // fields, same pure derivation as the `:id` watch endpoint above, so a
         // lean-list reader doesn't need a second GET to see whether a queued
@@ -481,7 +500,12 @@ export function createDispatchRoutes({
       // LIN-3812: the change token is read BEFORE the body, so a change landing between the
       // two reads moves the token off the body's baseline and is re-checked, never missed.
       let watchToken = waitSeconds > 0 ? await dispatchQueueStore.getItemWatchToken(req.proxyUrlKey, id) : null;
-      const item = await dispatchQueueStore.getItemFeedback(req.proxyUrlKey, id, { includeGroupFeedback: true });
+      // LIN-4620: each snapshot carries its step view (the stored step values, healed), the one the list reads.
+      const readItem = async () => {
+        const it = await dispatchQueueStore.getItemFeedback(req.proxyUrlKey, id, { includeGroupFeedback: true });
+        return it ? { ...it, step: await dispatchQueueStore.stepViewOfId(req.proxyUrlKey, id) } : it;
+      };
+      const item = await readItem();
       if (!item) {
         logEvent(req, '/api/proxy/dispatch/:id', 404);
         return notFound.json(res, 'Dispatch item not found');
@@ -500,10 +524,10 @@ export function createDispatchRoutes({
         : null;
       // LIN-3367: live poll recency for the queued-only warning, read once per
       // response (at the point the snapshot is final), and only for a queued row.
-      const liveSeen = async (row) => (deriveWireStatus(row) || row.status) === 'queued'
+      const liveSeen = async (row) => (row.step?.status || row.status) === 'queued'
         ? getConsumerLastSeenAt(dispatchTokenStore, req.proxyUrlKey, proxyTokenStore)
         : null;
-      const alreadyTerminal = deriveWireTerminal(current) !== null;
+      const alreadyTerminal = stepEnded(current);
       if (waitSeconds > 0) {
         // Long-poll path. The response carries `reason`/`waitedMs` so the caller
         // can tell WHY it came back (see formatDispatchWatch) — a terminal item
@@ -520,7 +544,7 @@ export function createDispatchRoutes({
         // return — the caller never loses data, only an early return.
         keepalive = armKeepalive(res);
         const baseline = {
-          status: deriveWireTerminal(current) || current.status,
+          status: current.step?.status || current.status,
           feedbackLength: (current.feedback || []).length
         };
         // LIN-3805: a fault in the loop is NOT swallowed into "unchanged snapshot" (a hidden sibling `[done]` would
@@ -531,7 +555,7 @@ export function createDispatchRoutes({
           token: watchToken,
           waitSeconds,
           readToken: () => dispatchQueueStore.getItemWatchToken(req.proxyUrlKey, id),
-          readSnapshot: () => dispatchQueueStore.getItemFeedback(req.proxyUrlKey, id, { includeGroupFeedback: true }),
+          readSnapshot: readItem,
           changed: (next) => dispatchWatchChanged(baseline, next),
           isGone: () => res.writableEnded || res.destroyed
         });

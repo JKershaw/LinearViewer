@@ -3,8 +3,8 @@
  * step state and run state for every delivery, and that state is the one the rule in
  * `docs/architecture/runs-and-steps.md` gives.
  *
- * Surfaces covered here (P1): the proxy API (`GET /api/proxy/dispatch`) and the Dispatch page's history
- * (`GET /workspace/:urlKey/api/dispatch/history`). P2 to P4 add the Live console, the run, task, Home and
+ * Surfaces covered here (P1): the proxy API's list (`GET /api/proxy/dispatch`) and single read
+ * (`GET /api/proxy/dispatch/:id`), and the Dispatch page's history (`GET /workspace/:urlKey/api/dispatch/history`). P2 to P4 add the Live console, the run, task, Home and
  * Runs pages, the observer, the closer, the KPIs and the records to this same fixture.
  *
  * Each surface reports, per delivery (row), `stepState` and `runState`, words from the vocabulary:
@@ -46,7 +46,7 @@ const ago = (min) => new Date(NOW - min * 60_000);
 const STATES = Object.freeze(['queued', 'working', 'waiting', 'parked', 'done', 'failed', 'stopped']);
 
 /**
- * The old wire word each surface reported (`wireStatusOf`), read in the new vocabulary. Used only when a surface
+ * The old wire word each surface reported (`wireStatusOf` before LIN-4620, `statusWordOf` after), read in the new vocabulary. Used only when a surface
  * does not report `stepState` itself, so the fixture measures the old behaviour in the words it is judged by.
  */
 const OLD_WORD_STATE = Object.freeze({
@@ -198,7 +198,9 @@ async function call(app, path) {
 /** Each surface's items by row id, with the old word it reported. */
 const SURFACES = {
   proxy: { path: '/api/proxy/dispatch?limit=100', app: 'proxy', oldWord: (item) => item.status },
-  dispatchPage: { path: `/workspace/${URL_KEY}/api/dispatch/history?limit=100`, app: 'dispatch', oldWord: (item) => item.outcome }
+  dispatchPage: { path: `/workspace/${URL_KEY}/api/dispatch/history?limit=100`, app: 'dispatch', oldWord: (item) => item.outcome },
+  // One read per delivery (`perRow`): the single read must agree with the list (a handed-on row read closed here).
+  proxySingle: { perRow: (id) => `/api/proxy/dispatch/${id}`, app: 'proxy', oldWord: (item) => item.status }
 };
 
 /** A surface's step state for an item: its own `stepState`, else its old word translated. */
@@ -219,6 +221,15 @@ async function readSurfaces() {
   const apps = buildApps(store);
   const read = {};
   for (const [name, s] of Object.entries(SURFACES)) {
+    if (s.perRow) {
+      read[name] = new Map();
+      for (const c of CASES) {
+        const { status, body } = await call(apps[s.app], s.perRow(c.row.id));
+        assert.equal(status, 200, `${name} ${c.row.id} answered ${status}: ${JSON.stringify(body)}`);
+        read[name].set(body.id, body);
+      }
+      continue;
+    }
     const { status, body } = await call(apps[s.app], s.path);
     assert.equal(status, 200, `${name} answered ${status}: ${JSON.stringify(body)}`);
     read[name] = new Map(body.items.map(i => [i.id, i]));
@@ -268,13 +279,16 @@ for (const scenario of [...new Set(CASES.map(c => c.scenario))]) {
   });
 }
 
-test('the two surfaces agree with each other on every delivery (step and run state)', async () => {
+test('the surfaces agree with each other on every delivery (step and run state, and the status word)', async () => {
   const read = await readSurfaces();
   for (const c of CASES) {
     const p = read.proxy.get(c.row.id);
-    const d = read.dispatchPage.get(c.row.id);
-    assert.equal(stepStateOf('proxy', p), stepStateOf('dispatchPage', d), `${c.row.id}: step state`);
-    assert.equal(runStateOf('proxy', p, read.proxy, c.run), runStateOf('dispatchPage', d, read.dispatchPage, c.run), `${c.row.id}: run state`);
+    for (const other of ['dispatchPage', 'proxySingle']) {
+      const d = read[other].get(c.row.id);
+      assert.equal(stepStateOf('proxy', p), stepStateOf(other, d), `${c.row.id}: step state, proxy vs ${other}`);
+      assert.equal(runStateOf('proxy', p, read.proxy, c.run), runStateOf(other, d, read[other], c.run), `${c.row.id}: run state, proxy vs ${other}`);
+      assert.equal(SURFACES.proxy.oldWord(p), SURFACES[other].oldWord(d), `${c.row.id}: status word, proxy vs ${other}`);
+    }
   }
 });
 

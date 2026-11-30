@@ -111,6 +111,43 @@ is never served as stored: the read-time self-heal re-derives it, and `backfillS
 row once after a deploy. Bump `STEP_RULE_VERSION` whenever the rule changes what a row stores. A run's state is read
 from these stored values (`runStatesOf`): no feedback and no extra read, given the run's root row.
 
+## What the surfaces report
+
+The proxy API (`GET /api/proxy/dispatch`, `GET /api/proxy/dispatch/:id`) and the Dispatch page's history read the
+stored values through one store read, `stepViewsOf` (`lib/dispatch-store.js`): the page's rows healed, and every row
+of their runs read in one batched query, so a run's state sees all its workers. Each row reports:
+
+| Field | Meaning |
+|---|---|
+| `status` (proxy) / `outcome` (Dispatch page) | the status word, from the step's STORED state (`statusWordOf`); what `?status=` filters on |
+| `stepState` | the step as shown in its run (`runStatesOf`): a quiet unfinished worker under an ended supervisor reads `stopped` |
+| `runState` | the run's state; null when the run's root row is gone |
+| `stepLastActivityAt` | the step's last activity |
+| `stepWords` (Dispatch page) | the `STATE_WORDS` word for `stepState` |
+
+**The status word keeps every value it had**, so an agent filtering `?status=done` or polling for `taken` keeps
+working; it is now decided by the step's stored state:
+
+| Step state | Status word |
+|---|---|
+| queued | `queued` (a row still in the queue) |
+| working | `taken` |
+| parked | `taken` (a `[pending]` park always read `taken`) |
+| waiting on you | `blocked` |
+| done | `done`, or `skipped` (an abort row whose cancel was refused) |
+| failed | `failed` |
+| stopped | `aborted` or `closed`, or the stored `cancelled` / `expired` of a row that never ran |
+
+`?status=<word>` selects the rows whose stored state gives that word (`storedFilterForStatus`). The word reads the
+stored state, not the run-adjusted one, because only stored values can be filtered in the database; `stepState` and
+`runState` carry the run's view. The long poll of `GET /api/proxy/dispatch/:id?wait=` ends when the step has ended
+(done, failed, stopped), and the Dispatch page follows a row live only while its shown state is working or parked.
+
+What the later pieces still own, each reading this rule when it lands: the Live console lanes, events and timeline,
+and the one clock (P2); the run page, task page, Home and the Runs page (P3); the observer, the ticket closer, liveness,
+`computeWait`, `isLoopTerminal`, the KPIs, the effort readout and the run records (P4); then the renames (R1 to R4).
+The marker-import census (`tests/unit/lin-4620-marker-import-census.test.js`) lists their modules until then.
+
 ## Old names and new names
 
 Behaviour lands first under today's stored names (P1 to P4), read through one accessor per field; the stored
