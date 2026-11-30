@@ -110,9 +110,14 @@
    for an element that no longer exists, so it drops to the same 16px inset the
    right edge uses and the panel sits square in the corner. */
 .feedback-popup {
+  /* LIN-4614: the vertical insets have one owner. `bottom` and the max-height
+     bound below both read them, so changing an inset moves the bound with it
+     and the head cannot slip off the top edge again. */
+  --feedback-inset-top: 16px;
+  --feedback-inset-bottom: 16px;
   position: fixed;
   right: 16px;
-  bottom: 16px;
+  bottom: var(--feedback-inset-bottom);
   z-index: var(--z-overlay);
   width: 340px;
   max-width: calc(100vw - 32px);
@@ -129,13 +134,13 @@
      above the top edge, where a fixed box cannot be scrolled to. A column whose
      head is not in the scroller keeps both controls on screen; the body is the
      scroller, so every field and the save buttons stay reachable. The bound
-     subtracts the insets (16px top and bottom here); `100dvh` follows Android's
+     subtracts both insets; `100dvh` follows Android's
      collapsing URL bar, with `100vh` the fallback for engines without it (the
      public/flight-companion.css pattern). On a tall screen it never binds. */
   display: flex;
   flex-direction: column;
-  max-height: calc(100vh - 32px);
-  max-height: calc(100dvh - 32px);
+  max-height: calc(100vh - var(--feedback-inset-top) - var(--feedback-inset-bottom));
+  max-height: calc(100dvh - var(--feedback-inset-top) - var(--feedback-inset-bottom));
 }
 
 .feedback-popup[hidden] {
@@ -193,6 +198,14 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* LIN-4614: once the bound binds, the body is a scroller AND a flex column, so
+   its children could shrink: the textarea (itself a scroll container, so its
+   automatic minimum is 0) was squeezed to its min-height before the body
+   scrolled. Fields keep their height; the body scrolls instead. */
+.feedback-popup-body > * {
+  flex-shrink: 0;
 }
 
 .feedback-label {
@@ -402,10 +415,10 @@
     right: 8px;
     left: 8px;
     width: auto;
-    bottom: 56px;
-    /* LIN-4614: the 56px bottom inset plus an 8px top margin. */
-    max-height: calc(100vh - 64px);
-    max-height: calc(100dvh - 64px);
+    /* LIN-4614: a 56px bottom inset and an 8px top margin; the max-height
+       bound above follows them. */
+    --feedback-inset-top: 8px;
+    --feedback-inset-bottom: 56px;
   }
 
   /* Buttons stay side-by-side (flex row) even on narrow screens;

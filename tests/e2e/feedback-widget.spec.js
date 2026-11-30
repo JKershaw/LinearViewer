@@ -305,9 +305,21 @@ test.describe('Feedback widget', () => {
         const body = page.locator('.feedback-popup-body')
         const scroll = await body.evaluate((el) => ({ sh: el.scrollHeight, ch: el.clientHeight }))
         expect(scroll.sh, 'the form is taller than the panel at this height, so the body scrolls').toBeGreaterThan(scroll.ch)
+        // The body scrolls instead of squashing its fields: the message box
+        // keeps its rows=5 height (about 106px; it was 80px when it could shrink).
+        const messageHeight = await page.getByTestId('feedback-message').evaluate((el) => el.getBoundingClientRect().height)
+        expect(messageHeight, 'the message box keeps its height on a short screen').toBeGreaterThan(100)
         await body.evaluate((el) => { el.scrollTop = el.scrollHeight })
+        // Each button must be inside the PANEL, not only the viewport: the panel
+        // clips with `overflow: hidden`, so a button scrolled out of the panel's
+        // bottom edge can still sit above innerHeight and be unreachable.
+        const panel = await inView('feedback-popup')
         for (const id of ['feedback-submit', 'feedback-submit-triage', 'feedback-submit-autopilot']) {
-          expectInside(await inView(id), id)
+          const r = await inView(id)
+          expectInside(r, id)
+          expect(r.top, `${id} top is inside the panel`).toBeGreaterThanOrEqual(panel.top)
+          expect(r.bottom, `${id} bottom is inside the panel`).toBeLessThanOrEqual(panel.bottom)
+          await page.getByTestId(id).click({ trial: true })
         }
         // Scrolling the body never moves the header.
         expectInside(await inView('feedback-close'), 'close after scroll')
