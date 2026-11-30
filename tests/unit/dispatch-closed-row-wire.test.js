@@ -25,8 +25,8 @@ const TOKEN = 'consumer-1';
 const URLKEY = 'acme';
 const fb = (...messages) => messages.map((message, i) => ({ message, timestamp: `2026-08-01T00:0${i}:00.000Z` }));
 const STAMP = { at: new Date('2026-08-02T00:00:00.000Z'), by: 'acct', reason: 'handed-on' };
-// LIN-4620: a closed stamp with an outcome other than `handed-on` closes a step (handed-on says the session went on in
-// a later delivery: not an end, docs/architecture/runs-and-steps.md). The wire tests below that need a closed row use it.
+// LIN-4620: handed-on is not an end (docs/architecture/runs-and-steps.md); a stamp with any other outcome closes the
+// step. The wire cases below that need a closed row use it, and one case pins that handed-on alone does not close.
 const CLOSING_STAMP = { at: new Date('2026-08-02T00:00:00.000Z'), by: 'acct', reason: 'ticket-closed' };
 
 describe('LIN-3364 helpers', () => {
@@ -171,9 +171,8 @@ describe('LIN-3364 wire: proxy list + :id watch', () => {
     assert.equal(rowA.closedAt, '2026-08-02T00:00:00.000Z');
     assert.equal(rowB.status, 'closed', 'closed beats blocked');
     assert.equal(rowB.closedReason, 'operator');
-    // LIN-4620: handed-on is not an end; the stamp is still projected.
-    assert.equal(rowH.status, 'taken', 'a handed-on stamp does not close the step');
-    assert.equal(rowH.closedReason, 'handed-on');
+    assert.equal(rowH.status, 'taken', 'LIN-4620: a handed-on stamp does not close the step');
+    assert.equal(rowH.closedReason, 'handed-on', 'the stamp is still projected');
 
     const detail = await call(app, `/api/proxy/dispatch/${a._id}`);
     assert.equal(detail.body.status, 'closed');

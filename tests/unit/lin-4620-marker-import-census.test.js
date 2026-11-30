@@ -44,7 +44,7 @@ const NOT_MARKER_PARSERS = Object.freeze({
 
 /** The owner: the module that holds the rule (`lib/step-state.js`, renamed from `lib/dispatch-lineage-status.js` by LIN-4620). It stays. */
 const OWNERS = Object.freeze({
-  'lib/step-state.js': ['deriveCompletedAt', 'deriveWireStatus', 'feedbackWithHarvestedAbort', 'harvestAbortedTargets', 'isResumeEntry', 'isStatusBearingEntry', 'terminalStatusOf', 'wakeMarkerOf']
+  'lib/step-state.js': ['deriveCompletedAt', 'deriveWireStatus', 'feedbackWithHarvestedAbort', 'harvestAbortedTargets', 'isResumeEntry', 'isStatusBearingEntry', 'mergeLineageFeedback', 'terminalStatusOf', 'wakeMarkerOf']
 });
 
 /** Today's other importers (HEAD a5f7b7944), each with exactly the governed names it imports. P2 to P4 shrink this. */

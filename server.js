@@ -39,6 +39,7 @@ import { WorkspacePreferencesStore } from './lib/workspace-preferences.js'
 import { WorkspaceHaltStore } from './lib/workspace-halt.js'
 import { readHaltForPoll, POLL_HALT_READ_TIMEOUT_MS } from './lib/poll-halt.js'
 import { DispatchQueueStore } from './lib/dispatch-store.js'
+import { backfillWakeStepIds } from './lib/step-state.js'
 import { USAGE_SNAPSHOT_INTAKE_COLLECTION } from './lib/usage-snapshot-intake.js'
 import { CustomPromptsStore } from './lib/custom-prompts-store.js'
 import { CollectiveCharactersStore } from './lib/collective-characters-store.js'
@@ -483,6 +484,12 @@ const dispatchQueueStore = new DispatchQueueStore({
 // late-bound reader, the single shared WorkspaceHaltStore. A failed read is "not
 // halted" (fail open), so the reader never blocks a feedback write.
 dispatchQueueStore.setHaltReader(urlKey => workspaceHaltStore.getWorkspaceHalt(urlKey))
+
+// One-shot wake step-id backfill (LIN-4620), the owner backfill's pattern: every wake stored before `_deliverWake`
+// stamped its target's step id gets it, by the membership rule (lib/step-state.js). Idempotent (a stamped wake no
+// longer qualifies), resumable and non-fatal (it never throws); logs one `[wake-step-backfill]` summary line per boot.
+// Until a wake is stamped the step-state rule still places it (it is never trusted as fresh and is re-derived on read).
+await backfillWakeStepIds({ queue: dispatchQueueCollection, history: dispatchHistoryCollection })
 
 const dispatchTokenStore = new DispatchTokenStore({
   collection: dispatchTokensCollection,

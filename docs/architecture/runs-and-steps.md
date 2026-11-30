@@ -35,7 +35,8 @@ One function, `membership` in `lib/step-state.js`, read through one accessor, `s
    the delivery it targets (LIN-1261 F2).
 2. A wake (`kind: 'wake'`) belongs to the step of its `followUpTo` target, resolved recursively. Since LIN-4620
    a wake is stamped with that step id when it is created (`_deliverWake`); a wake stored before then is
-   backfilled. When the target is outside the rows read, a wake's own step id is used once it differs from the
+   backfilled at boot (`backfillWakeStepIds`, idempotent and resumable, beside the owner backfill in `server.js`),
+   and until then is never trusted as fresh, so it is re-derived on every read. When the target is outside the rows read, a wake's own step id is used once it differs from the
    wake's own id (a tagged post reconciles it), else the `followUpTo` id.
 3. Any other delivery: its step id, else the first feedback entry carrying one, else its own id.
 
@@ -61,8 +62,9 @@ The words a page shows come from `STATE_WORDS` (`lib/task-state.js`), never spel
 
 ### A step's state
 
-`deriveStepState` in `lib/step-state.js`. Every delivery of a step stores the step's state, so a page that reads
-any one of them reads the same answer.
+`deriveStepState` in `lib/step-state.js`. Every delivery of a step stores the step's state and end, so a page that
+reads any one of them reads the same answer. A delivery's `feedbackCount` stays its own (LIN-1470: its entries plus
+its step siblings' step-tagged entries posted at or after its dispatch); the rule changed the state, not the count.
 
 - The step's entries are every taken delivery's entries that are untagged or tagged with the step id; an entry
   tagged with another step speaks for that step, and a child agent's words never speak for the step (LIN-4559).

@@ -200,7 +200,7 @@ describe('deriveStepState', () => {
 
   test('taken, no event: working', () => {
     const s = deriveStepState([row('a', 0, { feedback: [entry('progress', 1, 'a')] })], { stepId: 'a' });
-    assert.deepEqual({ state: s.state, status: s.status, completedAt: s.completedAt, feedbackCount: s.feedbackCount }, { state: 'working', status: null, completedAt: null, feedbackCount: 1 });
+    assert.deepEqual({ state: s.state, status: s.status, completedAt: s.completedAt, entryCount: s.entryCount }, { state: 'working', status: null, completedAt: null, entryCount: 1 });
   });
 
   test('ends: done ([done] and [complete]), failed, each with its completedAt', () => {
@@ -257,7 +257,7 @@ describe('deriveStepState', () => {
   test('entries: untagged and step-tagged entries count; another step\'s tag does not; a child agent\'s marker does not speak for the step', () => {
     const s = deriveStepState([row('a', 0, { feedback: [entry('one', 1), entry('two', 2, 'a'), entry('[done] other step', 3, 'zzz'), { ...entry('[done] child', 4), kind: 'agent-text' }] })], { stepId: 'a' });
     assert.equal(s.state, 'working');
-    assert.equal(s.feedbackCount, 3);
+    assert.equal(s.entryCount, 3);
   });
 
   test('lastActivityAt is the latest entry or take time', () => {
