@@ -26,7 +26,7 @@ const EARLIER_ABORT_TS = '2026-06-22T11:30:00.000Z';
 
 // Build an app over a REAL store seeded with the given live (queued) + history rows
 // (tests/fixtures/dispatch-list-store.js). LIN-3812: the abort attribution is derived
-// when the row's lineage fields are persisted (lib/dispatch-lineage-status.js), not on
+// when the row's lineage fields are persisted (lib/step-state.js), not on
 // the list read, so these cases run through the store's real derivation.
 async function buildApp({ queued = [], history = [] } = {}) {
   const store = await seededStore({ queued, history });

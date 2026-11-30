@@ -15,7 +15,7 @@ import { maskFeedbackFields } from '../lib/dispatch-feedback-masking.js';
 import { jsonError, keepaliveError, notFound, replyStoreFault } from '../lib/errors.js';
 import { MAX_NAME_LENGTH, DANGEROUS_CHARS_REGEX } from '../lib/issue-write-validation.js';
 import { deriveCompletedAt, deriveWireStatus, deriveWireTerminal, closedProjection, NEVER_RAN } from '../lib/dispatch-terminal.js';
-import { wireStatusOf } from '../lib/dispatch-lineage-status.js';
+import { wireStatusOf } from '../lib/step-state.js';
 import { buildQueuedPollWarning, getConsumerLastSeenAt } from '../lib/consumer-poll-warning.js';
 import { redactSessionItem } from '../lib/dispatch-session-redaction.js';
 import { enterProxyDispatch, enterRecommendDispatch, enterPeriodicalMint, refuseWithoutStore, rejectAudited } from '../lib/dispatch-entrance.js';
@@ -358,7 +358,7 @@ export function createDispatchRoutes({
       // to 2,000 lineage siblings and derive each row's status/completedAt/feedbackCount in
       // JS (LIN-1470 join, LIN-1261 abort attribution), so `?status=` could not see past the
       // window. Those three lineage values are now persisted at feedback-write time
-      // (lib/dispatch-lineage-status.js), and the history half is ONE paged, counted read
+      // (lib/step-state.js), and the history half is ONE paged, counted read
       // that evaluates `?status=` in the database. The same path serves scoped and unscoped
       // lists; a row's lineage is no longer capped, and an abort attributes to its target
       // whatever the list's scope (an abort row's own issue scope no longer hides it).

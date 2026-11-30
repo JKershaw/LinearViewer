@@ -36,7 +36,7 @@ const T2 = '2026-06-22T11:00:00.000Z';
 // (tests/fixtures/dispatch-list-store.js). LIN-3812: the list reads the lineage
 // status/completedAt/feedbackCount PERSISTED on each history row, derived at write
 // time; a seeded row has none yet, so the store's read-time self-heal derives it,
-// which is the same derivation (lib/dispatch-lineage-status.js) every writer runs.
+// which is the same derivation (lib/step-state.js) every writer runs.
 async function buildApp({ queued = [], history = [] } = {}) {
   const store = await seededStore({ queued, history });
   const app = express();

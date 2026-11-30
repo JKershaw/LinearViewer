@@ -764,7 +764,7 @@ export function createDispatchRoutes({ dispatchQueueStore, dispatchTokenStore, w
       const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
 
       // LIN-2122: `withLineage` adds each row's `outcome`, the same word the proxy list reports
-      // (lib/dispatch-lineage-status.js `wireStatusOf`); `status` stays the stored value.
+      // (lib/step-state.js `wireStatusOf`); `status` stays the stored value.
       const result = await dispatchQueueStore.listHistoryWithBodies(workspace.urlKey, { limit, offset, withLineage: true });
       // LIN-3384: mask prose-mode bootstrap lines in non-owned prompts.
       // LIN-4560: each row's feedback carries the transcript's facts (lib/dispatch-transcript.js), the same the run page

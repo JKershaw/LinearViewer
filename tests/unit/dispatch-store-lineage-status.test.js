@@ -1,6 +1,6 @@
 /**
  * LIN-3812 — write-time persistence of the lineage list fields
- * (`lineageStatus` / `lineageCompletedAt` / `lineageFeedbackCount`, lib/dispatch-lineage-status.js).
+ * (`lineageStatus` / `lineageCompletedAt` / `lineageFeedbackCount`, lib/step-state.js).
  *
  * Real MangoDB tmpdir, not the mock: the fan-out is `updateMany` with `$lte`/`$ne`/`null`
  * filters, the closers use `$nin`, and the races are about real compare-and-set semantics.
@@ -18,7 +18,7 @@ import { join } from 'node:path';
 import { MangoClient } from '@jkershaw/mangodb';
 import { DispatchQueueStore } from '../../lib/dispatch-store.js';
 import { deriveCompletedAt, deriveWireStatus, feedbackWithHarvestedAbort, harvestAbortedTargets, mergeLineageFeedback } from '../../lib/dispatch-terminal.js';
-import { isLineageFresh, recomputeLineageRows } from '../../lib/dispatch-lineage-status.js';
+import { isLineageFresh, recomputeLineageRows } from '../../lib/step-state.js';
 
 const URL_KEY = 'acme';
 const TOKEN = 'consumer-1';
