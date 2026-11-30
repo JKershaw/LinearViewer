@@ -123,6 +123,19 @@
   box-shadow: var(--shadow-lg);
   font-family: var(--font-content);
   overflow: hidden; /* keep the header divider flush to the rounded corners */
+  /* LIN-4614: bounded to the viewport. Bottom-anchored and as tall as its
+     content, the panel grew UPWARD on a short screen (a phone, a phone in
+     landscape, a short window) and its head, the only home of × and –, went
+     above the top edge, where a fixed box cannot be scrolled to. A column whose
+     head is not in the scroller keeps both controls on screen; the body is the
+     scroller, so every field and the save buttons stay reachable. The bound
+     subtracts the insets (16px top and bottom here); `100dvh` follows Android's
+     collapsing URL bar, with `100vh` the fallback for engines without it (the
+     public/flight-companion.css pattern). On a tall screen it never binds. */
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
 }
 
 .feedback-popup[hidden] {
@@ -136,6 +149,7 @@
   padding: 10px 14px;
   background: var(--card);
   border-bottom: 1px solid var(--line);
+  flex: none; /* LIN-4614: the head never shrinks or scrolls away */
 }
 
 .feedback-popup-title {
@@ -173,6 +187,12 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  /* LIN-4614: the scroller. `min-height: 0` lets it shrink below its content
+     inside the bounded column; `contain` keeps a scroll at the form's end from
+     dragging the page behind the panel. */
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .feedback-label {
@@ -383,6 +403,9 @@
     left: 8px;
     width: auto;
     bottom: 56px;
+    /* LIN-4614: the 56px bottom inset plus an 8px top margin. */
+    max-height: calc(100vh - 64px);
+    max-height: calc(100dvh - 64px);
   }
 
   /* Buttons stay side-by-side (flex row) even on narrow screens;

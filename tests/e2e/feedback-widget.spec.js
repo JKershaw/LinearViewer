@@ -257,6 +257,89 @@ test.describe('Feedback widget', () => {
     await expect(page.getByTestId('feedback-priority')).toHaveValue('2')
   })
 
+  // LIN-4614: "on mobile, I can't close the feedback widget". The panel is
+  // fixed to the bottom and was as tall as its content, so on a short viewport
+  // it grew upward and its header (the only home of × and –) went above the
+  // top edge, where a fixed box cannot be scrolled to. The panel is now
+  // bounded to the viewport and its body scrolls. Landscape (844 wide) takes
+  // the desktop rule, so it is here to pin that the bound is not phone-only.
+  test.describe('LIN-4614: the open panel fits a short viewport', () => {
+    for (const { width, height } of [
+      { width: 360, height: 560 },
+      { width: 390, height: 640 },
+      { width: 844, height: 390 }
+    ]) {
+      test(`close and minimise stay on screen and the form scrolls (${width}x${height})`, async ({ page, seedLocal }) => {
+        const { urlKey } = await seedLocal()
+        await page.setViewportSize({ width, height })
+        await enableWidget(page, urlKey)
+
+        // Below the frame's drawer breakpoint the trigger lives in the rail,
+        // which the band's ☰ opens; that is the reporter's path on a phone.
+        const bandMenu = page.locator(SELECTORS.nav.bandMenu)
+        if (await bandMenu.isVisible()) await bandMenu.click()
+        await page.getByTestId('nav-feedback-trigger').click()
+        await expect(page.getByTestId('feedback-popup')).toBeVisible()
+
+        const inView = (testId) => page.getByTestId(testId).evaluate((el) => {
+          const r = el.getBoundingClientRect()
+          return {
+            top: r.top, bottom: r.bottom, left: r.left, right: r.right,
+            vw: window.innerWidth, vh: window.innerHeight
+          }
+        })
+        const expectInside = (r, what) => {
+          expect(r.top, `${what} top`).toBeGreaterThanOrEqual(0)
+          expect(r.left, `${what} left`).toBeGreaterThanOrEqual(0)
+          expect(r.bottom, `${what} bottom`).toBeLessThanOrEqual(r.vh)
+          expect(r.right, `${what} right`).toBeLessThanOrEqual(r.vw)
+        }
+
+        // The panel and both header controls are wholly inside the viewport.
+        expectInside(await inView('feedback-popup'), 'panel')
+        expectInside(await inView('feedback-close'), 'close')
+        expectInside(await inView('feedback-minimize'), 'minimise')
+
+        // Bounding the panel must not trade one lost control for another: the
+        // body is the scroller, so the save buttons are reached by scrolling it.
+        const body = page.locator('.feedback-popup-body')
+        const scroll = await body.evaluate((el) => ({ sh: el.scrollHeight, ch: el.clientHeight }))
+        expect(scroll.sh, 'the form is taller than the panel at this height, so the body scrolls').toBeGreaterThan(scroll.ch)
+        await body.evaluate((el) => { el.scrollTop = el.scrollHeight })
+        for (const id of ['feedback-submit', 'feedback-submit-triage', 'feedback-submit-autopilot']) {
+          expectInside(await inView(id), id)
+        }
+        // Scrolling the body never moves the header.
+        expectInside(await inView('feedback-close'), 'close after scroll')
+
+        // The real tap path: Playwright's click refuses an element that is off
+        // screen or covered, so this is the user's tap, not a dispatched event.
+        await body.evaluate((el) => { el.scrollTop = 0 })
+        await page.getByTestId('feedback-message').fill('draft typed on a phone')
+        await page.getByTestId('feedback-close').click()
+        await expect(page.getByTestId('feedback-popup')).toBeHidden()
+        // Close is minimise: the draft survives (its localStorage contract).
+        const draft = await page.evaluate(() => localStorage.getItem('feedback-widget-draft'))
+        expect(JSON.parse(draft).message).toBe('draft typed on a phone')
+      })
+    }
+
+    // The tall-screen half of "everything it does on a tall screen stays as it
+    // is": with room to spare the panel is content-height and its body does not
+    // scroll, so the bound is inert on desktop.
+    test('on a tall viewport the panel is unbounded by the fix and the body does not scroll', async ({ page, seedLocal }) => {
+      const { urlKey } = await seedLocal()
+      await page.setViewportSize({ width: 1280, height: 1000 })
+      await enableWidget(page, urlKey)
+      await page.getByTestId('nav-feedback-trigger').click()
+      await expect(page.getByTestId('feedback-popup')).toBeVisible()
+      const m = await page.locator('.feedback-popup-body').evaluate((el) => ({
+        sh: el.scrollHeight, ch: el.clientHeight
+      }))
+      expect(m.sh).toBeLessThanOrEqual(m.ch)
+    })
+  })
+
   // LIN-704: a selected screenshot must be removable (a native file input
   // cannot be cleared by the user), and a failed client-side read must not
   // dead-end the user on the same unreadable file.
