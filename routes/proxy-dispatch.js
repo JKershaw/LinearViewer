@@ -33,6 +33,16 @@ const MAX_IDENTIFIER_LENGTH = 100;     // Issue identifiers
 // free of control characters. The store lookup is workspace-scoped on top of this.
 const isBadDispatchId = (id) => !id || id.length > MAX_IDENTIFIER_LENGTH || DANGEROUS_CHARS_REGEX.test(id);
 
+/** An ISO string for a stored Date (or the value as stored), null when absent. */
+const toIso = (v) => v?.toISOString?.() ?? v ?? null;
+
+/**
+ * Has the row's step ended (done, failed or stopped, by its STORED state)? The long poll's terminal test (LIN-4620):
+ * the same rule the list reports, so a watcher and the list never disagree. A `blocked` (waiting) or `[pending]`
+ * (parked) step has not ended and keeps holding the poll (LIN-2079).
+ */
+const stepEnded = (item) => isEndedState(item.step?.storedState);
+
 // Shapes a store item into the watch-endpoint response body. Shared by the
 // immediate short-poll and the long-poll.
 //
@@ -49,16 +59,6 @@ const isBadDispatchId = (id) => !id || id.length > MAX_IDENTIFIER_LENGTH || DANG
 // row — `{ wouldSkip, reason }` — or null on every non-wake row. It is a
 // READ-ONLY annotation: the shadow is recorded at mint time and nothing here
 // can suppress a wake.
-/** An ISO string for a stored Date (or the value as stored), null when absent. */
-const toIso = (v) => v?.toISOString?.() ?? v ?? null;
-
-/**
- * Has the row's step ended (done, failed or stopped, by its STORED state)? The long poll's terminal test (LIN-4620):
- * the same rule the list reports, so a watcher and the list never disagree. A `blocked` (waiting) or `[pending]`
- * (parked) step has not ended and keeps holding the poll (LIN-2079).
- */
-const stepEnded = (item) => isEndedState(item.step?.storedState);
-
 function formatDispatchWatch(item, meta = null, wakeShadow = null, liveConsumerLastSeenAt = null) {
   // LIN-4620: the REPORTED status is the step's word (`statusWordOf`, lib/step-state.js), read from the step values
   // stored on the row (`stepViewOfId`), the same word `GET /api/proxy/dispatch` reports for it. It replaced the per-row
