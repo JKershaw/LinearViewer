@@ -136,6 +136,7 @@ describe('source sweep (no unaccounted inline code)', () => {
     ['lib/components/page.js', 'theme pre-paint + data loader'],
     ['lib/render-pages.js', 'repo-picker filter'],
     ['lib/render-settings.js', 'model-pricing listener'],
+    ['lib/render-library.js', 'the Baby emulator (lib/library-baby.js), hash-pinned in LIBRARY_CSP'],
   ]);
 
   test('inline <script> markup only appears in the allow-listed files', () => {

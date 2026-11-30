@@ -325,3 +325,152 @@
     margin: var(--space-4) 0 0;
   }
 }
+
+/* Captioned figures, pull quotes and the Baby (John, 30 November 2026). The
+   renderer builds each from a markdown convention (lib/library.js), so the
+   markup is fixed and raw HTML in a document stays escaped. */
+.library-doc__body figure {
+  margin: var(--space-5) 0;
+}
+
+.library-doc__body figure.library-figure,
+.library-doc__body figure.library-baby {
+  max-width: none;
+  clear: right;
+}
+
+.library-doc__body figure.library-figure img {
+  max-width: min(100%, 44rem);
+  margin: 0 auto;
+}
+
+.library-doc__body figcaption {
+  max-width: 68ch;
+  margin: var(--space-2) auto 0;
+  color: var(--muted);
+  font-size: 0.86em;
+  line-height: 1.5;
+}
+
+.library-doc__body figure.library-pull {
+  margin: var(--space-5) 0;
+  padding: var(--space-1) 0 var(--space-1) var(--space-3);
+  border-left: 3px solid var(--brand);
+}
+
+.library-doc__body figure.library-pull blockquote {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--text);
+}
+
+.library-doc__body figure.library-pull blockquote p {
+  margin: 0;
+  font-size: 1.35em;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.library-doc__body figure.library-pull figcaption {
+  margin: var(--space-2) 0 0;
+  font-family: var(--font-structural);
+  font-size: 0.8em;
+}
+
+/* The Baby: its store drawn as the monitor tube showed it. The page script
+   (BABY_SCRIPT in lib/library-baby.js) reads these colours for its canvas. */
+.library-baby {
+  --baby-bg: #eef3f2;
+  --baby-dim: #8fb5af;
+  --baby-ink: #5b9d95;
+  --baby-hi: #0b5f58;
+  --baby-stop: #b26b00;
+}
+.theme-dark .library-baby {
+  --baby-bg: #12201f;
+  --baby-dim: #2f5b55;
+  --baby-ink: #3f8f86;
+  --baby-hi: #8ff3e4;
+  --baby-stop: #f0b44c;
+}
+
+/* Doubled class so these paragraphs beat `.library-doc__body p` and line up with the tube. */
+.library-doc__body .library-baby__title {
+  max-width: 44rem;
+  margin: 0 auto var(--space-2);
+  font-weight: 700;
+}
+
+.library-baby__tube {
+  position: relative;
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: var(--space-3);
+  background: var(--baby-bg);
+  border-radius: var(--radius-md);
+}
+
+.library-baby__tube svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.library-baby__cells rect { fill: var(--baby-ink); }
+.library-baby__cells circle { fill: var(--baby-dim); }
+.library-baby__cells .library-baby__row--hi rect { fill: var(--baby-hi); }
+.library-baby__cells .library-baby__row--stop rect { fill: var(--baby-stop); }
+
+.library-baby__tube text {
+  font-family: var(--font-structural);
+  font-size: 8.4px;
+  fill: var(--muted);
+}
+
+.library-baby__tube text.library-baby__n {
+  text-anchor: end;
+  font-size: 7px;
+}
+
+.library-baby__bracket {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 0.8;
+}
+
+.library-baby__canvas {
+  position: absolute;
+  pointer-events: none;
+}
+
+.library-doc__body .library-baby__controls {
+  max-width: 44rem;
+  margin: var(--space-3) auto 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.library-baby__run {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.45em 1.1em;
+  border: 0;
+  border-radius: 999px;
+  background: var(--brand);
+  color: var(--bg);
+  cursor: pointer;
+}
+
+.library-baby__run:disabled {
+  opacity: 0.8;
+  cursor: default;
+}
+
+.library-baby__status {
+  font-family: var(--font-structural);
+  font-size: 0.8em;
+  color: var(--muted);
+}
