@@ -74,6 +74,7 @@ import { localProvider } from '../lib/providers/local/index.js';
 import { getProviderForWorkspace } from '../lib/providers/registry.js';
 import { collectIssueAttachments } from '../lib/proxy-wire.js';
 import { getRecommendation } from '../lib/openrouter.js';
+import { openRouterFailureOf } from '../lib/openrouter-error.js';
 import { resolveChatCredential, freeTierRefusalBlock } from '../lib/chat-request.js';
 import { prepareRecommendationInput } from '../lib/recommendation-input.js';
 import { resolveRecommendation, describeDescent, armHopSignal } from '../lib/recommend-recurse.js';
@@ -1553,8 +1554,19 @@ export function createProxyRoutes({ proxyTokenStore, proxyEventStore, agentStatu
    * Map a recommendation error to { status, body }. Shared by GET /recommend
    * and POST /recommend-and-dispatch so both surfaces report issue-not-found /
    * OpenRouter / graphql failures identically.
+   *
+   * LIN-4615: an OpenRouter failure is mapped by its class FIRST, before any message
+   * test. OpenRouter's 401 body is "User not found.", so the "not found" arm below used to
+   * turn a rejected key into `404 Issue not found`. The typed reply names OpenRouter and the
+   * reason and never carries the upstream text. The untyped "OpenRouter" arm is what is
+   * left for errors with no upstream status (a missing key, LIN-1516's lane; an empty reply).
    */
   function recommendErrorResponse(err, req) {
+    const openRouter = openRouterFailureOf(err);
+    if (openRouter) {
+      console.error('Proxy /recommend OpenRouter failure:', err.message);
+      return openRouter;
+    }
     if (err.message?.includes('not found')) {
       return { status: 404, body: { error: 'Issue not found' } };
     }

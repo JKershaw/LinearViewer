@@ -36,6 +36,7 @@ import { registerSessionsRoutes, registerRunEvidenceRoutes } from './workspace-a
 export { feedbackSubmitLimiter } from './workspace-api-feedback.js';
 import { isHermeticTestToken } from '../lib/should-mock-ai.js';
 import { failureOf, openIssue, refuseFreeTier } from './workspace-api-steps.js';
+import { openRouterFailureOf } from '../lib/openrouter-error.js';
 import { isRecommendationEnabled, getRecommendation, getRecommendationStream, getModelDisplayName } from '../lib/openrouter.js';
 import { resolveChatCredential, isAiUnavailable, checkFreeTierGate, isFlagFreeTier, freeTierRefusalBlock } from '../lib/chat-request.js';
 import { getModelCatalog, isFreeModel } from '../lib/openrouter-catalog.js';
@@ -299,7 +300,10 @@ export function createWorkspaceApiRoutes({ workspaceFromUrl, freeTierStore, getO
     } catch (error) {
       if (closed) return;
       console.error('Streaming recommendation error:', error);
-      sendSSE(res, 'error', { error: error.message });
+      // LIN-4615: an OpenRouter failure names OpenRouter and its class, from a fixed table;
+      // its message holds the upstream body, so it is never relayed. Other errors are unchanged.
+      const openRouter = openRouterFailureOf(error);
+      sendSSE(res, 'error', openRouter ? openRouter.body : { error: error.message });
     } finally {
       sseKeepalive.stop();
       if (!closed) res.end();

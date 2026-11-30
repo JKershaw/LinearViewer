@@ -88,6 +88,7 @@ export { buildCensusSeedText };
 import { filterChatTurns } from '../lib/chat-transcript.js';
 import { streamChat as defaultStreamChat, streamChatWithTools as defaultStreamChatWithTools, isToolCapableModel, SUGGESTED_MODEL_IDS, isSuggestedModel, getModelDisplayName, getModelPricingHint } from '../lib/openrouter.js';
 import { buildModelOptions, getModelCatalog as defaultGetModelCatalog } from '../lib/openrouter-catalog.js';
+import { chatFailureFrameOf } from '../lib/openrouter-error.js';
 import { shouldMockAi } from '../lib/should-mock-ai.js';
 import { createChatToolCatalog as defaultCreateChatToolCatalog, CHAT_TOOL_RESULT_BUDGETS } from '../lib/chat-tools.js';
 import { buildFlightCompanionMessages } from '../lib/prompts/flight-companion-brief.js';
@@ -672,11 +673,13 @@ export function createFlightCompanionRoutes({
         return;
       }
       console.error('Flight Companion turn error:', error);
-      // The frame the browser has always received, unchanged: a FIXED generic
-      // message under `message`. Not `error.message` — this is the one place a
-      // refactor is most tempted to "improve" by forwarding the real text, and
-      // that would both change the client's payload shape and hand the browser
-      // internal error strings it has never been given.
+      // The frame is a FIXED message under `message`, from a fixed table. Not
+      // `error.message` — this is the one place a refactor is most tempted to
+      // "improve" by forwarding the real text, and that would hand the browser
+      // internal error strings (and an upstream body) it has never been given.
+      // LIN-4615: an OpenRouter failure picks its class's sentence from that
+      // table and adds the class fields; anything else is the generic message
+      // it has always been (`chatFailureFrameOf`, lib/openrouter-error.js).
       //
       // The headers are always up by the time a model error lands
       // (`onStreamStart` fires before the model call), so this is the same
@@ -685,7 +688,7 @@ export function createFlightCompanionRoutes({
       // also gets a frame, exactly as it did before: matching the old behaviour
       // is the job, not improving on it inside a refactor.
       startStream();
-      sendSSE(res, 'error', { message: 'Failed to generate a response' });
+      sendSSE(res, 'error', chatFailureFrameOf(error));
       res.end();
     }
   });
@@ -813,7 +816,7 @@ export function createFlightCompanionRoutes({
       }
       console.error('Flight Companion boot error:', error);
       startStream();
-      sendSSE(res, 'error', { message: 'Failed to generate a response' });
+      sendSSE(res, 'error', chatFailureFrameOf(error));
       res.end();
     }
   });

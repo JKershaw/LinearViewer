@@ -387,36 +387,11 @@ describe('LIN-2631: hop usage is summed onto the final done', () => {
   });
 });
 
-describe('LIN-2631: the extraction must not change what the browser receives on failure', () => {
-  test('the SSE error frame is a FIXED generic message, never the internal error text', () => {
-    // Found by diffing the pre-extraction handler's statements against the new
-    // core + route rather than trusting that "the code moved". My first draft
-    // sent `{ error: error.message }` — a different payload KEY and a leak of
-    // internal error strings to the browser, in a PR whose whole claim is
-    // "behaviour byte-identical".
-    const ROUTE_SRC = readFileSync(new URL('../../routes/flight-companion.js', import.meta.url), 'utf8');
-    assert.match(ROUTE_SRC, /sendSSE\(res, 'error', \{ message: 'Failed to generate a response' \}\)/);
-    // The internal text must not reach the wire from the turn handler's catch.
-    const turnStart = ROUTE_SRC.indexOf("router.post('/workspace/:urlKey/api/flight-companion/turn'");
-    const turnEnd = ROUTE_SRC.indexOf('Failed to generate a response', turnStart);
-    const handler = ROUTE_SRC.slice(turnStart, turnEnd);
-    assert.match(handler, /client disconnected mid-turn/, 'the slice must reach the handler\'s own catch');
-    assert.doesNotMatch(handler, /sendSSE\([^)]*error\.message/);
-  });
-
-  test('a throw before the stream opens still reaches the client as a frame, not a bare 500', () => {
-    // The pre-extraction handler wrote its SSE headers up front, so EVERY throw
-    // produced an error frame. Answering a pre-stream throw with 500 JSON
-    // instead would be a different client contract for a store fault.
-    const ROUTE_SRC = readFileSync(new URL('../../routes/flight-companion.js', import.meta.url), 'utf8');
-    const turnStart = ROUTE_SRC.indexOf("router.post('/workspace/:urlKey/api/flight-companion/turn'");
-    const turnEnd = ROUTE_SRC.indexOf('Failed to generate a response', turnStart);
-    const handler = ROUTE_SRC.slice(turnStart, turnEnd);
-    assert.doesNotMatch(handler, /status\(500\)|serverError\.json|jsonError\(res, 500/, 'the turn handler has never answered a throw with 500');
-    // The catch opens the stream itself if the throw beat `onStreamStart`.
-    assert.match(handler, /startStream\(\);\s*\n\s*sendSSE\(res, 'error'/);
-  });
-});
+// LIN-2631's failure-frame pins (a fixed message, never `error.message`; a pre-stream throw still
+// gets a frame, never a 500) read the route's source for one literal frame. LIN-4615 gave an
+// OpenRouter failure its own fixed sentence, so they are now behaviour tests that drive the real
+// routes with a throwing `chatClient`: tests/unit/lin-4615-openrouter-error-class.test.js, "4: the
+// chat failure frames" (the generic frame, no internal text, and the pre-stream throw).
 
 describe('LIN-2631 review round 1: the gate is EXTRACTED, not duplicated', () => {
   const ROUTE_SRC = readFileSync(new URL('../../routes/flight-companion.js', import.meta.url), 'utf8');
