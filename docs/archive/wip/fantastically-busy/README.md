@@ -16,6 +16,8 @@ git log --reverse -p -- docs/archive/wip/fantastically-busy/essay.md
 
 The early versions are shorter and hang together well. The middle ones gather depth (the slavery behind the cotton, the women who did the checking, Alan Watts on written laws) and slowly lose their shape. The essay ends up demonstrating its own argument, and the later commits are the attempt to bring it back.
 
+Version 6 takes a different route. Instead of another round of edits, it was written again from its purpose by a single writer, using the earlier versions as a quarry: about a third of its sentences come from version 5 word for word, and the shape, the joins and much of the argument are new.
+
 ## Files
 
 - `essay.md`: the text of the essay at this version.
