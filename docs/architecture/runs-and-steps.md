@@ -1,0 +1,175 @@
+# Runs and steps
+
+Scope: the words Harbour uses for work an agent does, the states each level can be in, and the one rule that
+decides them (LIN-4617, written by its first piece, LIN-4620). Every surface that says whether something is
+finished (the proxy API, the Dispatch page, the run, task, Home and Runs pages, the Live console, the observer,
+the ticket closer, the KPIs and the records) reads this rule; none decides it on its own.
+
+## The levels
+
+A person thinks in tasks, runs and steps. Nobody thinks in rows.
+
+| Level | What it is | Its id today |
+|---|---|---|
+| **delivery** | One dispatch row: a prompt delivered to an agent. Internal; seen only when debugging. A wake, a follow-up note and a rework are each a delivery. | the row's `_id` |
+| **step** | One agent session's work: a stage (survey, plan, build, review, close-out…) plus its leftover and its reworks. Every delivery taken into that session belongs to the step, wakes included. | `rootItemId` |
+| **run** | What a person kicked off: a supervisor step (an autopilot) and the worker steps it dispatched. A run with no workers is one step. | `sessionGroupId` |
+| **task** | The ticket. It has runs. | the issue identifier |
+
+Two more words:
+
+- A **pass** is one stage's turn inside a step. It is what the records layer files under (today the records `run`
+  kind and a credential's `runRecordId`). A step that is reworked has more than one pass.
+- **Reports-to** is the delivery whose step receives this delivery's wakes: for a worker, its supervisor's
+  delivery. Today it is the row field `sessionId`.
+
+**"Session"** means only the agent's own process (a Claude Code or OpenCode session that a runner keeps
+alive). It no longer names a level: Simple Dispatcher's internal session code keeps its name, and Harbour does
+not call a step or a run a session.
+
+## Which step a delivery belongs to
+
+One function, `membership` in `lib/step-state.js`, read through one accessor, `stepIdOf(row)`:
+
+1. An abort row (Home's Stop, `abort: true`) is never a member of any step. Its `[aborted]` is attributed to
+   the delivery it targets (LIN-1261 F2).
+2. A wake (`kind: 'wake'`) belongs to the step of its `followUpTo` target, resolved recursively. Since LIN-4620
+   a wake is stamped with that step id when it is created (`_deliverWake`); a wake stored before then is
+   backfilled once per boot after listen (`backfillWakeStepIds`, scheduled by `scheduleStepBackfills` in
+   `server.js`), and until then is never trusted as fresh, so it is re-derived on every read. When the target is outside the rows read, a wake's own step id is used once it differs from the
+   wake's own id (a tagged post reconciles it), else the `followUpTo` id.
+3. Any other delivery: its step id, else the first feedback entry carrying one, else its own id.
+
+A step is never keyed by the run id or the reports-to id, and a wake joins its supervisor's step, never a
+worker's. That keeps sibling workers apart (LIN-1469 I1, LIN-1468: a sibling's `[done]` never ends another).
+
+## The states
+
+A step and a run are each in exactly one state at a time.
+
+| State | Means | From |
+|---|---|---|
+| **queued** | Delivered, not yet picked up. | a row still in the queue (it has no step fields yet) |
+| **working** | Picked up and not ended, or picked up again after an end. | a taken delivery with no later status event |
+| **waiting on you** | The agent asked a person and stopped until they answer. | `[blocked]` |
+| **parked** | The agent is waiting on something outside it (CI, a child run), not on a person. | `[pending]` |
+| **done** | Ended and reported its result. | `[done]` |
+| **failed** | Ended without its result. | `[failed]` |
+| **stopped** | Ended by a person or by Harbour without an outcome of its own: aborted, closed with no outcome, never ran, or a quiet worker left behind by an ended run. | `[aborted]`, a closed stamp with no outcome, `cancelled`/`expired` |
+
+The words a page shows come from `STATE_WORDS` (`lib/task-state.js`), never spelled per page:
+`STEP_STATE_WORDS` (`lib/step-state.js`) maps each state to its word (waiting on you is `STATE_WORDS['needs-you']`).
+
+### A step's state
+
+`deriveStepState` in `lib/step-state.js`. Every delivery of a step stores the step's state and end, so a page that
+reads any one of them reads the same answer. A delivery's `feedbackCount` stays its own (LIN-1470: its entries plus
+its step siblings' step-tagged entries posted at or after its dispatch); the rule changed the state, not the count.
+
+- The step's entries are every taken delivery's entries that are untagged or tagged with the step id; an entry
+  tagged with another step speaks for that step, and a child agent's words never speak for the step (LIN-4559).
+- The latest status event across the step's deliveries decides, but only if it is not older than the newest
+  delivery picked up in the step. A delivery taken after an end means the step is working again: a rework after
+  `[done]` is working, on every delivery of the step. A delivery is picked up at its `resolvedAt`, never earlier
+  than its `dispatchedAt`.
+- An abort is final (LIN-4080): nothing after it revives the step. An abort harvested from an abort row applies
+  to the whole step, but only when it is not older than the step's last end (LIN-1261 F1).
+- A `handed-on` stamp is not an end: it says the session moved on to a later delivery of the same step.
+- A step closed with no outcome reads stopped: its newest delivery carries a stamp other than `handed-on` and no
+  end decides. An older delivery's stamp does not close the step.
+- Deliveries still queued have no step fields and read queued. Rows derived under an older rule carry an older
+  rule version and are re-derived (at deploy, and by the read-time self-heal).
+
+### A run's state
+
+`deriveRunState` in `lib/step-state.js`. A run's state is its supervisor step's state, with two rules so that a
+finished run never shows anything as running:
+
+- A worker step that is unfinished and active in the last 15 minutes keeps the run working.
+- An unfinished worker step that has been quiet for longer, under a run whose supervisor step has ended, reads
+  stopped.
+
+15 minutes (`RECENT_ACTIVITY_MS`) is the one notion of "recently active" (Simple Dispatcher posts at least every 10 minutes,
+`HEARTBEAT_POST_CAP_MS`). It applies to unfinished steps only.
+
+## What every row stores
+
+Every delivery stores its step's values, so a reader of any subset of a step's rows reads the same answer
+(`lib/step-state.js`, written by `recomputeLineageRows`):
+
+| Field | What it holds |
+|---|---|
+| `stepState` | the step's state (the table above) |
+| `lineageStatus`, `lineageCompletedAt` | the step's status word on the wire and when it ended |
+| `lineageFeedbackCount` | the row's own count (LIN-1470) |
+| `stepLastActivityAt` | the step's latest entry or take, for the run rule's 15-minute clock |
+| `stepRuleVersion` | the `STEP_RULE_VERSION` the values were derived under |
+| `lineageBasis`, `lineageStatusBasis` | the input counter and the counter the values were derived from (the compare-and-set) |
+
+A row is fresh only when both its basis and its rule version are current. A row stored under an older rule (or none)
+is never served as stored: the read-time self-heal re-derives it, and `backfillStepRuleVersion` re-derives every such
+row once after a deploy. Bump `STEP_RULE_VERSION` whenever the rule changes what a row stores. A run's state is read
+from these stored values (`runStatesOf`): no feedback and no extra read, given the run's root row.
+
+## What the surfaces report
+
+The proxy API (`GET /api/proxy/dispatch`, `GET /api/proxy/dispatch/:id`) and the Dispatch page's history read the
+stored values through one store read, `stepViewsOf` (`lib/dispatch-store.js`): the page's rows healed, and every row
+of their runs read in one batched query, so a run's state sees all its workers. Each row reports:
+
+| Field | Meaning |
+|---|---|
+| `status` (proxy) / `outcome` (Dispatch page) | the status word, from the step's STORED state (`statusWordOf`); what `?status=` filters on |
+| `stepState` | the step as shown in its run (`runStatesOf`): a quiet unfinished worker under an ended supervisor reads `stopped` |
+| `runState` | the run's state; null when the run's root row is gone |
+| `stepLastActivityAt` | the step's last activity |
+| `stepWords` (Dispatch page) | the `STATE_WORDS` word for `stepState` |
+
+**The status word keeps every value it had**, so an agent filtering `?status=done` or polling for `taken` keeps
+working; it is now decided by the step's stored state:
+
+| Step state | Status word |
+|---|---|
+| queued | `queued` (a row still in the queue) |
+| working | `taken` |
+| parked | `taken` (a `[pending]` park always read `taken`) |
+| waiting on you | `blocked` |
+| done | `done`, or `skipped` (an abort row whose cancel was refused) |
+| failed | `failed` |
+| stopped | `aborted` or `closed`, or the stored `cancelled` / `expired` of a row that never ran |
+
+`?status=<word>` selects the rows whose stored state gives that word (`storedFilterForStatus`). The word reads the
+stored state, not the run-adjusted one, because only stored values can be filtered in the database; `stepState` and
+`runState` carry the run's view. The long poll of `GET /api/proxy/dispatch/:id?wait=` ends when the step has ended
+(done, failed, stopped), and the Dispatch page follows a row live only while its shown state is working or parked.
+
+What the later pieces still own, each reading this rule when it lands: the Live console lanes, events and timeline,
+and the one clock (P2); the run page, task page, Home and the Runs page (P3); the observer, the ticket closer, liveness,
+`computeWait`, `isLoopTerminal`, the KPIs, the effort readout and the run records (P4); then the renames (R1 to R4).
+The marker-import census (`tests/unit/lin-4620-marker-import-census.test.js`) lists their modules until then.
+
+## Old names and new names
+
+Behaviour lands first under today's stored names (P1 to P4), read through one accessor per field; the stored
+names change in the renames (R1 to R4). **Stored field names stay as they are until R3**, the data migration.
+
+| Old | New |
+|---|---|
+| `rootItemId` | `stepId` |
+| `sessionId` (row field) | `reportsTo` |
+| `sessionGroupId` | `runId` |
+| records kind `run`, the `"run"` field, `runRecordId` | kind `pass`, `"pass"`, `passId` |
+| a record's `lineage` | `step` |
+| `lineageStatus`, `lineageCompletedAt`, `lineageFeedbackCount`, `lineageBasis`, `lineageStatusBasis` (stored on rows) | `stepStatus`, `stepCompletedAt`, `stepFeedbackCount`, `stepBasis`, `stepStatusBasis` |
+| `deriveLineageFields`, `lib/lineage-membership.js`, `lib/dispatch-lineage.js`, `lib/dispatch-lineage-status.js`, `_buildSessions`/`getSessionsFor*`, `/session/:id` | `deriveStepFields`, `lib/step-membership.js`, `lib/step-groups.js`, `lib/step-state.js`, `buildRuns`/`getRunsFor*`, `/run/:id` (the old URL redirects) |
+
+Prompt wording follows ("Your run:" becomes "Your pass:").
+
+## What holds it in place
+
+- `tests/unit/lin-4620-step-agreement.test.js`: one fixture (LIN-3510's shape, a rework after `[done]`, a wake
+  not yet tagged, two workers under one supervisor) and every surface's step and run state for it. Each later
+  piece adds its surfaces to the same fixture.
+- `tests/unit/lin-4620-marker-import-census.test.js`: a module outside an allowlist that imports a status-marker
+  parser from `lib/dispatch-terminal.js` fails. The allowlist only shrinks; the task closes with only the owner
+  of the rule left.

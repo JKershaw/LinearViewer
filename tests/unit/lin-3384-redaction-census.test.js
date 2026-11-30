@@ -149,8 +149,9 @@ const TABLE = {
   'lib/model-routing-history.js :: readModelsHistory': [SRV, 1],
   // routes — explicit allow-list / projection
   'routes/proxy-dispatch.js :: /api/proxy/dispatch': [PRJ, 3],
-  'routes/proxy-dispatch.js :: /api/proxy/dispatch/:id': [PRJ, 1],
-  'routes/proxy-dispatch.js :: liveSeen': [PRJ, 1], // the :id watch long-poll re-read, keyed lexically after LIN-3367's const liveSeen arrow
+  // LIN-4620: the :id watch's first read and its long-poll re-read are one helper, `readItem` (each read carries the
+  // row's step view), so the two sites (the route body and the re-read keyed after `liveSeen`) are this one.
+  'routes/proxy-dispatch.js :: readItem': [PRJ, 1],
   // LIN-4560: the live transcripts read's point reads of each followed row; the reply is an explicit projection (each
   // row's id, liveness and masked transcript entries), never the row, its prompt or a token.
   'routes/dispatch.js :: readSnapshot': [PRJ, 1],

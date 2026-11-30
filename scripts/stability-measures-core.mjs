@@ -598,7 +598,7 @@ const ENDED_STATUSES = new Set(['cancelled', 'expired', 'done', 'failed', 'abort
 /**
  * A history row that ran keeps `status: 'taken'` and records its end in `lineageStatus` (lib/dispatch-store.js
  * listHistoryLineageRows: `taken` is a running row, `lineageStatus: null`). The terminal lineage statuses are
- * lib/dispatch-lineage-status.js LINEAGE_TERMINAL_STATUSES; `closed` is a bookkeeping stamp, not a run's end, so a
+ * lib/step-state.js LINEAGE_TERMINAL_STATUSES; `closed` is a bookkeeping stamp, not a run's end, so a
  * `closed` leftover stays held.
  */
 const ENDED_LINEAGE_STATUSES = new Set(['done', 'failed', 'aborted', 'skipped']);

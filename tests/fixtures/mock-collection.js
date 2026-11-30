@@ -134,6 +134,14 @@ export function createMockCollection() {
     // applied (LIN-3009's feedbackVersion guard counter relies on this: a
     // legacy row with no feedbackVersion field must become 1 on its first
     // $inc, not throw or stay absent).
+    // $max (LIN-4620): mirrors Mongo — set the field when it is missing or the value is greater (Dates by time).
+    if (update.$max) {
+      next = { ...next };
+      const num = (v) => (v instanceof Date ? v.getTime() : v);
+      for (const [field, value] of Object.entries(update.$max)) {
+        if (next[field] == null || num(value) > num(next[field])) next[field] = value;
+      }
+    }
     if (update.$inc) {
       next = { ...next };
       for (const [field, delta] of Object.entries(update.$inc)) {

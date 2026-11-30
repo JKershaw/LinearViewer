@@ -36,7 +36,7 @@ const T2 = '2026-06-22T11:00:00.000Z';
 // (tests/fixtures/dispatch-list-store.js). LIN-3812: the list reads the lineage
 // status/completedAt/feedbackCount PERSISTED on each history row, derived at write
 // time; a seeded row has none yet, so the store's read-time self-heal derives it,
-// which is the same derivation (lib/dispatch-lineage-status.js) every writer runs.
+// which is the same derivation (lib/step-state.js) every writer runs.
 async function buildApp({ queued = [], history = [] } = {}) {
   const store = await seededStore({ queued, history });
   const app = express();
@@ -724,7 +724,9 @@ describe('LIN-2079 — derived `blocked` on the list endpoint (FIX-PROVING)', ()
     const { body } = await get(app, '/api/proxy/dispatch');
     assert.equal(body.items.find(i => i.id === 'later-1').status, 'taken',
       'a row dispatched after the [blocked] landed is running — it must not inherit it');
-    assert.equal(body.items.find(i => i.id === 'parked-1').status, 'blocked', 'the parked row itself is unaffected');
+    // LIN-4620: one state per step; a delivery taken after the [blocked] means the step is working again, so the
+    // earlier row of the step reads running too.
+    assert.equal(body.items.find(i => i.id === 'parked-1').status, 'taken', 'the step is working again: every row of it says so');
   });
 
   test('B6 — kind:"blocked" and status:"blocked" are independent fields (namespace collision, both directions)', async () => {

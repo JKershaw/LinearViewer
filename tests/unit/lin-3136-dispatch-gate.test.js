@@ -32,6 +32,7 @@ import { buildApp, call, BASE_DEPS, ACME } from './lib/proxy-fake-deps.js';
 import { requireGrant } from '../../lib/require-grant.js';
 import { createDispatchRoutes } from '../../routes/proxy-dispatch.js';
 import { createKickoffRoutes } from '../../routes/proxy-kickoff.js';
+import { withStepViews } from '../fixtures/step-view-stub.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO = join(__dirname, '../..');
@@ -63,7 +64,7 @@ function gatedApp({ scope, grants }) {
       })
     },
     workspacePreferencesStore: { getWorkspacePreferences: async () => ({}) },
-    dispatchQueueStore: {
+    dispatchQueueStore: withStepViews({
       ...base.dispatchQueueStore,
       addItem: async (urlKey, item) => {
         spy.added.push(item);
@@ -75,7 +76,7 @@ function gatedApp({ scope, grants }) {
       listItems: async () => { spy.reads++; return []; },
       listHistoryLineageRows: async () => { spy.reads++; return { items: [], total: 0 }; },
       ensureLineageStatus: async () => {}
-    }
+    })
   });
   return { app, spy };
 }
@@ -210,7 +211,7 @@ describe('LIN-3136 criterion 12(b)/(c) — one limiter pass and one token valida
     const requireWriteScope = () => (req, res, next) => next();
     const shared = {
       proxyLimiter: limiter, authenticateProxyToken, requireWriteScope, requireGrant,
-      logEvent: () => {}, dispatchQueueStore: {}, proxyTokenStore: {}, workspacePreferencesStore: {},
+      logEvent: () => {}, dispatchQueueStore: withStepViews({}), proxyTokenStore: {}, workspacePreferencesStore: {},
       resolveProviderAccess: async () => ({}), workspaceUnavailable: () => {}, denyIfUnsupported: () => false,
       resolvePromptIssueContext: async () => ({}), relayDispatchRefusal: () => false,
       graphqlErrorStatus: () => 500, PROXY_ATTACH_FAILED_MESSAGE: 'x'

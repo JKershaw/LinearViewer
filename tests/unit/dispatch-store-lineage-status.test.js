@@ -1,6 +1,6 @@
 /**
  * LIN-3812 — write-time persistence of the lineage list fields
- * (`lineageStatus` / `lineageCompletedAt` / `lineageFeedbackCount`, lib/dispatch-lineage-status.js).
+ * (`lineageStatus` / `lineageCompletedAt` / `lineageFeedbackCount`, lib/step-state.js).
  *
  * Real MangoDB tmpdir, not the mock: the fan-out is `updateMany` with `$lte`/`$ne`/`null`
  * filters, the closers use `$nin`, and the races are about real compare-and-set semantics.
@@ -18,7 +18,7 @@ import { join } from 'node:path';
 import { MangoClient } from '@jkershaw/mangodb';
 import { DispatchQueueStore } from '../../lib/dispatch-store.js';
 import { deriveCompletedAt, deriveWireStatus, feedbackWithHarvestedAbort, harvestAbortedTargets, mergeLineageFeedback } from '../../lib/dispatch-terminal.js';
-import { isLineageFresh, recomputeLineageRows } from '../../lib/dispatch-lineage-status.js';
+import { deriveStepState, isLineageFresh, membership, recomputeLineageRows } from '../../lib/step-state.js';
 
 const URL_KEY = 'acme';
 const TOKEN = 'consumer-1';
@@ -37,6 +37,35 @@ function resolveListRows(merged, siblingsByAnchor) {
     return { ...i, _lineageFeedback: lineageFeedback, _terminalFeedback: terminalFeedback, status: deriveWireStatus({ feedback: terminalFeedback, bookkeeping: i.bookkeeping }) || i.status };
   });
 }
+
+// --- LIN-4620: the status and end are the step's (lib/step-state.js), over the same whole workspace -----------
+// One state per step (plan-b20c4900: "the latest status event decides only if not older than the newest delivery
+// taken in the step", "handed-on is not an end"). The count stays the oracle's per-row count above, unchanged.
+function stepOracle(rows) {
+  const byId = new Map(rows.map(r => [r.id, r]));
+  const lookup = (id) => byId.get(id);
+  const aborted = harvestAbortedTargets(rows);
+  const isMember = (r) => r.status === 'taken' && r.abort !== true;
+  const steps = new Map();
+  for (const r of rows.filter(isMember)) {
+    const step = membership(r, lookup);
+    steps.set(step, [...(steps.get(step) || []), r]);
+  }
+  const out = new Map();
+  for (const r of rows) {
+    if (!isMember(r)) {
+      const terminal = feedbackWithHarvestedAbort(r.feedback || [], aborted.get(r.id));
+      out.set(r.id, { status: deriveWireStatus({ feedback: terminal, bookkeeping: r.bookkeeping }) || null, completedAt: deriveCompletedAt(terminal) });
+      continue;
+    }
+    const step = membership(r, lookup);
+    const members = steps.get(step);
+    const s = deriveStepState(members, { stepId: step, abortEntries: members.map(m => aborted.get(m.id)).filter(Boolean) });
+    out.set(r.id, { status: s.status, completedAt: s.completedAt });
+  }
+  return out;
+}
+const isoOf = (v) => v?.toISOString?.() ?? v ?? null;
 
 describe('lineage list fields persisted at write time (real MangoDB tmpdir, LIN-3812)', () => {
   let dbDir, client, store, history, queue;
@@ -85,14 +114,17 @@ describe('lineage list fields persisted at write time (real MangoDB tmpdir, LIN-
    */
   async function assertPersistedMatchesOracle(label = '', { except = [], fresh = true } = {}) {
     const expected = await oracle();
+    // LIN-4620: status and completedAt are the step's (stepOracle); the count assertion is unchanged.
+    const steps = stepOracle((await history.find({ urlKey: URL_KEY }).toArray()).map(d => store._formatHistoryItem(d)));
     for (const doc of await history.find({ urlKey: URL_KEY }).toArray()) {
       if (except.includes(doc._id)) continue;
       const want = expected.get(doc._id);
+      const step = steps.get(doc._id);
       const at = `${label} ${doc._id}`;
-      assert.equal(doc.lineageStatus ?? null, deriveWireStatus({ feedback: want._terminalFeedback, bookkeeping: want.bookkeeping }) || null, `${at}: status`);
-      assert.equal(doc.lineageStatus ?? doc.status, want.status, `${at}: reported status`);
+      assert.equal(doc.lineageStatus ?? null, step.status, `${at}: status`);
+      assert.equal(doc.lineageStatus ?? doc.status, step.status ?? doc.status, `${at}: reported status`);
       assert.equal(doc.lineageFeedbackCount, want._lineageFeedback.length, `${at}: feedbackCount`);
-      assert.equal(doc.lineageCompletedAt?.toISOString?.() ?? doc.lineageCompletedAt ?? null, deriveCompletedAt(want._terminalFeedback), `${at}: completedAt`);
+      assert.equal(isoOf(doc.lineageCompletedAt), isoOf(step.completedAt), `${at}: completedAt`);
       if (fresh) assert.ok(isLineageFresh(doc), `${at}: fresh (basis ${doc.lineageBasis} vs status basis ${doc.lineageStatusBasis})`);
     }
   }
@@ -151,6 +183,8 @@ describe('lineage list fields persisted at write time (real MangoDB tmpdir, LIN-
       assert.equal(row.lineageStatus, null);
       assert.equal(row.lineageFeedbackCount, 0);
       assert.equal(row.lineageCompletedAt, null);
+      // LIN-4620: a delivery taken after the step's end means the step is working again, on every row of it.
+      assert.equal((await persisted(root)).lineageStatus, null, 'the parent\'s row reads working too');
       await assertPersistedMatchesOracle('forward-only');
     });
 
@@ -163,7 +197,8 @@ describe('lineage list fields persisted at write time (real MangoDB tmpdir, LIN-
       assert.equal(late.lineageFeedbackCount, 0, 'not counted: the entry predates the row\'s dispatch');
       assert.equal(late.lineageStatus, null, 'and the recompute (forward-only) leaves it running');
       assert.equal(late.lineageBasis, 0, 'its basis was not bumped either');
-      assert.equal((await persisted(root)).lineageStatus, 'done');
+      // LIN-4620: 'late' is a delivery of the step taken after the [done], so the step (the root's row too) is working.
+      assert.equal((await persisted(root)).lineageStatus, null);
     });
 
     test('cancelled / expired follow-ups never inherit a sibling\'s terminal (LIN-1470 F1)', async () => {
@@ -201,7 +236,12 @@ describe('lineage list fields persisted at write time (real MangoDB tmpdir, LIN-
       const a = await run();
       await post(a, '[blocked] parked', a);
       assert.equal((await persisted(a)).lineageStatus, 'blocked');
-      await store.stampBookkeeping(URL_KEY, a, { by: 'acct', reason: 'handed-on' });
+      // LIN-4620: handed-on is not an end (the row stays blocked); a stamp with an outcome closes the step.
+      const h = await run();
+      await post(h, '[blocked] parked', h);
+      await store.stampBookkeeping(URL_KEY, h, { by: 'acct', reason: 'handed-on' });
+      assert.equal((await persisted(h)).lineageStatus, 'blocked', 'handed-on is not an end');
+      await store.stampBookkeeping(URL_KEY, a, { by: 'acct', reason: 'ticket-closed' });
       assert.equal((await persisted(a)).lineageStatus, 'closed', 'closed beats blocked');
       await post(a, '[done] later', a);
       assert.equal((await persisted(a)).lineageStatus, 'done', 'a later [done] on a stamped row reads done');
@@ -266,7 +306,9 @@ describe('lineage list fields persisted at write time (real MangoDB tmpdir, LIN-
       await tick();
       await store.takeItem(followUp._id, URL_KEY, TOKEN);
       const row = await persisted(followUp._id);
-      assert.equal(row.lineageStatus, 'done');
+      // LIN-4620: the take is a delivery after the step's [done]: the step (both rows) is working again.
+      assert.equal(row.lineageStatus, null);
+      assert.equal((await persisted(root)).lineageStatus, null);
       assert.equal(row.lineageFeedbackCount, 2);
       assert.ok(isLineageFresh(row));
       await assertPersistedMatchesOracle('queued-window');

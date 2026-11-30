@@ -21,6 +21,7 @@ import assert from 'node:assert/strict';
 import { createProxyRoutes } from '../../routes/proxy.js';
 import { BASE_DEPS } from './lib/proxy-fake-deps.js';
 import { appAround, request, SAMPLE_UUID } from './lib/entrance-route-sweep.js';
+import { withStepViews } from '../fixtures/step-view-stub.js';
 
 const HEADERS = { Authorization: 'Bearer anything' };
 const NEVER = ['bootstrapToken', 'prompt', 'grantDeclaration', 'grantRefusal', 'unknownKey'];
@@ -48,7 +49,7 @@ const queuedRow = () => ({
 
 function appFor(row) {
   const deps = BASE_DEPS();
-  deps.dispatchQueueStore = {
+  deps.dispatchQueueStore = withStepViews({
     ...deps.dispatchQueueStore,
     listItems: async () => [{ ...row }],
     listHistory: async () => ({ items: [], total: 0 }),
@@ -59,20 +60,24 @@ function appFor(row) {
     getItemFeedback: async () => ({ ...row }),
     getItemWatchToken: async () => 'token',
     getItemPrompt: async () => ({ ...row })
-  };
+  });
   return appAround(createProxyRoutes(deps));
 }
 
 const LIST_ITEM_KEYS = [
   'id', 'status', 'promptName', 'kind', 'issueIdentifier', 'issueUrl', 'target', 'sessionId', 'maxTasks',
   'dispatchedAt', 'resolvedAt', 'completedAt', 'closedAt', 'closedReason', 'feedbackCount',
-  'consumerLastSeenAt', 'consumerPollWarning'
+  'consumerLastSeenAt', 'consumerPollWarning',
+  // LIN-4620: the step-state rule's fields.
+  'stepState', 'runState', 'stepLastActivityAt'
 ];
 const WATCH_KEYS = [
   'id', 'status', 'promptName', 'kind', 'issueIdentifier', 'issueUrl', 'target', 'model', 'harness', 'terminal',
   'effort', 'presetName', 'followUpTo', 'force', 'abort', 'abortTo', 'cascade', 'sessionId', 'maxTasks', 'repo',
   'dispatchedAt', 'dispatchedBy', 'resolvedAt', 'completedAt', 'closedAt', 'closedReason', 'consumerLastSeenAt',
-  'consumerPollWarning', 'feedback', 'wakeShadow'
+  'consumerPollWarning', 'feedback', 'wakeShadow',
+  // LIN-4620: the step-state rule's fields.
+  'stepState', 'runState', 'stepLastActivityAt'
 ];
 
 describe('LIN-3601 GET /api/proxy/dispatch — the list item key set', () => {
@@ -98,7 +103,8 @@ describe('LIN-3601 GET /api/proxy/dispatch/:id — the watch key set (formatDisp
   });
 
   test('a row stamped closed (bookkeeping) keeps the same key set; only the closed values change', async () => {
-    const row = { ...queuedRow(), bookkeeping: { at: '2026-10-17T01:00:00.000Z', reason: 'operator' } };
+    // LIN-4620: a stamp is only ever on a taken history row (`stampBookkeeping`), and the status now comes from its step.
+    const row = { ...queuedRow(), status: 'taken', bookkeeping: { at: '2026-10-17T01:00:00.000Z', reason: 'operator' } };
     const res = await request(appFor(row), 'GET', `/api/proxy/dispatch/${SAMPLE_UUID}`, { headers: HEADERS });
     assert.equal(res.status, 200, res.text);
     assert.deepEqual(Object.keys(res.body).sort(), [...WATCH_KEYS].sort());
@@ -108,7 +114,8 @@ describe('LIN-3601 GET /api/proxy/dispatch/:id — the watch key set (formatDisp
   });
 
   test('the long-poll reply adds exactly reason and waitedMs, and only when ?wait is sent', async () => {
-    const row = { ...queuedRow(), bookkeeping: { at: '2026-10-17T01:00:00.000Z', reason: 'operator' } };
+    // LIN-4620: a stamp is only ever on a taken history row (`stampBookkeeping`), and the status now comes from its step.
+    const row = { ...queuedRow(), status: 'taken', bookkeeping: { at: '2026-10-17T01:00:00.000Z', reason: 'operator' } };
     const res = await request(appFor(row), 'GET', `/api/proxy/dispatch/${SAMPLE_UUID}?wait=1`, { headers: HEADERS });
     assert.equal(res.status, 200, res.text);
     assert.deepEqual(Object.keys(res.body).sort(), [...WATCH_KEYS, 'reason', 'waitedMs'].sort());

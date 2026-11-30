@@ -56,6 +56,7 @@ import { createDispatchRoutes } from '../../routes/dispatch.js';
 import { createFlightCompanionRoutes } from '../../routes/flight-companion.js';
 import { createChatToolCatalog } from '../../lib/chat-tools.js';
 import { withFreshDigests } from '../fixtures/with-fresh-digests.js';
+import { withStepViews } from '../fixtures/step-view-stub.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..', '..');
@@ -95,7 +96,9 @@ const ARCHIVE_HISTORY_DOC_KEYS = [
   'lineageFeedbackCount', 'lineageStatus', 'lineageStatusBasis', 'maxTasks', 'model',
   'periodicalId', 'presetConfig', 'presetName', 'producingItemAttempt',
   'producingItemId', 'prompt', 'promptName', 'queueIfBusy', 'repo', 'resolvedAt',
-  'rootItemId', 'sessionGroupId', 'sessionId', 'status', 'stopAt',
+  'rootItemId', 'sessionGroupId', 'sessionId', 'status',
+  // LIN-4620: every row stores its step's state, last activity and the rule version it was derived under.
+  'stepLastActivityAt', 'stepRuleVersion', 'stepState', 'stopAt',
   'subscription',
   'takenByTokenId', 'takenByTokenLabel', 'target', 'terminal', 'trimHistory',
   'urlKey', 'variant', 'waitForFollowUps'
@@ -384,7 +387,7 @@ function buildRouteApp({ itemForWatch = null, itemsForList = null } = {}) {
     getWorkspaceAccessToken: async () => 'test-token',
     getWorkspaceOpenRouterKey: async () => null,
     agentStatusStore: {},
-    dispatchQueueStore: {
+    dispatchQueueStore: withStepViews({
       addItem: async (urlKey, item) => ({ _id: 'disp-1', dispatchedAt: '2026-06-28T00:00:00.000Z', ...item }),
       getItemStatus: async () => itemForWatch,
       getItemFeedback: async () => itemForWatch,
@@ -393,7 +396,7 @@ function buildRouteApp({ itemForWatch = null, itemsForList = null } = {}) {
       listHistory: async () => ({ items: [], total: 0 }),
       listHistoryLineageRows: async () => ({ items: [], total: 0 }),
       ensureLineageStatus: async () => {}
-    },
+    }),
     workspaceFromUrl: (req, res, next) => next(),
     workspacePreferencesStore: { getWorkspacePreferences: async () => ({}) },
     freeTierStore: { tryUse: async () => ({ allowed: true }) }
@@ -464,7 +467,7 @@ describe('S0 — POST /api/proxy/dispatch createToken arguments', () => {
       getWorkspaceAccessToken: async () => 'test-token',
       getWorkspaceOpenRouterKey: async () => null,
       agentStatusStore: {},
-      dispatchQueueStore: {
+      dispatchQueueStore: withStepViews({
         getGrantDeclaration: async () => ({ state: 'none' }),
         addItem: async (urlKey, item) => ({ _id: 'disp-1', dispatchedAt: '2026-06-28T00:00:00.000Z', ...item }),
         getItemStatus: async () => null,
@@ -474,7 +477,7 @@ describe('S0 — POST /api/proxy/dispatch createToken arguments', () => {
         listHistory: async () => ({ items: [], total: 0 }),
         listHistoryLineageRows: async () => ({ items: [], total: 0 }),
         ensureLineageStatus: async () => {}
-      },
+      }),
       workspaceFromUrl: (req, res, next) => { bodyHook?.(req); next(); },
       workspacePreferencesStore: { getWorkspacePreferences: async () => ({}) },
       freeTierStore: { tryUse: async () => ({ allowed: true }) }
@@ -598,14 +601,14 @@ describe('S0 — projection source bodies are spread-free and token-free', () =>
       workspacePreferencesStore: { getWorkspacePreferences: async () => ({}) },
       freeTierStore: { tryUse: async () => ({ allowed: true }) },
       dispatchTokenStore: { listTokens: async () => [] },
-      dispatchQueueStore: {
+      dispatchQueueStore: withStepViews({
         listItems: async () => [{ ...row }],
         listHistory: async () => ({ items: [], total: 0 }),
         listHistoryLineageRows: async () => ({ items: [], total: 0 }),
         ensureLineageStatus: async () => {},
         getItemStatus: async () => ({ ...row }),
         getItemFeedback: async () => ({ ...row })
-      }
+      })
     };
     const app = express();
     app.use(express.json());
@@ -675,14 +678,14 @@ function proxyApp() {
     getWorkspaceAccessToken: async () => 'test-token',
     getWorkspaceOpenRouterKey: async () => null,
     agentStatusStore: {},
-    dispatchQueueStore: {
+    dispatchQueueStore: withStepViews({
       getGrantDeclaration: async () => ({ state: 'none' }),
       // LIN-4492: the real store takes its `_id` from the factory's trusted id (lib/dispatch-store.js trustedIdOf).
       addItem: async (urlKey, item, trusted = null) => { captured.items.push(item); return { _id: trusted?.id ?? 'disp-1', dispatchedAt: '2026-06-28T00:00:00.000Z', ...item }; },
       getItemStatus: async () => null,
       listItems: async () => [],
       listHistory: async () => ({ items: [], total: 0 })
-    },
+    }),
     workspaceFromUrl: (req, res, next) => next(),
     workspacePreferencesStore: { getWorkspacePreferences: async () => ({}) },
     freeTierStore: { tryUse: async () => ({ allowed: true }) }
@@ -819,11 +822,11 @@ function sessionApp({ anchor = null, proxyTokenStore } = {}) {
   app.use(createDispatchRoutes({
     // LIN-3383: owner-only runner enqueue — this fixture acts as the workspace owner.
     workspaceOwnerCheck: async () => ({ status: 'owner' }),
-    dispatchQueueStore: {
+    dispatchQueueStore: withStepViews({
       getGrantDeclaration: async () => ({ state: 'none' }),
       addItem: async (urlKey, item) => { captured.items.push(item); return { _id: 'disp-1', dispatchedAt: '2026-07-09T00:00:00.000Z', ...item }; },
       getItemStatus: async () => anchor
-    },
+    }),
     dispatchTokenStore: {},
     workspaceFromUrl: (req, res, next) => { req.workspace = { urlKey: req.params.urlKey }; req.session = { accountId: 'u1', linearUserId: 'u1' }; next(); },
     userPreferencesStore: {},
@@ -922,13 +925,13 @@ function fcApp({ anchorStatus = null } = {}) {
     workspaceFromUrl: (req, res, next) => { req.workspace = { urlKey: 'acme' }; req.session = { accountId: 'u1', features: { flightCompanion: true } }; next(); },
     getOpenRouterSource: () => null, getDeployInfo: () => ({}), observerStateStore: null, freeTierStore: null,
     workspacePreferencesStore: null,
-    dispatchQueueStore: {
+    dispatchQueueStore: withStepViews({
       getGrantDeclaration: async () => ({ state: 'none' }),
       listItems: async () => [],
       listHistory: async () => ({ items: history, total: history.length }),
       getItemStatus: async () => anchorStatus,
       addItem: async (urlKey, item) => { captured.items.push(item); return { _id: 'disp-new-1', dispatchedAt: new Date().toISOString(), ...item }; }
-    },
+    }),
     agentStatusStore: { listStatus: async () => ({ items: [], total: 0 }) },
     proxyTokenStore: { createToken: async (urlKey, opts) => { captured.mintCalls.push({ urlKey, opts }); return { token: MINTED }; } }
   }));
@@ -979,13 +982,13 @@ function chatCatalog({ anchorHarness, proxyTokenStore } = {}) {
       fetchProjects: async () => ({ projects: [], issues: [] })
     },
     scope: 'workspace-token-abc', urlKey: 'ws-key',
-    dispatchQueueStore: {
+    dispatchQueueStore: withStepViews({
       getGrantDeclaration: async () => ({ state: 'none' }),
       listItems: async () => [],
       listHistory: async () => { const items = withFreshDigests(history); return { items, total: items.length }; },
       getItemStatus: async () => (anchorHarness !== undefined ? { harness: anchorHarness } : null),
       addItem: async (urlKey, item) => { captured.items.push(item); return { _id: 'queued-item-1', urlKey, ...item }; }
-    },
+    }),
     agentStatusStore: { listStatus: async () => ({ items: [], total: 0 }) },
     sessionIsTerminal: (session) => (session.loops || []).some((l) => l.terminalStatus === 'done'),
     followUpEnabled: true,

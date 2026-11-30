@@ -86,6 +86,16 @@ describe('liveness-alarm-sweep: real getLoopsForWorkspace(lean) over a real Disp
     await dispatchStore.addFeedback(child._id, URL_KEY, {
       message: '[pending] I am waiting on the parent orchestrator to dispatch the next beat'
     }, null);
+    // LIN-4620: C's [pending] wakes P, and that wake carries P's step id from creation, so it is on P's lineage and
+    // answers P's earlier wait (computeWait's "answered" rule). The deadlock is the woken P waiting on C again: the
+    // runner takes the wake and P's session posts its [pending] on it, after the wake was dispatched.
+    const [wake] = await dispatchStore.collection.find({ urlKey: URL_KEY, kind: 'wake' }).toArray();
+    assert.ok(wake, 'C\'s [pending] woke P');
+    await dispatchStore.takeItem(wake._id, URL_KEY);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await dispatchStore.addFeedback(wake._id, URL_KEY, {
+      message: `[pending] still waiting on the close-out session (dispatch ${child._id}) to land`, rootItemId: parent._id
+    }, null);
     // Same-ticket extra lineage: a stale heartbeat then a terminal. It must not
     // cover the cycle and must not join the record.
     await dispatchStore.addFeedback(terminal._id, URL_KEY, {

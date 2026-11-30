@@ -74,6 +74,7 @@ describe('LIN-1948 fix 3a — _formatHistoryItem carries dispatchedBy', () => {
 // allow-list and deliberately still omits it.
 import express from 'express';
 import { createProxyRoutes } from '../../routes/proxy.js';
+import { withStepViews } from '../fixtures/step-view-stub.js';
 
 function buildApp({ statusItem, queued = [], history = [] } = {}) {
   const app = express();
@@ -89,7 +90,7 @@ function buildApp({ statusItem, queued = [], history = [] } = {}) {
     getWorkspaceAccessToken: async () => 'test-token',
     getWorkspaceOpenRouterKey: async () => null,
     agentStatusStore: {},
-    dispatchQueueStore: {
+    dispatchQueueStore: withStepViews({
       getItemStatus: async () => statusItem,
       getItemFeedback: async () => statusItem,
       listItems: async () => queued,
@@ -102,7 +103,7 @@ function buildApp({ statusItem, queued = [], history = [] } = {}) {
         items: history.map(i => ({ ...i, lineage: { status: null, completedAt: null, feedbackCount: 0 } })),
         total: history.length
       }),
-    },
+    }),
     workspaceFromUrl: (req, res, next) => next(),
     workspacePreferencesStore: { getWorkspacePreferences: async () => ({}) },
     freeTierStore: { tryUse: async () => ({ allowed: true }) }

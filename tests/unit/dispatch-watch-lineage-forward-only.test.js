@@ -246,8 +246,12 @@ describe('LIN-1480 — :id watch seam lineage merge is forward-only', () => {
     const res = await call(app, `/api/proxy/dispatch/${a._id}`);
 
     assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.equal(res.body.status, 'done', 'CONTROL FAILED: a row\'s own terminal must always survive the merge');
-    assert.equal(Date.parse(res.body.completedAt), Date.parse(aCompletedAt.toISOString ? aCompletedAt.toISOString() : aCompletedAt));
+    // LIN-4620: B is a delivery of A's step taken after A's [done], so the step is working again and the single read
+    // reports it as the list does (plan-b20c4900: "a delivery taken after an end means working"). The merge itself
+    // still keeps A's own [done]: the transcript carries it.
+    assert.equal(res.body.status, 'taken', 'the step is working again (a rework after [done])');
+    assert.equal(res.body.completedAt, null);
+    assert.ok(res.body.feedback.some(f => f.message.startsWith('[done]') && Date.parse(f.timestamp) === Date.parse(aCompletedAt.toISOString ? aCompletedAt.toISOString() : aCompletedAt)), 'A\'s own [done] survives the merge');
   });
 
   test('case 6 (invariant guard): completedAt, when non-null, is never earlier than dispatchedAt', async () => {

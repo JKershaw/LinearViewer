@@ -149,6 +149,7 @@ const EXPECTED_HEADINGS = new Map([
   ['ci.md', '## GitHub Actions CI (for AI Agents)'],
   ['experiments.md', '## Collective (experimental, LIN-450)'],
   ['ui-pieces.md', '# UI pieces: who owns each shared decision'],
+  ['runs-and-steps.md', '# Runs and steps'],
 ]);
 
 // Docs under docs/architecture/ that CLAUDE.md does not point to directly, each with the doc that
@@ -159,6 +160,9 @@ const EXPECTED_HEADINGS = new Map([
 // a pointer bullet of its own.
 const REACHED_VIA = new Map([
   ['ui-pieces.md', 'source-map.md'],
+  // LIN-4620: CLAUDE.md is still at its 110-line and 12,000-byte ceilings (11,988 bytes), so the
+  // runs-and-steps vocabulary is reached through the source map too, by the same rule as above.
+  ['runs-and-steps.md', 'source-map.md'],
 ]);
 
 const rows = [];

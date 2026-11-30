@@ -85,11 +85,16 @@ describe('lean default + lineage queries (real MangoDB tmpdir, LIN-3812)', () =>
     await store.addFeedback(done, URL_KEY, { message: '[done] x', rootItemId: done }, TOKEN);
     await store.stampBookkeeping(URL_KEY, done, { by: 'op', reason: 'handed-on' });
     assert.equal((await history.findOne({ _id: done })).lineageStatus, 'done', '$nin kept the terminal');
+    // LIN-4620: handed-on is not an end, and a step is one state: the root's step (root + child) closes only by a stamp
+    // with an outcome on its newest delivery, and then every row of it reads closed.
     await store.stampBookkeeping(URL_KEY, root, { by: 'op', reason: 'handed-on' });
+    assert.equal((await history.findOne({ _id: root })).lineageStatus, null, 'handed-on: the step is still working');
+    await store.stampBookkeeping(URL_KEY, child, { by: 'op', reason: 'operator' });
     assert.equal((await history.findOne({ _id: root })).lineageStatus, 'closed');
+    const live = await take();
     const running = await store.listHistoryLineageRows(URL_KEY, { status: 'taken', limit: 10 });
-    assert.deepEqual(running.items.map(i => i.id), [child]);
+    assert.deepEqual(running.items.map(i => i.id), [live]);
     assert.equal(running.total, 1);
-    assert.equal((await store.listHistoryLineageRows(URL_KEY, { status: 'closed', limit: 10 })).total, 1);
+    assert.equal((await store.listHistoryLineageRows(URL_KEY, { status: 'closed', limit: 10 })).total, 2);
   });
 });
