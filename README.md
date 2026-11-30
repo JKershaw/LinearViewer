@@ -119,7 +119,18 @@ Known limits of this first version:
 
 ## Setup
 
-### 1. Create a Linear OAuth Application
+### 1. Choose a Backend
+
+Set up only the backend you want. Every backend's variables are optional, so leave the others unset.
+
+| Backend | What it needs | Where to read |
+|---------|---------------|---------------|
+| Local workspace | Nothing: no keys, no OAuth app | Start the server (step 3), open `/swipe` and press **+ Local workspace** |
+| Linear | A Linear OAuth application, or a personal access token | [Linear: create an OAuth application](#linear-create-an-oauth-application) below |
+| GitHub Issues or GitHub Projects | A GitHub App | [GitHub App (optional)](#github-app-optional) |
+| Jira Cloud | An API token (no server setup), or a Jira OAuth 2.0 app | [Jira Cloud (optional)](#jira-cloud-optional) |
+
+#### Linear: create an OAuth application
 
 1. Go to [Linear Settings](https://linear.app/settings) → **API** → **OAuth Applications**
 2. Click **Create new OAuth Application**
@@ -136,10 +147,10 @@ Known limits of this first version:
 cp .env.example .env
 ```
 
-Edit `.env` with your credentials:
+Edit `.env` with your credentials. The Linear lines are for Linear only; leave them unset for any other backend. The GitHub and Jira variables are in `.env.example` and in their sections above.
 
 ```
-# Linear OAuth
+# Linear OAuth (Linear only)
 LINEAR_CLIENT_ID=your-client-id
 LINEAR_CLIENT_SECRET=your-client-secret
 LINEAR_REDIRECT_URI=http://localhost:3000/auth/callback
@@ -168,7 +179,7 @@ npx playwright install   # first-time setup, for E2E tests
 npm start
 ```
 
-Visit `http://localhost:3000` and click **Login with Linear** (or, in PAT mode, you'll be logged in automatically).
+Visit `http://localhost:3000`. For a local workspace, open `/swipe` and press **+ Local workspace**. For Linear, click **Login with Linear** (or, in PAT mode, you'll be logged in automatically); GitHub and Jira sign-in appear once their variables are set.
 
 ## Usage
 
@@ -198,11 +209,11 @@ npm run test:ui   # Run E2E tests with the Playwright UI
 For production, update your `.env`:
 
 ```
-LINEAR_REDIRECT_URI=https://yourdomain.com/auth/callback
+LINEAR_REDIRECT_URI=https://yourdomain.com/auth/callback  # If you use Linear
 SESSION_SECRET=generate-a-secure-random-string
 ```
 
-`SESSION_SECRET` is required in production: the server refuses to start without a real value, so replace the example above with your own random string. And add `https://yourdomain.com/auth/callback` to your Linear OAuth app's redirect URIs. HTTPS and secure cookies are enforced in production. See [GitHub App (optional)](#github-app-optional) and [Jira Cloud (optional)](#jira-cloud-optional) above for those providers' production setup.
+`SESSION_SECRET` is required in production: the server refuses to start without a real value, so replace the example above with your own random string. If you use Linear, add `https://yourdomain.com/auth/callback` to your Linear OAuth app's redirect URIs. HTTPS and secure cookies are enforced in production. See [GitHub App (optional)](#github-app-optional) and [Jira Cloud (optional)](#jira-cloud-optional) above for those providers' production setup.
 
 ## Tech Stack
 
