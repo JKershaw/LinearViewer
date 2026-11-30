@@ -95,7 +95,9 @@ const ARCHIVE_HISTORY_DOC_KEYS = [
   'lineageFeedbackCount', 'lineageStatus', 'lineageStatusBasis', 'maxTasks', 'model',
   'periodicalId', 'presetConfig', 'presetName', 'producingItemAttempt',
   'producingItemId', 'prompt', 'promptName', 'queueIfBusy', 'repo', 'resolvedAt',
-  'rootItemId', 'sessionGroupId', 'sessionId', 'status', 'stopAt',
+  'rootItemId', 'sessionGroupId', 'sessionId', 'status',
+  // LIN-4620: every row stores its step's state, last activity and the rule version it was derived under.
+  'stepLastActivityAt', 'stepRuleVersion', 'stepState', 'stopAt',
   'subscription',
   'takenByTokenId', 'takenByTokenLabel', 'target', 'terminal', 'trimHistory',
   'urlKey', 'variant', 'waitForFollowUps'

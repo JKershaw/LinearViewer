@@ -35,8 +35,8 @@ One function, `membership` in `lib/step-state.js`, read through one accessor, `s
    the delivery it targets (LIN-1261 F2).
 2. A wake (`kind: 'wake'`) belongs to the step of its `followUpTo` target, resolved recursively. Since LIN-4620
    a wake is stamped with that step id when it is created (`_deliverWake`); a wake stored before then is
-   backfilled at boot (`backfillWakeStepIds`, idempotent and resumable, beside the owner backfill in `server.js`),
-   and until then is never trusted as fresh, so it is re-derived on every read. When the target is outside the rows read, a wake's own step id is used once it differs from the
+   backfilled once per boot after listen (`backfillWakeStepIds`, scheduled by `scheduleStepBackfills` in
+   `server.js`), and until then is never trusted as fresh, so it is re-derived on every read. When the target is outside the rows read, a wake's own step id is used once it differs from the
    wake's own id (a tagged post reconciles it), else the `followUpTo` id.
 3. Any other delivery: its step id, else the first feedback entry carrying one, else its own id.
 
@@ -91,6 +91,25 @@ finished run never shows anything as running:
 
 15 minutes (`RECENT_ACTIVITY_MS`) is the one notion of "recently active" (Simple Dispatcher posts at least every 10 minutes,
 `HEARTBEAT_POST_CAP_MS`). It applies to unfinished steps only.
+
+## What every row stores
+
+Every delivery stores its step's values, so a reader of any subset of a step's rows reads the same answer
+(`lib/step-state.js`, written by `recomputeLineageRows`):
+
+| Field | What it holds |
+|---|---|
+| `stepState` | the step's state (the table above) |
+| `lineageStatus`, `lineageCompletedAt` | the step's status word on the wire and when it ended |
+| `lineageFeedbackCount` | the row's own count (LIN-1470) |
+| `stepLastActivityAt` | the step's latest entry or take, for the run rule's 15-minute clock |
+| `stepRuleVersion` | the `STEP_RULE_VERSION` the values were derived under |
+| `lineageBasis`, `lineageStatusBasis` | the input counter and the counter the values were derived from (the compare-and-set) |
+
+A row is fresh only when both its basis and its rule version are current. A row stored under an older rule (or none)
+is never served as stored: the read-time self-heal re-derives it, and `backfillStepRuleVersion` re-derives every such
+row once after a deploy. Bump `STEP_RULE_VERSION` whenever the rule changes what a row stores. A run's state is read
+from these stored values (`runStatesOf`): no feedback and no extra read, given the run's root row.
 
 ## Old names and new names
 

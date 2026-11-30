@@ -39,7 +39,7 @@ import { WorkspacePreferencesStore } from './lib/workspace-preferences.js'
 import { WorkspaceHaltStore } from './lib/workspace-halt.js'
 import { readHaltForPoll, POLL_HALT_READ_TIMEOUT_MS } from './lib/poll-halt.js'
 import { DispatchQueueStore } from './lib/dispatch-store.js'
-import { backfillWakeStepIds } from './lib/step-state.js'
+import { scheduleStepBackfills } from './lib/step-state.js'
 import { USAGE_SNAPSHOT_INTAKE_COLLECTION } from './lib/usage-snapshot-intake.js'
 import { CustomPromptsStore } from './lib/custom-prompts-store.js'
 import { CollectiveCharactersStore } from './lib/collective-characters-store.js'
@@ -484,12 +484,6 @@ const dispatchQueueStore = new DispatchQueueStore({
 // late-bound reader, the single shared WorkspaceHaltStore. A failed read is "not
 // halted" (fail open), so the reader never blocks a feedback write.
 dispatchQueueStore.setHaltReader(urlKey => workspaceHaltStore.getWorkspaceHalt(urlKey))
-
-// One-shot wake step-id backfill (LIN-4620), the owner backfill's pattern: every wake stored before `_deliverWake`
-// stamped its target's step id gets it, by the membership rule (lib/step-state.js). Idempotent (a stamped wake no
-// longer qualifies), resumable and non-fatal (it never throws); logs one `[wake-step-backfill]` summary line per boot.
-// Until a wake is stamped the step-state rule still places it (it is never trusted as fresh and is re-derived on read).
-await backfillWakeStepIds({ queue: dispatchQueueCollection, history: dispatchHistoryCollection })
 
 const dispatchTokenStore = new DispatchTokenStore({
   collection: dispatchTokensCollection,
@@ -4805,6 +4799,8 @@ let cleanupTimer
 // Handle for the one-shot post-listen deferred-index build (LIN-3865), so
 // gracefulShutdown can cancel it.
 let deferredIndexBuild
+// Handle for the post-listen step backfills (LIN-4620), cancelled in gracefulShutdown.
+let stepBackfills
 const server = app.listen(PORT, () => {
   console.log(`Harbour running at http://localhost:${PORT}`)
 
@@ -4825,6 +4821,13 @@ const server = app.listen(PORT, () => {
   // supersedes LIN-3811's script-only rule). Not awaited, never throws, and the
   // delay keeps it clear of a deploy handover. Cancelled in gracefulShutdown.
   deferredIndexBuild = scheduleDeferredIndexBuild(db)
+
+  // The deploy-time step backfills (LIN-4620, lib/step-state.js): stored wakes get their step id, then every row stored
+  // under an older STEP_RULE_VERSION is re-derived. Once per boot, after a short delay, like the deferred index build
+  // above: a full re-derivation must never hold the listen. Not awaited, never throws, idempotent and resumable; one
+  // `[wake-step-backfill]` and one `[step-rule-backfill]` summary line. Until it has run, the read-time self-heal
+  // re-derives any row it has not reached (such a row is never fresh).
+  stepBackfills = scheduleStepBackfills({ queue: dispatchQueueCollection, history: dispatchHistoryCollection })
 
   // Start periodic cleanup of expired items (every hour)
   const CLEANUP_INTERVAL_MS = 60 * 60 * 1000 // 1 hour
@@ -4879,6 +4882,7 @@ function gracefulShutdown(signal) {
   // The drain can outlast the build delay, so unref alone would still let the
   // deferred-index build start mid-drain (LIN-3865). Stops an unstarted build only.
   deferredIndexBuild?.cancel()
+  stepBackfills?.cancel()
 
   // Idle keep-alive sockets would otherwise hold server.close() open until
   // keepAliveTimeout; only supported on Node >= 18.2, so optionally chained.
