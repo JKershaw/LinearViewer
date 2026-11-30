@@ -5,16 +5,17 @@
  *   GET /library                 — index, or results when `?q=`
  *   GET /library/doc/:slug(.md)  — a listed document (registered before the paper form)
  *   GET /library/:slug(.md)      — a paper or essay
- *   GET /library/figures/*       — the SVG and PNG figures, script-blocked
+ *   GET /library/figures/*       — the SVG, PNG and WebP figures, script-blocked
  *
  * Canonical URL per document: papers at `/library/<slug>`, listed docs at
  * `/library/doc/<slug>` only (the other form 404s). Slug lookup is a Map, so a
  * traversal like `/library/../server.js` is a 404 by construction.
  *
  * Every response carries `X-Content-Type-Options: nosniff`; HTML pages pin
- * their one inline theme script by hash (`script-src 'sha256-…'`, no
- * `'self'`); `.md` is `text/markdown; charset=utf-8` under a sandbox CSP;
- * figures are `image/svg+xml` or `image/png` under a script-blocking CSP.
+ * their inline theme script, and the Baby emulator where a page has one, by
+ * hash (`script-src 'sha256-…'`, no `'self'`); `.md` is `text/markdown; charset=utf-8` under a sandbox CSP;
+ * figures are `image/svg+xml`, `image/png` or `image/webp` under a
+ * script-blocking CSP.
  *
  * `docsRoot` is injectable so the security fixture can be rendered without
  * touching the real tree.
@@ -25,12 +26,17 @@ import { Router } from 'express';
 import { renderErrorPage } from '../lib/render.js';
 import { themePrepaintScriptHash } from '../lib/components/page.js';
 import { DEFAULT_DOCS_ROOT, FIGURE_TYPES, loadLibrary } from '../lib/library.js';
+import { babyScriptHash } from '../lib/library-baby.js';
 import { renderLibraryDoc, renderLibraryIndex } from '../lib/render-library.js';
 import { isPublicLibraryPath } from '../lib/guest-task-path.js';
 import { publicOrigin } from '../lib/public-origin.js';
 
-/** The HTML CSP: only the shell's inline theme script may run. */
-export const LIBRARY_CSP = `default-src 'none'; script-src '${themePrepaintScriptHash()}'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'`;
+/**
+ * The HTML CSP: only the shell's inline theme script and the Baby emulator may
+ * run, each pinned by its hash (the emulator only appears beside a ```baby
+ * figure; lib/library-baby.js).
+ */
+export const LIBRARY_CSP = `default-src 'none'; script-src '${themePrepaintScriptHash()}' '${babyScriptHash()}'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'`;
 
 /** The `.md` CSP: nothing loads, and the response is sandboxed. */
 export const MARKDOWN_CSP = "default-src 'none'; sandbox";

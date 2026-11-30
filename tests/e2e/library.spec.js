@@ -79,6 +79,34 @@ test.describe('Library — CSP', () => {
     await page.goto('/library?q=review+loops');
     expect(await page.evaluate(() => window.__cspViolations), 'results').toEqual([]);
   });
+
+  // The Baby (lib/library-baby.js) is the one Library script besides the theme pre-paint, pinned by hash in
+  // LIBRARY_CSP. If the hash drifted from the script the browser would block it and the button would never appear.
+  test('the essay\'s Baby runs to its stop, its figures draw, and nothing is blocked', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__cspViolations = [];
+      document.addEventListener('securitypolicyviolation', (event) => {
+        window.__cspViolations.push(`${event.violatedDirective} ${event.blockedURI}`);
+      });
+    });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto('/library/fantastically-busy');
+    const figures = await page.locator('figure.library-figure img').all();
+    expect(figures.length).toBeGreaterThanOrEqual(10);
+    for (const img of figures) {
+      await img.scrollIntoViewIfNeeded();
+      await expect.poll(() => img.evaluate((el) => el.complete && el.naturalWidth)).toBeGreaterThan(0);
+    }
+    await expect(page.locator('figure.library-pull').first()).toBeVisible();
+    const run = page.locator('.library-baby__run');
+    await run.scrollIntoViewIfNeeded();
+    await expect(run).toBeVisible();
+    await run.click();
+    await expect(page.locator('.library-baby__status')).toContainText('Stopped at line 18, after 2,854 instructions', { timeout: 15000 });
+    expect(await page.evaluate(() => window.__cspViolations)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
 });
 
 // LIN-3345 (Part B of LIN-3342): crawler files. Run against the real server so

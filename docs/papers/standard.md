@@ -105,6 +105,20 @@ A document is as long as its findings need. A page is the usual size.
    at its source, not taken second-hand from another document.
 3. **Every document ends with Next**, and Next feeds `proposals.md`.
 
+## Layout in the Library
+
+The Library renders a document's markdown and escapes any raw HTML. Three conventions give it
+the layout a reader expects of a published piece:
+
+- **A captioned figure:** an image, and on the very next line its caption (markdown allowed).
+  Figures live under `harbour/figures/` as SVG, PNG or WebP.
+- **A pull quote:** a blockquote whose first line is `[!PULL]`. A last paragraph that starts
+  with an em dash (`— Name, year`) names who said it.
+- **The Baby:** a fenced block whose language is `baby`, whose first line names a program for
+  the 1948 Manchester Baby under `harbour/figures/` (its 32 store words as JSON), and whose
+  remaining lines are the caption. The page shows the store as it stands when the program stops,
+  and a Run button replays the run at the Baby's speed.
+
 ## Where a document lives
 
 Directories are by subject, not by kind — a paper and an essay about the same thing sit
