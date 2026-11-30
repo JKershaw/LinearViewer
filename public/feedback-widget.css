@@ -110,9 +110,14 @@
    for an element that no longer exists, so it drops to the same 16px inset the
    right edge uses and the panel sits square in the corner. */
 .feedback-popup {
+  /* LIN-4614: the vertical insets have one owner. `bottom` and the max-height
+     bound below both read them, so changing an inset moves the bound with it
+     and the head cannot slip off the top edge again. */
+  --feedback-inset-top: 16px;
+  --feedback-inset-bottom: 16px;
   position: fixed;
   right: 16px;
-  bottom: 16px;
+  bottom: var(--feedback-inset-bottom);
   z-index: var(--z-overlay);
   width: 340px;
   max-width: calc(100vw - 32px);
@@ -123,6 +128,19 @@
   box-shadow: var(--shadow-lg);
   font-family: var(--font-content);
   overflow: hidden; /* keep the header divider flush to the rounded corners */
+  /* LIN-4614: bounded to the viewport. Bottom-anchored and as tall as its
+     content, the panel grew UPWARD on a short screen (a phone, a phone in
+     landscape, a short window) and its head, the only home of × and –, went
+     above the top edge, where a fixed box cannot be scrolled to. A column whose
+     head is not in the scroller keeps both controls on screen; the body is the
+     scroller, so every field and the save buttons stay reachable. The bound
+     subtracts both insets; `100dvh` follows Android's
+     collapsing URL bar, with `100vh` the fallback for engines without it (the
+     public/flight-companion.css pattern). On a tall screen it never binds. */
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - var(--feedback-inset-top) - var(--feedback-inset-bottom));
+  max-height: calc(100dvh - var(--feedback-inset-top) - var(--feedback-inset-bottom));
 }
 
 .feedback-popup[hidden] {
@@ -136,6 +154,7 @@
   padding: 10px 14px;
   background: var(--card);
   border-bottom: 1px solid var(--line);
+  flex: none; /* LIN-4614: the head never shrinks or scrolls away */
 }
 
 .feedback-popup-title {
@@ -173,6 +192,20 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  /* LIN-4614: the scroller. `min-height: 0` lets it shrink below its content
+     inside the bounded column; `contain` keeps a scroll at the form's end from
+     dragging the page behind the panel. */
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* LIN-4614: once the bound binds, the body is a scroller AND a flex column, so
+   its children could shrink: the textarea (itself a scroll container, so its
+   automatic minimum is 0) was squeezed to its min-height before the body
+   scrolled. Fields keep their height; the body scrolls instead. */
+.feedback-popup-body > * {
+  flex-shrink: 0;
 }
 
 .feedback-label {
@@ -382,7 +415,10 @@
     right: 8px;
     left: 8px;
     width: auto;
-    bottom: 56px;
+    /* LIN-4614: a 56px bottom inset and an 8px top margin; the max-height
+       bound above follows them. */
+    --feedback-inset-top: 8px;
+    --feedback-inset-bottom: 56px;
   }
 
   /* Buttons stay side-by-side (flex row) even on narrow screens;
