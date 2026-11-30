@@ -594,16 +594,29 @@ describe('reference-list state glyph (LIN-3674)', () => {
     ['unstarted', '○'], ['backlog', '◌'], ['triage', '○'],
   ];
 
+  const refs = [
+    ...GLYPHS.map(([type], i) => ({ identifier: `LIN-${100 + i}`, title: type, state: { name: type, type } })),
+    { identifier: 'LIN-200', title: 'no state', state: null },
+  ];
+  const glyphsOf = (html, testid) => {
+    const list = html.match(new RegExp(`<ul class="task-ref-list" data-testid="${testid}">.*?</ul>`, 's'))[0];
+    return [...list.matchAll(/class="task-ref-glyph" aria-hidden="true">([^<]*)</g)].map(m => m[1]);
+  };
+
+  // LIN-4616: the subtasks left the details fold for their own section, which lists no cancelled or duplicate subtask, so
+  // the every-type witness reads the blocked-by list (the same `refList`), and the subtasks list is checked for its own rule.
   test('each state type draws the getStateDisplay glyph; an absent state draws ○', () => {
     const mdl = model('no-sessions');
-    const subtasks = [
-      ...GLYPHS.map(([type], i) => ({ identifier: `LIN-${100 + i}`, title: type, state: { name: type, type } })),
-      { identifier: 'LIN-200', title: 'no state', state: null },
-    ];
-    mdl.tracker = { ...mdl.tracker, subtasks };
+    mdl.tracker = { ...mdl.tracker, blockedBy: refs };
     const html = renderTaskPage(mdl, { viewer: 'owner', urlKey: 'acme', binding: BINDING, now: NOW, pageOptions: PAGE_OPTIONS });
-    const list = html.match(/<ul class="task-ref-list" data-testid="task-page-subtasks">.*?<\/ul>/s)[0];
-    const glyphs = [...list.matchAll(/class="task-ref-glyph" aria-hidden="true">([^<]*)</g)].map(m => m[1]);
-    assert.deepEqual(glyphs, [...GLYPHS.map(([, g]) => g), '○']);
+    assert.deepEqual(glyphsOf(html, 'task-page-blocked-by'), [...GLYPHS.map(([, g]) => g), '○']);
+  });
+
+  test('the subtasks list draws the same glyphs, leaving out a cancelled or duplicate subtask (LIN-4616)', () => {
+    const mdl = model('no-sessions');
+    mdl.tracker = { ...mdl.tracker, subtasks: refs };
+    const html = renderTaskPage(mdl, { viewer: 'owner', urlKey: 'acme', binding: BINDING, now: NOW, pageOptions: PAGE_OPTIONS });
+    assert.deepEqual(glyphsOf(html, 'task-page-subtasks'), ['✓', '◐', '○', '◌', '○', '○']);
+    assert.match(html, /data-testid="task-subtasks-progress">1 of 6 subtasks done</);
   });
 });

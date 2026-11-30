@@ -16,7 +16,7 @@ import { USUAL_STAGES, SPINE } from '../../lib/run-view.js';
 import { standingOfLoops } from './helpers/question-records.js';
 import { buildRowStates, buildTaskPageModel, nextStepOf, waitingForOf, sessionSummaryOf } from '../../lib/task-page-loader.js';
 import { buildInProgressCountParts } from '../../lib/task-board-view.js';
-import { renderHomeStatus } from '../../lib/render-task-page.js';
+import { renderHomeStatus, renderTaskSubtasks } from '../../lib/render-task-page.js';
 import { promptSectionWorld } from './helpers/prompt-section-world.js';
 
 // LIN-4016: Home's pill reads the task's decided state. This helper reads the task's OWN facts; it equals the gather that
@@ -523,6 +523,49 @@ describe('LIN-4010 — the client: one run box, the state once, a new user\'s li
     assert.equal(c.innerHTML.includes('task-status-pill'), false, 'no pill beside the running box');
     assert.match(c.innerHTML, /task-strip-state">1s<span class="task-strip-srword"> running<\/span>/);
     assert.equal((c.innerHTML.match(/Running now/g) || []).length, 1);
+  });
+
+  // LIN-4616: a parent's subtasks and their done-of-total line are `/state`'s `subtasksHtml` (the task page's renderer), pasted
+  // into the opened task's state block; the state read carries the task's source so the subtask links keep it.
+  test('LIN-4616: the opened task pastes the subtasks block from /state, and the read carries the source', async (t) => {
+    const subtasksHtml = renderTaskSubtasks([
+      { identifier: 'LIN-43', title: 'First', state: { name: 'Done', type: 'completed' } },
+      { identifier: 'LIN-44', title: 'Second', state: { name: 'Todo', type: 'unstarted' } },
+    ], { urlKey: 'acme', source: 'linear' });
+    const { PromptSection, makeContainer, calls } = await loadClient(t, {
+      stateBody: { status: 'idle', live: false, homeStatusHtml: '', headerHtml: '', stripHtml: '', subtasksHtml, sessions: PLAN_NEXT },
+    });
+    const c = makeContainer();
+    PromptSection.init(c, HOME);
+    await flush(); await flush();
+    const slot = c.innerHTML.match(/<div class="opened-task-state" data-state-slot(?:="")? data-testid="opened-task-state">.*?<\/ul><\/div>/s);
+    assert.ok(slot, 'the state block holds the subtasks block');
+    assert.ok(slot[0].includes(subtasksHtml), 'pasted as the server drew it');
+    assert.match(c.innerHTML, /1 of 2 subtasks done/);
+    assert.match(c.innerHTML, /href="\/workspace\/acme\/task\/LIN-44\?source=linear"/);
+    assert.ok(calls.api.some((u) => u === '/workspace/acme/api/task/LIN-42/state?issueId=uuid-42&source=linear'), 'the state read carries the source');
+  });
+
+  test('LIN-4616: a copy-first viewer (no runner) sees the subtasks block too: a tracker fact, not a run\'s words', async (t) => {
+    const subtasksHtml = renderTaskSubtasks([{ identifier: 'LIN-43', title: 'First', state: { name: 'Todo', type: 'unstarted' } }], { urlKey: 'acme', source: 'linear' });
+    const { PromptSection, makeContainer } = await loadClient(t, {
+      stateBody: { status: 'idle', live: false, homeStatusHtml: '', headerHtml: '', stripHtml: '', subtasksHtml, sessions: PLAN_NEXT },
+    });
+    const c = makeContainer();
+    PromptSection.init(c, { ...HOME, dispatchEnabled: false });
+    await flush(); await flush();
+    assert.match(c.innerHTML, /data-testid="opened-task-copy-state">[^<]*<\/p><div class="task-subtasks"/);
+    assert.match(c.innerHTML, /0 of 1 subtask done/);
+  });
+
+  test('LIN-4616: a task whose /state carries no subtasks block shows none', async (t) => {
+    const { PromptSection, makeContainer } = await loadClient(t, {
+      stateBody: { status: 'idle', live: false, homeStatusHtml: '', headerHtml: '', stripHtml: '', subtasksHtml: '', sessions: PLAN_NEXT },
+    });
+    const c = makeContainer();
+    PromptSection.init(c, HOME);
+    await flush(); await flush();
+    assert.doesNotMatch(c.innerHTML, /task-subtasks/);
   });
 
   // LIN-4010 review (finding 5): Watch opens the task the running box runs on, not the container it sits under.

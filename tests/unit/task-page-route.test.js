@@ -240,7 +240,9 @@ describe('GET /workspace/:urlKey/api/task/:identifier/state', () => {
     // LIN-4016: `taskState` is the task's own decided state (the row's decision, no tracker word); `sessions` gains
     // `queued`, `action` and `canStop` beside the unchanged fields. LIN-4071: `attention` is the subtask line (null when none),
     // the gather's words, and `status` is the gathered state's projection. The key set is pinned on purpose: change it here.
-    assert.deepEqual(Object.keys(res.jsonBody).sort(), ['attention', 'headerHtml', 'homeStatusHtml', 'live', 'questionHtml', 'sessions', 'status', 'stripHtml', 'taskState', 'trackHtml']);
+    // LIN-4616: `subtasksHtml` is the subtasks block and its done-of-total line (empty here: the task has no subtasks).
+    assert.deepEqual(Object.keys(res.jsonBody).sort(), ['attention', 'headerHtml', 'homeStatusHtml', 'live', 'questionHtml', 'sessions', 'status', 'stripHtml', 'subtasksHtml', 'taskState', 'trackHtml']);
+    assert.equal(res.jsonBody.subtasksHtml, '', 'a task with no subtasks draws no subtasks block');
     assert.equal(res.jsonBody.taskState.state, 'running', 'the decided state reads the same running session the row would');
     // LIN-4103 beat 2: the summary has no `next` field (no guessed step); `offered` is the failed-stage fact only.
     assert.deepEqual(Object.keys(res.jsonBody.sessions).sort(), ['action', 'busy', 'canStop', 'count', 'excluded', 'last', 'offered', 'queued', 'runWords', 'running']);
@@ -255,6 +257,30 @@ describe('GET /workspace/:urlKey/api/task/:identifier/state', () => {
     assert.equal(res.headers['Cache-Control'], 'no-store');
     assert.equal('contextHtml' in res.jsonBody, false, 'LIN-3975: a poll never carries a brief or recap');
     assert.equal('contextSig' in res.jsonBody, false);
+  });
+
+  // LIN-4616: the subtasks ride from the held node the state was gathered over: the parent's FULL list of direct children,
+  // a done-of-total line over them, each linked to its own task page with the task's provider kind.
+  test('LIN-4616: a parent carries its subtasks from the held set, counted once, with the source on each link', async () => {
+    const parent = { ...ISSUE_CTX.issue };
+    const child = (n, type, name) => ({ id: `child-${n}`, identifier: `LIN-${n}`, title: `Child ${n}`, state: { name, type }, parent: { id: UUID } });
+    // A held set drops `canceled` at the fetch (LIN-769) but keeps `duplicate`; the rule leaves the duplicate out too.
+    const issues = [parent, child(61, 'completed', 'Done'), child(62, 'started', 'In Progress'), child(63, 'unstarted', 'Todo'), child(64, 'duplicate', 'Duplicate')];
+    const res = await call(makeRouter(makeLoader({ issues })), STATE, { params: { identifier: 'LIN-50' }, query: { issueId: UUID, source: 'linear' } });
+    assert.equal(res.statusCode, 200);
+    const html = res.jsonBody.subtasksHtml;
+    assert.match(html, /data-testid="task-subtasks-progress">1 of 3 subtasks done</);
+    assert.deepEqual([...html.matchAll(/data-testid="task-page-subtasks-link" href="([^"]*)"/g)].map((m) => m[1]),
+      ['/workspace/acme/task/LIN-61?source=linear', '/workspace/acme/task/LIN-62?source=linear', '/workspace/acme/task/LIN-63?source=linear']);
+    assert.doesNotMatch(html, /LIN-64/, 'a duplicate subtask is counted, not listed');
+  });
+
+  test('LIN-4616: an incomplete held set sends no subtasksHtml, so each page keeps what it painted', async () => {
+    // The held set does not hold the task: `task-missing`, an incomplete reply.
+    const res = await call(makeRouter(makeLoader({ issues: [{ id: 'other', identifier: 'LIN-99', title: 'Other', state: { name: 'Todo', type: 'unstarted' } }] })), STATE, { params: { identifier: 'LIN-50' }, query: { issueId: UUID } });
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.jsonBody.incomplete, 'task-missing');
+    assert.equal('subtasksHtml' in res.jsonBody, false);
   });
 
   test('a malformed id is a 404 and reads nothing', async () => {

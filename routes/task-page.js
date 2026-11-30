@@ -52,6 +52,7 @@ import {
   renderHomeStatus,
   renderTaskTrack,
   renderStageStrip,
+  renderTaskSubtasks,
 } from '../lib/render-task-page.js';
 import { renderTaskTimeline } from '../lib/render-task-timeline.js';
 import { taskFromReferer } from '../lib/places.js';
@@ -227,7 +228,9 @@ export function createTaskPageRoutes({ workspaceFromUrl, getOpenRouterSource, ge
         ? { ...result.model, proposals: await pendingProposalsOf(workspace.urlKey, result.model), questionRecords: await questionRecordsOf(req, workspace, result.model.identifier, result.model.title) }
         : result.model;
       const stateQuery = model.issueId ? [`issueId=${encodeURIComponent(model.issueId)}`] : [];
-      const stateUrl = `/workspace/${encodeURIComponent(workspace.urlKey)}/api/task/${encodeURIComponent(model.identifier)}/state${stateQuery.length ? `?${stateQuery.join('&')}` : ''}`;
+      // LIN-4616: the poll's subtask links carry the task's provider kind, as the page's own links do.
+      const pollQuery = binding.source ? [...stateQuery, `source=${encodeURIComponent(binding.source)}`] : stateQuery;
+      const stateUrl = `/workspace/${encodeURIComponent(workspace.urlKey)}/api/task/${encodeURIComponent(model.identifier)}/state${pollQuery.length ? `?${pollQuery.join('&')}` : ''}`;
       // LIN-4405: the timeline fragment, re-read by the page script while a session runs.
       const timelineUrl = timelineFragment
         ? `/workspace/${encodeURIComponent(workspace.urlKey)}/api/task/${encodeURIComponent(model.identifier)}/timeline${stateQuery.length ? `?${stateQuery.join('&')}` : ''}`
@@ -280,7 +283,7 @@ export function createTaskPageRoutes({ workspaceFromUrl, getOpenRouterSource, ge
     if (!isValidIssueId(identifier)) return jsonError(res, 404, 'Task not found');
     const issueId = queryValue(req.query.issueId);
     try {
-      const { model, taskState, incomplete, runWords } = await loader.loadTaskState({
+      const { model, taskState, incomplete, runWords, subtasks = null } = await loader.loadTaskState({
         urlKey: workspace.urlKey,
         identifier,
         issueId: issueId && isValidIssueId(issueId) ? issueId : null,
@@ -331,6 +334,10 @@ export function createTaskPageRoutes({ workspaceFromUrl, getOpenRouterSource, ge
         // LIN-4024: the question card, for a task waiting on an open ruling only (a parked task has none). The
         // same renderer as the task page.
         questionHtml,
+        // LIN-4616: the subtasks and their done-of-total line, from the held node the state was gathered over. Home's opened
+        // task pastes it; the task page repaints its subtasks section from it. An incomplete reply carries none (above), so
+        // each keeps what it painted. `source` is the task's provider kind, carried on each subtask's link.
+        subtasksHtml: renderTaskSubtasks(subtasks, { urlKey: workspace.urlKey, source: queryValue(req.query.source) || null }),
       };
       return res.json(body);
     } catch (error) {
