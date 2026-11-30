@@ -57,13 +57,13 @@ title: Harbour
 @collapsed: true
 
 - ○ Run it yourself
-  Node.js + an OAuth app for your backend, that's it
+  Node.js, plus an OAuth app only if your backend needs one: a local workspace needs no keys
   @identifier: LV-11
   @priority: 2
 - ○ AI-assisted setup
   Copy this prompt into your preferred AI assistant:
   ---
-  I want to self-host Harbour. Repo: https://github.com/JKershaw/LinearViewer — Help me: 1) Clone and install dependencies, 2) Create a Linear OAuth app at linear.app/settings/api/applications with callback http://localhost:3000/auth/callback, 3) Create .env with the required variables, 4) Run it. Walk me through each step.
+  I want to self-host Harbour. Repo: https://github.com/JKershaw/LinearViewer — Help me: 1) Clone and install dependencies, 2) Ask me which backend I want (Linear, GitHub Issues or Projects, Jira, or a local workspace that needs no keys) and set up only that one's credentials, as the README's Setup and .env.example describe, 3) Create .env with the required variables, 4) Run it. Walk me through each step.
   ---
   @identifier: LV-12
   @priority: 2
