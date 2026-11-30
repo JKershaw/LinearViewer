@@ -4,7 +4,7 @@
 
 The essay is about AI writing code, told against Manchester's history (the cotton mills, the Jacquard loom, the Baby computer of 1948, Alan Turing) and a year of building Harbour. Its title comes from a complaint about software projects that an unnamed US Air Force decision-maker made in 1972: plenty of busy weaving, and no cloth.
 
-This folder sits outside the numbered Archive on purpose, so nothing here is served on the site while the essay is unfinished.
+The finished essay is [Harbour Archive #10](https://harbour.cat/archive/10), and its text is in the Library as [fantastically-busy](https://harbour.cat/library/fantastically-busy). This folder sits outside the numbered Archive on purpose: it keeps the working versions, and nothing in it is served on the site.
 
 ## Reading the history
 

@@ -103,6 +103,44 @@ test.describe('Archive Pages', () => {
     }
   });
 
+  test('serves archive #10 (the essay on checking) without authentication', async ({ page }) => {
+    const response = await page.goto('/archive/10');
+    expect(response.status()).toBe(200);
+    await expect(page).toHaveTitle(/fantastically busy weaving this magic cloth/);
+  });
+
+  test('archive #10 loads its faces and photographs, and its Baby emulator runs to the stop', async ({ page }) => {
+    // Its photographs are inlined as data URIs and its emulator is an inline script, so a CSP
+    // that dropped `data:` images or the script's hash would break the page silently.
+    const errors = [];
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto('/archive/10');
+    const result = await page.evaluate(async () => {
+      await document.fonts.ready;
+      return {
+        loaded: [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family),
+        shape: document.querySelectorAll('.shape-fig svg').length,
+      };
+    });
+    expect(result.loaded).toContain('Inter');
+    expect(result.loaded).toContain('JetBrains Mono');
+    expect(result.shape).toBe(3);
+    // The photographs load lazily, so bring each into view before asking whether it drew.
+    const photos = await page.locator('figure.photo img').all();
+    expect(photos).toHaveLength(6);
+    for (const img of photos) {
+      await img.scrollIntoViewIfNeeded();
+      await expect.poll(() => img.evaluate((el) => el.complete && el.naturalWidth)).toBeGreaterThan(0);
+    }
+    const run = page.locator('.run-btn');
+    await run.scrollIntoViewIfNeeded();
+    await expect(run).toBeVisible();
+    await run.click();
+    await expect(page.locator('.run-status')).toContainText('Stopped at line 18', { timeout: 15000 });
+    expect(errors).toEqual([]);
+  });
+
   test('archive #7 loads its faces and every in-page link lands', async ({ page }) => {
     // Its superscript citations, back-links and section cross-references are
     // all fragment links; a renumbered entry would strand one silently.
