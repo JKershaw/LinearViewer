@@ -25,6 +25,9 @@ const TOKEN = 'consumer-1';
 const URLKEY = 'acme';
 const fb = (...messages) => messages.map((message, i) => ({ message, timestamp: `2026-08-01T00:0${i}:00.000Z` }));
 const STAMP = { at: new Date('2026-08-02T00:00:00.000Z'), by: 'acct', reason: 'handed-on' };
+// LIN-4620: a closed stamp with an outcome other than `handed-on` closes a step (handed-on says the session went on in
+// a later delivery: not an end, docs/architecture/runs-and-steps.md). The wire tests below that need a closed row use it.
+const CLOSING_STAMP = { at: new Date('2026-08-02T00:00:00.000Z'), by: 'acct', reason: 'ticket-closed' };
 
 describe('LIN-3364 helpers', () => {
   const cases = [
@@ -154,21 +157,27 @@ describe('LIN-3364 wire: proxy list + :id watch', () => {
     const app = buildApp({ dispatchQueueStore: store });
     const a = await dispatchTaken(store, '[pending] waiting');
     const b = await dispatchTaken(store, '[blocked] parked');
-    await stamp(store, a._id);
+    const h = await dispatchTaken(store, '[pending] waiting');
+    await stamp(store, a._id, CLOSING_STAMP);
     await stamp(store, b._id, { at: STAMP.at, by: null, reason: 'fossil-pass-lin2633' });
+    await stamp(store, h._id);
 
     const list = await call(app, '/api/proxy/dispatch');
     const rowA = list.body.items.find(i => i.id === a._id);
     const rowB = list.body.items.find(i => i.id === b._id);
+    const rowH = list.body.items.find(i => i.id === h._id);
     assert.equal(rowA.status, 'closed');
-    assert.equal(rowA.closedReason, 'handed-on');
+    assert.equal(rowA.closedReason, 'ticket-closed');
     assert.equal(rowA.closedAt, '2026-08-02T00:00:00.000Z');
     assert.equal(rowB.status, 'closed', 'closed beats blocked');
     assert.equal(rowB.closedReason, 'operator');
+    // LIN-4620: handed-on is not an end; the stamp is still projected.
+    assert.equal(rowH.status, 'taken', 'a handed-on stamp does not close the step');
+    assert.equal(rowH.closedReason, 'handed-on');
 
     const detail = await call(app, `/api/proxy/dispatch/${a._id}`);
     assert.equal(detail.body.status, 'closed');
-    assert.equal(detail.body.closedReason, 'handed-on');
+    assert.equal(detail.body.closedReason, 'ticket-closed');
     assert.equal(detail.body.closedAt, '2026-08-02T00:00:00.000Z');
     assert.equal(detail.body.completedAt, null, 'completedAt stays null on the wire');
   });
@@ -189,7 +198,7 @@ describe('LIN-3364 wire: proxy list + :id watch', () => {
     const app = buildApp({ dispatchQueueStore: store });
     const a = await dispatchTaken(store, '[pending] waiting');
     const b = await dispatchTaken(store, '[pending] waiting');
-    await stamp(store, a._id);
+    await stamp(store, a._id, CLOSING_STAMP);
     const list = await call(app, '/api/proxy/dispatch?status=closed');
     assert.deepEqual(list.body.items.map(i => i.id), [a._id]);
     assert.ok(b._id);

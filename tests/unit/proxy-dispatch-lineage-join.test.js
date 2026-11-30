@@ -462,7 +462,10 @@ describe('LIN-1470 — review F7: forward-only merge invariant (a row is never r
           `status mismatch for ${status} x ${timing.name}`);
         assert.equal(item.completedAt, shouldInherit ? timing.ts : null,
           `completedAt mismatch for ${status} x ${timing.name}`);
-        assert.equal(item.feedbackCount, shouldInherit ? 1 : 0,
+        // LIN-4620: a taken row reports its STEP's entry count (the parent's beat and the sibling's
+        // [done]), whatever the timing; the forward-only merge is replaced by "a delivery taken after
+        // an end means working", which the status assertion above still pins.
+        assert.equal(item.feedbackCount, canJoin ? 2 : 0,
           `feedbackCount mismatch for ${status} x ${timing.name}`);
 
         // The invariant itself, stated directly rather than inferred from
@@ -524,7 +527,9 @@ describe('LIN-1470 — review F7: forward-only merge invariant (a row is never r
     const item = body.items.find(i => i.id === 'followup-1');
     assert.equal(item.status, 'taken', 'still running — must not read as "done"');
     assert.equal(item.completedAt, null, 'must not report a completedAt earlier than its own dispatchedAt');
-    assert.equal(item.feedbackCount, 0, 'must not absorb the parent\'s earlier feedback entry');
+    // LIN-4620: the count is the step's (the parent's [done] is one of its entries); the status above
+    // still says the step is running again, because this delivery was taken after the end.
+    assert.equal(item.feedbackCount, 1, 'the step\'s entry count');
 
     const takenList = await get(app, '/api/proxy/dispatch?status=taken');
     assert.ok(takenList.body.items.find(i => i.id === 'followup-1'), 'must still be found under ?status=taken');
@@ -724,7 +729,9 @@ describe('LIN-2079 — derived `blocked` on the list endpoint (FIX-PROVING)', ()
     const { body } = await get(app, '/api/proxy/dispatch');
     assert.equal(body.items.find(i => i.id === 'later-1').status, 'taken',
       'a row dispatched after the [blocked] landed is running — it must not inherit it');
-    assert.equal(body.items.find(i => i.id === 'parked-1').status, 'blocked', 'the parked row itself is unaffected');
+    // LIN-4620: one state per step. A delivery taken after the [blocked] means the step is working again,
+    // so the earlier row of the same step reads running too (it no longer reports a stale park).
+    assert.equal(body.items.find(i => i.id === 'parked-1').status, 'taken', 'the step is working again: every row of it says so');
   });
 
   test('B6 — kind:"blocked" and status:"blocked" are independent fields (namespace collision, both directions)', async () => {

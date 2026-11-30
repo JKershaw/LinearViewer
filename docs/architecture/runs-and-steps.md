@@ -56,28 +56,38 @@ A step and a run are each in exactly one state at a time.
 | **failed** | Ended without its result. | `[failed]` |
 | **stopped** | Ended by a person or by Harbour without an outcome of its own: aborted, closed with no outcome, never ran, or a quiet worker left behind by an ended run. | `[aborted]`, a closed stamp with no outcome, `cancelled`/`expired` |
 
-The words a page shows come from `STATE_WORDS` (`lib/task-state.js`), never spelled per page.
+The words a page shows come from `STATE_WORDS` (`lib/task-state.js`), never spelled per page:
+`STEP_STATE_WORDS` (`lib/step-state.js`) maps each state to its word (waiting on you is `STATE_WORDS['needs-you']`).
 
 ### A step's state
 
+`deriveStepState` in `lib/step-state.js`. Every delivery of a step stores the step's state, so a page that reads
+any one of them reads the same answer.
+
+- The step's entries are every taken delivery's entries that are untagged or tagged with the step id; an entry
+  tagged with another step speaks for that step, and a child agent's words never speak for the step (LIN-4559).
 - The latest status event across the step's deliveries decides, but only if it is not older than the newest
   delivery picked up in the step. A delivery taken after an end means the step is working again: a rework after
-  `[done]` is working, on every delivery of the step.
-- An abort is final (LIN-4080): nothing after it revives the step.
+  `[done]` is working, on every delivery of the step. A delivery is picked up at its `resolvedAt`, never earlier
+  than its `dispatchedAt`.
+- An abort is final (LIN-4080): nothing after it revives the step. An abort harvested from an abort row applies
+  to the whole step, but only when it is not older than the step's last end (LIN-1261 F1).
 - A `handed-on` stamp is not an end: it says the session moved on to a later delivery of the same step.
-- A step closed with no outcome reads stopped.
+- A step closed with no outcome reads stopped: its newest delivery carries a stamp other than `handed-on` and no
+  end decides. An older delivery's stamp does not close the step.
 - Deliveries still queued have no step fields and read queued. Rows derived under an older rule carry an older
   rule version and are re-derived (at deploy, and by the read-time self-heal).
 
 ### A run's state
 
-A run's state is its supervisor step's state, with two rules so that a finished run never shows anything as
-running:
+`deriveRunState` in `lib/step-state.js`. A run's state is its supervisor step's state, with two rules so that a
+finished run never shows anything as running:
 
 - A worker step that is unfinished and active in the last 15 minutes keeps the run working.
-- An unfinished worker step that has been quiet for longer, under a run that has ended, reads stopped.
+- An unfinished worker step that has been quiet for longer, under a run whose supervisor step has ended, reads
+  stopped.
 
-15 minutes is the one notion of "recently active" (Simple Dispatcher posts at least every 10 minutes,
+15 minutes (`RECENT_ACTIVITY_MS`) is the one notion of "recently active" (Simple Dispatcher posts at least every 10 minutes,
 `HEARTBEAT_POST_CAP_MS`). It applies to unfinished steps only.
 
 ## Old names and new names

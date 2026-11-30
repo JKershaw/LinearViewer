@@ -44,7 +44,7 @@ const NOT_MARKER_PARSERS = Object.freeze({
 
 /** The owner: the module that holds the rule (`lib/step-state.js`, renamed from `lib/dispatch-lineage-status.js` by LIN-4620). It stays. */
 const OWNERS = Object.freeze({
-  'lib/step-state.js': ['deriveCompletedAt', 'deriveWireStatus', 'feedbackWithHarvestedAbort', 'harvestAbortedTargets', 'isStatusBearingEntry', 'mergeLineageFeedback']
+  'lib/step-state.js': ['deriveCompletedAt', 'deriveWireStatus', 'feedbackWithHarvestedAbort', 'harvestAbortedTargets', 'isResumeEntry', 'isStatusBearingEntry', 'terminalStatusOf', 'wakeMarkerOf']
 });
 
 /** Today's other importers (HEAD a5f7b7944), each with exactly the governed names it imports. P2 to P4 shrink this. */
@@ -56,7 +56,7 @@ const TODAY = Object.freeze({
   'lib/dispatch-leftover-hook.js': ['deriveTerminalStatus', 'findWakeEvent'],
   'lib/dispatch-leftover.js': ['deriveTerminalStatus'],
   'lib/dispatch-lineage.js': ['feedbackWithHarvestedAbort', 'findTerminalFeedback', 'harvestAbortedTargets'],
-  'lib/dispatch-store.js': ['deriveTerminalStatus', 'findWakeEvent', 'harvestAbortedTargets', 'hasTerminalMarker', 'isLineageClosingTerminal', 'mergeLineageFeedback', 'noOwnTerminalMarkerFilter'],
+  'lib/dispatch-store.js': ['deriveTerminalStatus', 'findWakeEvent', 'hasTerminalMarker', 'isLineageClosingTerminal', 'mergeLineageFeedback', 'noOwnTerminalMarkerFilter'],
   'lib/dispatch-wake.js': ['findTerminalFeedback', 'findWakeEvent', 'isWaitingWakeMarker'],
   'lib/effort-readout.js': ['deriveCompletedAt', 'deriveWireStatus', 'feedbackWithHarvestedAbort', 'harvestAbortedTargets', 'mergeLineageFeedback'],
   'lib/follow-up-dispatch.js': ['isRowClosed'],
