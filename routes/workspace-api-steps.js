@@ -10,17 +10,29 @@
 import { badRequest, jsonError } from '../lib/errors.js';
 import { freeTierRefusalBlock } from '../lib/chat-request.js';
 import { truncationFailureOf } from '../lib/openrouter.js';
+import { openRouterFailureOf } from '../lib/openrouter-error.js';
 import { isValidIssueId, resolveIssueBinding } from '../lib/workspace.js';
 
 /**
  * The error ladder shared by the upstream-calling routes, as `[status, message, extra]`
  * ready to spread into `jsonError(res, …)` or `keepaliveError(keepalive, …)`. Arms, in
- * order: a provider 401; "not found" (the message is relayed); an OpenRouter failure.
- * Anything else is the route's own 500.
+ * order: a provider 401; a typed OpenRouter failure (LIN-4615); "not found" (the message
+ * is relayed); a cut-off answer; an untyped OpenRouter failure. Anything else is the
+ * route's own 500.
+ *
+ * The typed OpenRouter arm runs whatever the arms, like the truncation arm, and before
+ * the "not found" test: OpenRouter's 401 body is "User not found.", which that test read
+ * as a missing issue. Its reply names OpenRouter and the reason class, never the upstream
+ * text (so `message: error.message` is not sent for it).
  * @param {{notFound?: boolean, openRouter?: boolean}} [arms] - which optional arms the route has
  */
 export function failureOf(error, fallbackMessage, { notFound: hasNotFoundArm = true, openRouter: hasOpenRouterArm = false } = {}) {
   if (error.response?.status === 401) return [401, 'Token expired or invalid'];
+  const openRouter = openRouterFailureOf(error);
+  if (openRouter) {
+    const { error: sentence, ...facts } = openRouter.body;
+    return [openRouter.status, sentence, facts];
+  }
   if (hasNotFoundArm && error.message?.includes('not found')) return [404, error.message];
   // LIN-4358: a cut-off model answer is its own failure, named as such, whatever the arms.
   const truncated = truncationFailureOf(error);

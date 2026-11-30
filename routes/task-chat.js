@@ -22,6 +22,7 @@ import { getFeatureFlags } from '../lib/feature-defaults.js';
 import { requestFeatureFlags } from '../lib/run-controls.js';
 import { buildTaskChatMessages } from '../lib/prompts/task-chat-template.js';
 import { streamChat, streamChatWithTools } from '../lib/openrouter.js';
+import { chatFailureFrameOf } from '../lib/openrouter-error.js';
 import { createChatToolCatalog } from '../lib/chat-tools.js';
 import { deriveFollowUpDispatch } from '../lib/follow-up-dispatch.js';
 import { runAgentTurn } from '../lib/agent-turn.js';
@@ -707,7 +708,8 @@ export function createTaskChatRoutes({ workspaceFromUrl, freeTierStore, workspac
       });
     } catch (error) {
       console.error('Task chat stream error:', error);
-      sendSSE(res, 'error', { message: 'Failed to generate a response' });
+      // LIN-4615: an OpenRouter failure names its class; anything else stays generic.
+      sendSSE(res, 'error', chatFailureFrameOf(error));
       res.end();
     }
   });

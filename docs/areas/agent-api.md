@@ -24,10 +24,11 @@ Area notes for `agent-api` in the registry. Format and rules: README.md.
   `present` gate. As a `present` gate it skipped the value, and the write succeeded without it: a
   Jira key or a Linear identifier in `parentId` vanished. Check presence first, then the writable
   contract, then the format (`routes/proxy-writes.js`, LIN-4451 create, LIN-4452 PATCH).
-- A typed error a provider method gains reaches a caller only if every route calling that method
-  maps it: `refs`/`partial` in the proxy write `SPEC`, and each session or feedback catch by hand.
-  Provider tests passed while all three create lanes answered a bare 500 for a landed create. Pin
-  it at the route boundary (`routes/proxy-writes.js`; `tests/unit/lin-4452-create-lane-envelope.test.js`).
+- A typed error reaches a caller only if every route catching it maps it, by class before any message
+  test: `refs`/`partial` in the proxy write `SPEC`, each session or feedback catch by hand (provider tests
+  passed while create lanes answered a bare 500, LIN-4452), `openRouterFailureOf` in `lib/openrouter-error.js`
+  (OpenRouter's 401 "User not found." read as `404 Issue not found`, LIN-4615). Pin it at the route boundary
+  (`routes/proxy-writes.js`; `tests/unit/lin-4452-create-lane-envelope.test.js`, `tests/unit/lin-4615-openrouter-error-class.test.js`).
 - Every proxy write mount names its operation: `requireWriteScope('<op>')` for a readWrite route,
   `requireStageWrite('<op>')` for a grant-gated one, with `<op>` in `STAGE_WRITE_OPS`
   (`lib/stage-writes.js`; the gate is `lib/stage-write-gate.js`). A stamped token is refused any

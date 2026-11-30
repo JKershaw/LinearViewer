@@ -33,6 +33,7 @@ import { sendSSE } from '../lib/sse.js';
 import { runAgentTurn, FC_MAX_TOKENS } from '../lib/agent-turn.js';
 import { filterChatTurns } from '../lib/chat-transcript.js';
 import { streamChat as defaultStreamChat, streamChatWithTools as defaultStreamChatWithTools } from '../lib/openrouter.js';
+import { chatFailureFrameOf, openRouterFailureOf, CHAT_FAILURE_MESSAGE } from '../lib/openrouter-error.js';
 import { createChatToolCatalog as defaultCreateChatToolCatalog } from '../lib/chat-tools.js';
 import { buildCensusSeedText } from '../lib/flight-companion-census-seed.js';
 import { sessionIsTerminal } from '../lib/run-loop-state.js';
@@ -324,13 +325,17 @@ export function createProxyFlightCompanionRoutes({
           return;
         }
         console.error('Flight Companion proxy turn error:', error);
+        // LIN-4615: an OpenRouter failure names OpenRouter and its class (502/503 and
+        // the class fields on the JSON path); anything else is the generic 500 it was.
         if (streaming && wantsStream) {
-          sendSSE(res, 'error', { message: 'Failed to generate a response' });
+          sendSSE(res, 'error', chatFailureFrameOf(error));
           return res.end();
         }
-        logEvent(req, ENDPOINT, 500);
-        const message = 'Failed to generate a response';
-        keepalive ? keepaliveError(keepalive, 500, message) : jsonError(res, 500, message);
+        const openRouter = openRouterFailureOf(error);
+        const status = openRouter ? openRouter.status : 500;
+        const { error: message, ...facts } = openRouter ? openRouter.body : { error: CHAT_FAILURE_MESSAGE };
+        logEvent(req, ENDPOINT, status);
+        keepalive ? keepaliveError(keepalive, status, message, facts) : jsonError(res, status, message, facts);
       }
     }
   );
