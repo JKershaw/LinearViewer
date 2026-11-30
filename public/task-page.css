@@ -33,8 +33,7 @@
 }
 
 
-.task-ext,
-.task-ref-ident { color: var(--brand-dim); text-underline-offset: 2px; }
+.task-ext { color: var(--brand-dim); text-underline-offset: 2px; }
 
 /* ── Pull request: the justification, then one clear button (LIN-3356) ─────
    Everything here is the content face; the shared evidence fragment brings no
@@ -82,10 +81,7 @@
   color: var(--muted);
   margin-bottom: 0.2rem;
 }
-.task-ref-list { list-style: none; margin: 0; padding: 0; font-size: var(--font-size-sm); }
-.task-ref { overflow-wrap: anywhere; }
-.task-ref-glyph, .task-ref-ident { font-family: var(--font-structural); }
-.task-ref-state { color: var(--muted); font-size: var(--font-size-sm); }
+/* LIN-4616: the reference list rules (.task-ref-*) moved to stage-track.css, which Home loads too. */
 
 /* ── Share controls (LIN-3330, owner only) ───────────────────────────────── */
 .task-share { margin: var(--space-4) 0; }
@@ -149,6 +145,7 @@
       "answer"
       "question"
       "run"
+      "subtasks"
       "records"
       "stages"
       "timeline"
@@ -162,6 +159,8 @@
   .sess-page.task-page > .task-run,
   .sess-page.task-page > .task-next { grid-area: run; }
   .sess-page.task-page > .task-question { grid-area: question; }
+  /* LIN-4616: a parent's subtasks sit right under the run area, above Records. */
+  .sess-page.task-page > .task-subtasks-section { grid-area: subtasks; }
   .sess-page.task-page > .task-stages { grid-area: stages; }
   /* LIN-4494: the Records section sits under the run line. */
   .sess-page.task-page > .task-records { grid-area: records; }
@@ -194,7 +193,6 @@ a.task-stage-run:hover { text-decoration: underline; }
    so no other page's sizes move. */
 .opened-task-change { font-size: inherit; }
 .task-stage-session-line .task-stage-run { font-size: inherit; }
-.task-ref-list .task-ref-state { font-size: inherit; }
 .sess-v code { font-family: var(--font-structural); font-size: inherit; }
 .task-description .section-header { font-size: var(--font-size-lg); }
 .task-md h2, .task-md h3 { font-size: var(--font-size-lg); }

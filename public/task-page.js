@@ -610,6 +610,8 @@ function init(doc) {
   // The status mount is what the poll repaints; the stage track beside it (`task-page-track-mount`) is the page-load read's (LIN-3975).
   var answer = doc.querySelector('[data-testid="task-page-answer-status"]');
   var trackMount = doc.querySelector('[data-testid="task-page-track-mount"]');
+  // LIN-4616: the subtasks section's mount (drawn only for a task with subtasks), repainted from a complete poll.
+  var subtasksMount = doc.querySelector('[data-testid="task-page"] > [data-testid="task-page-subtasks-section"] > [data-testid="task-page-subtasks-mount"]');
   var rows = function () { return trackMount ? trackMount.querySelectorAll('.task-step') : []; };
   var memory = createOpenMemory(rows());
   // LIN-4405: "Sessions on one clock", a direct child of the page (so a copy in ticket text is never it), captured here
@@ -713,6 +715,15 @@ function init(doc) {
     }
   }
 
+  // LIN-4616: the subtasks and their done-of-total line are the server's HTML (`subtasksHtml`, the held set's read), so a
+  // subtask that finishes moves the count without a reload. Only a complete reply carries it (an incomplete one returns
+  // before this), and an empty string (no subtasks left in the held set) leaves the first paint alone rather than blank it.
+  function repaintSubtasks(state) {
+    if (!subtasksMount || typeof state.subtasksHtml !== 'string' || !state.subtasksHtml) return;
+    if (subtasksMount.innerHTML === state.subtasksHtml) return;
+    subtasksMount.innerHTML = state.subtasksHtml;
+  }
+
   // LIN-4405: the timeline section repaints from its own fragment (built by the server, positions included). An
   // opened lane stays open across a repaint, keyed by its `data-lane-id`. The section was captured before any
   // Markdown rendered (LIN-3385).
@@ -763,6 +774,7 @@ function init(doc) {
     var painted = answer ? answer.querySelector('[data-testid="task-page-status"]') : null;
     var paintedStatus = painted ? painted.getAttribute('data-status') : null;
     repaintTrack(state);
+    repaintSubtasks(state);
     applyOpenMemory(rows(), memory);
     main.setAttribute('data-status', readyHtml ? (paintedStatus || 'waiting') : state.status);
     main.setAttribute('data-live', state.live ? 'true' : 'false');

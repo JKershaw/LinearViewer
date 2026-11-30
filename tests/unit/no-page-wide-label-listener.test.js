@@ -152,6 +152,7 @@ const LOOKUP_ALLOW = {
   'task-page.js:[data-testid="task-page"] > [data-testid="task-timeline"][data-timeline-url]': 'captured: init (LIN-4405), before markdown; a direct child of the page, so a copy in ticket text is never the section; its mount is the repaint target of the timeline fragment',
   'task-page.js:[data-testid="task-page-run-control"]': 'captured: init (LIN-3975), before enhanceContextMarkdown/enhanceMarkdown; the owner-only run control root, whose options are read from its data-run-opts',
   'task-page.js:[data-testid="task-page-track-mount"]': 'init, before markdown; repaint target only',
+  'task-page.js:[data-testid="task-page"] > [data-testid="task-page-subtasks-section"] > [data-testid="task-page-subtasks-mount"]': 'captured: init (LIN-4616), before markdown; a direct child of the page\'s own section, so a copy in ticket text is never the mount; repaint target of the poll\'s subtasksHtml',
   'task-page.js:[data-testid="task-page-context-mount"]': 'init, before markdown; repaint target only',
   'task-page.js:[data-testid="task-page-context-offers"]': 'captured: init (LIN-3975, finding 1), before markdown; the owner quiet line\'s offers, whose press writes one of the two',
   'task-page.js:[data-testid="task-page-context-quiet"]': 'captured: init (LIN-3975, finding 1), before markdown; the quiet section a pressed offer mounts its widget into',

@@ -162,3 +162,18 @@
   font-size: 0.85em;
   color: var(--muted);
 }
+
+/* ── Task references and a parent's subtasks (LIN-4616) ─────────────────────
+   Moved from task-page.css: Home's opened task pastes the task page's subtasks block (lib/render-task-page.js
+   renderTaskSubtasks, via /state's subtasksHtml), so the reference list is styled once, here, for both pages. The task
+   page's parent and blocked-by lists in its details fold use the same rules. */
+.task-ref-list { list-style: none; margin: 0; padding: 0; font-size: var(--font-size-sm); }
+.task-ref { overflow-wrap: anywhere; }
+.task-ref-ident { color: var(--brand-dim); text-underline-offset: 2px; }
+.task-ref-glyph, .task-ref-ident { font-family: var(--font-structural); }
+.task-ref-state { color: var(--muted); font-size: var(--font-size-sm); }
+/* LIN-4107 ruling A: an em token inside the em-sized list would compound, so the state word inherits the list's size. */
+.task-ref-list .task-ref-state { font-size: inherit; }
+.task-subtasks { margin: var(--space-2) 0; }
+.task-subtasks-progress { margin: 0 0 var(--space-1); font-size: var(--font-size-sm); color: var(--muted); }
+.task-subtasks .task-ref { padding: 2px 0; }

@@ -1069,7 +1069,15 @@ function init(container, opts) {
     // leaves it out when a subtask names the attention, so the subtask line says it once.
     const ownLine = opened.homeStatusHtml ?? '';
     return `<div class="opened-task-state" data-state-slot data-testid="opened-task-state">`
-      + `${ownLine}${opened.stripHtml || ''}${subtaskLine}${renderQuestionSlot()}</div>`;
+      + `${ownLine}${opened.stripHtml || ''}${subtaskLine}${renderSubtasksBlock()}${renderQuestionSlot()}</div>`;
+  }
+
+  // LIN-4616: the parent's subtasks and their done-of-total line, the server's HTML (`/state`'s `subtasksHtml`, the task
+  // page's renderer). A tracker fact, not a run's, so a copy-first viewer gets it too. An incomplete reply carries none and
+  // does not replace `state.opened` (acceptStateRead, runPoll), so the block painted last stays.
+  function renderSubtasksBlock() {
+    const html = state.opened && state.opened.subtasksHtml;
+    return typeof html === 'string' ? html : '';
   }
 
   // LIN-4024: a task waiting on an open ruling shows the question and its answers here (the server sends the card to the
@@ -1106,7 +1114,7 @@ function init(container, opts) {
     const word = (opts.row && opts.row.trackerWord) || 'Open';
     const tail = state.lastCopy ? '' : ' \u00b7 No prompt copied from here yet.';
     return `<div class="opened-task-state" data-state-slot data-testid="opened-task-state">`
-      + `<p class="opened-task-copy-state" data-testid="opened-task-copy-state">${esc(word)}${esc(tail)}</p></div>`;
+      + `<p class="opened-task-copy-state" data-testid="opened-task-copy-state">${esc(word)}${esc(tail)}</p>${renderSubtasksBlock()}</div>`;
   }
 
   // LIN-3833 / LIN-4071: one line naming a subtask that needs you (else a failed one), with an Open link to its task page.
@@ -2342,7 +2350,9 @@ function init(container, opts) {
     if (typeof window.api !== 'function') return Promise.resolve(null);
     if (!opts.urlKey || !issue.identifier || !issueId) return Promise.resolve(null);
     // LIN-4070: the container fact is the server's, from the held set; the read carries no client hint.
-    const url = `/workspace/${encodeURIComponent(opts.urlKey)}/api/task/${encodeURIComponent(issue.identifier)}/state?issueId=${encodeURIComponent(issueId)}`;
+    // LIN-4616: `source` (the task's provider kind) rides so the subtask links in `subtasksHtml` carry it.
+    const source = issue.source ? `&source=${encodeURIComponent(issue.source)}` : '';
+    const url = `/workspace/${encodeURIComponent(opts.urlKey)}/api/task/${encodeURIComponent(issue.identifier)}/state?issueId=${encodeURIComponent(issueId)}${source}`;
     return Promise.resolve()
       .then(() => window.api(url, { on401: false }))
       .catch(() => null);
