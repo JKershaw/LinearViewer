@@ -3,7 +3,7 @@
  *
  * Pinned here:
  *   - the one counting rule (`subtaskProgress`, lib/task-state.js): a subtask closed without being done (canceled,
- *     duplicate) is left out of the list and the count and counted as `closed`; "all done" agrees with `hasOpenSubtask`;
+ *     duplicate) is left out of the list and the count, and the rows come out in identifier order; "all done" agrees with `hasOpenSubtask`;
  *   - the one renderer (`renderTaskSubtasks`, lib/render-task-page.js): its words, its cap ("of 100+"), nothing for a
  *     task with no subtasks, and the SAME HTML for one parent read two ways (the tracker read keeps a cancelled child, the
  *     held set drops it and keeps a duplicate one);
@@ -30,23 +30,29 @@ const UUID = '11111111-2222-3333-4444-555555555555';
 const sub = (n, type, name = type) => ({ identifier: `LIN-${n}`, title: `Child ${n}`, state: { name, type } });
 
 describe('subtaskProgress: the one counting rule', () => {
-  test('mixed children: done counts completed; canceled and duplicate are left out and counted as closed', () => {
+  test('mixed children: done counts completed; canceled and duplicate are left out', () => {
     const children = [sub(1, 'completed'), sub(2, 'started'), sub(3, 'unstarted'), sub(4, 'canceled'), sub(5, 'duplicate'), sub(6, 'completed'), sub(7, 'backlog')];
     const p = subtaskProgress(children);
     assert.deepEqual(p.shown.map((c) => c.identifier), ['LIN-1', 'LIN-2', 'LIN-3', 'LIN-6', 'LIN-7']);
     assert.equal(p.done, 2);
     assert.equal(p.total, 5);
-    assert.equal(p.closed, 2);
+  });
+
+  test('shown is a sorted copy: identifier order whatever order the reader hands the children over in', () => {
+    const input = [sub(10, 'started'), sub(2, 'completed'), sub(1, 'unstarted')];
+    const before = input.map((c) => c.identifier);
+    assert.deepEqual(subtaskProgress(input).shown.map((c) => c.identifier), ['LIN-1', 'LIN-2', 'LIN-10'], 'numeric, not lexical');
+    assert.deepEqual(input.map((c) => c.identifier), before, 'the input list is not reordered');
   });
 
   test('a Swipe summary\'s `stateType` reads the same as a tracker issue\'s `state.type`', () => {
     const p = subtaskProgress([{ identifier: 'A', stateType: 'completed' }, { identifier: 'B', stateType: 'canceled' }, { identifier: 'C', stateType: 'started' }]);
-    assert.deepEqual({ done: p.done, total: p.total, closed: p.closed }, { done: 1, total: 2, closed: 1 });
+    assert.deepEqual({ done: p.done, total: p.total }, { done: 1, total: 2 });
   });
 
   test('an empty, null or undefined list counts nothing', () => {
     for (const list of [[], null, undefined]) {
-      assert.deepEqual(subtaskProgress(list), { shown: [], done: 0, total: 0, closed: 0 });
+      assert.deepEqual(subtaskProgress(list), { shown: [], done: 0, total: 0 });
     }
   });
 
@@ -60,7 +66,6 @@ describe('subtaskProgress: the one counting rule', () => {
       const p = subtaskProgress(list);
       const allDone = p.total > 0 && p.done === p.total;
       assert.equal(allDone, p.shown.length > 0 && !hasOpenSubtask(p.shown), JSON.stringify(list));
-      assert.equal(p.total + p.closed, list.length);
     }
   });
 });
@@ -108,6 +113,16 @@ describe('renderTaskSubtasks: the one renderer', () => {
     const opts = { urlKey: 'acme', source: 'linear' };
     assert.equal(renderTaskSubtasks(trackerRead, opts), renderTaskSubtasks(heldNode, opts));
     assert.equal(renderTaskSubtasks(trackerRead, opts), renderTaskSubtasks(live, opts));
+  });
+
+  test('agreement on order: a tracker read in state order and a held node in identifier order draw the same rows', () => {
+    const [c1, c2, c3] = [sub(1, 'completed', 'Done'), sub(2, 'started', 'In Progress'), sub(3, 'unstarted', 'Todo')];
+    const opts = { urlKey: 'acme', source: 'linear' };
+    const byState = renderTaskSubtasks([c2, c3, c1], opts); // the tracker read: started first, completed last
+    const byIdentifier = renderTaskSubtasks([c1, c2, c3], opts); // the held set: identifier order
+    assert.equal(byState, byIdentifier);
+    const order = [...byState.matchAll(/data-testid="task-page-subtasks-link"[^>]*>(LIN-\d+)</g)].map((m) => m[1]);
+    assert.deepEqual(order, ['LIN-1', 'LIN-2', 'LIN-3']);
   });
 
   test('titles are escaped', () => {
