@@ -22,7 +22,6 @@ import { toSessionView } from '../lib/sessions-view.js';
 import { inReadWindow, TASK_LIFE_HORIZON } from '../lib/read-horizon.js';
 import { runSessionsOf } from '../lib/task-page-loader.js';
 import { enrichLoop } from '../lib/run-loop-state.js';
-import { deriveSessionWaiting } from './dashboard-session-state.js';
 import { STAGE_STATE_WORD } from '../lib/run-view.js';
 import { resolveIssueBinding } from '../lib/workspace.js';
 import { resolveStateRef } from '../lib/proxy-ref-resolver.js';
@@ -119,7 +118,7 @@ export function registerSessionsRoutes(router, { workspaceFromUrl, dispatchQueue
       // Each row carries the box's `label` and `state`, so the list and the box name a run the same way. `historical` marks a
       // run older than the read window: history, not a question (LIN-4070 N5).
       const loopById = new Map(loops.map((loop) => [loop.loopId, loop]));
-      const runs = runSessionsOf(loops, { enrichLoop, deriveSessionWaiting, now: at }).reverse();
+      const runs = runSessionsOf(loops, { enrichLoop, now: at }).reverse();
       const sessions = runs.map((run) => {
         const loop = loopById.get(run.loopId);
         return {
