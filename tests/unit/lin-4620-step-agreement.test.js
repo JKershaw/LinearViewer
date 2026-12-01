@@ -77,7 +77,7 @@ import { STEP_STATE_WORDS } from '../../lib/step-state.js';
 import { classifyLoop } from '../../lib/observer-sweep.js';
 import { computeSupersededLoopIds } from '../../lib/loop-supersede.js';
 import { closerCandidates } from '../../lib/ticket-close-closer.js';
-import { groupDispatchLineages } from '../../lib/dispatch-lineage.js';
+import { groupDispatchLineages } from '../../lib/step-groups.js';
 import { createRunRecords } from '../../lib/run-records.js';
 import { stepKeyOf, stepsAfterEntry } from '../../lib/step-state.js';
 import { followUpForLoop } from '../../lib/follow-up-dispatch.js';
@@ -762,7 +762,7 @@ describe('LIN-4623: the ticket closer reads the rule (closerCandidates over the 
 
 // ─── LIN-4623 (P4): the KPIs and the pass records, over the same fixture ──────────────────────────────────────
 
-/** The KPI word (`groupDispatchLineages`, lib/dispatch-lineage.js) a step's stored status word stands for. */
+/** The KPI word (`groupDispatchLineages`, lib/step-groups.js) a step's stored status word stands for. */
 const KPI_WORD_OF_STATUS = Object.freeze({ done: 'done', skipped: 'skipped', failed: 'failed', aborted: 'aborted', closed: 'aborted' });
 
 describe('LIN-4623: the KPIs read the rule (groupDispatchLineages over the fixture rows)', () => {

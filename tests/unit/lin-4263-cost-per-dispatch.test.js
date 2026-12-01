@@ -308,7 +308,7 @@ describe('LIN-4263: the fold gives each model its own tokens', () => {
  * LIN-4276: `keyOf` derives from the posting-key list. Before, a member known only by its run-page `loopId` had no
  * `keyOf`, so it was never in `fetchedKeys` and was listed twice: once as the fetched member (`itemId: null`) and again
  * as a missing member (no requests). The red below is that duplicate. The order test pins the dispatch order that
- * `dispatchesOf` reuses from lineage-membership.js: dated first, undated in input order (a tie, not a defect: the old
+ * `dispatchesOf` reuses from step-membership.js: dated first, undated in input order (a tie, not a defect: the old
  * `Infinity - Infinity` sort was already stable, so this passes before and after). That test does NOT reach
  * `dispatchesOf`'s own sort: every member in it is fetched, so `record.members` is already in owner order. The
  * identity-row test below is the one that does: its members are partly `record.missing`, which the sort must place.

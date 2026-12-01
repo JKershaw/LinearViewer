@@ -5,7 +5,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseUsage, readRowUsage } from '../../lib/session-telemetry.js';
-import { groupDispatchLineages } from '../../lib/dispatch-lineage.js';
+import { groupDispatchLineages } from '../../lib/step-groups.js';
 import { computeTerminalMarkedTaskCost as computeTerminalMarkedTaskCost__unplumbed } from '../../lib/terminal-marked-task-cost.js';
 import { lineageRecords as lineageRecords__unplumbed, lineageFigure } from '../../lib/cost-read.js';
 import { buildTaskCost } from '../fixtures/task-cost-adapter.js';

@@ -17,7 +17,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildCorpus, NOW_MS } from '../fixtures/cost-replay/corpus.js';
-import { groupDispatchLineages, OUTCOME_WINDOW_DAYS } from '../../lib/dispatch-lineage.js';
+import { groupDispatchLineages, OUTCOME_WINDOW_DAYS } from '../../lib/step-groups.js';
 import { terminalMarkedTaskCostDetail as terminalMarkedTaskCostDetail__unplumbed } from '../../lib/terminal-marked-task-cost.js';
 import { readHorizonStart } from '../../lib/read-horizon.js';
 import { NO_REQUEST_RECORDS, withDefaults } from '../fixtures/request-usage-loader.js';

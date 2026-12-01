@@ -495,7 +495,7 @@ export function createComputeRoutes({
    * into the anchor's single cumulative total, or that lineage would be
    * undercounted here. `readCost` (lib/cost-read.js) does the actual
    * lineage-group/merge/sum join, and reports only the lineages that count
-   * under `:identifier` (lib/lineage-membership.js, LIN-4147). The fetch of its
+   * under `:identifier` (lib/step-membership.js, LIN-4147). The fetch of its
    * inputs is lib/task-cost-read.js `readTaskCost` (LIN-4404); this route
    * validates, reads the issue's Harbour calls, and shapes the wire.
    *

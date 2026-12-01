@@ -320,7 +320,10 @@ describe('census: nothing outside the store reads the collection', () => {
     // LIN-4234: the dry run's key-universe count (URLKEY_SOURCES, `distinct('urlKey')`) and the urlkey-holders class
     // table name the collection. Neither reads a record for a figure: a no-holder count and a classification.
     'scripts/dry-run-urlkey-duplicates.mjs',
-    'tests/unit/urlkey-holders.test.js'
+    'tests/unit/urlkey-holders.test.js',
+    // LIN-4624: the rename's characterization pins the upsert key ({urlKey, rootItemId, requestId}) on `upsertOpFor`'s
+    // output; it reads no record.
+    'tests/unit/lin-4624-rename-characterization.test.js'
   ]);
   const SCANNED_DIRS = ['lib', 'routes', 'scripts', 'tests', 'server.js'];
   const SKIP = new Set(['node_modules', 'experiments', 'public']);

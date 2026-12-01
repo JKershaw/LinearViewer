@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { lineageRecords as lineageRecords__unplumbed, lineageFigure, lineageFigureOf as lineageFigureOf__unplumbed } from '../../lib/cost-read.js';
 import { computeTerminalMarkedTaskCost as computeTerminalMarkedTaskCost__unplumbed } from '../../lib/terminal-marked-task-cost.js';
 import { windowedSpend } from '../../lib/weekly-budget.js';
-import { groupDispatchLineages } from '../../lib/dispatch-lineage.js';
+import { groupDispatchLineages } from '../../lib/step-groups.js';
 import { fmtUsd } from '../../lib/render-run-steps.js';
 import { collectKpiStats as collectKpiStats__unplumbed, toPublicKpis } from '../../lib/kpi-stats.js';
 import { lineageIdentityOfRows } from '../../lib/dispatch-store.js';

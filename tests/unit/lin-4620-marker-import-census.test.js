@@ -50,7 +50,7 @@ const OWNERS = Object.freeze({
 /**
  * LIN-4623 (P4) closes the census to two kinds of entry, each with its recorded reason (the third test below fails on an
  * entry with neither). Moved onto the rule by P4, so no longer here: lib/follow-up-dispatch.js, lib/observer-sweep.js,
- * scripts/fossil-pass-lin2633.js, lib/dispatch-lineage.js, lib/effort-readout.js, lib/run-records.js,
+ * scripts/fossil-pass-lin2633.js, lib/step-groups.js, lib/effort-readout.js, lib/run-records.js,
  * lib/liveness-alarm-sweep.js, lib/account-erasure.js, lib/periodical-runs.js, ci-wake-sweep's `isLiveParkedWaiter`,
  * run-liveness's three marker reads, and routes/proxy.js (its imports were dead). Moved by P4's deletion beat, once P2
  * and P3 had merged: lib/pipeline-loops.js (the per-row classification and the abort harvest are deleted),
@@ -79,7 +79,7 @@ const EVENT_OWNERS = Object.freeze({
   'lib/session-telemetry.js': { names: ['deriveCompletedAt', 'findTerminalFeedback'],
     why: 'the telemetry builder behind the digest: a row\'s runtime (dispatch to its own end entry) is a measurement of the row' },
   'lib/kpi-stats.js': { names: ['__internal'],
-    why: 'the KPI aggregation projects the terminal entry with the shared regex (a query cannot call JS), the input the rule\'s stale-row fallback reads (lib/dispatch-lineage.js)' },
+    why: 'the KPI aggregation projects the terminal entry with the shared regex (a query cannot call JS), the input the rule\'s stale-row fallback reads (lib/step-groups.js)' },
   'lib/cost-read.js': { names: ['deriveCompletedAt', 'mergeLineageFeedback'],
     why: 'measurement: a lineage\'s duration ends at its end entry\'s time, frozen in the cost-replay goldens (LIN-4519, LIN-4404); the outcome itself is the rule\'s (outcomes from groupDispatchLineages)' },
   'lib/wall-clock-summary.js': { names: ['deriveCompletedAt'],
