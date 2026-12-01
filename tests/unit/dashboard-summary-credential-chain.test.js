@@ -81,12 +81,15 @@ function makeOpenRouterFake() {
 const DENIED = { allowed: false, remaining: 0, limit: 5, resetsAt: '2030-01-01T00:00:00.000Z', reason: 'Free tier limit reached' };
 
 function summaryApp({ session, freeTierStore }) {
+  // LIN-4622: each run ended as the runner ends one, with its `[done]` beside the agent status (the step-state rule never
+  // reads agent status), so the summary gate (a finished run only) lets them through as before.
+  const done = { message: '[done] all done', timestamp: NOW_ISO };
   const history = [
     // run-summary target: a terminal worker run.
-    { id: 'run-1', issueIdentifier: 'LIN-2', issueTitle: 'Title', promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken', feedback: [{ message: 'pr opened' }] },
+    { id: 'run-1', issueIdentifier: 'LIN-2', issueTitle: 'Title', promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken', feedback: [{ message: 'pr opened' }, done] },
     // session-summary target: a terminal autopilot session with one worker.
-    { id: 'sess-1', kind: 'autopilot', issueIdentifier: 'LIN-3', issueTitle: 'Title', promptName: 'autopilot', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken' },
-    { id: 'sess-1-w', sessionId: 'sess-1', issueIdentifier: 'LIN-4', issueTitle: 'Title', promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken', feedback: [{ message: 'pr opened' }] }
+    { id: 'sess-1', kind: 'autopilot', issueIdentifier: 'LIN-3', issueTitle: 'Title', promptName: 'autopilot', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken', feedback: [done] },
+    { id: 'sess-1-w', sessionId: 'sess-1', issueIdentifier: 'LIN-4', issueTitle: 'Title', promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken', feedback: [{ message: 'pr opened' }, done] }
   ];
   const agentStatus = [['run-1', 'LIN-2'], ['sess-1', 'LIN-3'], ['sess-1-w', 'LIN-4']].map(([id, ident]) => ({ id: `as-${id}`, dispatchId: id, taskIdentifier: ident, action: 'implementation', status: 'completed', summary: 'all done', timestamp: NOW_ISO }));
   const router = createDashboardRoutes({

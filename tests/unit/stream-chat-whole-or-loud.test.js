@@ -414,7 +414,8 @@ const SUMMARY_ENV = ['NODE_ENV', 'HARBOUR_DISABLE_AI_MOCK', 'OPENROUTER_API_KEY'
 
 function runSummaryApp(runSummaryCacheStore) {
   const history = [
-    { id: 'run-1', issueIdentifier: 'ENG-4358', issueTitle: 'Long ticket', promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken', feedback: [{ message: 'pr opened' }] }
+    // LIN-4622: the run ended as the runner ends one, with its `[done]` (the step-state rule never reads agent status).
+    { id: 'run-1', issueIdentifier: 'ENG-4358', issueTitle: 'Long ticket', promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken', feedback: [{ message: 'pr opened' }, { message: '[done] all done', timestamp: NOW_ISO }] }
   ];
   return appAround(createDashboardRoutes({
     workspaceFromUrl: (req, _res, next) => {
