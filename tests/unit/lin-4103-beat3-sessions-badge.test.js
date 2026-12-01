@@ -72,7 +72,7 @@ describe('R-B runSessionsOf: the box\'s sessions, for runs only', () => {
       doneLoop('custom', { loopId: 'prompt-1', lineageId: 'prompt-1', promptName: 'Prompt' }),
       doneLoop('autopilot', { loopId: 'ap-1', lineageId: 'ap-1' }),
     ];
-    const runs = runSessionsOf(loops, { enrichLoop, deriveSessionWaiting, now: NOW });
+    const runs = runSessionsOf(loops, { enrichLoop, now: NOW });
     assert.deepEqual(runs.map((s) => s.loopId), ['run-1']);
     assert.equal(runs[0].label, 'Build', 'the box label for implementation');
     assert.equal(runs[0].state, 'done');
