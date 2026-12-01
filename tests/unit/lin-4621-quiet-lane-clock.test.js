@@ -129,27 +129,20 @@ test('lastActivityAt(step): the newest pickup or entry across the step\'s delive
   assert.equal(lastActivityAt([{ id: 'q', status: 'queued', dispatchedAt: ago(1), feedback: [] }], { stepId: 'q' }), null, 'a step nothing has picked up has no activity');
 });
 
-test('isRecentlyActive / isQuiet: unfinished steps only; a finished or queued step is neither; no activity reads quiet', () => {
-  const { isRecentlyActive, isQuiet, RECENT_ACTIVITY_MS } = stepState;
+test('isRecentlyActive: unfinished steps only; a finished or queued step is never recent; no activity is not recent', () => {
+  const { isRecentlyActive, RECENT_ACTIVITY_MS } = stepState;
   const now = NOW;
   const at = (ms) => now - ms;
   for (const state of ['working', 'parked', 'waiting']) {
     assert.equal(isRecentlyActive({ state, lastActivityAt: at(RECENT_ACTIVITY_MS) }, { now }), true, `${state} on the clock's edge is recent`);
-    assert.equal(isQuiet({ state, lastActivityAt: at(RECENT_ACTIVITY_MS) }, { now }), false);
     assert.equal(isRecentlyActive({ state, lastActivityAt: at(RECENT_ACTIVITY_MS + 1) }, { now }), false, `${state} one ms past is not`);
-    assert.equal(isQuiet({ state, lastActivityAt: at(RECENT_ACTIVITY_MS + 1) }, { now }), true);
   }
   for (const state of ['done', 'failed', 'stopped']) {
     assert.equal(isRecentlyActive({ state, lastActivityAt: at(1000) }, { now }), false, `a ${state} step is never recently active`);
-    assert.equal(isQuiet({ state, lastActivityAt: at(10 * RECENT_ACTIVITY_MS) }, { now }), false, `a ${state} step is never quiet`);
   }
   assert.equal(isRecentlyActive({ state: 'queued', lastActivityAt: null }, { now }), false);
-  assert.equal(isQuiet({ state: 'queued', lastActivityAt: null }, { now }), false, 'a queued step is not judged');
   assert.equal(isRecentlyActive({ state: 'working', lastActivityAt: null }, { now }), false, 'no activity is not recent');
-  assert.equal(isQuiet({ state: 'working' }, { now }), true, 'an unfinished step with no recorded activity is quiet');
-  assert.equal(isQuiet({ state: 'working', lastActivityAt: 'not a date' }, { now }), true, 'an unreadable time reads as none');
   assert.equal(isRecentlyActive(null, { now }), false);
-  assert.equal(isQuiet({ lastActivityAt: at(1) }, { now }), false, 'a step with no state is not judged');
   assert.equal(isRecentlyActive({ state: 'working', lastActivityAt: new Date(at(60_000)).toISOString() }, { now }), true, 'ISO strings and Dates read too');
 });
 

@@ -27,8 +27,7 @@ import { requestFeatureFlags } from '../lib/run-controls.js';
 import { findAnchorLoop, childLoops } from '../lib/session-summary.js';
 import { RECENT_ACTIVITY_MS, STEP_STATE_WORDS, isEndedState, stepStateOfLoop } from '../lib/step-state.js';
 import { runStatesOfSession } from '../lib/run-view.js';
-import { computeSupersededLoopIds } from '../lib/loop-supersede.js';
-import { ACTIVE_WINDOW_MS, WORKSPACE_FANOUT_CONCURRENCY, settleWithConcurrency, isStandaloneSession, deriveSessionStatus, deriveSessionWaiting, loopActivityMs, peakToolCount, deriveFeedStatusLine, connectedWorkspaces } from './dashboard-session-state.js';
+import { ACTIVE_WINDOW_MS, WORKSPACE_FANOUT_CONCURRENCY, settleWithConcurrency, isStandaloneSession, deriveSessionStatus, deriveSessionWaiting, waitingLoops, loopActivityMs, peakToolCount, deriveFeedStatusLine, connectedWorkspaces } from './dashboard-session-state.js';
 
 // Default archive page size for the observation /sessions feed (LIN-631). The
 // client requests this many archived sessions per "load more"; the server caps
@@ -296,8 +295,9 @@ export function buildSessionPayload(session, ws, taskDone = false, lastActivityO
   // LIN-4622: whether the run waits on you is the rule's (a step of it is waiting, and the run has not ended); the
   // rollup only supplies what was asked and by which delivery.
   const { message: rawWaitingMessage, producerLoopId: rolledProducer, decision, decisionCase } = deriveSessionWaiting(enriched);
-  const superseded = computeSupersededLoopIds(enriched);
-  const asking = enriched.filter(l => stepOf(l) === 'waiting' && !superseded.has(l.loopId));
+  // Provenance (producer, decision) is each loop's own reading and survives a finished run (LIN-2184); whether the run
+  // waits is the run's (`stepOf`), through the same filter.
+  const asking = waitingLoops(enriched, stepOf);
   const waiting = !terminal && asking.length > 0;
   const producerLoopId = rolledProducer ?? (asking.at(-1)?.loopId ?? null);
   const waitingMessage = waiting ? (rawWaitingMessage ?? asking.at(-1)?.waitingMessage ?? null) : null;
