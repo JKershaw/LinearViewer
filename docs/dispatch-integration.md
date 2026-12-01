@@ -269,7 +269,10 @@ Content-Type: application/json
   "hostMemFreeBytes": 1200000000,
   "hostMemTotalBytes": 17179869184,
   "activeSessionCount": 3,
-  "heldSessionCount": 1
+  "heldSessionCount": 1,
+  "runnerContractVersion": 2,
+  "oldStepKeySessionCount": 0,
+  "oldStepKeyOutboxCount": 0
 }
 ```
 
@@ -280,8 +283,15 @@ Content-Type: application/json
   `hostMemTotalBytes`, `activeSessionCount` (sessions running now), `heldSessionCount` (parked waiting
   for a follow-up), `authStoppedWorkspaces` (workspaces the consumer has paused because Harbour
   rejected their token: an array of at most 16 names, each `[A-Za-z0-9._-]{1,64}`; one bad element drops
-  the whole field). Send only what you actually measure; never a guess or a placeholder `0`.
-  Unknown keys, non-finite numbers and over-long strings are dropped. Hostnames, usernames, paths and
+  the whole field), `runnerContractVersion` (positive integer: the top-level `"version"` of the runner
+  contract the consumer is pinned to, `lib/runner-kit/contract.json`; not the consumer's own `version`),
+  `oldStepKeySessionCount` and `oldStepKeyOutboxCount` (non-negative integers: how many stored session
+  records and outbox entries still carry only the old step key, `rootItemId` with no `stepId`; `0` is a
+  reading, and a consumer that cannot count leaves the field out, which reads as unknown) (LIN-4632; each
+  integer at most `Number.MAX_SAFE_INTEGER`). Send only what you actually measure; never a guess or a
+  placeholder `0`.
+  Unknown keys, non-finite numbers, over-long strings and any value that fails its field's check are
+  dropped; the rest of the beat is kept. Hostnames, usernames, paths and
   content must not be sent.
 - `hostMemFreeBytes` is what `os.freemem()` reports. It is **not** "available" memory and reads low on macOS.
 - **Responses:** `204` accepted; `400` (error envelope) for an invalid or over-4 KB body (an oversize

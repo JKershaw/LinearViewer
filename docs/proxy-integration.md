@@ -645,14 +645,22 @@ GET /api/proxy/heartbeats
       "fields": {
         "schema": 1, "sentAt": "2026-10-18T12:00:00.000Z", "intervalMs": 60000,
         "loadAvg1": 1.2, "cpuCount": 8, "hostMemFreeBytes": 1200000000,
-        "activeSessionCount": 3, "heldSessionCount": 1
+        "activeSessionCount": 3, "heldSessionCount": 1,
+        "runnerContractVersion": 2, "oldStepKeySessionCount": 0
       }
     }
   ]
 }
 ```
 
-- `fields` holds only what that consumer measured. An absent field was not sent; it is not zero.
+- `fields` holds only what that consumer measured. An absent field was not sent; it is not zero. Above,
+  `oldStepKeyOutboxCount` was not sent, so it reads as unknown, not `0`. A value that fails its field's check
+  is dropped and the rest of the beat is kept. The full field list and bounds are in
+  `docs/dispatch-integration.md`.
+- `runnerContractVersion` is the top-level `"version"` of the runner contract the consumer is pinned to
+  (`lib/runner-kit/contract.json`), not the consumer's own `version`. `oldStepKeySessionCount` and
+  `oldStepKeyOutboxCount` count its stored session records and outbox entries that still carry only the old
+  step key (`rootItemId`, no `stepId`); `0` is a reading (LIN-4632).
 - `stale` is `true` when `ageMs` is greater than 3 x `fields.intervalMs`. `ageMs` uses Harbour's `receivedAt`;
   `clockSkewMs` is `receivedAt - sentAt`, reported and never corrected.
 - An entry disappears 15 minutes after its last beat. At most 20 instances are kept per workspace.
