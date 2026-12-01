@@ -153,7 +153,7 @@ test.describe('runner kit local loop (LIN-3098 S2)', () => {
     expect(wake, 'a wake row was minted for the parent').toBeTruthy();
     expect(wake.decision).toBe('take');
     const tw = await runner(['take', wake.id]);
-    expect(tw.handoff).toMatchObject({ mode: 'continue', agentId: 'agent-parent', rootItemId: parent.id });
+    expect(tw.handoff).toMatchObject({ mode: 'continue', agentId: 'agent-parent', stepId: parent.id }); // LIN-4624: the kit names the step stepId
     await runner(['handoff', wake.id, 'agent-parent']);
     await runner(['feedback', wake.id, 'status', '[done]']);
     const wakeWatch = await watch(request, wake.id);

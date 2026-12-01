@@ -524,10 +524,12 @@
         // been sent at call time. The verdict belongs on the settled frame: the
         // 'proposed' phase below for a proposal; the route's own 'queued'
         // result for an executed follow-up.
-        if (!args.sessionId) return name;
+        // LIN-4624: the tool takes `runId`; a saved transcript's older calls name it `sessionId`.
+        var runId = args.runId || args.sessionId;
+        if (!runId) return name;
         var prompt = typeof args.prompt === 'string' ? args.prompt.trim() : '';
         var snippet = prompt ? ': "' + (prompt.length > 60 ? prompt.slice(0, 60) + '…' : prompt) + '"' : '';
-        return 'follow-up to session ' + args.sessionId + snippet;
+        return 'follow-up to session ' + runId + snippet;
       }
       // Flight Companion catalog (LIN-2632) — same discipline as send_follow_up
       // above: name the specifics available on the call, never just the tool.
@@ -540,7 +542,8 @@
         return args.issueId ? 'checked sessions for ' + args.issueId : 'checked task sessions';
       }
       if (name === 'get_session') {
-        return args.sessionId ? 'checked session ' + args.sessionId : 'checked a session';
+        var checked = args.runId || args.sessionId; // LIN-4624: `runId`, or `sessionId` on an older saved call
+        return checked ? 'checked session ' + checked : 'checked a session';
       }
       if (name === 'list_active_sessions') {
         return 'checked active sessions';
