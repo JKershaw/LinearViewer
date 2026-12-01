@@ -1,7 +1,7 @@
 /**
  * LIN-4147: one answer to "which rows belong to a lineage, and which issue it counts under".
  *
- * `lib/lineage-membership.js` decides both, from each row's own data, and every cost reader takes
+ * `lib/step-membership.js` decides both, from each row's own data, and every cost reader takes
  * it. These tests pin the rule, then one synthetic case per behaviour that changed on the cost
  * reads (D1 wake rows, D2 cross-issue follow-ups, Home-Stop abort rows, never-ran rows, and a
  * never-re-pointed failed wake). The "before" figure in each case is what `main` produced on the
@@ -14,10 +14,10 @@
  */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupLineageMembership } from '../../lib/lineage-membership.js';
+import { groupLineageMembership } from '../../lib/step-membership.js';
 // LIN-4623: the lineage key and the member test are the step-state rule's (lib/step-state.js); `anchorOf` is retired.
 import { isMember, stepKeyOf as anchorOf } from '../../lib/step-state.js';
-import { groupDispatchLineages } from '../../lib/dispatch-lineage.js';
+import { groupDispatchLineages } from '../../lib/step-groups.js';
 import { lineageRecords as lineageRecords__unplumbed } from '../../lib/cost-read.js';
 import { buildTaskCost } from '../fixtures/task-cost-adapter.js';
 import { computeTerminalMarkedTaskCost as computeTerminalMarkedTaskCost__unplumbed } from '../../lib/terminal-marked-task-cost.js';
@@ -25,7 +25,7 @@ import { windowedSpend } from '../../lib/weekly-budget.js';
 import { NO_REQUEST_RECORDS, withDefaults } from '../fixtures/request-usage-loader.js';
 import { lineageRecordsOf as lineageRecordsAdapter, terminalMarkedTaskCostOf } from '../fixtures/cost-read-cores.js';
 // LIN-4276: a namespace import, so this file loads before `byDispatchOrder` is exported (on base only its describe is red).
-import * as lineageMembership from '../../lib/lineage-membership.js';
+import * as lineageMembership from '../../lib/step-membership.js';
 // LIN-4201: these tests read snapshot-only lineages, so they pass "no request records" explicitly (plumbing only).
 const lineageRecords = lineageRecordsAdapter;
 const computeTerminalMarkedTaskCost = terminalMarkedTaskCostOf;
@@ -301,7 +301,7 @@ describe('one answer across the readers (LIN-4147)', () => {
       const own = rows.filter(r => r.issueIdentifier === issue);
       const { workerSessions } = buildTaskCost({ ownRows: own, siblingRowsByAnchor: new Map([['all', rows]]), issueIdentifier: issue });
       for (const session of workerSessions) {
-        underIssue.set(session.rootItemId, [...(underIssue.get(session.rootItemId) || []), issue]);
+        underIssue.set(session.stepId, [...(underIssue.get(session.stepId) || []), issue]);
       }
     }
     for (const [anchor, reportedUnder] of underIssue) {

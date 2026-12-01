@@ -69,7 +69,7 @@ describe('LIN-4103 beat 3 — the rulings feed counts the page\'s own workspace 
     const dispatchQueueStore = new DispatchQueueStore({ collection: db.collection('dispatch-queue'), historyCollection: db.collection('dispatch-history') });
     const writes = createRecordWrites({ recordsStore, isTerminalState, readTicket: null, askedText: () => '', stageKinds: ['implementation'], listPeople: async () => [{ accountId: OWNER, name: 'Owner' }] });
     const ask = (urlKey, asks) => writes.add({
-      urlKey, kind: 'question', by: 'implementation', run: null,
+      urlKey, kind: 'question', by: 'implementation', pass: null,
       input: { asks, options: ['yes', 'no'], recommended: 'yes', 'if-unanswered': 'wait', to: `person:${OWNER}` },
     });
     await ask('ws-a', 'A?');

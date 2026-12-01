@@ -65,11 +65,11 @@
   },
   "lib/key-state.js::exceptions": {
     "disposition": "not-state",
-    "why": "The registry’s own table of exception names."
+    "why": "The registry\u2019s own table of exception names."
   },
   "lib/key-state.js::holders": {
     "disposition": "not-state",
-    "why": "The registry’s own table of holder names."
+    "why": "The registry\u2019s own table of holder names."
   },
   "lib/library.js::cache": {
     "disposition": "global-only",
@@ -482,6 +482,10 @@
   "server.js::ticketWriter": {
     "disposition": "not-state",
     "why": "The checked records writer (lib/records/writes.js createRecordWrites), built once over the records store: it keeps no per-key state of its own, its tracker reads and store writes happen per call."
+  },
+  "server.js::wireNameUsesStore": {
+    "disposition": "database-backed",
+    "why": "Built by createWireNameUsesStore (lib/wire-name-uses-store.js): every count is a document in the wire-name-uses collection; the factory keeps no Map, Set or WeakMap of its own (LIN-4624)."
   },
   "lib/places.js::byKey": {
     "disposition": "not-state",

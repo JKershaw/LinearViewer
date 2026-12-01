@@ -12,7 +12,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { windowedSpend } from '../../lib/weekly-budget.js';
-import { groupDispatchLineages } from '../../lib/dispatch-lineage.js';
+import { groupDispatchLineages } from '../../lib/step-groups.js';
 import { lineageRecords as lineageRecords__unplumbed } from '../../lib/cost-read.js';
 import { NO_REQUEST_RECORDS, withDefaults } from '../fixtures/request-usage-loader.js';
 import { lineageRecordsOf } from '../fixtures/cost-read-cores.js';

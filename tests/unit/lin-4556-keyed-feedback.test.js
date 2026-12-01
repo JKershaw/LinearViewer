@@ -121,7 +121,7 @@ describe('LIN-4556: validateFeedbackBody bounds the key', () => {
   test('a well-formed key is passed through, last in the payload', () => {
     const { value, error } = validateFeedbackBody({ message: 'm', key: KEY });
     assert.equal(error, undefined);
-    assert.deepEqual(Object.keys(value), ['message', 'url', 'urlLabel', 'kind', 'rootItemId', 'key']);
+    assert.deepEqual(Object.keys(value), ['message', 'url', 'urlLabel', 'kind', 'stepId', 'key']);
     assert.equal(value.key, KEY);
   });
 
@@ -132,7 +132,7 @@ describe('LIN-4556: validateFeedbackBody bounds the key', () => {
   test('null or absent key means no key, and the payload is today\'s', () => {
     for (const body of [{ message: 'm' }, { message: 'm', key: null }, { message: 'm', key: undefined }]) {
       const { value } = validateFeedbackBody(body);
-      assert.deepEqual(Object.keys(value), ['message', 'url', 'urlLabel', 'kind', 'rootItemId']);
+      assert.deepEqual(Object.keys(value), ['message', 'url', 'urlLabel', 'kind', 'stepId']);
     }
   });
 

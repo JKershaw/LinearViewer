@@ -150,7 +150,7 @@ function runIdentity(l) {
     // two pages never name a stage differently. Null for a run with no kind.
     stageWord: l.kind ? stageLabel(l.kind) : null,
     // Lineage identity (LIN-1487): carry the read-only `lineageId` derived
-    // upstream (`lib/pipeline-loops.js` — `rootItemId ?? loopId`, emitted
+    // upstream (`lib/pipeline-loops.js` — `stepId ?? loopId`, emitted
     // ungated by `lean`) through the projection so the client can fold a
     // multi-wake lineage into one group at RENDER time. `runs[]` stays N
     // entries — this is additive, never a payload-side fold — so the repaint

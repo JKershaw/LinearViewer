@@ -324,7 +324,7 @@ describe('the founder lookup (LIN-4177 plan: scalar-only, uncapped, identity-bou
       assert.deepEqual(calls[0].opts.projection, LINEAGE_IDENTITY_PROJECTION);
     }
     // LIN-4263: `followUpTo` joins the projection so an out-of-window member carries it (the per-dispatch split).
-    assert.deepEqual(Object.keys(LINEAGE_IDENTITY_PROJECTION).sort(), ['_id', 'abort', 'dispatchedAt', 'followUpTo', 'issueIdentifier', 'kind', 'rootItemId', 'status']);
+    assert.deepEqual(Object.keys(LINEAGE_IDENTITY_PROJECTION).sort(), ['_id', 'abort', 'dispatchedAt', 'followUpTo', 'issueIdentifier', 'kind', 'rootItemId', 'status', 'stepId']); // LIN-4624: both names during the window
   });
 
   test('reads by issue with the same projection, and an empty anchor set reads nothing', async () => {

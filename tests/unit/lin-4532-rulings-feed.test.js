@@ -92,7 +92,7 @@ async function askingRun(id) {
 
 async function askQuestion({ run, to = `person:${OWNER}`, asks }) {
   const snap = await writes.add({
-    urlKey: URL_KEY, kind: 'question', by: 'implementation', run,
+    urlKey: URL_KEY, kind: 'question', by: 'implementation', pass: run,
     input: { asks, options: ['left', 'right'], recommended: 'right', 'if-unanswered': 'pick right', to },
   });
   assert.ok(snap.record, `question refused: ${JSON.stringify(snap.problems)}`);
@@ -130,7 +130,7 @@ describe('the rulings feed carries open questions', () => {
   test('a question that has ended leaves the feed', async () => {
     const run = await askingRun('run-feed-3');
     const q = await askQuestion({ run, asks: 'Gone soon' });
-    await writes.end({ urlKey: URL_KEY, id: q, input: { state: 'withdrawn', reason: 'dismissed' }, by: `person:${OWNER}`, run: null });
+    await writes.end({ urlKey: URL_KEY, id: q, input: { state: 'withdrawn', reason: 'dismissed' }, by: `person:${OWNER}`, pass: null });
     assert.equal((await feed()).count, 0);
   });
 

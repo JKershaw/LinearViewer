@@ -178,6 +178,12 @@ const ROWS = [
     run: () => call(buildApp(), 'GET', '/api/proxy/heartbeats'),
   },
   {
+    group: 'D', method: 'GET', url: '/api/proxy/wire-names', expect: 200,
+    note: 'wireNameUsesStore.read() (routes/proxy-reads.js, LIN-4624); BASE_DEPS() store reads nothing counted',
+    expectBody: { countingSince: null, inputs: [], values: [] },
+    run: () => call(buildApp(), 'GET', '/api/proxy/wire-names'),
+  },
+  {
     group: 'D', method: 'GET', url: '/api/proxy/teams', expect: 200,
     note: 'provider.fetchTeams() (:1959)',
     run: () => call(buildApp(), 'GET', '/api/proxy/teams'),

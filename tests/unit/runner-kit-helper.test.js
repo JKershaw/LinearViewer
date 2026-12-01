@@ -549,12 +549,12 @@ describe('resolveFollowUp', () => {
     const r = resolveFollowUp(item({ followUpTo: K }), ledger);
     assert.equal(r.action, 'continue');
     assert.equal(r.agentId, 'agent-k');
-    assert.equal(r.rootItemId, K);
+    assert.equal(r.stepId, K);
   });
   test('it keys on every item id handed to the subagent, not only the first', () => {
     const r = resolveFollowUp(item({ followUpTo: W1 }), ledger);
     assert.equal(r.agentId, 'agent-k');
-    assert.equal(r.rootItemId, K);
+    assert.equal(r.stepId, K);
   });
   test('N4: a follow-up after a stop continues the stopped subagent', () => {
     const r = resolveFollowUp(item({ followUpTo: F1 }), ledger);
@@ -581,7 +581,7 @@ describe('abortAction (B5)', () => {
     const r = abortAction(abortRow(K), ledger);
     const line = `[aborted] Cancelled running session ${K.slice(0, 8)} (running).`;
     assert.equal(r.ack, line);
-    assert.deepEqual(r.childPost, { itemId: K, message: line, rootItemId: K });
+    assert.deepEqual(r.childPost, { itemId: K, message: line, stepId: K });
     assert.equal(r.stopAgent, 'agent-k');
     assert.equal(r.ledger.items[K].state, 'stopped');
     assert.equal(findTerminalFeedback(fb(r.ack)).status, 'aborted');
@@ -929,10 +929,10 @@ describe('feedbackBody (NB1: every post carries the lineage rootItemId)', () => 
       { itemId: K, agentId: 'orch', rootItemId: K, state: 'done' },
       { itemId: W1, agentId: 'orch', rootItemId: K, state: 'running' }
     ]);
-    assert.deepEqual(feedbackBody(ledger, W1, 'usage', '[usage] {}'), { message: '[usage] {}', kind: 'usage', rootItemId: K });
+    assert.deepEqual(feedbackBody(ledger, W1, 'usage', '[usage] {}'), { message: '[usage] {}', kind: 'usage', stepId: K });
   });
   test('an item not in the ledger anchors on itself', () => {
-    assert.deepEqual(feedbackBody(ledgerWith([]), X, 'status', '[done]'), { message: '[done]', kind: 'status', rootItemId: X });
+    assert.deepEqual(feedbackBody(ledgerWith([]), X, 'status', '[done]'), { message: '[done]', kind: 'status', stepId: X });
   });
 });
 
@@ -1305,7 +1305,7 @@ describe('commands (against a fake Harbour)', () => {
     assert.equal(post.itemId, itemId);
     assert.equal(post.body.message, `[handoff] item ${itemId} → subagent agent-1 (new)`);
     assert.equal(post.body.kind, 'status');
-    assert.equal(post.body.rootItemId, itemId);
+    assert.equal(post.body.stepId, itemId);
   });
 
   // LIN-4203 (LIN-4195 piece 6): the kit no longer posts a [usage] snapshot. The transcript goes up as
@@ -1351,7 +1351,7 @@ describe('commands (against a fake Harbour)', () => {
     const socket = JSON.parse(readFileSync(join(home, 'acme', 'ledger.json'), 'utf8')).items[itemId].socket;
     await run(['feedback', itemId, 'status', '[done]']);
     const post = harbour.state.feedback.at(-1);
-    assert.deepEqual(post.body, { message: '[done]', kind: 'status', rootItemId: itemId });
+    assert.deepEqual(post.body, { message: '[done]', kind: 'status', stepId: itemId });
     const ledger = JSON.parse(readFileSync(join(home, 'acme', 'ledger.json'), 'utf8'));
     assert.equal(ledger.items[itemId].state, 'done');
     assert.equal(existsSync(socket), false, 'broker stopped at the terminal');
@@ -1368,9 +1368,9 @@ describe('commands (against a fake Harbour)', () => {
     await run(['handoff', fu.id, 'agent-1']);
     const post = harbour.state.feedback.at(-1);
     assert.equal(post.body.message, `[handoff] item ${fu.id} → subagent agent-1 (continued from ${first})`);
-    assert.equal(post.body.rootItemId, first);
+    assert.equal(post.body.stepId, first);
     await run(['feedback', fu.id, 'status', '[done]']);
-    assert.equal(harbour.state.feedback.at(-1).body.rootItemId, first);
+    assert.equal(harbour.state.feedback.at(-1).body.stepId, first);
   });
 
   test('a take whose item changed after poll closes with [skipped] refused and starts nothing', TIMEOUT, async () => {
@@ -1605,7 +1605,7 @@ describe('commands (against a fake Harbour)', () => {
     const fresh = await run(['recover']);
     assert.ok(fresh.fail.includes(it.id));
     const post = harbour.state.feedback.filter((p) => p.itemId === it.id).at(-1);
-    assert.deepEqual(post.body, { message: '[failed] runner restarted: subagent lost', kind: 'status', rootItemId: it.id });
+    assert.deepEqual(post.body, { message: '[failed] runner restarted: subagent lost', kind: 'status', stepId: it.id });
   });
 
   // F2: after a re-login inside a live session, rows the OLD runner token took

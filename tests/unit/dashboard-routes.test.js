@@ -299,7 +299,7 @@ describe('GET /api/escalation-kpis (LIN-1736; question records, LIN-4538)', () =
     const made = await records.ensureTask(urlKey, { identifier: task, title: task }, { by: 'implementation' });
     assert.ok(made.id, `task refused: ${JSON.stringify(made)}`);
     const snap = await writes.add({
-      urlKey, kind: 'question', by: 'implementation', run: null,
+      urlKey, kind: 'question', by: 'implementation',
       input: { asks: 'Which way?', options: ['left', 'right'], recommended: 'left', 'if-unanswered': 'pick left', to: PERSON, in: task },
     });
     assert.ok(snap.record, `question refused: ${JSON.stringify(snap.problems)}`);
@@ -2922,11 +2922,12 @@ function scopedStore(items) {
   // LIN-3975: `sessionGroupId` is an indexed key too (`{urlKey, sessionGroupId}`, lib/db-indexes.js), so a group
   // read is scoped the same way a session read is.
   const scope = (arr, opts, key) => {
-    if (!opts.issueIdentifier && !opts.sessionId && !opts.sessionGroupId) unscoped.push(key);
+    // LIN-4624: the store's callers name the filters in the new vocabulary (reportsTo, runId, stepId).
+    if (!opts.issueIdentifier && !opts.reportsTo && !opts.runId) unscoped.push(key);
     let r = arr;
     if (opts.issueIdentifier) r = r.filter(i => i.issueIdentifier === opts.issueIdentifier);
-    if (opts.sessionId) r = r.filter(i => i.sessionId === opts.sessionId);
-    if (opts.sessionGroupId) r = r.filter(i => i.sessionGroupId === opts.sessionGroupId);
+    if (opts.reportsTo) r = r.filter(i => i.sessionId === opts.reportsTo);
+    if (opts.runId) r = r.filter(i => i.sessionGroupId === opts.runId);
     return r;
   };
   let getItemStatusCalls = 0;

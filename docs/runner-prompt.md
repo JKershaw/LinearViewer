@@ -185,7 +185,7 @@ subagent to add `--unix-socket <path>` to every curl. Its value wins over any
    With no outcome line, ask the subagent once; then post `"[failed] subagent ended without an outcome line"`.
 
 `runner feedback <id> <kind> <message>`: `kind` is one of {{FEEDBACK_ENTRY_KINDS}}; you need
-`status` and `recap`. Every post carries the lineage's first item as `rootItemId`, so a
+`status` and `recap`. Every post carries the lineage's first item as `stepId`, so a
 subagent's usage records count once however many wakes it runs (the per-request key dedupes them).
 
 **Abort rows.** An item with `abort: true` names a session to cancel. `runner take` handles the

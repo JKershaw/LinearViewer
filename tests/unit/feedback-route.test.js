@@ -323,12 +323,12 @@ describe('feedback submit (LIN-635)', () => {
     assert.strictEqual(dispatch.items.length, 1);
     const rowId = dispatch.items[0].trusted?.id;
     assert.ok(rowId, 'the factory allocated the row id and handed it to addItem');
-    assert.strictEqual(dispatch.items[0].trusted.runRecordId, rowId, 'a triage row starts its own run');
+    assert.strictEqual(dispatch.items[0].trusted.passId, rowId, 'a triage row starts its own run');
     // The credential, asserted at the mint boundary, not through the prompt text.
     assert.strictEqual(proxyTokenStore.calls.length, 1, 'one plain mint for the triage run');
     assert.strictEqual(proxyTokenStore.calls[0].options.label, 'feedback-triage');
     assert.strictEqual(proxyTokenStore.calls[0].options.origin, 'dispatch');
-    assert.strictEqual(proxyTokenStore.calls[0].options.runRecordId, rowId, 'the token names the created row as its run');
+    assert.strictEqual(proxyTokenStore.calls[0].options.passId, rowId, 'the token names the created row as its run');
   });
 
   test("action:'autopilot' mints with origin dispatch and names the kickoff's own row as its run (LIN-4531)", async () => {
@@ -346,8 +346,8 @@ describe('feedback submit (LIN-635)', () => {
     // LIN-4531: a fresh kickoff starts its run, so its credential names the row as its run and can file a question.
     const rowId = dispatch.items[0].trusted?.id;
     assert.ok(rowId, 'the factory allocated the row id');
-    assert.strictEqual(proxyTokenStore.grantCalls[0].runRecordId, rowId, 'the credential names the kickoff row as its run');
-    assert.strictEqual(dispatch.items[0].trusted.runRecordId, rowId, 'and the row is its own run');
+    assert.strictEqual(proxyTokenStore.grantCalls[0].passId, rowId, 'the credential names the kickoff row as its run');
+    assert.strictEqual(dispatch.items[0].trusted.passId, rowId, 'and the row is its own run');
   });
 
   test("action:'autopilot' enqueues a scoped autopilot run with the feedback-origin brief", async () => {

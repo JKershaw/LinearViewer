@@ -47,7 +47,7 @@ const snapshot = (hoursAgo, { harness = 'claude-code', model = OPUS, costUsd, in
 });
 
 const close = (actual, expected, message = '') => assert.ok(Math.abs(actual - expected) < 1e-9, `${message} ${actual} != ${expected}`);
-const sessionOf = (result, anchor) => result.workerSessions.find(s => s.rootItemId === anchor);
+const sessionOf = (result, anchor) => result.workerSessions.find(s => s.stepId === anchor);
 const perDispatch = (params, records) => readCostOverRecords({ perDispatch: true, ...params }, records);
 
 /**
@@ -281,7 +281,7 @@ describe('LIN-4263: only the /cost read builds dispatches, and the other figures
     const { rows, requests } = buildAndFollowUp();
     const keys = Object.keys(sessionOf(perDispatch({ fetchedRows: rows }, requests), 'b1'));
     const at2 = keys.indexOf('durationMs');
-    assert.deepEqual(keys.slice(0, at2 + 1), ['rootItemId', 'kind', 'dispatchedAt', 'harness', 'model', 'effort', 'costUsd', 'durationMs']);
+    assert.deepEqual(keys.slice(0, at2 + 1), ['stepId', 'kind', 'dispatchedAt', 'harness', 'model', 'effort', 'costUsd', 'durationMs']);
     assert.deepEqual(keys.slice(at2 + 1, at2 + 4), ['tokens', 'byModel', 'dispatches']);
   });
 });
@@ -308,7 +308,7 @@ describe('LIN-4263: the fold gives each model its own tokens', () => {
  * LIN-4276: `keyOf` derives from the posting-key list. Before, a member known only by its run-page `loopId` had no
  * `keyOf`, so it was never in `fetchedKeys` and was listed twice: once as the fetched member (`itemId: null`) and again
  * as a missing member (no requests). The red below is that duplicate. The order test pins the dispatch order that
- * `dispatchesOf` reuses from lineage-membership.js: dated first, undated in input order (a tie, not a defect: the old
+ * `dispatchesOf` reuses from step-membership.js: dated first, undated in input order (a tie, not a defect: the old
  * `Infinity - Infinity` sort was already stable, so this passes before and after). That test does NOT reach
  * `dispatchesOf`'s own sort: every member in it is fetched, so `record.members` is already in owner order. The
  * identity-row test below is the one that does: its members are partly `record.missing`, which the sort must place.

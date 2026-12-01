@@ -50,7 +50,7 @@ async function askQuestion({ task = 'LIN-9', to = OWNER, asks = 'Which way?', op
   const made = await records.ensureTask(URL_KEY, { identifier: task, title: task }, { by: 'implementation' });
   assert.ok(made.id, `task refused: ${JSON.stringify(made)}`);
   const snap = await writes.add({
-    urlKey: URL_KEY, kind: 'question', by: 'implementation', run: null,
+    urlKey: URL_KEY, kind: 'question', by: 'implementation', pass: null,
     input: { asks, options, recommended: options[0], 'if-unanswered': 'pick the first', to, in: task },
   });
   assert.ok(snap.record, `question refused: ${JSON.stringify(snap.problems)}`);

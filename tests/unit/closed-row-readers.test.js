@@ -59,8 +59,8 @@ describe('LIN-3364 readers honour the stamp', () => {
       const read = [];
       await sweepOneWorkspace('acme', NOW.getTime(), {
         dispatchStore: {
-          listItemsWithPrompt: async (_u, { rootItemId }) => { read.push(rootItemId); return []; },
-          listHistoryWithBodies: async (_u, { rootItemId }) => { read.push(rootItemId); return { items: [] }; }
+          listItemsWithPrompt: async (_u, { stepId }) => { read.push(stepId); return []; },
+          listHistoryWithBodies: async (_u, { stepId }) => { read.push(stepId); return { items: [] }; }
         },
         agentStatusStore: {}, dispatchTokenStore: {},
         alarmStore: { list: async () => [], open: async () => {}, clear: async () => {} },

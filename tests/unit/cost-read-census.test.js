@@ -42,7 +42,7 @@ export const FOLD_IMPORTERS = {
   // null. A legacy-fold-only reader: a request record is priced by `priceRequest`, which skips the guard (D5).
   'lib/model-pricing.js': ['isRunningTotal'],
   // The outcome seam (`usageOf`) and the usage reader (`lastUsageEntry`) that the decisions are built on.
-  'lib/dispatch-lineage.js': ['lastUsageEntry'],
+  'lib/step-groups.js': ['lastUsageEntry'],
   'lib/session-telemetry.js': ['lastUsageEntry'],
   // The digest's `kpiUsageEntry` is the named copy of "which entry is a row's usage" (a query cannot call JS). Pinned
   // against lastUsageEntry by tests/unit/cost-read-usage-parity.test.js. It feeds the /kpis aggregation's
@@ -172,7 +172,7 @@ describe('the cost census (LIN-4179 W8)', () => {
 
   // Synthetic witnesses: the check must name each violation kind, so a green run means something.
   test('a file importing a lineage fold helper is named', () => {
-    const problems = censusProblems([{ path: 'routes/new-surface.js', text: "import { groupLineageMembership } from '../lib/lineage-membership.js';\n" }]);
+    const problems = censusProblems([{ path: 'routes/new-surface.js', text: "import { groupLineageMembership } from '../lib/step-membership.js';\n" }]);
     assert.equal(problems.length, 1);
     assert.match(problems[0], /routes\/new-surface\.js imports groupLineageMembership/);
   });
@@ -244,15 +244,15 @@ describe('LIN-4201: buildSessionTelemetry is not a usage reader (kept, not delet
 
 /**
  * LIN-4276: each rule `lib/cost-read.js` reads has one owner in this file. The dispatch order is `byDispatchOrder`
- * from lineage-membership.js, and the posting-row key list is `postingKeysOf`'s alone. Scoped to lib/cost-read.js:
+ * from step-membership.js, and the posting-row key list is `postingKeysOf`'s alone. Scoped to lib/cost-read.js:
  * task-board-view.js has an unrelated `rankOf`.
  */
 describe('LIN-4276: one dispatch order and one posting-key list in lib/cost-read.js (re-fork guard)', () => {
   const COST_READ = fs.readFileSync(path.join(REPO, 'lib/cost-read.js'), 'utf8');
   const KEY_LIST = /\[\s*row\?\.id\s*,\s*row\?\._id\s*,\s*row\?\.loopId\s*\]/g;
 
-  test('the dispatch order is imported from lineage-membership.js, and no private sort key is defined here', () => {
-    assert.match(COST_READ, /import\s*\{[^}]*\bbyDispatchOrder\b[^}]*\}\s*from\s*'\.\/lineage-membership\.js'/);
+  test('the dispatch order is imported from step-membership.js, and no private sort key is defined here', () => {
+    assert.match(COST_READ, /import\s*\{[^}]*\bbyDispatchOrder\b[^}]*\}\s*from\s*'\.\/step-membership\.js'/);
     assert.doesNotMatch(COST_READ, /\brankOf\b/);
   });
 

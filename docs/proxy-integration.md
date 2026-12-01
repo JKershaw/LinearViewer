@@ -661,6 +661,36 @@ GET /api/proxy/heartbeats
   or `POST /api/proxy/runner/heartbeat` (the runner `take` grant). Both answer `204`, or `400` for an
   invalid or over-4 KB body.
 
+#### Old Wire-Name Counts (LIN-4624)
+
+How often each Harbour input has heard an old wire name since the renames (R1 of LIN-4617), counted in the
+database across deploys and instances (`lib/wire-name-uses-store.js`). Read-only, no grant. The counts are
+instance-wide, not this workspace's: the old names retire for every workspace at once (R4, LIN-4627).
+
+```
+GET /api/proxy/wire-names
+```
+
+```json
+{
+  "countingSince": "2026-12-01T10:00:00.000Z",
+  "inputs": [
+    { "input": "proxy-dispatch", "oldName": "sessionId", "newName": "reportsTo",
+      "count": 0, "firstAt": null, "lastAt": null, "quietSince": "2026-12-01T10:00:00.000Z" }
+  ],
+  "values": [
+    { "input": "records-find", "field": "kind", "oldValue": "run", "newValue": "pass",
+      "count": 0, "firstAt": null, "lastAt": null, "quietSince": "2026-12-01T10:00:00.000Z" }
+  ]
+}
+```
+
+- Every row of the inbound-names table (`INBOUND_NAMES`, `INBOUND_VALUES` in `lib/wire-names.js`) is listed, zero
+  when unused.
+- `quietSince` is the date since which the row has read zero: its `lastAt`, else `countingSince`. R4's gate is every
+  row's `quietSince` at least 7 days old. `countingSince` is `null` until a build that counts has started.
+- It holds counts and Harbour's own input and field names only, never a body, a value, a workspace or a person.
+
 #### List Teams
 
 ```

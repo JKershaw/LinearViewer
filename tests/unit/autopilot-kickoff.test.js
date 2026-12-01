@@ -521,6 +521,8 @@ describe('buildAutopilotKickoff (providerUi capability gate, LIN-2804)', () => {
 // change, and the assertions below say what may and may not differ. LIN-4502 re-captured it for the
 // brief hint alone (BRIEF_HINT: the words come from the task's record, not a description block). LIN-4527 re-captured
 // it for the ledger's wording alone: the close-out step's line now says the merge is gated on open findings.
+// LIN-4624 re-captured it for the reports-to field's new name alone: the two recommend-and-dispatch bodies send
+// `reportsTo`, not `sessionId` (finding-6dd81a65; tests/unit/lin-4624-autopilot-prompt-names.test.js).
 describe('buildAutopilotKickoff (scoped snapshot, LIN-1829 golden updated for LIN-4415)', () => {
   const SEP = '\n\n---\n\n';
   // Must match the exact params the golden was generated with.

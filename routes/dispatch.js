@@ -43,6 +43,7 @@ import { provisionResumeCredential, isStructuralGrantRefusal } from '../lib/prox
 import { BOOTSTRAP_TOKEN_TTL_SECONDS } from '../lib/proxy-tokens.js';
 import { READ_WRITE } from '../lib/proxy-scopes.js';
 import { validateFeedbackBody } from '../lib/dispatch-feedback-validation.js';
+import { WIRE_INPUTS, acceptWireNames } from '../lib/wire-names.js';
 import { UUID_REGEX } from '../lib/dispatch-validation.js';
 import { buildWakeCredentialProvisioner } from '../lib/wake-credential.js';
 import { readHaltForPoll, projectHaltForPoll, POLL_HALT_READ_TIMEOUT_MS } from '../lib/poll-halt.js';
@@ -1604,7 +1605,7 @@ export function createDispatchRoutes({ dispatchQueueStore, dispatchTokenStore, w
             writes: stamp.writes,
             writesTarget: stamp.writesTarget,
             // LIN-4492: the refired row's own run (or the run it resumes), the same stamp as its stage.
-            runRecordId: stamp.runRecordId
+            passId: stamp.passId
           });
         } catch (err) {
           if (isStructuralGrantRefusal(err)) {
@@ -1633,7 +1634,7 @@ export function createDispatchRoutes({ dispatchQueueStore, dispatchTokenStore, w
     // stage-less and mints as before. A read fault is a 503: nothing is minted unstamped.
     let minted;
     try {
-      const stamp = itemId !== undefined ? await stampForItem(dispatchQueueStore, req.dispatchUrlKey, itemId) : { writes: null, writesTarget: null, runRecordId: null };
+      const stamp = itemId !== undefined ? await stampForItem(dispatchQueueStore, req.dispatchUrlKey, itemId) : { writes: null, writesTarget: null, passId: null };
       minted = await proxyTokenStore.createToken(req.dispatchUrlKey, {
         kind: 'bootstrap',
         scope: READ_WRITE,
@@ -1642,7 +1643,7 @@ export function createDispatchRoutes({ dispatchQueueStore, dispatchTokenStore, w
         createdBy: req.dispatchTokenOwner,
         // LIN-4492: a runner's broker token is a dispatch credential; it names the refired row's run (none for an
         // itemId-less refire, which `writerOf` will refuse once the records routes wire it: LIN-4493).
-        ...dispatchMintOptions({ writes: stamp.writes, writesTarget: stamp.writesTarget, runRecordId: stamp.runRecordId })
+        ...dispatchMintOptions({ writes: stamp.writes, writesTarget: stamp.writesTarget, passId: stamp.passId })
       });
     } catch (err) {
       console.error('Broker-token mint failed:', err.message);
@@ -1732,7 +1733,10 @@ export function createDispatchRoutes({ dispatchQueueStore, dispatchTokenStore, w
     // Shared, extracted validator (lib/dispatch-feedback-validation.js) — the
     // runner feedback route reuses these exact rules rather than forking them
     // (LIN-3035/LIN-3130). Validation order and error contracts are unchanged.
-    const validation = validateFeedbackBody(req.body);
+    // LIN-4624: the wire names first (lib/wire-names.js), as the runner feedback route does.
+    const wired = acceptWireNames(WIRE_INPUTS.DISPATCH_FEEDBACK, req.body);
+    if (wired.error) return jsonError(res, 400, wired.error, { code: wired.code, names: wired.names });
+    const validation = validateFeedbackBody(wired.value);
     if (validation.error) {
       // LIN-4541: a retired decision kind (a stale DECISION:/WITHDRAW: client) is a 422 naming POST /api/proxy/records.
       if (validation.status === 422) return jsonError(res, 422, validation.error, { code: validation.code });
@@ -1743,7 +1747,7 @@ export function createDispatchRoutes({ dispatchQueueStore, dispatchTokenStore, w
       url,
       urlLabel,
       kind: sanitizedKind,
-      rootItemId: sanitizedRootItemId,
+      stepId,
       key,
       agent
     } = validation.value;
@@ -1754,7 +1758,7 @@ export function createDispatchRoutes({ dispatchQueueStore, dispatchTokenStore, w
         req.dispatchUrlKey,
         // LIN-4556: the idempotency key rides along only when the post carried one (sparse).
         // LIN-4559: and the agent an agent-text post names (sparse; the validator sets it only on that kind).
-        { message, url: url || null, urlLabel: urlLabel || null, kind: sanitizedKind, rootItemId: sanitizedRootItemId, ...(key ? { key } : {}), ...(agent ? { agent } : {}) },
+        { message, url: url || null, urlLabel: urlLabel || null, kind: sanitizedKind, stepId, ...(key ? { key } : {}), ...(agent ? { agent } : {}) },
         req.dispatchTokenLabel,
         provisionWakeCredential,
         // LIN-4373: the leftover step, the same one the runner feedback route uses. This

@@ -13,7 +13,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  validateDispatchPayload,
+  validateDispatchPayload as validateWiredPayload,
   abortFollowUpError,
   abortToError,
   cascadeAbortError,
@@ -24,6 +24,11 @@ import {
   followUpToError,
 } from '../../lib/dispatch-validation.js';
 import { DISPATCH_TARGETS, POLLED_TARGETS } from '../../lib/dispatch-targets.js';
+import { WIRE_INPUTS, acceptWireNames } from '../../lib/wire-names.js';
+
+// LIN-4624: every dispatch route brings its body to the new wire names (lib/wire-names.js) before this validator reads
+// it, so a caller's `sessionId` reaches it as `reportsTo`. The cases below send what callers send, through that step.
+const validateDispatchPayload = (body) => validateWiredPayload(acceptWireNames(WIRE_INPUTS.PROXY_DISPATCH, body).value);
 import { DISPATCH_KINDS } from '../../lib/prompt-templates.js';
 import { getPeriodicals } from '../../lib/periodicals.js';
 

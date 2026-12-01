@@ -57,6 +57,7 @@ import { createRecordWrites } from '../lib/records/writes.js';
 import { pinVerdictToHeads, refreshTaskChanges, blindReadSetProblems, versionChangeWrite } from '../lib/change-records.js';
 import { BLIND_READ_KIND } from '../lib/prompts/blind-read-words.js';
 import { isTerminalState } from '../lib/providers/state-map.js';
+import { acceptWireNames, acceptWireValue, recordStepOf, storedKindOf, WIRE_INPUTS } from '../lib/wire-names.js';
 
 const LINK_TYPES = Object.keys(KINDS.links);
 
@@ -66,17 +67,20 @@ const REFUSAL_TEXT = {
   [WRITER_REFUSAL.PREDATES_RUN_IDENTITY]: 'this credential predates run identity; mint a new one',
   [WRITER_REFUSAL.UNKNOWN_ORIGIN]: 'this credential has an origin Harbour does not recognise',
   [WRITER_REFUSAL.PERSON_WITHOUT_OWNER]: 'this person credential has no owner to write as',
-  [WRITER_REFUSAL.NO_RUN]: "this dispatch credential names no run; a write needs the run it was dispatched under, sent as \"run\": \"<id>\"",
-  [WRITER_REFUSAL.TOKEN_RUN_UNKNOWN]: "this credential's run is not on record",
-  [WRITER_REFUSAL.RUN_NOT_NAMED]: 'send "run": "<your run id>" with this write',
-  [WRITER_REFUSAL.RUN_NOT_FOUND]: 'the run named is not on record',
-  [WRITER_REFUSAL.RUN_ENDED]: 'the run named has ended; a write needs an open run',
-  [WRITER_REFUSAL.OTHER_LINEAGE]: 'the run named is in another dispatch lineage than this credential'
+  [WRITER_REFUSAL.NO_RUN]: "this dispatch credential names no pass; a write needs the pass it was dispatched under, sent as \"pass\": \"<id>\"",
+  [WRITER_REFUSAL.TOKEN_RUN_UNKNOWN]: "this credential's pass is not on record",
+  [WRITER_REFUSAL.RUN_NOT_NAMED]: 'send "pass": "<your pass id>" with this write',
+  [WRITER_REFUSAL.RUN_NOT_FOUND]: 'the pass named is not on record',
+  [WRITER_REFUSAL.RUN_ENDED]: 'the pass named has ended; a write needs an open pass',
+  [WRITER_REFUSAL.OTHER_LINEAGE]: 'the pass named is in another step than this credential'
 };
+
+/** What `wiredBody` returns once it has answered the request itself. */
+const ANSWERED = Symbol('answered');
 
 const isPlainObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 
-/** The check's input: the body without the routing keys (`run`), with its own link object merged in. */
+/** The check's input: the body without the routing keys (`pass`, `"run"` before LIN-4624), with its own link object merged in. */
 function bodyWithout(body, keys) {
   const out = {};
   for (const [k, v] of Object.entries(body)) if (!keys.includes(k)) out[k] = v;
@@ -124,19 +128,32 @@ export function createProxyRecordsRoutes({ recordsStore, proxyLimiter, authentic
   // A router with no store (a test or a partial wiring) makes no writes; a write then answers 500, as a store-less route always did.
   const writes = recordsStore ? createRecordWrites({ recordsStore, isTerminalState, readTicket, askedText, stageKinds, listPeople, tracker }) : null;
 
-  /** The run a credential or a body names, as writerOf reads it: {id, kind (its stage), open, rootItemId}. */
+  /** The run a credential or a body names, as writerOf reads it: {id, kind (its stage), open, stepId}. */
   async function runRow(urlKey, id) {
     const run = await recordsStore.run(urlKey, id);
-    return run ? { id: run.id, kind: run.by, open: run.state === 'open', rootItemId: run.lineage } : null;
+    return run ? { id: run.id, kind: run.by, open: run.state === 'open', stepId: recordStepOf(run) } : null;
+  }
+
+  /**
+   * LIN-4624: a write's body brought to the new wire names (lib/wire-names.js), the first thing each write route does:
+   * an agent's prompt names `"run"` for as long as its session lives, and `"pass"` is its new name. Returns the body,
+   * or ANSWERED once it has answered the 400 for a body naming both with two values. A body that is not an object
+   * comes back as it is, for the route's own 400.
+   */
+  function wiredBody(req, res, endpoint, input) {
+    const wired = acceptWireNames(input, req.body);
+    if (!wired.error) return wired.value;
+    reply(req, res, endpoint, 400, { error: wired.error, code: wired.code, names: wired.names });
+    return ANSWERED;
   }
 
   /** Who a write is filed as, or the refusal. Dispatch credentials are read through their run; never a body field. */
   async function writerFor(req, body) {
     const urlKey = req.proxyUrlKey;
-    const credential = { origin: req.proxyOrigin ?? null, runRecordId: req.proxyRunRecordId ?? null, createdBy: req.proxyCreatedBy ?? null };
-    const tokenRun = credential.origin === TOKEN_ORIGIN.DISPATCH && credential.runRecordId ? await runRow(urlKey, credential.runRecordId) : null;
-    const namedRunGiven = body.run !== undefined;
-    const namedRun = namedRunGiven && typeof body.run === 'string' && body.run ? await runRow(urlKey, body.run) : null;
+    const credential = { origin: req.proxyOrigin ?? null, passId: req.proxyPassId ?? null, createdBy: req.proxyCreatedBy ?? null };
+    const tokenRun = credential.origin === TOKEN_ORIGIN.DISPATCH && credential.passId ? await runRow(urlKey, credential.passId) : null;
+    const namedRunGiven = body.pass !== undefined;
+    const namedRun = namedRunGiven && typeof body.pass === 'string' && body.pass ? await runRow(urlKey, body.pass) : null;
     return writerOf({ credential, tokenRun, namedRun, namedRunGiven });
   }
 
@@ -173,13 +190,13 @@ export function createProxyRecordsRoutes({ recordsStore, proxyLimiter, authentic
    * head its judge read (close-out, finding 804994d8): any other kind that names `on` is left to the checked pipeline as it
    * was, and a `heads` on one is refused as misplaced, so a finding on a change is not asked for a head.
    */
-  async function pinOnOf(urlKey, { isVerdict, on, heads, run }) {
+  async function pinOnOf(urlKey, { isVerdict, on, heads, pass }) {
     if (!isVerdict) {
       if (heads !== undefined) return { problems: [{ field: 'heads', message: "'heads' belongs to a verdict: it names the head its judge read, one sha per change in on" }] };
       return { on, tasks: [] };
     }
     if (on === undefined && heads === undefined) return { on: undefined, tasks: [] };
-    return pinVerdictToHeads({ urlKey, on, heads, writes, recordsStore, run });
+    return pinVerdictToHeads({ urlKey, on, heads, writes, recordsStore, pass });
   }
 
   /**
@@ -224,7 +241,12 @@ export function createProxyRecordsRoutes({ recordsStore, proxyLimiter, authentic
 
   router.post('/api/proxy/records', proxyLimiter, authenticateProxyToken, requireWriteScope('recordWrite'), async (req, res) => {
     const endpoint = '/api/proxy/records';
-    const body = req.body;
+    const wired = wiredBody(req, res, endpoint, WIRE_INPUTS.RECORDS_WRITE);
+    if (wired === ANSWERED) return undefined;
+    // LIN-4624: the pass kind's old name (`run`) is accepted and counted; the check sees the stored kind.
+    const body = isPlainObject(wired) && typeof wired.kind === 'string'
+      ? { ...wired, kind: storedKindOf(acceptWireValue('records-write', 'kind', wired.kind)) }
+      : wired;
     if (!isPlainObject(body)) return reply(req, res, endpoint, 400, { error: 'The body must be a JSON object: {"kind": ..., ...}' });
     try {
       const writer = await writerFor(req, body);
@@ -241,17 +263,17 @@ export function createProxyRecordsRoutes({ recordsStore, proxyLimiter, authentic
         const exact = await blindReadSetProblems({ urlKey: req.proxyUrlKey, recordsStore, on: [].concat(named.on).filter((x) => typeof x === 'string') });
         if (exact.length) return reply(req, res, endpoint, 422, refusalOf(exact));
       }
-      const pin = await pinOnOf(req.proxyUrlKey, { isVerdict, on: named.on, heads: body.heads, run: writer.run ?? null });
+      const pin = await pinOnOf(req.proxyUrlKey, { isVerdict, on: named.on, heads: body.heads, pass: writer.pass ?? null });
       if (pin.problems) return reply(req, res, endpoint, 422, refusalOf(pin.problems));
-      const input = bodyWithout(body, ['kind', 'run', 'heads']);
+      const input = bodyWithout(body, ['kind', 'pass', 'heads']);
       if (named.on !== undefined) putOn(input, named.where, pin.on);
       // LIN-4516: a verdict belongs to the task its changes are on, so the task's records and its round cut can find it.
       // `in` is any record's field, so no kind changes (lib/records/kinds.json).
       if (isVerdict && pin.tasks.length === 1 && input.in === undefined) input.in = pin.tasks[0];
       // LIN-4518 step 2 (finding 798836ce): a change for a PR the task already holds open is a new version of that change.
       // It takes the same `input` the add takes, so one list (bodyWithout above) says which keys are not fields (finding 5a1dcdd1).
-      const versioned = await versionChangeWrite({ urlKey: req.proxyUrlKey, kind: body.kind, input, writes, recordsStore, by: writer.by, run: writer.run ?? null });
-      const result = versioned ?? await writes.add({ ctx: req, urlKey: req.proxyUrlKey, kind: body.kind, input, by: writer.by, run: writer.run ?? null });
+      const versioned = await versionChangeWrite({ urlKey: req.proxyUrlKey, kind: body.kind, input, writes, recordsStore, by: writer.by, pass: writer.pass ?? null });
+      const result = versioned ?? await writes.add({ ctx: req, urlKey: req.proxyUrlKey, kind: body.kind, input, by: writer.by, pass: writer.pass ?? null });
       if (!result.problems) await refreshAfterPin(req.proxyUrlKey, pin.tasks);
       return answer(req, res, endpoint, 201, result);
     } catch (err) {
@@ -261,7 +283,8 @@ export function createProxyRecordsRoutes({ recordsStore, proxyLimiter, authentic
 
   router.post('/api/proxy/records/:id/revise', proxyLimiter, authenticateProxyToken, requireWriteScope('recordWrite'), async (req, res) => {
     const endpoint = '/api/proxy/records/:id/revise';
-    const body = req.body;
+    const body = wiredBody(req, res, endpoint, WIRE_INPUTS.RECORDS_REVISE);
+    if (body === ANSWERED) return undefined;
     if (!isPlainObject(body)) return reply(req, res, endpoint, 400, { error: 'The body must be a JSON object' });
     try {
       const writer = await writerFor(req, body);
@@ -275,11 +298,11 @@ export function createProxyRecordsRoutes({ recordsStore, proxyLimiter, authentic
       if (named.problems) return reply(req, res, endpoint, 422, refusalOf(named.problems));
       const exact = await blindReadAfter(req.proxyUrlKey, prev, named.on);
       if (exact.length) return reply(req, res, endpoint, 422, refusalOf(exact));
-      const pin = await pinOnOf(req.proxyUrlKey, { isVerdict: prev?.kind === 'verdict', on: named.on, heads: body.heads, run: writer.run ?? null });
+      const pin = await pinOnOf(req.proxyUrlKey, { isVerdict: prev?.kind === 'verdict', on: named.on, heads: body.heads, pass: writer.pass ?? null });
       if (pin.problems) return reply(req, res, endpoint, 422, refusalOf(pin.problems));
-      const input = bodyWithout(body, ['run', 'heads']);
+      const input = bodyWithout(body, ['pass', 'heads']);
       if (named.on !== undefined) putOn(input, named.where, pin.on);
-      const result = await writes.revise({ ctx: req, urlKey: req.proxyUrlKey, id: req.params.id, input, by: writer.by, run: writer.run ?? null });
+      const result = await writes.revise({ ctx: req, urlKey: req.proxyUrlKey, id: req.params.id, input, by: writer.by, pass: writer.pass ?? null });
       if (!result.problems) await refreshAfterPin(req.proxyUrlKey, pin.tasks);
       return answer(req, res, endpoint, 200, result);
     } catch (err) {
@@ -289,12 +312,13 @@ export function createProxyRecordsRoutes({ recordsStore, proxyLimiter, authentic
 
   router.post('/api/proxy/records/:id/end', proxyLimiter, authenticateProxyToken, requireWriteScope('recordWrite'), async (req, res) => {
     const endpoint = '/api/proxy/records/:id/end';
-    const body = req.body;
+    const body = wiredBody(req, res, endpoint, WIRE_INPUTS.RECORDS_END);
+    if (body === ANSWERED) return undefined;
     if (!isPlainObject(body)) return reply(req, res, endpoint, 400, { error: 'The body must be a JSON object: {"state": ..., "reason": ...}' });
     try {
       const writer = await writerFor(req, body);
       if (!writer.ok) { logEvent(req, endpoint, 403); return refusal(res, writer); }
-      const result = await writes.end({ urlKey: req.proxyUrlKey, id: req.params.id, input: bodyWithout(body, ['run']), by: writer.by, run: writer.run ?? null });
+      const result = await writes.end({ urlKey: req.proxyUrlKey, id: req.params.id, input: bodyWithout(body, ['pass']), by: writer.by, pass: writer.pass ?? null });
       return answer(req, res, endpoint, 200, result, (r) => ({ ...r.record, changed: r.changed, ...(r.endedBy ? { endedBy: r.endedBy } : {}) }));
     } catch (err) {
       return failed(req, res, endpoint, err);
@@ -303,7 +327,8 @@ export function createProxyRecordsRoutes({ recordsStore, proxyLimiter, authentic
 
   router.post('/api/proxy/records/:id/link', proxyLimiter, authenticateProxyToken, requireWriteScope('recordWrite'), async (req, res) => {
     const endpoint = '/api/proxy/records/:id/link';
-    const body = req.body;
+    const body = wiredBody(req, res, endpoint, WIRE_INPUTS.RECORDS_LINK);
+    if (body === ANSWERED) return undefined;
     if (!isPlainObject(body)) return reply(req, res, endpoint, 400, { error: 'The body must be a JSON object' });
     try {
       const writer = await writerFor(req, body);
@@ -317,10 +342,10 @@ export function createProxyRecordsRoutes({ recordsStore, proxyLimiter, authentic
       if (!prev) throw new RecordsNotFound(req.params.id);
       const exact = await blindReadAfter(req.proxyUrlKey, prev, links.on);
       if (exact.length) return reply(req, res, endpoint, 422, refusalOf(exact));
-      const pin = await pinOnOf(req.proxyUrlKey, { isVerdict: prev.kind === 'verdict', on: links.on, heads: body.heads, run: writer.run ?? null });
+      const pin = await pinOnOf(req.proxyUrlKey, { isVerdict: prev.kind === 'verdict', on: links.on, heads: body.heads, pass: writer.pass ?? null });
       if (pin.problems) return reply(req, res, endpoint, 422, refusalOf(pin.problems));
       if (links.on !== undefined) links.on = pin.on;
-      const result = await writes.link({ ctx: req, urlKey: req.proxyUrlKey, id: req.params.id, links, by: writer.by, run: writer.run ?? null });
+      const result = await writes.link({ ctx: req, urlKey: req.proxyUrlKey, id: req.params.id, links, by: writer.by, pass: writer.pass ?? null });
       if (!result.problems) await refreshAfterPin(req.proxyUrlKey, pin.tasks);
       return answer(req, res, endpoint, 200, result);
     } catch (err) {
@@ -372,7 +397,8 @@ export function createProxyRecordsRoutes({ recordsStore, proxyLimiter, authentic
       const asOf = typeof q.asOf === 'string' ? q.asOf : undefined;
       const inRef = typeof q.in === 'string' ? (q.in === KINDS.addressees.project ? null : q.in) : undefined;
       const matched = await recordsStore.find(urlKey, {
-        kind: typeof q.kind === 'string' ? q.kind : undefined,
+        // LIN-4624: `?kind=run` (the pass kind's old name) is accepted and counted; the store is asked for the stored kind.
+        kind: typeof q.kind === 'string' ? storedKindOf(acceptWireValue('records-find', 'kind', q.kind)) : undefined,
         state: typeof q.state === 'string' ? q.state : undefined,
         to: typeof q.to === 'string' ? q.to : undefined,
         inRef,

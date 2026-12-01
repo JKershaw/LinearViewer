@@ -217,7 +217,7 @@ describe('LIN-3601 mint sweep — World N (no declaration record)', () => {
     // LIN-4531: a fresh kickoff starts its own run, so its declared mint names the row.
     assert.deepEqual(w.grants(), [{
       urlKey: URL_KEY, workspaceId: POSTER_WORKSPACE, ownerAccountId: POSTER, grants: ['dispatch'], label: 'kickoff-bootstrap', profile: 'worker', origin: 'dispatch',
-      runRecordId: res.body.item?.id ?? res.body.id
+      passId: res.body.item?.id ?? res.body.id
     }]);
     assert.deepEqual(w.plains(), []);
   });
@@ -230,7 +230,7 @@ describe('LIN-3601 mint sweep — World N (no declaration record)', () => {
     // LIN-4531: a fresh autopilot kickoff starts its own run, so its declared mint names the row (`res.body`'s id).
     assert.deepEqual(w.grants(), [{
       urlKey: URL_KEY, workspaceId: POSTER_WORKSPACE, ownerAccountId: POSTER, grants: ['dispatch'], label: 'dispatch-bootstrap', profile: 'worker', origin: 'dispatch',
-      runRecordId: res.body.item?.id ?? res.body.id
+      passId: res.body.item?.id ?? res.body.id
     }]);
     assert.deepEqual(w.plains(), []);
   });
@@ -308,7 +308,7 @@ describe('LIN-3601 mint sweep — World R (a record present; owner and workspace
       assert.equal(typeof rowId, 'string');
       assert.deepEqual(w.grants(), [{
         urlKey: URL_KEY, workspaceId: RECORDED_WORKSPACE, ownerAccountId: RECORDED_OWNER, grants: ['take'], label: 'dispatch-bootstrap', profile: 'worker', origin: 'dispatch',
-        ...(arm.runs ? { runRecordId: rowId } : {})
+        ...(arm.runs ? { passId: rowId } : {})
       }]);
       assert.notEqual(w.grants()[0].ownerAccountId, POSTER, 'never the poster');
       assert.notEqual(w.grants()[0].workspaceId, POSTER_WORKSPACE, 'never the poster\'s workspace');

@@ -129,12 +129,12 @@ describe('RecordsStore.planReviewRunForTicket folds the same run from the task r
       const runs = rounds(3, 2, 1);
       const r = runs[day - 1];
       for (const f of r.findings) {
-        await store.add(URL_KEY, { kind: 'finding', state: 'open', in: task.id, to: 'plan', links: { about: [plan.id] }, fields: { says: f.id, how: 'the check' } }, { by: 'plan-review', run: f.run, at: f.at });
+        await store.add(URL_KEY, { kind: 'finding', state: 'open', in: task.id, to: 'plan', links: { about: [plan.id] }, fields: { says: f.id, how: 'the check' } }, { by: 'plan-review', pass: f.run, at: f.at });
       }
-      await store.add(URL_KEY, { kind: 'verdict', state: 'stands', in: task.id, links: { on: [`${plan.id}@${plan.v}`] }, fields: { judgement: 'plan-review', outcome: r.verdict.fields.outcome, reasoning: 'r' } }, { by: 'plan-review', run: r.verdict.run, at: r.verdict.at });
+      await store.add(URL_KEY, { kind: 'verdict', state: 'stands', in: task.id, links: { on: [`${plan.id}@${plan.v}`] }, fields: { judgement: 'plan-review', outcome: r.verdict.fields.outcome, reasoning: 'r' } }, { by: 'plan-review', pass: r.verdict.run, at: r.verdict.at });
     }
     // A finding to another addressee in the same task does not count toward a run.
-    await store.add(URL_KEY, { kind: 'finding', state: 'open', in: task.id, to: 'close-out', fields: { says: 'x', how: 'y' } }, { by: 'plan-review', run: 'run-review-1', at: at(1) });
+    await store.add(URL_KEY, { kind: 'finding', state: 'open', in: task.id, to: 'close-out', fields: { says: 'x', how: 'y' } }, { by: 'plan-review', pass: 'run-review-1', at: at(1) });
 
     const f = await store.planReviewRunForTicket(URL_KEY, TICKET);
     assert.equal(f.verdicts, 3);

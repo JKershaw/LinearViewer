@@ -457,15 +457,15 @@ describe('follow-up thread stitching by followUpTo (LIN-1292)', () => {
 
 // ─── Durable session-group stitch (LIN-1341) ───────────────────────────────────
 
-describe('sessionGroupId on the Loop record', () => {
-  test('_buildLoops carries sessionGroupId through from the dispatch item', () => {
+describe('the run id (runId, sessionGroupId before LIN-4624) on the Loop record', () => {
+  test('_buildLoops carries the run id through from the dispatch item (a row stored with sessionGroupId)', () => {
     const [loop] = loopsFrom([worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { sessionGroupId: 'grp-1' })]);
-    assert.strictEqual(loop.sessionGroupId, 'grp-1');
+    assert.strictEqual(loop.runId, 'grp-1');
   });
 
-  test('sessionGroupId defaults to null when absent', () => {
+  test('the run id defaults to null when absent', () => {
     const [loop] = loopsFrom([worker('w1', CHILD, '2026-06-22T10:30:00.000Z')]);
-    assert.strictEqual(loop.sessionGroupId, null);
+    assert.strictEqual(loop.runId, null);
   });
 });
 
@@ -578,7 +578,7 @@ describe('durable-group follow-up stitch by sessionGroupId (LIN-1341)', () => {
     // shape) must be byte-identical.
     const strip = (sessions) => sessions.map(s => ({
       ...s,
-      loops: s.loops.map(({ sessionGroupId, ...rest }) => rest)
+      loops: s.loops.map(({ runId, ...rest }) => rest)
     }));
     assert.deepStrictEqual(strip(stamped), strip(unstamped));
   });

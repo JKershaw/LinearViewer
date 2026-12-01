@@ -331,7 +331,7 @@ describe('LIN-3383: the Task Chat route enqueueGuard consults the owner seam (ex
       async streamChat() { throw new Error('streamChat must not be used: the default model is tool-capable'); },
       async streamChatWithTools(messages, opts, onEvent) {
         try {
-          outcome.result = await opts.executeTool({ id: 'call-1', name: 'send_follow_up', arguments: { sessionId: 'sess-done', prompt: 'ship it' } });
+          outcome.result = await opts.executeTool({ id: 'call-1', name: 'send_follow_up', arguments: { runId: 'sess-done', prompt: 'ship it' } });
         } catch (err) {
           outcome.error = err;
         }

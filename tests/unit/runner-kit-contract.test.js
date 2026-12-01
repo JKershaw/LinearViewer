@@ -56,7 +56,8 @@ const TABLE = JSON.parse(fs.readFileSync(CONTRACT_PATH, 'utf8'));
 // LIN-4384: the sha256 of contract.json's own bytes. simple-dispatcher pins the same value
 // (FIXTURE_SHA256 beside LV_COMMIT in test/runner-contract.test.js), so an edit here that is not
 // re-copied there would go unnoticed on this side without this tripwire.
-const CONTRACT_SHA256 = '92df7f9b7557f34eaccbc1eb66fdb886b41ed148d12fd06cf307eb8c436de2c1';
+// LIN-4624: version 2 (the step is `stepId`); simple-dispatcher re-copies and re-pins it in LIN-4625.
+const CONTRACT_SHA256 = '60cb319b8e2b0bea8d16ce8b813467826a499fe4c424a99ea2e1aef88017127c';
 
 const OWNER = 'acct-owner-1111';
 const NOW = Date.parse('2026-10-18T12:00:00.000Z');
@@ -455,7 +456,7 @@ describe('contract table shape', () => {
   });
 
   test('is versioned and every row has the declared fields', () => {
-    assert.equal(TABLE.version, 1);
+    assert.equal(TABLE.version, 2); // LIN-4624: bumped from 1 with the rename
     for (const r of TABLE.rows) assert.deepEqual(checkRowShape(r), [], `${r.area}: ${r.case}`);
   });
 
@@ -809,7 +810,7 @@ describe('take posts what it dropped to the item (LIN-3857)', () => {
     assert.match(note[0], /effort "high" not applied/);
   });
 
-  test('the post carries status kind and the lineage rootItemId', async () => {
+  test('the post carries status kind and the lineage step id (`stepId`, LIN-4624)', async () => {
     const bodies = [];
     await run(fresh({ effort: 'low' }), (inner) => async (url, init) => {
       if (url.includes('/runner/feedback/')) bodies.push(JSON.parse(init.body));
@@ -817,7 +818,20 @@ describe('take posts what it dropped to the item (LIN-3857)', () => {
     });
     const b = bodies.find((x) => x.message.startsWith('[subagent]'));
     assert.equal(b.kind, 'status');
-    assert.equal(b.rootItemId, ITEM_ID);
+    assert.equal(b.stepId, ITEM_ID);
+    assert.equal('rootItemId' in b, false, 'the kit sends the new name only (Harbour accepts both until R4)');
+  });
+
+  // LIN-4624: a kit upgraded while its sessions run reads ledger rows its earlier version wrote, which name the step by
+  // the old name. A follow-up to such a row continues the ORIGINAL step, never the follow-up row's own id.
+  test('a ledger row an earlier kit wrote (old step name, itemId repointed at a follow-up) still resolves to its step', () => {
+    const old = { items: { 'fu-2': { itemId: 'fu-2', agentId: 'agent-x', rootItemId: 'orig-1', state: 'done', takenAt: '2026-11-30T10:00:00.000Z' } } };
+    const viaFollowUpRow = resolveFollowUp({ followUpTo: 'fu-2' }, old);
+    assert.equal(viaFollowUpRow.action, 'continue');
+    assert.equal(viaFollowUpRow.stepId, 'orig-1', 'the original step, not the follow-up row');
+    const viaStep = resolveFollowUp({ followUpTo: 'orig-1' }, old);
+    assert.equal(viaStep.action, 'continue', 'a follow-up addressed to the original id finds the old-shape row');
+    assert.equal(viaStep.stepId, 'orig-1');
   });
 
   test('nothing is dropped, nothing is posted', async () => {

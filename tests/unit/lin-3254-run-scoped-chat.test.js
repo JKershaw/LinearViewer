@@ -72,7 +72,7 @@ function followUpClient(sessionId, prompt) {
     async streamChat() { throw new Error('streamChat must not be used for a tool-capable turn'); },
     async streamChatWithTools(_messages, options, onEvent) {
       const raw = await options.executeTool({
-        id: 'call-1', name: 'send_follow_up', arguments: { sessionId, prompt },
+        id: 'call-1', name: 'send_follow_up', arguments: { runId: sessionId, prompt },
       });
       onEvent('tool', { phase: 'result', iteration: 1, id: 'call-1', name: 'send_follow_up', result: raw });
       onEvent('done', {});
@@ -299,7 +299,7 @@ describe('LIN-3254 — run-scoped task-chat turn (REAL AI path)', () => {
         async streamChat() { throw new Error('streamChat must not be used for a tool-capable turn'); },
         async streamChatWithTools(_messages, options, onEvent) {
           const raw = await options.executeTool({
-            id: 'call-1', name: 'send_follow_up', arguments: { sessionId: RUN_ID, prompt: 'do the next thing' },
+            id: 'call-1', name: 'send_follow_up', arguments: { runId: RUN_ID, prompt: 'do the next thing' },
           });
           assert.strictEqual(raw.proposed, true, 'the catalog is in propose mode');
           onEvent('tool', { phase: 'result', iteration: 1, id: 'call-1', name: 'send_follow_up', result: raw });
@@ -333,7 +333,7 @@ describe('LIN-3383 — send_follow_up in execute mode is owner-only (threaded th
     async streamChat() { throw new Error('unused'); },
     async streamChatWithTools(_m, options, onEvent) {
       try {
-        await options.executeTool({ id: 'call-1', name: 'send_follow_up', arguments: { sessionId, prompt } });
+        await options.executeTool({ id: 'call-1', name: 'send_follow_up', arguments: { runId: sessionId, prompt } });
       } catch (err) {
         errors.push(err.message);
       }

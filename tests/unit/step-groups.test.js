@@ -1,13 +1,13 @@
 /**
- * Unit tests for lib/dispatch-lineage.js (LIN-2388): the dual-shape feedback
+ * Unit tests for lib/step-groups.js (LIN-2388): the dual-shape feedback
  * readers and `groupDispatchLineages`, moved here from kpi-stats.test.js
  * alongside the code they cover. Behaviour is unchanged by the move.
  */
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert';
-import { usageOf, evidenceCountOf, ticketMarkerEntriesOf, groupDispatchLineages } from '../../lib/dispatch-lineage.js';
-import { groupLineageMembership } from '../../lib/lineage-membership.js';
+import { usageOf, evidenceCountOf, ticketMarkerEntriesOf, groupDispatchLineages } from '../../lib/step-groups.js';
+import { groupLineageMembership } from '../../lib/step-membership.js';
 import { computeTerminalMarkedTaskCost as computeTerminalMarkedTaskCost__unplumbed } from '../../lib/terminal-marked-task-cost.js';
 import { NO_REQUEST_RECORDS, withDefaults } from '../fixtures/request-usage-loader.js';
 import { terminalMarkedTaskCostOf } from '../fixtures/cost-read-cores.js';

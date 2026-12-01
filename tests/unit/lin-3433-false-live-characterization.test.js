@@ -46,7 +46,7 @@ describe('false-live-rows: c1, c2, c4 and false closes are pinned (LIN-3433)', (
     const made = await records.ensureTask('acme', { identifier: task, title: task }, { by: 'implementation' });
     assert.ok(made.id, `task refused: ${JSON.stringify(made)}`);
     const snap = await writes.add({
-      urlKey: 'acme', kind: 'question', by: 'implementation', run: null, at: at.toISOString(),
+      urlKey: 'acme', kind: 'question', by: 'implementation', pass: null, at: at.toISOString(),
       input: { asks: 'Which way?', options: ['left', 'right'], recommended: 'left', 'if-unanswered': 'pick left', to: 'project', in: made.id },
     });
     assert.ok(snap.record, `question refused: ${JSON.stringify(snap.problems)}`);

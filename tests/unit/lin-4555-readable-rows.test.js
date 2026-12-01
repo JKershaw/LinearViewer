@@ -54,7 +54,7 @@ const taskOf = async (ticket) => (await records.ensureTask(URL_KEY, { identifier
 
 /** A record through the store's own add (a fixture, not a writer under test). */
 const add = (kind, fields, { inTask, to = `person:${OWNER}`, by = 'review', at = NOW.toISOString(), run = null } = {}) =>
-  records.add(URL_KEY, { kind, state: 'open', fields, links: {}, in: inTask, to }, { by, at, ...(run ? { run } : {}) });
+  records.add(URL_KEY, { kind, state: 'open', fields, links: {}, in: inTask, to }, { by, at, ...(run ? { pass: run } : {}) });
 
 /** A parked asking run on `ticket`, two days old, whose dispatch stored `issueTitle`. */
 async function askingRun(id, ticket, issueTitle) {

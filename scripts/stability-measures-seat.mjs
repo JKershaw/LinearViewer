@@ -48,7 +48,7 @@ export function hasBlockedMarker(feedback) {
 }
 
 /**
- * The dispatches to read for one finished task, from its /cost body (membership is /cost's: lib/lineage-membership.js
+ * The dispatches to read for one finished task, from its /cost body (membership is /cost's: lib/step-membership.js
  * server side; the proxy's rows carry no rootItemId to group by here). Each lineage's `dispatches[].itemId`, or its
  * root alone when /cost could not split it (`dispatches` null: no request records), counted as `rootOnly`.
  * → { memberIds, rootOnly } or { reason }.

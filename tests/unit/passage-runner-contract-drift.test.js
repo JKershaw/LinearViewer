@@ -124,7 +124,8 @@ describe('assertion 1+2 (LIN-1870-F4): the sessionId asymmetry, both sides pinne
       // artifact that misled a passage runner into reporting budget
       // stamping as absent when it was only unread.
       new Set(['id', 'status', 'promptName', 'kind', 'issueIdentifier', 'issueUrl', 'target',
-        'sessionId', 'maxTasks', 'dispatchedAt', 'resolvedAt', 'completedAt', 'closedAt', 'closedReason',
+        // LIN-4624: reportsTo beside sessionId, both names until R4.
+        'sessionId', 'reportsTo', 'maxTasks', 'dispatchedAt', 'resolvedAt', 'completedAt', 'closedAt', 'closedReason',
         'feedbackCount', 'consumerLastSeenAt', 'consumerPollWarning',
         // LIN-4620: the step-state rule's fields (the step as shown in its run, the run's state, the step's clock).
         'stepState', 'runState', 'stepLastActivityAt']),

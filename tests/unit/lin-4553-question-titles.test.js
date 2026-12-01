@@ -67,7 +67,7 @@ async function askingRun(id, ticket, issueTitle = null) {
 /** One open question to the owner on `ticket`'s task, asked by `run` (or by no run). */
 async function ask(ticket, run = null, asks = 'Which way?') {
   const { id: taskId } = await records.ensureTask(URL_KEY, { identifier: ticket, title: ticket, closed: false }, { by: 'Harbour', at: new Date().toISOString() });
-  const out = await writes.add({ urlKey: URL_KEY, kind: 'question', by: 'implementation', run, input: { asks, options: ['left', 'right'], recommended: 'left', to: `person:${OWNER}`, in: taskId } });
+  const out = await writes.add({ urlKey: URL_KEY, kind: 'question', by: 'implementation', pass: run, input: { asks, options: ['left', 'right'], recommended: 'left', to: `person:${OWNER}`, in: taskId } });
   assert.ok(out.record, JSON.stringify(out.problems));
   return out.record.id;
 }

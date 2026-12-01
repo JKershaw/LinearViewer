@@ -205,10 +205,10 @@ describe('buildTaskCost — worker-session audit fields', () => {
     assert.equal(result.pricedUsd, 3.32);
   });
 
-  test('`rootItemId` is exposed on each worker session for lineage auditability', () => {
+  test('`stepId` (the step id, `rootItemId` before LIN-4624) is exposed on each worker session for lineage auditability', () => {
     const a = row({ id: 'a', dispatchedAt: '2026-08-01T10:00:00Z', rootItemId: 'root1', feedback: [usageEntry({ costUsd: 1 })] });
     const result = buildTaskCost({ ownRows: [a], appSummary: EMPTY_APP });
-    assert.equal(result.workerSessions[0].rootItemId, 'root1');
+    assert.equal(result.workerSessions[0].stepId, 'root1');
   });
 });
 

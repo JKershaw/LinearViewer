@@ -291,7 +291,7 @@ describe('computeEscalationKpis — question records (LIN-4538)', () => {
     const made = await records.ensureTask(URL_KEY, { identifier: task, title: task }, { by: 'implementation' });
     assert.ok(made.id, `task refused: ${JSON.stringify(made)}`);
     const snap = await writes.add({
-      urlKey: URL_KEY, kind: 'question', by: 'implementation', run: null,
+      urlKey: URL_KEY, kind: 'question', by: 'implementation', pass: null,
       input: { asks: 'Ship it?', options: ['yes', 'no'], recommended: 'yes', 'if-unanswered': 'hold', to: PERSON, in: task },
     });
     assert.ok(snap.record, `question refused: ${JSON.stringify(snap.problems)}`);

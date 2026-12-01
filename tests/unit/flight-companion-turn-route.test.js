@@ -1010,7 +1010,7 @@ describe('Flight Companion turn endpoint (LIN-2432 §A.4) — the `phase: \'prop
         throw new Error('streamChat must not be called — the model here is tool-capable');
       },
       async streamChatWithTools(messages, opts, onEvent) {
-        const call = { id: callId, name: 'send_follow_up', arguments: { sessionId: 'sess-1', prompt: 'keep going' } };
+        const call = { id: callId, name: 'send_follow_up', arguments: { runId: 'sess-1', prompt: 'keep going' } };
         const raw = await opts.executeTool(call);
         // F2 (plan-review 1591ea1a): production stringifies a tool result
         // (lib/openrouter.js's truncateToolResult) before it ever reaches
@@ -2511,7 +2511,7 @@ describe('LIN-3383: the Flight Companion turn route enqueueGuard consults the ow
       async streamChat() { throw new Error('streamChat must not be used: the default model is tool-capable'); },
       async streamChatWithTools(messages, opts, onEvent) {
         try {
-          outcome.result = await opts.executeTool({ id: 'call-1', name: 'send_follow_up', arguments: { sessionId: 'sess-done', prompt: 'ship it' } });
+          outcome.result = await opts.executeTool({ id: 'call-1', name: 'send_follow_up', arguments: { runId: 'sess-done', prompt: 'ship it' } });
         } catch (err) {
           outcome.error = err;
         }

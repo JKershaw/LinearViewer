@@ -14,7 +14,18 @@
  * its last bits; the LIN-4201 change list compares to 1e-9, the same bound its control states.
  */
 
-const KEY_FIELDS = ['rootItemId', 'id', 'kind', 'model'];
+const KEY_FIELDS = ['stepId', 'rootItemId', 'id', 'kind', 'model'];
+
+/**
+ * LIN-4624 (R1 of LIN-4617): the renamed keys. During the window an output carries a new name beside its old one with
+ * the same value (`stepId` beside `rootItemId`; lib/wire-names.js `withOldNames`). Against a golden recorded before the
+ * rename, that new key is a rename, not a difference: it is skipped when its sibling old key holds the same value, so a
+ * golden moves only by renamed keys and is never re-recorded for the rename (LIN-4404 keeps goldens.json the baseline).
+ * A new key whose value differs from its old sibling, or with no old sibling, is still a difference.
+ */
+const RENAMED = Object.freeze({ stepId: 'rootItemId', runId: 'sessionGroupId', reportsTo: 'sessionId', passId: 'runRecordId' });
+const isRenameOnly = (golden, current, key) => key in RENAMED && !(key in golden)
+  && RENAMED[key] in current && RENAMED[key] in golden && current[key] === current[RENAMED[key]];
 
 /** The key an item is listed under, or null when it has none. */
 function keyOf(item) {
@@ -57,6 +68,7 @@ function walk(a, b, path, out, tolerance) {
   const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
   for (const key of keys) {
     const next = path ? `${path}.${key}` : key;
+    if (isRenameOnly(a, b, key)) continue;
     if (!(key in a) || !(key in b)) out.push(next);
     else walk(a[key], b[key], next, out, tolerance);
   }

@@ -103,9 +103,9 @@ mechanism. Three branches:
 **Whether you have your own dispatch row decides how the rest of this step and Step 4 work.**
 You do if you were launched via the Planner's `POST /autopilot/kickoff` call (Step 4 explains
 how to read it). You don't if this prompt was hand-pasted into a fresh session. Everywhere below
-that says "stamp `sessionId`," "wait for a wake," or "read your own bound," that instruction is
+that says "stamp `reportsTo`," "wait for a wake," or "read your own bound," that instruction is
 for the launched case. The hand-pasted case is the fallback described at each point — never a
-fabricated `sessionId` (a format-valid but unreal id is accepted and resolves to nothing, worse
+fabricated `reportsTo` (a format-valid but unreal id is accepted and resolves to nothing, worse
 than omitting it).
 
 - **Multi-anchor leg** (names more than one anchor): dispatch the child **goal-only** — no
@@ -128,7 +128,7 @@ than omitting it).
   needless serialization.
 
 On **every** leg-child kickoff, regardless of branch: if you have a dispatch row, stamp it as
-`sessionId` and declare `subscription: 'everything'` explicitly — never inferred. If you don't,
+`reportsTo` and declare `subscription: 'everything'` explicitly — never inferred. If you don't,
 omit both, and say in your reports that this leg-child is unsubscribed and you'll poll it
 directly.
 
@@ -174,15 +174,15 @@ reporting gap on your end.
 **Launched via the Planner's kickoff:** a real dispatch row exists from the start, so the
 `maxTasks` read above always resolves to a declared number or explicit `null` — never absent.
 **Hand-pasted:** there is no dispatch row at all — no id to read `maxTasks` from, no real
-`sessionId` to stamp per Step 3 above, and the budget guard / up-chain wake / cost attribution
+`reportsTo` to stamp per Step 3 above, and the budget guard / up-chain wake / cost attribution
 this and later steps describe don't apply. Say so plainly in the landing report.
 
 There is **no voyage-level cost roll-up**: `GET /cost/{identifier}` is per-issue-identifier
 only. When you write the landing report (Step 7), sum per-anchor `/cost` reads and state the
 coverage gaps verbatim — any unpriced models or sessions (each read covers the task's whole
 life) — rather than presenting a total as if it were complete. `GET /dispatch` (list) now
-carries `sessionId`/`maxTasks` on every row (LIN-2975), so you CAN group the newest-200-row
-window client-side by `sessionId` — but it still cannot be *filtered* by `sessionId` server-side,
+carries `reportsTo`/`maxTasks` on every row (LIN-2975), so you CAN group the newest-200-row
+window client-side by `reportsTo` — but it still cannot be *filtered* by `reportsTo` server-side,
 and a voyage that spans more than that window still needs per-id reads for the older rows
 (`truncated: true` on the list response discloses when that's the case). Verify stamping by
 reading the field on the row itself (`GET /dispatch/{id}`, or the list), never by assuming a
@@ -228,9 +228,9 @@ covering:
   structured fields — never the brief, never your own memory of an earlier cycle.
 - A malformed leg block gets you a BLOCKED park naming the deviation — never a best-effort
   guess.
-- When you have your own dispatch row: `sessionId` + `subscription: 'everything'` are explicit
+- When you have your own dispatch row: `reportsTo` + `subscription: 'everything'` are explicit
   on every leg-child kickoff — never inferred. When hand-pasted with no dispatch row: omit both
-  on every leg-child kickoff, and never fabricate a `sessionId` — Step 3 describes what to do
+  on every leg-child kickoff, and never fabricate a `reportsTo` — Step 3 describes what to do
   instead.
 - A `409 BUDGET_EXHAUSTED` is a clean stop. It is never reported as a failure.
 - Every plan revision, leg wind-down, and material deviation is its own comment, the moment it

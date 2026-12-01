@@ -141,7 +141,8 @@ function sessionStores(items) {
   const match = (arr, opts) => {
     let r = arr;
     if (opts.issueIdentifier) r = r.filter(i => i.issueIdentifier === opts.issueIdentifier);
-    if (opts.sessionId) r = r.filter(i => i.sessionId === opts.sessionId);
+    // LIN-4624: the store's callers name the filters in the new vocabulary (reportsTo, runId, stepId).
+    if (opts.reportsTo) r = r.filter(i => i.sessionId === opts.reportsTo);
     return r;
   };
   return {

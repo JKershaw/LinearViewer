@@ -136,7 +136,7 @@ describe('LIN-4313 — the owner\'s + Autopilot mint declares [dispatch] for its
     const rowId = res.body.item?.id ?? res.body.id;
     assert.equal(typeof rowId, 'string');
     assert.deepEqual(w.spy.grant[0], {
-      urlKey: 'acme', workspaceId: WS, ownerAccountId: OWNER, grants: ['dispatch'], label: 'periodical-bootstrap', profile: 'worker', origin: 'dispatch', runRecordId: rowId
+      urlKey: 'acme', workspaceId: WS, ownerAccountId: OWNER, grants: ['dispatch'], label: 'periodical-bootstrap', profile: 'worker', origin: 'dispatch', passId: rowId
     });
     assert.equal(item.grantDeclaration.site, 'PM');
     assert.deepEqual(item.grantDeclaration.grants, ['dispatch']);

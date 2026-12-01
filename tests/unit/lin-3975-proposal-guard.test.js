@@ -79,7 +79,7 @@ function modelProposing(sessionId) {
   return {
     async streamChat() { throw new Error('streamChat must not be used for a tool-capable turn'); },
     async streamChatWithTools(_messages, options, onEvent) {
-      const call = { id: 'call-1', name: 'send_follow_up', arguments: { sessionId, prompt: 'do the next thing' } };
+      const call = { id: 'call-1', name: 'send_follow_up', arguments: { runId: sessionId, prompt: 'do the next thing' } };
       try {
         const raw = await options.executeTool(call);
         onEvent('tool', { phase: 'result', iteration: 1, id: call.id, name: call.name, result: raw });

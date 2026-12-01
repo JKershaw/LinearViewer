@@ -26,7 +26,7 @@ import {
   loadDispatchHistory, collectKpiStats,
   __internal as KPI_INTERNAL
 } from '../../lib/kpi-stats.js';
-import { usageOf, evidenceCountOf, ticketMarkerEntriesOf, groupDispatchLineages } from '../../lib/dispatch-lineage.js';
+import { usageOf, evidenceCountOf, ticketMarkerEntriesOf, groupDispatchLineages } from '../../lib/step-groups.js';
 import { digestFeedback, isFreshDigest } from '../../lib/digest-feedback.js';
 import { __internal as TERMINAL_INTERNAL } from '../../lib/dispatch-terminal.js';
 import { __internal as SESSION_TELEMETRY_INTERNAL } from '../../lib/session-telemetry.js';

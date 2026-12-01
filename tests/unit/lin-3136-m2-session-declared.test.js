@@ -123,7 +123,7 @@ async function assertDeclared(w, res, { prose, runs = false }) {
   const rowId = res.body.item?.id ?? res.body.id;
   assert.equal(typeof rowId, 'string');
   // LIN-4531: a run-starting launch (a fresh autopilot kickoff, a periodical "+ Autopilot") names its own run; the id is the factory's.
-  const { runRecordId, ...mint } = w.spy.grant[0];
+  const { passId: runRecordId, ...mint } = w.spy.grant[0];
   if (runs) assert.equal(typeof runRecordId, 'string', 'the launched row names its run');
   else assert.equal(runRecordId, undefined, 'a run-less launch carries no run');
   assert.deepEqual(mint, {

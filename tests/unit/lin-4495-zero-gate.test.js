@@ -144,7 +144,7 @@ describe('zero-gate: the records store is the source of the reading', () => {
     assert.equal(findingsHold(none), true);
 
     const { taskId } = await seed([]);
-    await store.add(URL_KEY, { kind: 'finding', state: 'open', fields: { says: 'For the project.' }, links: {}, in: taskId, to: 'project' }, { by: 'review', run: null, at: '2026-11-12T09:00:00.000Z' });
+    await store.add(URL_KEY, { kind: 'finding', state: 'open', fields: { says: 'For the project.' }, links: {}, in: taskId, to: 'project' }, { by: 'review', pass: null, at: '2026-11-12T09:00:00.000Z' });
     const r = await readOpenFindings({ store, urlKey: URL_KEY, ticket: TICKET });
     assert.equal(r.state, 'read');
     assert.equal(r.count, 0);

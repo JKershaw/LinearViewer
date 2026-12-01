@@ -908,7 +908,7 @@ describe('LIN-4492 — the refire broker mint carries the refired row\'s run', (
     assert.equal(res.status, 201, JSON.stringify(res.body));
     assert.equal(world.spy.plain.length, 1, 'one plain mint');
     assert.equal(world.spy.plain[0].opts.origin, 'dispatch');
-    assert.equal(world.spy.plain[0].opts.runRecordId, id, 'the refired row\'s run, read through getItemStatus');
+    assert.equal(world.spy.plain[0].opts.passId, id, 'the refired row\'s run, read through getItemStatus');
     const stored = world.tokenCollection._docs[0];
     assert.equal(stored.runRecordId, id, 'and it is persisted on the bootstrap token');
   });
@@ -924,6 +924,6 @@ describe('LIN-4492 — the refire broker mint carries the refired row\'s run', (
     assert.equal(res.status, 201, JSON.stringify(res.body));
     assert.equal(world.spy.grant.length, 1, 'one grant mint');
     assert.equal(world.spy.grant[0].origin, 'dispatch');
-    assert.equal(world.spy.grant[0].runRecordId, id, 'the refired row\'s run');
+    assert.equal(world.spy.grant[0].passId, id, 'the refired row\'s run');
   });
 });

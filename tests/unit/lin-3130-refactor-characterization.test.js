@@ -16,7 +16,12 @@ process.env.NODE_ENV = 'test';
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateFeedbackBody } from '../../lib/dispatch-feedback-validation.js';
+import { validateFeedbackBody as validateWiredFeedback } from '../../lib/dispatch-feedback-validation.js';
+import { WIRE_INPUTS, acceptWireNames } from '../../lib/wire-names.js';
+
+// LIN-4624: both feedback routes bring the body to the new wire names (lib/wire-names.js) before this validator reads
+// it, so a runner's `rootItemId` reaches it as `stepId`. The cases below send what runners send, through that step.
+const validateFeedbackBody = (body) => validateWiredFeedback(acceptWireNames(WIRE_INPUTS.RUNNER_FEEDBACK, body).value);
 import { readHaltForPoll, projectHaltForPoll, POLL_HALT_READ_TIMEOUT_MS } from '../../lib/poll-halt.js';
 import { buildWakeCredentialProvisioner } from '../../lib/wake-credential.js';
 
@@ -84,7 +89,7 @@ describe('LIN-3130 — validateFeedbackBody: validation order', () => {
 describe('LIN-3130 — validateFeedbackBody: sanitized payload', () => {
   test('a valid body normalizes absent url/urlLabel to null and keeps a known kind', () => {
     const { value } = validateFeedbackBody({ message: 'done', kind: 'heartbeat' });
-    assert.deepEqual(value, { message: 'done', url: null, urlLabel: null, kind: 'heartbeat', rootItemId: undefined });
+    assert.deepEqual(value, { message: 'done', url: null, urlLabel: null, kind: 'heartbeat', stepId: undefined });
   });
 
   test('an unrecognized kind is silently dropped, never rejected', () => {
@@ -94,9 +99,9 @@ describe('LIN-3130 — validateFeedbackBody: sanitized payload', () => {
 
   test('a valid rootItemId is kept; an invalid one is dropped', () => {
     const kept = validateFeedbackBody({ message: 'done', rootItemId: '00000000-0000-4000-8000-000000000000' }).value;
-    assert.equal(kept.rootItemId, '00000000-0000-4000-8000-000000000000');
+    assert.equal(kept.stepId, '00000000-0000-4000-8000-000000000000');
     const dropped = validateFeedbackBody({ message: 'done', rootItemId: 'not-a-uuid' }).value;
-    assert.equal(dropped.rootItemId, undefined);
+    assert.equal(dropped.stepId, undefined);
   });
 });
 

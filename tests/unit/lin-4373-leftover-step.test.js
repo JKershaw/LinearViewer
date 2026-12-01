@@ -736,7 +736,7 @@ describe('LIN-4373 — the leftover step shows its own cost', () => {
       record(b._id, 'q1', at(bRow, 1000), 1.0),
       record(l._id, 'q2', at(lRow, 1000), 0.25)
     ]);
-    const session = result.workerSessions.find(s => s.rootItemId === b.rootItemId);
+    const session = result.workerSessions.find(s => s.stepId === b.rootItemId);
     const entry = session.dispatches.find(d => d.kind === 'leftover');
     assert.ok(entry, JSON.stringify(session.dispatches));
     assert.equal(entry.itemId, l._id);

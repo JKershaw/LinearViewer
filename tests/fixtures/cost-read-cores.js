@@ -12,7 +12,7 @@
 import { readCostOverRecords, lineageRecordsOverRecords, lineageFigureOf as lineageFigureOf__core } from '../../lib/cost-read.js';
 import { renderSessionPage as renderSessionPage__core } from '../../lib/render-session.js';
 import { buildRunViewOverRecords } from '../../lib/run-view.js';
-import { groupDispatchLineages } from '../../lib/dispatch-lineage.js';
+import { groupDispatchLineages } from '../../lib/step-groups.js';
 import { computeTerminalMarkedTaskCost as computeTerminalMarkedTaskCost__core, terminalMarkedTaskCostDetail as terminalMarkedTaskCostDetail__core } from '../../lib/terminal-marked-task-cost.js';
 import { agentSpendByJob as agentSpendByJob__core, typicalByModel as typicalByModel__core } from '../../lib/model-routing-spend.js';
 

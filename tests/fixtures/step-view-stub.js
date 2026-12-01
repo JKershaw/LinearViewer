@@ -6,6 +6,7 @@
  * stubbed, never a restated copy of it.
  */
 import { deriveStepState, membership, runIdOf, runStatesOf, statusWordOf, stepValuesOf, STEP_STATE_WORDS } from '../../lib/step-state.js';
+import { stepValueOf } from '../../lib/wire-names.js';
 
 /** The step view of one stubbed row, by the rule. */
 export function viewOfRow(row) {
@@ -17,7 +18,7 @@ export function viewOfRow(row) {
   if (row.status === 'queued') return view('queued', 'queued');
   if (row.status === 'cancelled' || row.status === 'expired') return view(row.status, 'stopped');
   const s = deriveStepState([{ ...row, status: 'taken', abort: false }], { allEntries: true });
-  return view(statusWordOf({ status: row.status, stepState: s.state, lineageStatus: s.status }), s.state, { completedAt: s.completedAt, lastActivityAt: s.lastActivityAt });
+  return view(statusWordOf({ status: row.status, stepState: s.state, stepStatus: s.status }), s.state, { completedAt: s.completedAt, lastActivityAt: s.lastActivityAt });
 }
 
 /** The stub store with the step-view methods added (and `step` on its lineage rows). */
@@ -62,12 +63,12 @@ export function withStepViewByRule(rows, { now = Date.now() } = {}) {
     const shown = (step && run?.stepStates.get(step)) || own;
     return {
       ...r,
-      outcome: statusWordOf({ status: r.status, stepState: own, lineageStatus: r.lineageStatus }),
+      outcome: statusWordOf({ status: r.status, stepState: own, stepStatus: stepValueOf(r, 'stepStatus') }),
       stepState: shown,
       stepWords: STEP_STATE_WORDS[shown] ?? null,
       runState: run ? run.state : (runIdOf(r) ? null : own),
       storedStepState: own,
-      stepCompletedAt: r.lineageCompletedAt ?? null
+      stepCompletedAt: stepValueOf(r, 'stepCompletedAt')
     };
   });
 }

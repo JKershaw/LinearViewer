@@ -12,7 +12,7 @@ describe('code-shape area map placement (LIN-3729)', () => {
   // sit in Runs & dispatch beside the request-usage modules (the record fold and the loader); without their names they fell
   // through to the catch-all `^lib/` in "Other features". The workspace KPIs page cache sits with the page's read.
   test('the cost read and its folds land in Runs & dispatch, beside request-usage-*', () => {
-    for (const path of ['lib/cost-read.js', 'lib/cost-read-calls.js', 'lib/row-usage.js', 'lib/lineage-membership.js', 'lib/request-usage-vocabulary.js',
+    for (const path of ['lib/cost-read.js', 'lib/cost-read-calls.js', 'lib/row-usage.js', 'lib/step-membership.js', 'lib/request-usage-vocabulary.js',
       'lib/request-usage-fold.js', 'lib/request-usage-loader.js']) {
       assert.strictEqual(areaOf(path), 'Runs & dispatch', path);
     }
@@ -21,6 +21,14 @@ describe('code-shape area map placement (LIN-3729)', () => {
     // LIN-4404: the task's own cost read, lifted out of the /cost route, sits beside the read it calls. Its pattern
     // replaced a dead `task-cost` entry (no lib/task-cost.js since buildTaskCost was retired), which it would not match.
     assert.strictEqual(areaOf('lib/task-cost-read.js'), 'Runs & dispatch');
+  });
+
+  // LIN-4624 (R1 of LIN-4617): the wire-names table and the stored-name alias helpers are an import-free leaf every
+  // layer reads (dispatch, the proxy, and the records store, which imports only Platform), so they sit in Platform &
+  // plumbing; without a name the file fell through to the ^lib/ catch-all in "Other features".
+  test('the wire-names table lands in Platform & plumbing, where every layer may import it', () => {
+    assert.strictEqual(areaOf('lib/wire-names.js'), 'Platform & plumbing');
+    assert.strictEqual(areaOf('lib/step-state.js'), 'Runs & dispatch');
   });
 
   // LIN-4493 (piece 2): the records leaf is its own area, ahead of the ^lib/ catch-all. Its proxy router stays in

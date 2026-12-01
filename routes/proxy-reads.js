@@ -9,6 +9,8 @@
  *     /issues/:issueId/relations | /relations/:issueId
  *   store-backed (read this token's own event rows, no provider):
  *     /credential-health, /credential-trail, /heartbeats
+ *   store-backed, instance-wide (counts only, no workspace data):
+ *     /wire-names
  *   byte relay:
  *     /attachments/:id
  *
@@ -69,7 +71,7 @@ const createdAtMs = (comment) => new Date(comment.createdAt).getTime() || 0;
  * @param {Function} deps.graphqlErrorStatus - Maps a provider/GraphQL error to an HTTP status (closure-local; its own internal call closes over rejectedCredentialRegistry/BYTE_IDENTICAL_ESCALATION_THRESHOLD from the SAME createProxyRoutes invocation — safe by reference, not by absence of D-local refs)
  * @param {Object} deps.proxyEventStore - Proxy event/audit storage instance (composer param); used by the two store-backed routes, whose own catch turns a missed injection into a generic 500
  */
-export function createReadRoutes({ proxyLimiter, authenticateProxyToken, resolveProviderAccess, denyIfUnsupported, logEvent, workspaceUnavailable, graphqlErrorStatus, proxyEventStore, consumerHeartbeatStore = null }) {
+export function createReadRoutes({ proxyLimiter, authenticateProxyToken, resolveProviderAccess, denyIfUnsupported, logEvent, workspaceUnavailable, graphqlErrorStatus, proxyEventStore, consumerHeartbeatStore = null, wireNameUsesStore = null }) {
   const router = Router();
 
   // The status and body for a provider/GraphQL failure, logged against the
@@ -381,6 +383,16 @@ export function createReadRoutes({ proxyLimiter, authenticateProxyToken, resolve
       const docs = await consumerHeartbeatStore.listLive(req.proxyUrlKey, now);
       return { heartbeats: docs.map(doc => buildHeartbeatView(doc, now)) };
     },
+  ));
+
+  // LIN-4624 (R1 of LIN-4617): how often each Harbour input has heard an old wire name, durably and across instances
+  // (lib/wire-name-uses-store.js). R4's gate reads it: every row's `quietSince` at least 7 days old (LIN-4627).
+  // Instance-wide, not this token's workspace: the names retire for every workspace at once. It holds counts and
+  // Harbour's own input and field names only, never a workspace, a person or a value. A missing store is a 500, never
+  // a zero, so an unwired read cannot pass the gate.
+  router.get('/api/proxy/wire-names', proxyLimiter, authenticateProxyToken, storeRead(
+    { endpoint: '/api/proxy/wire-names', failure: 'Failed to read old wire-name counts' },
+    () => wireNameUsesStore.read(),
   ));
 
   // ---------------------------------------------------------------------------

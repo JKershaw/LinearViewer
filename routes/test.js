@@ -675,7 +675,7 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
     const listPeople = async () => (accountId ? [{ accountId, name: 'Owner' }] : []);
     const writes = createRecordWrites({ recordsStore, isTerminalState, listPeople });
     const out = await writes.add({
-      urlKey, kind: 'question', by: 'implementation', run: runId,
+      urlKey, kind: 'question', by: 'implementation', pass: runId,
       input: { asks, options, recommended, 'if-unanswered': ifUnanswered, to: to || `person:${accountId}`, in: taskId },
     });
     if (out.problems) return res.status(422).json(out.problems);
@@ -707,7 +707,7 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
     const ids = [];
     for (const [n, says] of findingNotes(count).entries()) {
       const out = await writes.add({
-        urlKey, kind: 'finding', by: n % 3 === 0 ? 'review' : 'implementation', run: null,
+        urlKey, kind: 'finding', by: n % 3 === 0 ? 'review' : 'implementation',
         input: { says, to: `person:${accountId}`, in: taskIds[n % taskIds.length] },
       });
       if (out.problems) return res.status(422).json(out.problems);
@@ -759,8 +759,8 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
     const writes = createRecordWrites({ recordsStore, isTerminalState, listPeople, stageKinds: Object.keys(STAGE_KINDS) });
     const { id: taskId } = await recordsStore.ensureTask(urlKey, { identifier: ticket, title: ticket, closed: false }, { by: 'harbour', at: ago(72) });
     const failed = (out, what) => { if (out.problems) throw Object.assign(new Error(`${what}: ${out.problems.map((x) => x.message).join('; ')}`), { status: 422 }); return out; };
-    const add = async (kind, input, { by = 'review', at = ago(48) } = {}) => failed(await writes.add({ urlKey, kind, input: { in: taskId, ...input }, by, run: null, at }), `add ${kind}`).record;
-    const end = async (id, state, reason, by, into = null) => failed(await writes.end({ urlKey, id, input: { state, reason, ...(into ? { into } : {}) }, by, run: null }), `end ${id} ${state}`);
+    const add = async (kind, input, { by = 'review', at = ago(48) } = {}) => failed(await writes.add({ urlKey, kind, input: { in: taskId, ...input }, by, at }), `add ${kind}`).record;
+    const end = async (id, state, reason, by, into = null) => failed(await writes.end({ urlKey, id, input: { state, reason, ...(into ? { into } : {}) }, by }), `end ${id} ${state}`);
     const ids = {};
     try {
       // Findings: open ones by stages and Harbour, one by the member, one by someone the workspace cannot name; some ended.
@@ -871,7 +871,7 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
     const minusMinute = (at) => new Date(Date.parse(at) - 60_000).toISOString();
     for (const [n, ev] of events.entries()) {
       if (ev.kind === 'pr') {
-        const out = await writes.add({ urlKey, kind: 'change', input: { in: taskId, ref: ev.pr, head: ev.head }, by, run: null });
+        const out = await writes.add({ urlKey, kind: 'change', input: { in: taskId, ref: ev.pr, head: ev.head }, by, pass: null });
         if (out.problems) return res.status(422).json(out.problems);
         changes.set(ev.pr, out.record.id);
         heads.set(ev.pr, ev.head);
@@ -880,12 +880,12 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
         if (prs.some((pr) => !changes.has(pr))) return res.status(422).send(`the event names a PR before its change: ${prs.join(', ')}`);
         const ids = prs.map((pr) => changes.get(pr));
         const pin = await pinVerdictToHeads({
-          urlKey, on: ids, heads: Object.fromEntries(prs.map((pr) => [changes.get(pr), ev.head ?? heads.get(pr)])), writes, recordsStore, run: null,
+          urlKey, on: ids, heads: Object.fromEntries(prs.map((pr) => [changes.get(pr), ev.head ?? heads.get(pr)])), writes, recordsStore,
         });
         if (pin.problems) return res.status(422).json(pin.problems);
         const judgement = ev.kind === 'review' ? REVIEW_JUDGEMENT : BLIND_READ_KIND;
         const outcome = ev.outcome ?? (ev.kind === 'review' ? 'approve' : 'same');
-        const out = await writes.add({ urlKey, kind: 'verdict', input: { in: taskId, judgement, outcome, reasoning: 'seeded by an E2E spec', on: pin.on }, by: judgement, run: null });
+        const out = await writes.add({ urlKey, kind: 'verdict', input: { in: taskId, judgement, outcome, reasoning: 'seeded by an E2E spec', on: pin.on }, by: judgement });
         if (out.problems) return res.status(422).json(out.problems);
       } else if (ev.kind === 'closeOut') {
         const runId = `close-out-seed-${n}-${crypto.randomUUID().slice(0, 8)}`;
@@ -894,7 +894,7 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
       } else if (ev.kind === 'merged') {
         const id = changes.get(ev.pr);
         if (!id) return res.status(422).send(`the event names ${ev.pr} before its change`);
-        const out = await writes.end({ urlKey, id, input: { state: 'merged', reason: 'the PR merged' }, by, run: null });
+        const out = await writes.end({ urlKey, id, input: { state: 'merged', reason: 'the PR merged' }, by, pass: null });
         if (out.problems) return res.status(422).json(out.problems);
       } else {
         return res.status(422).send(`no seeded event kind ${ev.kind}`);

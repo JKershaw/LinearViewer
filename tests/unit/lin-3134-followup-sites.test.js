@@ -326,7 +326,7 @@ async function viaFc(world, parentId) {
 }
 async function viaChat(world, parentId) {
   try {
-    const result = await chatExecutor(world)({ name: 'send_follow_up', arguments: { sessionId: parentId, prompt: 'next beat' } });
+    const result = await chatExecutor(world)({ name: 'send_follow_up', arguments: { runId: parentId, prompt: 'next beat' } });
     return { ok: result?.queued === true, status: 'returned', body: result, itemId: result?.itemId ?? null };
   } catch (err) {
     return { ok: false, status: 'threw', error: err.message };
@@ -392,7 +392,7 @@ function assertDeclaredMint(world, out, { label = 'dispatch-bootstrap', runs = f
   assert.deepEqual(world.spy.grant[0], {
     urlKey: URL_KEY, workspaceId: RECORDED_WORKSPACE, ownerAccountId: RECORDED_OWNER,
     grants: ['dispatch'], label, profile: 'worker', origin: 'dispatch',
-    ...(runs ? { runRecordId: out.itemId } : {})
+    ...(runs ? { passId: out.itemId } : {})
   });
   assert.notEqual(world.spy.grant[0].ownerAccountId, POSTER, 'never the poster');
   assert.notEqual(world.spy.grant[0].workspaceId, POSTER_WORKSPACE, 'never the poster\'s workspace');
@@ -418,7 +418,7 @@ function assertPlainMint(world, out, createdBy, { runs = false } = {}) {
     urlKey: URL_KEY,
     opts: {
       kind: 'bootstrap', scope: 'readWrite', label: 'dispatch-bootstrap', ttl: BOOTSTRAP_TOKEN_TTL_SECONDS, createdBy, origin: 'dispatch',
-      ...(runs ? { runRecordId: out.itemId } : {})
+      ...(runs ? { passId: out.itemId } : {})
     }
   });
   const issued = world.spy.issued[0].token;

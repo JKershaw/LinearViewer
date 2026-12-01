@@ -75,15 +75,15 @@ describe('LIN-4495 rendering witness: every stage kind, fresh and in a fix round
 });
 
 describe('LIN-4495 rendering witness: the preamble carries the hand-off protocol, and its mandates allow the writes', () => {
-  const build = (writes, runRecordId) => buildProxyContextPreamble({
-    baseUrl: 'https://host', token: 'TOK123', issueIdentifier: 'LIN-42', providerDisplayName: 'Linear', writes, runRecordId,
+  const build = (writes, passId) => buildProxyContextPreamble({
+    baseUrl: 'https://host', token: 'TOK123', issueIdentifier: 'LIN-42', providerDisplayName: 'Linear', writes, passId,
   });
 
   for (const writes of WRITES_VALUES) {
     test(`${writes}: a run-bearing preamble renders the protocol once, naming the run`, () => {
       const block = build(writes, 'run-abc');
       assert.equal(block.split(HANDOFF_BLOCK).length - 1, 1, 'the protocol block appears exactly once');
-      assert.ok(block.includes('Your run: run-abc.'));
+      assert.ok(block.includes('Your pass: run-abc.')); // LIN-4624: the pass, its new name
       assert.ok(!block.includes('This dispatch starts no run'), 'no run-less line on a run-bearing preamble');
     });
 

@@ -84,7 +84,7 @@ describe('GET /api/proxy/instructions — /cost totalUsd gate prose stays true t
     const { text } = await fetchInstructions();
 
     assert.ok(text.includes('A lineage counts under ONE issue'),
-      'the /cost catalog names the one-issue rule that lib/lineage-membership.js decides');
+      'the /cost catalog names the one-issue rule that lib/step-membership.js decides');
     assert.ok(!text.includes('BOTH issues'),
       'the "reported under BOTH issues" known limitation is gone: a lineage no longer counts under two issues');
   });

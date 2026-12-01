@@ -30,7 +30,7 @@ import { createProxyRoutes } from '../../../routes/proxy.js';
 import { LlmCallLogStore } from '../../../lib/llm-call-log.js';
 import { lineageRecords } from '../../../lib/cost-read.js';
 import { callsSurfaceOf } from '../../../lib/cost-read-calls.js';
-import { groupDispatchLineages } from '../../../lib/dispatch-lineage.js';
+import { groupDispatchLineages } from '../../../lib/step-groups.js';
 import { readModelsHistory } from '../../../lib/model-routing-history.js';
 import { agentSpendByJob, typicalByModel, harbourSpendByJob, spendByEffectiveModel } from '../../../lib/model-routing-spend.js';
 import { computeEffortReadout } from '../../../lib/effort-readout.js';

@@ -542,7 +542,7 @@ export function createTaskChatRoutes({ workspaceFromUrl, freeTierStore, workspac
           // same "proposed" shape the real propose-mode tool returns, persist
           // one proposal, and dispatch nothing.
           const proposal = runScoped ? { sessionId: rawRunId, prompt: followUp.prompt } : followUp;
-          sendSSE(res, 'tool', { phase: 'call', iteration: 1, name: 'send_follow_up', arguments: { sessionId: proposal.sessionId, prompt: proposal.prompt } });
+          sendSSE(res, 'tool', { phase: 'call', iteration: 1, name: 'send_follow_up', arguments: { runId: proposal.sessionId, prompt: proposal.prompt } });
           if (runScoped || propose) {
             try {
               await persistProposal(proposal);

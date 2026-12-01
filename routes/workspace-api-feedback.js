@@ -283,10 +283,10 @@ export function registerFeedbackRoutes(router, { workspaceFromUrl, freeTierStore
         // LIN-4251: the stage's `writes`, resolved from the kind the factory dispatches (`triage`:
         // ticket-fields). Without it this entrance kept the work block's PR mandate.
         // LIN-4492: triage is a stage kind, so its row starts a run and the factory names it here.
-        finalizePrompt: (harness, kind, { runRecordId = null } = {}) => attachProxyContext({
+        finalizePrompt: (harness, kind, { passId = null } = {}) => attachProxyContext({
           ...feedbackProxyContext({ workspace, issue, baseUrl, session, harness, prompt: basePrompt, label: 'feedback-triage' }),
           writes: stageWrites(kind),
-          runRecordId
+          passId
         }),
         fields: {
           promptName: 'Triage',
@@ -351,7 +351,7 @@ export function registerFeedbackRoutes(router, { workspaceFromUrl, freeTierStore
         model: overrides.model,
         harness: overrides.harness,
         // LIN-4531: a fresh kickoff starts its own run (lib/run-identity.js), so its credential names that run, as triage's does.
-        finalizePrompt: (harness, kind, { runRecordId = null } = {}) => attachProxyContext({
+        finalizePrompt: (harness, kind, { passId = null } = {}) => attachProxyContext({
           ...feedbackProxyContext({ workspace, issue, baseUrl, session, harness, prompt: kickoff, label: 'feedback-autopilot' }),
           // LIN-4251: the same helper as the triage twin (`autopilot` has no template: work).
           writes: stageWrites(kind),
@@ -360,7 +360,7 @@ export function registerFeedbackRoutes(router, { workspaceFromUrl, freeTierStore
           declaredSite: 'M4',
           grantOwnerAccountId: session?.accountId || null,
           workspaceId: workspace.id,
-          runRecordId
+          passId
         }),
         fields: {
           promptName: `Autopilot — ${issue.identifier}`,

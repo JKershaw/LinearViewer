@@ -21,12 +21,12 @@ describe('LIN-4492: the three outcomes of a records write', () => {
 
   test('(ii) a dispatch credential naming an open run in its own lineage is filed as that run\'s kind', () => {
     const r = writerOf({ credential: BUILD_CREDENTIAL, tokenRun: BUILD, namedRun: BUILD, namedRunGiven: true });
-    assert.deepEqual(r, { ok: true, as: 'dispatch', by: 'implementation', run: 'build-1' });
+    assert.deepEqual(r, { ok: true, as: 'dispatch', by: 'implementation', pass: 'build-1' });
   });
 
   test('(ii) a build\'s leftover writes as leftover: same lineage, the named run is the leftover', () => {
     const r = writerOf({ credential: BUILD_CREDENTIAL, tokenRun: BUILD, namedRun: LEFTOVER, namedRunGiven: true });
-    assert.deepEqual(r, { ok: true, as: 'dispatch', by: 'leftover', run: 'left-1' });
+    assert.deepEqual(r, { ok: true, as: 'dispatch', by: 'leftover', pass: 'left-1' });
   });
 });
 

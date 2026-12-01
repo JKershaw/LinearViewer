@@ -92,7 +92,7 @@ export async function seedTicketRecords(store, urlKey, ticket, events) {
     kind: 'verdict', state: 'stands', in: taskId,
     fields: { judgement, outcome, reasoning },
     links: { on: refs },
-  }, { by: HARBOUR, at, run: null });
+  }, { by: HARBOUR, at });
 
   // The task's plan, made once when a plan-review event first needs it (a plan review judges a plan).
   let plan = null;
@@ -110,9 +110,9 @@ export async function seedTicketRecords(store, urlKey, ticket, events) {
       const p = await planOf(at);
       const run = `run-plan-review-${at}`;
       for (let i = 0; i < (ev.findings || 0); i++) {
-        await store.add(urlKey, { kind: 'finding', state: 'open', in: taskId, to: 'plan', links: { about: [p.id] }, fields: { says: `blocking finding ${i + 1}`, how: 'the check that settles it' } }, { by: 'plan-review', run, at });
+        await store.add(urlKey, { kind: 'finding', state: 'open', in: taskId, to: 'plan', links: { about: [p.id] }, fields: { says: `blocking finding ${i + 1}`, how: 'the check that settles it' } }, { by: 'plan-review', pass: run, at });
       }
-      await store.add(urlKey, { kind: 'verdict', state: 'stands', in: taskId, fields: { judgement: 'plan-review', outcome: ev.outcome, reasoning: 'plan review' }, links: { on: [`${p.id}@${p.v}`] } }, { by: 'plan-review', run, at });
+      await store.add(urlKey, { kind: 'verdict', state: 'stands', in: taskId, fields: { judgement: 'plan-review', outcome: ev.outcome, reasoning: 'plan review' }, links: { on: [`${p.id}@${p.v}`] } }, { by: 'plan-review', pass: run, at });
       continue;
     }
     if (ev.kind === 'finding') {
@@ -126,7 +126,7 @@ export async function seedTicketRecords(store, urlKey, ticket, events) {
           kind: 'change', state: 'open', in: taskId,
           fields: { ref: canonicalChangeRef(ev.pr), head: ev.head },
           links: {},
-        }, { by: HARBOUR, at, run: null });
+        }, { by: HARBOUR, at });
         changes.set(key, snap.id);
         break;
       }
@@ -170,7 +170,7 @@ export async function seedTicketRecords(store, urlKey, ticket, events) {
           kind: 'change', state: 'open', in: taskId,
           fields: { ref: canonicalChangeRef(ev.pr), head: ev.head },
           links: {},
-        }, { by: HARBOUR, at, run: runId });
+        }, { by: HARBOUR, at, pass: runId });
         changes.set(key, snap.id);
         break;
       }

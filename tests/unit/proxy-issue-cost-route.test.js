@@ -71,8 +71,8 @@ function buildApp({ queued = [], history = [], dispatchQueueStore: dispatchQueue
   const inSince = (r, since) => !since || (r.dispatchedAt != null && new Date(r.dispatchedAt).getTime() >= since.getTime());
   const listHistory = async (urlKey, opts = {}) => {
     historyCalls.push(opts);
-    if (opts.rootItemId && opts.rootItemId.$in) {
-      const anchors = opts.rootItemId.$in;
+    if (opts.stepId && opts.stepId.$in) {
+      const anchors = opts.stepId.$in;
       let items = history.filter(r => anchors.includes(r.rootItemId) && inSince(r, opts.since));
       const total = items.length;
       if (opts.limit) items = items.slice(0, opts.limit);
@@ -131,7 +131,7 @@ async function get(app, path) {
 }
 
 function lineageCallOf(historyCalls) {
-  return historyCalls.find(c => c.rootItemId && c.rootItemId.$in);
+  return historyCalls.find(c => c.stepId && c.stepId.$in); // LIN-4624: the lineage read names the step filter stepId
 }
 function pageCallOf(historyCalls) {
   return historyCalls.find(c => !(c.rootItemId && c.rootItemId.$in));
@@ -368,7 +368,7 @@ describe('GET /api/proxy/issues/:identifier/cost — task-life read (LIN-4404, w
     const { app } = buildApp({ history: [row()] });
     const { body } = await get(app, '/api/proxy/issues/LIN-42/cost');
     assert.deepEqual(Object.keys(body), ['identifier', 'pricedUsd', 'totalUsd', 'unpriced', 'noTelemetryCount', 'unreadableCount', 'noLineage', 'workerSessions', 'appCalls', 'window']);
-    assert.deepEqual(Object.keys(body.workerSessions[0]), ['rootItemId', 'kind', 'dispatchedAt', 'harness', 'model', 'effort', 'costUsd', 'durationMs', 'tokens', 'byModel', 'dispatches']);
+    assert.deepEqual(Object.keys(body.workerSessions[0]), ['rootItemId', 'kind', 'dispatchedAt', 'harness', 'model', 'effort', 'costUsd', 'durationMs', 'tokens', 'byModel', 'dispatches', 'stepId']); // LIN-4624: the new name, additive and last
   });
 
   test('both listHistory calls carry no `since` (identity-bounded), and listInHorizon gets the explicit task-life Date', async () => {
@@ -388,7 +388,7 @@ describe('GET /api/proxy/issues/:identifier/cost — task-life read (LIN-4404, w
     assert.equal(pageCall.since, undefined, 'the own-row read is bounded by its issue, not by time');
     assert.equal(lineageCall.since, undefined, 'the sibling read is bounded by its anchors and limit, not by time');
     assert.equal(pageCall.issueIdentifier, 'LIN-42');
-    assert.deepEqual(lineageCall.rootItemId, { $in: ['root-1'] });
+    assert.deepEqual(lineageCall.stepId, { $in: ['root-1'] });
 
     assert.ok(summarizeOpts, 'listInHorizon must be called');
     // A missing `since` there means 30 days (lib/llm-call-log.js), so the bound is explicit, and a Date (read-horizon.js).
@@ -459,7 +459,7 @@ describe('GET /api/proxy/issues/:identifier/cost — only lineages that count un
     const truncating = {
       listItems: async () => [],
       listHistory: async (urlKey, opts = {}) => {
-        if (opts.rootItemId && opts.rootItemId.$in) return { items: [followUp], total: 2 };
+        if (opts.stepId && opts.stepId.$in) return { items: [followUp], total: 2 };
         const items = opts.issueIdentifier ? history.filter(r => r.issueIdentifier === opts.issueIdentifier) : history;
         return { items, total: items.length };
       },

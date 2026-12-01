@@ -149,7 +149,7 @@ describe('upsertOpFor — the operator split', () => {
   test('identity in the filter, metadata in $setOnInsert, usage and updatedAt in $max, no null costUsd', () => {
     const op = upsertOpFor({ urlKey: 'ws-a', rootItemId: 'root-1', itemId: 'i', issueIdentifier: null, record: record('m', { outputTokens: 4 }), now: NOW }).updateOne;
     assert.deepEqual(op.filter, { urlKey: 'ws-a', rootItemId: 'root-1', requestId: 'm' });
-    assert.deepEqual(Object.keys(op.update.$setOnInsert).sort(), ['agent', 'at', 'effort', 'harness', 'issueIdentifier', 'itemId', 'lane', 'model']);
+    assert.deepEqual(Object.keys(op.update.$setOnInsert).sort(), ['agent', 'at', 'effort', 'harness', 'issueIdentifier', 'itemId', 'lane', 'model', 'stepId']); // LIN-4624: the new name set on insert beside the stored key
     assert.deepEqual(Object.keys(op.update.$max).sort(), [...USAGE_TOKEN_FIELDS, 'updatedAt'].sort());
     assert.equal(op.update.$max.outputTokens, 4);
     assert.equal(op.update.$max.costUsd, undefined, 'an absent costUsd is not sent as $max null');
@@ -263,7 +263,7 @@ describe('listForAnchors — the one loader', () => {
 
   test('the projection constant names exactly the fields above', () => {
     const included = Object.entries(LIST_PROJECTION).filter(([, v]) => v === 1).map(([k]) => k).sort();
-    assert.deepEqual(included, ['agent', 'at', 'costUsd', 'effort', 'harness', 'itemId', 'lane', 'model', 'requestId', 'rootItemId', 'updatedAt', ...USAGE_TOKEN_FIELDS].sort());
+    assert.deepEqual(included, ['agent', 'at', 'costUsd', 'effort', 'harness', 'itemId', 'lane', 'model', 'requestId', 'rootItemId', 'stepId', 'updatedAt', ...USAGE_TOKEN_FIELDS].sort()); // LIN-4624: both names
     assert.equal(LIST_PROJECTION._id, 0);
   });
 });
@@ -320,7 +320,10 @@ describe('census: nothing outside the store reads the collection', () => {
     // LIN-4234: the dry run's key-universe count (URLKEY_SOURCES, `distinct('urlKey')`) and the urlkey-holders class
     // table name the collection. Neither reads a record for a figure: a no-holder count and a classification.
     'scripts/dry-run-urlkey-duplicates.mjs',
-    'tests/unit/urlkey-holders.test.js'
+    'tests/unit/urlkey-holders.test.js',
+    // LIN-4624: the rename's characterization pins the upsert key ({urlKey, rootItemId, requestId}) on `upsertOpFor`'s
+    // output; it reads no record.
+    'tests/unit/lin-4624-rename-characterization.test.js'
   ]);
   const SCANNED_DIRS = ['lib', 'routes', 'scripts', 'tests', 'server.js'];
   const SKIP = new Set(['node_modules', 'experiments', 'public']);

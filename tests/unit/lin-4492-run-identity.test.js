@@ -7,7 +7,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDispatchItem } from '../../lib/dispatch-factory.js';
 import { DispatchQueueStore } from '../../lib/dispatch-store.js';
-import { startsRun, runRecordIdFor, withAutopilotSessionHeading } from '../../lib/run-identity.js';
+import { startsRun, passIdFor, withAutopilotSessionHeading } from '../../lib/run-identity.js';
 import { buildProxyContextPreamble, attachProxyContext } from '../../lib/proxy-preamble.js';
 import { ProxyTokenStore } from '../../lib/proxy-tokens.js';
 import { createMockCollection } from '../fixtures/mock-collection.js';
@@ -51,12 +51,12 @@ describe('LIN-4492: which rows start a run', () => {
   });
 
   test('a run is the row\'s own id when it starts one; a custom resume carries the run it resumes', () => {
-    assert.equal(runRecordIdFor({ kind: 'implementation', id: 'row-1', resumedRunRecordId: 'old' }), 'row-1');
-    assert.equal(runRecordIdFor({ kind: 'custom', id: 'row-2', resumedRunRecordId: 'build-1' }), 'build-1');
-    assert.equal(runRecordIdFor({ kind: 'custom', id: 'row-3', resumedRunRecordId: null }), null);
+    assert.equal(passIdFor({ kind: 'implementation', id: 'row-1', resumedPassId: 'old' }), 'row-1');
+    assert.equal(passIdFor({ kind: 'custom', id: 'row-2', resumedPassId: 'build-1' }), 'build-1');
+    assert.equal(passIdFor({ kind: 'custom', id: 'row-3', resumedPassId: null }), null);
     // LIN-4531: a fresh autopilot kickoff starts its own run; its follow-up belongs to the run it resumes.
-    assert.equal(runRecordIdFor({ kind: 'autopilot', id: 'row-4', resumedRunRecordId: null }), 'row-4');
-    assert.equal(runRecordIdFor({ kind: 'autopilot', id: 'row-5', resumedRunRecordId: 'row-4', followUpTo: 'row-4' }), 'row-4');
+    assert.equal(passIdFor({ kind: 'autopilot', id: 'row-4', resumedPassId: null }), 'row-4');
+    assert.equal(passIdFor({ kind: 'autopilot', id: 'row-5', resumedPassId: 'row-4', followUpTo: 'row-4' }), 'row-4');
   });
 });
 
@@ -67,7 +67,7 @@ describe('LIN-4492: the id comes before the prompt, and the run is the row', () 
 
     assert.ok(ids && typeof ids.id === 'string', 'the finalizer is handed the id');
     assert.equal(item._id, ids.id, 'the row takes that id');
-    assert.equal(ids.runRecordId, ids.id, 'and that id is its run');
+    assert.equal(ids.passId, ids.id, 'and that id is its run');
     assert.equal(item.runRecordId, ids.id);
   });
 
@@ -83,7 +83,7 @@ describe('LIN-4492: the id comes before the prompt, and the run is the row', () 
     const store = makeStore();
     const { item, ids } = await dispatch(store, { kind: 'autopilot', prompt: 'You are Autopilot.' });
 
-    assert.equal(ids.runRecordId, ids.id, 'the kickoff is its own run, so it can file a question');
+    assert.equal(ids.passId, ids.id, 'the kickoff is its own run, so it can file a question');
     assert.equal(item._id, ids.id);
     assert.equal(item.runRecordId, ids.id);
   });
@@ -102,7 +102,7 @@ describe('LIN-4492: the id comes before the prompt, and the run is the row', () 
       `This run's own dispatch id — your **session id** — is \`${ids.id}\`. This is the`,
       'id to use: it **overrides any other session id mentioned earlier in this prompt**',
       "(e.g. a standalone kickoff's placeholder, minted before this dispatch existed). Pass",
-      `\`${ids.id}\` as \`sessionId\` on **every** worker dispatch you issue this run: every`,
+      `\`${ids.id}\` as \`reportsTo\` on **every** worker dispatch you issue this run: every`,
       '`POST /recommend-and-dispatch`, every plain `POST /dispatch`, and any `followUpTo`',
       'liveness nudge. That explicit link is what groups all the work you spawn into this',
       'one autopilot session.'
@@ -137,7 +137,7 @@ describe('LIN-4492: a follow-up belongs to the run it resumes, or to its own', (
     const parent = (await dispatch(store, { kind: 'implementation' })).item;
     const { item, ids } = await dispatch(store, { kind: 'custom', followUpTo: parent._id });
 
-    assert.equal(ids.runRecordId, parent.runRecordId, 'the resumed run');
+    assert.equal(ids.passId, parent.runRecordId, 'the resumed run');
     assert.equal(item.runRecordId, parent.runRecordId);
   });
 
@@ -146,7 +146,7 @@ describe('LIN-4492: a follow-up belongs to the run it resumes, or to its own', (
     const parent = (await dispatch(store, { kind: 'implementation' })).item;
     const { item, ids } = await dispatch(store, { kind: 'leftover', followUpTo: parent._id });
 
-    assert.equal(ids.runRecordId, ids.id);
+    assert.equal(ids.passId, ids.id);
     assert.equal(item.runRecordId, item._id);
     assert.notEqual(item.runRecordId, parent.runRecordId);
   });
@@ -187,10 +187,11 @@ describe('LIN-4492: the run is never read from a body, and survives the queue', 
 
 describe('LIN-4492: the preamble names the run', () => {
   test('a run-bearing block names it; a block with no run does not', () => {
-    const withRun = buildProxyContextPreamble({ baseUrl: 'https://h.example', token: 't', runRecordId: 'run-9' });
-    assert.ok(withRun.includes('Your run: run-9.\n'));
+    const withRun = buildProxyContextPreamble({ baseUrl: 'https://h.example', token: 't', passId: 'run-9' });
+    assert.ok(withRun.includes('Your pass: run-9.\n'));
 
     const noRun = buildProxyContextPreamble({ baseUrl: 'https://h.example', token: 't' });
+    assert.equal(noRun.includes('Your pass:'), false); // LIN-4624: the line is 'Your pass:' now
     assert.equal(noRun.includes('Your run:'), false);
   });
 });
@@ -219,13 +220,13 @@ describe('LIN-4492: a credential minted through the factory carries its row\'s r
         prompt: 'BODY',
         harness,
         createdBy: 'acct-1',
-        runRecordId: ids.runRecordId
+        passId: ids.passId
       })
     });
 
     assert.equal(minted.length, 1, 'exactly one credential was minted for the launch');
     assert.equal(minted[0].origin, 'dispatch');
-    assert.equal(minted[0].runRecordId, item._id, 'the token names the row, which is its run');
+    assert.equal(minted[0].passId, item._id, 'the token names the row, which is its run');
     assert.equal(minted[0].createdBy, 'acct-1');
   });
 });

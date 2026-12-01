@@ -184,7 +184,7 @@ describe('postUsage — the shared flow', () => {
     assert.equal(out.status, 200);
     assert.deepEqual(out.body, { applied: ['msg_1'], rejected: [] });
     assert.equal(store.upserts.length, 1);
-    assert.equal(store.upserts[0].rootItemId, ROOT, 'the anchor comes from the taken row, not the body');
+    assert.equal(store.upserts[0].stepId, ROOT, 'the anchor comes from the taken row, not the body');
     assert.equal(store.upserts[0].itemId, ITEM);
     assert.equal(store.upserts[0].issueIdentifier, 'LIN-42');
     assert.equal(store.upserts[0].urlKey, 'acme');
@@ -193,7 +193,7 @@ describe('postUsage — the shared flow', () => {
   test('a row with no rootItemId anchors on its own id (stepKeyOf)', async () => {
     const store = fakeStore();
     await postUsage({ dispatchQueueStore: fakeQueue({ _id: ITEM }), store, itemId: ITEM, urlKey: 'acme', tokenLabel: 'consumer', body: { records: [rec('m')] } });
-    assert.equal(store.upserts[0].rootItemId, ITEM);
+    assert.equal(store.upserts[0].stepId, ITEM);
     assert.equal(store.upserts[0].issueIdentifier, null);
   });
 
