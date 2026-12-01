@@ -369,3 +369,43 @@ test('Home says what each task\'s run is doing: running while it works, never ru
   }
   assert.deepEqual(got, want);
 });
+
+// ─── P3 (LIN-4622, finding-95168e1e): the stored Runs card reads the rule at read time ─────────────────────────────
+
+/**
+ * The Runs page's default feed reads the materialized run docs (`ObservationSessionsStore`, routes/dashboard-feed.js
+ * `mergeSessions`), and the summary gate reads the same doc (`getSession`). The run rule reads the clock (a worker quiet
+ * for 15 minutes under an ended supervisor reads stopped), and nothing rebuilds a doc as time passes, so the stored card
+ * must say what the live card says at the moment it is read, not at the moment it was written. D1, written while
+ * d-worker-2 is active and read 30 minutes later: the supervisor's step is done and d-worker-2 has gone quiet, so the run
+ * is done and d-worker-2 is stopped, on the stored read as on the live one.
+ */
+test('the stored Runs card says what the live one says 30 minutes after it was written: D1 is done, d-worker-2 stopped (LIN-4622, finding-95168e1e)', async (t) => {
+  const { createMockCollection } = await import('../fixtures/mock-collection.js');
+  const { ObservationSessionsStore } = await import('../../lib/observation-sessions-store.js');
+  const { sessionIsTerminal } = await import('../../lib/run-loop-state.js');
+  const deps = { dispatchStore: await seededStore({ history: rowsOnScenarioTasks(), urlKey: URL_KEY }), agentStatusStore: { listStatus: async () => ({ items: [] }) }, lean: true };
+  const written = (await getRunsForWorkspace(URL_KEY, deps)).find(r => r.sessionId === 'd-sup');
+  assert.equal(written.loops.find(l => l.loopId === 'd-sup').runState, 'working', 'at write time D1 is working');
+  const collection = createMockCollection();
+  const sessionsStore = new ObservationSessionsStore({ collection });
+  assert.equal(await sessionsStore.upsertSession(URL_KEY, written), true);
+  // The doc keeps the rule's inputs, never a run state frozen at write time (lib/run-view.js `storedRunOf`).
+  const storedLoops = collection._docs.find(d => d.sessionId === 'd-sup').session.loops;
+  assert.ok(storedLoops.every(l => !('runState' in l) && !('stepWords' in l) && typeof l.stepState === 'string'), 'the stored doc carries each step state, no run state');
+
+  const realNow = Date.now;
+  Date.now = () => realNow() + 30 * 60_000;
+  t.after(() => { Date.now = realNow; });
+  const live = (await getRunsForWorkspace(URL_KEY, deps)).find(r => r.sessionId === 'd-sup');
+  const fromPoint = await sessionsStore.getSession(URL_KEY, 'd-sup');
+  const fromFeed = (await sessionsStore.findByWorkspace(URL_KEY)).sessions.find(s => s.sessionId === 'd-sup');
+  const read = (s) => {
+    const card = buildSessionPayload(s, { urlKey: URL_KEY, name: URL_KEY });
+    return { status: card.status, runState: card.runState, terminal: card.terminal, worker2: card.runs.find(r => r.loopId === 'd-worker-2')?.words ?? null, summaryGate: sessionIsTerminal(s) };
+  };
+  const want = { status: read(live).status, runState: 'done', terminal: true, worker2: STEP_STATE_WORDS.stopped, summaryGate: true };
+  assert.deepEqual(read(live), want, 'the live card 30 minutes on');
+  assert.deepEqual(read(fromFeed), want, 'the stored card (findByWorkspace, the Runs page feed) 30 minutes on');
+  assert.deepEqual(read(fromPoint), want, 'the stored run (getSession, the summary gate) 30 minutes on');
+});

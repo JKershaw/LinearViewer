@@ -163,7 +163,11 @@ Home and the Runs page read it too (P3, LIN-4622). Home's rows come from the tas
 step is working keeps its task running). The Runs page's card takes the run's state from `runStatesOfSession`
 (lib/run-view.js, the run page's own reading): ended or not, waiting on you, failed, stopped; its run segments say their
 step's state; every word comes from `STATE_WORDS`. `sessionIsTerminal` (lib/run-loop-state.js) is that run state, for
-every caller. An unfinished run with no activity for `RECENT_ACTIVITY_MS` reads idle (it was 24 hours); which tab a run
+every caller. The Runs page's default feed and the summary gate read runs from the materialized store
+(lib/observation-sessions-store.js), and the run state reads the clock, so a stored run keeps only the rule's inputs
+(each step's state and `stepLastActivityAt`, `storedRunOf` in lib/run-view.js) and both store reads derive the run
+state and the shown step states at read time (`runAtNow`): a stored card never holds the state it had when written.
+An unfinished run with no activity for `RECENT_ACTIVITY_MS` reads idle (it was 24 hours); which tab a run
 sits in is a separate 24-hour display window (`ACTIVE_WINDOW_MS`, routes/dashboard-session-state.js). P2's one clock had
 not landed when P3 did, so P3 reads the 15 minutes from this module.
 
