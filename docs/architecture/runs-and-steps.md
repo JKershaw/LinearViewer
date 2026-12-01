@@ -187,9 +187,12 @@ not landed when P3 did, so P3 reads the 15 minutes from this module.
 
 ## The Live console (P2, LIN-4621)
 
-The Live console reads its loops with each row's step (`getLoopsForWorkspace(urlKey, { withSteps: true })`: the step
+The Live console reads its loops with each row's step (`getLoopsForWorkspace(urlKey, { steps: true })`: the step
 view the proxy API reads, from the store's `listHistory` `withLineage`), and its lanes, events and timeline decide
-from it, never from a row's own markers:
+from it, never from a row's own markers. It reads the one Loop step shape the run pages read (P3): the flat keys
+`stepState`, `stepStatus`, `runState`, `stepCompletedAt` and `stepLastActivityAt`, with the loop's `lineageId` as its
+step. A delivery still in the queue reads `queued` and has not been picked up, so it is no lane, has no end and ends
+no other bar.
 
 - **Lanes.** A delivery is a lane member while its step, as shown in its run, is working or parked (`isLoopActive`) or
   waiting (`memberWaiting`). A lane quiet beyond the one 15-minute clock drops. An agent-status-only lane shows for

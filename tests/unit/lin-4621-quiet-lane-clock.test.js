@@ -184,7 +184,11 @@ test('lastActivityAt counts only the session\'s activity: a [stalled?] warning o
 const T0 = Date.parse('2026-11-30T18:00:00.000Z');
 const at = (min) => new Date(T0 + min * 60_000).toISOString();
 
-/** A loop as the Live console's read builds it, with its step's view. Row facts default to a running row. */
+/**
+ * A loop as the Live console's read builds it, with its step's view: the one Loop step shape (the flat keys a `steps`
+ * read puts on a loop, lib/pipeline-loops.js `_loopRecord`), the step being the loop's `lineageId`. `step` names the
+ * view's parts: `id`, `state`, `status`, `runState`, `completedAt`, `lastActivityAt`. Row facts default to a running row.
+ */
 function stepLoop(id, { task = 'LIN-U', dispatched = -60, taken = dispatched + 0.5, step, ...row }) {
   return {
     loopId: id,
@@ -200,7 +204,12 @@ function stepLoop(id, { task = 'LIN-U', dispatched = -60, taken = dispatched + 0
     terminalCompletedAt: null,
     wakeMarker: null,
     ...row,
-    step: { id: id, runState: step.state, status: null, completedAt: null, lastActivityAt: null, ...step },
+    lineageId: step.id ?? id,
+    stepState: step.state,
+    stepStatus: step.status ?? null,
+    runState: step.runState ?? step.state,
+    stepCompletedAt: step.completedAt ?? null,
+    stepLastActivityAt: step.lastActivityAt ?? null,
   };
 }
 
@@ -285,4 +294,16 @@ test('a task whose run is unfinished answers for itself: a newer agent-status "w
   const quiet = stepLoop('quiet-2', { task: 'LIN-RULED', dispatched: -60, step: { state: 'working', lastActivityAt: at(-20) } });
   const feed = liveConsole.buildConsoleFeed({ statusItems: [statusWorking('LIN-RULED', -1)], loops: [quiet] }, { now: T0 });
   assert.deepEqual(feed.lanes.map(l => l.task), []);
+});
+
+test('a delivery still in the queue is not a pickup: a queued wake in a working step does not end the step\'s running bar', () => {
+  // The step's delivery is working (active a minute ago). A wake was queued into the same step (its `lineageId`, by
+  // `membership`) two minutes ago and has not been taken: it reads `queued` and must not cut the running bar short.
+  const working = stepLoop('w-1', { task: 'LIN-QUEUED', dispatched: -30, step: { id: 'w-1', state: 'working', lastActivityAt: at(-1) } });
+  const queuedWake = { ...stepLoop('w-wake', { task: 'LIN-QUEUED', kind: 'wake', followUpTo: 'w-1', dispatched: -2, step: { id: 'w-1', state: 'queued', runState: null } }), source: 'live', takenAt: null, agentState: 'queued' };
+  const { runs } = liveConsole.buildTimeline([working, queuedWake], { now: T0 });
+  const bar = runs.find(r => r.id === 'w-1');
+  assert.deepEqual({ end: bar.end, stillRunning: bar.stillRunning }, { end: null, stillRunning: true });
+  const feed = liveConsole.buildConsoleFeed({ statusItems: [], loops: [working, queuedWake] }, { now: T0 });
+  assert.deepEqual(feed.lanes.map(l => l.task), ['LIN-QUEUED'], 'the working step keeps its lane');
 });
