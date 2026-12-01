@@ -38,6 +38,7 @@ import { fmtDuration } from '../lib/time-words.js';
 import { renderQuestionRecordCard } from '../lib/question-record-card.js';
 import { holdsCard } from './question-records.js';
 import { taskPageHref } from '../lib/task-page-href.js';
+import { STATE_WORDS, IDLE_WORD } from '../lib/state-words.js';
 
 let observationData = null;
 let pollId = null;
@@ -170,28 +171,29 @@ const PROVENANCE_LABEL = { seed: 'seed', descended: 'descended', 'spun-off': 'sp
 // idle), so one state is named the same on both pages. `waiting` lands in the amber running-family
 // with its own label; the label carries the meaning, never colour alone. `warn` adds the ⚠ marker.
 // LIN-4622: the label the card paints is the server's (`stateWords`, the run state's STATE_WORDS word); the labels here
-// stand in only for a payload that carries none. `stopped` is a run the step-state rule says stopped. `stale` (idle) is
-// a recency flag, not a state.
+// stand in only for a payload that carries none, and they are the shared words (lib/state-words.js, a shared leaf), never
+// spelled here (finding-8dfdc4b3, lesson LIN-4552). `stopped` is a run the step-state rule says stopped. `stale` (idle)
+// is a recency flag, not a state (`IDLE_WORD`).
 const SESSION_PILL = {
-  'in-progress':       { variant: 'running', label: 'working' },
-  waiting:             { variant: 'running', label: 'needs you' },
-  done:                { variant: 'done',    label: 'done' },
-  'done-with-warning': { variant: 'done',    label: 'done', warn: true },
-  error:               { variant: 'error',   label: 'failed' },
-  stopped:             { variant: 'queued',  label: 'stopped' },
-  stale:               { variant: 'queued',  label: 'idle' },
+  'in-progress':       { variant: 'running', label: STATE_WORDS.working },
+  waiting:             { variant: 'running', label: STATE_WORDS['needs-you'] },
+  done:                { variant: 'done',    label: STATE_WORDS.done },
+  'done-with-warning': { variant: 'done',    label: STATE_WORDS.done, warn: true },
+  error:               { variant: 'error',   label: STATE_WORDS.failed },
+  stopped:             { variant: 'queued',  label: STATE_WORDS.stopped },
+  stale:               { variant: 'queued',  label: IDLE_WORD },
 };
 
 // Worker-run agentState (effectiveAgentState) → segment cell + phase-node state.
 // LIN-4622: the server decides it from the step-state rule and sends the word (`words`); `stopped` is a run the rule
 // shows stopped (a quiet one under a finished run), never running.
 const RUN_STATE = {
-  queued:   { state: 'queued',  label: 'queued' },
-  running:  { state: 'running', label: 'working',  live: true },
-  waiting:  { state: 'running', label: 'needs you', live: true },
-  complete: { state: 'done',    label: 'done' },
-  error:    { state: 'error',   label: 'failed' },
-  stopped:  { state: 'queued',  label: 'stopped' },
+  queued:   { state: 'queued',  label: STATE_WORDS.queued },
+  running:  { state: 'running', label: STATE_WORDS.working,  live: true },
+  waiting:  { state: 'running', label: STATE_WORDS['needs-you'], live: true },
+  complete: { state: 'done',    label: STATE_WORDS.done },
+  error:    { state: 'error',   label: STATE_WORDS.failed },
+  stopped:  { state: 'queued',  label: STATE_WORDS.stopped },
 };
 
 // Phase-timeline node glyph per canonical state (decorative — the textual state
@@ -199,7 +201,7 @@ const RUN_STATE = {
 const NODE_GLYPH = { done: '✓', error: '✕', running: '◐', queued: '○' };
 
 function runState(agentState, words = null) {
-  const m = RUN_STATE[agentState] || { state: 'queued', label: agentState || 'queued' };
+  const m = RUN_STATE[agentState] || { state: 'queued', label: agentState || STATE_WORDS.queued };
   return words ? { ...m, label: words } : m;
 }
 
