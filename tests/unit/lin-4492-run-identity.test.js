@@ -188,9 +188,10 @@ describe('LIN-4492: the run is never read from a body, and survives the queue', 
 describe('LIN-4492: the preamble names the run', () => {
   test('a run-bearing block names it; a block with no run does not', () => {
     const withRun = buildProxyContextPreamble({ baseUrl: 'https://h.example', token: 't', passId: 'run-9' });
-    assert.ok(withRun.includes('Your run: run-9.\n'));
+    assert.ok(withRun.includes('Your pass: run-9.\n'));
 
     const noRun = buildProxyContextPreamble({ baseUrl: 'https://h.example', token: 't' });
+    assert.equal(noRun.includes('Your pass:'), false); // LIN-4624: the line is 'Your pass:' now
     assert.equal(noRun.includes('Your run:'), false);
   });
 });

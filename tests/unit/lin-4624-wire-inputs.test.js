@@ -601,7 +601,7 @@ describe('LIN-4624: the records routes take `"run"` and `"pass"` as one field', 
     assert.deepEqual(both.body.names, ['run', 'pass']);
     const neither = await rh.post('/api/proxy/records', 'impl', finding({}));
     assert.equal(neither.status, 403, JSON.stringify(neither.body));
-    assert.match(neither.body.error, /send "run"/);
+    assert.match(neither.body.error, /send "pass"/); // LIN-4624: the refusal teaches the new name
     assert.equal((await rh.get(`/api/proxy/records?to=project`, 'john')).body.records.length, before);
   });
 

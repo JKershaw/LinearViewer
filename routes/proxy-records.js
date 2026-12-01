@@ -67,12 +67,12 @@ const REFUSAL_TEXT = {
   [WRITER_REFUSAL.PREDATES_RUN_IDENTITY]: 'this credential predates run identity; mint a new one',
   [WRITER_REFUSAL.UNKNOWN_ORIGIN]: 'this credential has an origin Harbour does not recognise',
   [WRITER_REFUSAL.PERSON_WITHOUT_OWNER]: 'this person credential has no owner to write as',
-  [WRITER_REFUSAL.NO_RUN]: "this dispatch credential names no run; a write needs the run it was dispatched under, sent as \"run\": \"<id>\"",
-  [WRITER_REFUSAL.TOKEN_RUN_UNKNOWN]: "this credential's run is not on record",
-  [WRITER_REFUSAL.RUN_NOT_NAMED]: 'send "run": "<your run id>" with this write',
-  [WRITER_REFUSAL.RUN_NOT_FOUND]: 'the run named is not on record',
-  [WRITER_REFUSAL.RUN_ENDED]: 'the run named has ended; a write needs an open run',
-  [WRITER_REFUSAL.OTHER_LINEAGE]: 'the run named is in another dispatch lineage than this credential'
+  [WRITER_REFUSAL.NO_RUN]: "this dispatch credential names no pass; a write needs the pass it was dispatched under, sent as \"pass\": \"<id>\"",
+  [WRITER_REFUSAL.TOKEN_RUN_UNKNOWN]: "this credential's pass is not on record",
+  [WRITER_REFUSAL.RUN_NOT_NAMED]: 'send "pass": "<your pass id>" with this write',
+  [WRITER_REFUSAL.RUN_NOT_FOUND]: 'the pass named is not on record',
+  [WRITER_REFUSAL.RUN_ENDED]: 'the pass named has ended; a write needs an open pass',
+  [WRITER_REFUSAL.OTHER_LINEAGE]: 'the pass named is in another step than this credential'
 };
 
 /** What `wiredBody` returns once it has answered the request itself. */

@@ -32,9 +32,9 @@ export const RETIRED = [
 /** Files allowed to spell an old name, each with its reason. */
 const ALLOWED = new Map([
   ['lib/wire-names.js', 'the alias file: STORED_KEYS, the alias helpers and the inbound-names table spell each old name once'],
-  ['lib/runner-kit/contract.json', 'the runner contract: beat 4 bumps its version and moves it to the new names with its sha pin'],
-  ['lib/runner-kit/runner.mjs', 'the runner kit: moves with its contract in beat 4'],
-  ['lib/proxy-instructions.js', 'what agents are taught: beat 4 teaches the new names within the prompt budget']
+  // The runner kit's own alias: its ledger on a user's machine holds rows an earlier kit wrote under the old step name,
+  // read by one accessor (`stepIdOfRow`) until R4; the kit writes only `stepId`.
+  ['lib/runner-kit/runner.mjs', 'the runner kit\'s ledger accessor (stepIdOfRow) reads rows an earlier kit wrote, until R4']
 ]);
 
 const pattern = new RegExp(`(?<![\\w-])(${RETIRED.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\w-])`, 'g');

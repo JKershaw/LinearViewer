@@ -258,10 +258,10 @@ describe('LIN-2804 — workspace-scoped idiom (getProvider(workspace.provider)?.
     // LIN-4492: a named run adds `Your run: <uuid>.` to the preamble, and each dispatch allocates its own
     // row id, so the two prompts differ by that UUID alone. Normalise that one line in both strings
     // (and require it exactly once, so the normalisation cannot hide a missing or duplicated line).
-    const RUN_LINE = /^Your run: [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.$/gm;
+    const RUN_LINE = /^Your pass: [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.$/gm;
     const normaliseRunLine = (text) => {
-      assert.equal(text.match(RUN_LINE)?.length, 1, 'exactly one `Your run:` line per preamble');
-      return text.replace(RUN_LINE, 'Your run: RUN_ID.');
+      assert.equal(text.match(RUN_LINE)?.length, 1, 'exactly one `Your pass:` line per preamble');
+      return text.replace(RUN_LINE, 'Your pass: RUN_ID.');
     };
 
     const explicitTrue = normaliseRunLine(await queuedPreamble({ issueDetail: true, relations: true }));
