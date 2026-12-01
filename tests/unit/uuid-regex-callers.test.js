@@ -15,7 +15,11 @@ process.env.NODE_ENV = 'test';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
-import { validateFeedbackBody } from '../../lib/dispatch-feedback-validation.js';
+import { validateFeedbackBody as validateWiredFeedback } from '../../lib/dispatch-feedback-validation.js';
+import { WIRE_INPUTS, acceptWireNames } from '../../lib/wire-names.js';
+
+// LIN-4624: the feedback routes bring `rootItemId` to `stepId` (lib/wire-names.js) before the validator reads it.
+const validateFeedbackBody = (body) => validateWiredFeedback(acceptWireNames(WIRE_INPUTS.RUNNER_FEEDBACK, body).value);
 import { abortToError, followUpToError } from '../../lib/dispatch-validation.js';
 import { createDispatchRoutes } from '../../routes/dispatch.js';
 import { buildApp as buildProxyApp, call as callProxy, ACME } from './lib/proxy-fake-deps.js';

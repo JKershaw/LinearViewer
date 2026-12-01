@@ -99,6 +99,7 @@ import { getWorkspaceCallScope } from '../lib/workspace.js';
 import { dispatchSessionFollowUp } from '../lib/follow-up-dispatch.js';
 import { dispatchQueueLimiter } from './dispatch.js';
 import { badRequest, unauthorized, jsonError, serverError, serviceUnavailable } from '../lib/errors.js';
+import { WIRE_INPUTS, acceptWireNames } from '../lib/wire-names.js';
 // LIN-2631 item 2: one shared writer, so LIN-2620's proxy turn does not become
 // a fourth copy of the frame format.
 import { sendSSE } from '../lib/sse.js';
@@ -837,11 +838,17 @@ export function createFlightCompanionRoutes({
       return unauthorized.json(res, 'Authentication required to approve a follow-up');
     }
 
-    const body = req.body || {};
-    const sessionId = typeof body.sessionId === 'string' ? body.sessionId.trim() : '';
+    // LIN-4624: the wire names first (lib/wire-names.js). The page sent `sessionId`, and a proposal it kept in the
+    // browser still does after a reload; the run it names is `runId` now (P3: the session page is the run page).
+    const wired = acceptWireNames(WIRE_INPUTS.FLIGHT_COMPANION_FOLLOW_UP, req.body || {});
+    if (wired.error) {
+      return jsonError(res, 400, wired.error, { code: wired.code, names: wired.names });
+    }
+    const body = wired.value;
+    const runId = typeof body.runId === 'string' ? body.runId.trim() : '';
     const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
 
-    if (!sessionId) {
+    if (!runId) {
       return badRequest.json(res, 'approve-follow-up requires a non-empty "sessionId" string');
     }
     if (!prompt) {
@@ -859,7 +866,7 @@ export function createFlightCompanionRoutes({
         workspacePreferencesStore,
         proxyTokenStore,
         urlKey: workspace.urlKey,
-        sessionId,
+        sessionId: runId,
         prompt,
         baseUrl,
         dispatchedBy,

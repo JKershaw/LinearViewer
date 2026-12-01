@@ -16,7 +16,12 @@ process.env.NODE_ENV = 'test';
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateFeedbackBody } from '../../lib/dispatch-feedback-validation.js';
+import { validateFeedbackBody as validateWiredFeedback } from '../../lib/dispatch-feedback-validation.js';
+import { WIRE_INPUTS, acceptWireNames } from '../../lib/wire-names.js';
+
+// LIN-4624: both feedback routes bring the body to the new wire names (lib/wire-names.js) before this validator reads
+// it, so a runner's `rootItemId` reaches it as `stepId`. The cases below send what runners send, through that step.
+const validateFeedbackBody = (body) => validateWiredFeedback(acceptWireNames(WIRE_INPUTS.RUNNER_FEEDBACK, body).value);
 import { readHaltForPoll, projectHaltForPoll, POLL_HALT_READ_TIMEOUT_MS } from '../../lib/poll-halt.js';
 import { buildWakeCredentialProvisioner } from '../../lib/wake-credential.js';
 
