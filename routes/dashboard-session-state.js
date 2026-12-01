@@ -13,6 +13,7 @@ import { computeSupersededLoopIds } from '../lib/loop-supersede.js';
 import { stepStateOfLoop } from '../lib/step-state.js';
 import { findAnchorLoop } from '../lib/session-summary.js';
 import { toEpochMs } from '../lib/utils/time.js';
+import { reportsToOf } from '../lib/wire-names.js';
 
 // Which tab of the Runs page a run sits in (LIN-631): Active when touched within this window, else Archive, finished
 // or not. LIN-4622: this is a display window only. Whether an unfinished run is idle (`stale`) reads the one notion of
@@ -76,7 +77,7 @@ export function isStandaloneSession(session) {
   if (findAnchorLoop(session)) return false;                 // autopilot-anchored
   const loops = Array.isArray(session?.loops) ? session.loops : [];
   if (loops.length === 0) return false;
-  return !loops.some(l => l && l.sessionId);                 // no explicit-sessionId group
+  return !loops.some(l => l && reportsToOf(l));                 // no explicit-sessionId group
 }
 
 /**
