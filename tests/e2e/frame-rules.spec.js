@@ -13,7 +13,8 @@ import { AREAS } from '../../lib/settings-areas.js';
  *   item is marked, and it is the one lib/places.js says; the footer's text is identical everywhere; no sideways scroll
  *   at 390; the rail's items are what the registry admits for this person; the first Tab stop is the skip link and it
  *   lands in <main>; every rail item is reachable by keyboard with a visible outline; the drawer opens, Escape closes it
- *   and returns focus to ☰; nothing in the rail or band is smaller than on desktop.
+ *   and returns focus to ☰; nothing in the rail or band is smaller than on desktop; <main> starts directly under the band
+ *   (at the top on desktop), however short the page (LIN-4631).
  *
  * The page list is generated from the registry (lib/places.js) and limited to the pages already on the frame. Later
  * pieces only widen FRAMED; piece 6 (LIN-4567) adds PUBLIC_PATHS, walked signed out and signed in (the last describe). The workspace is the shaped seed (tests/fixtures/
