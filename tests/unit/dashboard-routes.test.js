@@ -4085,3 +4085,38 @@ describe('GET /observation/run/:runId — run-facts stopAt (LIN-3722)', () => {
     assert.equal(facts.variant, 'unknown');
   });
 });
+
+// ─── LIN-4622 (finding-48f55c6e): the route suites read the production step views ─────────────────────────────────
+
+/**
+ * Every production read on the Runs page passes `steps` (`getRunsFor*`), so the store hands each loop its step view
+ * (`listHistory` with `withLineage`, lib/dispatch-store.js `stepViewsOf`). The shared fake (`makeStores`) reads those views
+ * through a real store over the same rows, so this suite tests the production read, not the per-row fallback
+ * (lib/step-state.js `stepStateOfLoop` / `stepStatesOfLoops`). Over the step-agreement fixture, the Runs feed says each
+ * run's state and each segment's step state as the rule gives them.
+ */
+describe('LIN-4622 — the Runs feed reads the step views the store gives (finding-48f55c6e)', () => {
+  test('GET /api/dashboard/sessions over the agreement fixture: each run and each segment says the rule\'s state', async () => {
+    const { CASES, URL_KEY, rowsOnScenarioTasks } = await import('../fixtures/step-agreement-cases.js');
+    const { STEP_STATE_WORDS } = await import('../../lib/step-state.js');
+    const router = makeRouter({ [URL_KEY]: { live: [], history: rowsOnScenarioTasks(), agentStatus: [] } });
+    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/sessions');
+    // `view=sessions`: the source that carries standalone runs too (scenario B has no autopilot), so every run is here.
+    const { req, res } = makeReqRes({ session: { ...ENABLED, workspaces: [{ urlKey: URL_KEY, name: URL_KEY }] }, query: { view: 'sessions' } });
+    await handler(req, res);
+    assert.equal(res.statusCode, 200);
+    const cards = new Map([...res.jsonBody.active, ...res.jsonBody.recent].map(c => [c.sessionId, c]));
+    const got = { runs: {}, segments: {} };
+    const want = { runs: {}, segments: {} };
+    for (const c of CASES) {
+      const card = cards.get(c.run);
+      got.runs[c.run] = card ? card.runState : null;
+      want.runs[c.run] = c.runState;
+      const segment = card?.runs.find(r => r.loopId === c.row.id);
+      if (!segment) continue; // a run's anchor is the card, not a segment
+      got.segments[c.row.id] = segment.words;
+      want.segments[c.row.id] = STEP_STATE_WORDS[c.step];
+    }
+    assert.deepEqual(got, want);
+  });
+});

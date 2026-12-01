@@ -14,6 +14,7 @@ import { InMemoryRunParagraphStore } from '../../lib/run-paragraph-store.js';
 import { withFreshDigests } from './with-fresh-digests.js';
 import { deriveTerminalStatus } from '../../lib/dispatch-terminal.js';
 import { NO_REQUEST_RECORDS, withDefaults } from './request-usage-loader.js';
+import { seededStore } from './dispatch-list-store.js';
 
 export const NOW_ISO = new Date().toISOString();
 
@@ -36,7 +37,35 @@ function withRunnerEnds(history, statuses) {
   });
 }
 
+/**
+ * LIN-4622 (finding-48f55c6e): the step views a production read gets. Every production read on the run, task, Home and
+ * Runs pages passes `steps`, so the store answers `listHistory` with `withLineage` and each row carries its step's view
+ * (lib/dispatch-store.js `_readHistory` -> `stepViewsOf`). The fake answers the same way through a REAL store
+ * (`seededStore`) over the same rows, built per read so a suite that changes its rows between reads is read afresh. The
+ * fake keeps its own row set (it applies no `since` or task filter, as before); only the view fields come from the real
+ * store, the ones `_readHistory`'s page adds: `outcome`, `stepState`, `stepWords`, `runState`, `stepLastActivityAt`,
+ * `stepCompletedAt`. So a suite on this fake reads the production step view, never the per-row fallback
+ * (lib/step-state.js `stepStateOfLoop` / `stepStatesOfLoops`), which serves only a loop read without `steps`.
+ */
+const STEP_VIEW_FIELDS = ['outcome', 'stepState', 'stepWords', 'runState', 'stepLastActivityAt', 'stepCompletedAt'];
+
+async function realStoreOf(urlKey, items) {
+  return seededStore({ history: items.filter(item => item && item.id != null), urlKey });
+}
+
+async function withStepViews(urlKey, items) {
+  if (!items.length) return items;
+  const real = await realStoreOf(urlKey, items);
+  const { items: viewed } = await real.listHistoryWithBodies(urlKey, { withLineage: true, limit: items.length });
+  const byId = new Map(viewed.map(v => [v.id, v]));
+  return items.map((item) => {
+    const view = item && byId.get(item.id);
+    return view ? { ...item, ...Object.fromEntries(STEP_VIEW_FIELDS.map(k => [k, view[k]])) } : item;
+  });
+}
+
 export function makeStores(perWorkspace) {
+  const historyOf = (urlKey) => withFreshDigests(withRunnerEnds(perWorkspace[urlKey]?.history || [], perWorkspace[urlKey]?.agentStatus));
   return {
     dispatchQueueStore: {
       // `withFreshDigests` here too: a handful of fixtures below simulate a
@@ -44,7 +73,15 @@ export function makeStores(perWorkspace) {
       // production live items never do — feedback only ever lands on an
       // archived/history row) to exercise a derived field before archival.
       async listItems(urlKey) { return withFreshDigests(perWorkspace[urlKey]?.live || []); },
-      async listHistory(urlKey) { return { items: withFreshDigests(withRunnerEnds(perWorkspace[urlKey]?.history || [], perWorkspace[urlKey]?.agentStatus)) }; }
+      async listHistory(urlKey, opts = {}) {
+        const items = historyOf(urlKey);
+        return { items: opts && opts.withLineage ? await withStepViews(urlKey, items) : items };
+      },
+      // The one-row view `getRunsForIssues` reads for an extra row (lib/pipeline-loops.js `_stepViewOfExtra`).
+      async stepViewOfId(urlKey, id) {
+        const real = await realStoreOf(urlKey, historyOf(urlKey));
+        return real.stepViewOfId(urlKey, id);
+      }
     },
     agentStatusStore: {
       async listStatus(urlKey) { return { items: perWorkspace[urlKey]?.agentStatus || [] }; }
