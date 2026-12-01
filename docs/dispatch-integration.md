@@ -270,9 +270,7 @@ Content-Type: application/json
   "hostMemTotalBytes": 17179869184,
   "activeSessionCount": 3,
   "heldSessionCount": 1,
-  "runnerContractVersion": 2,
-  "oldStepKeySessionCount": 0,
-  "oldStepKeyOutboxCount": 0
+  "runnerContractVersion": 3
 }
 ```
 
@@ -284,11 +282,8 @@ Content-Type: application/json
   for a follow-up), `authStoppedWorkspaces` (workspaces the consumer has paused because Harbour
   rejected their token: an array of at most 16 names, each `[A-Za-z0-9._-]{1,64}`; one bad element drops
   the whole field), `runnerContractVersion` (positive integer: the top-level `"version"` of the runner
-  contract the consumer is pinned to, `lib/runner-kit/contract.json`; not the consumer's own `version`),
-  `oldStepKeySessionCount` and `oldStepKeyOutboxCount` (non-negative integers: how many stored session
-  records and outbox entries still carry only the old step key (its name before LIN-4624) with no `stepId`; `0` is a
-  reading, and a consumer that cannot count leaves the field out, which reads as unknown) (LIN-4632; each
-  integer at most `Number.MAX_SAFE_INTEGER`). Send only what you actually measure; never a guess or a
+  contract the consumer is pinned to, `lib/runner-kit/contract.json`; not the consumer's own `version`; at most
+  `Number.MAX_SAFE_INTEGER`) (LIN-4632). Send only what you actually measure; never a guess or a
   placeholder `0`.
   Unknown keys, non-finite numbers, over-long strings and any value that fails its field's check are
   dropped; the rest of the beat is kept. Hostnames, usernames, paths and

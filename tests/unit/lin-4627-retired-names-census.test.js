@@ -7,8 +7,8 @@
 //
 // The allowlist: the glossary, the migration and its tests, and the one refusal table and its tests, each with its
 // reason. The frozen list: material that records what was true when it was written, skipped with its reason; each
-// listed path must still exist. It is the if-unanswered treatment of question-f33db76e, which asks the person whether
-// that cut is agreed: until a decision lands, the cut stands as stated here and is NOT treated as agreed.
+// listed path must still exist. The cut is agreed: decision-5be74181 (answers question-f33db76e) takes the named
+// exclusion list, with the refusal table and its tests allowed beside the glossary and the migration.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -32,7 +32,7 @@ export const ALLOWED = new Map([
 ]);
 
 /**
- * Frozen material, skipped by prefix with its reason (question-f33db76e, if-unanswered: the cut is NOT agreed).
+ * Frozen material, skipped by prefix with its reason (agreed by decision-5be74181, which answers question-f33db76e).
  * Rewriting any of it would change what it recorded.
  */
 export const FROZEN = new Map([

@@ -107,13 +107,11 @@ describe('POST /api/dispatch/heartbeat', () => {
     assert.equal(res.status, 204);
     assert.deepEqual((await collection.findOne({ _id: 'acme::inst-1' })).fields.authStoppedWorkspaces, names);
   });
-  test('the runner contract version and the old-step-key counts are stored and read back, zero kept, absent absent (LIN-4632)', async () => {
-    const res = await post(dispatchApp(), PATH, { body: beat({ runnerContractVersion: 2, oldStepKeySessionCount: 0, oldStepKeyOutboxCount: 5 }) });
+  test('the runner contract version is stored and read back, absent absent (LIN-4632)', async () => {
+    const res = await post(dispatchApp(), PATH, { body: beat({ runnerContractVersion: 3 }) });
     assert.equal(res.status, 204);
     const { fields } = await collection.findOne({ _id: 'acme::inst-1' });
-    assert.equal(fields.runnerContractVersion, 2);
-    assert.equal(fields.oldStepKeySessionCount, 0);
-    assert.equal(fields.oldStepKeyOutboxCount, 5);
+    assert.equal(fields.runnerContractVersion, 3);
     const read = await call(buildApp({
       consumerHeartbeatStore: store,
       proxyTokenStore: {
@@ -122,13 +120,11 @@ describe('POST /api/dispatch/heartbeat', () => {
       }
     }), 'GET', '/api/proxy/heartbeats');
     const [entry] = read.body.heartbeats;
-    assert.equal(entry.fields.runnerContractVersion, 2);
-    assert.equal(entry.fields.oldStepKeySessionCount, 0);
-    assert.equal(entry.fields.oldStepKeyOutboxCount, 5);
-    // A beat without them replaces the doc and reads as not sent, never zero.
+    assert.equal(entry.fields.runnerContractVersion, 3);
+    // A beat without it replaces the doc and reads as not sent, never zero.
     assert.equal((await post(dispatchApp(), PATH, { body: beat() })).status, 204);
     const after = (await collection.findOne({ _id: 'acme::inst-1' })).fields;
-    for (const key of ['runnerContractVersion', 'oldStepKeySessionCount', 'oldStepKeyOutboxCount']) assert.ok(!(key in after), key);
+    assert.ok(!('runnerContractVersion' in after));
   });
   test('an invalid beat is 400 with the error envelope and nothing stored', async () => {
     const res = await post(dispatchApp(), PATH, { body: { schema: 1, hostname: 'laptop-canary' } });
