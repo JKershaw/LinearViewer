@@ -9,7 +9,7 @@
  */
 import { Router } from 'express';
 import { badRequest, jsonError, keepaliveError } from '../lib/errors.js';
-import { getSessionsForWorkspace, deriveIssueGraph } from '../lib/pipeline-loops.js';
+import { getRunsForWorkspace, deriveIssueGraph } from '../lib/pipeline-loops.js';
 import { armKeepalive } from '../lib/http-keepalive.js';
 import { getWorkspaceByUrlKey } from '../lib/workspace.js';
 import { buildSessionContextGraph } from '../lib/context-graph.js';
@@ -45,7 +45,7 @@ async function findSessionForContext({ observationSessionsStore, pointReadSessio
   }
   if (!session) {
     const issueGraph = deriveIssueGraph(issues);
-    const sessions = await getSessionsForWorkspace(urlKey, { ...loopDeps, issueGraph });
+    const sessions = await getRunsForWorkspace(urlKey, { ...loopDeps, issueGraph });
     session = sessions.find(s => String(s.sessionId) === String(sessionId)) || null;
   }
   return session;

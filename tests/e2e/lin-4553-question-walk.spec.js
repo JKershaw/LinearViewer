@@ -100,7 +100,7 @@ test('the Questions tab, the Runs line and the run page, with long questions, at
     await expectNothingRaw(page.locator(OBS.waiting), `Runs line at ${at}`);
     await expectNoSidewaysScroll(page, `Runs at ${at}`);
 
-    await page.goto(`/workspace/${urlKey}/observation/session/${runs['LOCAL-32']}`);
+    await page.goto(`/workspace/${urlKey}/observation/run/${runs['LOCAL-32']}`);
     const runCard = page.locator(SELECTORS.runPage.questions).locator(Q.byId(questions['LOCAL-32']));
     await expect(runCard.locator(Q.taskTitle)).toHaveText(TASKS['LOCAL-32']);
     await expectNoSidewaysScroll(page, `run page at ${at}`);

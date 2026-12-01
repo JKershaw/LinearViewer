@@ -14,7 +14,7 @@
  */
 import { Router } from 'express';
 import { badRequest, jsonError, notFound, serverError, serviceUnavailable } from '../lib/errors.js';
-import { getLoopsForWorkspace, getLoopsForIssue, getSessionsForWorkspace } from '../lib/pipeline-loops.js';
+import { getLoopsForWorkspace, getLoopsForIssue, getRunsForWorkspace } from '../lib/pipeline-loops.js';
 import { isTerminalLoop, loopIsTerminal, enrichLoop, sessionIsTerminal } from '../lib/run-loop-state.js';
 import { resolveChatCredential, checkFreeTierGate, freeTierRefusalBlock } from '../lib/chat-request.js';
 import { resolveAiOperationModel } from '../lib/workspace-preferences.js';
@@ -254,7 +254,7 @@ async function findSessionForSummary({ observationSessionsStore, pointReadSessio
     session = await pointReadSession(urlKey, sessionId);
   }
   if (!session && !isPeek) {
-    const sessions = await getSessionsForWorkspace(urlKey, loopDeps);
+    const sessions = await getRunsForWorkspace(urlKey, loopDeps);
     session = sessions.find(s => String(s.sessionId) === String(sessionId)) || null;
   }
   return session;

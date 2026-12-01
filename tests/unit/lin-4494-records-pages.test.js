@@ -538,7 +538,7 @@ describe('the session page: the run account', () => {
     }));
     server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
     base = `http://127.0.0.1:${server.address().port}`;
-    const res = await fetch(`${base}/workspace/${URL_KEY}/observation/session/sess-follow`);
+    const res = await fetch(`${base}/workspace/${URL_KEY}/observation/run/sess-follow`);
     const html = await res.text();
     assert.equal(res.status, 200, 'the session page rendered');
     assert.match(html, /Shipped the footer on the follow-up path\./, 'the follow-up-only session shows its run account');

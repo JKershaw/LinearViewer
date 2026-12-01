@@ -132,11 +132,11 @@ describe('run page owner path (routes/dashboard.js)', () => {
     const { calls, reader } = capturingReader();
     const installationTokenFor = async () => null;
     const router = makeRouter({ readRunEvidence: reader, installationTokenFor });
-    const layer = router.stack.find(l => l.route?.path === '/workspace/:urlKey/observation/session/:sessionId' && l.route.methods.get);
+    const layer = router.stack.find(l => l.route?.path === '/workspace/:urlKey/observation/run/:runId' && l.route.methods.get);
     const handler = layer.route.stack[layer.route.stack.length - 1].handle;
     const res = { statusCode: 200, status(c) { this.statusCode = c; return this; }, send(b) { this.sentBody = b; return this; } };
     let nextErr = null;
-    await handler({ session: { workspaces: [{ urlKey: 'ws-a', name: 'A' }] }, workspace: { urlKey: 'ws-a', id: 'ws-id-7' }, params: { sessionId: SID }, query: {} }, res, (err) => { nextErr = err; });
+    await handler({ session: { workspaces: [{ urlKey: 'ws-a', name: 'A' }] }, workspace: { urlKey: 'ws-a', id: 'ws-id-7' }, params: { runId: SID }, query: {} }, res, (err) => { nextErr = err; });
     assert.equal(nextErr, null);
     assert.equal(res.statusCode, 200);
     assert.equal(calls.length, 1);
@@ -162,7 +162,7 @@ describe('run page owner path (routes/dashboard.js)', () => {
   test('a GitHub-bound workspace hands the reader its own token/repo scope and urlKey', async () => {
     const { calls, reader } = capturingReader();
     const router = makeRouter({ readRunEvidence: reader });
-    const layer = router.stack.find(l => l.route?.path === '/workspace/:urlKey/observation/session/:sessionId' && l.route.methods.get);
+    const layer = router.stack.find(l => l.route?.path === '/workspace/:urlKey/observation/run/:runId' && l.route.methods.get);
     const handler = layer.route.stack[layer.route.stack.length - 1].handle;
     const res = { statusCode: 200, status(c) { this.statusCode = c; return this; }, send(b) { this.sentBody = b; return this; } };
     const workspace = {
@@ -172,7 +172,7 @@ describe('run page owner path (routes/dashboard.js)', () => {
       bindings: [{ provider: 'github', scope: 'JKershaw/Herd', credentials: { token: 'ghs_workspace_tok' } }]
     };
     let nextErr = null;
-    await handler({ session: { workspaces: [{ urlKey: 'ws-a', name: 'A' }] }, workspace, params: { sessionId: SID }, query: {} }, res, (err) => { nextErr = err; });
+    await handler({ session: { workspaces: [{ urlKey: 'ws-a', name: 'A' }] }, workspace, params: { runId: SID }, query: {} }, res, (err) => { nextErr = err; });
     assert.equal(nextErr, null);
     assert.equal(calls.length, 1);
     assert.equal(calls[0].urlKey, 'ws-a', 'the scope key the authenticated PR cache is keyed by');

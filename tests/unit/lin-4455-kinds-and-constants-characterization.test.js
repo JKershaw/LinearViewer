@@ -117,9 +117,10 @@ describe('the hand-written kind sets, read through their readers', () => {
   });
 
   test('the run view\'s waiting clock looks past exactly the stamp kinds and agent-text to an earlier [blocked]', () => {
-    // run-view's stamp set is private: a later [done] carried by a stamp kind is skipped, so
-    // the session is still waiting on the earlier [blocked]; any other kind's [done] ends it.
-    // LIN-4559: a child agent's [done] (agent-text) is the child's, so the run still waits.
+    // LIN-4622: whether the run still waits is the step-state rule's (lib/step-state.js), which reads every kind that
+    // speaks for the run, as findWakeEvent does: any kind's [done] ends it, a stamp kind's too (run-view's private stamp
+    // set no longer decides it; it only dates the clock). LIN-4559: a child agent's [done] (agent-text) is the child's,
+    // so the run still waits.
     const skipped = UNIVERSE.filter((kind) => buildRunViewOverRecords({
       loops: [{
         loopId: 'l1', lineageId: 'l1', kind: 'implementation', terminalStatus: null,
@@ -129,7 +130,7 @@ describe('the hand-written kind sets, read through their readers', () => {
         ]
       }]
     }, { now: '2026-11-13T11:00:00Z', records: [] }).waiting.active);
-    assert.deepEqual(skipped.map(label).sort(), [...STAMP_KINDS, 'agent-text'].sort());
+    assert.deepEqual(skipped.map(label).sort(), ['agent-text']);
   });
 
   test('isDecisionLifecycleStampEntry is true for exactly the stamp kinds', () => {

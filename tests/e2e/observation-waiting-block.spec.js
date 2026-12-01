@@ -96,7 +96,7 @@ test.describe('waiting on you (LIN-3983, one line since LIN-4553)', () => {
     // The autopilot filter does not carry standalone runs; the line's own read does, and links to the run.
     const runs = page.locator(SELECTORS.observation.waitingRuns);
     await expect(runs).toHaveText('1 run waiting →', { timeout: 15000 });
-    await expect(runs).toHaveAttribute('href', new RegExp(`/workspace/${URL_KEY}/observation/session/`));
+    await expect(runs).toHaveAttribute('href', new RegExp(`/workspace/${URL_KEY}/observation/run/`));
     await expect(page.locator(SELECTORS.observation.waitingQuestions)).toBeHidden();
   });
 });

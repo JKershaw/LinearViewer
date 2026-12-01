@@ -41,6 +41,8 @@ import { dispatchQueueLimiter } from './dispatch.js';
 import { renderObservationPage as renderObservationPageImpl } from '../lib/render-observation.js';
 import { renderSessionPage } from '../lib/render-session.js';
 import { buildRunView } from '../lib/run-view.js';
+import { isEndedState } from '../lib/step-state.js';
+import { runPageHref } from '../lib/task-page-href.js';
 import { requireRequestUsageLoader } from '../lib/request-usage-loader.js';
 import { pointReadSession as pointReadSessionFor, readSessionById } from '../lib/dispatch-session-read.js';
 import { resolveIssueBinding } from '../lib/workspace.js';
@@ -322,18 +324,27 @@ export function createDashboardRoutes(deps) {
   // Read-only + additive. The page needs the NON-lean transcript (`feedback[]`),
   // which the lean `observationSessionsStore.getSession` point-read drops
   // (pipeline-loops.js: `feedback: lean ? [] : feedback`). The original build read
-  // it from the NON-lean whole-workspace `getSessionsForWorkspace(...).find(...)`,
+  // it from the NON-lean whole-workspace `getRunsForWorkspace(...).find(...)`,
   // which transferred every dispatch-history row's full `feedback[]` for the whole
   // 30-day workspace just to render ONE session — ~147s of history-read on
   // `linearviewer`, tripping Heroku's 30s H12 (LIN-1021). `loadSessionWithTranscript`
   // instead learns the session's issue set from tiny `{urlKey,sessionId}`-indexed
   // projected reads and rebuilds NON-lean over ONLY those issues via
-  // `getSessionsForIssues` (LIN-623), so the read scales with one session, not the
+  // `getRunsForIssues` (LIN-623), so the read scales with one session, not the
   // whole workspace.
-  router.get('/workspace/:urlKey/observation/session/:sessionId', workspaceFromUrl, async (req, res, next) => {
+  // LIN-4622: the run page's URL names the run (docs/architecture/runs-and-steps.md). The old `/observation/session/:id`
+  // answers a permanent redirect to it, the query string kept (a `#fragment` never reaches the server; the browser
+  // carries it across the redirect itself), so every link and bookmark made before still lands.
+  router.get('/workspace/:urlKey/observation/session/:sessionId', workspaceFromUrl, (req, res) => {
+    const query = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+    res.redirect(301, `${runPageHref(req.workspace.urlKey, req.params.sessionId)}${query}`);
+  });
+
+  router.get('/workspace/:urlKey/observation/run/:runId', workspaceFromUrl, async (req, res, next) => {
     try {
       const workspace = req.workspace;
-      const { sessionId } = req.params;
+      // The run record still names its id `sessionId` until the renames (R1 to R3).
+      const { runId: sessionId } = req.params;
 
       const pageOptions = {
         deployInfo: getDeployInfo(),
@@ -362,7 +373,8 @@ export function createDashboardRoutes(deps) {
       // Phase 2 follow-up box. Terminal-gated identically to `buildSessionPayload`
       // (a finished session is never waiting, even with a lingering blocked worker).
       const enrichedLoops = (Array.isArray(session.loops) ? session.loops : []).map(enrichLoop);
-      const sessionTerminal = sessionIsTerminal(session);
+      // LIN-4622: the run has ended when the step-state rule says so (the run view's `runState`, lib/step-state.js).
+      const sessionTerminal = isEndedState(runView.runState);
       const { waiting: rawWaiting, message: rawWaitingMessage, producerLoopId, decision, decisionCase } = deriveSessionWaiting(enrichedLoops);
       const waiting = !sessionTerminal && rawWaiting;
       const waitingMessage = waiting ? rawWaitingMessage : null;
@@ -777,10 +789,10 @@ export function createDashboardRoutes(deps) {
    * feedback for 30 days (~147s on `linearviewer` → H12). Instead:
    *
    *   1. Derive the session's issue set cheaply. A `sessionId`-first session is,
-   *      by `_buildSessions`' grouping, exactly {the root dispatch (id===sessionId)}
+   *      by `buildRuns`' grouping, exactly {the root dispatch (id===sessionId)}
    *      ∪ {dispatches stamped `sessionId===sessionId`}. Both are `{urlKey,sessionId}`-
    *      indexed reads, and we project to `issueIdentifier` only — a few tiny rows.
-   *   2. Rebuild NON-lean over ONLY those issues via `getSessionsForIssues` (LIN-623,
+   *   2. Rebuild NON-lean over ONLY those issues via `getRunsForIssues` (LIN-623,
    *      issue-scoped/index-backed), which reuses the SAME builders as the live
    *      reconstruction, so the rebuilt session is faithful (verified: it reproduces
    *      the whole-workspace build's loop set exactly).

@@ -468,7 +468,7 @@ test.describe('Autopilot Observation page (first-class)', () => {
   // human follow-up reply box (LIN-1004) lives. A "waiting on you" card (LIN-1005)
   // without that link is a dead end. The header carries a persistent `open ↗`
   // anchor; a waiting card additionally carries a `reply →` CTA. Both point at
-  // /workspace/:urlKey/observation/session/:sessionId for the session's OWN key.
+  // /workspace/:urlKey/observation/run/:runId for the session's OWN key.
   test.describe('per-session page link (LIN-1019)', () => {
     // Drive a run to a non-terminal [blocked] wake marker so the session rolls up
     // to the session-level "waiting on user" state (LIN-1005).
@@ -501,7 +501,7 @@ test.describe('Autopilot Observation page (first-class)', () => {
 
       // Both affordances resolve to the same session route, and the href carries
       // this session's OWN workspace key (the feed is cross-workspace merged).
-      const sessionPathRe = new RegExp(`/workspace/${URL_KEY}/observation/session/[^"']+$`);
+      const sessionPathRe = new RegExp(`/workspace/${URL_KEY}/observation/run/[^"']+$`);
       const open = card.locator('.obs-session-open');
       await expect(open).toBeVisible();
       await expect(open).toHaveAttribute('href', sessionPathRe);
@@ -680,7 +680,7 @@ test.describe('Sessions tab — in-flight standalone sessions (LIN-1194)', () =>
 
     const card = page.locator('#obs-active .obs-session').filter({ hasText: 'Standalone drill-in' });
     await expect(card).toBeVisible();
-    const sessionPathRe = new RegExp(`/workspace/${URL_KEY}/observation/session/[^"']+$`);
+    const sessionPathRe = new RegExp(`/workspace/${URL_KEY}/observation/run/[^"']+$`);
     const open = card.locator('.obs-session-open');
     await expect(open).toHaveAttribute('href', sessionPathRe);
     await open.click();

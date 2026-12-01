@@ -462,12 +462,12 @@ describe('the dot: red only for a failure nothing has followed', () => {
 });
 
 describe('the run id: the session ledger\'s, never loopId or groupKey', () => {
-  test('sessionIdByLoop gives a stitched follow-up its chain root\'s session, matching _buildSessions', () => {
+  test('sessionIdByLoop gives a stitched follow-up its chain root\'s session, matching buildRuns', () => {
     const A = run({ loopId: 'A', dispatchedAt: at(30), agentTimestamp: at(30), agentState: 'complete', terminalStatus: 'done', terminalCompletedAt: at(29) });
     const B = run({ loopId: 'B', kind: null, followUpTo: 'A', dispatchedAt: at(10), agentTimestamp: at(10), agentState: 'complete', terminalStatus: 'done', terminalCompletedAt: at(9) });
     const loops = [A, B].map(l => ({ ...l, workspaceUrlKey: 'acme' }));
     const map = sessionIdByLoop(loops, { now: new Date(NOW) });
-    const sessions = __internal._buildSessions(loops, { issueGraph: null, now: new Date(NOW) });
+    const sessions = __internal.buildRuns(loops, { issueGraph: null, now: new Date(NOW) });
     for (const session of sessions) for (const l of session.loops) {
       assert.equal(map.get(`acme::${l.loopId}`), session.sessionId, `${l.loopId} is in the ledger's session`);
     }

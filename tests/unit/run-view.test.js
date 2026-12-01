@@ -443,6 +443,7 @@ describe('run-view: waiting clock', () => {
     assert.equal(view.next, 'your answer');
   });
 
+  // LIN-4622: the stamps as Harbour writes them (a JSON body, lib/digest-feedback.js) carry no marker.
   test('decision-lifecycle stamps do not move the waiting clock (LIN-3037)', () => {
     const view = buildRunView(session([
       loop({
@@ -450,7 +451,7 @@ describe('run-view: waiting clock', () => {
         feedback: [
           { kind: 'status', message: '[blocked] need your call', timestamp: '2026-07-20T10:05:00.000Z' },
           { kind: 'decision-answer', message: '{"decision_id":"d1"}', timestamp: '2026-07-20T10:07:00.000Z' },
-          { kind: 'decision-withdrawn', message: '[done] withdrawn {"decision_id":"d1"}', timestamp: '2026-07-20T10:08:00.000Z' },
+          { kind: 'decision-withdrawn', message: '{"decision_id":"d1","reason":"moot"}', timestamp: '2026-07-20T10:08:00.000Z' },
           { kind: 'decision-withdrawal-reversed', message: '{"decision_id":"d1"}', timestamp: '2026-07-20T10:09:00.000Z' },
           { kind: 'usage', message: '[usage] {"costUsd":1}', timestamp: '2026-07-20T10:05:02.000Z' },
         ],
@@ -459,6 +460,22 @@ describe('run-view: waiting clock', () => {
     assert.equal(view.waiting.active, true);
     assert.equal(view.waiting.since, '2026-07-20T10:05:00.000Z', 'a stamp never advances the clock');
     assert.equal(view.waiting.ms, 5 * 60 * 1000);
+  });
+
+  // LIN-4622: whether the step still waits is the step-state rule's, which reads every kind that speaks for the run
+  // (lib/dispatch-feedback-kinds.js), as the proxy API and the Dispatch page do. A stamp whose body leads with `[done]`
+  // (never written by Harbour) ends the step there too; the run page's private stamp list no longer decides it.
+  test('a stamp body leading with [done] ends the step by the rule, as on every surface (LIN-4622)', () => {
+    const view = buildRunView(session([
+      loop({
+        loopId: 'w', kind: 'plan', terminalStatus: null,
+        feedback: [
+          { kind: 'status', message: '[blocked] need your call', timestamp: '2026-07-20T10:05:00.000Z' },
+          { kind: 'decision-withdrawn', message: '[done] withdrawn {"decision_id":"d1"}', timestamp: '2026-07-20T10:08:00.000Z' },
+        ],
+      }),
+    ]), { now });
+    assert.equal(view.waiting.active, false);
   });
 
   test('a later [pending] handoff means not waiting on a person', () => {

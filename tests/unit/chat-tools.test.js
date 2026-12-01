@@ -13,7 +13,7 @@ import assert from 'node:assert';
 import { createChatToolCatalog, CHAT_TOOL_SCHEMAS, CHAT_TOOL_SCOPE_TIERS, CHAT_TOOL_RESULT_BUDGETS, FOLLOW_UP_TOOL_SCHEMA, REMEMBER_TOOL_SCHEMA, PLAYBOOK_MAX_CHARS, projectActiveSession } from '../../lib/chat-tools.js';
 import { deriveFollowUpDispatch } from '../../lib/follow-up-dispatch.js';
 import { TOOL_RESULT_MAX_CHARS } from '../../lib/openrouter.js';
-import { getSessionsForWorkspace } from '../../lib/pipeline-loops.js';
+import { getRunsForWorkspace } from '../../lib/pipeline-loops.js';
 import { classifyLoop } from '../../lib/observer-sweep.js';
 import { computeSupersededLoopIds } from '../../lib/loop-supersede.js';
 import { DEFAULT_LANE_STALE_MS } from '../../lib/live-console.js';
@@ -553,8 +553,8 @@ describe('pass-2 stack tool — get_stack (LIN-1026)', () => {
 // A recording fake of the sessions read-model's two store deps. Mirrors
 // `makeMockStores` in tests/unit/pipeline-loops.test.js (dispatchStore.listItems/
 // listHistory + agentStatusStore.listStatus) so `list_task_sessions`/`get_session`
-// exercise the SAME real reconstruction (`getSessionsForIssues`/
-// `getSessionsForWorkspace`) the executors call directly, not a stubbed shortcut.
+// exercise the SAME real reconstruction (`getRunsForIssues`/
+// `getRunsForWorkspace`) the executors call directly, not a stubbed shortcut.
 function makeMockSessionStores({ history = [] } = {}) {
   return {
     dispatchQueueStore: {
@@ -577,7 +577,7 @@ function makeMockSessionStores({ history = [] } = {}) {
 }
 
 // Timestamps relative to "now" (like pipeline-loops.test.js's recentHistoryStore) —
-// getSessionsForIssues/getSessionsForWorkspace apply a rolling 30-day lookback,
+// getRunsForIssues/getRunsForWorkspace apply a rolling 30-day lookback,
 // so a fixed past date would silently fall outside the window.
 const T_DISPATCHED = new Date(Date.now() - 60 * 60 * 1000).toISOString();
 const T_WORKING = new Date(Date.now() - 40 * 60 * 1000).toISOString();
@@ -670,7 +670,7 @@ function multiWakeHistory({
 
 // LIN-1486 fixture: an ANCHORLESS multi-loop session — two workers sharing an
 // explicit `sessionId` ('sess-orphan') whose orchestrator never dispatched (no
-// kind:'autopilot' loop with that loopId exists), so `_buildSessions`' "orphan
+// kind:'autopilot' loop with that loopId exists), so `buildRuns`' "orphan
 // explicit-sessionId group" pass builds it with `anchorLoop: null`. Neither
 // worker carries `rootItemId`, so each is its OWN lineage — `w1` is dispatched
 // first and finishes; `w2` is dispatched later and is still running. This
@@ -1234,7 +1234,7 @@ describe('LIN-1486: send_follow_up targets the lineage tail, not the session roo
 // approve-follow-up route), this ticket owes it direct tests: call the
 // helper itself and assert on ITS OWN return value.
 //
-// Realistic scenarios reuse the SAME fixtures/real getSessionsForWorkspace
+// Realistic scenarios reuse the SAME fixtures/real getRunsForWorkspace
 // reconstruction as the block above (multiWakeHistory/orphanMultiLoopHistory)
 // rather than re-deriving a parallel fixture set. The two edge cases the
 // JSDoc promises but that fixture set never happens to produce — the dash/
@@ -1245,7 +1245,7 @@ describe('LIN-1486: send_follow_up targets the lineage tail, not the session roo
 describe('deriveFollowUpDispatch — direct unit coverage (LIN-2433 review ledger item 2)', () => {
   async function realSession(history, sessionId) {
     const stores = makeMockSessionStores({ history });
-    const sessions = await getSessionsForWorkspace(URL_KEY, {
+    const sessions = await getRunsForWorkspace(URL_KEY, {
       dispatchStore: stores.dispatchQueueStore, agentStatusStore: stores.agentStatusStore,
     });
     const session = sessions.find(s => s.sessionId === sessionId);
@@ -1823,7 +1823,7 @@ const T_FLEET_FRESH = new Date(Date.now() - 10 * 60 * 1000).toISOString();
 // A fleet with one of each thing the tool has to get right: a session still
 // moving, a session parked on a human, a finished session, and a bare `wake`
 // loop that — with no sessionId and no followUpTo — would otherwise surface as
-// its own session row via `_buildSessions`' standalone pass.
+// its own session row via `buildRuns`' standalone pass.
 function fleetHistory() {
   return [
     sessionHistoryItem({
@@ -2009,7 +2009,7 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
     // `questionStanding` (LIN-4538) — dropping any input, or hand-rolling the
     // rule, diverges from this. This fixture carries no question, so the standing
     // is empty and threading it is a parity check, not a red-first case.
-    const sessions = await getSessionsForWorkspace(URL_KEY, {
+    const sessions = await getRunsForWorkspace(URL_KEY, {
       dispatchStore: stores.dispatchQueueStore, agentStatusStore: stores.agentStatusStore,
     });
     const allLoops = sessions.flatMap(s => s.loops || []);

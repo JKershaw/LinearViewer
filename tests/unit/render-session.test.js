@@ -1439,7 +1439,7 @@ describe('render-session: plain-word step summaries (LIN-3250 nit)', () => {
     const summaries = [...html.matchAll(/data-testid="session-step-summary">([^<]*)</g)].map(m => m[1]);
     assert.deepEqual(summaries, [
       'Kick-off · done · not reported',
-      'Check-in · in progress · not reported',
+      'Check-in · working · not reported', // LIN-4622: the step-state rule's word (STATE_WORDS), was "in progress"
       'Plan · done · not reported',
       'Build · done · not reported',
       'Review · done · not reported',
@@ -1467,7 +1467,7 @@ describe('render-session: a real-shaped stepped single-lineage session (LIN-3250
     const html = renderSessionPage({ session, urlKey: 'ws-a' });
     assert.match(html, /data-testid="session-progress"[^>]*>3 of 5 stages</);
     assert.match(html, /data-testid="session-next"[^>]*>Next: close-out</);
-    assert.match(stepSummaryText(html), /^Close-out · in progress/, 'the active loop decides the step kind/status');
+    assert.match(stepSummaryText(html), /^Close-out · working/, 'the active loop decides the step kind; the rule its state (LIN-4622: "working", was "in progress")');
     assert.equal((html.match(/data-testid="session-step"/g) || []).length, 1, 'one lineage → one step');
     assert.equal((html.match(/data-testid="session-run"/g) || []).length, 5, 'all five loops keep their rows');
   });

@@ -111,10 +111,16 @@ describe('LIN-3364 readers honour the stamp', () => {
     assert.doesNotMatch(html, /session-run-waiting/);
   });
 
-  test('run-view: a closed step reads `closed` and a closed [blocked] loop has no waiting clock', () => {
-    const view = buildRunView({ sessionId: 's1', seedIssue: { identifier: 'LIN-50' }, loops: [closedBlocked()] }, { now: NOW });
-    assert.equal(view.steps[0].status, 'closed');
+  // LIN-4622: the run page reads the step-state rule (lib/step-state.js). A step closed with no outcome is `stopped`, its
+  // word STATE_WORDS'; a `handed-on` stamp is not an end (the session went on in a later delivery), so it closes nothing.
+  test('run-view: a closed step reads stopped and has no waiting clock; a handed-on one keeps its wait', () => {
+    const closing = { ...STAMP, reason: 'lineage-terminal' };
+    const view = buildRunView({ sessionId: 's1', seedIssue: { identifier: 'LIN-50' }, loops: [closedBlocked({ bookkeeping: closing })] }, { now: NOW });
+    assert.equal(view.steps[0].state, 'stopped');
+    assert.equal(view.steps[0].words, 'stopped');
     assert.equal(view.waiting.active, false);
+    const handedOn = buildRunView({ sessionId: 's1', seedIssue: { identifier: 'LIN-50' }, loops: [closedBlocked()] }, { now: NOW });
+    assert.equal(handedOn.steps[0].state, 'waiting');
     const live = buildRunView({ sessionId: 's1', seedIssue: { identifier: 'LIN-50' }, loops: [closedBlocked({ bookkeeping: null })] }, { now: NOW });
     assert.equal(live.waiting.active, true);
   });

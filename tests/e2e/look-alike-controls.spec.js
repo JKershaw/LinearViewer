@@ -198,7 +198,7 @@ test.describe('Look-alike controls in ticket text answer nothing (LIN-3385)', ()
     const seeded = [...(sessions.active || []), ...(sessions.recent || [])].find((s) => s.seedIssue === 'LOCAL-LA1' && String(s.sessionId || '').length > 0);
     expect(seeded, 'no reconstructed session').toBeTruthy();
 
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(seeded.sessionId)}`);
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(seeded.sessionId)}`);
     await page.waitForLoadState('networkidle');
     // Expand the run row so the transcript message (and the look-alike) shows.
     await page.evaluate(() => document.querySelectorAll('.sess-run').forEach((r) => r.classList.add('sess-run--expanded')));

@@ -3,7 +3,7 @@
  *
  *   GET /workspace/:urlKey/task/:issueId/edit — the dedicated task-edit page
  *
- * A DRILL-DOWN page — the sibling of `/observation/session/:sessionId`. The three
+ * A DRILL-DOWN page — the sibling of `/observation/run/:runId`. The three
  * tiers in `docs/view-tiers.md` classify views by how they are *discovered and
  * gated* from the nav/footer; a drill-down is discovered from the record that
  * owns it and so sits deliberately outside that model, exactly as the session

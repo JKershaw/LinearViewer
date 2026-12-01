@@ -115,7 +115,7 @@ async function postDispatch(app, body) {
   }
 }
 
-// ─── Egress: the real GET /observation/session/:sessionId route ────────────────
+// ─── Egress: the real GET /observation/run/:runId route ────────────────
 
 const NOW_ISO = new Date().toISOString();
 
@@ -161,7 +161,7 @@ function sessionStores(items) {
   };
 }
 
-// GET /workspace/:urlKey/observation/session/:sessionId over real HTTP — the
+// GET /workspace/:urlKey/observation/run/:runId over real HTTP — the
 // house harness pattern (`app.listen(0, '127.0.0.1')` + `fetch`, CLAUDE.md:58),
 // exercising the actual route registration and the URL encode/decode hop that a
 // direct handler call skips, rather than pulling the handler off `router.stack`.
@@ -191,7 +191,7 @@ async function renderSessionRoute(sessionId, items) {
   await new Promise(resolve => server.once('listening', resolve));
   const { port } = server.address();
   try {
-    const res = await fetch(`http://127.0.0.1:${port}/workspace/acme/observation/session/${encodeURIComponent(sessionId)}`);
+    const res = await fetch(`http://127.0.0.1:${port}/workspace/acme/observation/run/${encodeURIComponent(sessionId)}`);
     const sentBody = await res.text();
     return { statusCode: res.status, sentBody };
   } finally {

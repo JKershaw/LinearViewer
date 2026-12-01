@@ -44,7 +44,7 @@ const URL_KEY = 'acme';
 // Mirrors the sessionHistoryItem/makeMockSessionStores shape
 // tests/unit/chat-tools.test.js already uses (dispatchStore.listItems/
 // listHistory + agentStatusStore.listStatus), so the route exercises the
-// SAME real getSessionsForWorkspace reconstruction production traffic does —
+// SAME real getRunsForWorkspace reconstruction production traffic does —
 // never a stubbed shortcut.
 
 const T_DISPATCHED = new Date(Date.now() - 60 * 60 * 1000).toISOString();
@@ -104,7 +104,7 @@ function localAnchorHistory() {
 
 /**
  * @param {Object} [opts]
- * @param {Array<Object>} [opts.history] - dispatch history rows getSessionsForWorkspace reconstructs from.
+ * @param {Array<Object>} [opts.history] - dispatch history rows getRunsForWorkspace reconstructs from.
  * @param {Object|null} [opts.anchorStatus] - getItemStatus(urlKey, followUpTo) result, controlling
  *   createDispatchItem's harness inheritance (LIN-1431 S3) — the finalizePrompt branch tests use this
  *   to force a resolved 'claude-code' harness without the route accepting a harness param at all.

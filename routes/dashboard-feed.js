@@ -18,7 +18,7 @@
 import { Router } from 'express';
 import { keepaliveError } from '../lib/errors.js';
 import { renderErrorPage } from '../lib/render-pages.js';
-import { getLoopsForWorkspace, getSessionsForWorkspace } from '../lib/pipeline-loops.js';
+import { getLoopsForWorkspace, getRunsForWorkspace } from '../lib/pipeline-loops.js';
 import { isTerminalLoop, enrichLoop, sessionIsTerminal } from '../lib/run-loop-state.js';
 import { armKeepalive } from '../lib/http-keepalive.js';
 import { toEpochMs } from '../lib/utils/time.js';
@@ -372,7 +372,7 @@ export function buildSessionPayload(session, ws, taskDone = false, lastActivityO
  *   materialized `observation-sessions` store. The Sessions tab (LIN-1194) needs this
  *   because the materializer's discovery (`_sessionsTouchingIssue`) only marks
  *   autopilot/explicit-`sessionId` rows as session targets, so a store-backed read
- *   stays blind to standalone dispatches even after the `_buildSessions` pass-3
+ *   stays blind to standalone dispatches even after the `buildRuns` pass-3
  *   extension. Reading live sidesteps that second seam entirely (V1).
  * @returns {Promise<Array<Object>>}
  */
@@ -388,7 +388,7 @@ export async function mergeSessions(workspaces, { live = false, session = null }
   const sessionsForWorkspace = async (ws) => {
     // Sessions tab (LIN-1194): skip the materialized store and read live, so
     // standalone sessions (which the materializer never discovers) surface.
-    if (live) return getSessionsForWorkspace(ws.urlKey, { ...loopDeps, lean: true });
+    if (live) return getRunsForWorkspace(ws.urlKey, { ...loopDeps, lean: true });
     if (observationSessionsStore) {
       const { sessions, backfilledAt } = await observationSessionsStore.findByWorkspace(ws.urlKey);
       // Hit: derived docs exist, OR the workspace was backfilled and is genuinely
@@ -401,7 +401,7 @@ export async function mergeSessions(workspaces, { live = false, session = null }
         Promise.resolve(observationMaterializer.backfillWorkspace(ws.urlKey)).catch(() => {});
       }
     }
-    return getSessionsForWorkspace(ws.urlKey, { ...loopDeps, lean: true });
+    return getRunsForWorkspace(ws.urlKey, { ...loopDeps, lean: true });
   };
 
   // Bounded fan-out so peak memory tracks a couple of workspaces, not all
@@ -698,7 +698,7 @@ function splitSessionsFeed(merged, isSessionsView) {
   // Autopilot view — UNCHANGED (LIN-631): recency-only Active/Archive split
   // (Active iff touched within 24h, regardless of terminal state), mirrored
   // in public/observation.js so server and client buckets agree. Standalone
-  // sessions are filtered OUT so extending `_buildSessions` cannot leak them
+  // sessions are filtered OUT so extending `buildRuns` cannot leak them
   // into the existing feed on a live-fallback read (LIN-1194, concern #1).
   const feed = merged.filter(s => !s.standalone);
   return {

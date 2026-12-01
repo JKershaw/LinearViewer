@@ -7,6 +7,10 @@
  * (`GET /api/proxy/dispatch/:id`), and the Dispatch page's history (`GET /workspace/:urlKey/api/dispatch/history`). P2 to P4 add the Live console, the run, task, Home and
  * Runs pages, the observer, the closer, the KPIs and the records to this same fixture.
  *
+ * P3 (LIN-4622) surfaces, at the end of this file: the run page (its view model, `buildRunViewOverRecords` over the run
+ * read `getRunsForIssues`, the read the page's route makes), each delivery's step state and its run's state. These pages
+ * read by task, so each scenario is filed under its own task (`rowsOnScenarioTasks`).
+ *
  * Each surface reports, per delivery (row), `stepState` and `runState`, words from the vocabulary:
  * queued, working, waiting, parked, done, failed, stopped. Before the rule landed the surfaces reported only
  * the old wire word (`status` on the proxy, `outcome` on the page), so `stateOf` reads the new field when it is
@@ -38,7 +42,10 @@ import express from 'express';
 import { createDispatchRoutes } from '../../routes/dispatch.js';
 import { createProxyRoutes } from '../../routes/proxy.js';
 import { seededStore } from '../fixtures/dispatch-list-store.js';
-import { URL_KEY, STATES, OLD_WORD_STATE, CASES } from '../fixtures/step-agreement-cases.js';
+import { URL_KEY, STATES, OLD_WORD_STATE, CASES, NOW, SCENARIO_TASKS, rowsOnScenarioTasks } from '../fixtures/step-agreement-cases.js';
+import { getRunsForIssues } from '../../lib/pipeline-loops.js';
+import { buildRunViewOverRecords } from '../../lib/run-view.js';
+import { STEP_STATE_WORDS } from '../../lib/step-state.js';
 
 // ─── The two surfaces, over ONE real store ─────────────────────────────────────────────────────────────────
 
@@ -197,5 +204,42 @@ test('the fields themselves: both surfaces report stepState and runState on ever
       assert.ok(STATES.includes(item.stepState), `${surface} ${c.row.id}: stepState ${JSON.stringify(item.stepState)}`);
       assert.ok(STATES.includes(item.runState), `${surface} ${c.row.id}: runState ${JSON.stringify(item.runState)}`);
     }
+  }
+});
+
+// ─── P3 (LIN-4622): the run page ───────────────────────────────────────────────────────────────────────────────
+
+/** The run page's step state and run state for every delivery: the view the route renders, over the run read it makes. */
+async function readRunPage() {
+  const dispatchStore = await seededStore({ history: rowsOnScenarioTasks(), urlKey: URL_KEY });
+  const runs = await getRunsForIssues(URL_KEY, { dispatchStore, agentStatusStore: { listStatus: async () => ({ items: [] }) } }, Object.values(SCENARIO_TASKS));
+  const read = new Map();
+  for (const run of runs) {
+    const view = buildRunViewOverRecords(run, { now: NOW, records: [] });
+    for (const step of view.steps) for (const loop of step.loops) read.set(loop.loopId, { stepState: step.state, runState: view.runState, words: step.words });
+  }
+  return read;
+}
+
+test('the run page gives every delivery the rule\'s step state and run state (LIN-4622)', async () => {
+  const read = await readRunPage();
+  const got = {};
+  const want = {};
+  for (const c of CASES) {
+    const item = read.get(c.row.id);
+    assert.ok(item, `the run page shows ${c.row.id}`);
+    got[c.row.id] = `${item.stepState} / ${item.runState}`;
+    want[c.row.id] = `${c.step} / ${c.runState}`;
+  }
+  assert.deepEqual(got, want);
+});
+
+test('the run page agrees with the proxy API on every delivery, and words each step from STATE_WORDS (LIN-4622)', async () => {
+  const [page, surfaces] = await Promise.all([readRunPage(), readSurfaces()]);
+  for (const c of CASES) {
+    const p = surfaces.proxy.get(c.row.id);
+    assert.equal(page.get(c.row.id).stepState, p.stepState, `${c.row.id}: step state, run page vs proxy`);
+    assert.equal(page.get(c.row.id).runState, p.runState, `${c.row.id}: run state, run page vs proxy`);
+    assert.equal(page.get(c.row.id).words, STEP_STATE_WORDS[c.step], `${c.row.id}: the step's word`);
   }
 });

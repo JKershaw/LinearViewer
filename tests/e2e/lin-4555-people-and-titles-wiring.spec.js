@@ -99,7 +99,7 @@ test('the Questions page names the quoted people and titles the task', async ({ 
 
 test('the run page names the quoted people and titles the task', async ({ page, seedLocal, localWorkerUrlKey: urlKey }) => {
   const { runId, questionId } = await seed(page, seedLocal, urlKey);
-  await page.goto(`/workspace/${urlKey}/observation/session/${runId}`);
+  await page.goto(`/workspace/${urlKey}/observation/run/${runId}`);
   const card = await openedCard(page, questionId);
   await expectNamed(card);
   await expectTitled(card);

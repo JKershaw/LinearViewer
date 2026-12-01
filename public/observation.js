@@ -321,7 +321,7 @@ function sessionHref(s) {
   const ws = s && s.workspaceUrlKey;
   const id = s && s.sessionId;
   if (!ws || !id) return '';
-  return `/workspace/${encodeURIComponent(ws)}/observation/session/${encodeURIComponent(id)}`;
+  return `/workspace/${encodeURIComponent(ws)}/observation/run/${encodeURIComponent(id)}`;
 }
 
 // LIN-4463 piece 4: the duration words are the shared leaf's (`fmtDuration`, lib/time-words.js), not a copy. The one

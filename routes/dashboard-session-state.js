@@ -58,7 +58,7 @@ export async function settleWithConcurrency(items, limit, mapper) {
 
 /**
  * Is this a STANDALONE session — a single user-dispatched cli/web prompt that
- * `_buildSessions` pass 3 synthesized into its own single-loop session (LIN-1194)?
+ * `buildRuns` pass 3 synthesized into its own single-loop session (LIN-1194)?
  *
  * This is the DERIVED read-time discriminator that keeps the two Observation tabs
  * apart WITHOUT changing the shared session builder (cross-cutting concern #1 in
@@ -66,11 +66,11 @@ export async function settleWithConcurrency(items, limit, mapper) {
  * builder cannot leak them into the existing feed on a live-fallback read), and the
  * Sessions feed keeps them. A session is standalone iff it has NO autopilot anchor
  * AND none of its loops carries an explicit `sessionId` — the latter clause keeps
- * orphan explicit-`sessionId` worker groups (an aged-out orchestrator, `_buildSessions`
+ * orphan explicit-`sessionId` worker groups (an aged-out orchestrator, `buildRuns`
  * pass 2) on the Autopilot side, since those ARE autopilot-shaped. Pure; exported for
  * unit tests.
  *
- * @param {Object} session - a reconstructed session (getSessionsForWorkspace shape)
+ * @param {Object} session - a reconstructed session (getRunsForWorkspace shape)
  * @returns {boolean}
  */
 export function isStandaloneSession(session) {

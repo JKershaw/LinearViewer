@@ -57,7 +57,7 @@ A step and a run are each in exactly one state at a time.
 | **failed** | Ended without its result. | `[failed]` |
 | **stopped** | Ended by a person or by Harbour without an outcome of its own: aborted, closed with no outcome, never ran, or a quiet worker left behind by an ended run. | `[aborted]`, a closed stamp with no outcome, `cancelled`/`expired` |
 
-The words a page shows come from `STATE_WORDS` (`lib/task-state.js`), never spelled per page:
+The words a page shows come from `STATE_WORDS` (`lib/state-words.js`, re-exported by `lib/task-state.js`), never spelled per page:
 `STEP_STATE_WORDS` (`lib/step-state.js`) maps each state to its word (waiting on you is `STATE_WORDS['needs-you']`).
 
 ### A step's state
@@ -143,8 +143,14 @@ stored state, not the run-adjusted one, because only stored values can be filter
 `runState` carry the run's view. The long poll of `GET /api/proxy/dispatch/:id?wait=` ends when the step has ended
 (done, failed, stopped), and the Dispatch page follows a row live only while its shown state is working or parked.
 
+The run page (P3, LIN-4622) reads it too: the run read (`getRunsForIssues` / `getRunsForWorkspace`, lib/pipeline-loops.js)
+asks the store for each row's step view, so every loop carries `stepState` (as its run shows it), `stepWords`, `runState`
+and `stepLastActivityAt`, and a loop's `lineageId` is its step by `membership`. The run view (lib/run-view.js) words each
+step from `STEP_STATE_WORDS` and carries the run's state; the page's waiting banner and live PR line read that state. The
+page is at `/workspace/:urlKey/observation/run/:runId`; the old `/observation/session/:id` answers a permanent redirect.
+
 What the later pieces still own, each reading this rule when it lands: the Live console lanes, events and timeline,
-and the one clock (P2); the run page, task page, Home and the Runs page (P3); the observer, the ticket closer, liveness,
+and the one clock (P2); the task page, Home and the Runs page (P3); the observer, the ticket closer, liveness,
 `computeWait`, `isLoopTerminal`, the KPIs, the effort readout and the run records (P4); then the renames (R1 to R4).
 The marker-import census (`tests/unit/lin-4620-marker-import-census.test.js`) lists their modules until then.
 
