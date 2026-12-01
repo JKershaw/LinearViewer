@@ -142,7 +142,7 @@ describe('countDistinctTasksForSession (LIN-1751)', () => {
 
     for (const query of [mainQueries[0], historyQueries[0]]) {
       assert.equal(query.urlKey, 'acme');
-      assert.equal(query.sessionId, 'run-1');
+      assert.equal(query.reportsTo, 'run-1'); // LIN-4626: the stored key (a literal `sessionId` until R3)
       assert.strictEqual(query.followUpTo, null, 'a follow-up beat is the intended continuation, never a new task');
       assert.deepEqual(query.abort, { $ne: true }, 'a cascade abort is coordination, not a task');
       assert.deepEqual(query.issueIdentifier, { $ne: null }, 'only issue-bearing rows are tasks');

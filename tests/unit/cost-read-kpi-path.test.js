@@ -42,12 +42,12 @@ const SONNET = 'anthropic/claude-sonnet-5';
 
 /** A dispatch row in the formatted (feedback) shape the store's list reads return. */
 function row({ id, root = id, issue, kind = 'implementation', at, status = 'taken', feedback = [], followUpTo }) {
-  return { _id: id, id, rootItemId: root, issueIdentifier: issue, kind, status, abort: false, dispatchedAt: at, followUpTo, feedback };
+  return { _id: id, id, stepId: root, issueIdentifier: issue, kind, status, abort: false, dispatchedAt: at, followUpTo, feedback };
 }
 
 /** The founder lookup's scalar shape for the same row. */
 function scalar(r) {
-  return { _id: r._id, rootItemId: r.rootItemId, status: r.status, abort: r.abort, kind: r.kind, issueIdentifier: r.issueIdentifier, dispatchedAt: r.dispatchedAt };
+  return { _id: r._id, stepId: r.stepId, status: r.status, abort: r.abort, kind: r.kind, issueIdentifier: r.issueIdentifier, dispatchedAt: r.dispatchedAt };
 }
 
 // The W2 corpus: founder `st` on LIN-42, 40 days old (outside the horizon); its in-window follow-up `st-2`
@@ -101,7 +101,7 @@ describe('W2 (KPI part): the horizon straddler is credited to its founder on the
   });
 
   test('the KPI path reads the aggregation shape (usageEntry, no feedback array) as the same figure', () => {
-    const agg = { _id: 'oth', rootItemId: 'oth', issueIdentifier: 'LIN-99', kind: 'implementation', status: 'taken', abort: false, dispatchedAt: ago(5), usageEntry: usage({ model: SONNET, costUsd: 1 }, ago(5)) };
+    const agg = { _id: 'oth', stepId: 'oth', issueIdentifier: 'LIN-99', kind: 'implementation', status: 'taken', abort: false, dispatchedAt: ago(5), usageEntry: usage({ model: SONNET, costUsd: 1 }, ago(5)) };
     const [record] = lineageRecords({ fetchedRows: [agg] }).filter(r => r.anchor === 'oth');
     assert.equal(lineageFigure(record).costUsd, 1);
   });
@@ -158,7 +158,7 @@ describe('W4 (part): S1 and S13 agree on every lineage both price (plan N2 / W4)
     const routeSessions = new Map();
     for (const issue of Object.keys(replay.S1)) {
       for (const session of replay.S1[issue].body.workerSessions) {
-        if (!routeSessions.has(session.rootItemId)) routeSessions.set(session.rootItemId, session);
+        if (!routeSessions.has(session.stepId)) routeSessions.set(session.stepId, session);
       }
     }
     let compared = 0;
@@ -193,9 +193,9 @@ describe('the /kpis founder wiring (LIN-4178 review finding 2): the production l
   // Founder `st` on LIN-42, 40 days old: outside the 30-day horizon, so only the lookup can return it. Its in-window
   // follow-up `st-2` is on LIN-99 and carries the cost the public card sums; `oth` is an unrelated done lineage on LIN-99.
   const HISTORY = [
-    raw({ _id: 'st', rootItemId: 'st', issueIdentifier: 'LIN-42', kind: 'implementation', dispatchedAt: ago(40), feedback: [usage({ model: SONNET, costUsd: 3 }, ago(40))] }),
-    raw({ _id: 'st-2', rootItemId: 'st', issueIdentifier: 'LIN-99', kind: 'close-out', dispatchedAt: ago(2), followUpTo: 'st', feedback: [usage({ model: SONNET, costUsd: 4 }, ago(2)), done(ago(2))] }),
-    raw({ _id: 'oth', rootItemId: 'oth', issueIdentifier: 'LIN-99', kind: 'implementation', dispatchedAt: ago(5), feedback: [usage({ model: SONNET, costUsd: 1 }, ago(5)), done(ago(5))] }),
+    raw({ _id: 'st', stepId: 'st', issueIdentifier: 'LIN-42', kind: 'implementation', dispatchedAt: ago(40), feedback: [usage({ model: SONNET, costUsd: 3 }, ago(40))] }),
+    raw({ _id: 'st-2', stepId: 'st', issueIdentifier: 'LIN-99', kind: 'close-out', dispatchedAt: ago(2), followUpTo: 'st', feedback: [usage({ model: SONNET, costUsd: 4 }, ago(2)), done(ago(2))] }),
+    raw({ _id: 'oth', stepId: 'oth', issueIdentifier: 'LIN-99', kind: 'implementation', dispatchedAt: ago(5), feedback: [usage({ model: SONNET, costUsd: 1 }, ago(5)), done(ago(5))] }),
   ];
   const QUEUE = [];
   // The same bag the server hands collectKpiStats, every collection empty but the two dispatch ones.

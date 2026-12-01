@@ -88,6 +88,7 @@ import { isLineageClosingTerminal } from '../lib/dispatch-terminal.js';
 import { TICKET_CLOSED_GRACE_MS } from '../lib/lineage-closure.js';
 import { statusWordOf, stepValuesOf } from '../lib/step-state.js';
 import { selectForWorkspace } from './lineage-close-backfill-lin3365.js';
+import { STORED_KEYS as K, stepIdOf } from '../lib/wire-names.js';
 
 const toMs = (v) => (v == null ? NaN : (v instanceof Date ? v.getTime() : new Date(v).getTime()));
 
@@ -222,10 +223,10 @@ async function falseCloses({ dispatchStore, recordsStore, urlKey, now, readTicke
   const history = dispatchStore.historyCollection;
   const horizon = new Date(now - READ_HORIZON_MS);
   const stamped = await history.find({ urlKey, 'bookkeeping.reason': { $in: ['handed-on', 'lineage-terminal', 'ticket-closed'] }, dispatchedAt: { $gte: horizon } }).toArray();
-  const roots = [...new Set(stamped.map(r => r.rootItemId).filter(Boolean))];
-  const lineage = roots.length ? await history.find({ urlKey, rootItemId: { $in: roots } }).toArray() : [];
+  const roots = [...new Set(stamped.map(r => stepIdOf(r)).filter(Boolean))];
+  const lineage = roots.length ? await history.find({ urlKey, [K.stepId]: { $in: roots } }).toArray() : [];
   const byRoot = new Map();
-  for (const r of lineage) { if (!byRoot.has(r.rootItemId)) byRoot.set(r.rootItemId, []); byRoot.get(r.rootItemId).push(r); }
+  for (const r of lineage) { if (!byRoot.has(stepIdOf(r))) byRoot.set(stepIdOf(r), []); byRoot.get(stepIdOf(r)).push(r); }
 
   const found = { 'handed-on': [], 'lineage-terminal': [], 'ticket-closed': [], 'reopened': [], 'unknown': 0 };
   const ticketOutcome = async (issue) => {
@@ -235,10 +236,10 @@ async function falseCloses({ dispatchStore, recordsStore, urlKey, now, readTicke
   };
   for (const r of stamped) {
     const reason = r.bookkeeping.reason;
-    const peers = (byRoot.get(r.rootItemId) || []).filter(p => p._id !== r._id);
+    const peers = (byRoot.get(stepIdOf(r)) || []).filter(p => p._id !== r._id);
     const atMs = toMs(r.bookkeeping.at);
     if (reason === 'handed-on') {
-      const hasSuccessor = peers.some(p => toMs(p.dispatchedAt) > toMs(r.dispatchedAt) && (p.feedback || []).some(f => f.rootItemId));
+      const hasSuccessor = peers.some(p => toMs(p.dispatchedAt) > toMs(r.dispatchedAt) && (p.feedback || []).some(f => stepIdOf(f)));
       if (!hasSuccessor) found['handed-on'].push(r._id);
     } else if (reason === 'lineage-terminal') {
       const hasTerminal = peers.some(p => (p.feedback || []).some(f => isLineageClosingTerminal(f) && toMs(f.timestamp) <= atMs));
@@ -264,7 +265,7 @@ async function falseCloses({ dispatchStore, recordsStore, urlKey, now, readTicke
 function informational(rows, now) {
   const horizonMs = now - READ_HORIZON_MS;
   const byRoot = new Map();
-  for (const r of rows) if (r.rootItemId) { if (!byRoot.has(r.rootItemId)) byRoot.set(r.rootItemId, []); byRoot.get(r.rootItemId).push(r); }
+  for (const r of rows) if (stepIdOf(r)) { if (!byRoot.has(stepIdOf(r))) byRoot.set(stepIdOf(r), []); byRoot.get(stepIdOf(r)).push(r); }
   let n = 0;
   for (const group of byRoot.values()) {
     if (group.some(r => (r.feedback || []).some(f => isLineageClosingTerminal(f)))) continue;
@@ -385,7 +386,7 @@ export async function withoutTicketClosedStamp(loops, { history = null, urlKey =
   const stepIds = [...new Set(loops.filter(isStamped).map(l => l.lineageId ?? l.loopId))];
   let restated = new Map();
   if (stepIds.length && history) {
-    const rows = await history.find({ urlKey, rootItemId: { $in: stepIds } }).toArray();
+    const rows = await history.find({ urlKey, [K.stepId]: { $in: stepIds } }).toArray();
     restated = stepValuesOf(rows.map(r => (r.bookkeeping?.reason === TICKET_CLOSED_REASON ? { ...r, bookkeeping: null } : r)));
   }
   return loops.map((l) => {

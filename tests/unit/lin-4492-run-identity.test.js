@@ -68,7 +68,7 @@ describe('LIN-4492: the id comes before the prompt, and the run is the row', () 
     assert.ok(ids && typeof ids.id === 'string', 'the finalizer is handed the id');
     assert.equal(item._id, ids.id, 'the row takes that id');
     assert.equal(ids.passId, ids.id, 'and that id is its run');
-    assert.equal(item.runRecordId, ids.id);
+    assert.equal(item.passId, ids.id);
   });
 
   test('the prompt names the id before the row exists, and the stored prompt carries the same id', async () => {
@@ -85,7 +85,7 @@ describe('LIN-4492: the id comes before the prompt, and the run is the row', () 
 
     assert.equal(ids.passId, ids.id, 'the kickoff is its own run, so it can file a question');
     assert.equal(item._id, ids.id);
-    assert.equal(item.runRecordId, ids.id);
+    assert.equal(item.passId, ids.id);
   });
 
   test('the kickoff\'s session-id block is the same bytes as before, and names the row id', async () => {
@@ -126,8 +126,8 @@ describe('LIN-4492: the id comes before the prompt, and the run is the row', () 
       finalizePrompt: async (h, k, ids) => ({ prompt: 'a note' })
     });
     assert.equal(note.prompt, 'a note');
-    assert.equal(note.runRecordId, kickoff.runRecordId, 'the note is a message into the run it resumes');
-    assert.notEqual(note.runRecordId, note._id, 'and it starts no run of its own');
+    assert.equal(note.passId, kickoff.passId, 'the note is a message into the run it resumes');
+    assert.notEqual(note.passId, note._id, 'and it starts no run of its own');
   });
 });
 
@@ -137,8 +137,8 @@ describe('LIN-4492: a follow-up belongs to the run it resumes, or to its own', (
     const parent = (await dispatch(store, { kind: 'implementation' })).item;
     const { item, ids } = await dispatch(store, { kind: 'custom', followUpTo: parent._id });
 
-    assert.equal(ids.passId, parent.runRecordId, 'the resumed run');
-    assert.equal(item.runRecordId, parent.runRecordId);
+    assert.equal(ids.passId, parent.passId, 'the resumed run');
+    assert.equal(item.passId, parent.passId);
   });
 
   test('a stage follow-up (a fresh leftover or review) starts its own run', async () => {
@@ -147,8 +147,8 @@ describe('LIN-4492: a follow-up belongs to the run it resumes, or to its own', (
     const { item, ids } = await dispatch(store, { kind: 'leftover', followUpTo: parent._id });
 
     assert.equal(ids.passId, ids.id);
-    assert.equal(item.runRecordId, item._id);
-    assert.notEqual(item.runRecordId, parent.runRecordId);
+    assert.equal(item.passId, item._id);
+    assert.notEqual(item.passId, parent.passId);
   });
 });
 
@@ -157,17 +157,17 @@ describe('LIN-4492: the run is never read from a body, and survives the queue', 
     const store = makeStore();
     const { item, ids } = await dispatch(store, {
       kind: 'implementation',
-      fields: { runRecordId: 'forged-run', _id: 'forged-id' }
+      fields: { passId: 'forged-run', _id: 'forged-id' }
     });
 
     assert.notEqual(item._id, 'forged-id');
     assert.equal(item._id, ids.id);
-    assert.equal(item.runRecordId, ids.id, 'the run is the row itself, not the body\'s value');
+    assert.equal(item.passId, ids.id, 'the run is the row itself, not the body\'s value');
   });
 
   test('a body-supplied run on a run-less row is dropped, not kept', async () => {
     const store = makeStore();
-    const { item } = await dispatch(store, { kind: 'custom', fields: { runRecordId: 'forged-run' } });
+    const { item } = await dispatch(store, { kind: 'custom', fields: { passId: 'forged-run' } });
 
     assert.equal('runRecordId' in item, false);
   });
@@ -177,11 +177,11 @@ describe('LIN-4492: the run is never read from a body, and survives the queue', 
     const { item } = await dispatch(store, { kind: 'implementation', fields: { issueIdentifier: 'LIN-2' } });
 
     const queued = await store.getItemStatus(URL_KEY, item._id);
-    assert.equal(queued.runRecordId, item._id, 'the queued read carries the run');
+    assert.equal(queued.passId, item._id, 'the queued read carries the run');
 
     await store.takeItem(item._id, URL_KEY, 'token-b');
     const archived = await store.getItemStatus(URL_KEY, item._id);
-    assert.equal(archived.runRecordId, item._id, 'the history read carries the run');
+    assert.equal(archived.passId, item._id, 'the history read carries the run');
   });
 });
 

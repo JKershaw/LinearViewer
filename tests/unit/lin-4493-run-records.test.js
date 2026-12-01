@@ -28,7 +28,7 @@ beforeEach(async () => {
   seam = createRunRecords({ recordsStore: store, now: () => new Date('2026-11-19T12:00:00.000Z') });
 });
 
-const row = (over) => ({ _id: 'row-1', urlKey: URL_KEY, kind: 'implementation', rootItemId: null, runRecordId: null, ...over });
+const row = (over) => ({ _id: 'row-1', urlKey: URL_KEY, kind: 'implementation', stepId: null, passId: null, ...over });
 const entry = (message, kind = 'agent') => ({ kind: kind === 'agent' ? 'system' : kind, message });
 
 describe('the run opens when its row is taken', () => {
@@ -37,39 +37,39 @@ describe('the run opens when its row is taken', () => {
     assert.equal(run.id, 'row-impl');
     assert.equal(run.by, 'implementation');
     assert.equal(run.state, 'open');
-    assert.equal(run.lineage, 'row-impl', 'a root row is its own lineage');
+    assert.equal(run.step, 'row-impl', 'a root row is its own lineage');
   });
 
   test('a leftover row in a build\'s lineage opens its own run in that lineage', async () => {
-    const run = await seam.onTaken(row({ _id: 'row-left', kind: 'leftover', rootItemId: 'row-impl' }));
+    const run = await seam.onTaken(row({ _id: 'row-left', kind: 'leftover', stepId: 'row-impl' }));
     assert.equal(run.by, 'leftover');
-    assert.equal(run.lineage, 'row-impl');
+    assert.equal(run.step, 'row-impl');
   });
 
   test('a wake with no run to wake opens nothing; a fresh autopilot kickoff opens its own run (LIN-4531), and its follow-up none', async () => {
-    assert.equal(await seam.onTaken(row({ _id: 'row-wake', kind: 'wake', runRecordId: null })), null);
-    assert.equal(await seam.onTaken(row({ _id: 'row-wake-2', kind: 'wake', runRecordId: 'row-missing' })), null);
+    assert.equal(await seam.onTaken(row({ _id: 'row-wake', kind: 'wake', passId: null })), null);
+    assert.equal(await seam.onTaken(row({ _id: 'row-wake-2', kind: 'wake', passId: 'row-missing' })), null);
     const kick = await seam.onTaken(row({ _id: 'row-kick', kind: 'autopilot' }));
     assert.equal(kick.id, 'row-kick', 'the kickoff is its own run, so it can file a question');
     // A follow-up of the kickoff is a message into its run: it reopens that run and starts none of its own.
-    const note = await seam.onTaken(row({ _id: 'row-kick-note', kind: 'autopilot', followUpTo: 'row-kick', runRecordId: 'row-kick' }));
+    const note = await seam.onTaken(row({ _id: 'row-kick-note', kind: 'autopilot', followUpTo: 'row-kick', passId: 'row-kick' }));
     assert.equal(note.id, 'row-kick');
     assert.equal(note.fields?.stage, 'autopilot', 'the run keeps the kickoff\'s stage: the follow-up opens no run of its own');
   });
 
   test('a wake reopens the run it wakes, as a custom resume does, and keeps that run\'s lineage (decision 2c)', async () => {
-    await seam.onTaken(row({ _id: 'row-impl', kind: 'implementation', rootItemId: 'row-root' }));
+    await seam.onTaken(row({ _id: 'row-impl', kind: 'implementation', stepId: 'row-root' }));
     await store.endRun(URL_KEY, 'row-impl', { state: 'done', at: '2026-11-19T12:01:00.000Z' });
-    const woken = await seam.onTaken(row({ _id: 'row-wake', kind: 'wake', runRecordId: 'row-impl', rootItemId: 'row-wake-root' }));
+    const woken = await seam.onTaken(row({ _id: 'row-wake', kind: 'wake', passId: 'row-impl', stepId: 'row-wake-root' }));
     assert.equal(woken.id, 'row-impl');
     assert.equal(woken.state, 'open');
-    assert.equal(woken.lineage, 'row-root', 'a wake\'s own rootItemId is not its run\'s lineage (lib/run-lineage.js)');
+    assert.equal(woken.step, 'row-root', 'a wake\'s own rootItemId is not its run\'s lineage (lib/run-lineage.js)');
   });
 
   test('a kind-less custom resume reopens the ended run it carries, as a new version', async () => {
     await seam.onTaken(row({ _id: 'row-impl', kind: 'implementation' }));
     await store.endRun(URL_KEY, 'row-impl', { state: 'done', at: '2026-11-19T12:01:00.000Z' });
-    const reopened = await seam.onTaken(row({ _id: 'row-resume', kind: null, runRecordId: 'row-impl' }));
+    const reopened = await seam.onTaken(row({ _id: 'row-resume', kind: null, passId: 'row-impl' }));
     assert.equal(reopened.id, 'row-impl');
     assert.equal(reopened.state, 'open');
     assert.equal(reopened.by, 'implementation', 'it keeps the stage of the run it resumes');
@@ -121,7 +121,7 @@ describe('the run ends on its terminal marker', () => {
 describe('a row closed without a marker ends its run (the closers)', () => {
   test('a lineage-terminal closure ends the run of a row it closes, as the lineage\'s status', async () => {
     await seam.onTaken(row({ _id: 'row-impl', kind: 'implementation' }));
-    const closed = [{ _id: 'row-impl', urlKey: URL_KEY, kind: 'implementation', runRecordId: 'row-impl', feedback: [{ kind: 'assistant-text', message: 'Half done.' }] }];
+    const closed = [{ _id: 'row-impl', urlKey: URL_KEY, kind: 'implementation', passId: 'row-impl', feedback: [{ kind: 'assistant-text', message: 'Half done.' }] }];
     assert.equal(await seam.onClosed(closed, { reason: 'lineage-terminal', terminal: 'failed' }), 1);
     const run = await store.run(URL_KEY, 'row-impl');
     assert.equal(run.state, 'failed');
@@ -131,21 +131,21 @@ describe('a row closed without a marker ends its run (the closers)', () => {
   test('a ticket-closed closure, or an operator stamp, ends the run as aborted', async () => {
     await seam.onTaken(row({ _id: 'row-a', kind: 'review' }));
     await seam.onTaken(row({ _id: 'row-b', kind: 'review' }));
-    await seam.onClosed([{ _id: 'row-a', urlKey: URL_KEY, kind: 'review', runRecordId: 'row-a', feedback: [] }], { reason: 'ticket-closed' });
-    await seam.onClosed([{ _id: 'row-b', urlKey: URL_KEY, kind: 'review', runRecordId: 'row-b', feedback: [] }], { reason: 'operator' });
+    await seam.onClosed([{ _id: 'row-a', urlKey: URL_KEY, kind: 'review', passId: 'row-a', feedback: [] }], { reason: 'ticket-closed' });
+    await seam.onClosed([{ _id: 'row-b', urlKey: URL_KEY, kind: 'review', passId: 'row-b', feedback: [] }], { reason: 'operator' });
     assert.equal((await store.run(URL_KEY, 'row-a')).state, 'aborted');
     assert.equal((await store.run(URL_KEY, 'row-b')).state, 'aborted');
   });
 
   test('a handed-on closure ends nothing: the successor that replaced the row carries its run on', async () => {
     await seam.onTaken(row({ _id: 'row-impl', kind: 'implementation' }));
-    const closed = [{ _id: 'row-wake', urlKey: URL_KEY, kind: 'wake', runRecordId: 'row-impl', feedback: [] }];
+    const closed = [{ _id: 'row-wake', urlKey: URL_KEY, kind: 'wake', passId: 'row-impl', feedback: [] }];
     assert.equal(await seam.onClosed(closed, { reason: 'handed-on' }), 0);
     assert.equal((await store.run(URL_KEY, 'row-impl')).state, 'open');
   });
 
   test('a row with no run closes with nothing to end', async () => {
-    const closed = [{ _id: 'row-kick', urlKey: URL_KEY, kind: 'autopilot', runRecordId: null, feedback: [] }];
+    const closed = [{ _id: 'row-kick', urlKey: URL_KEY, kind: 'autopilot', passId: null, feedback: [] }];
     assert.equal(await seam.onClosed(closed, { reason: 'ticket-closed' }), 0);
   });
 });
@@ -153,7 +153,7 @@ describe('a row closed without a marker ends its run (the closers)', () => {
 describe('an abort row\'s [aborted] ends the run of the row it targets', () => {
   test('the target run ends aborted, with the target\'s own final text; the abort row starts no run', async () => {
     await seam.onTaken(row({ _id: 'row-impl', kind: 'implementation' }));
-    const targets = { 'row-impl': row({ _id: 'row-impl', kind: 'implementation', runRecordId: 'row-impl', feedback: [{ kind: 'assistant-text', message: 'Stopped midway.' }] }) };
+    const targets = { 'row-impl': row({ _id: 'row-impl', kind: 'implementation', passId: 'row-impl', feedback: [{ kind: 'assistant-text', message: 'Stopped midway.' }] }) };
     const withReader = createRunRecords({ recordsStore: store, readRow: async (_u, id) => targets[id] ?? null, now: () => new Date('2026-11-19T12:00:00.000Z') });
     const abortRow = { _id: 'abort-1', urlKey: URL_KEY, abort: true, abortTo: 'row-impl', kind: undefined };
     const aborted = { kind: 'aborted', message: '[aborted] stopped by Stop', timestamp: AT };

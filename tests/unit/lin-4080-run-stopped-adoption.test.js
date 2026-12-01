@@ -60,7 +60,7 @@ describe('LIN-4080 W3 — a new autopilot is not handed a stopped run\'s researc
     const item = await newResearch(store, b._id);
 
     assert.notEqual(item._id, r._id, 'not adopted: the dead run\'s child is not handed out');
-    assert.equal(item.sessionId, b._id, 'the new research reports to the new autopilot');
+    assert.equal(item.reportsTo, b._id, 'the new research reports to the new autopilot'); // LIN-4626: the stored name
   });
 
   test('control: with the first run still live, the new research is refused and adopts the live row', async () => {

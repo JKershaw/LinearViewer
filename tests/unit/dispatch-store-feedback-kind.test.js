@@ -39,14 +39,14 @@ describe('addFeedback persists kind/rootItemId (LIN-1297)', () => {
     const res = await store.addFeedback(
       item._id,
       URL_KEY,
-      { message: 'Heartbeat', kind: 'heartbeat', rootItemId },
+      { message: 'Heartbeat', kind: 'heartbeat', stepId: rootItemId },
       'token-a'
     );
 
     assert.ok(res && res.success);
     const doc = store.historyCollection._docs.find(d => d._id === item._id);
     assert.equal(doc.feedback[0].kind, 'heartbeat');
-    assert.equal(doc.feedback[0].rootItemId, rootItemId);
+    assert.equal(doc.feedback[0].stepId, rootItemId);
   });
 
   test('omitted kind/rootItemId are absent (not null) on the stored entry, byte-identical to prior shape', async () => {
@@ -73,13 +73,13 @@ describe('addFeedback persists kind/rootItemId (LIN-1297)', () => {
     await store.addFeedback(
       item._id,
       URL_KEY,
-      { message: 'trusted input', kind: 'not-a-real-kind', rootItemId: 'not-a-uuid' },
+      { message: 'trusted input', kind: 'not-a-real-kind', stepId: 'not-a-uuid' },
       'token-a'
     );
 
     const doc = store.historyCollection._docs.find(d => d._id === item._id);
     assert.equal(doc.feedback[0].kind, 'not-a-real-kind');
-    assert.equal(doc.feedback[0].rootItemId, 'not-a-uuid');
+    assert.equal(doc.feedback[0].stepId, 'not-a-uuid');
   });
 
   test('LIN-1425: "usage" is a recognized FEEDBACK_ENTRY_KINDS member', () => {
@@ -95,14 +95,14 @@ describe('addFeedback persists kind/rootItemId (LIN-1297)', () => {
     const res = await store.addFeedback(
       item._id,
       URL_KEY,
-      { message, kind: 'usage', rootItemId },
+      { message, kind: 'usage', stepId: rootItemId },
       'token-a'
     );
 
     assert.ok(res && res.success);
     const doc = store.historyCollection._docs.find(d => d._id === item._id);
     assert.equal(doc.feedback[0].kind, 'usage');
-    assert.equal(doc.feedback[0].rootItemId, rootItemId);
+    assert.equal(doc.feedback[0].stepId, rootItemId);
     assert.equal(doc.feedback[0].message, message);
   });
 
@@ -125,14 +125,14 @@ describe('addFeedback persists kind/rootItemId (LIN-1297)', () => {
     const res = await store.addFeedback(
       item._id,
       URL_KEY,
-      { message, kind: 'decision', rootItemId },
+      { message, kind: 'decision', stepId: rootItemId },
       'token-a'
     );
 
     assert.ok(res && res.success);
     const doc = store.historyCollection._docs.find(d => d._id === item._id);
     assert.equal(doc.feedback[0].kind, 'decision');
-    assert.equal(doc.feedback[0].rootItemId, rootItemId);
+    assert.equal(doc.feedback[0].stepId, rootItemId);
     assert.equal(doc.feedback[0].message, message);
   });
 
@@ -148,7 +148,7 @@ describe('addFeedback persists kind/rootItemId (LIN-1297)', () => {
     const rootItemId = '11111111-2222-3333-4444-555555555555';
     const message = '[decision] {"decision_id":"d-1","question":"proceed?"}';
 
-    await store.addFeedback(item._id, URL_KEY, { message, kind: 'decision', rootItemId }, 'token-a');
+    await store.addFeedback(item._id, URL_KEY, { message, kind: 'decision', stepId: rootItemId }, 'token-a');
 
     const { items } = await store.listHistoryWithBodies(URL_KEY, { limit: 100 });
     const formatted = items.find((i) => i._id === item._id || i.id === item._id);
@@ -166,14 +166,14 @@ describe('addFeedback persists kind/rootItemId (LIN-1297)', () => {
     const res = await store.addFeedback(
       item._id,
       URL_KEY,
-      { message, kind: 'refusal', rootItemId },
+      { message, kind: 'refusal', stepId: rootItemId },
       'token-a'
     );
 
     assert.ok(res && res.success);
     const doc = store.historyCollection._docs.find(d => d._id === item._id);
     assert.equal(doc.feedback[0].kind, 'refusal');
-    assert.equal(doc.feedback[0].rootItemId, rootItemId);
+    assert.equal(doc.feedback[0].stepId, rootItemId);
     assert.equal(doc.feedback[0].message, message);
   });
 });

@@ -171,10 +171,10 @@ describe('old-name use, counted per input (LIN-4624)', () => {
   });
 });
 
-// The helpers read the STORED key first (STORED_KEYS: the old name during the window). Every build writes the old key,
-// this one and the one before it, so after a rollback or an old-name-only write the old key is the fresh one; a
-// document R3 has migrated holds only the new name and reads by it (lib/wire-names.js `storedFirst`).
-describe('the alias helpers read both stored names, the stored (old) key first during the window (LIN-4624)', () => {
+// The helpers read the STORED key first (STORED_KEYS), else the other name (lib/wire-names.js `storedFirst`). During R1's
+// window the stored key was the old name; since R3 (LIN-4626) it is the new one, the only name written, so on a document
+// the migration's unset phase has not reached yet the old copy may be stale and the new one wins.
+describe('the alias helpers read both stored names, the stored (new, since R3) key first (LIN-4624, LIN-4626)', () => {
   const cases = [
     ['stepIdOf', stepIdOf, 'stepId', 'rootItemId'],
     ['reportsToOf', reportsToOf, 'reportsTo', 'sessionId'],
@@ -182,11 +182,12 @@ describe('the alias helpers read both stored names, the stored (old) key first d
     ['passIdOf', passIdOf, 'passId', 'runRecordId']
   ];
   for (const [name, of, newName, oldName] of cases) {
-    test(`${name}: "${oldName}" (the stored key), else "${newName}", else null`, () => {
+    test(`${name}: "${newName}" (the stored key since R3), else "${oldName}", else null`, () => {
       assert.strictEqual(of({ [newName]: 'new' }), 'new', 'a migrated document reads by the new name');
       assert.strictEqual(of({ [oldName]: 'old' }), 'old', 'a document from before R1 reads by the old name');
-      assert.strictEqual(of({ [newName]: 'stale', [oldName]: 'fresh' }), 'fresh', 'an old-name-only write after R1 wins');
+      assert.strictEqual(of({ [newName]: 'fresh', [oldName]: 'stale' }), 'fresh', 'the stored (new) name wins over a stale old copy');
       assert.strictEqual(of({ [newName]: 'new', [oldName]: null }), 'new');
+      assert.strictEqual(of({ [newName]: null, [oldName]: 'old' }), 'old', 'the old name is read when the new one is absent');
       assert.strictEqual(of({}), null);
       assert.strictEqual(of(null), null);
       assert.strictEqual(of(undefined), null);

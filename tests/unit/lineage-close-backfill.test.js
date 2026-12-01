@@ -35,18 +35,18 @@ describe('lineage-close backfill (LIN-3365)', () => {
   });
 
   const seed = (id, o = {}) => history.insertOne({
-    _id: id, urlKey: 'acme', issueIdentifier: 'LIN-1', rootItemId: 'P', kind: 'implementation', status: 'taken',
+    _id: id, urlKey: 'acme', issueIdentifier: 'LIN-1', stepId: 'P', kind: 'implementation', status: 'taken',
     dispatchedAt: ago(2, 1), resolvedAt: ago(2, 2), followUpTo: 'P', feedback: [], bookkeeping: null, ...o
   });
   const stampOf = async (id) => (await history.findOne({ _id: id })).bookkeeping ?? null;
 
   async function fixture() {
-    await seed('P', { followUpTo: null, dispatchedAt: ago(2), resolvedAt: ago(2), feedback: [{ message: '[done] ok', timestamp: ago(2, 30), rootItemId: 'P' }] });
+    await seed('P', { followUpTo: null, dispatchedAt: ago(2), resolvedAt: ago(2), feedback: [{ message: '[done] ok', timestamp: ago(2, 30), stepId: 'P' }] });
     await seed('beat'); // in-flight beat of the ended lineage
     await seed('queued-busy', { resolvedAt: ago(2, 45) }); // taken after the terminal
     await seed('old', { dispatchedAt: ago(40), resolvedAt: ago(40) }); // outside the horizon, same lineage
-    await seed('noroot', { rootItemId: undefined });
-    await seed('open-lineage', { rootItemId: 'Z', followUpTo: null });
+    await seed('noroot', { stepId: undefined });
+    await seed('open-lineage', { stepId: 'Z', followUpTo: null });
   }
   const run = (o = {}) => runLineageBackfill({ dispatchStore: store, urlKeys: ['acme'], now: NOW, ...o });
 
@@ -94,13 +94,13 @@ describe('lineage-close backfill (LIN-3365)', () => {
 
   test('execute groups writes by the row\'s CURRENT root, not the event root (N1)', async () => {
     // X: tagged A, then an untagged [done]. m: follow-up of X, joined A when taken, moved to B later.
-    await seed('X', { rootItemId: 'A', followUpTo: null, dispatchedAt: ago(2), resolvedAt: ago(2), feedback: [
-      { message: '[working] hi', timestamp: ago(2, 1), rootItemId: 'A' },
+    await seed('X', { stepId: 'A', followUpTo: null, dispatchedAt: ago(2), resolvedAt: ago(2), feedback: [
+      { message: '[working] hi', timestamp: ago(2, 1), stepId: 'A' },
       { message: '[done] ok', timestamp: ago(2, 5) }
     ] });
-    await seed('m', { rootItemId: 'B', followUpTo: 'X', dispatchedAt: ago(2, 2), resolvedAt: ago(2, 3), feedback: [
-      { message: '[working] a', timestamp: ago(2, 3), rootItemId: 'A' },
-      { message: '[working] b', timestamp: ago(2, 8), rootItemId: 'B' }
+    await seed('m', { stepId: 'B', followUpTo: 'X', dispatchedAt: ago(2, 2), resolvedAt: ago(2, 3), feedback: [
+      { message: '[working] a', timestamp: ago(2, 3), stepId: 'A' },
+      { message: '[working] b', timestamp: ago(2, 8), stepId: 'B' }
     ] });
     const dry = await run();
     const wouldStamp = dry.perWorkspace[0].writable.map(c => c.id).sort();

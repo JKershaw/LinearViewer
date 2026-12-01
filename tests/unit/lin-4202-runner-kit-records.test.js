@@ -232,9 +232,9 @@ describe('LIN-4202 re-posting against the real intake and store changes nothing 
     const db = client.db(`lin4202_${n++}`);
     const store = requestUsageStoreFor(db);
     // LIN-4212: the loader reads the posting row from dispatch-history (its anchor is ANCHOR).
-    await db.collection('dispatch-history').insertOne({ _id: ITEM, urlKey: 'acme', rootItemId: ANCHOR, status: 'taken', abort: false });
-    await store.collection.createIndex({ urlKey: 1, rootItemId: 1, requestId: 1 }, { unique: true });
-    const dispatchQueueStore = { readTakenForUsage: async () => ({ _id: ITEM, rootItemId: ANCHOR, status: 'taken' }) };
+    await db.collection('dispatch-history').insertOne({ _id: ITEM, urlKey: 'acme', stepId: ANCHOR, status: 'taken', abort: false });
+    await store.collection.createIndex({ urlKey: 1, stepId: 1, requestId: 1 }, { unique: true });
+    const dispatchQueueStore = { readTakenForUsage: async () => ({ _id: ITEM, stepId: ANCHOR, status: 'taken' }) };
     const send = async (batch) => {
       const r = await postUsage({ dispatchQueueStore, store, itemId: ITEM, urlKey: 'acme', tokenLabel: 'runner', takenByTokenId: 't', body: { records: batch } });
       return { status: r.status, json: r.body };

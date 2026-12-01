@@ -54,7 +54,7 @@ describe('false-live-rows: c1, c2, c4 and false closes are pinned (LIN-3433)', (
   };
 
   const seed = (id, o = {}) => history.insertOne({
-    _id: id, urlKey: 'acme', issueIdentifier: 'LIN-1', rootItemId: 'P', kind: 'implementation', status: 'taken',
+    _id: id, urlKey: 'acme', issueIdentifier: 'LIN-1', stepId: 'P', kind: 'implementation', status: 'taken',
     dispatchedAt: ago(2, 1), resolvedAt: ago(2, 2), followUpTo: 'P', feedback: [], bookkeeping: null, ...o
   });
   const states = { 'LIN-DONE': { issueId: 'i1', stateType: 'completed' }, 'LIN-CXL': { issueId: 'i2', stateType: 'canceled' }, 'LIN-OPEN': { issueId: 'i3', stateType: 'started' } };
@@ -65,11 +65,11 @@ describe('false-live-rows: c1, c2, c4 and false closes are pinned (LIN-3433)', (
   const w = (r) => r.perWorkspace[0];
 
   async function seedLineage() {
-    await seed('P', { followUpTo: null, dispatchedAt: ago(2), resolvedAt: ago(2), feedback: [{ message: '[done] ok', timestamp: ago(2, 30), rootItemId: 'P' }] });
+    await seed('P', { followUpTo: null, dispatchedAt: ago(2), resolvedAt: ago(2), feedback: [{ message: '[done] ok', timestamp: ago(2, 30), stepId: 'P' }] });
     await seed('beat');                                                                                                  // c2
     await seed('queued-busy', { resolvedAt: ago(2, 45) });                                                                // taken after terminal: not counted
-    await seed('w-old', { kind: 'wake', rootItemId: 'R', followUpTo: 'X', dispatchedAt: ago(1, 1), resolvedAt: ago(1, 2), feedback: [{ message: 'hb', timestamp: ago(1, 3), rootItemId: 'R' }] });
-    await seed('w-new', { kind: 'wake', rootItemId: 'R', followUpTo: 'X', dispatchedAt: ago(1, 10), resolvedAt: ago(1, 11), feedback: [{ message: 'hb', timestamp: ago(1, 12), rootItemId: 'R' }] }); // c1: w-old
+    await seed('w-old', { kind: 'wake', stepId: 'R', followUpTo: 'X', dispatchedAt: ago(1, 1), resolvedAt: ago(1, 2), feedback: [{ message: 'hb', timestamp: ago(1, 3), stepId: 'R' }] });
+    await seed('w-new', { kind: 'wake', stepId: 'R', followUpTo: 'X', dispatchedAt: ago(1, 10), resolvedAt: ago(1, 11), feedback: [{ message: 'hb', timestamp: ago(1, 12), stepId: 'R' }] }); // c1: w-old
   }
 
   test('c1 and c2 flag exactly the rows the closers write (w-old / beat), and a second wake successor is not c1', async () => {
@@ -111,11 +111,11 @@ describe('false-live-rows: c1, c2, c4 and false closes are pinned (LIN-3433)', (
   });
 
   test('false closes stay 0 when every stamp is correct (handed-on, lineage-terminal, ticket-closed on a still-terminal ticket)', async () => {
-    await seed('P', { followUpTo: null, dispatchedAt: ago(2), resolvedAt: ago(2), feedback: [{ message: '[done] ok', timestamp: ago(2, 30), rootItemId: 'P' }] });
+    await seed('P', { followUpTo: null, dispatchedAt: ago(2), resolvedAt: ago(2), feedback: [{ message: '[done] ok', timestamp: ago(2, 30), stepId: 'P' }] });
     await seed('ok-term', { bookkeeping: { at: ago(2, 40), by: 'x', reason: 'lineage-terminal' } });
-    await seed('w1', { kind: 'wake', rootItemId: 'R', followUpTo: 'X', dispatchedAt: ago(1, 1), resolvedAt: ago(1, 2), bookkeeping: { at: ago(1), by: 'x', reason: 'handed-on' } });
-    await seed('w2', { kind: 'wake', rootItemId: 'R', followUpTo: 'X', dispatchedAt: ago(1, 10), resolvedAt: ago(1, 11), feedback: [{ message: 'hb', timestamp: ago(1, 12), rootItemId: 'R' }] });
-    await seed('tc', { rootItemId: 'Z', issueIdentifier: 'LIN-DONE', bookkeeping: { at: ago(1), by: 'ticket-closer', reason: 'ticket-closed' } });
+    await seed('w1', { kind: 'wake', stepId: 'R', followUpTo: 'X', dispatchedAt: ago(1, 1), resolvedAt: ago(1, 2), bookkeeping: { at: ago(1), by: 'x', reason: 'handed-on' } });
+    await seed('w2', { kind: 'wake', stepId: 'R', followUpTo: 'X', dispatchedAt: ago(1, 10), resolvedAt: ago(1, 11), feedback: [{ message: 'hb', timestamp: ago(1, 12), stepId: 'R' }] });
+    await seed('tc', { stepId: 'Z', issueIdentifier: 'LIN-DONE', bookkeeping: { at: ago(1), by: 'ticket-closer', reason: 'ticket-closed' } });
     const r = await run();
     const fc = w(r).falseCloses;
     assert.deepEqual([fc['handed-on'], fc['lineage-terminal'], fc['ticket-closed'], fc.reopened], [[], [], [], []]);
@@ -123,7 +123,7 @@ describe('false-live-rows: c1, c2, c4 and false closes are pinned (LIN-3433)', (
   });
 
   test('a ticket-closed stamp on a ticket that is open now is reported as a false close; c1/c2/c4 are unaffected by it', async () => {
-    await seed('tc', { rootItemId: 'Z', issueIdentifier: 'LIN-OPEN', bookkeeping: { at: ago(1), by: 'ticket-closer', reason: 'ticket-closed' } });
+    await seed('tc', { stepId: 'Z', issueIdentifier: 'LIN-OPEN', bookkeeping: { at: ago(1), by: 'ticket-closer', reason: 'ticket-closed' } });
     const r = await run();
     assert.deepEqual(w(r).falseCloses.reopened, ['tc']);
     assert.deepEqual([w(r).clause1, w(r).clause2, w(r).clause4], [0, 0, 0]);
@@ -132,7 +132,7 @@ describe('false-live-rows: c1, c2, c4 and false closes are pinned (LIN-3433)', (
   test('a handed-on stamp with no later tagged lineage row, and a lineage-terminal stamp with no terminal, are false closes', async () => {
     await seed('P', { followUpTo: null, dispatchedAt: ago(2), resolvedAt: ago(2) });
     await seed('bad-handed', { kind: 'wake', bookkeeping: { at: ago(1), by: 'x', reason: 'handed-on' } });
-    await seed('bad-term', { rootItemId: 'Q', bookkeeping: { at: ago(1), by: 'x', reason: 'lineage-terminal' } });
+    await seed('bad-term', { stepId: 'Q', bookkeeping: { at: ago(1), by: 'x', reason: 'lineage-terminal' } });
     const r = await run();
     assert.deepEqual(w(r).falseCloses['handed-on'], ['bad-handed']);
     assert.deepEqual(w(r).falseCloses['lineage-terminal'], ['bad-term']);

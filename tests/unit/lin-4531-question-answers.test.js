@@ -69,7 +69,7 @@ beforeEach(async () => {
 async function writeFollowUp({ runId, prompt, id = `fu-${enqueueCalls.length}`, followUpTo = runId, status = 'queued', feedback = [], dispatchedAt = NOW }) {
   // As the factory writes one (lib/dispatch-factory.js inherits rootItemId from the parent). LIN-4623: a follow-up that ran
   // is seeded where it lives, the history collection (a take archives the row), so the step view reads it by the rule.
-  await (status === 'queued' ? dispatch.collection : dispatch.historyCollection).insertOne({ _id: id, urlKey: URL_KEY, followUpTo, rootItemId: runId, prompt, feedback, status, dispatchedAt, target: 'cli', expiresAt: new Date('2099-01-01T00:00:00.000Z') });
+  await (status === 'queued' ? dispatch.collection : dispatch.historyCollection).insertOne({ _id: id, urlKey: URL_KEY, followUpTo, stepId: runId, prompt, feedback, status, dispatchedAt, target: 'cli', expiresAt: new Date('2099-01-01T00:00:00.000Z') });
   return id;
 }
 
@@ -97,7 +97,7 @@ async function askingRun(id, { feedback = [], status = 'taken', target = 'cli', 
   await (archived ? dispatch.historyCollection : dispatch.collection).insertOne({
     _id: id, urlKey: URL_KEY, prompt: 'work', kind: 'implementation', promptName: null, target,
     issueIdentifier: 'LIN-9', dispatchedAt: new Date(NOW.getTime() - DAY), dispatchedBy: 'acct-owner', followUpTo: null,
-    abort: false, cascade: false, sessionId: null, rootItemId: id, runRecordId: id, status, feedback,
+    abort: false, cascade: false, sessionId: null, stepId: id, passId: id, status, feedback,
     expiresAt: new Date('2099-01-01T00:00:00.000Z'), ...extra,
   });
   return id;
@@ -525,7 +525,7 @@ describe('the lineage tail decides liveness and the follow-up target (review fin
     const made = enqueueCalls[0].prompt;
     // fu-0 is the first resume, now done. Its own prompt is replaced, so the marker sits only on the nested row below.
     await dispatch.collection.updateOne({ _id: 'fu-0' }, { $set: { prompt: 'the earlier note', status: 'done', feedback: [{ message: '[done] took the answer', timestamp: NOW.toISOString() }] } });
-    await dispatch.collection.insertOne({ _id: 'fu-1', urlKey: URL_KEY, followUpTo: 'fu-0', rootItemId: run, prompt: made, feedback: [], status: 'taken', dispatchedAt: new Date(NOW.getTime() + 1000), target: 'cli', expiresAt: new Date('2099-01-01T00:00:00.000Z') });
+    await dispatch.collection.insertOne({ _id: 'fu-1', urlKey: URL_KEY, followUpTo: 'fu-0', stepId: run, prompt: made, feedback: [], status: 'taken', dispatchedAt: new Date(NOW.getTime() + 1000), target: 'cli', expiresAt: new Date('2099-01-01T00:00:00.000Z') });
     const retry = await service.answer({ urlKey: URL_KEY, questionId: q, option: 'left', by: PERSON, dispatchedBy: 'acct-owner' });
     assert.equal(retry.status, 200, JSON.stringify(retry.body));
     assert.equal(retry.body.resumed, true);

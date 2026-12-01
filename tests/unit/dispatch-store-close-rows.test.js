@@ -38,7 +38,7 @@ describe('bulk close (real MangoDB tmpdir, LIN-3364)', () => {
 
   async function seed(id, o = {}) {
     await history.insertOne({
-      _id: id, urlKey: URL_KEY, issueIdentifier: 'LIN-1', rootItemId: 'root-1', kind: 'wake',
+      _id: id, urlKey: URL_KEY, issueIdentifier: 'LIN-1', stepId: 'root-1', kind: 'wake',
       dispatchedAt: T(1), status: 'taken', feedback: [], bookkeeping: null, ...o
     });
   }
@@ -51,9 +51,9 @@ describe('bulk close (real MangoDB tmpdir, LIN-3364)', () => {
       await seed('terminal', { feedback: [{ message: '[done] ok', timestamp: T(2) }] });
       await seed('already', { bookkeeping: { at: T(9), by: 'x', reason: 'fossil-pass-lin2633' } });
       await seed('cancelled', { status: 'cancelled' });
-      await seed('sibling', { rootItemId: 'root-2' });
+      await seed('sibling', { stepId: 'root-2' });
       await seed('newer', { dispatchedAt: T(30) });
-      await seed('norootid', { rootItemId: undefined });
+      await seed('norootid', { stepId: undefined });
 
       const r = await store.closeLineageRows(URL_KEY, 'root-1', { beforeDispatchedAt: T(20), reason: 'handed-on', by: 'acct' });
       assert.equal(r.ok, true);

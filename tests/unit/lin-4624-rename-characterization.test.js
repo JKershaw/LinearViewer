@@ -16,6 +16,12 @@
 // Each assertion reads the old name and its value only, never the absence of a new one: the rename adds the new
 // names beside the old (dual-write for the window, see lib/wire-names.js), so these hold before and after.
 //
+// LIN-4626 (R3) moved what 1 to 5 and 7 pin, on purpose: its migration backfilled the new keys and built their indexes,
+// then flipped STORED_KEYS, so the queries, the upsert key, the index specs and the stored row name the NEW keys and
+// the old ones are no longer written. Those assertions now name the stored key through STORED_KEYS (the new name) and
+// add that the old name is not written; each is as strict as before. 6 (the lean read answers both names) and 8 (a
+// record written before the rename still reads) hold unchanged: answers keep the old names until R4.
+//
 // The error strings that must not move are already pinned where they live: validateSessionId's texts
 // (tests/unit/dispatch-payload-validation.test.js), the approve-follow-up and RUN_NOT_NAMED texts and BUDGET_EXHAUSTED's
 // `sessionId` (tests/unit/lin-4624-wire-inputs.test.js, tests/unit/proxy-kickoff-max-tasks.test.js).
@@ -29,6 +35,7 @@ import { createMockCollection } from '../fixtures/mock-collection.js';
 import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
 import { RecordsStore, RECORDS_COLLECTION, REFS_COLLECTION, QUERY_LOG_COLLECTION } from '../../lib/records-store.js';
 import * as dbIndexes from '../../lib/db-indexes.js';
+import { OLD_NAMES, STORED_KEYS } from '../../lib/wire-names.js';
 
 const URL_KEY = 'acme';
 
@@ -44,7 +51,8 @@ const makeStore = () => new DispatchQueueStore({ collection: spied(), historyCol
 const docOf = async (store, id) => (await store.collection.findOne({ _id: id })) ?? (await store.historyCollection.findOne({ _id: id }));
 
 describe('LIN-4624 characterization 1: list and history reads filter on the stored keys', () => {
-  for (const [option, stored] of [['rootItemId', 'rootItemId'], ['sessionGroupId', 'sessionGroupId'], ['sessionId', 'sessionId']]) {
+  // The stored keys are the new names since R3 (LIN-4626); an old-name option still maps onto them.
+  for (const [option, stored] of [['rootItemId', STORED_KEYS.stepId], ['sessionGroupId', STORED_KEYS.runId], ['sessionId', STORED_KEYS.reportsTo]]) {
     test(`a read by ${option} filters the queue and the history on "${stored}"`, async () => {
       const store = makeStore();
       await store.listItems(URL_KEY, { [option]: 'x-1' });
@@ -54,20 +62,23 @@ describe('LIN-4624 characterization 1: list and history reads filter on the stor
     });
   }
 
-  test('the lineage identity read batches its anchors on "rootItemId"', async () => {
+  test('the lineage identity read batches its anchors on the stored step key ("stepId" since R3)', async () => {
     const store = makeStore();
     await store.lineageIdentityRows(URL_KEY, { anchors: ['a', 'b'] });
-    assert.ok(store.historyCollection.filters.some((f) => Array.isArray(f.rootItemId?.$in) && f.rootItemId.$in.join() === 'a,b'));
+    assert.equal(STORED_KEYS.stepId, 'stepId');
+    assert.ok(store.historyCollection.filters.some((f) => Array.isArray(f.stepId?.$in) && f.stepId.$in.join() === 'a,b'));
+    assert.ok(!store.historyCollection.filters.some((f) => OLD_NAMES.stepId in f), 'no read filters on the old key');
   });
 });
 
 describe('LIN-4624 characterization 2 and 3: the request-usage key and the index specs', () => {
-  test('the request-usage upsert filter is {urlKey, rootItemId, requestId}', () => {
+  test('the request-usage upsert filter is {urlKey, stepId, requestId} since R3 (an old-name argument still reads)', () => {
     const op = upsertOpFor({ urlKey: URL_KEY, rootItemId: 'step-1', itemId: 'row-1', issueIdentifier: 'LIN-1', record: { requestId: 'req-1', inputTokens: 3 }, now: new Date(0) });
-    assert.deepEqual(op.updateOne.filter, { urlKey: URL_KEY, rootItemId: 'step-1', requestId: 'req-1' });
+    assert.deepEqual(op.updateOne.filter, { urlKey: URL_KEY, stepId: 'step-1', requestId: 'req-1' });
+    assert.ok(!(OLD_NAMES.stepId in op.updateOne.update.$setOnInsert), 'the old name is not written on insert');
   });
 
-  test('the index specs that name the old keys are unchanged', () => {
+  test('no index spec names an old key since R3; the step, run and reports-to specs name the new ones', () => {
     const specs = JSON.stringify(dbIndexes);
     const all = Object.values(dbIndexes).flatMap((v) => (Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v).flat() : [])))
       .filter((s) => s && typeof s === 'object' && s.keySpec)
@@ -75,33 +86,43 @@ describe('LIN-4624 characterization 2 and 3: the request-usage key and the index
       .filter((k) => /rootItemId|sessionGroupId|runRecordId|lineage/.test(k))
       .sort();
     assert.ok(specs.length > 0);
-    assert.deepEqual(all, [
-      '{"urlKey":1,"rootItemId":1,"requestId":1}',
-      '{"urlKey":1,"rootItemId":1}',
-      '{"urlKey":1,"rootItemId":1}',
-      '{"urlKey":1,"rootItemId":1}',
-      '{"urlKey":1,"sessionGroupId":1}',
-      '{"urlKey":1,"sessionGroupId":1}'
-    ]);
+    assert.deepEqual(all, [], 'no spec names rootItemId, sessionGroupId, runRecordId or lineage*');
+    const renamed = Object.values(dbIndexes).flatMap((v) => (Array.isArray(v) ? v : []))
+      .filter((s) => s && typeof s === 'object' && s.keySpec && ['dispatch-queue', 'dispatch-history', 'request-usage'].includes(s.collection))
+      .map((s) => `${s.collection} ${JSON.stringify(s.keySpec)}`)
+      .filter((k) => /"(stepId|runId|reportsTo|sessionId)"/.test(k))
+      .sort();
+    assert.deepEqual(renamed, [
+      'dispatch-history {"urlKey":1,"reportsTo":1}',
+      'dispatch-history {"urlKey":1,"runId":1}',
+      'dispatch-history {"urlKey":1,"stepId":1}',
+      'dispatch-queue {"urlKey":1,"reportsTo":1}',
+      'dispatch-queue {"urlKey":1,"runId":1}',
+      'dispatch-queue {"urlKey":1,"stepId":1}',
+      'request-usage {"urlKey":1,"stepId":1,"requestId":1}',
+      'request-usage {"urlKey":1,"stepId":1}'
+    ], 'the eight specs the migration builds (lib/stored-key-migration.js NEW_INDEXES), and none on sessionId');
   });
 });
 
-describe('LIN-4624 characterization 4 to 6: a stored row keeps its old keys', () => {
-  test('a worker row stores sessionId, sessionGroupId, rootItemId and runRecordId under the old names', async () => {
+describe('LIN-4624 characterization 4 to 6: a stored row (the new names since R3) and the lean answer (both names)', () => {
+  test('a worker row stores reportsTo, runId, stepId and passId under the new names only (R3)', async () => {
     const store = makeStore();
     const sup = await store.addItem(URL_KEY, { prompt: 'p', kind: 'autopilot' });
     const w = await store.addItem(URL_KEY, { prompt: 'p', kind: 'implementation', issueIdentifier: 'LIN-1', sessionId: sup._id }, { runRecordId: 'run-1' });
     const doc = await docOf(store, w._id);
-    assert.equal(doc.sessionId, sup._id);
-    assert.equal(doc.sessionGroupId, sup._id);
-    assert.equal(doc.rootItemId, w._id);
-    assert.equal(doc.runRecordId, 'run-1');
+    assert.equal(doc.reportsTo, sup._id);
+    assert.equal(doc.runId, sup._id);
+    assert.equal(doc.stepId, w._id);
+    assert.equal(doc.passId, 'run-1');
+    for (const old of ['sessionId', 'sessionGroupId', 'rootItemId', 'runRecordId']) assert.ok(!(old in doc), `${old} is not stored`);
     const own = await docOf(store, sup._id);
-    assert.equal(own.sessionGroupId, sup._id, 'a fresh root is its own run');
-    assert.equal(own.rootItemId, sup._id);
+    assert.equal(own.runId, sup._id, 'a fresh root is its own run');
+    assert.equal(own.stepId, sup._id);
+    for (const old of ['sessionId', 'sessionGroupId', 'rootItemId']) assert.ok(!(old in own), `${old} is not stored`);
   });
 
-  test('a tagged entry keeps "rootItemId", the first tag sets the row\'s step id, and the step values are stored under lineage*', async () => {
+  test('a tagged entry stores "stepId", the first tag sets the row\'s step id, and the step values are stored under step* (R3)', async () => {
     const store = makeStore();
     const row = await store.addItem(URL_KEY, { prompt: 'p', kind: 'implementation', issueIdentifier: 'LIN-1' });
     const step = '22222222-2222-4222-8222-222222222222';
@@ -109,13 +130,17 @@ describe('LIN-4624 characterization 4 to 6: a stored row keeps its old keys', ()
     await store.addFeedback(row._id, URL_KEY, { message: 'progress', rootItemId: step }, 'runner');
     await store.addFeedback(row._id, URL_KEY, { message: '[done] shipped' }, 'runner');
     const doc = await docOf(store, row._id);
-    assert.equal(doc.feedback[0].rootItemId, step);
-    assert.equal(doc.rootItemId, step);
-    assert.equal(doc.lineageStatus, 'done');
-    assert.ok(doc.lineageCompletedAt, 'completed-at stored');
-    assert.equal(typeof doc.lineageFeedbackCount, 'number');
-    assert.equal(typeof doc.lineageBasis, 'number');
-    assert.equal(doc.lineageStatusBasis, doc.lineageBasis);
+    assert.equal(doc.feedback[0].stepId, step);
+    assert.ok(!('rootItemId' in doc.feedback[0]), 'the old tag name is not stored');
+    assert.equal(doc.stepId, step);
+    assert.equal(doc.stepStatus, 'done');
+    assert.ok(doc.stepCompletedAt, 'completed-at stored');
+    assert.equal(typeof doc.stepFeedbackCount, 'number');
+    assert.equal(typeof doc.stepBasis, 'number');
+    assert.equal(doc.stepStatusBasis, doc.stepBasis);
+    for (const old of ['rootItemId', 'lineageStatus', 'lineageCompletedAt', 'lineageFeedbackCount', 'lineageBasis', 'lineageStatusBasis']) {
+      assert.ok(!(old in doc), `${old} is not stored`);
+    }
   });
 
   test('the lean history read returns sessionId, sessionGroupId and rootItemId on each item', async () => {
@@ -144,13 +169,18 @@ describe('LIN-4624 characterization 4 to 6: a stored row keeps its old keys', ()
   });
 });
 
-describe('LIN-4624 characterization 7: a proxy token keeps runRecordId on its document', () => {
-  test('a dispatch mint for a run stores runRecordId', async () => {
+describe('LIN-4624 characterization 7: a proxy token stores passId (R3) and still answers both names', () => {
+  test('a dispatch mint for a run stores passId only, and validation answers passId and runRecordId', async () => {
     const collection = createMockCollection();
     const tokens = new ProxyTokenStore({ collection });
     tokens.setOwnerCheck(async () => ({ status: 'owner' }));
     const minted = await tokens.createToken(URL_KEY, { ...dispatchMintOptions({ runRecordId: 'run-9' }), scope: 'readWrite', createdBy: 'acct' });
-    assert.equal((await collection.findOne({ _id: minted.tokenId })).runRecordId, 'run-9');
+    const stored = await collection.findOne({ _id: minted.tokenId });
+    assert.equal(stored.passId, 'run-9');
+    assert.ok(!('runRecordId' in stored), 'the old name is not stored');
+    const valid = await tokens.validateToken(minted.token, { touch: false });
+    assert.equal(valid.passId, 'run-9');
+    assert.equal(valid.runRecordId, 'run-9', 'answered under the old name until R4');
   });
 });
 

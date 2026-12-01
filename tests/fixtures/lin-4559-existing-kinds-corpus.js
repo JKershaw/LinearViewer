@@ -82,8 +82,8 @@ export function readSurfaces(feedback, m, messageArg) {
   const terminal = t.findTerminalFeedback(feedback);
   const wake = t.findWakeEvent(feedback);
   const park = t.derivePendingPark(feedback);
-  const row = { _id: 'P', rootItemId: 'P', kind: 'implementation', status: 'taken', dispatchedAt: at(0), resolvedAt: at(1), followUpTo: null, bookkeeping: null, feedback: feedback.map((f) => ({ ...f, rootItemId: 'P' })) };
-  const beat = { _id: 'beat', rootItemId: 'P', kind: 'implementation', status: 'taken', dispatchedAt: at(2), resolvedAt: at(3), followUpTo: 'P', bookkeeping: null, feedback: [] };
+  const row = { _id: 'P', stepId: 'P', kind: 'implementation', status: 'taken', dispatchedAt: at(0), resolvedAt: at(1), followUpTo: null, bookkeeping: null, feedback: feedback.map((f) => ({ ...f, stepId: 'P' })) };
+  const beat = { _id: 'beat', stepId: 'P', kind: 'implementation', status: 'taken', dispatchedAt: at(2), resolvedAt: at(3), followUpTo: 'P', bookkeeping: null, feedback: [] };
   const rawDoc = { _id: 'P', dispatchedAt: new Date(at(0)), feedback: feedback.map((f) => ({ ...f, timestamp: new Date(f.timestamp) })) };
   const digest = m.digest.digestFeedback(rawDoc, { now: T0 + 3600 * 1000 });
   const loop = { loopId: 'P', feedback };

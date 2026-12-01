@@ -51,8 +51,8 @@ function queued(id, extra = {}) {
     abort: false,
     cascade: false,
     sessionId: null,
-    rootItemId: id,
-    runRecordId: id,
+    stepId: id,
+    passId: id,
     feedback: [],
     expiresAt: new Date('2099-01-01T00:00:00.000Z'),
     ...extra
@@ -73,7 +73,7 @@ describe('a take and a feedback through the real dispatch store', () => {
     const run = await runOf('row-impl');
     assert.equal(run.state, 'open');
     assert.equal(run.by, 'implementation');
-    assert.equal(run.lineage, 'row-impl');
+    assert.equal(run.step, 'row-impl');
   });
 
   test('a terminal marker on the row ends its run with the final assistant text', async () => {
@@ -98,7 +98,7 @@ describe('a take and a feedback through the real dispatch store', () => {
     await enqueue(queued('row-impl'));
     await dispatch.takeItem('row-impl', URL_KEY);
     await dispatch.addFeedback('row-impl', URL_KEY, message('Stopped midway.', 'assistant-text'), null, null);
-    await enqueue(queued('abort-1', { abort: true, abortTo: 'row-impl', kind: undefined, runRecordId: undefined, rootItemId: undefined }));
+    await enqueue(queued('abort-1', { abort: true, abortTo: 'row-impl', kind: undefined, passId: undefined, stepId: undefined }));
     await dispatch.takeItem('abort-1', URL_KEY);
     await dispatch.addFeedback('abort-1', URL_KEY, message('[aborted] stopped by Stop'), null, null);
     const target = await runOf('row-impl');
@@ -112,11 +112,11 @@ describe('a take and a feedback through the real dispatch store', () => {
     await dispatch.takeItem('row-impl', URL_KEY);
     await dispatch.addFeedback('row-impl', URL_KEY, message('[done] Task completed'), null, null);
     assert.equal((await runOf('row-impl')).state, 'done');
-    await enqueue(queued('row-wake', { kind: 'wake', runRecordId: 'row-impl', rootItemId: 'row-wake-root', dispatchedAt: LATER }));
+    await enqueue(queued('row-wake', { kind: 'wake', passId: 'row-impl', stepId: 'row-wake-root', dispatchedAt: LATER }));
     await dispatch.takeItem('row-wake', URL_KEY);
     const reopened = await runOf('row-impl');
     assert.equal(reopened.state, 'open');
-    assert.equal(reopened.lineage, 'row-impl', 'a wake keeps its run\'s lineage, not its own rootItemId');
+    assert.equal(reopened.step, 'row-impl', 'a wake keeps its run\'s lineage, not its own rootItemId');
     await dispatch.addFeedback('row-wake', URL_KEY, message('[failed] could not reach the remote'), null, null);
     assert.equal((await runOf('row-impl')).state, 'failed');
   });
@@ -136,7 +136,7 @@ describe('a row that stops being live without a marker ends its run (the closers
   test('a [failed] on one row of a lineage, through the real feedback, ends the run of a sibling closed without a marker as failed', async () => {
     await enqueue(queued('row-impl'));
     await dispatch.takeItem('row-impl', URL_KEY);
-    await enqueue(queued('row-review', { kind: 'review', runRecordId: 'row-review', rootItemId: 'row-impl' }));
+    await enqueue(queued('row-review', { kind: 'review', passId: 'row-review', stepId: 'row-impl' }));
     await dispatch.takeItem('row-review', URL_KEY);
     await dispatch.addFeedback('row-review', URL_KEY, message('[failed] the check could not run'), null, null);
     assert.equal((await runOf('row-review')).state, 'failed');
@@ -162,7 +162,7 @@ describe('a row that stops being live without a marker ends its run (the closers
   test('a hand-off closure of a woken row ends nothing: the successor carries the run on', async () => {
     await enqueue(queued('row-impl'));
     await dispatch.takeItem('row-impl', URL_KEY);
-    await enqueue(queued('row-wake', { kind: 'wake', runRecordId: 'row-impl', rootItemId: 'row-wake-root', dispatchedAt: DISPATCHED }));
+    await enqueue(queued('row-wake', { kind: 'wake', passId: 'row-impl', stepId: 'row-wake-root', dispatchedAt: DISPATCHED }));
     await dispatch.takeItem('row-wake', URL_KEY);
     const closed = await dispatch.closeLineageRows(URL_KEY, 'row-wake-root', {
       beforeDispatchedAt: LATER, exceptId: 'row-successor', kinds: ['wake'], reason: 'handed-on', by: 'addFeedback'

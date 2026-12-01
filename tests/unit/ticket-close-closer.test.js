@@ -72,7 +72,7 @@ describe('ticket-close-closer (LIN-3366)', () => {
 
   // A blocked history row with a decision; quiet for `quietMin` minutes.
   const seedBlocked = (id, { identifier = 'LIN-1', issueId = 'iid-1', decisionId = `dec-${id}`, quietMin = 120, dispatchedAgoMin = quietMin + 20, extra = [], decision = true } = {}) => history.insertOne({
-    _id: id, urlKey: URL_KEY, issueIdentifier: identifier, issueId, rootItemId: id, kind: 'implementation', status: 'taken',
+    _id: id, urlKey: URL_KEY, issueIdentifier: identifier, issueId, stepId: id, kind: 'implementation', status: 'taken',
     dispatchedAt: mins(dispatchedAgoMin), resolvedAt: mins(dispatchedAgoMin - 1), bookkeeping: null,
     feedback: [
       ...(decision ? [{ kind: 'decision', message: JSON.stringify({ decision_id: decisionId, question: 'q', options: [] }), timestamp: mins(quietMin + 10) }] : []),
@@ -137,7 +137,7 @@ describe('ticket-close-closer (LIN-3366)', () => {
     test('blocked and silent rows quiet past the grace are selected; working and recent rows are not', async () => {
       await seedBlocked('old');
       await seedBlocked('recent', { quietMin: 2, dispatchedAgoMin: 3 });
-      await history.insertOne({ _id: 'working', urlKey: URL_KEY, issueIdentifier: 'LIN-1', issueId: 'iid-1', rootItemId: 'working', kind: 'implementation', status: 'taken', dispatchedAt: mins(30), resolvedAt: mins(29), bookkeeping: null, feedback: [{ message: 'tool use heartbeat', timestamp: mins(1) }] });
+      await history.insertOne({ _id: 'working', urlKey: URL_KEY, issueIdentifier: 'LIN-1', issueId: 'iid-1', stepId: 'working', kind: 'implementation', status: 'taken', dispatchedAt: mins(30), resolvedAt: mins(29), bookkeeping: null, feedback: [{ message: 'tool use heartbeat', timestamp: mins(1) }] });
       const c = await prep();
       assert.deepEqual(c.rows.map(r => r.loopId), ['old']);
     });
@@ -146,7 +146,7 @@ describe('ticket-close-closer (LIN-3366)', () => {
       // activity (lib/session-telemetry.js HEARTBEAT_HINT). A live session therefore never reads silent under the
       // 15-minute clock, so the closer leaves it open on a closed ticket.
       await seedBlocked('old');
-      await history.insertOne({ _id: 'beating', urlKey: URL_KEY, issueIdentifier: 'LIN-1', issueId: 'iid-1', rootItemId: 'beating', kind: 'implementation', status: 'taken', dispatchedAt: mins(50), resolvedAt: mins(49), bookkeeping: null, feedback: [{ message: '[working] 12 tools/300s', timestamp: mins(1) }] });
+      await history.insertOne({ _id: 'beating', urlKey: URL_KEY, issueIdentifier: 'LIN-1', issueId: 'iid-1', stepId: 'beating', kind: 'implementation', status: 'taken', dispatchedAt: mins(50), resolvedAt: mins(49), bookkeeping: null, feedback: [{ message: '[working] 12 tools/300s', timestamp: mins(1) }] });
       const c = await prep();
       assert.deepEqual(c.rows.map(r => r.loopId), ['old']);
     });
@@ -154,7 +154,7 @@ describe('ticket-close-closer (LIN-3366)', () => {
       // Dispatched 30 minutes ago with a progress line 12 minutes ago: past the 10-minute grace, inside the clock.
       // Its own lean loop sees only the dispatch (30 min), so per row it would read silent; its step reads 12 min.
       await seedBlocked('old');
-      await history.insertOne({ _id: 'talking', urlKey: URL_KEY, issueIdentifier: 'LIN-1', issueId: 'iid-1', rootItemId: 'talking', kind: 'implementation', status: 'taken', dispatchedAt: mins(30), resolvedAt: mins(29), bookkeeping: null, feedback: [{ message: 'reading the diff', kind: 'assistant-text', timestamp: mins(12) }] });
+      await history.insertOne({ _id: 'talking', urlKey: URL_KEY, issueIdentifier: 'LIN-1', issueId: 'iid-1', stepId: 'talking', kind: 'implementation', status: 'taken', dispatchedAt: mins(30), resolvedAt: mins(29), bookkeeping: null, feedback: [{ message: 'reading the diff', kind: 'assistant-text', timestamp: mins(12) }] });
       const c = await prep();
       assert.deepEqual(c.rows.map(r => r.loopId), ['old']);
     });
@@ -162,7 +162,7 @@ describe('ticket-close-closer (LIN-3366)', () => {
       // Simple Dispatcher re-posts `[stalled?]` every 10 minutes while a session makes no progress (LIN-3358). Counted
       // as activity, the step would never go quiet and the closer would never close it.
       const stalls = [40, 30, 20, 10, 1].map(m => ({ kind: 'heartbeat', message: `[stalled?] no tool activity for ${m + 60}m in implementation`, timestamp: mins(m) }));
-      await history.insertOne({ _id: 'stalled', urlKey: URL_KEY, issueIdentifier: 'LIN-1', issueId: 'iid-1', rootItemId: 'stalled', kind: 'implementation', status: 'taken', dispatchedAt: mins(120), resolvedAt: mins(119), bookkeeping: null, feedback: [{ message: '[working] 3 tools/90s', timestamp: mins(100) }, ...stalls] });
+      await history.insertOne({ _id: 'stalled', urlKey: URL_KEY, issueIdentifier: 'LIN-1', issueId: 'iid-1', stepId: 'stalled', kind: 'implementation', status: 'taken', dispatchedAt: mins(120), resolvedAt: mins(119), bookkeeping: null, feedback: [{ message: '[working] 3 tools/90s', timestamp: mins(100) }, ...stalls] });
       const c = await prep();
       assert.deepEqual(c.rows.map(r => r.loopId), ['stalled']);
     });
@@ -320,7 +320,7 @@ describe('ticket-close-closer (LIN-3366)', () => {
       await reverse('a', 'dec-a');
       // Human re-opens the ruling: un-retire the carrier row too (as the dashboard does by deleting bookkeeping).
       // LIN-4623: a store write moves the row's lineage inputs (`lineageBasis`), so its stored step state is re-derived.
-      await history.updateOne({ _id: 'a' }, { $set: { bookkeeping: null }, $inc: { lineageBasis: 1 } });
+      await history.updateOne({ _id: 'a' }, { $set: { bookkeeping: null }, $inc: { stepBasis: 1 } });
       const first = await close();
       const second = await close();
       assert.equal(first.closedRows, 0);

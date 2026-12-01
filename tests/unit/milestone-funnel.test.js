@@ -248,7 +248,7 @@ describe('isFreshRun agrees with countFreshRunsSince\'s Mongo filter (LIN-3238 #
       dispatchRow(me, PAST(1000), {}),                        // fresh
       dispatchRow(me, PAST(2000), { kind: 'implementation' }), // fresh, any kind
       dispatchRow(me, PAST(3000), { followUpTo: 'p-1' }),     // follow-up
-      dispatchRow(me, PAST(4000), { sessionId: 's-1' }),      // worker continues a run
+      dispatchRow(me, PAST(4000), { reportsTo: 's-1' }),      // worker continues a run (LIN-4626: the stored key)
       dispatchRow(me, PAST(5000), { cascade: true }),         // cascade
       dispatchRow(me, PAST(6000), { kind: 'wake' }),          // wake
       dispatchRow(me, PAST(7000), { abort: true }),           // abort
@@ -338,7 +338,7 @@ describe('stepsForAccountGroup — five steps, three states (LIN-2952)', () => {
     const a = await w.accountStore.createAccount();
     await w.dispatchQueue.insertOne(dispatchRow(a._id, PAST(6000), { abort: true }));
     await w.dispatchQueue.insertOne(dispatchRow(a._id, PAST(5000), { followUpTo: 'parent-1' }));
-    await w.dispatchQueue.insertOne(dispatchRow(a._id, PAST(4500), { sessionId: 'run-1' }));
+    await w.dispatchQueue.insertOne(dispatchRow(a._id, PAST(4500), { reportsTo: 'run-1' }));
     await w.dispatchQueue.insertOne(dispatchRow(a._id, PAST(4000), { cascade: true }));
     await w.dispatchHistory.insertOne(dispatchRow(a._id, PAST(3500), { kind: 'wake' }));
     const goAt = PAST(1000);
@@ -618,7 +618,7 @@ describe('collectMilestoneFunnel — cross-account aggregate (LIN-2952)', () => 
     const w = freshWorld();
     const a = await w.accountStore.createAccount();
     await w.dispatchHistory.insertOne(dispatchRow(a._id, PAST(4000), { followUpTo: 'parent-1' }));
-    await w.dispatchHistory.insertOne(dispatchRow(a._id, PAST(3000), { sessionId: 'run-1' }));
+    await w.dispatchHistory.insertOne(dispatchRow(a._id, PAST(3000), { reportsTo: 'run-1' }));
     await w.dispatchHistory.insertOne(dispatchRow(a._id, PAST(2000), { cascade: true }));
     await w.dispatchHistory.insertOne(dispatchRow(a._id, PAST(1000), { kind: 'wake' }));
 

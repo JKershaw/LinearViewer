@@ -75,7 +75,7 @@ describe('LIN-4559: the store, for a run-speaking post, is unchanged (real Mango
   });
 
   const seed = (id, o = {}) => history.insertOne({
-    _id: id, urlKey: URL_KEY, issueIdentifier: 'LIN-1', rootItemId: 'root-1', kind: 'wake', dispatchedAt: new Date('2026-08-01T00:01:00Z'),
+    _id: id, urlKey: URL_KEY, issueIdentifier: 'LIN-1', stepId: 'root-1', kind: 'wake', dispatchedAt: new Date('2026-08-01T00:01:00Z'),
     resolvedAt: new Date('2026-08-01T00:02:00Z'), status: 'taken', feedback: [], bookkeeping: null, takenByTokenLabel: 'tok', takenByTokenId: null, ...o
   });
   const stamp = async (id) => (await history.findOne({ _id: id })).bookkeeping ?? null;
@@ -84,9 +84,9 @@ describe('LIN-4559: the store, for a run-speaking post, is unchanged (real Mango
     test(`a ${kind ?? 'kind-less'} [done] keeps its rootItemId tag and closes the earlier rows of its lineage`, async () => {
       await seed('poster', { kind: 'implementation' });
       await seed('earlier');
-      await store.addFeedback('poster', URL_KEY, { message: '[done] shipped', rootItemId: 'root-1', ...(kind ? { kind } : {}) }, 'tok');
+      await store.addFeedback('poster', URL_KEY, { message: '[done] shipped', stepId: 'root-1', ...(kind ? { kind } : {}) }, 'tok');
       const [entry] = (await history.findOne({ _id: 'poster' })).feedback;
-      assert.equal(entry.rootItemId, 'root-1');
+      assert.equal(entry.stepId, 'root-1');
       assert.ok(!('agent' in entry));
       assert.equal((await stamp('earlier')).reason, 'lineage-terminal');
     });
@@ -95,7 +95,7 @@ describe('LIN-4559: the store, for a run-speaking post, is unchanged (real Mango
   test('the first tagged run post still fires the handed-on closer', async () => {
     await seed('old-wake', { dispatchedAt: new Date('2026-08-01T00:01:00Z') });
     await seed('newer-wake', { dispatchedAt: new Date('2026-08-01T00:10:00Z'), resolvedAt: new Date('2026-08-01T00:11:00Z') });
-    await store.addFeedback('newer-wake', URL_KEY, { message: 'Picked up the follow-up.', kind: 'assistant-text', rootItemId: 'root-1' }, 'tok');
+    await store.addFeedback('newer-wake', URL_KEY, { message: 'Picked up the follow-up.', kind: 'assistant-text', stepId: 'root-1' }, 'tok');
     assert.equal((await stamp('old-wake')).reason, 'handed-on');
   });
 

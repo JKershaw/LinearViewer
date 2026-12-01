@@ -316,7 +316,7 @@ describe('LIN-4492 — a wake carries the RESUMED parent\'s run (credential at t
       store: world.store, urlKey: URL_KEY, kind, prompt: 'parent work', applyDefaultHarness: false,
       fields: { promptName: kind, issueIdentifier, harness: 'claude-code', dispatchedBy: OWNER }
     });
-    assert.equal(parent.runRecordId, parent._id, 'seed: the factory gave the stage row its own id as its run');
+    assert.equal(parent.passId, parent._id, 'seed: the factory gave the stage row its own id as its run');
     await world.store.takeItem(parent._id, URL_KEY, 'orchestrator');
     return parent._id;
   }
@@ -332,7 +332,7 @@ describe('LIN-4492 — a wake carries the RESUMED parent\'s run (credential at t
     const parentId = await seedFactoryParent(world);
     const childId = await seedChild(world, parentId, { kind: 'survey-task', route: 'dispatch' });
     const childRow = [...world.collection._docs, ...world.historyCollection._docs].find(d => d._id === childId);
-    assert.ok(!childRow.runRecordId, 'seed: the reporting child has no run of its own, so a run on the wake can only be the parent\'s');
+    assert.ok(!childRow.passId, 'seed: the reporting child has no run of its own, so a run on the wake can only be the parent\'s');
 
     const provision = buildHeldWakeProvisionerFactory({
       proxyTokenStore: world.tokenStore, baseUrl: 'http://127.0.0.1', store: world.store
@@ -346,12 +346,12 @@ describe('LIN-4492 — a wake carries the RESUMED parent\'s run (credential at t
 
     const wake = wakeFor(world, parentId);
     const status = await world.store.getItemStatus(URL_KEY, wake._id);
-    assert.equal(status.runRecordId, parentId, 'the wake row, read back through getItemStatus, carries the parent\'s run');
+    assert.equal(status.passId, parentId, 'the wake row, read back through getItemStatus, carries the parent\'s run');
 
     // And the exchanged working token the woken session actually holds.
     const working = await world.tokenStore.exchangeBootstrapToken(wake.bootstrapToken);
     const validated = await world.tokenStore.validateToken(working.token);
     assert.equal(validated.origin, 'dispatch');
-    assert.equal(validated.runRecordId, parentId);
+    assert.equal(validated.passId, parentId);
   });
 });

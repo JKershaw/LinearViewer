@@ -116,7 +116,7 @@ test('a worker dispatch carrying the forwarded sessionId is stored untouched', a
   });
 
   assert.equal(worker.prompt, workerPrompt);
-  assert.equal(worker.sessionId, autopilot._id);
+  assert.equal(worker.reportsTo, autopilot._id); // LIN-4626: stored as `reportsTo` (the raw row no longer carries `sessionId`)
 });
 
 // LIN-4025: a note sent to a RUNNING autopilot is a follow-up (`followUpTo` = the

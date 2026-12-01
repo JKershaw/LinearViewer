@@ -129,7 +129,7 @@ describe('LIN-4373 — a build [done] queues one leftover row and holds the wake
     assert.equal(row.followUpTo, b._id, 'it resumes the build row itself');
     assert.equal(row.force, true, 'forced: the build just posted its terminal');
     assert.equal(row.issueIdentifier, 'LIN-7', 'inherited from the build (once-per-ticket scope)');
-    assert.equal(row.rootItemId, b.rootItemId, 'in the build lineage, so /cost reads it with the build');
+    assert.equal(row.stepId, b.stepId, 'in the build lineage, so /cost reads it with the build');
     assert.equal(row.dispatchedBy, OWNER, "owner: the root's dispatchedBy");
     assert.match(row.prompt, /^# Leftovers: LIN-/m, 'the leftover prompt names its ticket (LIN-4495: no answer heading)');
     assert.ok(row.prompt.includes(PR), 'the prompt names the PR');
@@ -723,11 +723,11 @@ describe('LIN-4373 — the leftover step shows its own cost', () => {
     const { b } = await heldBuild(world);
     const l = await takeLeftover(world);
     const rows = world.historyCollection._docs
-      .filter(d => d.rootItemId === b.rootItemId)
+      .filter(d => d.stepId === b.stepId)
       .map(d => ({ ...d, id: d._id, dispatchedAt: d.dispatchedAt.toISOString() }));
     const at = (row, ms) => new Date(new Date(row.dispatchedAt).getTime() + ms).toISOString();
     const record = (itemId, requestId, when, costUsd) => ({
-      rootItemId: b.rootItemId, itemId, requestId, at: when, updatedAt: when, harness: 'claude-code', model: 'claude-opus-5-5',
+      stepId: b.stepId, itemId, requestId, at: when, updatedAt: when, harness: 'claude-code', model: 'claude-opus-5-5',
       effort: 'high', inputTokens: 1000, outputTokens: 100, cacheCreationInputTokens: 0, cacheCreation1hInputTokens: 0, cacheReadInputTokens: 0, costUsd
     });
     const bRow = rows.find(r => r._id === b._id);
@@ -736,7 +736,7 @@ describe('LIN-4373 — the leftover step shows its own cost', () => {
       record(b._id, 'q1', at(bRow, 1000), 1.0),
       record(l._id, 'q2', at(lRow, 1000), 0.25)
     ]);
-    const session = result.workerSessions.find(s => s.stepId === b.rootItemId);
+    const session = result.workerSessions.find(s => s.stepId === b.stepId);
     const entry = session.dispatches.find(d => d.kind === 'leftover');
     assert.ok(entry, JSON.stringify(session.dispatches));
     assert.equal(entry.itemId, l._id);

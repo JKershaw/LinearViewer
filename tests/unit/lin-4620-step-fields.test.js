@@ -28,16 +28,16 @@ const NOW = Date.now();
 const ago = (min) => new Date(NOW - min * 60_000);
 const silent = () => {};
 
-const entry = (message, min, rootItemId) => ({ message, timestamp: ago(min), ...(rootItemId ? { rootItemId } : {}) });
+const entry = (message, min, rootItemId) => ({ message, timestamp: ago(min), ...(rootItemId ? { stepId: rootItemId } : {}) });
 function row(id, min, extra = {}) {
   return {
     _id: id, urlKey: URL_KEY, status: 'taken', issueIdentifier: 'LIN-4620', promptName: 'p', kind: 'implementation', target: 'cli', prompt: 'p',
     dispatchedAt: ago(min), resolvedAt: ago(min), feedback: [], bookkeeping: null, takenByTokenLabel: TOKEN, takenByTokenId: null,
-    rootItemId: id, feedbackVersion: 0, ...extra
+    stepId: id, feedbackVersion: 0, ...extra
   };
 }
 /** A row as the per-row rule left it: fresh by basis, no rule version, its own (now stale) status. */
-const legacy = (r, lineageStatus, extra = {}) => ({ ...r, lineageStatus, lineageCompletedAt: null, lineageFeedbackCount: r.feedback.length, lineageBasis: 0, lineageStatusBasis: 0, ...extra });
+const legacy = (r, stepStatus, extra = {}) => ({ ...r, stepStatus, stepCompletedAt: null, stepFeedbackCount: r.feedback.length, stepBasis: 0, stepStatusBasis: 0, ...extra });
 
 async function storeWith(history = [], queue = []) {
   const h = createMockCollection();
@@ -79,15 +79,15 @@ async function get(app, path) {
 /** The reworked step: b's [done], then b-rework taken after it. b was stored under the per-row rule as `done`. */
 function reworkedStep() {
   const b = row('b', 120, { feedback: [entry('[done] PR opened', 100, 'b')] });
-  const rework = row('b-rework', 30, { followUpTo: 'b', rootItemId: 'b', feedback: [entry('addressing review', 5, 'b')] });
-  return { legacyB: legacy(b, 'done', { lineageCompletedAt: ago(100) }), rework };
+  const rework = row('b-rework', 30, { followUpTo: 'b', stepId: 'b', feedback: [entry('addressing review', 5, 'b')] });
+  return { legacyB: legacy(b, 'done', { stepCompletedAt: ago(100) }), rework };
 }
 
 describe('every row stores its step\'s values with the rule version', () => {
   test('state, last activity and version on every row of a step; a never-ran row reads stopped', async () => {
     const { history } = await storeWith([
       row('s', 60, { feedback: [entry('[done] x', 40, 's')] }),
-      row('s-rework', 20, { followUpTo: 's', rootItemId: 's', feedback: [entry('more', 3, 's')] }),
+      row('s-rework', 20, { followUpTo: 's', stepId: 's', feedback: [entry('more', 3, 's')] }),
       row('never', 50, { status: 'cancelled' })
     ]);
     await recomputeLineageRows(history, URL_KEY, ['s', 's-rework', 'never']);
@@ -104,10 +104,10 @@ describe('every row stores its step\'s values with the rule version', () => {
   });
 
   test('a tagged entry carries the step clock to the step\'s other rows ($max in the fan-out) and to its own row', async () => {
-    const { store, history } = await storeWith([row('s', 60), row('s-2', 50, { followUpTo: 's', rootItemId: 's' })]);
+    const { store, history } = await storeWith([row('s', 60), row('s-2', 50, { followUpTo: 's', stepId: 's' })]);
     await recomputeLineageRows(history, URL_KEY, ['s', 's-2']);
     const before = (await history.findOne({ _id: 's' })).stepLastActivityAt.getTime();
-    await store.addFeedback('s-2', URL_KEY, { message: 'heartbeat', rootItemId: 's' }, TOKEN);
+    await store.addFeedback('s-2', URL_KEY, { message: 'heartbeat', stepId: 's' }, TOKEN);
     const s = await history.findOne({ _id: 's' });
     const s2 = await history.findOne({ _id: 's-2' });
     assert.ok(s.stepLastActivityAt.getTime() > before, 'the sibling\'s clock moved');
@@ -117,8 +117,8 @@ describe('every row stores its step\'s values with the rule version', () => {
   test('the archive seeds carry the version: a cancelled archive is born fresh, a taken one is not', () => {
     assert.ok(isLineageFresh({ ...stepState.LINEAGE_STATIC_SEED }));
     assert.equal(isLineageFresh({ ...stepState.LINEAGE_TAKEN_SEED }), false);
-    assert.equal(isLineageFresh({ lineageBasis: 0, lineageStatusBasis: 0 }), false, 'no version: never fresh');
-    assert.equal(isLineageFresh({ lineageBasis: 0, lineageStatusBasis: 0, stepRuleVersion: STEP_RULE_VERSION - 1 }), false, 'an older version: never fresh');
+    assert.equal(isLineageFresh({ stepBasis: 0, stepStatusBasis: 0 }), false, 'no version: never fresh');
+    assert.equal(isLineageFresh({ stepBasis: 0, stepStatusBasis: 0, stepRuleVersion: STEP_RULE_VERSION - 1 }), false, 'an older version: never fresh');
   });
 });
 
@@ -127,14 +127,14 @@ describe('the legacy-row witness: a row derived under the old rule is re-derived
     const { legacyB, rework } = reworkedStep();
     const { store, history } = await storeWith([legacyB, rework]);
     await recomputeLineageRows(history, URL_KEY, ['b-rework']);
-    assert.equal((await history.findOne({ _id: 'b' })).lineageStatus, 'done', 'precondition: stored done under the old rule');
+    assert.equal((await history.findOne({ _id: 'b' })).stepStatus, 'done', 'precondition: stored done under the old rule');
     const app = proxyApp(store);
     const done = await get(app, '/api/proxy/dispatch?status=done');
     assert.deepEqual(done.items.map(i => i.id), [], 'the persisted done is not served under ?status=done');
     const list = await get(app, '/api/proxy/dispatch');
     assert.equal(list.items.find(i => i.id === 'b').status, 'taken', 'served as the step\'s state: working');
     const healed = await history.findOne({ _id: 'b' });
-    assert.equal(healed.lineageStatus, null, 'written back');
+    assert.equal(healed.stepStatus, null, 'written back');
     assert.equal(healed.stepState, 'working');
     assert.equal(healed.stepRuleVersion, STEP_RULE_VERSION);
   });
@@ -145,7 +145,7 @@ describe('the legacy-row witness: a row derived under the old rule is re-derived
     const out = await stepState.backfillStepRuleVersion({ history, log: silent });
     assert.equal(out.rederived, 2);
     const b = await history.findOne({ _id: 'b' });
-    assert.equal(b.lineageStatus, null);
+    assert.equal(b.stepStatus, null);
     assert.equal(b.stepState, 'working');
     assert.equal(b.stepRuleVersion, STEP_RULE_VERSION);
   });
@@ -227,10 +227,10 @@ describe('backfillStepRuleVersion over a mixed store', () => {
 describe('runStatesOf: a run\'s state from the stored rows alone', () => {
   async function storedRun(workerActivityMin) {
     const { history } = await storeWith([
-      row('sup', 90, { kind: 'autopilot', sessionGroupId: 'sup' }),
-      row('w1', 88, { sessionId: 'sup', sessionGroupId: 'sup', feedback: [entry('[done] half', 30, 'w1')] }),
-      row('w2', 87, { sessionId: 'sup', sessionGroupId: 'sup', feedback: [entry('building', workerActivityMin, 'w2')] }),
-      row('wake', 30, { kind: 'wake', followUpTo: 'sup', sessionId: 'sup', sessionGroupId: 'sup', rootItemId: 'sup', feedback: [entry('[done] all dispatched', 10, 'sup')] })
+      row('sup', 90, { kind: 'autopilot', runId: 'sup' }),
+      row('w1', 88, { sessionId: 'sup', runId: 'sup', feedback: [entry('[done] half', 30, 'w1')] }),
+      row('w2', 87, { sessionId: 'sup', runId: 'sup', feedback: [entry('building', workerActivityMin, 'w2')] }),
+      row('wake', 30, { kind: 'wake', followUpTo: 'sup', sessionId: 'sup', runId: 'sup', stepId: 'sup', feedback: [entry('[done] all dispatched', 10, 'sup')] })
     ]);
     await recomputeLineageRows(history, URL_KEY, ['sup', 'w1', 'w2', 'wake']);
     return (await history.find({ urlKey: URL_KEY }, { projection: { prompt: 0, feedback: 0, feedbackDigest: 0 } }).toArray());
@@ -265,7 +265,7 @@ describe('scheduleStepBackfills', () => {
     const out = await handle.done;
     assert.equal(out.wakes.stamped, 1);
     assert.equal(out.rule.rederived, 2);
-    assert.equal((await history.findOne({ _id: 'w' })).rootItemId, 'sup');
+    assert.equal((await history.findOne({ _id: 'w' })).stepId, 'sup');
   });
 
   test('cancelled before it starts, it resolves null and writes nothing', async () => {

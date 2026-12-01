@@ -36,7 +36,7 @@ function setup() {
 
 // Insert an archived dispatch row directly (bypassing the hooks) so we control the
 // exact cross-session fixture the equivalence spike needs.
-function archive(historyCollection, { id, issueIdentifier, sessionId = null, sessionGroupId = null, kind = 'implementation', followUpTo = null, dispatchedAtMs, resolvedAtMs, feedback = [], maxTasks = null }) {
+function archive(historyCollection, { id, issueIdentifier, sessionId = null, runId = null, kind = 'implementation', followUpTo = null, dispatchedAtMs, resolvedAtMs, feedback = [], maxTasks = null }) {
   historyCollection._docs.push({
     _id: id,
     urlKey: URL_KEY,
@@ -52,8 +52,9 @@ function archive(historyCollection, { id, issueIdentifier, sessionId = null, ses
     target: 'cli',
     repo: null,
     followUpTo,
-    sessionId,
-    sessionGroupId,
+    // LIN-4626 (R3): the raw row carries the reports-to edge and the run id under their stored names.
+    reportsTo: sessionId,
+    runId,
     // LIN-2934: budget bound, only meaningful on the kind:'autopilot' anchor row.
     maxTasks,
     status: 'taken',
@@ -363,7 +364,7 @@ test('LIN-1341: a STAMPED followUpTo chain rooted at a standalone/manual dispatc
   // equal to M3's own dispatch id — exactly what createDispatchItem's follow-up
   // inheritance seam would stamp (LIN-1341).
   archive(historyCollection, { id: 'M3', issueIdentifier: 'LIN-505', dispatchedAtMs: min(54), resolvedAtMs: min(55) });
-  archive(historyCollection, { id: 'F3', issueIdentifier: 'LIN-506', followUpTo: 'M3', sessionGroupId: 'M3', kind: 'custom', dispatchedAtMs: min(56), resolvedAtMs: min(57) });
+  archive(historyCollection, { id: 'F3', issueIdentifier: 'LIN-506', followUpTo: 'M3', runId: 'M3', kind: 'custom', dispatchedAtMs: min(56), resolvedAtMs: min(57) });
   status(statusCollection, { id: 'AS-m3', taskIdentifier: 'LIN-505', tsMs: min(54) + 15 * 1000 });
 
   const full = await getRunsForWorkspace(URL_KEY, { dispatchStore, agentStatusStore, lean: true });
@@ -384,9 +385,9 @@ test('LIN-1341: a STAMPED followUpTo reply closure is discovered via the direct 
   // Re-seed F with a stamped sessionGroupId equal to W's own sessionId (the
   // group a reply to an autopilot worker inherits) — mirrors the fixture at
   // seedFollowUpFixture, but the row is now stamped so _collectSessionIssues's
-  // new {sessionGroupId} query (not just the followUpTo BFS) must gather it.
+  // new {runId} query (not just the followUpTo BFS) must gather it.
   const f = historyCollection._docs.find(d => d._id === 'F');
-  f.sessionGroupId = 'S';
+  f.runId = 'S';
 
   const full = await getRunsForWorkspace(URL_KEY, { dispatchStore, agentStatusStore, lean: true });
   const fullS = full.find(s => s.sessionId === 'S');
@@ -538,7 +539,7 @@ function seedTitlelessFixture({ historyCollection, statusCollection }) {
   historyCollection._docs.push({
     _id: 'A1', urlKey: URL_KEY, prompt: 'p', promptName: 'autopilot', kind: 'autopilot',
     issueId: 'id-LIN-701', issueIdentifier: 'LIN-701', issueTitle: null, issueUrl: null,
-    dispatchedAt: new Date(min(0)), dispatchedBy: 'account-A', sessionId: null, status: 'resolved',
+    dispatchedAt: new Date(min(0)), dispatchedBy: 'account-A', reportsTo: null, status: 'resolved',
     resolvedAt: new Date(min(1)), feedback: [{ message: '[done] shipped', url: null, urlLabel: null, timestamp: new Date(min(1)) }],
     historyExpiresAt: new Date(min(0) + 30 * 24 * 60 * 60 * 1000)
   });
@@ -552,14 +553,14 @@ function seedMultiOwnerTitlelessFixture({ historyCollection, statusCollection })
   historyCollection._docs.push({
     _id: 'A1', urlKey: URL_KEY, prompt: 'p', promptName: 'autopilot', kind: 'autopilot',
     issueId: 'id-LIN-701', issueIdentifier: 'LIN-701', issueTitle: null, issueUrl: null,
-    dispatchedAt: new Date(min(0)), dispatchedBy: 'account-A', sessionId: null, status: 'resolved',
+    dispatchedAt: new Date(min(0)), dispatchedBy: 'account-A', reportsTo: null, status: 'resolved',
     resolvedAt: new Date(min(1)), feedback: [{ message: '[done] shipped', url: null, urlLabel: null, timestamp: new Date(min(1)) }],
     historyExpiresAt: new Date(min(0) + 30 * 24 * 60 * 60 * 1000)
   });
   historyCollection._docs.push({
     _id: 'W1', urlKey: URL_KEY, prompt: 'p', promptName: 'implementation', kind: 'implementation',
     issueId: 'id-LIN-702', issueIdentifier: 'LIN-702', issueTitle: null, issueUrl: null,
-    dispatchedAt: new Date(min(2)), dispatchedBy: 'account-B', sessionId: 'A1', status: 'resolved',
+    dispatchedAt: new Date(min(2)), dispatchedBy: 'account-B', reportsTo: 'A1', status: 'resolved',
     resolvedAt: new Date(min(3)), feedback: [{ message: '[done] shipped', url: null, urlLabel: null, timestamp: new Date(min(3)) }],
     historyExpiresAt: new Date(min(2) + 30 * 24 * 60 * 60 * 1000)
   });
@@ -612,7 +613,7 @@ test('LIN-1986: no derivable owner (every candidate loop\'s dispatchedBy is null
   historyCollection._docs.push({
     _id: 'A1', urlKey: URL_KEY, prompt: 'p', promptName: 'autopilot', kind: 'autopilot',
     issueId: 'id-LIN-701', issueIdentifier: 'LIN-701', issueTitle: null, issueUrl: null,
-    dispatchedAt: new Date(min(0)), dispatchedBy: null, sessionId: null, status: 'resolved',
+    dispatchedAt: new Date(min(0)), dispatchedBy: null, reportsTo: null, status: 'resolved',
     resolvedAt: new Date(min(1)), feedback: [{ message: '[done] shipped', url: null, urlLabel: null, timestamp: new Date(min(1)) }],
     historyExpiresAt: new Date(min(0) + 30 * 24 * 60 * 60 * 1000)
   });

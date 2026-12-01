@@ -86,36 +86,37 @@ const KICKOFF_BODY = {
   sessionId: 'sess-1', subscription: 'everything', model: 'm', harness: 'claude-code', effort: 'high', maxTasks: 3
 };
 
-// The `addItem` argument's key set per lane: the lane's row keys plus what the factory adds.
+// The `addItem` argument's key set per lane: the lane's row keys plus what the factory adds. The reports-to edge's row
+// key is `reportsTo` since LIN-4626 (R3 flipped the stored name; the inputs above still send the old name `sessionId`).
 const EXPECTED = {
   'S session dispatch': [
     'abort', 'abortTo', 'bootstrapToken', 'cascade', 'consumerLastSeenAt', 'dispatchedBy', 'effort', 'followUpTo',
     'force', 'harness', 'issueId', 'issueIdentifier', 'issueSource', 'issueTitle', 'issueUrl', 'jobId', 'kind', 'maxTasks',
-    'model', 'periodicalId', 'presetConfig', 'presetName', 'prompt', 'promptName', 'queueIfBusy', 'repo', 'sessionId',
+    'model', 'periodicalId', 'presetConfig', 'presetName', 'prompt', 'promptName', 'queueIfBusy', 'repo', 'reportsTo',
     'stopAt', 'subscription', 'target', 'terminal', 'variant', 'waitForFollowUps'
   ],
   'P proxy dispatch': [
     'abort', 'abortTo', 'bootstrapToken', 'cascade', 'consumerLastSeenAt', 'dispatchedBy', 'effort', 'followUpTo',
     'force', 'harness', 'issueId', 'issueIdentifier', 'issueSource', 'issueTitle', 'issueUrl', 'jobId', 'kind', 'maxTasks',
-    'model', 'periodicalId', 'presetConfig', 'presetName', 'prompt', 'promptName', 'queueIfBusy', 'repo', 'sessionId',
+    'model', 'periodicalId', 'presetConfig', 'presetName', 'prompt', 'promptName', 'queueIfBusy', 'repo', 'reportsTo',
     'subscription', 'target', 'terminal', 'waitForFollowUps'
   ],
   'Ro recommend-and-dispatch, verb override': [
     'bootstrapToken', 'consumerLastSeenAt', 'dispatchedBy', 'effort', 'followUpTo', 'force', 'harness', 'issueId',
     'issueIdentifier', 'issueSource', 'issueTitle', 'issueUrl', 'jobId', 'kind', 'model', 'periodicalId', 'presetConfig',
-    'presetName', 'prompt', 'promptName', 'queueIfBusy', 'repo', 'sessionId', 'subscription', 'target', 'terminal',
+    'presetName', 'prompt', 'promptName', 'queueIfBusy', 'repo', 'reportsTo', 'subscription', 'target', 'terminal',
     'waitForFollowUps'
   ],
   'Rl recommend-and-dispatch, LLM descent': [
     'bootstrapToken', 'consumerLastSeenAt', 'dispatchedBy', 'effort', 'followUpTo', 'force', 'harness', 'issueId',
     'issueIdentifier', 'issueSource', 'issueTitle', 'issueUrl', 'jobId', 'kind', 'model', 'periodicalId', 'presetConfig',
-    'presetName', 'prompt', 'promptName', 'queueIfBusy', 'repo', 'sessionId', 'subscription', 'target', 'terminal',
+    'presetName', 'prompt', 'promptName', 'queueIfBusy', 'repo', 'reportsTo', 'subscription', 'target', 'terminal',
     'waitForFollowUps'
   ],
   'K kickoff': [
     'bootstrapToken', 'consumerLastSeenAt', 'dispatchedBy', 'effort', 'grantDeclaration', 'harness',
     'issueIdentifier', 'issueSource', 'issueTitle', 'jobId', 'kind', 'maxTasks', 'model', 'presetConfig', 'presetName', 'prompt',
-    'promptName', 'repo', 'sessionId', 'subscription', 'target', 'terminal', 'variant', 'waitForFollowUps'
+    'promptName', 'repo', 'reportsTo', 'subscription', 'target', 'terminal', 'variant', 'waitForFollowUps'
   ]
 };
 

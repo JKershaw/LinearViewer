@@ -52,28 +52,28 @@ beforeEach(async () => {
   raw = db.collection(REQUEST_USAGE_COLLECTION);
   history = db.collection(HISTORY_COLLECTION);
   // The two declared specs, as ensureIndexes would build them.
-  await raw.createIndex({ urlKey: 1, rootItemId: 1, requestId: 1 }, { unique: true });
-  await raw.createIndex({ urlKey: 1, rootItemId: 1 });
+  await raw.createIndex({ urlKey: 1, stepId: 1, requestId: 1 }, { unique: true });
+  await raw.createIndex({ urlKey: 1, stepId: 1 });
   store = new RequestUsageStore({ collection: raw, historyCollection: history });
 });
 
 const docsOf = async (filter = {}) => raw.find(filter).toArray();
 const one = async (requestId, urlKey = 'ws-a', rootItemId = 'root-1') =>
-  raw.findOne({ urlKey, rootItemId, requestId });
+  raw.findOne({ urlKey, stepId: rootItemId, requestId });
 
 describe('RequestUsageStore.upsertRecords — the upsert contract', () => {
   test('a record posted twice leaves one document', async () => {
     const r = record('msg_1', { inputTokens: 100, outputTokens: 10 });
-    await store.upsertRecords({ urlKey: 'ws-a', rootItemId: 'root-1', itemId: 'item-1', records: [r], now: NOW });
-    await store.upsertRecords({ urlKey: 'ws-a', rootItemId: 'root-1', itemId: 'item-1', records: [r], now: LATER });
+    await store.upsertRecords({ urlKey: 'ws-a', stepId: 'root-1', itemId: 'item-1', records: [r], now: NOW });
+    await store.upsertRecords({ urlKey: 'ws-a', stepId: 'root-1', itemId: 'item-1', records: [r], now: LATER });
     assert.equal((await docsOf({ requestId: 'msg_1' })).length, 1);
   });
 
   test('a larger repost grows the usage fields', async () => {
     const small = record('msg_1', { inputTokens: 100, outputTokens: 10, cacheReadInputTokens: 5 });
     const grown = record('msg_1', { inputTokens: 100, outputTokens: 240, cacheReadInputTokens: 5, cacheCreationInputTokens: 30 });
-    await store.upsertRecords({ urlKey: 'ws-a', rootItemId: 'root-1', itemId: 'item-1', records: [small], now: NOW });
-    await store.upsertRecords({ urlKey: 'ws-a', rootItemId: 'root-1', itemId: 'item-1', records: [grown], now: LATER });
+    await store.upsertRecords({ urlKey: 'ws-a', stepId: 'root-1', itemId: 'item-1', records: [small], now: NOW });
+    await store.upsertRecords({ urlKey: 'ws-a', stepId: 'root-1', itemId: 'item-1', records: [grown], now: LATER });
     const doc = await one('msg_1');
     assert.equal(doc.outputTokens, 240, 'a streamed message that grew since the last post grows in the store');
     assert.equal(doc.cacheCreationInputTokens, 30);
@@ -83,38 +83,38 @@ describe('RequestUsageStore.upsertRecords — the upsert contract', () => {
   test('a smaller repost leaves the usage fields unchanged', async () => {
     const big = record('msg_1', { inputTokens: 100, outputTokens: 240 });
     const small = record('msg_1', { inputTokens: 100, outputTokens: 10 });
-    await store.upsertRecords({ urlKey: 'ws-a', rootItemId: 'root-1', itemId: 'item-1', records: [big], now: NOW });
-    await store.upsertRecords({ urlKey: 'ws-a', rootItemId: 'root-1', itemId: 'item-1', records: [small], now: LATER });
+    await store.upsertRecords({ urlKey: 'ws-a', stepId: 'root-1', itemId: 'item-1', records: [big], now: NOW });
+    await store.upsertRecords({ urlKey: 'ws-a', stepId: 'root-1', itemId: 'item-1', records: [small], now: LATER });
     assert.equal((await one('msg_1')).outputTokens, 240, 'a smaller repost never shrinks a record');
   });
 
   test('the same record reposted is a no-op on every usage field', async () => {
     const r = record('msg_1', { inputTokens: 7, outputTokens: 3, cacheReadInputTokens: 2 });
-    await store.upsertRecords({ urlKey: 'ws-a', rootItemId: 'root-1', itemId: 'item-1', records: [r], now: NOW });
+    await store.upsertRecords({ urlKey: 'ws-a', stepId: 'root-1', itemId: 'item-1', records: [r], now: NOW });
     const before = await one('msg_1');
-    await store.upsertRecords({ urlKey: 'ws-a', rootItemId: 'root-1', itemId: 'item-1', records: [r], now: LATER });
+    await store.upsertRecords({ urlKey: 'ws-a', stepId: 'root-1', itemId: 'item-1', records: [r], now: LATER });
     const after = await one('msg_1');
     for (const f of USAGE_TOKEN_FIELDS) assert.equal(after[f], before[f], f);
   });
 
   test('native costUsd grows with $max like the token fields', async () => {
-    await store.upsertRecords({ urlKey: 'ws-a', rootItemId: 'root-1', itemId: 'i', records: [record('m', { inputTokens: 1 }, { costUsd: 0.25 })], now: NOW });
-    await store.upsertRecords({ urlKey: 'ws-a', rootItemId: 'root-1', itemId: 'i', records: [record('m', { inputTokens: 1 }, { costUsd: 0.1 })], now: LATER });
+    await store.upsertRecords({ urlKey: 'ws-a', stepId: 'root-1', itemId: 'i', records: [record('m', { inputTokens: 1 }, { costUsd: 0.25 })], now: NOW });
+    await store.upsertRecords({ urlKey: 'ws-a', stepId: 'root-1', itemId: 'i', records: [record('m', { inputTokens: 1 }, { costUsd: 0.1 })], now: LATER });
     assert.equal((await one('m')).costUsd, 0.25);
-    await store.upsertRecords({ urlKey: 'ws-a', rootItemId: 'root-1', itemId: 'i', records: [record('m', { inputTokens: 1 }, { costUsd: 0.5 })], now: LATER });
+    await store.upsertRecords({ urlKey: 'ws-a', stepId: 'root-1', itemId: 'i', records: [record('m', { inputTokens: 1 }, { costUsd: 0.5 })], now: LATER });
     assert.equal((await one('m')).costUsd, 0.5);
   });
 
   test('a record without costUsd stores none (no stored price, no null costUsd)', async () => {
-    await store.upsertRecords({ urlKey: 'ws-a', rootItemId: 'root-1', itemId: 'i', records: [record('m', { inputTokens: 1 })], now: NOW });
+    await store.upsertRecords({ urlKey: 'ws-a', stepId: 'root-1', itemId: 'i', records: [record('m', { inputTokens: 1 })], now: NOW });
     const doc = await one('m');
     assert.equal('costUsd' in doc, false);
     assert.equal('price' in doc, false);
   });
 
   test('identity and metadata are set on insert and never overwritten by a repost', async () => {
-    await store.upsertRecords({ urlKey: 'ws-a', rootItemId: 'root-1', itemId: 'item-1', issueIdentifier: 'LIN-1', records: [record('m', { inputTokens: 1 }, { model: 'claude-haiku-5-5', harness: 'claude-code' })], now: NOW });
-    await store.upsertRecords({ urlKey: 'ws-a', rootItemId: 'root-1', itemId: 'item-2', issueIdentifier: 'LIN-2', records: [record('m', { inputTokens: 2 }, { model: 'claude-opus-5-5', harness: 'opencode' })], now: LATER });
+    await store.upsertRecords({ urlKey: 'ws-a', stepId: 'root-1', itemId: 'item-1', issueIdentifier: 'LIN-1', records: [record('m', { inputTokens: 1 }, { model: 'claude-haiku-5-5', harness: 'claude-code' })], now: NOW });
+    await store.upsertRecords({ urlKey: 'ws-a', stepId: 'root-1', itemId: 'item-2', issueIdentifier: 'LIN-2', records: [record('m', { inputTokens: 2 }, { model: 'claude-opus-5-5', harness: 'opencode' })], now: LATER });
     const doc = await one('m');
     assert.equal(doc.itemId, 'item-1');
     assert.equal(doc.issueIdentifier, 'LIN-1');
@@ -126,9 +126,9 @@ describe('RequestUsageStore.upsertRecords — the upsert contract', () => {
 
   test('rootItemId and urlKey are part of the identity: the same requestId under another anchor is another document', async () => {
     const r = record('msg_1', { inputTokens: 1 });
-    await store.upsertRecords({ urlKey: 'ws-a', rootItemId: 'root-1', itemId: 'i', records: [r], now: NOW });
-    await store.upsertRecords({ urlKey: 'ws-a', rootItemId: 'root-2', itemId: 'i', records: [r], now: NOW });
-    await store.upsertRecords({ urlKey: 'ws-b', rootItemId: 'root-1', itemId: 'i', records: [r], now: NOW });
+    await store.upsertRecords({ urlKey: 'ws-a', stepId: 'root-1', itemId: 'i', records: [r], now: NOW });
+    await store.upsertRecords({ urlKey: 'ws-a', stepId: 'root-2', itemId: 'i', records: [r], now: NOW });
+    await store.upsertRecords({ urlKey: 'ws-b', stepId: 'root-1', itemId: 'i', records: [r], now: NOW });
     assert.equal((await docsOf({ requestId: 'msg_1' })).length, 3);
   });
 
@@ -136,7 +136,7 @@ describe('RequestUsageStore.upsertRecords — the upsert contract', () => {
     let sent = 0;
     const fake = { bulkWrite: async () => { sent++; } };
     const s = new RequestUsageStore({ collection: fake, historyCollection: {} });
-    assert.deepEqual(await s.upsertRecords({ urlKey: 'ws-a', rootItemId: 'r', itemId: 'i', records: [], now: NOW }), { upserted: 0 });
+    assert.deepEqual(await s.upsertRecords({ urlKey: 'ws-a', stepId: 'r', itemId: 'i', records: [], now: NOW }), { upserted: 0 });
     assert.equal(sent, 0);
   });
 
@@ -147,8 +147,8 @@ describe('RequestUsageStore.upsertRecords — the upsert contract', () => {
 
 describe('upsertOpFor — the operator split', () => {
   test('identity in the filter, metadata in $setOnInsert, usage and updatedAt in $max, no null costUsd', () => {
-    const op = upsertOpFor({ urlKey: 'ws-a', rootItemId: 'root-1', itemId: 'i', issueIdentifier: null, record: record('m', { outputTokens: 4 }), now: NOW }).updateOne;
-    assert.deepEqual(op.filter, { urlKey: 'ws-a', rootItemId: 'root-1', requestId: 'm' });
+    const op = upsertOpFor({ urlKey: 'ws-a', stepId: 'root-1', itemId: 'i', issueIdentifier: null, record: record('m', { outputTokens: 4 }), now: NOW }).updateOne;
+    assert.deepEqual(op.filter, { urlKey: 'ws-a', stepId: 'root-1', requestId: 'm' });
     assert.deepEqual(Object.keys(op.update.$setOnInsert).sort(), ['agent', 'at', 'effort', 'harness', 'issueIdentifier', 'itemId', 'lane', 'model', 'stepId']); // LIN-4624: the new name set on insert beside the stored key
     assert.deepEqual(Object.keys(op.update.$max).sort(), [...USAGE_TOKEN_FIELDS, 'updatedAt'].sort());
     assert.equal(op.update.$max.outputTokens, 4);
@@ -160,7 +160,7 @@ describe('upsertOpFor — the operator split', () => {
     const r = record('m');
     delete r.agent;
     delete r.at;
-    const op = upsertOpFor({ urlKey: 'ws-a', rootItemId: 'r', itemId: 'i', record: r, now: NOW }).updateOne;
+    const op = upsertOpFor({ urlKey: 'ws-a', stepId: 'r', itemId: 'i', record: r, now: NOW }).updateOne;
     assert.equal(op.update.$setOnInsert.agent, 'main');
     assert.deepEqual(op.update.$setOnInsert.at, NOW);
   });
@@ -183,7 +183,7 @@ describe('upsertRecords — the E11000 retry for concurrent first inserts', () =
     };
     const s = new RequestUsageStore({ collection: fake, historyCollection: {} });
     const r = record('m', { inputTokens: 1 });
-    const out = await s.upsertRecords({ urlKey: 'ws-a', rootItemId: 'r', itemId: 'i', records: [r, record('n')], now: NOW });
+    const out = await s.upsertRecords({ urlKey: 'ws-a', stepId: 'r', itemId: 'i', records: [r, record('n')], now: NOW });
     assert.equal(attempts, 2);
     assert.deepEqual(out, { upserted: 2 });
     assert.deepEqual(calls[0].opts, { ordered: false });
@@ -194,7 +194,7 @@ describe('upsertRecords — the E11000 retry for concurrent first inserts', () =
     let attempts = 0;
     const fake = { bulkWrite: async () => { attempts++; throw dupError(); } };
     const s = new RequestUsageStore({ collection: fake, historyCollection: {} });
-    await assert.rejects(s.upsertRecords({ urlKey: 'ws-a', rootItemId: 'r', itemId: 'i', records: [record('m')], now: NOW }), /E11000/);
+    await assert.rejects(s.upsertRecords({ urlKey: 'ws-a', stepId: 'r', itemId: 'i', records: [record('m')], now: NOW }), /E11000/);
     assert.equal(attempts, 2);
   });
 
@@ -203,7 +203,7 @@ describe('upsertRecords — the E11000 retry for concurrent first inserts', () =
     const err = Object.assign(new Error('boom'), { writeErrors: [{ code: 11000 }, { code: 121 }] });
     const fake = { bulkWrite: async () => { attempts++; throw err; } };
     const s = new RequestUsageStore({ collection: fake, historyCollection: {} });
-    await assert.rejects(s.upsertRecords({ urlKey: 'ws-a', rootItemId: 'r', itemId: 'i', records: [record('m')], now: NOW }), /boom/);
+    await assert.rejects(s.upsertRecords({ urlKey: 'ws-a', stepId: 'r', itemId: 'i', records: [record('m')], now: NOW }), /boom/);
     assert.equal(attempts, 1);
   });
 
@@ -211,7 +211,7 @@ describe('upsertRecords — the E11000 retry for concurrent first inserts', () =
     let attempts = 0;
     const fake = { bulkWrite: async () => { attempts++; throw new Error('network'); } };
     const s = new RequestUsageStore({ collection: fake, historyCollection: {} });
-    await assert.rejects(s.upsertRecords({ urlKey: 'ws-a', rootItemId: 'r', itemId: 'i', records: [record('m')], now: NOW }), /network/);
+    await assert.rejects(s.upsertRecords({ urlKey: 'ws-a', stepId: 'r', itemId: 'i', records: [record('m')], now: NOW }), /network/);
     assert.equal(attempts, 1);
   });
 });
@@ -220,16 +220,16 @@ describe('listForAnchors — the one loader', () => {
   beforeEach(async () => {
     // LIN-4212: the member rows the loader resolves from dispatch-history (the posting rows of the records below).
     await history.insertMany([
-      { _id: 'item-1', urlKey: 'ws-a', rootItemId: 'root-1', status: 'taken', abort: false },
-      { _id: 'item-2', urlKey: 'ws-a', rootItemId: 'root-2', status: 'taken', abort: false },
-      { _id: 'item-3', urlKey: 'ws-b', rootItemId: 'root-1', status: 'taken', abort: false }
+      { _id: 'item-1', urlKey: 'ws-a', stepId: 'root-1', status: 'taken', abort: false },
+      { _id: 'item-2', urlKey: 'ws-a', stepId: 'root-2', status: 'taken', abort: false },
+      { _id: 'item-3', urlKey: 'ws-b', stepId: 'root-1', status: 'taken', abort: false }
     ]);
-    await store.upsertRecords({ urlKey: 'ws-a', rootItemId: 'root-1', itemId: 'item-1', issueIdentifier: 'LIN-1', records: [
+    await store.upsertRecords({ urlKey: 'ws-a', stepId: 'root-1', itemId: 'item-1', issueIdentifier: 'LIN-1', records: [
       record('a1', { inputTokens: 10 }, { costUsd: 0.01 }),
       record('a2', { outputTokens: 5 })
     ], now: NOW });
-    await store.upsertRecords({ urlKey: 'ws-a', rootItemId: 'root-2', itemId: 'item-2', records: [record('b1', { inputTokens: 3 })], now: NOW });
-    await store.upsertRecords({ urlKey: 'ws-b', rootItemId: 'root-1', itemId: 'item-3', records: [record('c1', { inputTokens: 9 })], now: NOW });
+    await store.upsertRecords({ urlKey: 'ws-a', stepId: 'root-2', itemId: 'item-2', records: [record('b1', { inputTokens: 3 })], now: NOW });
+    await store.upsertRecords({ urlKey: 'ws-b', stepId: 'root-1', itemId: 'item-3', records: [record('c1', { inputTokens: 9 })], now: NOW });
   });
 
   test('returns the records of the requested anchors within the one workspace', async () => {
@@ -263,19 +263,19 @@ describe('listForAnchors — the one loader', () => {
 
   test('the projection constant names exactly the fields above', () => {
     const included = Object.entries(LIST_PROJECTION).filter(([, v]) => v === 1).map(([k]) => k).sort();
-    assert.deepEqual(included, ['agent', 'at', 'costUsd', 'effort', 'harness', 'itemId', 'lane', 'model', 'requestId', 'rootItemId', 'stepId', 'updatedAt', ...USAGE_TOKEN_FIELDS].sort()); // LIN-4624: both names
+    assert.deepEqual(included, ['agent', 'at', 'costUsd', 'effort', 'harness', 'itemId', 'lane', 'model', 'requestId', 'stepId', 'updatedAt', ...USAGE_TOKEN_FIELDS].sort()); // LIN-4626: the stored step key only (the read still answers both names)
     assert.equal(LIST_PROJECTION._id, 0);
   });
 });
 
 describe('registers', () => {
-  test('the three index specs are declared on request-usage at boot tier: the unique key, the {urlKey, rootItemId} lookup (unread, LIN-4217), and the {urlKey, itemId} read key (LIN-4212)', () => {
+  test('the three index specs are declared on request-usage at boot tier: the unique key, the {urlKey, stepId} lookup (unread, LIN-4217), and the {urlKey, itemId} read key (LIN-4212)', () => {
     const specs = INDEX_SPECS.filter((s) => s.collection === REQUEST_USAGE_COLLECTION);
-    const unique = specs.find((s) => sameKeySpec(s.keySpec, { urlKey: 1, rootItemId: 1, requestId: 1 }));
-    const lookup = specs.find((s) => sameKeySpec(s.keySpec, { urlKey: 1, rootItemId: 1 }));
+    const unique = specs.find((s) => sameKeySpec(s.keySpec, { urlKey: 1, stepId: 1, requestId: 1 }));
+    const lookup = specs.find((s) => sameKeySpec(s.keySpec, { urlKey: 1, stepId: 1 }));
     const byItem = specs.find((s) => sameKeySpec(s.keySpec, { urlKey: 1, itemId: 1 }));
     assert.ok(unique && unique.options.unique === true, 'the unique upsert key');
-    assert.ok(lookup && !lookup.options.unique, 'the {urlKey, rootItemId} lookup');
+    assert.ok(lookup && !lookup.options.unique, 'the {urlKey, stepId} lookup');
     assert.ok(byItem && !byItem.options.unique, 'the {urlKey, itemId} read key');
     assert.equal(specs.length, 3);
     assert.equal(tierOf(unique), 'boot');
@@ -310,6 +310,10 @@ describe('census: nothing outside the store reads the collection', () => {
     // LIN-4200 (beat 3): the D13 volume and timing measurement; read-only against production, scratch writes only on a local mongod.
     'scripts/lin-4200-d13-volume-timing.mjs',
     'tests/unit/lin-4198-request-usage-store.test.js',
+    // LIN-4626 (R3): the stored-key migration renames request-usage's step key and rebuilds its indexes, and its tests seed it.
+    'lib/stored-key-migration.js',
+    'tests/unit/lin-4626-stored-key-migration.test.js',
+    'tests/unit/lin-4626-three-shapes-characterization.test.js',
     'tests/unit/lin-4198-request-usage-mongod.test.js',
     // LIN-4212: the wake-posted lineage witnesses drive the store and the shared intake (both allowed) against real mongod.
     'tests/unit/lin-4212-wake-records-stranded.test.js',
@@ -321,7 +325,7 @@ describe('census: nothing outside the store reads the collection', () => {
     // table name the collection. Neither reads a record for a figure: a no-holder count and a classification.
     'scripts/dry-run-urlkey-duplicates.mjs',
     'tests/unit/urlkey-holders.test.js',
-    // LIN-4624: the rename's characterization pins the upsert key ({urlKey, rootItemId, requestId}) on `upsertOpFor`'s
+    // LIN-4624: the rename's characterization pins the upsert key ({urlKey, stepId, requestId}) on `upsertOpFor`'s
     // output; it reads no record.
     'tests/unit/lin-4624-rename-characterization.test.js'
   ]);

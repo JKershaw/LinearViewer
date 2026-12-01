@@ -179,7 +179,7 @@ test('POST kickoff: sessionId + subscription are threaded onto the dispatched ch
   // The up-chain edge: the child carries the coordinator's id as its parent
   // sessionId and a declared 'everything' subscription, so its reports wake the
   // coordinator.
-  assert.equal(added[0].doc.sessionId, headId);
+  assert.equal(added[0].doc.reportsTo, headId); // LIN-4626: the row's reports-to key (`sessionId` until R3)
   assert.equal(added[0].doc.subscription, 'everything');
 });
 
@@ -188,7 +188,7 @@ test('POST kickoff: a top-level kickoff omitting sessionId/subscription stays a 
   await request(app, '/api/proxy/autopilot/kickoff', { method: 'POST', body: {} });
   assert.equal(added.length, 1);
   // Defaults: no parent edge, undeclared subscription → terminal-only (§6).
-  assert.equal(added[0].doc.sessionId ?? null, null);
+  assert.equal(added[0].doc.reportsTo ?? null, null); // LIN-4626: the row's reports-to key (`sessionId` until R3)
   assert.equal(added[0].doc.subscription, 'terminal-only');
 });
 
@@ -222,7 +222,7 @@ test('POST kickoff: a composite sessionId is accepted and stored verbatim (LIN-1
   assert.equal(status, 201);
   assert.equal(added.length, 1);
   // Stored blindly, exactly as supplied — no normalisation, no re-minting.
-  assert.equal(added[0].doc.sessionId, composite);
+  assert.equal(added[0].doc.reportsTo, composite); // LIN-4626: the row's reports-to key (`sessionId` until R3)
 });
 
 test("POST kickoff: 'coordinator' is NOT a launch-time variant — it 400s like any unknown variant (LIN-813)", async () => {

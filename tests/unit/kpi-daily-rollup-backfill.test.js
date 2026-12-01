@@ -27,7 +27,7 @@ let seq = 0;
 function row({ urlKey = 'ws-a', root, day, time = '12:00:00', terminal }) {
   const id = `b${++seq}`;
   return {
-    _id: id, urlKey, rootItemId: root ?? id, status: 'taken', dispatchedAt: new Date(at(day, time)),
+    _id: id, urlKey, stepId: root ?? id, status: 'taken', dispatchedAt: new Date(at(day, time)),
     feedback: terminal ? [{ message: `[${terminal[0]}] finished`, timestamp: terminal[1] }] : []
   };
 }

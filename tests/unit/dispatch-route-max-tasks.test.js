@@ -162,7 +162,7 @@ describe('LIN-4528 — no per-task session cap, relayed by the session dispatch 
     // Age the prior sessions past the five-minute duplicate window, so the 31st is
     // decided by the budget guards alone (no force needed).
     await collection.updateMany(
-      { sessionId, issueIdentifier: 'LIN-1' },
+      { reportsTo: sessionId, issueIdentifier: 'LIN-1' }, // LIN-4626: the stored key
       { $set: { dispatchedAt: new Date(Date.now() - 10 * 60 * 1000) } }
     );
     return { app, sessionId };

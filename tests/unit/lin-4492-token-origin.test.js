@@ -24,24 +24,24 @@ describe('LIN-4492: the origin and run a proxy token is minted with', () => {
   test('a dispatch mint for a run stores origin and run, and validation returns both', async () => {
     const { store, collection } = makeStore();
     const minted = await store.createToken(URL_KEY, {
-      ...dispatchMintOptions({ runRecordId: 'run-1' }),
+      ...dispatchMintOptions({ passId: 'run-1' }),
       scope: 'readWrite',
       createdBy: OWNER
     });
 
     const doc = await collection.findOne({ _id: minted.tokenId });
     assert.equal(doc.origin, TOKEN_ORIGIN.DISPATCH);
-    assert.equal(doc.runRecordId, 'run-1');
+    assert.equal(doc.passId, 'run-1');
 
     const validated = await store.validateToken(minted.token, { touch: false });
     assert.equal(validated.origin, 'dispatch');
-    assert.equal(validated.runRecordId, 'run-1');
+    assert.equal(validated.passId, 'run-1');
   });
 
   test('a dispatch mint with no run stores origin and no run key at all (sparse)', async () => {
     const { store, collection } = makeStore();
     const minted = await store.createToken(URL_KEY, {
-      ...dispatchMintOptions({ runRecordId: null }),
+      ...dispatchMintOptions({ passId: null }),
       scope: 'readWrite',
       createdBy: OWNER
     });
@@ -51,7 +51,7 @@ describe('LIN-4492: the origin and run a proxy token is minted with', () => {
     assert.equal('runRecordId' in doc, false, 'a run-less dispatch token keeps no runRecordId key');
 
     const validated = await store.validateToken(minted.token, { touch: false });
-    assert.equal(validated.runRecordId, null);
+    assert.equal(validated.passId, null);
   });
 
   test('createToken ignores a caller-supplied origin of person: no person marker, so no origin', async () => {
@@ -69,7 +69,7 @@ describe('LIN-4492: the origin and run a proxy token is minted with', () => {
     const minted = await store.createToken(URL_KEY, personMint({
       createdBy: OWNER,
       scope: 'readWrite',
-      runRecordId: 'run-x'
+      passId: 'run-x'
     }));
 
     const doc = await collection.findOne({ _id: minted.tokenId });
@@ -91,14 +91,14 @@ describe('LIN-4492: the origin and run a proxy token is minted with', () => {
 
     const validated = await store.validateToken(minted.token, { touch: false });
     assert.equal(validated.origin, null);
-    assert.equal(validated.runRecordId, null);
+    assert.equal(validated.passId, null);
   });
 
   test('the exchange copies origin and run from the bootstrap to the working token, unchanged', async () => {
     const { store } = makeStore();
     const bootstrap = await store.createToken(URL_KEY, {
       kind: 'bootstrap',
-      ...dispatchMintOptions({ runRecordId: 'run-2' }),
+      ...dispatchMintOptions({ passId: 'run-2' }),
       scope: 'readWrite',
       createdBy: OWNER
     });
@@ -108,7 +108,7 @@ describe('LIN-4492: the origin and run a proxy token is minted with', () => {
 
     const validated = await store.validateToken(working.token, { touch: false });
     assert.equal(validated.origin, 'dispatch');
-    assert.equal(validated.runRecordId, 'run-2');
+    assert.equal(validated.passId, 'run-2');
   });
 
   test('an owner-issued grant copy (mintGrantBootstrap with personMint) exchanges to a person credential', async () => {
@@ -126,7 +126,7 @@ describe('LIN-4492: the origin and run a proxy token is minted with', () => {
     const validated = await store.validateToken(working.token, { touch: false });
     assert.equal(validated.origin, 'person');
     assert.equal(validated.createdBy, OWNER, 'a record written with this credential is filed as its owner');
-    assert.equal(validated.runRecordId, null);
+    assert.equal(validated.passId, null);
   });
 
   test('mintGrantBootstrap without personMint and with a dispatch origin keeps the run', async () => {
@@ -138,11 +138,11 @@ describe('LIN-4492: the origin and run a proxy token is minted with', () => {
       grants: ['dispatch'],
       label: 'worker',
       profile: 'worker',
-      ...dispatchMintOptions({ runRecordId: 'run-3' })
+      ...dispatchMintOptions({ passId: 'run-3' })
     });
 
     const doc = await collection.findOne({ _id: bootstrap.tokenId });
     assert.equal(doc.origin, 'dispatch');
-    assert.equal(doc.runRecordId, 'run-3');
+    assert.equal(doc.passId, 'run-3');
   });
 });

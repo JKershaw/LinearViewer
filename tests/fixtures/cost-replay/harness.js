@@ -68,7 +68,7 @@ function formatted(doc) {
 function scalar(doc) {
   return {
     _id: doc._id,
-    rootItemId: doc.rootItemId,
+    stepId: doc.stepId,
     status: doc.status,
     abort: doc.abort,
     kind: doc.kind,
@@ -111,12 +111,12 @@ export function matches(doc, filter = {}) {
 /** A fake dispatch store over the corpus: the list reads, plus the founder lookup. */
 export function makeDispatchStore(corpus) {
   const byRoot = (docs, root) => (root && typeof root === 'object' && root.$in
-    ? docs.filter(d => root.$in.includes(d.rootItemId))
-    : docs.filter(d => d.rootItemId === root));
+    ? docs.filter(d => root.$in.includes(d.stepId))
+    : docs.filter(d => d.stepId === root));
 
   const select = (docs, opts = {}) => {
     let out = docs.filter(d => d.urlKey === URL_KEY);
-    if (opts.rootItemId !== undefined) out = byRoot(out, opts.rootItemId);
+    if (opts.stepId !== undefined) out = byRoot(out, opts.stepId);
     if (opts.issueIdentifier !== undefined) out = out.filter(d => d.issueIdentifier === opts.issueIdentifier);
     if (opts.since) out = out.filter(d => toMs(d.dispatchedAt) >= toMs(opts.since));
     return out.sort((a, b) => toMs(b.resolvedAt) - toMs(a.resolvedAt));
@@ -142,7 +142,7 @@ export function makeDispatchStore(corpus) {
     async lineageIdentityRows(urlKey, { anchors, issueIdentifier } = {}) {
       const docs = [...corpus.history, ...corpus.queue].filter(d => d.urlKey === urlKey);
       const hit = anchors !== undefined
-        ? docs.filter(d => anchors.includes(d.rootItemId))
+        ? docs.filter(d => anchors.includes(d.stepId))
         : docs.filter(d => d.issueIdentifier === issueIdentifier);
       return hit.map(scalar);
     },
@@ -193,7 +193,7 @@ export async function getJson(app, path) {
 }
 
 /** The anchors (rootItemId) of a set of rows, deduplicated. */
-const anchorsOf = (rows) => [...new Set(rows.map(r => r.rootItemId ?? r._id ?? r.id).filter(Boolean))];
+const anchorsOf = (rows) => [...new Set(rows.map(r => r.stepId ?? r._id ?? r.id).filter(Boolean))];
 
 /**
  * The mixed-harness tally (plan W3): lineages in the fetched rows whose counted usage mixes an
@@ -202,7 +202,7 @@ const anchorsOf = (rows) => [...new Set(rows.map(r => r.rootItemId ?? r._id ?? r
 function mixedHarnessTally(rows) {
   const byRoot = new Map();
   for (const row of rows) {
-    const root = row.rootItemId ?? row.id;
+    const root = row.stepId ?? row.id;
     if (!byRoot.has(root)) byRoot.set(root, []);
     byRoot.get(root).push(row);
   }
@@ -260,7 +260,7 @@ function sessionLoops(corpus) {
     .filter(row => !/^f(42|99)-/.test(row._id))
     .map(row => ({
       loopId: row._id,
-      lineageId: row.rootItemId,
+      lineageId: row.stepId,
       kind: row.kind,
       status: row.status,
       terminalStatus: row.status === 'taken' && !row.abort ? 'done' : null,
@@ -277,7 +277,7 @@ function sessionLoops(corpus) {
  */
 export function requestRecordsOf(corpus) {
   return Object.entries(corpus.requestRecords || {}).flatMap(([anchor, records]) =>
-    records.map(record => ({ harness: 'claude-code', ...record, rootItemId: anchor, itemId: anchor, urlKey: URL_KEY })));
+    records.map(record => ({ harness: 'claude-code', ...record, stepId: anchor, itemId: anchor, urlKey: URL_KEY })));
 }
 
 /**

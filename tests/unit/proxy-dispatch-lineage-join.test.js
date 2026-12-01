@@ -92,12 +92,12 @@ function row(overrides = {}) {
 describe('LIN-1470 — lineage join, FIX-PROVING (fail against pre-change code)', () => {
   test('T1 — headline repoint: feedbackCount and completedAt reflect the whole lineage', async () => {
     const root = row({
-      id: 'root-1', rootItemId: 'root-1',
-      feedback: [{ message: 'own beat', rootItemId: 'root-1', timestamp: T1 }]
+      id: 'root-1', stepId: 'root-1',
+      feedback: [{ message: 'own beat', stepId: 'root-1', timestamp: T1 }]
     });
     const child = row({
-      id: 'child-1', rootItemId: 'root-1', followUpTo: 'root-1',
-      feedback: [{ message: '[done] finished', rootItemId: 'root-1', timestamp: T2 }]
+      id: 'child-1', stepId: 'root-1', followUpTo: 'root-1',
+      feedback: [{ message: '[done] finished', stepId: 'root-1', timestamp: T2 }]
     });
     const { app } = await buildApp({ history: [root, child] });
     const { status, body } = await get(app, '/api/proxy/dispatch');
@@ -109,12 +109,12 @@ describe('LIN-1470 — lineage join, FIX-PROVING (fail against pre-change code)'
 
   test('T2a — status is lineage-derived', async () => {
     const root = row({
-      id: 'root-1', rootItemId: 'root-1',
-      feedback: [{ message: 'own beat', rootItemId: 'root-1', timestamp: T1 }]
+      id: 'root-1', stepId: 'root-1',
+      feedback: [{ message: 'own beat', stepId: 'root-1', timestamp: T1 }]
     });
     const child = row({
-      id: 'child-1', rootItemId: 'root-1', followUpTo: 'root-1',
-      feedback: [{ message: '[done] finished', rootItemId: 'root-1', timestamp: T2 }]
+      id: 'child-1', stepId: 'root-1', followUpTo: 'root-1',
+      feedback: [{ message: '[done] finished', stepId: 'root-1', timestamp: T2 }]
     });
     const { app } = await buildApp({ history: [root, child] });
     const { body } = await get(app, '/api/proxy/dispatch');
@@ -124,12 +124,12 @@ describe('LIN-1470 — lineage join, FIX-PROVING (fail against pre-change code)'
 
   test('T2b — ?status= filter routing, both directions (asserted separately from T2a)', async () => {
     const root = row({
-      id: 'root-1', rootItemId: 'root-1',
-      feedback: [{ message: 'own beat', rootItemId: 'root-1', timestamp: T1 }]
+      id: 'root-1', stepId: 'root-1',
+      feedback: [{ message: 'own beat', stepId: 'root-1', timestamp: T1 }]
     });
     const child = row({
-      id: 'child-1', rootItemId: 'root-1', followUpTo: 'root-1',
-      feedback: [{ message: '[done] finished', rootItemId: 'root-1', timestamp: T2 }]
+      id: 'child-1', stepId: 'root-1', followUpTo: 'root-1',
+      feedback: [{ message: '[done] finished', stepId: 'root-1', timestamp: T2 }]
     });
     const { app } = await buildApp({ history: [root, child] });
 
@@ -144,19 +144,19 @@ describe('LIN-1470 — lineage join, FIX-PROVING (fail against pre-change code)'
 
   test('T5 — the null-anchor trap: a row with no anchor falls through to its own id (never a null lineage key)', async () => {
     const modernRoot = row({
-      id: 'modern-root', rootItemId: 'm-root',
-      feedback: [{ message: 'own', rootItemId: 'm-root', timestamp: T1 }]
+      id: 'modern-root', stepId: 'm-root',
+      feedback: [{ message: 'own', stepId: 'm-root', timestamp: T1 }]
     });
     const modernChild = row({
-      id: 'modern-child', rootItemId: 'm-root',
-      feedback: [{ message: '[done] x', rootItemId: 'm-root', timestamp: T2 }]
+      id: 'modern-child', stepId: 'm-root',
+      feedback: [{ message: '[done] x', stepId: 'm-root', timestamp: T2 }]
     });
     // A row with an explicit null doc-level rootItemId and no entry-level
     // fallback either — the anchor MUST fall through to its own id. An
-    // implementation reading `item.rootItemId` alone (no `?? item.id`
+    // implementation reading `item.stepId` alone (no `?? item.id`
     // fallback) would put a literal `null` into the $in array here.
     const legacyRow = row({
-      id: 'legacy-row', rootItemId: null,
+      id: 'legacy-row', stepId: null,
       feedback: [{ message: '[done] legacy', timestamp: T1 }]
     });
     const { app } = await buildApp({ history: [modernRoot, modernChild, legacyRow] });
@@ -169,10 +169,10 @@ describe('LIN-1470 — lineage join, FIX-PROVING (fail against pre-change code)'
   });
 
   test('T6c — merge-before-abort ordering: a later lineage [done] beats an earlier abort (wrong order reads "aborted")', async () => {
-    const root = row({ id: 'root-1', rootItemId: 'root-1', feedback: [] });
+    const root = row({ id: 'root-1', stepId: 'root-1', feedback: [] });
     const child = row({
-      id: 'child-1', rootItemId: 'root-1',
-      feedback: [{ message: '[done] finished', rootItemId: 'root-1', timestamp: T2 }]
+      id: 'child-1', stepId: 'root-1',
+      feedback: [{ message: '[done] finished', stepId: 'root-1', timestamp: T2 }]
     });
     // Abort targets root-1 directly, EARLIER than the child's [done].
     const abort = row({
@@ -197,8 +197,8 @@ describe('LIN-1470 — lineage join, STANDING GUARD / CHARACTERIZATION (pass bef
   // coherent re-key of the anchor to sessionId/sessionGroupId (anchor +
   // query field + sibling grouping all switched together) — re-running that
   // exact mutation leaves T3 green, because wa/wb's feedback entries carry
-  // `rootItemId: 'wa-root'`/`'wb-root'`, and mergeLineageFeedback's
-  // entry-level `entry.rootItemId === anchor` filter (lib/dispatch-terminal.js)
+  // `stepId: 'wa-root'`/`'wb-root'`, and mergeLineageFeedback's
+  // entry-level `entry.stepId === anchor` filter (lib/dispatch-terminal.js)
   // rejects them against the wrong anchor regardless of which field the
   // candidate query and grouping used. T1/T2a/T2b/T5/T6c are what actually
   // catch that mutation (their fixtures tag feedback entries with the SAME
@@ -210,12 +210,12 @@ describe('LIN-1470 — lineage join, STANDING GUARD / CHARACTERIZATION (pass bef
   // this test pins the entry-level one when the anchor itself is correct.
   test('T3 — sibling non-collapse (LIN-1461 standing guard): shared sessionId/sessionGroupId must NOT merge distinct rootItemIds', async () => {
     const wa = row({
-      id: 'wa', rootItemId: 'wa-root', sessionId: 'orch-1', sessionGroupId: 'orch-1',
-      feedback: [{ message: '[done] wa finished', rootItemId: 'wa-root', timestamp: T1 }]
+      id: 'wa', stepId: 'wa-root', sessionId: 'orch-1', runId: 'orch-1',
+      feedback: [{ message: '[done] wa finished', stepId: 'wa-root', timestamp: T1 }]
     });
     const wb = row({
-      id: 'wb', rootItemId: 'wb-root', sessionId: 'orch-1', sessionGroupId: 'orch-1',
-      feedback: [{ message: '[working · running] 2 tools in 10s', rootItemId: 'wb-root', timestamp: T1 }]
+      id: 'wb', stepId: 'wb-root', sessionId: 'orch-1', runId: 'orch-1',
+      feedback: [{ message: '[working · running] 2 tools in 10s', stepId: 'wb-root', timestamp: T1 }]
     });
     const { app } = await buildApp({ history: [wa, wb] });
     const { body } = await get(app, '/api/proxy/dispatch');
@@ -259,11 +259,11 @@ describe('LIN-1470 — beat 4 audit finding: queued rows must not join the linea
     // it must read as queued/null/0 until it actually runs, not silently
     // "done" from a lineage sibling that already finished.
     const parentDone = row({
-      id: 'parent-1', rootItemId: 'root-x', status: 'done',
-      feedback: [{ message: '[done] finished beat 1', rootItemId: 'root-x', timestamp: T1 }]
+      id: 'parent-1', stepId: 'root-x', status: 'done',
+      feedback: [{ message: '[done] finished beat 1', stepId: 'root-x', timestamp: T1 }]
     });
     const freshFollowUp = row({
-      id: 'followup-1', rootItemId: 'root-x', followUpTo: 'parent-1'
+      id: 'followup-1', stepId: 'root-x', followUpTo: 'parent-1'
       // no feedback field — a brand-new queued item has none yet
     });
     delete freshFollowUp.feedback;
@@ -290,7 +290,7 @@ describe('LIN-1470 — beat 4 audit: abort rows × lineage merge (defense in dep
   test('T10 — an abort row\'s untagged [aborted] feedback is never absorbed as another row\'s lineage feedback, even under a hypothetical rootItemId collision', async () => {
     // Verified (beat 4) that this codebase never actually produces this
     // collision: an abort row's doc-level rootItemId always defaults to its
-    // OWN freshly-minted id (lib/dispatch-store.js addItem: `item.rootItemId
+    // OWN freshly-minted id (lib/dispatch-store.js addItem: `item.stepId
     // || doc._id`, and dispatch-factory.js's rootItemId inheritance is gated
     // on `followUpTo`, which routes reject alongside `abort`), and
     // simple-dispatcher's abort branch posts the `[aborted]` marker to the
@@ -298,19 +298,19 @@ describe('LIN-1470 — beat 4 audit: abort rows × lineage merge (defense in dep
     // pins the SECOND, independent layer of protection: even if a future
     // change broke that non-collision (an abort row ending up doc-level
     // rootItemId-tagged the SAME as a sibling it targets), the entry-level
-    // `f.rootItemId === anchor` filter in mergeLineageFeedback still refuses
+    // `f.stepId === anchor` filter in mergeLineageFeedback still refuses
     // an untagged feedback entry, so the abort message could not leak into
     // another row's feedbackCount/status outside the deliberate
     // harvestAbortedTargets/feedbackWithHarvestedAbort(abortTo) path.
     const sibling = row({
-      id: 'sibling-1', rootItemId: 'root-y',
-      feedback: [{ message: 'own beat', rootItemId: 'root-y', timestamp: T1 }]
+      id: 'sibling-1', stepId: 'root-y',
+      feedback: [{ message: 'own beat', stepId: 'root-y', timestamp: T1 }]
     });
     // Hypothetical: an abort row that DOES collide on doc-level rootItemId
     // with the sibling's anchor, but — matching real simple-dispatcher
     // behaviour — posts its [aborted] marker WITHOUT a rootItemId tag.
     const collidingAbort = row({
-      id: 'abort-collide', rootItemId: 'root-y', abort: true, abortTo: 'some-other-target', issueIdentifier: null,
+      id: 'abort-collide', stepId: 'root-y', abort: true, abortTo: 'some-other-target', issueIdentifier: null,
       feedback: [{ message: '[aborted] cancelled', timestamp: T2 }] // no rootItemId tag — matches dispatcher.js:479
     });
     const { app } = await buildApp({ history: [sibling, collidingAbort] });
@@ -333,11 +333,11 @@ describe('LIN-1470 — review F1: archived cancelled/expired rows must NOT join 
   // instance; these pin the other two members of the same class.
   test('T11 — a cancelled follow-up does NOT inherit a completed lineage sibling\'s terminal status/completedAt/feedbackCount', async () => {
     const parentDone = row({
-      id: 'parent-1', rootItemId: 'root-1',
-      feedback: [{ message: '[done] finished', rootItemId: 'root-1', timestamp: T2 }]
+      id: 'parent-1', stepId: 'root-1',
+      feedback: [{ message: '[done] finished', stepId: 'root-1', timestamp: T2 }]
     });
     const cancelledChild = row({
-      id: 'child-cancelled', rootItemId: 'root-1', followUpTo: 'parent-1', status: 'cancelled', feedback: []
+      id: 'child-cancelled', stepId: 'root-1', followUpTo: 'parent-1', status: 'cancelled', feedback: []
     });
     const { app } = await buildApp({ history: [parentDone, cancelledChild] });
     const { body } = await get(app, '/api/proxy/dispatch');
@@ -355,11 +355,11 @@ describe('LIN-1470 — review F1: archived cancelled/expired rows must NOT join 
 
   test('T12 — an expired follow-up does NOT inherit a completed lineage sibling\'s terminal status/completedAt/feedbackCount', async () => {
     const parentDone = row({
-      id: 'parent-1', rootItemId: 'root-1',
-      feedback: [{ message: '[done] finished', rootItemId: 'root-1', timestamp: T2 }]
+      id: 'parent-1', stepId: 'root-1',
+      feedback: [{ message: '[done] finished', stepId: 'root-1', timestamp: T2 }]
     });
     const expiredChild = row({
-      id: 'child-expired', rootItemId: 'root-1', followUpTo: 'parent-1', status: 'expired', feedback: []
+      id: 'child-expired', stepId: 'root-1', followUpTo: 'parent-1', status: 'expired', feedback: []
     });
     const { app } = await buildApp({ history: [parentDone, expiredChild] });
     const { body } = await get(app, '/api/proxy/dispatch');
@@ -385,12 +385,12 @@ describe('LIN-1470 — review L4: cross-issue lineage under ?issueIdentifier= sc
   // itself appears in the same scoped list.
   test('L4 — a row completes via a same-lineage sibling filed under a different issue, which itself is excluded from the scoped list', async () => {
     const root = row({
-      id: 'root-1', rootItemId: 'root-1', issueIdentifier: 'LIN-A',
-      feedback: [{ message: 'own beat', rootItemId: 'root-1', timestamp: T1 }]
+      id: 'root-1', stepId: 'root-1', issueIdentifier: 'LIN-A',
+      feedback: [{ message: 'own beat', stepId: 'root-1', timestamp: T1 }]
     });
     const crossIssueChild = row({
-      id: 'child-1', rootItemId: 'root-1', followUpTo: 'root-1', issueIdentifier: 'LIN-B',
-      feedback: [{ message: '[done] finished', rootItemId: 'root-1', timestamp: T2 }]
+      id: 'child-1', stepId: 'root-1', followUpTo: 'root-1', issueIdentifier: 'LIN-B',
+      feedback: [{ message: '[done] finished', stepId: 'root-1', timestamp: T2 }]
     });
     const { app } = await buildApp({ history: [root, crossIssueChild] });
 
@@ -433,15 +433,15 @@ describe('LIN-1470 — review F7: forward-only merge invariant (a row is never r
     for (const timing of TIMINGS) {
       test(`status=${status} x ${timing.name} — invariant holds`, async () => {
         const parent = row({
-          id: 'parent-1', rootItemId: 'root-1', dispatchedAt: T1,
-          feedback: [{ message: 'own beat', rootItemId: 'root-1', timestamp: T1 }]
+          id: 'parent-1', stepId: 'root-1', dispatchedAt: T1,
+          feedback: [{ message: 'own beat', stepId: 'root-1', timestamp: T1 }]
         });
         const sibling = row({
-          id: 'sibling-1', rootItemId: 'root-1', followUpTo: 'parent-1', dispatchedAt: T1,
-          feedback: [{ message: '[done] sibling finished', rootItemId: 'root-1', timestamp: timing.ts }]
+          id: 'sibling-1', stepId: 'root-1', followUpTo: 'parent-1', dispatchedAt: T1,
+          feedback: [{ message: '[done] sibling finished', stepId: 'root-1', timestamp: timing.ts }]
         });
         const target = row({
-          id: 'target-1', rootItemId: 'root-1', followUpTo: 'sibling-1',
+          id: 'target-1', stepId: 'root-1', followUpTo: 'sibling-1',
           status, dispatchedAt: DISPATCH_T, feedback: []
         });
 
@@ -493,12 +493,12 @@ describe('LIN-1470 — review F7: forward-only merge invariant (a row is never r
     // so the forward-only comparison (entry timestamp >= original's own
     // dispatchedAt) passes trivially.
     const root = row({
-      id: 'root-1', rootItemId: 'root-1', dispatchedAt: T1,
-      feedback: [{ message: 'own beat', rootItemId: 'root-1', timestamp: T1 }]
+      id: 'root-1', stepId: 'root-1', dispatchedAt: T1,
+      feedback: [{ message: 'own beat', stepId: 'root-1', timestamp: T1 }]
     });
     const child = row({
-      id: 'child-1', rootItemId: 'root-1', followUpTo: 'root-1', dispatchedAt: T2,
-      feedback: [{ message: '[done] finished', rootItemId: 'root-1', timestamp: T2 }]
+      id: 'child-1', stepId: 'root-1', followUpTo: 'root-1', dispatchedAt: T2,
+      feedback: [{ message: '[done] finished', stepId: 'root-1', timestamp: T2 }]
     });
     const { app } = await buildApp({ history: [root, child] });
     const { body } = await get(app, '/api/proxy/dispatch');
@@ -510,11 +510,11 @@ describe('LIN-1470 — review F7: forward-only merge invariant (a row is never r
 
   test('F7 repro fixture: a running (taken) follow-up dispatched AFTER its already-finished parent must NOT inherit the parent\'s terminal', async () => {
     const parent = row({
-      id: 'parent-1', rootItemId: 'root-1', dispatchedAt: T1,
-      feedback: [{ message: '[done] finished', rootItemId: 'root-1', timestamp: T2 }]
+      id: 'parent-1', stepId: 'root-1', dispatchedAt: T1,
+      feedback: [{ message: '[done] finished', stepId: 'root-1', timestamp: T2 }]
     });
     const runningFollowUp = row({
-      id: 'followup-1', rootItemId: 'root-1', followUpTo: 'parent-1',
+      id: 'followup-1', stepId: 'root-1', followUpTo: 'parent-1',
       dispatchedAt: DISPATCH_T, // AFTER the parent's own T2 completion
       feedback: []
     });
@@ -574,9 +574,9 @@ describe('LIN-3812 — the list on persisted lineage fields (the four intended v
   test('intended change 3: a lineage past the old LINEAGE_QUERY_LIMIT (2,000 siblings) reports its whole lineage', async () => {
     const siblings = [];
     for (let i = 0; i < 2100; i++) {
-      siblings.push(row({ id: `sib-${i}`, rootItemId: 'big', issueIdentifier: 'LIN-BIG', feedback: [{ message: i === 0 ? '[done] finished' : 'beat', rootItemId: 'big', timestamp: T2 }] }));
+      siblings.push(row({ id: `sib-${i}`, stepId: 'big', issueIdentifier: 'LIN-BIG', feedback: [{ message: i === 0 ? '[done] finished' : 'beat', stepId: 'big', timestamp: T2 }] }));
     }
-    const root = row({ id: 'big', rootItemId: 'big', issueIdentifier: 'LIN-BIG', feedback: [] });
+    const root = row({ id: 'big', stepId: 'big', issueIdentifier: 'LIN-BIG', feedback: [] });
     const { app } = await buildApp({ history: [root, ...siblings] });
     const { body } = await get(app, '/api/proxy/dispatch?issueIdentifier=LIN-BIG&limit=100');
     const item = body.items.find(i => i.id === 'big');
@@ -585,7 +585,7 @@ describe('LIN-3812 — the list on persisted lineage fields (the four intended v
   });
 
   test('intended change 1: an issue-scoped list attributes an abort to its target (the abort row carries issueIdentifier null)', async () => {
-    const target = row({ id: 'target-1', rootItemId: 'target-1', issueIdentifier: 'LIN-AB', feedback: [{ message: '[working] x', rootItemId: 'target-1', timestamp: T1 }] });
+    const target = row({ id: 'target-1', stepId: 'target-1', issueIdentifier: 'LIN-AB', feedback: [{ message: '[working] x', stepId: 'target-1', timestamp: T1 }] });
     const abort = row({ id: 'abort-1', abort: true, abortTo: 'target-1', issueIdentifier: null, feedback: [{ message: '[aborted] cancelled', timestamp: T2 }] });
     const { app } = await buildApp({ history: [target, abort] });
     const { body } = await get(app, '/api/proxy/dispatch?issueIdentifier=LIN-AB');
@@ -595,7 +595,7 @@ describe('LIN-3812 — the list on persisted lineage fields (the four intended v
   });
 
   test('intended change 2: abort attribution does not depend on the abort row being inside the newest-200 window', async () => {
-    const target = row({ id: 'target-1', rootItemId: 'target-1', issueIdentifier: 'LIN-AB', feedback: [{ message: '[working] x', rootItemId: 'target-1', timestamp: T1 }], resolvedAt: '2026-06-22T20:00:00.000Z' });
+    const target = row({ id: 'target-1', stepId: 'target-1', issueIdentifier: 'LIN-AB', feedback: [{ message: '[working] x', stepId: 'target-1', timestamp: T1 }], resolvedAt: '2026-06-22T20:00:00.000Z' });
     const abort = row({ id: 'abort-1', abort: true, abortTo: 'target-1', issueIdentifier: null, feedback: [{ message: '[aborted] cancelled', timestamp: T2 }], resolvedAt: '2026-06-01T00:00:00.000Z' });
     const filler = plainRows(250, { issueIdentifier: 'LIN-FILL', resolvedBase: 100000 });
     const { app } = await buildApp({ history: [target, abort, ...filler] });
@@ -616,7 +616,7 @@ describe('LIN-3812 — the list on persisted lineage fields (the four intended v
     // The state after a recompute lost every CAS (or threw): own [done], persisted lineageStatus null, bases apart.
     const stale = row({
       id: 'stale-1', feedback: [{ message: '[done] finished', timestamp: T2 }],
-      lineageStatus: null, lineageBasis: 1, lineageStatusBasis: 0
+      stepStatus: null, stepBasis: 1, stepStatusBasis: 0
     });
     const { app } = await buildApp({ history: [stale] });
     const taken = await get(app, '/api/proxy/dispatch?status=taken');
@@ -641,12 +641,12 @@ describe('LIN-3812 — the list on persisted lineage fields (the four intended v
  */
 describe('LIN-2079 — derived `blocked` on the list endpoint (FIX-PROVING)', () => {
   const blockedEntry = (at = T2, rootItemId = 'root-b') => ({
-    message: '[blocked] needs a human decision on the schema', rootItemId, timestamp: at
+    message: '[blocked] needs a human decision on the schema', stepId: rootItemId, timestamp: at
   });
 
   test('B1 — a [blocked]-only row: absent from ?status=taken, returned by ?status=blocked, reported as blocked unfiltered', async () => {
-    const parked = row({ id: 'parked-1', rootItemId: 'root-b', feedback: [blockedEntry()] });
-    const running = row({ id: 'running-1', rootItemId: 'root-r', feedback: [{ message: '[working] still going', rootItemId: 'root-r', timestamp: T1 }] });
+    const parked = row({ id: 'parked-1', stepId: 'root-b', feedback: [blockedEntry()] });
+    const running = row({ id: 'running-1', stepId: 'root-r', feedback: [{ message: '[working] still going', stepId: 'root-r', timestamp: T1 }] });
     const { app } = await buildApp({ history: [parked, running] });
 
     const unfiltered = await get(app, '/api/proxy/dispatch');
@@ -667,7 +667,7 @@ describe('LIN-2079 — derived `blocked` on the list endpoint (FIX-PROVING)', ()
   });
 
   test('B2 — a blocked row reports completedAt: null (a parked run has not completed)', async () => {
-    const parked = row({ id: 'parked-1', rootItemId: 'root-b', feedback: [blockedEntry()] });
+    const parked = row({ id: 'parked-1', stepId: 'root-b', feedback: [blockedEntry()] });
     const { app } = await buildApp({ history: [parked] });
 
     const { body } = await get(app, '/api/proxy/dispatch');
@@ -678,11 +678,11 @@ describe('LIN-2079 — derived `blocked` on the list endpoint (FIX-PROVING)', ()
   });
 
   test('B3 — ORDERING: a later lineage [done] beats an earlier [blocked] (no un-finishing, no completedAt rewind)', async () => {
-    const root = row({ id: 'root-1', rootItemId: 'root-1', feedback: [
-      { message: '[blocked] waiting on a decision', rootItemId: 'root-1', timestamp: T1 }
+    const root = row({ id: 'root-1', stepId: 'root-1', feedback: [
+      { message: '[blocked] waiting on a decision', stepId: 'root-1', timestamp: T1 }
     ] });
-    const child = row({ id: 'child-1', rootItemId: 'root-1', followUpTo: 'root-1', feedback: [
-      { message: '[done] unblocked and finished', rootItemId: 'root-1', timestamp: T2 }
+    const child = row({ id: 'child-1', stepId: 'root-1', followUpTo: 'root-1', feedback: [
+      { message: '[done] unblocked and finished', stepId: 'root-1', timestamp: T2 }
     ] });
     const { app } = await buildApp({ history: [root, child] });
 
@@ -696,10 +696,10 @@ describe('LIN-2079 — derived `blocked` on the list endpoint (FIX-PROVING)', ()
   });
 
   test('B4 — sibling-blocked propagation: a follow-up\'s [blocked] back-propagates onto its predecessor (same precedent as [done])', async () => {
-    const root = row({ id: 'root-1', rootItemId: 'root-1', feedback: [
-      { message: 'own beat', rootItemId: 'root-1', timestamp: T1 }
+    const root = row({ id: 'root-1', stepId: 'root-1', feedback: [
+      { message: 'own beat', stepId: 'root-1', timestamp: T1 }
     ] });
-    const child = row({ id: 'child-1', rootItemId: 'root-1', followUpTo: 'root-1', feedback: [blockedEntry(T2, 'root-1')] });
+    const child = row({ id: 'child-1', stepId: 'root-1', followUpTo: 'root-1', feedback: [blockedEntry(T2, 'root-1')] });
     const { app } = await buildApp({ history: [root, child] });
 
     const { body } = await get(app, '/api/proxy/dispatch');
@@ -713,9 +713,9 @@ describe('LIN-2079 — derived `blocked` on the list endpoint (FIX-PROVING)', ()
 
   test('B5 — forward-only guard holds for [blocked] too: a sibling\'s earlier [blocked] must not mislabel a later row', async () => {
     const DISPATCH_LATE = '2026-06-22T12:00:00.000Z';
-    const parked = row({ id: 'parked-1', rootItemId: 'root-1', dispatchedAt: T1, feedback: [blockedEntry(T2, 'root-1')] });
+    const parked = row({ id: 'parked-1', stepId: 'root-1', dispatchedAt: T1, feedback: [blockedEntry(T2, 'root-1')] });
     const laterRow = row({
-      id: 'later-1', rootItemId: 'root-1', followUpTo: 'parked-1',
+      id: 'later-1', stepId: 'root-1', followUpTo: 'parked-1',
       dispatchedAt: DISPATCH_LATE, // AFTER the sibling's [blocked]
       feedback: []
     });
@@ -733,10 +733,10 @@ describe('LIN-2079 — derived `blocked` on the list endpoint (FIX-PROVING)', ()
     // `item.kind` legitimately takes the value 'blocked' (lib/completion-signals.js)
     // — same string, unrelated field. Neither may leak into the other.
     const finishedBlockedKind = row({
-      id: 'kind-1', kind: 'blocked', rootItemId: 'root-k',
-      feedback: [{ message: '[done] the blocked-kind prompt itself finished', rootItemId: 'root-k', timestamp: T2 }]
+      id: 'kind-1', kind: 'blocked', stepId: 'root-k',
+      feedback: [{ message: '[done] the blocked-kind prompt itself finished', stepId: 'root-k', timestamp: T2 }]
     });
-    const parkedCustomKind = row({ id: 'kind-2', kind: 'implementation', rootItemId: 'root-b', feedback: [blockedEntry()] });
+    const parkedCustomKind = row({ id: 'kind-2', kind: 'implementation', stepId: 'root-b', feedback: [blockedEntry()] });
     const { app } = await buildApp({ history: [finishedBlockedKind, parkedCustomKind] });
 
     const { body } = await get(app, '/api/proxy/dispatch');
@@ -752,8 +752,8 @@ describe('LIN-2079 — derived `blocked` on the list endpoint (FIX-PROVING)', ()
   });
 
   test('B7 — [pending] is NOT blocked: a paused row still reports taken (the split is preserved end to end)', async () => {
-    const paused = row({ id: 'paused-1', rootItemId: 'root-p', feedback: [
-      { message: '[pending] my part is done, the task is not', rootItemId: 'root-p', timestamp: T2 }
+    const paused = row({ id: 'paused-1', stepId: 'root-p', feedback: [
+      { message: '[pending] my part is done, the task is not', stepId: 'root-p', timestamp: T2 }
     ] });
     const { app } = await buildApp({ history: [paused] });
 
@@ -765,8 +765,8 @@ describe('LIN-2079 — derived `blocked` on the list endpoint (FIX-PROVING)', ()
   });
 
   test('B8 — only a row that RAN joins a lineage: a queued row is never reported blocked', async () => {
-    const queuedRow = { ...row({ id: 'q-1', rootItemId: 'root-b' }), status: 'queued' };
-    const parked = row({ id: 'parked-1', rootItemId: 'root-b', feedback: [blockedEntry()] });
+    const queuedRow = { ...row({ id: 'q-1', stepId: 'root-b' }), status: 'queued' };
+    const parked = row({ id: 'parked-1', stepId: 'root-b', feedback: [blockedEntry()] });
     const { app } = await buildApp({ queued: [queuedRow], history: [parked] });
 
     const { body } = await get(app, '/api/proxy/dispatch');

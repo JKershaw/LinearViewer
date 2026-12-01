@@ -237,7 +237,7 @@ describe('LIN-4528 — no per-task session cap, relayed by the proxy dispatch ro
       await store.addItem('acme', { prompt: `worker ${i}`, kind: 'implementation', issueIdentifier: 'LIN-1', sessionId });
     }
     await collection.updateMany(
-      { sessionId, issueIdentifier: 'LIN-1' },
+      { reportsTo: sessionId, issueIdentifier: 'LIN-1' }, // LIN-4626: the stored key
       { $set: { dispatchedAt: new Date(Date.now() - 10 * 60 * 1000) } }
     );
   }

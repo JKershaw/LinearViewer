@@ -43,13 +43,13 @@ describe('addFeedback lineage closers (real MangoDB tmpdir, LIN-3365)', () => {
 
   async function seed(id, o = {}) {
     await history.insertOne({
-      _id: id, urlKey: URL_KEY, issueIdentifier: 'LIN-1', rootItemId: 'root-1', kind: 'wake',
+      _id: id, urlKey: URL_KEY, issueIdentifier: 'LIN-1', stepId: 'root-1', kind: 'wake',
       dispatchedAt: T(1), resolvedAt: T(2), status: 'taken', feedback: [], bookkeeping: null,
       takenByTokenLabel: TOKEN, takenByTokenId: null, ...o
     });
   }
   const stamp = async (id) => (await history.findOne({ _id: id })).bookkeeping ?? null;
-  const post = (id, message, rootItemId = 'root-1') => store.addFeedback(id, URL_KEY, { message, rootItemId }, TOKEN);
+  const post = (id, message, rootItemId = 'root-1') => store.addFeedback(id, URL_KEY, { message, stepId: rootItemId }, TOKEN);
 
   describe('isLineageClosingTerminal', () => {
     test('done|complete|failed|aborted only', () => {
@@ -60,12 +60,12 @@ describe('addFeedback lineage closers (real MangoDB tmpdir, LIN-3365)', () => {
 
   describe('(b) lineage-terminal', () => {
     test('closes earlier taken rows, leaves later-dispatched, later-taken and other-lineage rows open', async () => {
-      await seed('poster', { kind: 'implementation', feedback: [{ message: 'hb', timestamp: T(3), rootItemId: 'root-1' }] });
+      await seed('poster', { kind: 'implementation', feedback: [{ message: 'hb', timestamp: T(3), stepId: 'root-1' }] });
       await seed('earlier-wake');
       await seed('earlier-beat', { kind: 'implementation' });
       await seed('after-dispatch', { dispatchedAt: FUTURE, resolvedAt: FUTURE });
       await seed('taken-after', { resolvedAt: FUTURE });
-      await seed('sibling', { rootItemId: 'root-2' });
+      await seed('sibling', { stepId: 'root-2' });
 
       await post('poster', '[done] shipped');
 
@@ -76,14 +76,14 @@ describe('addFeedback lineage closers (real MangoDB tmpdir, LIN-3365)', () => {
     });
 
     test('[blocked], [pending] and [skipped] do not trigger (b)', async () => {
-      await seed('poster', { kind: 'implementation', feedback: [{ message: 'hb', timestamp: T(3), rootItemId: 'root-1' }] });
+      await seed('poster', { kind: 'implementation', feedback: [{ message: 'hb', timestamp: T(3), stepId: 'root-1' }] });
       await seed('other');
       for (const m of ['[blocked] need input', '[pending] paused', '[skipped] human-continued session s (phase)']) await post('poster', m);
       assert.equal(await stamp('other'), null);
     });
 
     test('a terminal with no rootItemId on the doc closes nothing', async () => {
-      await seed('poster', { kind: 'implementation', rootItemId: undefined });
+      await seed('poster', { kind: 'implementation', stepId: undefined });
       await seed('other');
       await store.addFeedback('poster', URL_KEY, { message: '[done] x' }, TOKEN);
       assert.equal(await stamp('other'), null);
@@ -94,8 +94,8 @@ describe('addFeedback lineage closers (real MangoDB tmpdir, LIN-3365)', () => {
     test('closes only earlier kind:wake rows of the same rootItemId, and fires on the first tagged post only', async () => {
       await seed('old-wake', { dispatchedAt: T(1) });
       await seed('newer-wake', { dispatchedAt: T(10), resolvedAt: T(11) });
-      await seed('other-lineage-wake', { rootItemId: 'root-2' });
-      await seed('same-session-sibling', { rootItemId: 'root-3', sessionId: 'S' });
+      await seed('other-lineage-wake', { stepId: 'root-2' });
+      await seed('same-session-sibling', { stepId: 'root-3', sessionId: 'S' });
 
       await post('newer-wake', 'first tagged heartbeat');
       assert.equal((await stamp('old-wake')).reason, 'handed-on');
@@ -165,7 +165,7 @@ describe('addFeedback lineage closers (real MangoDB tmpdir, LIN-3365)', () => {
       const child = await s.addItem(URL_KEY, { prompt: 'p', kind: 'implementation', issueIdentifier: 'LIN-42', sessionId: 'parent-S1', subscription: 'everything' });
       order.length = 0;
       await s.takeItem(child._id, URL_KEY, TOKEN);
-      const result = await s.addFeedback(child._id, URL_KEY, { message: '[done] shipped', rootItemId: child._id }, TOKEN);
+      const result = await s.addFeedback(child._id, URL_KEY, { message: '[done] shipped', stepId: child._id }, TOKEN);
       const wakes = await s.collection.find({ urlKey: URL_KEY, kind: 'wake' }).toArray();
       // ids and timestamps differ per run; everything else must be identical
       const strip = (w) => JSON.parse(JSON.stringify(w, (k, v) => (/(^_id$|At$|^id$|Id$|^prompt$|Token)/.test(k) ? undefined : v)));
@@ -188,7 +188,7 @@ describe('addFeedback lineage closers (real MangoDB tmpdir, LIN-3365)', () => {
       s._notifyWriteForDoc = () => {};
       const child = await s.addItem(URL_KEY, { prompt: 'p', kind: 'implementation', issueIdentifier: 'LIN-42', sessionId: 'parent-S1', subscription: 'everything' });
       await s.takeItem(child._id, URL_KEY, TOKEN);
-      await s.addFeedback(child._id, URL_KEY, { message: '[done] x', rootItemId: child._id }, TOKEN);
+      await s.addFeedback(child._id, URL_KEY, { message: '[done] x', stepId: child._id }, TOKEN);
       const wakes = await s.collection.find({ urlKey: URL_KEY, kind: 'wake' }).toArray();
       assert.equal(wakes.length, 1);
     });

@@ -667,12 +667,12 @@ describe('LIN-2830 — an effort-less opencode row survives, never dropped', asy
 // reports. The `since` rule itself still decides the per-row count, pinned with
 // `mergeLineageFeedback` in dispatch-terminal.test.js.
 describe('normalizeDispatchRow — the outcome is the step\'s (LIN-4623)', async () => {
-  const sibling = { id: 's1', rootItemId: 'root-1', kind: 'implementation', status: 'taken', dispatchedAt: '2026-08-01T00:00:00.000Z',
-    feedback: [{ message: '[done] finished', timestamp: '2026-08-01T05:00:00.000Z', rootItemId: 'root-1' }] };
-  const row = (dispatchedAt) => ({ id: 'r1', rootItemId: 'root-1', kind: 'implementation', status: 'taken', dispatchedAt, feedback: [] });
+  const sibling = { id: 's1', stepId: 'root-1', kind: 'implementation', status: 'taken', dispatchedAt: '2026-08-01T00:00:00.000Z',
+    feedback: [{ message: '[done] finished', timestamp: '2026-08-01T05:00:00.000Z', stepId: 'root-1' }] };
+  const row = (dispatchedAt) => ({ id: 'r1', stepId: 'root-1', kind: 'implementation', status: 'taken', dispatchedAt, feedback: [] });
   const stepOf = (r) => {
     const v = stepValuesOf([r, sibling]).get(r.id);
-    return { status: statusWordOf({ status: r.status, stepState: v.stepState, lineageStatus: v.lineageStatus }), completedAt: v.lineageCompletedAt };
+    return { status: statusWordOf({ status: r.status, stepState: v.stepState, stepStatus: v.stepStatus }), completedAt: v.stepCompletedAt };
   };
 
   test('a row of a step that ended on a sibling delivery\'s [done] reads done, with the step\'s end', async () => {
@@ -698,7 +698,7 @@ describe('normalizeDispatchRow — the outcome is the step\'s (LIN-4623)', async
   });
 
   test('a row given with no step outcome is read as a step of its own by the same rule', async () => {
-    const alone = { id: 'a1', rootItemId: 'a1', kind: 'implementation', status: 'taken', dispatchedAt: '2026-08-01T00:00:00.000Z',
+    const alone = { id: 'a1', stepId: 'a1', kind: 'implementation', status: 'taken', dispatchedAt: '2026-08-01T00:00:00.000Z',
       feedback: [{ message: '[failed] could not', timestamp: '2026-08-01T01:00:00.000Z' }] };
     assert.equal(normalizeDispatchRow(alone, { isLive: false }).lifecycleStatus, 'failed');
   });

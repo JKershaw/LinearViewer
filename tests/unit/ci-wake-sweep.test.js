@@ -132,10 +132,10 @@ describe('ci-wake-sweep: over a real DispatchQueueStore', () => {
   }
 
   /** A worker row parked [pending], under an autopilot anchor (sessionId), as production builds them. */
-  async function seedParked({ message = `[pending] Unit and four E2E jobs are still pending on ${PR_URL}`, issue = 'LIN-3647', anchor = null, dispatchedBy = OWNER, target = 'cli', park = true, kind = 'implementation', promptName = 'implementation', followUpTo, rootItemId } = {}) {
+  async function seedParked({ message = `[pending] Unit and four E2E jobs are still pending on ${PR_URL}`, issue = 'LIN-3647', anchor = null, dispatchedBy = OWNER, target = 'cli', park = true, kind = 'implementation', promptName = 'implementation', followUpTo, stepId: rootItemId } = {}) {
     const worker = await store.addItem(URL_KEY, {
       prompt: 'implement', promptName, kind,
-      issueIdentifier: issue, sessionId: anchor, dispatchedBy, target, followUpTo, rootItemId
+      issueIdentifier: issue, sessionId: anchor, dispatchedBy, target, followUpTo, stepId: rootItemId
     });
     await store.takeItem(worker._id, URL_KEY);
     const past = new Date(Date.now() - 30 * 60 * 1000);
@@ -168,7 +168,7 @@ describe('ci-wake-sweep: over a real DispatchQueueStore', () => {
 
   test('an autopilot lineage whose tail is a custom follow-up gets no CI-finished dispatch', async () => {
     const root = await seedParked({ kind: 'autopilot', promptName: 'autopilot', park: false });
-    await seedParked({ kind: 'custom', promptName: 'follow-up', followUpTo: root._id, rootItemId: root._id, message: `[pending] waiting on the review worker for ${PR_URL}` });
+    await seedParked({ kind: 'custom', promptName: 'follow-up', followUpTo: root._id, stepId: root._id, message: `[pending] waiting on the review worker for ${PR_URL}` });
     await buildRun()();
     assert.equal(posted.length, 0);
   });
@@ -304,7 +304,7 @@ describe('ci-wake-sweep: over a real DispatchQueueStore', () => {
     const spy = async (args) => {
       const item = await store.addItem(URL_KEY, {
         prompt: args.prompt, promptName: 'follow-up', kind: 'custom', issueIdentifier: 'LIN-3647',
-        followUpTo: args.followUpTo, rootItemId: worker._id, target: args.target, dispatchedBy: args.dispatchedBy
+        followUpTo: args.followUpTo, stepId: worker._id, target: args.target, dispatchedBy: args.dispatchedBy
       });
       written.push(item);
       return { status: 200, body: {} };
@@ -339,10 +339,10 @@ describe('ci-wake-sweep: over a real DispatchQueueStore', () => {
       ['resumed on the same row', async (w) => store.addFeedback(w._id, URL_KEY, { message: '[working] Session resumed.' }, null)],
       ['blocked', async (w) => store.addFeedback(w._id, URL_KEY, { message: '[blocked] need a human' }, null)],
       ['done', async (w) => store.addFeedback(w._id, URL_KEY, { message: '[done] finished' }, null)],
-      ['closed stamp', async (w) => store.historyCollection.updateOne({ _id: w._id }, { $set: { bookkeeping: { closedAt: new Date(), reason: 'x' } }, $inc: { lineageBasis: 1 } })],
-      ['history status cancelled', async (w) => store.historyCollection.updateOne({ _id: w._id }, { $set: { status: 'cancelled' }, $inc: { lineageBasis: 1 } })],
-      ['history status expired', async (w) => store.historyCollection.updateOne({ _id: w._id }, { $set: { status: 'expired' }, $inc: { lineageBasis: 1 } })],
-      ['follow-up already queued after the park', async (w) => store.addItem(URL_KEY, { prompt: 'f', promptName: 'follow-up', kind: 'custom', issueIdentifier: 'LIN-3647', followUpTo: w._id, rootItemId: w._id })]
+      ['closed stamp', async (w) => store.historyCollection.updateOne({ _id: w._id }, { $set: { bookkeeping: { closedAt: new Date(), reason: 'x' } }, $inc: { stepBasis: 1 } })],
+      ['history status cancelled', async (w) => store.historyCollection.updateOne({ _id: w._id }, { $set: { status: 'cancelled' }, $inc: { stepBasis: 1 } })],
+      ['history status expired', async (w) => store.historyCollection.updateOne({ _id: w._id }, { $set: { status: 'expired' }, $inc: { stepBasis: 1 } })],
+      ['follow-up already queued after the park', async (w) => store.addItem(URL_KEY, { prompt: 'f', promptName: 'follow-up', kind: 'custom', issueIdentifier: 'LIN-3647', followUpTo: w._id, stepId: w._id })]
     ]) {
       test(label, async () => {
         const worker = await seedParked();
@@ -357,7 +357,7 @@ describe('ci-wake-sweep: over a real DispatchQueueStore', () => {
       const worker = await seedParked();
       const abort = await store.addItem(URL_KEY, { abort: true, abortTo: worker._id, promptName: 'abort', kind: 'abort' });
       await store.takeItem(abort._id, URL_KEY);
-      await store.addFeedback(abort._id, URL_KEY, { message: '[aborted] stopped', rootItemId: worker._id }, null);
+      await store.addFeedback(abort._id, URL_KEY, { message: '[aborted] stopped', stepId: worker._id }, null);
       await buildRun()();
       assert.equal(posted.length, 0);
     });
@@ -368,10 +368,10 @@ describe('ci-wake-sweep: over a real DispatchQueueStore', () => {
     await store.addFeedback(root._id, URL_KEY, { message: '[working] Session resumed.' }, null);
     const follow = await store.addItem(URL_KEY, {
       prompt: 'f', promptName: 'follow-up', kind: 'custom', issueIdentifier: 'LIN-3647',
-      followUpTo: root._id, rootItemId: root._id, dispatchedBy: OWNER, target: 'cli'
+      followUpTo: root._id, stepId: root._id, dispatchedBy: OWNER, target: 'cli'
     });
     await store.takeItem(follow._id, URL_KEY);
-    await store.addFeedback(follow._id, URL_KEY, { message: `[pending] waiting for ${PR_URL}`, rootItemId: root._id }, null);
+    await store.addFeedback(follow._id, URL_KEY, { message: `[pending] waiting for ${PR_URL}`, stepId: root._id }, null);
     await buildRun()();
     assert.equal(posted.length, 1);
     assert.equal(posted[0].followUpTo, follow._id);
@@ -480,7 +480,7 @@ describe('ci-wake-sweep: over a real DispatchQueueStore', () => {
             // The worker resumes (a follow-up row joins its lineage) while the checks are being read.
             await store.addItem(URL_KEY, {
               prompt: 'f', promptName: 'follow-up', kind: 'custom', issueIdentifier: 'LIN-3647',
-              followUpTo: worker._id, rootItemId: worker._id, dispatchedBy: OWNER, target: 'cli'
+              followUpTo: worker._id, stepId: worker._id, dispatchedBy: OWNER, target: 'cli'
             });
             prReads.push(prUrls[0]);
             return [PASSING];
@@ -525,10 +525,10 @@ describe('ci-wake-sweep: over a real DispatchQueueStore', () => {
       const worker = await seedParked({ anchor: anchor._id });
       const run = buildRun({ extra: real });
       await run();
-      const queued = await store.listItemsWithPrompt(URL_KEY, { rootItemId: worker._id });
+      const queued = await store.listItemsWithPrompt(URL_KEY, { stepId: worker._id });
       const wake = queued.filter((row) => row.followUpTo === worker._id);
       assert.equal(wake.length, 1);
-      assert.equal(wake[0].rootItemId, worker._id);
+      assert.equal(wake[0].stepId, worker._id);
       assert.equal(wake[0].force, false);
       assert.equal(wake[0].target, 'cli');
       assert.equal(wake[0].dispatchedBy, OWNER);
@@ -536,7 +536,7 @@ describe('ci-wake-sweep: over a real DispatchQueueStore', () => {
 
       clock += 2 * 60 * 60 * 1000;
       await run();
-      const after = await store.listItemsWithPrompt(URL_KEY, { rootItemId: worker._id });
+      const after = await store.listItemsWithPrompt(URL_KEY, { stepId: worker._id });
       assert.equal(after.filter((row) => row.followUpTo === worker._id).length, 1);
     });
 
@@ -544,7 +544,7 @@ describe('ci-wake-sweep: over a real DispatchQueueStore', () => {
       ownerAllowed = false;
       const worker = await seedParked();
       await buildRun({ extra: real })();
-      const queued = await store.listItemsWithPrompt(URL_KEY, { rootItemId: worker._id });
+      const queued = await store.listItemsWithPrompt(URL_KEY, { stepId: worker._id });
       assert.equal(queued.filter((row) => row.followUpTo === worker._id).length, 0);
     });
   });

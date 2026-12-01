@@ -183,10 +183,10 @@ describe('records store: tickets become tasks, once', () => {
 describe('records store: run records', () => {
   test('a run opens with its id and lineage, ends on its terminal, and keeps its account', async () => {
     const run = await store.openRun(URL_KEY, { id: 'row-abc', stage: 'implementation', taskId: 'task-1', lineage: 'row-root', at: at(1) });
-    assert.equal(run.kind, 'run');
+    assert.equal(run.kind, 'pass');
     assert.equal(run.state, 'open');
     assert.equal(run.by, 'implementation');
-    assert.equal(run.lineage, 'row-root');
+    assert.equal(run.step, 'row-root');
     const ended = await store.endRun(URL_KEY, 'row-abc', { state: 'done', account: 'Built it.', at: at(2) });
     assert.equal(ended.state, 'done');
     assert.equal(ended.fields.account, 'Built it.');

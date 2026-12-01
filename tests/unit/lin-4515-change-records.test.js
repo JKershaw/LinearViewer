@@ -184,7 +184,7 @@ describe('witness 3: the backstop', () => {
     assert.equal(changes.length, 1, 'one change for the PR');
     assert.equal(changes[0].fields.ref, PR_URL);
     assert.equal(changes[0].fields.head, 'H1');
-    assert.equal(changes[0].run, RUN, 'the change is written under the run');
+    assert.equal(changes[0].pass, RUN, 'the change is written under the run');
   });
 
   test('a retry of the backstop writes no second change', async () => {
@@ -285,7 +285,7 @@ describe('witness 3b: the backstop at the run lifecycle (finding-de843ab5)', () 
   // write (`stepsAfterEntry`); `stepsAfter` derives them here by the same rule from the row as written.
   const doneFeedback = (message) => [{ kind: 'system', message: `[done] ${message}`, timestamp: new Date(T0).toISOString() }];
   const stepsAfter = (row, feedback) => stepValuesOf([{ ...row, status: 'taken', feedback }]);
-  const rowOf = (over = {}) => ({ _id: RUN, urlKey: URL_KEY, kind: 'implementation', rootItemId: null, runRecordId: null, ...over });
+  const rowOf = (over = {}) => ({ _id: RUN, urlKey: URL_KEY, kind: 'implementation', stepId: null, passId: null, ...over });
   /** A backstop spy that records its calls and resolves, with the seam built around it. */
   async function seamWithSpy() {
     const { store } = await freshStore();
@@ -476,7 +476,7 @@ describe('witness 3c: the backstop reads only the PR the run reported (LIN-4518 
     const changes = await changesOf(store, taskId);
     assert.equal(changes.length, 1, 'one change');
     assert.equal(changes[0].fields.ref, PR_URL, 'the reported PR, not the runner url');
-    assert.equal(changes[0].run, RUN, 'under the run');
+    assert.equal(changes[0].pass, RUN, 'under the run');
   });
 
   test('a DONE: line naming another PR after the [done] entry is not the run\'s report (LIN-4518 finding-08e9831c)', async () => {

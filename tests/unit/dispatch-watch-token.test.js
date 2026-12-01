@@ -30,8 +30,8 @@ async function dispatchTaken(store, fields) {
 
 async function lineage(store) {
   const root = await dispatchTaken(store, { prompt: 'root' });
-  await store.addFeedback(root._id, URLKEY, { message: '[working] go', rootItemId: root._id }, TOKEN);
-  const follow = await dispatchTaken(store, { prompt: 'follow', followUpTo: root._id, rootItemId: root._id, sessionGroupId: root._id });
+  await store.addFeedback(root._id, URLKEY, { message: '[working] go', stepId: root._id }, TOKEN);
+  const follow = await dispatchTaken(store, { prompt: 'follow', followUpTo: root._id, stepId: root._id, runId: root._id });
   return { root, follow };
 }
 
@@ -64,16 +64,16 @@ describe('getItemWatchToken', () => {
     const { root } = await lineage(store);
     const before = await store.getItemWatchToken(URLKEY, root._id);
 
-    const cancelled = await store.addItem(URLKEY, { prompt: 'c', followUpTo: root._id, rootItemId: root._id, sessionGroupId: root._id });
+    const cancelled = await store.addItem(URLKEY, { prompt: 'c', followUpTo: root._id, stepId: root._id, runId: root._id });
     await store.removeItem(URLKEY, cancelled._id);
     const afterCancel = await store.getItemWatchToken(URLKEY, root._id);
     assert.notEqual(afterCancel, before, 'a cancelled sibling joins the candidate set (any status)');
 
-    await store.addFeedback(cancelled._id, URLKEY, { message: '[done] late', rootItemId: root._id }, TOKEN).catch(() => {});
+    await store.addFeedback(cancelled._id, URLKEY, { message: '[done] late', stepId: root._id }, TOKEN).catch(() => {});
     // Whatever the writer did to the archived row, a feedback write on any sibling moves the token.
-    const sibling = await dispatchTaken(store, { prompt: 's', followUpTo: root._id, rootItemId: root._id, sessionGroupId: root._id });
+    const sibling = await dispatchTaken(store, { prompt: 's', followUpTo: root._id, stepId: root._id, runId: root._id });
     const t = await store.getItemWatchToken(URLKEY, root._id);
-    await store.addFeedback(sibling._id, URLKEY, { message: '[done] shipped', rootItemId: root._id }, TOKEN);
+    await store.addFeedback(sibling._id, URLKEY, { message: '[done] shipped', stepId: root._id }, TOKEN);
     assert.notEqual(await store.getItemWatchToken(URLKEY, root._id), t);
   });
 
@@ -89,16 +89,16 @@ describe('getItemWatchToken', () => {
   test('legacy anchor tier: a sessionGroupId row with no doc-level rootItemId resolves its anchor from its tagged entry', async () => {
     const store = makeStore();
     const legacy = await dispatchTaken(store, { prompt: 'legacy' });
-    await store.addFeedback(legacy._id, URLKEY, { message: '[working]', rootItemId: 'ANCHOR-1' }, TOKEN);
+    await store.addFeedback(legacy._id, URLKEY, { message: '[working]', stepId: 'ANCHOR-1' }, TOKEN);
     // Strip the doc-level latch to model a post-LIN-1341 / pre-LIN-1468 row.
     const doc = store.historyCollection._docs.find(d => d._id === legacy._id);
-    delete doc.rootItemId;
-    const sib = { _id: 'sib-1', urlKey: URLKEY, rootItemId: 'ANCHOR-1', status: 'taken', feedbackVersion: 0, feedback: [], prompt: 'p', dispatchedAt: new Date(), resolvedAt: new Date() };
+    delete doc.stepId;
+    const sib = { _id: 'sib-1', urlKey: URLKEY, stepId: 'ANCHOR-1', status: 'taken', feedbackVersion: 0, feedback: [], prompt: 'p', dispatchedAt: new Date(), resolvedAt: new Date() };
     store.historyCollection._docs.push(sib);
 
     const t = await store.getItemWatchToken(URLKEY, legacy._id);
     sib.feedbackVersion = 1;
-    sib.feedback = [{ message: '[done] x', timestamp: new Date(), rootItemId: 'ANCHOR-1' }];
+    sib.feedback = [{ message: '[done] x', timestamp: new Date(), stepId: 'ANCHOR-1' }];
     assert.notEqual(await store.getItemWatchToken(URLKEY, legacy._id), t, 'a sibling [done] under the entry-level anchor moves the token');
     // and the body agrees (the two share groupAnchorFor)
     const body = await store.getItemFeedback(URLKEY, legacy._id, { includeGroupFeedback: true });
@@ -144,8 +144,8 @@ describe('the long-poll holds on the token, not on full re-reads', () => {
     store.getItemFeedback = (...a) => { bodyReads++; return real(...a); };
     const app = appFor(store);
 
-    const sibling = await dispatchTaken(store, { prompt: 's', followUpTo: root._id, rootItemId: root._id, sessionGroupId: root._id });
-    setTimeout(() => { store.addFeedback(sibling._id, URLKEY, { message: '[done] shipped', rootItemId: root._id }, TOKEN); }, 2000);
+    const sibling = await dispatchTaken(store, { prompt: 's', followUpTo: root._id, stepId: root._id, runId: root._id });
+    setTimeout(() => { store.addFeedback(sibling._id, URLKEY, { message: '[done] shipped', stepId: root._id }, TOKEN); }, 2000);
 
     const out = await watch(app, root._id, 6);
     assert.equal(out.reason, 'change');

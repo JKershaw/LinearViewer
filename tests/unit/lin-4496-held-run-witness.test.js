@@ -73,7 +73,7 @@ describe('the held-run witness on the real dispatch queue (LIN-4496 finding ee29
     // The real shape after completion: the row stays `taken` in history and its end is in `lineageStatus`.
     const finished = rows().find((r) => r._id === leftover._id);
     assert.equal(finished.status, 'taken', 'a finished run keeps status taken');
-    assert.equal(finished.lineageStatus, 'done', 'its end is recorded in lineageStatus');
+    assert.equal(finished.stepStatus, 'done', 'its end is recorded in lineageStatus');
 
     assert.deepEqual(heldRunsOf(rows()), [], 'a finished leftover holds nothing');
     const reading = heldRunReading({ records, queryLog: [], dispatchRows: rows(), asOf: ASOF });

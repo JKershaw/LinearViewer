@@ -43,7 +43,7 @@ function horizonRows() {
  * continuing the session (`[skipped]`, LIN-946). It has a taken member, so only the skipped rule keeps it out.
  */
 const SKIPPED_ROW = {
-  _id: 'sk', id: 'sk', rootItemId: 'sk', issueIdentifier: 'LIN-77', kind: 'implementation', status: 'taken', abort: false,
+  _id: 'sk', id: 'sk', stepId: 'sk', issueIdentifier: 'LIN-77', kind: 'implementation', status: 'taken', abort: false,
   dispatchedAt: new Date(NOW_MS - 3 * DAY).toISOString(),
   feedback: [{ kind: 'terminal', timestamp: new Date(NOW_MS - 3 * DAY).toISOString(), message: '[skipped] human-continued session s1 (review)' }],
 };
@@ -54,7 +54,7 @@ function populationRows() {
 }
 
 /** A row's lineage anchor, as lib/step-state.js `stepKeyOf` reads it for these rows (each carries its stored step id or none). */
-const anchorOfRow = row => String(row.rootItemId || row._id || row.id);
+const anchorOfRow = row => String(row.stepId || row._id || row.id);
 
 /** The lineages the outcome rate counts: `earliest` in the window, and not skipped (computeDispatchOutcomes). */
 function outcomeRateLineages(rows) {

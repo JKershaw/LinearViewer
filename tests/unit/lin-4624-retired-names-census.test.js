@@ -34,7 +34,10 @@ const ALLOWED = new Map([
   ['lib/wire-names.js', 'the alias file: STORED_KEYS, the alias helpers and the inbound-names table spell each old name once'],
   // The runner kit's own alias: its ledger on a user's machine holds rows an earlier kit wrote under the old step name,
   // read by one accessor (`stepIdOfRow`) until R4; the kit writes only `stepId`.
-  ['lib/runner-kit/runner.mjs', 'the runner kit\'s ledger accessor (stepIdOfRow) reads rows an earlier kit wrote, until R4']
+  ['lib/runner-kit/runner.mjs', 'the runner kit\'s ledger accessor (stepIdOfRow) reads rows an earlier kit wrote, until R4'],
+  // LIN-4626 (R3): the migration renames the old keys, so it must name them; it keeps its own table, because STORED_KEYS
+  // flips to the new names. The plan keeps it on the allowlist when R4 empties the rest.
+  ['lib/stored-key-migration.js', 'the stored-key migration (R3): its rename table names each old key it renames']
 ]);
 
 const pattern = new RegExp(`(?<![\\w-])(${RETIRED.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\w-])`, 'g');
