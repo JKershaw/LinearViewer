@@ -19,6 +19,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { createChatToolCatalog } from '../../lib/chat-tools.js';
 import { withFreshDigests } from '../fixtures/with-fresh-digests.js';
+import { withStepViewByRule } from '../fixtures/step-view-stub.js';
 
 const URL_KEY = 'ws-key';
 const SCOPE = 'workspace-token-abc';
@@ -58,7 +59,9 @@ function fakeStore({ stopped }) {
     async listItems() { return []; },
     async listHistory(urlKey, options) {
       const id = options?.issueIdentifier;
-      const items = withFreshDigests(id ? history.filter(x => x.issueIdentifier === id) : history);
+      // LIN-4623: the real store answers `withLineage` with each row's step view (`stepViewsOf`); derived here by the rule.
+      const viewed = options?.withLineage ? withStepViewByRule(history) : history;
+      const items = withFreshDigests(id ? viewed.filter(x => x.issueIdentifier === id) : viewed);
       return { items, total: items.length };
     },
     async isRunStopped() { return stopped; },

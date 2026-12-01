@@ -58,7 +58,9 @@ describe('false-live-rows (LIN-3365)', () => {
     assert.ok(snap.record, `question refused: ${JSON.stringify(snap.problems)}`);
     return snap.record.id;
   };
-  const blockedLoop = (loopId, issueIdentifier) => ({ loopId, issueIdentifier, terminalStatus: null, wakeMarker: 'blocked', agentState: null, historyStatus: 'taken', source: 'history', bookkeeping: null });
+  // LIN-4623: the Loop carries its step (lib/pipeline-loops.js `_stepFields`): a blocked step with no recorded activity.
+  const blockedLoop = (loopId, issueIdentifier) => ({ loopId, issueIdentifier, terminalStatus: null, wakeMarker: 'blocked', agentState: null, historyStatus: 'taken', source: 'history', bookkeeping: null,
+    stepState: 'waiting', storedStepState: 'waiting', stepOutcome: 'blocked', stepLastActivityAt: null });
   const termTicket = { issueId: 'iid', stateType: 'completed' };
   const run = (o = {}) => runFalseLiveRows({
     dispatchStore: store, recordsStore: records, urlKeys: ['acme'], now: NOW,
@@ -98,7 +100,8 @@ describe('false-live-rows (LIN-3365)', () => {
     const r = await run({
       readLoops: async () => [
         blockedLoop('l1', 'LIN-OLD'), blockedLoop('l1b', 'LIN-CXL'), blockedLoop('l1c', 'LIN-DUP'),
-        { ...blockedLoop('l2', 'LIN-FRESH'), dispatchedAt: new Date(NOW - 1000).toISOString() },
+        // LIN-4623: the quiet bound reads the step's last activity (`stepLastActivityAt`), the one clock's input.
+        { ...blockedLoop('l2', 'LIN-FRESH'), dispatchedAt: new Date(NOW - 1000).toISOString(), stepLastActivityAt: new Date(NOW - 1000).toISOString() },
         blockedLoop('l3', 'LIN-OPEN')
       ],
       readTicketState: async (_k, issue) => states[issue]

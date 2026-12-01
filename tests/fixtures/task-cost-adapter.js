@@ -10,7 +10,7 @@
 
 import { readCostOverRecords, anchorsOfRows } from '../../lib/cost-read.js';
 import { NO_RECORDS_ON_PURPOSE } from './cost-read-cores.js';
-import { isMember } from '../../lib/lineage-membership.js';
+import { isMember } from '../../lib/step-state.js';
 
 /**
  * @param {Object} params

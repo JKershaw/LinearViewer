@@ -204,7 +204,16 @@ const EXPECTED_GOLDEN_LOOP = {
       raw: '[working] 6 tools/32s · alive'
     }
   ],
-  lineageLastActivityMs: new Date('2026-01-01T10:00:10.000Z').getTime()
+  lineageLastActivityMs: new Date('2026-01-01T10:00:10.000Z').getTime(),
+  // LIN-4623: the Loop carries its step as the step-state rule stores it (lib/pipeline-loops.js `_stepFields`). Added
+  // keys only; every key above is unchanged. This fixture is driven without the store's step view, so its row reads the
+  // rule's own reading of a row with no derived state (`storedStateOf`).
+  stepState: 'stopped',
+  storedStepState: 'stopped',
+  runState: null,
+  stepOutcome: null,
+  stepCompletedAt: null,
+  stepLastActivityAt: null
 };
 
 describe('LIN-3008 characterization guard: non-lean _buildLoops stays byte-identical', () => {

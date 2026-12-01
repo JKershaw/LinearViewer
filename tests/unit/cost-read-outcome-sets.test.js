@@ -53,7 +53,7 @@ function populationRows() {
   return [...horizonRows(), SKIPPED_ROW];
 }
 
-/** A row's lineage anchor, as lib/lineage-membership.js `anchorOf` reads it. */
+/** A row's lineage anchor, as lib/step-state.js `stepKeyOf` reads it for these rows (each carries its stored step id or none). */
 const anchorOfRow = row => String(row.rootItemId || row._id || row.id);
 
 /** The lineages the outcome rate counts: `earliest` in the window, and not skipped (computeDispatchOutcomes). */

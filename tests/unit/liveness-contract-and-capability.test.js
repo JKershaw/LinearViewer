@@ -51,11 +51,13 @@ describe('LIN-3258 contract pin: WAITING_WAKE_MARKERS', () => {
 });
 
 describe('LIN-3258 static-import boundary', () => {
-  test('lib/liveness-detectors.js is pure — imports only dispatch-terminal and the NOBODY_LISTENING_MS constant', () => {
+  test('lib/liveness-detectors.js is pure — imports only dispatch-terminal, the step-state rule and the NOBODY_LISTENING_MS constant', () => {
     const specifiers = importSpecifiers(readSrc('lib/liveness-detectors.js')).sort();
     // LIN-3503: the one shared stale limit lives in consumer-poll-warning.js;
     // the detector gains a numeric constant, still no store or I/O import.
-    assert.deepEqual(specifiers, ['./consumer-poll-warning.js', './dispatch-terminal.js']);
+    // LIN-4623: the step-state rule (lib/step-state.js: deriveStepState, the one clock) decides whether a lineage has
+    // ended or is parked; it imports no store (its persistence helpers take a collection from their caller).
+    assert.deepEqual(specifiers, ['./consumer-poll-warning.js', './dispatch-terminal.js', './step-state.js']);
   });
 
   test('lib/liveness-alarm-sweep.js imports no dispatch-store / provider / write path', () => {

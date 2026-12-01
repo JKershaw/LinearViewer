@@ -44,8 +44,11 @@ import { DispatchQueueStore } from '../../lib/dispatch-store.js';
 import { AgentStatusStore } from '../../lib/agent-status-store.js';
 import { digestFeedback } from '../../lib/digest-feedback.js';
 import { guardNetwork } from '../fixtures/network-guard.js';
+import { withStepViewByRule } from '../fixtures/step-view-stub.js';
 
-const { _buildLoops } = __internal;
+// LIN-4623: the production read carries each history row's step view (`listHistory` with `withLineage`, the store's
+// `stepViewsOf`); `_buildLoops` is driven directly here, so the rows get the same view from the same rule first.
+const _buildLoops = (args) => __internal._buildLoops({ ...args, historyItems: withStepViewByRule(args.historyItems || [], { now: (args.now || new Date()).getTime() }) });
 
 function attentionRow(overrides = {}) {
   return { loopId: 'loop-1', issue: 'LIN-42', lane: 'blocked', stage: 'implementation', since: '2026-08-20T10:00:00.000Z', ...overrides };
@@ -619,7 +622,9 @@ describe('observer-efficacy-signal: collectNewHarnessSignal / collectIncumbentSi
       issueUrl: 'https://linear.app/x/issue/LIN-77', workspace: { urlKey: 'ws' },
       dispatchedAt: new Date(T_MS).toISOString(), dispatchedBy: 'user-1',
       target: 'cli', repo: null, status: 'taken',
-      resolvedAt: new Date(T_MS + 60_000).toISOString(), takenByTokenLabel: 'consumer-1',
+      // LIN-4623: taken when it was dispatched, before its own [blocked] post (it read taken a minute after the post,
+      // which the step-state rule reads as the step picked up again).
+      resolvedAt: new Date(T_MS).toISOString(), takenByTokenLabel: 'consumer-1',
       feedback: [{ message: '[blocked] need a decision', timestamp: new Date(T_MS).toISOString() }]
     };
     // LIN-3011: this calls `_buildLoops` directly (bypassing `_fetchWorkspaceData`

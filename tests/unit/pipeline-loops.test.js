@@ -1568,8 +1568,10 @@ describe('a digest-backed blocked loop (LIN-4538)', () => {
       parkedWait: null,
       telemetry: { runtime: {}, metrics: [], toolPeak: null }
     };
+    // LIN-4623: the lean read scripted here also carries the store's step view (`withLineage`), as the real read does:
+    // a row whose step posted `[blocked]` stores the step `waiting` (word `blocked`), and the observer reads that.
     const stores = makeLeanDigestStores({
-      items: [leanDigestItem({ feedbackVersion: 5, feedbackDigest: digest })],
+      items: [leanDigestItem({ feedbackVersion: 5, feedbackDigest: digest, stepState: 'waiting', storedStepState: 'waiting', outcome: 'blocked' })],
       collectionDocs: [rawCollectionDoc({ feedbackVersion: 5 })]
     });
     const loops = await getLoopsForWorkspace('ws', { ...stores, lean: true });

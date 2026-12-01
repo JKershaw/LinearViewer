@@ -6,7 +6,7 @@
  * rows whose `issueIdentifier` matches. Rows are passed as a getter so a stub built before its rows
  * still sees them.
  */
-import { anchorOf } from '../../lib/lineage-membership.js';
+import { stepKeyOf } from '../../lib/step-state.js';
 
 /**
  * @param {() => Array<Object>} getRows  every row the store serves, in any shape
@@ -16,11 +16,11 @@ export function stubLineageIdentity(getRows) {
   return async function lineageIdentityRows(urlKey, { anchors, issueIdentifier } = {}) {
     const rows = getRows().filter(Boolean);
     const hit = anchors !== undefined
-      ? rows.filter(row => anchors.includes(anchorOf(row)))
+      ? rows.filter(row => anchors.includes(stepKeyOf(row)))
       : rows.filter(row => row.issueIdentifier === issueIdentifier);
     return hit.map(row => ({
       _id: row._id ?? row.id,
-      rootItemId: anchorOf(row),
+      rootItemId: stepKeyOf(row),
       status: row.status,
       abort: row.abort,
       kind: row.kind,

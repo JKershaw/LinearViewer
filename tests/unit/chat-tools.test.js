@@ -21,6 +21,7 @@ import { withFreshDigests } from '../fixtures/with-fresh-digests.js';
 import { questionStandingOf } from '../../lib/records/question-standing.js';
 import { sessionIsTerminal } from '../../routes/dashboard.js';
 import { createMockCollection } from '../fixtures/mock-collection.js';
+import { withStepViewByRule } from '../fixtures/step-view-stub.js';
 
 // A recording fake of the pass-1 provider read surface. Every method records
 // the scope it was called with so tests can assert workspace-scoping, and
@@ -564,7 +565,10 @@ function makeMockSessionStores({ history = [] } = {}) {
       },
       async listHistory(urlKey, options) {
         const id = options?.issueIdentifier;
-        const items = withFreshDigests(id ? history.filter(x => x.issueIdentifier === id) : history);
+        // LIN-4623: the real store answers `withLineage` with each row's step view (`stepViewsOf`), derived over the
+        // whole step and run, not only the page; the double derives it by the same rule over its whole history.
+        const viewed = options?.withLineage ? withStepViewByRule(history) : history;
+        const items = withFreshDigests(id ? viewed.filter(x => x.issueIdentifier === id) : viewed);
         return { items, total: items.length };
       },
     },
@@ -1306,7 +1310,8 @@ describe('deriveFollowUpDispatch — direct unit coverage (LIN-2433 review ledge
     const nonTerminal = { sessionId: 'sess-solo', loops: [{ loopId: 'sess-solo', kind: 'autopilot', target: 'web' }] };
     assert.deepStrictEqual(deriveFollowUpDispatch(nonTerminal), { followUpTo: 'sess-solo', target: 'web', force: false });
 
-    const terminal = { sessionId: 'sess-solo-2', loops: [{ loopId: 'sess-solo-2', kind: 'autopilot', target: 'web', terminalStatus: 'done' }] };
+    // LIN-4623: the Loop carries its step's state (lib/pipeline-loops.js `_stepFields`); `force` reads it.
+    const terminal = { sessionId: 'sess-solo-2', loops: [{ loopId: 'sess-solo-2', kind: 'autopilot', target: 'web', terminalStatus: 'done', stepState: 'done' }] };
     assert.deepStrictEqual(deriveFollowUpDispatch(terminal), { followUpTo: 'sess-solo-2', target: 'web', force: true });
   });
 });
@@ -2234,6 +2239,8 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
     const baseLoop = {
       loopId: 's-fossil', kind: 'autopilot', dispatchedAt: T_FLEET_OLD, agentState: 'waiting',
       terminalStatus: null, wakeMarker: 'blocked', feedback: [{ message: '[blocked] waiting', timestamp: T_FLEET_OLD }],
+      // LIN-4623: the Loop carries its step's state (lib/pipeline-loops.js `_stepFields`).
+      stepState: 'waiting', storedStepState: 'waiting', stepOutcome: 'blocked', stepLastActivityAt: T_FLEET_OLD,
     };
     const opts = { superseded: new Set(), now: Date.now(), staleMs: DEFAULT_LANE_STALE_MS };
 
@@ -2247,7 +2254,8 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
     const stamped = projectActiveSession(
       {
         sessionId: 's1', seedIssue: 'LIN-9', tasksTouched: [], dispatchedAt: T_FLEET_OLD,
-        loops: [{ ...baseLoop, bookkeeping: { at: T_FLEET_OLD, by: 'operator', reason: 'fossil' } }],
+        // LIN-4623: a closer's stamp on the step's newest delivery stops the step (closed, no outcome of its own).
+        loops: [{ ...baseLoop, bookkeeping: { at: T_FLEET_OLD, by: 'operator', reason: 'fossil' }, stepState: 'stopped', storedStepState: 'stopped', stepOutcome: 'closed' }],
       },
       opts
     );
@@ -2264,11 +2272,14 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
       loopId: 'g-root', kind: 'implementation', dispatchedAt: T_FLEET_OLD, lineageId: 'g-lineage',
       terminalStatus: 'done', wakeMarker: null, agentState: null, decision: null,
       feedback: [{ message: '[done] answered on this loop', timestamp: T_FLEET_OLD }],
+      // LIN-4623: one step, so both deliveries report the step's state: the tail, taken after the [done], blocked.
+      stepState: 'waiting', storedStepState: 'waiting', stepOutcome: 'blocked', stepLastActivityAt: T_FLEET_FRESH,
     };
     const tailWithDecision = {
       loopId: 'g-tail', kind: 'implementation', dispatchedAt: T_FLEET_FRESH, lineageId: 'g-lineage',
       terminalStatus: null, wakeMarker: 'blocked', agentState: null, decision: { decision_id: 'dec-g' },
       feedback: [{ message: '[blocked] which option?', timestamp: T_FLEET_FRESH }],
+      stepState: 'waiting', storedStepState: 'waiting', stepOutcome: 'blocked', stepLastActivityAt: T_FLEET_FRESH,
     };
     const session = { sessionId: 'g-root', seedIssue: 'LIN-741', tasksTouched: [], dispatchedAt: T_FLEET_OLD, loops: [answeringSibling, tailWithDecision] };
     const superseded = new Set();
@@ -2313,6 +2324,8 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
       loopId: 'solo-1', kind: 'autopilot', dispatchedAt: T_FLEET_OLD,
       terminalStatus: null, wakeMarker: 'blocked', agentState: null, decision: { decision_id: 'dec-solo' },
       feedback: [{ message: '[blocked] which option?', timestamp: T_FLEET_OLD }],
+      // LIN-4623: the Loop carries its step's state (lib/pipeline-loops.js `_stepFields`).
+      stepState: 'waiting', storedStepState: 'waiting', stepOutcome: 'blocked', stepLastActivityAt: T_FLEET_OLD,
     };
     const session = { sessionId: 'solo-1', seedIssue: 'LIN-742', tasksTouched: [], dispatchedAt: T_FLEET_OLD, loops: [solo] };
     const superseded = new Set();

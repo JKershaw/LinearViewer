@@ -48,23 +48,21 @@
  *      activity signal, so it needs the separate explicit
  *      `superseded.has(loopId)` gate below (see that gate's comment,
  *      `:378`).
- *   4. GATE 2 (F1, the one clock): `now - loopLastActivityMs(loop) >
- *      FOSSIL_AGE_MS`. This is the IDENTICAL function over the IDENTICAL Loop
+ *   4. GATE 2 (F1, the one clock): `now - stepLastActivityAt > FOSSIL_AGE_MS`
+ *      (LIN-4623: the step's last activity, the step-state rule's, carried on
+ *      the Loop). This is the IDENTICAL quantity over the IDENTICAL Loop
  *      record with the IDENTICAL strict `>` comparison that the census itself
- *      runs (`buildSweepPayload`, `lib/observer-sweep.js:271`, over
- *      `rankableSinceMs` = `loopLastActivityMs`). Agreement with the census is
+ *      runs (`buildSweepPayload`, lib/observer-sweep.js, over `rankableSinceMs`
+ *      = the step's `stepLastActivityAt`). Agreement with the census is
  *      therefore an identity, not a coincidence at a shared constant — do not
  *      substitute an equivalent-looking quantity, and do not redefine
  *      `FOSSIL_AGE_MS` locally; it is imported.
  *   5. GATE 3 (F3, independent): the row's OWN raw `feedback[]` timestamps —
  *      any kind, unfiltered — must ALSO predate the threshold.
- *      `loopLastActivityMs`'s telemetry and lineage components are
- *      heartbeat-filtered (`parseHeartbeats` skips `kind: 'decision'`,
- *      `lib/session-telemetry.js:189`), so a row whose most recent activity is
- *      `[blocked]`, a decision entry or an `[evidence]` line contributes
- *      NOTHING to gate 2 and would look ancient to it. `blocked` is roughly
- *      half the target population and a blocked row's defining feedback is
- *      exactly such a non-heartbeat marker, so this is not a corner case.
+ *      Gate 2 reads the whole step (every delivery's entries); this gate reads
+ *      the row's own entries, so a row is stamped only when it is silent on
+ *      both, and a refusal says which one held it (`lineage-alive` when only
+ *      another delivery of the step is recent).
  *      Reading with `lean: false` is what makes raw `feedback[]` available;
  *      the 60s sweep cannot afford that, an infrequent operator pass can.
  *   6. No live (`source: 'live'`, i.e. still-queued) sibling shares its
@@ -109,12 +107,12 @@ import { RecordsStore, RECORDS_COLLECTION, REFS_COLLECTION, QUERY_LOG_COLLECTION
 import { questionStandingOf } from '../lib/records/question-standing.js';
 import { computeSupersededLoopIds } from '../lib/loop-supersede.js';
 import { classifyLoop, FOSSIL_AGE_MS } from '../lib/observer-sweep.js';
-import { loopLastActivityMs, DEFAULT_LANE_STALE_MS } from '../lib/live-console.js';
-import { deriveTerminalStatus } from '../lib/dispatch-terminal.js';
+import { isEndedState } from '../lib/step-state.js';
+import { toEpochMs } from '../lib/utils/time.js';
 
 export const STAMP_REASON = 'fossil-pass-lin2633';
 
-// Age buckets for the dry-run report, on `now - loopLastActivityMs(loop)`.
+// Age buckets for the dry-run report, on `now - stepLastActivityAt` (the step's last activity, LIN-4623).
 // `>30d` MUST come back empty, but for a different reason since LIN-3163:
 // dispatch-history is now lifetime-retained (no history TTL), so a >30d row is
 // no longer pruned from storage — it is simply OUTSIDE the loop lookback
@@ -248,21 +246,19 @@ export function hasLiveSessionGroupSibling(loop, loops) {
  * @returns {{silent: boolean, reason: string|null, lastActivityMs: number|null, ownRawMs: number|null}}
  */
 export function isProvenSilent(loop, now) {
-  const lastActivityMs = loopLastActivityMs(loop);
-  // `loopLastActivityMs` returns 0 for a loop carrying no signal at all, and
-  // 0 is indistinguishable here from a genuine epoch timestamp — neither can
-  // be PROVEN to be this row's real last activity, so both are inconclusive.
+  // LIN-4623: the step's last activity (the step-state rule's `stepLastActivityAt`). A step with none recorded, or an
+  // epoch value, cannot be PROVEN to be this row's real last activity, so both are inconclusive.
+  const lastActivityMs = toEpochMs(loop.stepLastActivityAt);
   if (!Number.isFinite(lastActivityMs) || lastActivityMs <= 0) {
     return { silent: false, reason: 'inconclusive-activity', lastActivityMs: null, ownRawMs: null };
   }
 
   // GATE 2 (F1) — the census's own test, character for character.
   if (!(now - lastActivityMs > FOSSIL_AGE_MS)) {
-    // Attribute the refusal honestly: recompute the same max WITHOUT the
-    // lineage component. If the row's own signals alone would have passed,
-    // then a lineage sibling's heartbeat is what is holding it alive.
-    const ownSignalsMs = loopLastActivityMs({ ...loop, lineageLastActivityMs: null });
-    const reason = (Number.isFinite(ownSignalsMs) && ownSignalsMs > 0 && now - ownSignalsMs > FOSSIL_AGE_MS)
+    // Attribute the refusal honestly: if the row's own entries alone would have passed, then another delivery of the
+    // step is what is holding it alive.
+    const ownMs = ownRawLastActivityMs(loop);
+    const reason = (Number.isFinite(ownMs) && ownMs > 0 && now - ownMs > FOSSIL_AGE_MS)
       ? 'lineage-alive'
       : 'own-row-recent-activity';
     return { silent: false, reason, lastActivityMs, ownRawMs: null };
@@ -314,10 +310,9 @@ export function bucketForAge(ageMs) {
  * @param {Object} params
  * @param {Array<Object>} params.loops - one workspace's NON-LEAN Loop records
  * @param {number} params.now - epoch ms, read once per pass
- * @param {number} [params.staleMs] - classifyLoop's working→silent threshold
  * @returns {{eligible: Array<Object>, skipped: Array<Object>, skippedCounts: Object, laneCounts: Object, bucketCounts: Object}}
  */
-export function selectFossilRows({ loops, now, staleMs = DEFAULT_LANE_STALE_MS, questionStanding = new Map() }) {
+export function selectFossilRows({ loops, now, questionStanding = new Map() }) {
   const all = Array.isArray(loops) ? loops : [];
   const superseded = computeSupersededLoopIds(all);
 
@@ -348,20 +343,18 @@ export function selectFossilRows({ loops, now, staleMs = DEFAULT_LANE_STALE_MS, 
       skip(loop, 'already-stamped');
       continue;
     }
-    // Terminal exclusion, checked explicitly against the row's own raw
-    // feedback via the SAME derivation `foldPeriodicalRuns` uses
-    // (`deriveTerminalStatus`, `lib/dispatch-terminal.js:126`) rather than
-    // relying only on `classifyLoop`'s pre-baked `terminalStatus`. Both
-    // routes agree; keeping this one explicit is what lets the report
-    // attribute a terminal row to `terminal` instead of burying it in the
-    // lane gate, and it is a second, independent witness that a `[done]` row
-    // is never stamped.
-    if (deriveTerminalStatus(loop.feedback) || loop.terminalStatus) {
+    // Terminal exclusion, explicit: the step's own stored state has ended
+    // (done, failed, stopped; the step-state rule, LIN-4623). Keeping this
+    // gate explicit is what lets the report attribute a terminal row to
+    // `terminal` instead of burying it in the lane gate, and it is a second
+    // witness that a row of a finished step is never stamped.
+    if (isEndedState(loop.storedStepState)) {
       skip(loop, 'terminal');
       continue;
     }
 
-    const lane = classifyLoop(loop, { superseded, now, staleMs, questionStanding });
+    // The step's own STORED state (`runAdjusted: false`): this pass stamps rows, as the ticket closer does.
+    const lane = classifyLoop(loop, { superseded, now, questionStanding, runAdjusted: false });
     if (lane !== 'silent' && lane !== 'blocked') {
       skip(loop, 'not-silent-or-blocked', { lane });
       continue;
@@ -466,14 +459,14 @@ export function buildFossilReport({ perWorkspace, now, headSha = null, execute =
   lines.push('## Criterion applied');
   lines.push('');
   lines.push(`A \`taken\`, unstamped, non-terminal history row whose \`classifyLoop\` lane is \`silent\` or \`blocked\`, AND`);
-  lines.push(`  (a) \`now - loopLastActivityMs(loop) > FOSSIL_AGE_MS\`  (${thresholdDays}d, strict \`>\`, the identical test buildSweepPayload runs), AND`);
+  lines.push(`  (a) \`now - stepLastActivityAt > FOSSIL_AGE_MS\`  (${thresholdDays}d, strict \`>\`, the identical test buildSweepPayload runs), AND`);
   lines.push(`  (b) \`now - ownRawLastActivityMs(loop) > FOSSIL_AGE_MS\`  (the row's own raw feedback[], any kind, unfiltered), AND`);
   lines.push(`  (c) no live (queued) sibling shares its sessionGroupId.`);
   lines.push('An inconclusive row (activity that cannot be established as a finite instant) is treated as LIVE and left alone.');
   lines.push('');
   lines.push(`## Would stamp: ${eligibleTotal}`);
   lines.push('');
-  lines.push('By age bucket (on `now - loopLastActivityMs`):');
+  lines.push('By age bucket (on `now - stepLastActivityAt`):');
   for (const bucket of AGE_BUCKETS) {
     const note = bucket.key === '>30d' && bucketTotals[bucket.key] > 0
       ? '   <-- FINDING: the loop lookback (LOOKBACK_MS, 30d) bounds the readable band, so this bucket should be EMPTY. History is lifetime-retained, so a >30d LOOP is outside the read, not pruned. Investigate before stamping; do not treat these as rows to retire.'

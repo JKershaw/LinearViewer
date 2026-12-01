@@ -7,6 +7,12 @@
  * (`GET /api/proxy/dispatch/:id`), and the Dispatch page's history (`GET /workspace/:urlKey/api/dispatch/history`). P2 to P4 add the Live console, the run, task, Home and
  * Runs pages, the observer, the closer, the KPIs and the records to this same fixture.
  *
+ * LIN-4623 (P4) adds the observer (`classifyLoop` over the real Loop read, lib/observer-sweep.js) and the ticket closer
+ * (`closerCandidates`, lib/ticket-close-closer.js), read from the same store. They answer in their own words (a census
+ * lane; a row to close or not), so they are judged on what those words claim: the observer says a delivery's work has
+ * ended (`terminal`, `resolved`) exactly when the rule says its step has, and a finished run shows no lane as working or
+ * waiting; the closer never selects a delivery whose step, by its own stored state, has ended.
+ *
  * Each surface reports, per delivery (row), `stepState` and `runState`, words from the vocabulary:
  * queued, working, waiting, parked, done, failed, stopped. Before the rule landed the surfaces reported only
  * the old wire word (`status` on the proxy, `outcome` on the page), so `stateOf` reads the new field when it is
@@ -37,6 +43,10 @@ import express from 'express';
 import { createDispatchRoutes } from '../../routes/dispatch.js';
 import { createProxyRoutes } from '../../routes/proxy.js';
 import { seededStore } from '../fixtures/dispatch-list-store.js';
+import { getLoopsForWorkspace } from '../../lib/pipeline-loops.js';
+import { classifyLoop } from '../../lib/observer-sweep.js';
+import { computeSupersededLoopIds } from '../../lib/loop-supersede.js';
+import { closerCandidates } from '../../lib/ticket-close-closer.js';
 
 const URL_KEY = 'acme';
 const NOW = Date.now();
@@ -310,4 +320,80 @@ test('the fields themselves: both surfaces report stepState and runState on ever
       assert.ok(STATES.includes(item.runState), `${surface} ${c.row.id}: runState ${JSON.stringify(item.runState)}`);
     }
   }
+});
+
+// ─── LIN-4623 (P4): the observer and the ticket closer, over the same store ───────────────────────────────────
+
+/** The Loops the observer and the closer read: the real Loop read over the same store (lean, as the sweep reads). */
+async function readLoops() {
+  const store = await seededStore({ history: structuredClone(CASES.map(c => c.row)), urlKey: URL_KEY });
+  const loops = await getLoopsForWorkspace(URL_KEY, { lean: true, dispatchStore: store, agentStatusStore: { listStatus: async () => ({ items: [] }) } });
+  return new Map(loops.map(l => [l.loopId, l]));
+}
+
+const ENDED_STEP = new Set(['done', 'failed', 'stopped']);
+const ENDED_LANE = new Set(['terminal', 'resolved']);
+/** A delivery whose session moved on to a later delivery of its step: done with, whatever its step's state. */
+const handedOnRow = (c) => c.row.bookkeeping?.reason === 'handed-on';
+
+describe('LIN-4623: the observer reads the rule (classifyLoop over the Loop read)', () => {
+  test('the observer says a delivery\'s work ended exactly when the rule says its step ended', async () => {
+    const loops = await readLoops();
+    const superseded = computeSupersededLoopIds([...loops.values()]);
+    const got = {};
+    const want = {};
+    for (const c of CASES) {
+      const loop = loops.get(c.row.id);
+      assert.ok(loop, `the Loop read lists ${c.row.id}`);
+      const lane = classifyLoop(loop, { superseded, now: NOW });
+      got[c.row.id] = ENDED_LANE.has(lane) ? 'ended' : 'not ended';
+      want[c.row.id] = ENDED_STEP.has(c.step) || handedOnRow(c) ? 'ended' : 'not ended';
+    }
+    assert.deepEqual(got, want);
+  });
+
+  test('the observer\'s ended lane is the rule\'s outcome: terminal for done or failed, never for a step that is not ended', async () => {
+    const loops = await readLoops();
+    const superseded = computeSupersededLoopIds([...loops.values()]);
+    for (const c of CASES) {
+      const lane = classifyLoop(loops.get(c.row.id), { superseded, now: NOW });
+      if (c.step === 'done' || c.step === 'failed') assert.equal(lane, 'terminal', `${c.row.id}: a ${c.step} step is terminal`);
+      if (!ENDED_STEP.has(c.step)) assert.notEqual(lane, 'terminal', `${c.row.id}: a ${c.step} step is not terminal`);
+    }
+  });
+
+  test('a finished run shows no delivery as working or waiting on the observer (scenarios A and D2)', async () => {
+    const loops = await readLoops();
+    const superseded = computeSupersededLoopIds([...loops.values()]);
+    for (const c of CASES.filter(x => x.runState === 'done')) {
+      const lane = classifyLoop(loops.get(c.row.id), { superseded, now: NOW });
+      assert.ok(!['working', 'silent', 'blocked'].includes(lane), `${c.row.id} reads ${lane}`);
+    }
+  });
+
+  test('sibling isolation (LIN-1469 I1, LIN-1468): a worker\'s [done] never ends its still-active sibling (D1)', async () => {
+    const loops = await readLoops();
+    const superseded = computeSupersededLoopIds([...loops.values()]);
+    assert.equal(classifyLoop(loops.get('d-worker-1'), { superseded, now: NOW }), 'terminal');
+    assert.equal(classifyLoop(loops.get('d-worker-2'), { superseded, now: NOW }), 'working');
+  });
+});
+
+describe('LIN-4623: the ticket closer reads the rule (closerCandidates over the Loop read)', () => {
+  test('the closer never selects a delivery whose step, by its stored state, has ended', async () => {
+    const loops = await readLoops();
+    const { rows } = closerCandidates({ loops: [...loops.values()], now: NOW });
+    const selected = new Set(rows.map(r => r.loopId));
+    const wrong = CASES.filter(c => selected.has(c.row.id) && ENDED_STEP.has(loops.get(c.row.id).storedStepState)).map(c => c.row.id);
+    assert.deepEqual(wrong, [], 'rows of ended steps selected for closing');
+    // And every row the rule reads as ended is out of the selection: the kick-off whose step ended on a wake's [done]
+    // (A) and the supervisor whose step ended on its wake while its own row posted no end (D1) included.
+    for (const id of ['a-sup', 'a-resume', 'd-sup', 'e-sup', 'b-build']) assert.ok(!selected.has(id), `${id} is not selected`);
+  });
+
+  test('the closer still selects the quiet unfinished worker left under an ended run, so its stored state follows (D2)', async () => {
+    const loops = await readLoops();
+    const { rows } = closerCandidates({ loops: [...loops.values()], now: NOW });
+    assert.ok(rows.some(r => r.loopId === 'e-worker-2'), 'e-worker-2 (stored working, shown stopped, quiet 90 minutes) is closed');
+  });
 });

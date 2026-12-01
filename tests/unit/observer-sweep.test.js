@@ -67,8 +67,11 @@ import { QUESTION_SETTLED, questionStandingByRun } from '../../lib/records/quest
 import { guardNetwork } from '../fixtures/network-guard.js';
 import { digestFeedback } from '../../lib/digest-feedback.js';
 import { projectActiveSession } from '../../lib/chat-tools.js';
+import { withStepViewByRule } from '../fixtures/step-view-stub.js';
 
-const { _buildLoops } = __internal;
+// LIN-4623: the production read carries each history row's step view (`listHistory` with `withLineage`, the store's
+// `stepViewsOf`); `_buildLoops` is driven directly here, so the rows get the same view from the same rule first.
+const _buildLoops = (args) => __internal._buildLoops({ ...args, historyItems: withStepViewByRule(args.historyItems || [], { now: (args.now || NOW).getTime() }) });
 
 const LANE_KEYS = ['working', 'silent', 'blocked', 'terminal', 'queued', 'resolved', 'unknown'];
 const NOW = new Date('2026-04-11T12:00:00.000Z');
@@ -97,6 +100,11 @@ function historyItem(overrides = {}) {
     feedback: [],
     ...overrides
   };
+  // LIN-4623: a row is taken when it is dispatched unless the test says otherwise. The default `resolvedAt` (11:05) used
+  // to ride along with an overridden `dispatchedAt`, so a row dispatched at 10:00 that posted `[blocked]` at 10:05 read
+  // as taken at 11:05, after its own post. The step-state rule reads a delivery taken after an event as the step working
+  // again (a rework), so the fixture now takes each row no later than it posts, as a real row is.
+  if (overrides.dispatchedAt && !('resolvedAt' in overrides)) item.resolvedAt = overrides.dispatchedAt;
   // LIN-3011: this whole file drives `_buildLoops` directly with `lean: true`
   // (bypassing `_fetchWorkspaceData`/self-heal), so the lean derivation needs
   // a matching digest — computed relative to this file's fixed `NOW_MS`
@@ -458,11 +466,16 @@ describe('observer-sweep: classification (LIN-2131)', () => {
 });
 
 describe('LIN-4538: question standing discharges a blocked lineage, its siblings, and the payload', () => {
-  const blockedRow = (id, extra = {}) => historyItem({
-    id, issueIdentifier: 'LIN-330', dispatchedAt: '2026-04-11T10:00:00.000Z',
-    feedback: [{ message: '[blocked] need a person', timestamp: '2026-04-11T10:05:00.000Z' }],
-    ...extra,
-  });
+  // LIN-4623: the `[blocked]` post lands five minutes after the row's own dispatch. It used to be fixed at 10:05, so a
+  // row dispatched later posted before it existed, which the step-state rule reads as the step picked up again.
+  const blockedRow = (id, extra = {}) => {
+    const dispatchedAt = extra.dispatchedAt || '2026-04-11T10:00:00.000Z';
+    return historyItem({
+      id, issueIdentifier: 'LIN-330', dispatchedAt,
+      feedback: [{ message: '[blocked] need a person', timestamp: new Date(Date.parse(dispatchedAt) + 5 * 60_000).toISOString() }],
+      ...extra,
+    });
+  };
 
   test('a question asked on the root settles the blocked follow-ups of its lineage too (the lineage is the key, not the loop)', () => {
     const root = blockedRow('lin-root');
@@ -749,7 +762,13 @@ describe('observer-sweep: freshness ranking & fossil collapse (LIN-2619)', () =>
       dispatchedAt: null,
       agentTimestamp: null,
       telemetry: null,
-      lineageLastActivityMs: null
+      lineageLastActivityMs: null,
+      // LIN-4623: the Loop carries its step's state (lib/pipeline-loops.js `_stepFields`); a blocked step with no
+      // recorded activity is this case's shape under the step-state rule.
+      stepState: 'waiting',
+      storedStepState: 'waiting',
+      stepOutcome: 'blocked',
+      stepLastActivityAt: null
     };
     const freshRow = historyItem({
       id: 'fresh-control', issueIdentifier: 'LIN-598', dispatchedAt: '2026-04-11T11:00:00.000Z',
@@ -829,15 +848,16 @@ describe('observer-sweep: freshness ranking & fossil collapse (LIN-2619)', () =>
     );
   });
 
-  test('LIN-2647: a pure clock advance across a row\'s 1h lane-staleness boundary moves the payload hash AND changes attentionKeysFull — the census\'s own, pre-LIN-2619 clock dependence', () => {
+  test('LIN-2647: a pure clock advance across a row\'s lane-staleness boundary (the one clock, 15 minutes since LIN-4623) moves the payload hash AND changes attentionKeysFull — the census\'s own, pre-LIN-2619 clock dependence', () => {
     // The sibling of the fossil-boundary test above, pinning the OTHER
     // clock dependence the corrected header names: classifyLoop's
-    // `now - loopLastActivityMs(loop) > staleMs` working→silent crossing,
-    // which predates LIN-2619 entirely (it is the lane census's own
-    // staleness rule, `DEFAULT_LANE_STALE_MS`). A working row —
-    // agentState 'running', no terminal marker, no blocked signal — whose
-    // last activity sits 59 minutes before tick A crosses the 1h threshold
-    // on a 5-minute pure clock advance: identical fleet, only `now` moved.
+    // working→silent crossing, which predates LIN-2619 entirely. It was the
+    // lane census's own 1h `DEFAULT_LANE_STALE_MS`; LIN-4623 moved it onto
+    // the one clock (`RECENT_ACTIVITY_MS`, 15 minutes, lib/step-state.js), a
+    // visible change the ticket accepts. A working row — agentState
+    // 'running', no terminal marker, no blocked signal — whose last activity
+    // sits 14 minutes before tick A crosses the 15-minute threshold on a
+    // 5-minute pure clock advance: identical fleet, only `now` moved.
     //
     // Unlike the fossil crossing, this one is a REAL attention-membership
     // change (a row that stopped being worked and started waiting), so
@@ -845,7 +865,7 @@ describe('observer-sweep: freshness ranking & fossil collapse (LIN-2619)', () =>
     // no-delta fold is scoped to fossil-boundary crossings, and this
     // crossing is exactly the kind of genuine membership change it exists
     // to let through.
-    const sinceMs = NOW_MS - 59 * 60 * 1000;
+    const sinceMs = NOW_MS - 14 * 60 * 1000;
     const rows = [historyItem({
       id: 'lane-staleness-boundary', issueIdentifier: 'LIN-524',
       dispatchedAt: new Date(sinceMs).toISOString(),
@@ -856,13 +876,13 @@ describe('observer-sweep: freshness ranking & fossil collapse (LIN-2619)', () =>
     assert.strictEqual(working.agentState, 'running', 'sanity: the row is an active working run (isLoopActive true)');
 
     const payloadA = buildSweepPayload(loops, { now: NOW_MS, staleMs: STALE_MS });
-    assert.strictEqual(payloadA.lanes.working, 1, 'tick A: 59 minutes old — still freshly active, working');
+    assert.strictEqual(payloadA.lanes.working, 1, 'tick A: 14 minutes old — still freshly active, working');
     assert.strictEqual(payloadA.lanes.silent, 0, 'tick A: not yet silent');
     assert.strictEqual(payloadA.attention.length, 0, 'tick A: working is not an attention lane');
     assert.strictEqual(payloadA.attentionKeysFull.length, 0, 'tick A: no attention-eligible row exists yet');
 
     const payloadB = buildSweepPayload(loops, { now: NOW_MS + 5 * 60 * 1000, staleMs: STALE_MS });
-    assert.strictEqual(payloadB.lanes.working, 0, 'tick B: 64 minutes old — past the 1h threshold, no longer working');
+    assert.strictEqual(payloadB.lanes.working, 0, 'tick B: 19 minutes old — past the 15-minute threshold, no longer working');
     assert.strictEqual(payloadB.lanes.silent, 1, 'tick B: the row crossed to silent on a pure clock advance');
     assert.strictEqual(payloadB.attention.length, 1, 'tick B: silent is attention-eligible — the row is now waiting');
     assert.strictEqual(payloadB.attentionKeysFull.length, 1, 'tick B: the identity key gained the row');
@@ -1447,11 +1467,11 @@ describe('observer-sweep: negative capability — no automated-intervention path
     const specifiers = [...src.matchAll(/^import\s+(?:[^;]*?from\s+)?['"](.+?)['"]\s*;?\s*$/gm)].map((m) => m[1]);
     assert.deepStrictEqual(
       specifiers.sort(),
-      ['./dispatch-terminal.js', './live-console.js', './loop-supersede.js', './pipeline-loops.js', './observer-shadow-log.js', './records/question-standing.js', './session-row-live.js'].sort(),
+      ['./loop-supersede.js', './pipeline-loops.js', './observer-shadow-log.js', './records/question-standing.js', './session-row-live.js', './step-state.js', './utils/time.js'].sort(),
       'a new import here (e.g. a direct dispatch-store/agent-status-store import bypassing the injected deps seam, in EITHER statement form) must be caught by this assertion. ' +
       './observer-shadow-log.js (LIN-2132) is the one addition this ticket makes — it is itself pure (no dispatch-store/agent-status-store/linear-provider import; see its own static-import test in observer-shadow-log.test.js) and exports only the pure computeWouldBeActions, never a store instance. ' +
       './records/question-standing.js (LIN-4538) is itself pure (it reads a question record through its caller\'s store and imports only ./question-facts.js) and exports the ONE per-lineage question standing classifyLoop reads, so the lane and the question readers cannot disagree. ' +
-      './dispatch-terminal.js (LIN-3602) is itself pure (imports only ./utils/time.js) and exports the ONE waiting-wake-marker predicate isWaitingWakeMarker that classifyLoop must reuse rather than fork. ' +
+      './step-state.js (LIN-4623, replacing ./dispatch-terminal.js and ./live-console.js) holds the ONE step-state rule and the one clock (isRecentlyActive) classifyLoop reads rather than forks; it imports no store (its persistence helpers take a collection from their caller). ./utils/time.js is the shared pure time parser. ' +
       './session-row-live.js (LIN-3506) is itself pure (imports only ./utils/time.js) and exports the ONE session-row liveness rule resolveRosterFromSessions must reuse rather than fork'
     );
   });

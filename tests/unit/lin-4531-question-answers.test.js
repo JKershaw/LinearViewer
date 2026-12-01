@@ -90,8 +90,9 @@ function makeService() {
 }
 
 /** A dispatch row for an asking run: `feedback` decides its state (blocked, done at a time, or taken with none). */
-async function askingRun(id, { feedback = [], status = 'taken', target = 'cli', extra = {} } = {}) {
-  await dispatch.collection.insertOne({
+async function askingRun(id, { feedback = [], status = 'taken', target = 'cli', extra = {}, archived = false } = {}) {
+  // LIN-4623: `archived` seeds the run where a run that ran and ended lives, the history collection, as `taken`.
+  await (archived ? dispatch.historyCollection : dispatch.collection).insertOne({
     _id: id, urlKey: URL_KEY, prompt: 'work', kind: 'implementation', promptName: null, target,
     issueIdentifier: 'LIN-9', dispatchedAt: new Date(NOW.getTime() - DAY), dispatchedBy: 'acct-owner', followUpTo: null,
     abort: false, cascade: false, sessionId: null, rootItemId: id, runRecordId: id, status, feedback,
@@ -156,7 +157,10 @@ describe('the behaviour table: resumable', () => {
   });
 
   test('a run ended inside the 7-day window is resumable, and its resume is forced', async () => {
-    const run = await askingRun('run-d', { status: 'done', feedback: doneAt(new Date(NOW.getTime() - DAY)) });
+    // LIN-4623: `force` reads the tail's step from the store's step view (the step-state rule). The run ran and ended, so
+    // it is seeded where such a run lives, archived `taken` with its [done]; it was a queue row with a stored `done`
+    // status, which the step view reads as queued (no row that ran is still in the queue).
+    const run = await askingRun('run-d', { archived: true, feedback: doneAt(new Date(NOW.getTime() - DAY)) });
     const q = await askQuestion({ run });
     const out = await service.answer({ urlKey: URL_KEY, questionId: q, option: 'left', by: PERSON, dispatchedBy: 'acct-owner' });
     assert.equal(out.status, 200, JSON.stringify(out.body));

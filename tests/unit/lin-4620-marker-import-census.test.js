@@ -47,7 +47,11 @@ const OWNERS = Object.freeze({
   'lib/step-state.js': ['deriveCompletedAt', 'deriveWireStatus', 'feedbackWithHarvestedAbort', 'harvestAbortedTargets', 'isResumeEntry', 'isStatusBearingEntry', 'mergeLineageFeedback', 'terminalStatusOf', 'wakeMarkerOf']
 });
 
-/** Today's other importers (HEAD a5f7b7944), each with exactly the governed names it imports. P2 to P4 shrink this. */
+/**
+ * Today's other importers (HEAD a5f7b7944), each with exactly the governed names it imports. P2 to P4 shrink this.
+ * LIN-4623 (P4) removed: lib/follow-up-dispatch.js (`force` reads the step state), lib/observer-sweep.js (`classifyLoop`
+ * reads the step state and the one clock), scripts/fossil-pass-lin2633.js (its terminal gate reads the stored step state).
+ */
 const TODAY = Object.freeze({
   'lib/account-erasure.js': ['harvestAbortedTargets', 'noOwnTerminalMarkerFilter'],
   'lib/ci-wake-sweep.js': ['derivePendingPark', 'isLiveParkedWaiter', 'mergeLineageFeedback'],
@@ -59,14 +63,12 @@ const TODAY = Object.freeze({
   'lib/dispatch-store.js': ['deriveTerminalStatus', 'findWakeEvent', 'hasTerminalMarker', 'isLineageClosingTerminal', 'mergeLineageFeedback', 'noOwnTerminalMarkerFilter'],
   'lib/dispatch-wake.js': ['findTerminalFeedback', 'findWakeEvent', 'isWaitingWakeMarker'],
   'lib/effort-readout.js': ['deriveCompletedAt', 'deriveWireStatus', 'feedbackWithHarvestedAbort', 'harvestAbortedTargets', 'mergeLineageFeedback'],
-  'lib/follow-up-dispatch.js': ['isRowClosed'],
   'lib/kpi-stats.js': ['__internal'],
   'lib/lineage-closure.js': ['isLineageClosingTerminal', 'isOwnTerminalEntry'],
   'lib/live-console.js': ['isRowClosed'],
   'lib/liveness-alarm-sweep.js': ['isLiveParkedWaiter'],
   'lib/liveness-detectors.js': ['findWakeEvent', 'isWakeEvent', 'wakeMarkerOf'],
   'lib/observer-efficacy-signal.js': ['deriveLifecycleStatus', 'isWaitingWakeMarker', 'wakeMarkerOf'],
-  'lib/observer-sweep.js': ['isWaitingWakeMarker'],
   'lib/periodical-runs.js': ['deriveTerminalStatus'],
   'lib/pipeline-churn.js': ['wakeMarkerOf'],
   'lib/pipeline-loops.js': ['deriveCompletedAt', 'feedbackWithHarvestedAbort', 'harvestAbortedTargets'],
@@ -81,7 +83,6 @@ const TODAY = Object.freeze({
   'routes/dispatch.js': ['deriveCompletedAt', 'deriveTerminalStatus'],
   'routes/proxy.js': ['deriveCompletedAt', 'deriveLifecycleStatus', 'deriveTerminalStatus', 'feedbackWithHarvestedAbort', 'harvestAbortedTargets', 'mergeLineageFeedback'],
   'scripts/false-live-rows.js': ['isLineageClosingTerminal'],
-  'scripts/fossil-pass-lin2633.js': ['deriveTerminalStatus'],
   'scripts/lin3014/lib/equivalence-core.mjs': ['feedbackWithHarvestedAbort', 'findTerminalFeedback'],
   'scripts/stability-measures-seat.mjs': ['isWaitingWakeMarker', 'wakeMarkerOf']
 });

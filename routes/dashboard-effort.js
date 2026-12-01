@@ -11,7 +11,7 @@ import { Router } from 'express';
 import { keepaliveError, classifyUpstreamError, isAuthError } from '../lib/errors.js';
 import { renderUpstreamAwareErrorPage, renderErrorPage } from '../lib/render-pages.js';
 import { computeEffortReadout, eligibleIssueIdentifiers } from '../lib/effort-readout.js';
-import { anchorOf } from '../lib/lineage-membership.js';
+import { stepKeyOf } from '../lib/step-state.js';
 import { requireRequestUsageLoader } from '../lib/request-usage-loader.js';
 import { renderEffortReadoutPage } from '../lib/render-effort-readout.js';
 import { armKeepalive } from '../lib/http-keepalive.js';
@@ -53,7 +53,7 @@ async function computeWorkspaceEffortReadout(workspace, { now }, { dispatchQueue
   const historyRows = history.items || [];
   // LIN-4177: the founder lookup for every lineage these rows belong to (scalar, uncapped), so the cost read
   // names a lineage by its true issue and kind even when its founder is older than the 200-row read.
-  const anchors = [...new Set([...liveRows, ...historyRows].map(anchorOf).filter(Boolean))];
+  const anchors = [...new Set([...liveRows, ...historyRows].map(stepKeyOf).filter(Boolean))];
   // LIN-4226: the founder lookup and the lineages' request records run in parallel, as at HEAD: the lookup is started
   // now and awaited inside the cost read, which starts the records load (through the loader) alongside it. It is
   // marked handled at once, so a rejection while the records are read is not an unhandled rejection; the read still

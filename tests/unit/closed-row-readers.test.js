@@ -96,10 +96,15 @@ describe('LIN-3364 readers honour the stamp', () => {
     assert.equal(e.completedAt, '2026-10-06T12:00:00.000Z');
   });
 
-  test('chat-tools isLoopTerminal (via deriveFollowUpDispatch): a closed tail needs force', () => {
+  test('follow-up force (via deriveFollowUpDispatch): a closed tail needs force', () => {
+    // LIN-4623: `force` reads the step-state rule on the Loop (`stepState`, lib/follow-up-dispatch.js). A closer's stamp
+    // on the step's newest delivery stops the step (closed, no outcome of its own), so it forces. A `handed-on` stamp is
+    // not an ending (the session moved on to a later delivery of the step), so this file's default STAMP (`handed-on`)
+    // no longer forces on its own; the old private rule forced on any stamp.
     const session = (l) => ({ sessionId: 's1', loops: [l] });
-    assert.equal(deriveFollowUpDispatch(session(loop())).force, false);
-    assert.equal(deriveFollowUpDispatch(session(closed())).force, true);
+    assert.equal(deriveFollowUpDispatch(session(loop({ stepState: 'working' }))).force, false);
+    assert.equal(deriveFollowUpDispatch(session(closed({ bookkeeping: { ...STAMP, reason: 'ticket-closed' }, stepState: 'stopped' }))).force, true);
+    assert.equal(deriveFollowUpDispatch(session(closed({ stepState: 'working' }))).force, false, 'handed-on is not an ending');
   });
 
   test('render-run-steps: closed reads `closed`, is not waiting, shows the close time not "in progress"', () => {

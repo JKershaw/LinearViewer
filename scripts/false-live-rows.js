@@ -86,6 +86,7 @@ import { TERMINAL_TYPES } from '../lib/providers/models.js';
 import { READ_HORIZON_MS } from '../lib/read-horizon.js';
 import { isLineageClosingTerminal } from '../lib/dispatch-terminal.js';
 import { TICKET_CLOSED_GRACE_MS } from '../lib/lineage-closure.js';
+import { stepValuesOf } from '../lib/step-state.js';
 import { selectForWorkspace } from './lineage-close-backfill-lin3365.js';
 
 const toMs = (v) => (v == null ? NaN : (v instanceof Date ? v.getTime() : new Date(v).getTime()));
@@ -196,7 +197,8 @@ async function ticketClauses({ urlKey, loops, now, readTicket, dispatchStore, re
     if (await terminal(r.issueIdentifier)) out.clause3.push({ loopId: r.loopId, issue: r.issueIdentifier });
   }
   // c3 with C's row stamp disabled: same selector over the loops as if no `ticket-closed` stamp existed.
-  const cNo = await prepareCloserCandidates({ loops: withoutTicketClosedStamp(loops), questionStanding, now, dispatchStore, persist: false });
+  const unstamped = await withoutTicketClosedStamp(loops, { history: dispatchStore?.historyCollection ?? null, urlKey });
+  const cNo = await prepareCloserCandidates({ loops: unstamped, questionStanding, now, dispatchStore, persist: false });
   out.clause3NoStamp = [];
   for (const r of cNo.rows) {
     if (await terminal(r.issueIdentifier)) out.clause3NoStamp.push({ loopId: r.loopId, issue: r.issueIdentifier });
@@ -365,9 +367,33 @@ export function postsAfterEnd(rows) {
   return { rows: hit, entries };
 }
 
-/** Read-only view of the loops as if C's row stamp had never been written. */
-export function withoutTicketClosedStamp(loops) {
-  return loops.map(l => (l?.bookkeeping?.reason === TICKET_CLOSED_REASON ? { ...l, bookkeeping: null } : l));
+/**
+ * Read-only view of the loops as if C's row stamp had never been written.
+ *
+ * LIN-4623: a closer's stamp also ends the step (the step-state rule reads a step whose newest delivery carries it as
+ * stopped, and the Loop carries that state), so nulling the stamp on the Loop alone would leave the step read as ended.
+ * Each stamped Loop's step is therefore re-derived by the rule (`stepValuesOf`) from its raw rows with the
+ * ticket-closed stamps removed (`history`, the dispatch history collection, read by step id). A stamped Loop whose rows
+ * cannot be read keeps only the stamp removed. Read-only: nothing is written.
+ *
+ * @param {Array<Object>} loops
+ * @param {{history?: Object, urlKey?: string}} [opts]
+ * @returns {Promise<Array<Object>>}
+ */
+export async function withoutTicketClosedStamp(loops, { history = null, urlKey = null } = {}) {
+  const isStamped = (l) => l?.bookkeeping?.reason === TICKET_CLOSED_REASON;
+  const stepIds = [...new Set(loops.filter(isStamped).map(l => l.lineageId ?? l.loopId))];
+  let restated = new Map();
+  if (stepIds.length && history) {
+    const rows = await history.find({ urlKey, rootItemId: { $in: stepIds } }).toArray();
+    restated = stepValuesOf(rows.map(r => (r.bookkeeping?.reason === TICKET_CLOSED_REASON ? { ...r, bookkeeping: null } : r)));
+  }
+  return loops.map((l) => {
+    if (!isStamped(l)) return l;
+    const v = restated.get(l.loopId);
+    if (!v) return { ...l, bookkeeping: null };
+    return { ...l, bookkeeping: null, stepState: v.stepState, storedStepState: v.stepState, stepOutcome: v.lineageStatus ?? 'taken' };
+  });
 }
 
 /**
