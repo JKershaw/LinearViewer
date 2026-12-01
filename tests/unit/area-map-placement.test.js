@@ -28,6 +28,8 @@ describe('code-shape area map placement (LIN-3729)', () => {
   // plumbing; without a name the file fell through to the ^lib/ catch-all in "Other features".
   test('the wire-names table lands in Platform & plumbing, where every layer may import it', () => {
     assert.strictEqual(areaOf('lib/wire-names.js'), 'Platform & plumbing');
+    // LIN-4626 (R3): the stored-key migration imports only wire-names and sits beside it and the other one-off migrations.
+    assert.strictEqual(areaOf('lib/stored-key-migration.js'), 'Platform & plumbing');
     assert.strictEqual(areaOf('lib/step-state.js'), 'Runs & dispatch');
   });
 
