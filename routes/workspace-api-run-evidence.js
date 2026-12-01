@@ -108,7 +108,8 @@ export function registerSessionsRoutes(router, { workspaceFromUrl, dispatchQueue
         dispatchStore: dispatchQueueStore,
         agentStatusStore,
         horizon: TASK_LIFE_HORIZON,
-        noPrompt: true // toSessionView never reads promptText (LIN-3812)
+        noPrompt: true, // toSessionView never reads promptText (LIN-3812)
+        steps: true // LIN-4622: each run's state is the step-state rule's, as on the task page
       });
       // The run's page is keyed by the session id the Live Console uses, so each session carries it for its run link
       // (LIN-4024). Same lookup as the Live Console, so the link and the console cannot disagree on a run.

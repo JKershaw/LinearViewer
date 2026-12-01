@@ -149,8 +149,18 @@ and `stepLastActivityAt`, and a loop's `lineageId` is its step by `membership`. 
 step from `STEP_STATE_WORDS` and carries the run's state; the page's waiting banner and live PR line read that state. The
 page is at `/workspace/:urlKey/observation/run/:runId`; the old `/observation/session/:id` answers a permanent redirect.
 
+The task page reads it too (P3, LIN-4622): its loop read asks for step views (`getLoopsForIssue` with `steps`), and each
+session's state is its step's (`sessionStateOf`, lib/task-page-loader.js), in the page's own names (a stopped step keeps
+how it stopped: aborted, closed, cancelled, expired, else stopped), worded from `STATE_WORDS` (`STAGE_STATE_WORD`,
+lib/run-view.js). Every delivery of a step reads the step's state, so a delivery a later one took over reads the step's,
+and a finished run shows none of its deliveries running. A run row's face (lib/render-run-steps.js, shared by the run
+page and the task page) says the same. The task timeline draws a lane running from the page's open sessions (LIN-4405)
+and words it by that session's step state. A loop read without a step view (a loop built by hand) goes through
+`stepStateOfLoop` / `stepStatesOfLoops` in lib/step-state.js, the rule's single-delivery form over the facts the loop
+builder took with the rule's own readers, grouped into steps as a run read groups them; no page decides on its own.
+
 What the later pieces still own, each reading this rule when it lands: the Live console lanes, events and timeline,
-and the one clock (P2); the task page, Home and the Runs page (P3); the observer, the ticket closer, liveness,
+and the one clock (P2); Home's run state and the Runs page (P3); the observer, the ticket closer, liveness,
 `computeWait`, `isLoopTerminal`, the KPIs, the effort readout and the run records (P4); then the renames (R1 to R4).
 The marker-import census (`tests/unit/lin-4620-marker-import-census.test.js`) lists their modules until then.
 

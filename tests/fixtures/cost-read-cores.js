@@ -12,7 +12,6 @@
 import { readCostOverRecords, lineageRecordsOverRecords, lineageFigureOf as lineageFigureOf__core } from '../../lib/cost-read.js';
 import { renderSessionPage as renderSessionPage__core } from '../../lib/render-session.js';
 import { buildRunViewOverRecords } from '../../lib/run-view.js';
-import { withStoredSteps } from './stored-steps.js';
 import { groupDispatchLineages } from '../../lib/dispatch-lineage.js';
 import { computeTerminalMarkedTaskCost as computeTerminalMarkedTaskCost__core, terminalMarkedTaskCostDetail as terminalMarkedTaskCostDetail__core } from '../../lib/terminal-marked-task-cost.js';
 import { agentSpendByJob as agentSpendByJob__core, typicalByModel as typicalByModel__core } from '../../lib/model-routing-spend.js';
@@ -30,12 +29,9 @@ export function lineageRecordsOf({ requestRows = NO_RECORDS_ON_PURPOSE, ...param
   return lineageRecordsOverRecords(params, requestRows);
 }
 
-/**
- * The run view `buildRunView` gives, with the records the test holds. The session's hand-built loops are given the stored
- * step state they stand for (`withStoredSteps`, LIN-4622), as a run read gives every loop.
- */
+/** The run view `buildRunView` gives, with the records the test holds. */
 export function buildRunViewOf(session = {}, { now, requestRows = NO_RECORDS_ON_PURPOSE } = {}) {
-  return buildRunViewOverRecords(withStoredSteps(session), { now, records: requestRows });
+  return buildRunViewOverRecords(session, { now, records: requestRows });
 }
 
 /** The lineage records a terminal-cost helper takes (`costLineages`), built from the rows the test holds. */
@@ -80,6 +76,6 @@ export function lineageFigureOfOf(rows, { requestRows = NO_RECORDS_ON_PURPOSE } 
  */
 export function renderSessionPageOf(data = {}, options = {}) {
   const { requestRows = NO_RECORDS_ON_PURPOSE, ...rest } = options;
-  const runView = data.runView ?? (data.session ? buildRunViewOverRecords(withStoredSteps(data.session), { now: options.now, records: requestRows }) : null);
+  const runView = data.runView ?? (data.session ? buildRunViewOverRecords(data.session, { now: options.now, records: requestRows }) : null);
   return renderSessionPage__core({ ...data, runView }, rest);
 }

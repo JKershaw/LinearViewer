@@ -22,8 +22,12 @@
  *     not ended);
  *   - waiting-with-question-card: "in progress" → "needs you" (the step's last event is `[blocked]`, the rule's waiting
  *     state; `statusWords` had no word for it).
- * The fixtures' hand-built loops are given the stored step state they describe (`tests/fixtures/stored-steps.js`), as a
- * run read gives every loop; nothing else in any case moved.
+ * The fixtures' hand-built loops carry no step view, so the page reads them through the rule's single-delivery form
+ * (`stepStateOfLoop`, lib/step-state.js); nothing else in any case moved.
+ * Then (beat 3) each run row's status pill reads its step's state from the rule too (lib/render-run-steps.js
+ * `runStatusMeta`, shared with the task page), worded from STATE_WORDS. Exactly three more lines moved, each a row's pill
+ * word, its colour unchanged: running-no-pr-state and stepped-with-proposals "running" → "working"; the `[blocked]` row of
+ * waiting-with-question-card "running" → "needs you" (its "waiting for input" flag stays).
  *
  * Determinism: every case pins `options.now` (the only clock the renderer
  * reads, via `buildRunView`) and passes a fixed `deployInfo`.

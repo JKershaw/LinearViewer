@@ -1439,7 +1439,9 @@ describe('render-session: plain-word step summaries (LIN-3250 nit)', () => {
     const summaries = [...html.matchAll(/data-testid="session-step-summary">([^<]*)</g)].map(m => m[1]);
     assert.deepEqual(summaries, [
       'Kick-off · done · not reported',
-      'Check-in · working · not reported', // LIN-4622: the step-state rule's word (STATE_WORDS), was "in progress"
+      // LIN-4622: this check-in is its own step here, unfinished and long quiet under an ended kick-off, so the run rule
+      // (lib/step-state.js deriveRunState) shows it stopped; was "in progress".
+      'Check-in · stopped · not reported',
       'Plan · done · not reported',
       'Build · done · not reported',
       'Review · done · not reported',

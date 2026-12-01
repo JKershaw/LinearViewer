@@ -44,10 +44,10 @@ const NOT_MARKER_PARSERS = Object.freeze({
 
 /** The owner: the module that holds the rule (`lib/step-state.js`, renamed from `lib/dispatch-lineage-status.js` by LIN-4620). It stays. */
 const OWNERS = Object.freeze({
-  'lib/step-state.js': ['deriveCompletedAt', 'deriveWireStatus', 'feedbackWithHarvestedAbort', 'harvestAbortedTargets', 'isResumeEntry', 'isStatusBearingEntry', 'mergeLineageFeedback', 'terminalStatusOf', 'wakeMarkerOf']
+  'lib/step-state.js': ['deriveCompletedAt', 'deriveWireStatus', 'feedbackWithHarvestedAbort', 'findWakeEvent', 'harvestAbortedTargets', 'isResumeEntry', 'isStatusBearingEntry', 'mergeLineageFeedback', 'terminalStatusOf', 'wakeMarkerOf']
 });
 
-/** Today's other importers (HEAD a5f7b7944), each with exactly the governed names it imports. P2 to P4 shrink this. */
+/** Today's other importers (HEAD a5f7b7944), each with exactly the governed names it imports. P2 to P4 shrink this (P3: LIN-4622). */
 const TODAY = Object.freeze({
   'lib/account-erasure.js': ['harvestAbortedTargets', 'noOwnTerminalMarkerFilter'],
   'lib/ci-wake-sweep.js': ['derivePendingPark', 'isLiveParkedWaiter', 'mergeLineageFeedback'],
@@ -74,9 +74,11 @@ const TODAY = Object.freeze({
   'lib/run-liveness.js': ['deriveBlockedStatus', 'deriveCompletedAt', 'deriveTerminalStatus', 'isRowClosed', 'isWaitingWakeMarker'],
   'lib/run-loop-state.js': ['deriveCompletedAt', 'deriveTerminalStatus', 'findWakeEvent', 'isRowClosed', 'isWaitingWakeMarker'],
   'lib/run-records.js': ['deriveTerminalStatus'],
-  'lib/run-view.js': ['findWakeEvent', 'isRowClosed', 'isWaitingWakeMarker', 'wakeMarkerOf'],
+  // LIN-4622 (P3): the run page reads the rule; only `wakeMarkerOf` stays, to date the waiting clock (when it asked).
+  'lib/run-view.js': ['wakeMarkerOf'],
   'lib/session-telemetry.js': ['deriveCompletedAt', 'findTerminalFeedback'],
-  'lib/task-page-loader.js': ['WAKE_FEEDBACK_REGEX', 'derivePendingPark', 'findWakeEvent', 'isRowClosed', 'isWaitingWakeMarker'],
+  // LIN-4622 (P3): a session's state is the rule's (`sessionStateOf`); the rest picks which line a session shows.
+  'lib/task-page-loader.js': ['WAKE_FEEDBACK_REGEX', 'derivePendingPark', 'findWakeEvent', 'isWaitingWakeMarker'],
   'lib/wall-clock-summary.js': ['deriveCompletedAt'],
   'routes/dispatch.js': ['deriveCompletedAt', 'deriveTerminalStatus'],
   'routes/proxy.js': ['deriveCompletedAt', 'deriveLifecycleStatus', 'deriveTerminalStatus', 'feedbackWithHarvestedAbort', 'harvestAbortedTargets', 'mergeLineageFeedback'],

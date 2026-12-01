@@ -6,8 +6,8 @@
  *     of queued deliveries only reads queued;
  *   - the step's words come from STATE_WORDS, and the view carries the run's state;
  *   - a step's one reply box targets the delivery its session last picked up, never a queued wake behind it;
- *   - a loop with no stored state (a session built by hand) is put through the same rule (`deriveStepState` /
- *     `deriveRunState`), so a quiet worker under an ended run reads stopped there too.
+ *   - a loop with no stored state (a session built by hand) is read through the rule's single-delivery form
+ *     (`stepStateOfLoop`) and the run rule (`deriveRunState`), so a quiet worker under an ended run reads stopped there too.
  *
  * Run with: node scripts/run-unit-tests.mjs tests/unit/lin-4622-run-page-state.test.js
  */
@@ -81,9 +81,9 @@ test('with no stored state, the rule itself decides: a quiet worker under an end
   const session = {
     sessionId: 'sup', seedIssue: 'LIN-1',
     loops: [
-      loop('sup', { kind: 'autopilot', feedback: [{ message: '[done] finished', timestamp: iso(20) }] }),
+      loop('sup', { kind: 'autopilot', terminalStatus: 'done', feedback: [{ message: '[done] finished', timestamp: iso(20) }] }),
       loop('quiet', { sessionId: 'sup', dispatchedAt: iso(120), resolvedAt: iso(119), feedback: [{ message: 'started', kind: 'progress', timestamp: iso(90) }] }),
-      loop('busy', { sessionId: 'sup', dispatchedAt: iso(100), resolvedAt: iso(99), feedback: [{ message: '[done] built', timestamp: iso(40) }] }),
+      loop('busy', { sessionId: 'sup', dispatchedAt: iso(100), resolvedAt: iso(99), terminalStatus: 'done', feedback: [{ message: '[done] built', timestamp: iso(40) }] }),
     ],
   };
   const v = view(session);
@@ -96,11 +96,35 @@ test('with no stored state, a worker active in the last 15 minutes keeps an ende
   const session = {
     sessionId: 'sup', seedIssue: 'LIN-1',
     loops: [
-      loop('sup', { kind: 'autopilot', feedback: [{ message: '[done] finished', timestamp: iso(20) }] }),
+      loop('sup', { kind: 'autopilot', terminalStatus: 'done', feedback: [{ message: '[done] finished', timestamp: iso(20) }] }),
       loop('active', { sessionId: 'sup', dispatchedAt: iso(30), resolvedAt: iso(29), feedback: [{ message: 'building', kind: 'progress', timestamp: iso(3) }] }),
     ],
   };
   const v = view(session);
   assert.equal(v.steps.find(s => s.lineageId === 'active').state, 'working');
   assert.equal(v.runState, 'working');
+});
+
+// The step's end and last activity arrive from the store as stored (Dates). A loop carries every time as an ISO string,
+// so the task page's `Date.parse` arithmetic keeps its milliseconds: a stage that ended within a second of its start still
+// says how long it took (found by tests/e2e/task-page.spec.js on LIN-4622's first cut).
+test('a loop read with steps carries the step\'s times as ISO strings; a sub-second stage still has a duration', async () => {
+  const { seededStore } = await import('../fixtures/dispatch-list-store.js');
+  const { getLoopsForIssue } = await import('../../lib/pipeline-loops.js');
+  const { buildTaskPageModel } = await import('../../lib/task-page-loader.js');
+  const { enrichLoop } = await import('../../lib/run-loop-state.js');
+  const { deriveSessionWaiting } = await import('../../routes/dashboard-session-state.js');
+  const t0 = Date.now() - 60_000;
+  const dispatchStore = await seededStore({ urlKey: 'ws', history: [{
+    id: 'plan-1', status: 'taken', kind: 'plan', promptName: 'plan', issueIdentifier: 'LIN-1', target: 'cli', rootItemId: 'plan-1',
+    dispatchedAt: new Date(t0), resolvedAt: new Date(t0 + 10), feedback: [{ message: '[done] planned', timestamp: new Date(t0 + 400) }],
+  }] });
+  const loops = await getLoopsForIssue('ws', 'LIN-1', { dispatchStore, agentStatusStore: { listStatus: async () => ({ items: [] }) }, horizon: 'all', noPrompt: true, steps: true });
+  assert.equal(loops[0].stepState, 'done');
+  assert.equal(typeof loops[0].stepCompletedAt, 'string');
+  assert.equal(loops[0].stepCompletedAt, new Date(t0 + 400).toISOString());
+  assert.equal(typeof loops[0].stepLastActivityAt, 'string');
+  const model = buildTaskPageModel({ identifier: 'LIN-1', loops, enrichLoop, deriveSessionWaiting, now: new Date() });
+  assert.equal(model.stages[0].state, 'done');
+  assert.equal(model.stages[0].durationMs, 390);
 });

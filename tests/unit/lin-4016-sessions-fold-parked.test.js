@@ -30,9 +30,11 @@ const item = (id, minutes) => ({
   dispatchedAt: minutesAgo(minutes), status: 'done', target: 'cli',
 });
 
-// One session that a worker left blocked (its agent status is `blocked`, which reads as waiting).
+// One session that a worker left blocked (its agent status is `blocked`, which reads as waiting). LIN-4622: whether a
+// session waits is the step-state rule's, which reads the run's own feedback, so the row is taken and its last event is
+// its `[blocked]` (the agent status stays: the view's `agentState` still reads it).
 const blockedSession = () => ({
-  dispatchQueueStore: { async listItems() { return []; }, async listHistory() { return { items: [item('d-1', 5)] }; } },
+  dispatchQueueStore: { async listItems() { return []; }, async listHistory() { return { items: [{ ...item('d-1', 5), status: 'taken', feedback: [{ message: '[blocked] which key?', timestamp: minutesAgo(4) }] }] }; } },
   agentStatusStore: { async listStatus() { return { items: [{ dispatchId: 'd-1', taskIdentifier: 'LIN-7', status: 'blocked', issueIdentifier: 'LIN-7', timestamp: minutesAgo(4) }] }; } },
 });
 
@@ -112,10 +114,12 @@ describe('LIN-4016 — the sessions route decides the word the fold paints', () 
     assert.equal(await parked(async () => ({ taskState: { state: 'needs-you' } })), 'needs you');
   });
 
-  test('a running session reads "running" whatever the park flag says', async () => {
-    const stores = { dispatchQueueStore: { async listItems() { return []; }, async listHistory() { return { items: [item('d-9', 5)] }; } }, agentStatusStore: { async listStatus() { return { items: [] }; } } };
+  // LIN-4622: a running session is a taken row with no end (a stored legacy `done` is a done row, by the rule), and its
+  // word is the step's, from STATE_WORDS: "working" (was "running").
+  test('a running session reads "working" whatever the park flag says', async () => {
+    const stores = { dispatchQueueStore: { async listItems() { return []; }, async listHistory() { return { items: [{ ...item('d-9', 5), status: 'taken' }] }; } }, agentStatusStore: { async listStatus() { return { items: [] }; } } };
     const res = await callRoute(async () => ({ taskState: { state: 'parked' } }), stores);
-    assert.equal(res.jsonBody.sessions[0].word, 'running');
+    assert.equal(res.jsonBody.sessions[0].word, 'working');
   });
 
   test('the fold paints the word it is given (the client decides no word)', async () => {

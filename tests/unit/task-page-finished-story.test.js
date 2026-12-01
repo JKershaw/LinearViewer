@@ -178,7 +178,8 @@ describe('the witness: a guest reads a finished, merged task', () => {
     const barSessions = model.stages.filter(s => s.state !== 'ahead').reduce((n, s) => n + s.sessions.length, 0);
     assert.equal(total, barSessions);
     assert.equal(stages, model.stages.filter(s => s.state !== 'ahead').length);
-    assert.match(line, /1 expired/);
+    // LIN-4622: every way of stopping (the expired row, the aborted review) is worded stopped (STATE_WORDS); was "1 expired".
+    assert.match(line, /2 stopped/);
     assert.equal(Number(checkIns || 0), model.stages.reduce((n, s) => n + (s.checkIns || []).length, 0));
   });
 
@@ -364,12 +365,15 @@ describe('not finished stays on today\'s banner', () => {
 
 describe('B6 sessions line', () => {
   const mk = (state, extra = {}) => ({ state, sessions: [{ state }], checkIns: [], ...extra });
+  // LIN-4622: the states the page can speak are the step-state rule's, worded from STATE_WORDS (`STAGE_STATE_WORD`): a
+  // session being worked reads working, and every way of stopping (aborted, cancelled, expired, closed, stopped) reads
+  // stopped. `continued` is no longer a state (a delivery reads its step's state).
   test('every state the page can speak is counted; the parts sum to the total', () => {
-    const states = ['done', 'continued', 'running', 'queued', 'waiting', 'failed', 'aborted', 'cancelled', 'expired', 'closed', 'something-new'];
+    const states = ['done', 'running', 'queued', 'waiting', 'failed', 'aborted', 'cancelled', 'expired', 'closed', 'stopped', 'something-new'];
     const line = sessionsLine({ stages: states.map(s => mk(s)) });
     assert.match(line, /^11 across 11 stages \(/);
-    assert.match(line, /2 done/, 'continued reads as done');
-    for (const w of ['1 running', '1 queued', '1 needs you', '1 failed', '1 aborted', '1 cancelled', '1 expired', '1 closed', '1 something-new']) assert.ok(line.includes(w), `${w} in "${line}"`);
+    assert.match(line, /5 stopped/, 'every way of stopping reads stopped');
+    for (const w of ['1 done', '1 working', '1 queued', '1 needs you', '1 failed', '1 something-new']) assert.ok(line.includes(w), `${w} in "${line}"`);
   });
   test('zero stages omits the row (LIN-4103: no usual stage is ever a stage here)', () => {
     assert.equal(sessionsLine({ stages: [] }), null);

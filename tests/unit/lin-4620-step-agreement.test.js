@@ -8,8 +8,10 @@
  * Runs pages, the observer, the closer, the KPIs and the records to this same fixture.
  *
  * P3 (LIN-4622) surfaces, at the end of this file: the run page (its view model, `buildRunViewOverRecords` over the run
- * read `getRunsForIssues`, the read the page's route makes), each delivery's step state and its run's state. These pages
- * read by task, so each scenario is filed under its own task (`rowsOnScenarioTasks`).
+ * read `getRunsForIssues`, the read the page's route makes), each delivery's step state and its run's state; the task
+ * page (`buildTaskPageModel` over `getLoopsForIssue` with `steps`, the loader's read), each session's state and word; and
+ * the task timeline, which draws a lane running from the page's open sessions (LIN-4405). These pages read by task, so
+ * each scenario is filed under its own task (`rowsOnScenarioTasks`).
  *
  * Each surface reports, per delivery (row), `stepState` and `runState`, words from the vocabulary:
  * queued, working, waiting, parked, done, failed, stopped. Before the rule landed the surfaces reported only
@@ -43,7 +45,12 @@ import { createDispatchRoutes } from '../../routes/dispatch.js';
 import { createProxyRoutes } from '../../routes/proxy.js';
 import { seededStore } from '../fixtures/dispatch-list-store.js';
 import { URL_KEY, STATES, OLD_WORD_STATE, CASES, NOW, SCENARIO_TASKS, rowsOnScenarioTasks } from '../fixtures/step-agreement-cases.js';
-import { getRunsForIssues } from '../../lib/pipeline-loops.js';
+import { getRunsForIssues, getLoopsForIssue } from '../../lib/pipeline-loops.js';
+import { buildTaskPageModel } from '../../lib/task-page-loader.js';
+import { openItemIdsOf, openStatesOf, taskTimeline } from '../../lib/task-timeline.js';
+import { enrichLoop } from '../../lib/run-loop-state.js';
+import { deriveSessionWaiting } from '../../routes/dashboard-session-state.js';
+import { STAGE_STATE_WORD } from '../../lib/run-view.js';
 import { buildRunViewOverRecords } from '../../lib/run-view.js';
 import { STEP_STATE_WORDS } from '../../lib/step-state.js';
 
@@ -242,4 +249,59 @@ test('the run page agrees with the proxy API on every delivery, and words each s
     assert.equal(page.get(c.row.id).runState, p.runState, `${c.row.id}: run state, run page vs proxy`);
     assert.equal(page.get(c.row.id).words, STEP_STATE_WORDS[c.step], `${c.row.id}: the step's word`);
   }
+});
+
+// ─── P3 (LIN-4622): the task page and the task timeline ─────────────────────────────────────────────────────────
+
+/** The step state each task-page session state stands for (the page keeps how a step stopped; all of them are stopped). */
+const STEP_OF_SESSION = Object.freeze({ queued: 'queued', running: 'working', waiting: 'waiting', done: 'done', failed: 'failed', aborted: 'stopped', closed: 'stopped', cancelled: 'stopped', expired: 'stopped', stopped: 'stopped' });
+
+/** Each delivery's task-page session (state, word) and whether its task timeline lane draws it running. */
+async function readTaskPage() {
+  const dispatchStore = await seededStore({ history: rowsOnScenarioTasks(), urlKey: URL_KEY });
+  const deps = { dispatchStore, agentStatusStore: { listStatus: async () => ({ items: [] }) } };
+  const read = new Map();
+  for (const identifier of Object.values(SCENARIO_TASKS)) {
+    const loops = await getLoopsForIssue(URL_KEY, identifier, { ...deps, horizon: 'all', noPrompt: true, steps: true });
+    const model = buildTaskPageModel({ identifier, loops, enrichLoop, deriveSessionWaiting, now: new Date(NOW) });
+    // The timeline over one lane per step, as the cost read gives it, with the page's open sessions (LIN-4405).
+    const steps = new Map();
+    for (const l of loops) { const k = l.lineageId ?? l.loopId; if (!steps.has(k)) steps.set(k, []); steps.get(k).push(l); }
+    const sessions = [...steps].map(([rootItemId, ls]) => ({ rootItemId, kind: ls[0].kind, dispatches: ls.map(l => ({ itemId: l.loopId, kind: l.kind, dispatchedAt: l.dispatchedAt, requests: 0 })) }));
+    const timeline = taskTimeline({ sessions, openItemIds: openItemIdsOf(model), openStates: openStatesOf(model), now: new Date(NOW) });
+    const laneOf = new Map();
+    for (const lane of timeline.lanes) for (const [k, ls] of steps) if (k === lane.id) for (const l of ls) laneOf.set(l.loopId, lane);
+    for (const sess of model.sessions) {
+      const lane = laneOf.get(sess.loopId);
+      read.set(sess.loopId, { state: STEP_OF_SESSION[sess.state] ?? `unknown ${sess.state}`, word: STAGE_STATE_WORD[sess.state], laneRunning: lane ? lane.state === 'running' : null, laneState: lane ? lane.stepState : null });
+    }
+  }
+  return read;
+}
+
+test('the task page gives every delivery the rule\'s step state, worded from STATE_WORDS (LIN-4622)', async () => {
+  const read = await readTaskPage();
+  const got = {};
+  const want = {};
+  for (const c of CASES) {
+    const item = read.get(c.row.id);
+    assert.ok(item, `the task page shows ${c.row.id}`);
+    got[c.row.id] = `${item.state} / ${item.word}`;
+    want[c.row.id] = `${c.step} / ${STEP_STATE_WORDS[c.step]}`;
+  }
+  assert.deepEqual(got, want);
+});
+
+test('the task timeline draws a lane running exactly when its step is unfinished, and never under a finished run (LIN-4622)', async () => {
+  const read = await readTaskPage();
+  const got = {};
+  const want = {};
+  for (const c of CASES) {
+    const item = read.get(c.row.id);
+    got[c.row.id] = `${item.laneRunning}${item.laneRunning ? ` ${item.laneState}` : ''}`;
+    const unfinished = !['done', 'failed', 'stopped'].includes(c.step);
+    want[c.row.id] = `${unfinished}${unfinished ? ` ${c.step}` : ''}`;
+  }
+  assert.deepEqual(got, want);
+  for (const c of CASES.filter(x => x.runState === 'done')) assert.equal(read.get(c.row.id).laneRunning, false, `${c.row.id}: a finished run draws no running lane`);
 });
