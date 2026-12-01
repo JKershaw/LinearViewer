@@ -61,6 +61,7 @@ import { createDispatchRoutes } from '../../routes/dispatch.js';
 import { createProxyRoutes } from '../../routes/proxy.js';
 import { createLiveConsoleRoutes } from '../../routes/live-console.js';
 import { membership } from '../../lib/step-state.js';
+import { NO_REQUEST_RECORDS } from '../fixtures/request-usage-loader.js';
 import { seededStore } from '../fixtures/dispatch-list-store.js';
 import { URL_KEY, STATES, OLD_WORD_STATE, CASES, NOW, SCENARIO_TASKS, ago, rowsOnScenarioTasks } from '../fixtures/step-agreement-cases.js';
 import { getRunsForIssues, getRunsForWorkspace, getLoopsForIssue, getLoopsForWorkspace } from '../../lib/pipeline-loops.js';
@@ -83,7 +84,7 @@ import { followUpForLoop } from '../../lib/follow-up-dispatch.js';
 import { resolveDisposition, runStepOf } from '../../lib/run-liveness.js';
 import { waitStateOf } from '../../lib/liveness-detectors.js';
 import { isTerminalLoop, sessionIsTerminal } from '../../lib/run-loop-state.js';
-import { normalizeDispatchRow } from '../../lib/effort-readout.js';
+import { normalizeDispatchRow, computeEffortReadout } from '../../lib/effort-readout.js';
 import { stageRuns, WAITING_ON_A_PERSON } from '../../lib/recent-runs.js';
 import { buildEditionModel } from '../../lib/ship-biscuit.js';
 
@@ -948,6 +949,40 @@ describe('LIN-4623: the effort read-out reads the rule (normalizeDispatchRow ove
     }
     assert.deepEqual(got, want);
     assert.equal(got['b-build'].status, 'taken', 'B: the build\'s own [done] is not its step\'s end: a rework is working');
+  });
+});
+
+describe('LIN-4623: the effort read-out picks each row\'s step outcome by the rule (computeEffortReadout, finding-6a151a13)', () => {
+  // The read-out's own choice of a row's step (stored outcome, else the rule over the whole corpus read) is only seen
+  // through its kind cards: a row whose step has not ended counts under `inFlight`, an ended one does not. A per-row
+  // read ([row] alone) would end b-build on its own [done] and leave a-sup, whose step ended on a wake's [done], working.
+  const ASOF = new Date(NOW).toISOString();
+  const inFlightOf = async (historyRows) => {
+    const readout = await computeEffortReadout({ liveRows: [], historyRows, asOf: ASOF, urlKey: URL_KEY, requestSource: NO_REQUEST_RECORDS });
+    return Object.fromEntries(readout.perKind.map(k => [k.kind, k.inFlight]));
+  };
+
+  test('over the history read with the step view and over raw rows with no outcome, a-sup reads done and b-build reads taken', async () => {
+    const { store, views } = await storedViews();
+    const { items: withView } = await store.listHistory(URL_KEY, { limit: 100, withLineage: true });
+    assert.ok(withView.every(i => i.outcome !== undefined), 'the step view read carries each row\'s outcome');
+    const { items: raw } = await store.listHistoryWithBodies(URL_KEY, { limit: 100 });
+    assert.ok(raw.length === withView.length && raw.every(i => i.outcome === undefined), 'the read with bodies carries every row, its feedback and no outcome');
+    // What the rule says is in flight, per kind: a taken row whose step has not ended.
+    const want = {};
+    for (const c of CASES) {
+      const v = views.get(c.row.id);
+      if (v.status === 'taken' && v.completedAt == null) want[c.row.kind] = { taken: (want[c.row.kind]?.taken ?? 0) + 1 };
+    }
+    assert.equal(views.get('a-sup').completedAt != null, true, 'A: a-sup\'s step ended on a wake\'s [done]');
+    assert.equal(views.get('b-build').status, 'taken', 'B: b-build\'s step is a rework still working');
+    for (const [shape, rows] of [['with the step view', withView], ['raw rows', raw]]) {
+      const got = await inFlightOf(rows);
+      for (const kind of ['autopilot', 'implementation', 'custom']) {
+        assert.deepEqual(got[kind] ?? {}, want[kind] ?? {}, `${shape}: ${kind} rows in flight are those whose step has not ended`);
+      }
+      assert.ok(got.implementation.taken >= 1, `${shape}: b-build reads taken`);
+    }
   });
 });
 

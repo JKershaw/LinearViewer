@@ -186,6 +186,21 @@ describe('groupDispatchLineages (LIN-1957) — the shared extraction', () => {
     assert.deepStrictEqual(lineages.get('plain').ticketMarkers, []);
   });
 
+  // LIN-4623 (finding-d384d357): a step the ticket closer stopped with no end marker of its own reads `aborted` on the KPIs
+  // (it was null before: no marker, no outcome). A step moved on to a later delivery (`handed-on`) is not an ending.
+  test('LIN-4623: a taken step with no end marker and the closer\'s stamp reads aborted; the same step handed on reads null', () => {
+    const quietRow = (bookkeeping) => ({
+      _id: 'closed-step', rootItemId: 'closed-step', status: 'taken', dispatchedAt: daysAgo(3), bookkeeping,
+      feedback: [{ message: 'still working', kind: 'progress', rootItemId: 'closed-step', timestamp: daysAgo(3).toISOString() }]
+    });
+    const closed = groupDispatchLineages([quietRow({ at: daysAgo(2).toISOString(), by: 'harbour', reason: 'ticket-closed' })]);
+    assert.strictEqual(closed.get('closed-step').status, 'aborted', 'a closed step is stopped, which the KPIs word aborted');
+    const handedOn = groupDispatchLineages([quietRow({ at: daysAgo(2).toISOString(), by: 'closer', reason: 'handed-on' })]);
+    assert.strictEqual(handedOn.get('closed-step').status, null, 'a hand-on moves the session to a later delivery: not an ending');
+    const open = groupDispatchLineages([quietRow(null)]);
+    assert.strictEqual(open.get('closed-step').status, null, 'control: an open step has no outcome');
+  });
+
   // ── LIN-2121 L1: a wake row may INHERIT a lineage's attribution, never FOUND it ──
   //
   // LIN-2121 stamped `issueIdentifier` onto wake rows. `groupDispatchLineages`
