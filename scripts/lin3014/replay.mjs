@@ -5,7 +5,7 @@
  * The local replay copy ruling `16c2be3e` authorized: copy a production
  * `dispatch-history` window (excluding `prompt`) into a throwaway local
  * `mongod`, so the equivalence sample can run `getLoopsForWorkspace`/
- * `getSessionsForWorkspace` against it without touching production for every
+ * `getRunsForWorkspace` against it without touching production for every
  * comparison. `--delete` runs the mandatory teardown and logs a structured
  * deletion record (path + command) meant to be posted verbatim on the
  * ticket — the copy must never be left behind.

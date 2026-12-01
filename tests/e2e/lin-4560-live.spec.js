@@ -63,7 +63,7 @@ test.describe('LIN-4560: live transcripts without a reload', () => {
     await post({ message: 'first words', kind: 'assistant-text' });
     await post({ message: 'Searching lib/.', kind: 'agent-text', agent: 'a1b2c3' });
     const sessionId = await sessionIdOf(page, workerUrlKey);
-    await page.goto(`/workspace/${workerUrlKey}/observation/session/${encodeURIComponent(sessionId)}`);
+    await page.goto(`/workspace/${workerUrlKey}/observation/run/${encodeURIComponent(sessionId)}`);
     const loads = countLoads(page);
     const run = page.locator(`[data-testid="session-run"][data-loop-id="${workerId}"]`);
     await run.locator('[data-testid="session-run-toggle"]').click();
@@ -128,7 +128,7 @@ test.describe('LIN-4560: live transcripts without a reload', () => {
     await seedHistoryFeedback(page, workerUrlKey, workerId, [{ kind: 'assistant-text', message: `the token was ${secret} in .env` }]);
 
     const sessionId = await sessionIdOf(page, workerUrlKey);
-    await page.goto(`/workspace/${workerUrlKey}/observation/session/${encodeURIComponent(sessionId)}`);
+    await page.goto(`/workspace/${workerUrlKey}/observation/run/${encodeURIComponent(sessionId)}`);
     const run = page.locator(`[data-testid="session-run"][data-loop-id="${workerId}"]`);
     await run.locator('[data-testid="session-run-toggle"]').click();
     await expect(run.locator('[data-testid="transcript-entry"]').filter({ hasText: 'the token was' })).toContainText('[redacted]');

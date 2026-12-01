@@ -540,7 +540,8 @@ describe('Rule D2: cycles, orphans, coverage and the RC1/RC4/RC5 precedence', ()
         feedback: [
           feedback(`[pending] waiting on worker dispatch ${b}`, '2026-10-02T09:50:00.000Z'),
           // The waiter's OWN post-wait activity, 28 min old at `now`: past the
-          // 15-min RECENT_ACTIVITY_MS bound, so it must NOT read as active. Drop
+          // 15-min RECENT_ACTIVITY_MS bound (LIN-4621: the detectors' own copy
+          // retired for the one clock), so it must NOT read as active. Drop
           // that bound and the waiter covers its own stopped chain (0 alarms).
           feedback('[working] a stale post-wait heartbeat', '2026-10-02T09:52:00.000Z')
         ]

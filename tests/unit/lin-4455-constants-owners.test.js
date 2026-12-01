@@ -89,7 +89,7 @@ describe('the observer sweep files a NEVER_RAN history row as resolved', () => {
   const loop = (historyStatus) => {
     const stepState = storedStateOf({ status: historyStatus });
     return { loopId: 'l1', terminalStatus: null, wakeMarker: null, agentState: null, historyStatus, source: 'history',
-      stepState, storedStepState: stepState, stepOutcome: historyStatus === 'taken' ? 'taken' : historyStatus, stepLastActivityAt: new Date().toISOString() };
+      stepState, storedStepState: stepState, stepStatus: historyStatus === 'taken' ? 'taken' : historyStatus, stepLastActivityAt: new Date().toISOString() };
   };
   for (const status of NEVER_RAN) {
     test(`historyStatus ${status} is resolved`, () => {

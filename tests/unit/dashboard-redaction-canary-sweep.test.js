@@ -17,7 +17,7 @@
  *
  * Exhaustiveness comes from the router's own registry (`enumerateRoutes`, which
  * descends nested routers and throws on a layer it cannot classify), asserted
- * at 19 routes (LIN-4540 removed the shelve route; LIN-4541 the four old ruling writes), with a per-route row saying whether
+ * at 20 routes (LIN-4540 removed the shelve route; LIN-4541 the four old ruling writes; LIN-4622 added the old run URL's redirect), with a per-route row saying whether
  * the route reads dispatch rows.
  * The positive control: a "reads" route must reach at least one fake read
  * (`listItems`, `listHistory`, `getItemStatus`; the `...WithPrompt` /
@@ -58,13 +58,14 @@ const NOW_ISO = new Date().toISOString();
 const WORKER_ID = '22222222-3333-4444-8555-666666666666';
 const URL_VALUES = { wsUrlKey: 'alpha', identifier: 'LIN-1' };
 
-const EXPECTED_ROUTES = 19;
+const EXPECTED_ROUTES = 20; // LIN-4622: the run page moved to /observation/run/:runId; the old URL is a redirect route
 
 // Which routes read dispatch rows through the queue store. `run-page` marks the
 // four routes LIN-3349 owns. A route that does not read says why.
 const ROUTE_TABLE = {
   'GET /workspace/:urlKey/observation': { reads: false, why: 'page shell: reads preferences and caches, not queue rows' },
-  'GET /workspace/:urlKey/observation/session/:sessionId': { reads: true, owner: 'run-page' },
+  'GET /workspace/:urlKey/observation/run/:runId': { reads: true, owner: 'run-page' },
+  'GET /workspace/:urlKey/observation/session/:sessionId': { reads: false, why: 'LIN-4622: a redirect to the run page\'s /observation/run/:runId' },
   'GET /workspace/:urlKey/api/run/:runId/pr-state': { reads: true, owner: 'run-page' },
   'POST /workspace/:urlKey/api/run/:runId/proposals/:id/apply': { reads: true, owner: 'run-page' },
   'POST /workspace/:urlKey/api/run/:runId/proposals/:id/decline': { reads: false, owner: 'run-page', why: 'compare-and-set on the proposals store only' },

@@ -14,8 +14,9 @@
  */
 import { Router } from 'express';
 import { badRequest, jsonError, notFound, serverError, serviceUnavailable } from '../lib/errors.js';
-import { getLoopsForWorkspace, getLoopsForIssue, getSessionsForWorkspace } from '../lib/pipeline-loops.js';
-import { isTerminalLoop, loopIsTerminal, enrichLoop, sessionIsTerminal } from '../lib/run-loop-state.js';
+import { getLoopsForWorkspace, getLoopsForIssue, getRunsForWorkspace } from '../lib/pipeline-loops.js';
+import { enrichLoop, sessionIsTerminal } from '../lib/run-loop-state.js';
+import { isEndedState, stepStateOfLoop } from '../lib/step-state.js';
 import { resolveChatCredential, checkFreeTierGate, freeTierRefusalBlock } from '../lib/chat-request.js';
 import { resolveAiOperationModel } from '../lib/workspace-preferences.js';
 import { generateRunSummary, parseRunSummaryResponse } from '../lib/run-summary.js';
@@ -61,14 +62,15 @@ async function loadRunForSummary({ dispatchQueueStore, loopDeps }, urlKey, loopI
     ? await Promise.resolve(dispatchQueueStore.getItemStatus(urlKey, loopId)).catch(() => null)
     : null;
   if (item?.issueIdentifier) {
-    const loops = await getLoopsForIssue(urlKey, item.issueIdentifier, loopDeps);
+    // LIN-4622: `steps`, so whether the run has finished is the step-state rule's (the summary gate below).
+    const loops = await getLoopsForIssue(urlKey, item.issueIdentifier, { ...loopDeps, steps: true });
     const found = loops.find(l => String(l.loopId) === String(loopId));
     if (found) return enrichLoop(found);
   }
   // Whole-workspace fallback (loopId not resolvable to an issue). Skipped on a
   // cachedOnly peek so a stale/unresolvable loopId never pays the 30-day read.
   if (!allowFullScan) return null;
-  const loops = await getLoopsForWorkspace(urlKey, loopDeps);
+  const loops = await getLoopsForWorkspace(urlKey, { ...loopDeps, steps: true });
   const found = loops.find(l => String(l.loopId) === String(loopId));
   return found ? enrichLoop(found) : null;
 }
@@ -133,8 +135,9 @@ async function handleRunSummary(ctx, req, res, { force }) {
     return isPeek ? res.status(204).end() : notFound.json(res, 'Run not found');
   }
 
-  // Immutability gate: only terminal runs are summarisable/cacheable.
-  if (!isTerminalLoop(loop)) {
+  // Immutability gate: only a finished run is summarisable/cacheable. LIN-4622: finished is the step-state rule's (its
+  // step has ended), so a delivery a later one took over is summarisable once its step ends, and not before.
+  if (!isEndedState(stepStateOfLoop(loop).state)) {
     return jsonError(res, 409, 'Run is still active — a summary is available once it completes', { agentState: loop.agentState });
   }
 
@@ -171,21 +174,21 @@ async function handleRunSummary(ctx, req, res, { force }) {
 //
 //   (a) Terminal-session gate. The session record carries no terminal flag and
 //       completedAt is non-null as soon as ANY loop is terminal — not "the
-//       session is done." Terminality is derived from the ANCHOR loop
-//       (kind:'autopilot', loopId===sessionId) via the same marker-aware
-//       isTerminalLoop used for runs; an anchorless/orphan session requires ALL
-//       its loops terminal. Only a terminal session is generated and cached.
+//       session is done." Whether the run has ended is the step-state rule's
+//       run state (LIN-4622: `sessionIsTerminal`, lib/run-loop-state.js over
+//       lib/run-view.js `runStatesOfSession`). Only an ended run is generated
+//       and cached.
 //
 //   (b) Live statusLine honesty. A live session is NEVER generated or cached.
-//       Instead it returns a cheap proxy: the latest *terminal* child's cached
+//       Instead it returns a cheap proxy: the latest finished child's cached
 //       run-summary.outcome (run-summary exists only for terminal children, so
 //       the truly-latest in-flight child usually has none). This lags the
 //       in-flight child — a named, accepted proxy, surfaced as live:true +
 //       statusLineSource:'latest-completed-child', not misrepresented as live.
 
-// Terminal checks (sessionIsTerminal, loopIsTerminal) live in lib/run-loop-state.js
-// (LIN-3717) and are imported here, so the background precompute shares the exact
-// same gate (LIN-632).
+// The run gate (sessionIsTerminal) lives in lib/run-loop-state.js (LIN-3717) and a run's
+// own end is its step's (`stepStateOfLoop`, lib/step-state.js, LIN-4622), so the
+// background precompute shares the exact same gate (LIN-632).
 
 // The cheap live proxy for an in-progress session's status line. Deterministic:
 // never an LLM call (the cost contract). Bug 2 (LIN-608): a freshly-started
@@ -202,7 +205,7 @@ async function liveStatusLine({ runSummaryCacheStore }, session, urlKey) {
   if (!children.length) return { statusLine: '', loopId: null };
 
   // Best signal: the latest completed child's cached run-summary outcome.
-  const latestTerminal = children.find(isTerminalLoop);
+  const latestTerminal = children.find(l => isEndedState(stepStateOfLoop(l).state));
   let outcome = '';
   if (latestTerminal && runSummaryCacheStore) {
     const cached = await runSummaryCacheStore.get(urlKey, latestTerminal.loopId);
@@ -223,7 +226,7 @@ async function gatherChildOutcomes({ runSummaryCacheStore }, session, urlKey) {
   const out = {};
   if (!runSummaryCacheStore) return out;
   for (const loop of childLoops(session)) {
-    if (!loopIsTerminal(loop)) continue;
+    if (!isEndedState(stepStateOfLoop(loop).state)) continue;
     const cached = await runSummaryCacheStore.get(urlKey, loop.loopId);
     if (cached?.summary?.outcome) out[loop.loopId] = cached.summary.outcome;
   }
@@ -254,7 +257,7 @@ async function findSessionForSummary({ observationSessionsStore, pointReadSessio
     session = await pointReadSession(urlKey, sessionId);
   }
   if (!session && !isPeek) {
-    const sessions = await getSessionsForWorkspace(urlKey, loopDeps);
+    const sessions = await getRunsForWorkspace(urlKey, loopDeps);
     session = sessions.find(s => String(s.sessionId) === String(sessionId)) || null;
   }
   return session;
@@ -364,10 +367,12 @@ export function buildTestSummary(loop) {
   if (loop.agentSummary) what.push(String(loop.agentSummary).slice(0, 120));
   const fbCount = Array.isArray(loop.feedback) ? loop.feedback.length : 0;
   if (fbCount) what.push(`${fbCount} feedback message${fbCount === 1 ? '' : 's'} posted`);
+  // LIN-4622: whether the run failed is its step's state, by the step-state rule.
+  const failed = stepStateOfLoop(loop).state === 'failed';
   return parseRunSummaryResponse(JSON.stringify({
-    outcome: `${loop.issueIdentifier || 'Run'} ${loop.agentState === 'error' ? 'ended with an error' : 'completed'} (iteration ${loop.iteration ?? 1})`,
+    outcome: `${loop.issueIdentifier || 'Run'} ${failed ? 'ended with an error' : 'completed'} (iteration ${loop.iteration ?? 1})`,
     whatHappened: what.length ? what : ['No additional run detail recorded'],
-    blockers: loop.agentState === 'error' ? ['Run reported an error state'] : [],
+    blockers: failed ? ['Run reported an error state'] : [],
     next: ''
   }));
 }

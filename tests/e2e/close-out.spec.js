@@ -128,7 +128,7 @@ async function discoverSessionId(page) {
 }
 
 async function gotoSession(page, sessionId) {
-  await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(sessionId)}`);
+  await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(sessionId)}`);
   await page.waitForLoadState('networkidle');
 }
 

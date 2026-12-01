@@ -63,7 +63,7 @@ test.describe('Run page: chat about this run → proposals (LIN-3254)', () => {
     await clearRuns(page);
     const sessionId = await seedRun(page).then(() => discoverSessionId(page));
 
-    const sessionUrl = `/workspace/${URL_KEY}/observation/session/${encodeURIComponent(sessionId)}`;
+    const sessionUrl = `/workspace/${URL_KEY}/observation/run/${encodeURIComponent(sessionId)}`;
     const chatUrl = `/workspace/${URL_KEY}/task-chat?task=TEST-1&run=${encodeURIComponent(sessionId)}`;
 
     // The page's own link carries the run scope (task + run id).

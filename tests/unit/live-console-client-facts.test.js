@@ -92,7 +92,7 @@ describe('every run-related lane links to its run page', () => {
     // Start the run link hidden, so the `hidden === false` below is the client's write and not the fixture's.
     li.querySelector('.lc-lane-run').hidden = true;
     updateLaneNode(li, { ...base, sessionId: 'S1', issueSource: 'linear' });
-    assert.equal(li.querySelector('.lc-lane-run').getAttribute('href'), '/workspace/ws/observation/session/S1');
+    assert.equal(li.querySelector('.lc-lane-run').getAttribute('href'), '/workspace/ws/observation/run/S1');
     assert.equal(li.querySelector('.lc-lane-run').hidden, false);
     assert.equal(li.querySelector('.lc-lane-task').getAttribute('href'), '/workspace/ws/task/LIN-5?source=linear');
     // "the separate 'task ↗' link is gone" is checked against the client source, not against the fixture: the fixture
@@ -126,7 +126,7 @@ describe('LIN-4558: a parked lane says what it waits on, for how long, and links
     assert.match(action.getAttribute('title'), /^waiting since /);
     const child = li.querySelector('.lc-lane-child');
     assert.equal(child.hidden, false);
-    assert.equal(child.getAttribute('href'), '/workspace/ws/observation/session/S9');
+    assert.equal(child.getAttribute('href'), '/workspace/ws/observation/run/S9');
   });
 
   test('a 90-minute wait reads in hours; a wait that does not say what reads "waiting"', () => {

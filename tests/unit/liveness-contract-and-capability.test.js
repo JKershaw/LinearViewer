@@ -55,9 +55,11 @@ describe('LIN-3258 static-import boundary', () => {
     const specifiers = importSpecifiers(readSrc('lib/liveness-detectors.js')).sort();
     // LIN-3503: the one shared stale limit lives in consumer-poll-warning.js;
     // the detector gains a numeric constant, still no store or I/O import.
-    // LIN-4623: the step-state rule (lib/step-state.js: deriveStepState, the one clock) decides whether a lineage has
-    // ended or is parked; it imports no store (its persistence helpers take a collection from their caller).
-    assert.deepEqual(specifiers, ['./consumer-poll-warning.js', './dispatch-terminal.js', './step-state.js']);
+    // LIN-4623: the step-state rule (lib/step-state.js: deriveStepState) decides whether a lineage has ended or is
+    // parked; it imports no store (its persistence helpers take a collection from their caller). LIN-4621: the one
+    // 15-minute clock (RECENT_ACTIVITY_MS) replaced the detector's own copy; lib/recent-activity.js is a leaf holding
+    // only that number (no imports).
+    assert.deepEqual(specifiers, ['./consumer-poll-warning.js', './dispatch-terminal.js', './recent-activity.js', './step-state.js']);
   });
 
   test('lib/liveness-alarm-sweep.js imports no dispatch-store / provider / write path', () => {

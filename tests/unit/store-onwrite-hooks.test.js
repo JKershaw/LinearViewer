@@ -71,7 +71,7 @@ test('addFeedback fires onWrite for the fed-back session', async () => {
 // 'autopilot') used to be silently skipped by the feed-relevance gate, so a
 // follow-up's own addItem/take/addFeedback never recomputed its session's
 // materialized doc. `_notifyWriteForDoc` now resolves the chain root and fires
-// under the root's own session, matching `_buildSessions.resolveChainRoot`.
+// under the root's own session, matching `buildRuns.resolveChainRoot`.
 
 test('addItem with followUpTo pointing at a stamped worker fires onWrite for the worker\'s owning session (LIN-1307)', async () => {
   const calls = [];

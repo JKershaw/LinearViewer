@@ -61,7 +61,7 @@ describe('paired measure (LIN-3433)', () => {
   // whose newest delivery carries a closer's stamp (any reason but handed-on) reads stopped (closed), as the store stores it.
   const blockedLoop = (loopId, issueIdentifier, extra = {}) => {
     const closed = extra.bookkeeping && extra.bookkeeping.reason !== 'handed-on';
-    const step = closed ? { stepState: 'stopped', storedStepState: 'stopped', stepOutcome: 'closed' } : { stepState: 'waiting', storedStepState: 'waiting', stepOutcome: 'blocked' };
+    const step = closed ? { stepState: 'stopped', storedStepState: 'stopped', stepStatus: 'closed' } : { stepState: 'waiting', storedStepState: 'waiting', stepStatus: 'blocked' };
     return { loopId, issueIdentifier, terminalStatus: null, wakeMarker: 'blocked', agentState: null, historyStatus: 'taken', source: 'history', bookkeeping: null, stepLastActivityAt: null, ...step, ...extra };
   };
   // LIN-4623: the stamp-disabled view re-derives a stamped step from its raw rows (`withoutTicketClosedStamp`), so a
@@ -134,7 +134,7 @@ describe('paired measure (LIN-3433)', () => {
       const agentStatusStore = new AgentStatusStore({ collection: client.db('p_status').collection('s') });
       const mins = (m) => new Date(Date.now() - m * 60000);
       await history.insertOne({ _id: 'b1', urlKey: 'acme', issueIdentifier: 'LIN-1', issueId: 'iid-1', rootItemId: 'b1', kind: 'implementation', status: 'taken', dispatchedAt: mins(300), resolvedAt: mins(299), bookkeeping: null, feedback: [{ message: '[blocked] waiting', timestamp: mins(280) }] });
-      const readLoops = () => getLoopsForWorkspace('acme', { lean: true, dispatchStore: store, agentStatusStore });
+      const readLoops = () => getLoopsForWorkspace('acme', { lean: true, steps: true, dispatchStore: store, agentStatusStore }); // LIN-4623: the step view the closer reads, as the script's own read
       const readTicketState = async () => ({ issueId: 'iid-1', stateType: 'completed' });
       const now = Date.now();
       const before = await runFalseLiveRows({ dispatchStore: store, urlKeys: ['acme'], now, readLoops, readTicketState });

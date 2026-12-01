@@ -30,7 +30,7 @@ import { randomUUID } from 'node:crypto';
 import { MangoClient } from '@jkershaw/mangodb';
 
 import { __internal } from '../../lib/pipeline-loops.js';
-import { DEFAULT_LANE_STALE_MS } from '../../lib/live-console.js';
+import { RECENT_ACTIVITY_MS } from '../../lib/step-state.js';
 import { buildSweepPayload } from '../../lib/observer-sweep.js';
 import {
   computeNewHarnessSignal,
@@ -650,7 +650,7 @@ describe('observer-efficacy-signal: collectNewHarnessSignal / collectIncumbentSi
     // check is `now - since > FOSSIL_AGE_MS`, strict), day 8 crosses it.
     for (let day = 1; day <= 10; day++) {
       const tickNow = T_MS + day * DAY_MS;
-      const payload = buildSweepPayload(loops, { now: tickNow, staleMs: DEFAULT_LANE_STALE_MS });
+      const payload = buildSweepPayload(loops, { now: tickNow, staleMs: RECENT_ACTIVITY_MS });
       const actions = computeWouldBeActions(payload);
       if (actions.length) {
         await observerShadowLogStore.recordActions(urlKey, actions, new Date(tickNow));
@@ -660,7 +660,7 @@ describe('observer-efficacy-signal: collectNewHarnessSignal / collectIncumbentSi
     // Producer-side sanity, so the consumer assertions below cannot pass
     // vacuously: at day 10 the loop is STILL blocked and STILL counted by the
     // census — it has merely dropped out of the enumerated attention array.
-    const day10 = buildSweepPayload(loops, { now: T_MS + 10 * DAY_MS, staleMs: DEFAULT_LANE_STALE_MS });
+    const day10 = buildSweepPayload(loops, { now: T_MS + 10 * DAY_MS, staleMs: RECENT_ACTIVITY_MS });
     assert.strictEqual(day10.lanes.blocked, 1, 'the loop is still blocked at day 10');
     assert.strictEqual(day10.staleAttentionCount, 1, '…and still counted — folded into the fossil count, not enumerated');
     assert.strictEqual(computeWouldBeActions(day10).length, 0, '…so day 10 produced no shadow entry');

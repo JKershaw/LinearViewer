@@ -46,7 +46,8 @@ import { MangoClient } from '@jkershaw/mangodb';
 
 import { __internal } from '../../lib/pipeline-loops.js';
 import { computeSupersededLoopIds } from '../../lib/loop-supersede.js';
-import { DEFAULT_LANE_STALE_MS, loopLastActivityMs } from '../../lib/live-console.js';
+import { loopLastActivityMs } from '../../lib/live-console.js';
+import { RECENT_ACTIVITY_MS } from '../../lib/step-state.js';
 import {
   classifyLoop,
   buildSweepPayload,
@@ -76,7 +77,7 @@ const _buildLoops = (args) => __internal._buildLoops({ ...args, historyItems: wi
 const LANE_KEYS = ['working', 'silent', 'blocked', 'terminal', 'queued', 'resolved', 'unknown'];
 const NOW = new Date('2026-04-11T12:00:00.000Z');
 const NOW_MS = NOW.getTime();
-const STALE_MS = DEFAULT_LANE_STALE_MS;
+const STALE_MS = RECENT_ACTIVITY_MS;
 
 let idCounter = 0;
 
@@ -767,7 +768,7 @@ describe('observer-sweep: freshness ranking & fossil collapse (LIN-2619)', () =>
       // recorded activity is this case's shape under the step-state rule.
       stepState: 'waiting',
       storedStepState: 'waiting',
-      stepOutcome: 'blocked',
+      stepStatus: 'blocked',
       stepLastActivityAt: null
     };
     const freshRow = historyItem({
@@ -1031,7 +1032,7 @@ describe('observer-sweep: idempotency (real MangoDB tmpdir, LIN-2131 / LIN-2128 
     // (the lane-staleness and fossil crossings, each pinned by its own
     // LIN-2647 boundary test above).
     const ADVANCE_MS = 5 * 60 * 1000;
-    assert.ok(ADVANCE_MS * 2 < DEFAULT_LANE_STALE_MS, 'sanity: the advance must stay well clear of the staleness boundary');
+    assert.ok(ADVANCE_MS * 2 < RECENT_ACTIVITY_MS, 'sanity: the advance must stay well clear of the staleness boundary');
     await sweepOneWorkspace(urlKey, { ...deps, now: now + ADVANCE_MS });
     const doc3 = await observerStateStore.readCurrent(instanceKey);
     assert.strictEqual(doc3.rev, doc1.rev, 'an ADVANCING clock over identical fleet state must not advance rev while every row stays clear of the lane-staleness and fossil boundaries — a boundary crossing legitimately moves the hash (see the LIN-2647 boundary tests)');

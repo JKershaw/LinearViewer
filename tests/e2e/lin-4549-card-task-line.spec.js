@@ -83,7 +83,7 @@ test('Home, the rulings page, the task page and the run page: the card names its
   await expectTaskLine(taskSection, taskSection.locator(Q.byId(q11)), 'LOCAL-11', TASKS['LOCAL-11']);
 
   // The run page: the run's own rows name the task it asked about.
-  await page.goto(`/workspace/${urlKey}/observation/session/${runId}`);
+  await page.goto(`/workspace/${urlKey}/observation/run/${runId}`);
   const runSection = page.locator('[data-testid="session-question-records"]');
   await expectTaskLine(runSection, runSection.locator(Q.byId(q12)), 'LOCAL-12', TASKS['LOCAL-12']);
 });

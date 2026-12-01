@@ -4,7 +4,9 @@
  * `docs/architecture/runs-and-steps.md` gives.
  *
  * Surfaces covered here (P1): the proxy API's list (`GET /api/proxy/dispatch`) and single read
- * (`GET /api/proxy/dispatch/:id`), and the Dispatch page's history (`GET /workspace/:urlKey/api/dispatch/history`). P2 to P4 add the Live console, the run, task, Home and
+ * (`GET /api/proxy/dispatch/:id`), and the Dispatch page's history (`GET /workspace/:urlKey/api/dispatch/history`).
+ * P2 (LIN-4621) adds the Live console's lanes, events and timeline (`GET /workspace/:urlKey/api/live-console/events`,
+ * the section at the end of this file). P3 and P4 add the run, task, Home and
  * Runs pages, the observer, the closer, the KPIs and the records to this same fixture.
  *
  * LIN-4623 (P4) adds the observer (`classifyLoop` over the real Loop read, lib/observer-sweep.js) and the ticket closer
@@ -14,7 +16,15 @@
  * waiting; the closer never selects a delivery whose step, by its own stored state, has ended. It also adds the KPIs
  * (`groupDispatchLineages`: a lineage's outcome is its step's stored outcome in the KPI words) and the pass records (the
  * run-records seam ends a run exactly when the post is its step's end), follow-up force (forced exactly when the step has
- * ended) and run liveness (the press-time disposition reads the step).
+ * ended) and run liveness (the press-time disposition reads the step). Its section follows P2's.
+ *
+ * P3 (LIN-4622) surfaces, at the end of this file: the run page (its view model, `buildRunViewOverRecords` over the run
+ * read `getRunsForIssues`, the read the page's route makes), each delivery's step state and its run's state; the task
+ * page (`buildTaskPageModel` over `getLoopsForIssue` with `steps`, the loader's read), each session's state and word; and
+ * the task timeline, which draws a lane running from the page's open sessions (LIN-4405); the Runs page (its card,
+ * `buildSessionPayload` over the lean run read `getRunsForWorkspace`): the run's state and word, and each run segment's;
+ * and Home (`buildRowStates` over the lean workspace read with `steps`): the task's row says what its run is doing. These
+ * pages read by task, so each scenario is filed under its own task (`rowsOnScenarioTasks`).
  *
  * Each surface reports, per delivery (row), `stepState` and `runState`, words from the vocabulary:
  * queued, working, waiting, parked, done, failed, stopped. Before the rule landed the surfaces reported only
@@ -23,7 +33,8 @@
  * row's, which is the most a reader could do before. That keeps the witness a test of BEHAVIOUR on the old
  * code, not of a missing field; the one test that asks for the fields themselves says so in its name.
  *
- * The four scenarios the plan names (plan-b20c4900):
+ * The fixture lives in `tests/fixtures/step-agreement-cases.js` (moved there unchanged by LIN-4622, so later pieces read
+ * the same rows). The four scenarios the plan names (plan-b20c4900):
  *   A. LIN-3510's shape (2026-11-30): an autopilot whose workers report back through wakes; its last wake
  *      posts `[done]`; the earlier wakes are stamped handed-on and the kick-off row lineage-terminal.
  *   B. A rework after `[done]`: a build posted `[done]`, then a follow-up was taken into the same step and is
@@ -45,8 +56,20 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import { createDispatchRoutes } from '../../routes/dispatch.js';
 import { createProxyRoutes } from '../../routes/proxy.js';
+import { createLiveConsoleRoutes } from '../../routes/live-console.js';
+import { membership } from '../../lib/step-state.js';
 import { seededStore } from '../fixtures/dispatch-list-store.js';
-import { getLoopsForWorkspace } from '../../lib/pipeline-loops.js';
+import { URL_KEY, STATES, OLD_WORD_STATE, CASES, NOW, SCENARIO_TASKS, ago, rowsOnScenarioTasks } from '../fixtures/step-agreement-cases.js';
+import { getRunsForIssues, getRunsForWorkspace, getLoopsForIssue, getLoopsForWorkspace } from '../../lib/pipeline-loops.js';
+import { buildRowStates } from '../../lib/task-page-loader.js';
+import { buildSessionPayload } from '../../routes/dashboard-feed.js';
+import { buildTaskPageModel } from '../../lib/task-page-loader.js';
+import { openItemIdsOf, openStatesOf, taskTimeline } from '../../lib/task-timeline.js';
+import { enrichLoop } from '../../lib/run-loop-state.js';
+import { deriveSessionWaiting } from '../../routes/dashboard-session-state.js';
+import { STAGE_STATE_WORD } from '../../lib/run-view.js';
+import { buildRunViewOverRecords } from '../../lib/run-view.js';
+import { STEP_STATE_WORDS } from '../../lib/step-state.js';
 import { classifyLoop } from '../../lib/observer-sweep.js';
 import { computeSupersededLoopIds } from '../../lib/loop-supersede.js';
 import { closerCandidates } from '../../lib/ticket-close-closer.js';
@@ -55,120 +78,6 @@ import { createRunRecords } from '../../lib/run-records.js';
 import { stepKeyOf, stepsAfterEntry } from '../../lib/step-state.js';
 import { followUpForLoop } from '../../lib/follow-up-dispatch.js';
 import { resolveDisposition, runLoopFactsOf } from '../../lib/run-liveness.js';
-
-const URL_KEY = 'acme';
-const NOW = Date.now();
-/** A time `min` minutes before the fixture's now. The 15-minute activity rule reads against the real clock. */
-const ago = (min) => new Date(NOW - min * 60_000);
-
-const STATES = Object.freeze(['queued', 'working', 'waiting', 'parked', 'done', 'failed', 'stopped']);
-
-/**
- * The old wire word each surface reported (`wireStatusOf` before LIN-4620, `statusWordOf` after), read in the new vocabulary. Used only when a surface
- * does not report `stepState` itself, so the fixture measures the old behaviour in the words it is judged by.
- */
-const OLD_WORD_STATE = Object.freeze({
-  queued: 'queued',
-  taken: 'working',
-  done: 'done',
-  skipped: 'done',
-  failed: 'failed',
-  aborted: 'stopped',
-  closed: 'stopped',
-  blocked: 'waiting',
-  cancelled: 'stopped',
-  expired: 'stopped'
-});
-
-// ─── Row builders (the stored shape: raw history docs, as the store keeps them) ─────────────────────────────
-
-const progress = (step, min, text = 'working on it') => ({ message: text, kind: 'progress', rootItemId: step, timestamp: ago(min) });
-const marker = (step, min, text) => ({ message: text, rootItemId: step, timestamp: ago(min) });
-
-/** A delivery that was taken (archived to history with status `taken`). */
-function taken(id, { kind = 'custom', dispatched, takenAt = null, feedback = [], ...rest }) {
-  const at = takenAt ?? new Date(dispatched.getTime() + 30_000);
-  return {
-    id,
-    status: 'taken',
-    kind,
-    promptName: kind,
-    issueIdentifier: 'LIN-4620',
-    issueUrl: null,
-    target: 'cli',
-    dispatchedAt: dispatched,
-    takenAt: at,
-    resolvedAt: at,
-    feedback,
-    ...rest
-  };
-}
-
-/** A supervisor (autopilot) row: its own run and its own step. */
-const supervisor = (id, opts) => taken(id, { kind: 'autopilot', rootItemId: id, sessionGroupId: id, ...opts });
-/** A worker the supervisor dispatched: reports to it, in its run, a step of its own. */
-const worker = (id, sup, opts) => taken(id, { kind: 'implementation', sessionId: sup, sessionGroupId: sup, rootItemId: id, ...opts });
-/** A wake delivered into the supervisor's session. `rootItemId` is its own id until a tagged post reconciles it. */
-const wake = (id, sup, opts) => taken(id, { kind: 'wake', followUpTo: sup, sessionId: sup, sessionGroupId: sup, rootItemId: id, ...opts });
-
-const handedOn = (min) => ({ at: ago(min), by: 'closer', reason: 'handed-on' });
-const lineageTerminal = (min) => ({ at: ago(min), by: 'closer', reason: 'lineage-terminal' });
-
-// ─── The fixture ──────────────────────────────────────────────────────────────────────────────────────────
-
-/**
- * Each case: the stored row, the run it belongs to (its supervisor's id) and the expected step and run state.
- * Rows are listed in dispatch order inside each scenario.
- */
-const CASES = [
-  // A. LIN-3510's shape. The kick-off's step is {a-sup, a-wake-1, a-wake-2, a-resume}; it ends on a-wake-2's [done].
-  { scenario: 'A', run: 'a-sup', step: 'done', runState: 'done',
-    row: supervisor('a-sup', { dispatched: ago(70), feedback: [progress('a-sup', 69)], bookkeeping: lineageTerminal(4) }) },
-  { scenario: 'A', run: 'a-sup', step: 'done', runState: 'done',
-    row: worker('a-survey', 'a-sup', { kind: 'survey-task', dispatched: ago(68), feedback: [progress('a-survey', 67), marker('a-survey', 66, '[done] surveyed')] }) },
-  { scenario: 'A', run: 'a-sup', step: 'done', runState: 'done',
-    row: wake('a-wake-1', 'a-sup', { dispatched: ago(66), rootItemId: 'a-sup', feedback: [progress('a-sup', 65)], bookkeeping: handedOn(50) }) },
-  { scenario: 'A', run: 'a-sup', step: 'done', runState: 'done',
-    row: taken('a-resume', { kind: 'custom', dispatched: ago(55), followUpTo: 'a-sup', rootItemId: 'a-sup', sessionGroupId: 'a-sup', feedback: [progress('a-sup', 54)], bookkeeping: lineageTerminal(4) }) },
-  { scenario: 'A', run: 'a-sup', step: 'done', runState: 'done',
-    row: worker('a-plan', 'a-sup', { kind: 'plan', dispatched: ago(52), feedback: [progress('a-plan', 51), marker('a-plan', 50, '[done] planned')] }) },
-  { scenario: 'A', run: 'a-sup', step: 'done', runState: 'done',
-    row: wake('a-wake-2', 'a-sup', { dispatched: ago(50), rootItemId: 'a-sup', feedback: [progress('a-sup', 49), marker('a-sup', 5, '[done] Task completed in 64m 17s')] }) },
-
-  // B. A rework after [done]: b-build's step ended, then b-rework was taken into it and is still working.
-  { scenario: 'B', run: 'b-build', step: 'working', runState: 'working',
-    row: taken('b-build', { kind: 'implementation', dispatched: ago(120), rootItemId: 'b-build', sessionGroupId: 'b-build', feedback: [progress('b-build', 110), marker('b-build', 100, '[done] PR opened')] }) },
-  { scenario: 'B', run: 'b-build', step: 'working', runState: 'working',
-    row: taken('b-rework', { kind: 'custom', dispatched: ago(30), followUpTo: 'b-build', rootItemId: 'b-build', sessionGroupId: 'b-build', feedback: [progress('b-build', 5, 'addressing review')] }) },
-
-  // C. A wake not yet tagged: c-wake was taken into c-sup's session and has posted nothing, so its doc-level
-  //    rootItemId is still its own id. The closer already stamped c-sup handed-on.
-  { scenario: 'C', run: 'c-sup', step: 'working', runState: 'working',
-    row: supervisor('c-sup', { dispatched: ago(60), feedback: [progress('c-sup', 59)], bookkeeping: handedOn(19) }) },
-  { scenario: 'C', run: 'c-sup', step: 'done', runState: 'working',
-    row: worker('c-worker', 'c-sup', { dispatched: ago(58), feedback: [progress('c-worker', 40), marker('c-worker', 21, '[done] built')] }) },
-  { scenario: 'C', run: 'c-sup', step: 'working', runState: 'working',
-    row: wake('c-wake', 'c-sup', { dispatched: ago(21), takenAt: ago(19), feedback: [] }) },
-
-  // D1. Two workers under one supervisor; the supervisor's step ended on its wake, d-worker-2 is still active.
-  { scenario: 'D1', run: 'd-sup', step: 'done', runState: 'working',
-    row: supervisor('d-sup', { dispatched: ago(90), feedback: [progress('d-sup', 89)] }) },
-  { scenario: 'D1', run: 'd-sup', step: 'done', runState: 'working',
-    row: worker('d-worker-1', 'd-sup', { dispatched: ago(88), feedback: [progress('d-worker-1', 60), marker('d-worker-1', 30, '[done] first half')] }) },
-  { scenario: 'D1', run: 'd-sup', step: 'working', runState: 'working',
-    row: worker('d-worker-2', 'd-sup', { dispatched: ago(87), feedback: [progress('d-worker-2', 3, 'still building')] }) },
-  { scenario: 'D1', run: 'd-sup', step: 'done', runState: 'working',
-    row: wake('d-wake', 'd-sup', { dispatched: ago(30), rootItemId: 'd-sup', feedback: [progress('d-sup', 28), marker('d-sup', 10, '[done] all workers dispatched')] }) },
-
-  // D2. The supervisor ended; e-worker-2 went quiet 90 minutes ago without an end: the run is done and the quiet
-  //     worker reads stopped, never working.
-  { scenario: 'D2', run: 'e-sup', step: 'done', runState: 'done',
-    row: supervisor('e-sup', { dispatched: ago(200), feedback: [progress('e-sup', 199), marker('e-sup', 40, '[done] finished')] }) },
-  { scenario: 'D2', run: 'e-sup', step: 'done', runState: 'done',
-    row: worker('e-worker-1', 'e-sup', { dispatched: ago(190), feedback: [marker('e-worker-1', 60, '[done] first half')] }) },
-  { scenario: 'D2', run: 'e-sup', step: 'stopped', runState: 'done',
-    row: worker('e-worker-2', 'e-sup', { dispatched: ago(189), feedback: [progress('e-worker-2', 90, 'started')] }) }
-];
 
 // ─── The two surfaces, over ONE real store ─────────────────────────────────────────────────────────────────
 
@@ -330,12 +239,448 @@ test('the fields themselves: both surfaces report stepState and runState on ever
   }
 });
 
+// ─── P3 (LIN-4622): the run page ───────────────────────────────────────────────────────────────────────────────
+
+/** The run page's step state and run state for every delivery: the view the route renders, over the run read it makes. */
+async function readRunPage() {
+  const dispatchStore = await seededStore({ history: rowsOnScenarioTasks(), urlKey: URL_KEY });
+  const runs = await getRunsForIssues(URL_KEY, { dispatchStore, agentStatusStore: { listStatus: async () => ({ items: [] }) } }, Object.values(SCENARIO_TASKS));
+  const read = new Map();
+  for (const run of runs) {
+    const view = buildRunViewOverRecords(run, { now: NOW, records: [] });
+    for (const step of view.steps) for (const loop of step.loops) read.set(loop.loopId, { stepState: step.state, runState: view.runState, words: step.words });
+  }
+  return read;
+}
+
+test('the run page gives every delivery the rule\'s step state and run state (LIN-4622)', async () => {
+  const read = await readRunPage();
+  const got = {};
+  const want = {};
+  for (const c of CASES) {
+    const item = read.get(c.row.id);
+    assert.ok(item, `the run page shows ${c.row.id}`);
+    got[c.row.id] = `${item.stepState} / ${item.runState}`;
+    want[c.row.id] = `${c.step} / ${c.runState}`;
+  }
+  assert.deepEqual(got, want);
+});
+
+test('the run page agrees with the proxy API on every delivery, and words each step from STATE_WORDS (LIN-4622)', async () => {
+  const [page, surfaces] = await Promise.all([readRunPage(), readSurfaces()]);
+  for (const c of CASES) {
+    const p = surfaces.proxy.get(c.row.id);
+    assert.equal(page.get(c.row.id).stepState, p.stepState, `${c.row.id}: step state, run page vs proxy`);
+    assert.equal(page.get(c.row.id).runState, p.runState, `${c.row.id}: run state, run page vs proxy`);
+    assert.equal(page.get(c.row.id).words, STEP_STATE_WORDS[c.step], `${c.row.id}: the step's word`);
+  }
+});
+
+// ─── P3 (LIN-4622): the task page and the task timeline ─────────────────────────────────────────────────────────
+
+/** The step state each task-page session state stands for (the page keeps how a step stopped; all of them are stopped). */
+const STEP_OF_SESSION = Object.freeze({ queued: 'queued', running: 'working', waiting: 'waiting', done: 'done', failed: 'failed', aborted: 'stopped', closed: 'stopped', cancelled: 'stopped', expired: 'stopped', stopped: 'stopped' });
+
+/** Each delivery's task-page session (state, word) and whether its task timeline lane draws it running. */
+async function readTaskPage() {
+  const dispatchStore = await seededStore({ history: rowsOnScenarioTasks(), urlKey: URL_KEY });
+  const deps = { dispatchStore, agentStatusStore: { listStatus: async () => ({ items: [] }) } };
+  const read = new Map();
+  for (const identifier of Object.values(SCENARIO_TASKS)) {
+    const loops = await getLoopsForIssue(URL_KEY, identifier, { ...deps, horizon: 'all', noPrompt: true, steps: true });
+    const model = buildTaskPageModel({ identifier, loops, enrichLoop, deriveSessionWaiting, now: new Date(NOW) });
+    // The timeline over one lane per step, as the cost read gives it, with the page's open sessions (LIN-4405).
+    const steps = new Map();
+    for (const l of loops) { const k = l.lineageId ?? l.loopId; if (!steps.has(k)) steps.set(k, []); steps.get(k).push(l); }
+    const sessions = [...steps].map(([rootItemId, ls]) => ({ rootItemId, kind: ls[0].kind, dispatches: ls.map(l => ({ itemId: l.loopId, kind: l.kind, dispatchedAt: l.dispatchedAt, requests: 0 })) }));
+    const timeline = taskTimeline({ sessions, openItemIds: openItemIdsOf(model), openStates: openStatesOf(model), now: new Date(NOW) });
+    const laneOf = new Map();
+    for (const lane of timeline.lanes) for (const [k, ls] of steps) if (k === lane.id) for (const l of ls) laneOf.set(l.loopId, lane);
+    for (const sess of model.sessions) {
+      const lane = laneOf.get(sess.loopId);
+      read.set(sess.loopId, { state: STEP_OF_SESSION[sess.state] ?? `unknown ${sess.state}`, word: STAGE_STATE_WORD[sess.state], laneRunning: lane ? lane.state === 'running' : null, laneState: lane ? lane.stepState : null });
+    }
+  }
+  return read;
+}
+
+test('the task page gives every delivery the rule\'s step state, worded from STATE_WORDS (LIN-4622)', async () => {
+  const read = await readTaskPage();
+  const got = {};
+  const want = {};
+  for (const c of CASES) {
+    const item = read.get(c.row.id);
+    assert.ok(item, `the task page shows ${c.row.id}`);
+    got[c.row.id] = `${item.state} / ${item.word}`;
+    want[c.row.id] = `${c.step} / ${STEP_STATE_WORDS[c.step]}`;
+  }
+  assert.deepEqual(got, want);
+});
+
+test('the task timeline draws a lane running exactly when its step is unfinished, and never under a finished run (LIN-4622)', async () => {
+  const read = await readTaskPage();
+  const got = {};
+  const want = {};
+  for (const c of CASES) {
+    const item = read.get(c.row.id);
+    got[c.row.id] = `${item.laneRunning}${item.laneRunning ? ` ${item.laneState}` : ''}`;
+    const unfinished = !['done', 'failed', 'stopped'].includes(c.step);
+    want[c.row.id] = `${unfinished}${unfinished ? ` ${c.step}` : ''}`;
+  }
+  assert.deepEqual(got, want);
+  for (const c of CASES.filter(x => x.runState === 'done')) assert.equal(read.get(c.row.id).laneRunning, false, `${c.row.id}: a finished run draws no running lane`);
+});
+
+// ─── P3 (LIN-4622): the Runs page and Home ──────────────────────────────────────────────────────────────────────
+
+/** The Runs page's card for every run, and each delivery's run, from the lean run read the feed makes. */
+async function readRunsPage() {
+  const dispatchStore = await seededStore({ history: rowsOnScenarioTasks(), urlKey: URL_KEY });
+  const cards = new Map();
+  const runOf = new Map();
+  for (const run of await getRunsForWorkspace(URL_KEY, { dispatchStore, agentStatusStore: { listStatus: async () => ({ items: [] }) }, lean: true })) {
+    cards.set(run.sessionId, buildSessionPayload(run, { urlKey: URL_KEY, name: URL_KEY }));
+    for (const loop of run.loops) runOf.set(loop.loopId, run.sessionId);
+  }
+  return { cards, runOf };
+}
+
+test('the Runs page and the run page put every delivery in the same run (LIN-4622)', async () => {
+  const [{ runOf }, page] = await Promise.all([readRunsPage(), readRunPage()]);
+  for (const c of CASES) assert.equal(runOf.get(c.row.id), c.run, `${c.row.id}: the Runs page's run`);
+  assert.equal(page.size, CASES.length, 'the run page shows every delivery');
+});
+
+test('the Runs page card says the rule\'s run state, worded from STATE_WORDS; a finished run is terminal and never waiting (LIN-4622)', async () => {
+  const { cards } = await readRunsPage();
+  const got = {};
+  const want = {};
+  for (const c of CASES) {
+    const card = cards.get(c.run);
+    got[c.run] = { runState: card.runState, terminal: card.terminal, waiting: card.waiting };
+    want[c.run] = { runState: c.runState, terminal: ['done', 'failed', 'stopped'].includes(c.runState), waiting: false };
+    // The word is the run state's, except where the card is idle (a recency flag on an unfinished run, 15 minutes).
+    if (card.status === 'stale') assert.ok(!card.terminal, `${c.run}: only an unfinished run is idle`);
+    else assert.equal(card.stateWords, STEP_STATE_WORDS[c.runState], `${c.run}: the card's word`);
+  }
+  assert.deepEqual(got, want);
+});
+
+test('every run segment on the Runs page says its step\'s state as its run shows it; none runs under a finished run (LIN-4622)', async () => {
+  const { cards } = await readRunsPage();
+  const words = new Map();
+  for (const card of cards.values()) for (const r of card.runs) words.set(r.loopId, r.words);
+  for (const c of CASES) {
+    if (!words.has(c.row.id)) continue; // the card's anchor is the card itself, not a segment
+    assert.equal(words.get(c.row.id), STEP_STATE_WORDS[c.step], `${c.row.id}: its segment`);
+    if (c.runState === 'done') assert.notEqual(words.get(c.row.id), STEP_STATE_WORDS.working, `${c.row.id}: nothing runs under a finished run`);
+  }
+});
+
+test('Home says what each task\'s run is doing: running while it works, never running once it has finished (LIN-4622)', async () => {
+  const dispatchStore = await seededStore({ history: rowsOnScenarioTasks(), urlKey: URL_KEY });
+  const loops = await getLoopsForWorkspace(URL_KEY, { dispatchStore, agentStatusStore: { listStatus: async () => ({ items: [] }) }, lean: true, steps: true });
+  const got = {};
+  const want = {};
+  for (const [scenario, identifier] of Object.entries(SCENARIO_TASKS)) {
+    const states = buildRowStates({ roots: [{ issue: { identifier, state: { type: 'started' } }, children: [] }], loopsByIdentifier: new Map([[identifier, loops.filter(l => l.issueIdentifier === identifier)]]), enrichLoop, deriveSessionWaiting, now: new Date(NOW) });
+    const runState = CASES.find(c => c.scenario === scenario).runState;
+    got[scenario] = states.get(identifier).state === 'running';
+    want[scenario] = runState === 'working';
+  }
+  assert.deepEqual(got, want);
+});
+
+// ─── P3 (LIN-4622, finding-95168e1e): the stored Runs card reads the rule at read time ─────────────────────────────
+
+/**
+ * The Runs page's default feed reads the materialized run docs (`ObservationSessionsStore`, routes/dashboard-feed.js
+ * `mergeSessions`), and the summary gate reads the same doc (`getSession`). The run rule reads the clock (a worker quiet
+ * for 15 minutes under an ended supervisor reads stopped), and nothing rebuilds a doc as time passes, so the stored card
+ * must say what the live card says at the moment it is read, not at the moment it was written. D1, written while
+ * d-worker-2 is active and read 30 minutes later: the supervisor's step is done and d-worker-2 has gone quiet, so the run
+ * is done and d-worker-2 is stopped, on the stored read as on the live one.
+ */
+test('the stored Runs card says what the live one says 30 minutes after it was written: D1 is done, d-worker-2 stopped (LIN-4622, finding-95168e1e)', async (t) => {
+  const { createMockCollection } = await import('../fixtures/mock-collection.js');
+  const { ObservationSessionsStore } = await import('../../lib/observation-sessions-store.js');
+  const { sessionIsTerminal } = await import('../../lib/run-loop-state.js');
+  const deps = { dispatchStore: await seededStore({ history: rowsOnScenarioTasks(), urlKey: URL_KEY }), agentStatusStore: { listStatus: async () => ({ items: [] }) }, lean: true };
+  const written = (await getRunsForWorkspace(URL_KEY, deps)).find(r => r.sessionId === 'd-sup');
+  assert.equal(written.loops.find(l => l.loopId === 'd-sup').runState, 'working', 'at write time D1 is working');
+  const collection = createMockCollection();
+  const sessionsStore = new ObservationSessionsStore({ collection });
+  assert.equal(await sessionsStore.upsertSession(URL_KEY, written), true);
+  // The doc keeps the rule's inputs, never a run state frozen at write time (lib/run-view.js `storedRunOf`).
+  const storedLoops = collection._docs.find(d => d.sessionId === 'd-sup').session.loops;
+  assert.ok(storedLoops.every(l => !('runState' in l) && !('stepWords' in l) && typeof l.stepState === 'string'), 'the stored doc carries each step state, no run state');
+
+  const realNow = Date.now;
+  Date.now = () => realNow() + 30 * 60_000;
+  t.after(() => { Date.now = realNow; });
+  const live = (await getRunsForWorkspace(URL_KEY, deps)).find(r => r.sessionId === 'd-sup');
+  const fromPoint = await sessionsStore.getSession(URL_KEY, 'd-sup');
+  const fromFeed = (await sessionsStore.findByWorkspace(URL_KEY)).sessions.find(s => s.sessionId === 'd-sup');
+  const read = (s) => {
+    const card = buildSessionPayload(s, { urlKey: URL_KEY, name: URL_KEY });
+    return { status: card.status, runState: card.runState, terminal: card.terminal, worker2: card.runs.find(r => r.loopId === 'd-worker-2')?.words ?? null, summaryGate: sessionIsTerminal(s) };
+  };
+  const want = { status: read(live).status, runState: 'done', terminal: true, worker2: STEP_STATE_WORDS.stopped, summaryGate: true };
+  assert.deepEqual(read(live), want, 'the live card 30 minutes on');
+  assert.deepEqual(read(fromFeed), want, 'the stored card (findByWorkspace, the Runs page feed) 30 minutes on');
+  assert.deepEqual(read(fromPoint), want, 'the stored run (getSession, the summary gate) 30 minutes on');
+});
+
+// The Dispatched Sessions glyph on Home and Swipe (finding-342e6d4b) is checked over this same fixture in
+// tests/unit/lin-4016-sessions-fold-parked.test.js: it loads the browser list (public/sessions.js, a classic script), and
+// the classic-loader census (tests/unit/classic-loader-census.test.js) is a ratchet that a new classic suite may not join.
+
+// ─── P2 (LIN-4621): the Live console's lanes, events and timeline ────────────────────────────────────────────
+//
+// The same fixture, read through the Live console's poll (`GET /workspace/:urlKey/api/live-console/events`) over the
+// same real store. A lane is one per task, so each scenario is read as its own task (`liveTask`), on a copy: the rows
+// above are unchanged. The proxy list is the reference the Live console must agree with, for each delivery: its step
+// state and run state, its step's end (`completedAt`) and its step's last activity (`stepLastActivityAt`).
+//
+// The Live console is read FIRST, before the proxy, so it cannot lean on a self-heal the proxy read happened to write.
+
+/** The one notion of "recently active" (LIN-4617), spelled here so the witness does not read the constant it tests. */
+const RECENT_MS = 15 * 60_000;
+const ENDED = new Set(['done', 'failed', 'stopped']);
+/** The timeline colour (`outcomeKind`) an ended step takes: never amber. A stopped step is never green either. */
+const ENDED_KINDS = Object.freeze({ done: ['done'], failed: ['failed'], stopped: ['info', 'failed'] });
+/** The stream moments that announce an end. */
+const END_MOMENTS = new Set(['finished', 'failed', 'stopped']);
+
+const liveTask = (scenario) => `LIN-4620-${scenario}`;
+const ms = (v) => (v == null ? null : new Date(v).getTime());
+
+function buildLiveApp(store) {
+  const app = express();
+  app.use(createLiveConsoleRoutes({
+    workspaceFromUrl: (req, res, next) => {
+      req.workspace = { urlKey: URL_KEY, name: 'Acme' };
+      req.session = { workspaces: [{ urlKey: URL_KEY, name: 'Acme' }], features: { liveConsole: true } };
+      next();
+    },
+    agentStatusStore: { listStatus: async () => ({ items: [], total: 0 }) },
+    dispatchQueueStore: store,
+    getOpenRouterSource: () => null,
+    getDeployInfo: () => ({})
+  }));
+  return app;
+}
+
+/** Each step's deliveries (by the rule's membership over the fixture's rows), oldest pickup first. */
+function stepsOfFixture() {
+  const byId = new Map(CASES.map(c => [c.row.id, c.row]));
+  const steps = new Map();
+  for (const c of CASES) {
+    const step = membership(c.row, id => byId.get(id));
+    if (!steps.has(step)) steps.set(step, []);
+    steps.get(step).push(c.row);
+  }
+  for (const rows of steps.values()) rows.sort((a, b) => a.takenAt - b.takenAt);
+  return steps;
+}
+
+/** The Live console's feed, its timeline by delivery (a bar, or a wake marker folded onto its target's bar), and the proxy's items. */
+async function readLive() {
+  const rows = CASES.map(c => ({ ...structuredClone(c.row), issueIdentifier: liveTask(c.scenario) }));
+  const store = await seededStore({ history: rows, urlKey: URL_KEY });
+  const live = await call(buildLiveApp(store), `/workspace/${URL_KEY}/api/live-console/events`);
+  assert.equal(live.status, 200, `live console answered ${live.status}: ${JSON.stringify(live.body)}`);
+  const proxy = await call(buildApps(store).proxy, '/api/proxy/dispatch?limit=100');
+  assert.equal(proxy.status, 200, `proxy answered ${proxy.status}: ${JSON.stringify(proxy.body)}`);
+  const timeline = new Map();
+  for (const bar of live.body.timeline.rows.flat()) {
+    timeline.set(bar.id, { ...bar, marker: false });
+    for (const m of bar.wakeMarkers || []) timeline.set(m.id, { ...m, marker: true, on: bar.id });
+  }
+  return { feed: live.body, timeline, proxy: new Map(proxy.body.items.map(i => [i.id, i])) };
+}
+
+/** Minutes before the fixture's now, for readable failure output. */
+const minAgo = (v) => (v == null ? v : `${((NOW - v) / 60_000).toFixed(1)}m ago`);
+
+describe('P2 (LIN-4621): the Live console agrees with the rule', () => {
+  test('LIN-3510\'s shape (scenario A): the timeline draws no amber bar and no stale tail, every delivery in the step\'s outcome colour', async () => {
+    const { timeline } = await readLive();
+    const got = {};
+    const want = {};
+    for (const c of CASES.filter(x => x.scenario === 'A')) {
+      const t = timeline.get(c.row.id);
+      assert.ok(t, `the timeline draws ${c.row.id}`);
+      got[c.row.id] = { colour: t.outcomeKind, stillRunning: t.stillRunning };
+      want[c.row.id] = { colour: 'done', stillRunning: false };
+    }
+    assert.deepEqual(got, want);
+  });
+
+  test('LIN-3510\'s shape: each bar ends at the earliest of its own end, its step\'s end and the next delivery picked up in its step', async () => {
+    const { timeline } = await readLive();
+    // The kick-off's step {a-sup, a-wake-1, a-resume, a-wake-2} ended at a-wake-2's [done], 5 minutes ago. a-sup
+    // handed on when a-wake-1 was picked up, a-resume when a-wake-2 was; the two workers end at their own [done].
+    const WANT_END = { 'a-sup': ago(65.5), 'a-survey': ago(66), 'a-resume': ago(49.5), 'a-plan': ago(50) };
+    const got = {};
+    const want = {};
+    for (const [id, end] of Object.entries(WANT_END)) {
+      const t = timeline.get(id);
+      assert.ok(t && !t.marker, `the timeline draws ${id} as a bar`);
+      got[id] = minAgo(t.end);
+      want[id] = minAgo(end.getTime());
+    }
+    assert.deepEqual(got, want);
+  });
+
+  test('a finished run shows nothing running on the Live console: no lane, no amber bar or wake, no open or stale bar (scenarios A and D2)', async () => {
+    const { feed, timeline } = await readLive();
+    const finished = CASES.filter(c => c.runState === 'done');
+    const tasks = new Set(finished.map(c => liveTask(c.scenario)));
+    assert.deepEqual(feed.lanes.filter(l => tasks.has(l.task)).map(l => l.task), [], 'no lane for a finished run');
+    const running = finished
+      .map(c => ({ id: c.row.id, t: timeline.get(c.row.id) }))
+      .filter(({ t }) => !t || t.outcomeKind === 'working' || t.stillRunning !== false)
+      .map(({ id, t }) => `${id}: ${t ? `${t.outcomeKind}/${t.stillRunning}` : 'not drawn'}`);
+    assert.deepEqual(running, []);
+  });
+
+  test('timeline: a delivery whose step has ended takes the step\'s outcome colour, is not running, and its bar ends by the step\'s end', async () => {
+    const { timeline, proxy } = await readLive();
+    const bad = [];
+    for (const c of CASES) {
+      const p = proxy.get(c.row.id);
+      if (!ENDED.has(p.stepState)) continue;
+      const t = timeline.get(c.row.id);
+      if (!t) { bad.push(`${c.row.id}: not drawn`); continue; }
+      if (!ENDED_KINDS[p.stepState].includes(t.outcomeKind)) bad.push(`${c.row.id}: step ${p.stepState}, colour ${t.outcomeKind}`);
+      if (t.stillRunning !== false) bad.push(`${c.row.id}: step ${p.stepState}, stillRunning ${t.stillRunning}`);
+      const stepEnd = ms(p.completedAt);
+      if (!t.marker && stepEnd != null && (t.end == null || t.end > stepEnd)) bad.push(`${c.row.id}: bar ends ${minAgo(t.end)}, after its step's end ${minAgo(stepEnd)}`);
+    }
+    assert.deepEqual(bad, []);
+  });
+
+  test('timeline: only an unfinished step\'s newest delivery, active in the last 15 minutes, is drawn running; every other bar ends by the next pickup in its step', async () => {
+    const { timeline, proxy } = await readLive();
+    const now = Date.now();
+    const bad = [];
+    for (const rows of stepsOfFixture().values()) {
+      rows.forEach((row, i) => {
+        const t = timeline.get(row.id);
+        const p = proxy.get(row.id);
+        if (!t) { bad.push(`${row.id}: not drawn`); return; }
+        const newest = i === rows.length - 1;
+        const recent = ms(p.stepLastActivityAt) != null && now - ms(p.stepLastActivityAt) <= RECENT_MS;
+        const shouldRun = newest && !ENDED.has(p.stepState) && recent;
+        if (shouldRun && t.stillRunning !== true) bad.push(`${row.id}: the active step's newest delivery reads stillRunning ${t.stillRunning}`);
+        if (!shouldRun && t.stillRunning === true) bad.push(`${row.id}: drawn running (step ${p.stepState}, newest ${newest}, last activity ${minAgo(ms(p.stepLastActivityAt))})`);
+        if (!newest && !t.marker) {
+          const next = ms(rows[i + 1].takenAt);
+          if (t.end == null || t.end > next) bad.push(`${row.id}: bar ends ${minAgo(t.end)}, after ${rows[i + 1].id} was picked up ${minAgo(next)}`);
+        }
+      });
+    }
+    assert.deepEqual(bad, []);
+  });
+
+  test('lanes: one per task whose run is unfinished with a step active in the last 15 minutes, none for a finished or quiet run', async () => {
+    const { feed, proxy } = await readLive();
+    const now = Date.now();
+    const got = {};
+    const want = {};
+    for (const scenario of [...new Set(CASES.map(c => c.scenario))]) {
+      const cases = CASES.filter(c => c.scenario === scenario);
+      const runState = proxy.get(cases[0].run).runState;
+      const active = cases.some(c => {
+        const p = proxy.get(c.row.id);
+        return !ENDED.has(p.stepState) && ms(p.stepLastActivityAt) != null && now - ms(p.stepLastActivityAt) <= RECENT_MS;
+      });
+      const lanes = feed.lanes.filter(l => l.task === liveTask(scenario));
+      got[scenario] = lanes.length === 0 ? 'no lane' : lanes.map(l => (l.waiting ? 'waiting' : 'working')).join(',');
+      want[scenario] = ENDED.has(runState) || !active ? 'no lane' : (runState === 'waiting' ? 'waiting' : 'working');
+    }
+    assert.deepEqual(got, want);
+  });
+
+  test('events: the newest moment the stream shows for each step agrees with the step\'s state', async () => {
+    const { feed, proxy } = await readLive();
+    const stepOfRow = new Map();
+    for (const [step, rows] of stepsOfFixture()) for (const r of rows) stepOfRow.set(r.id, step);
+    const newestByStep = new Map();
+    for (const e of feed.events.filter(x => x.derived && stepOfRow.has(x.loopId))) {
+      const step = stepOfRow.get(e.loopId);
+      const prev = newestByStep.get(step);
+      if (!prev || e.ts > prev.ts) newestByStep.set(step, e);
+    }
+    const got = {};
+    const want = {};
+    for (const [step, rows] of stepsOfFixture()) {
+      const p = proxy.get(rows[rows.length - 1].id);
+      const e = newestByStep.get(step);
+      const end = ms(p.completedAt);
+      got[step] = e ? (END_MOMENTS.has(e.moment) ? `${e.moment} ${minAgo(e.ts)}` : 'not an end') : 'no moment';
+      want[step] = p.stepState === 'done' && end != null ? `finished ${minAgo(end)}`
+        : p.stepState === 'failed' && end != null ? `failed ${minAgo(end)}`
+          : 'not an end';
+    }
+    assert.deepEqual(got, want);
+  });
+
+  test('the fields themselves: every timeline bar and wake marker, every derived event and every lane carries the rule\'s step and run state', async () => {
+    const { feed, timeline, proxy } = await readLive();
+    const bad = [];
+    for (const c of CASES) {
+      const p = proxy.get(c.row.id);
+      const t = timeline.get(c.row.id);
+      if (!t) { bad.push(`timeline ${c.row.id}: not drawn`); continue; }
+      if (t.stepState !== p.stepState) bad.push(`timeline ${c.row.id}: stepState ${JSON.stringify(t.stepState)}, proxy ${p.stepState}`);
+      if (t.runState !== p.runState) bad.push(`timeline ${c.row.id}: runState ${JSON.stringify(t.runState)}, proxy ${p.runState}`);
+    }
+    for (const e of feed.events.filter(x => x.derived)) {
+      const p = proxy.get(e.loopId);
+      if (p && e.stepState !== p.stepState) bad.push(`event ${e.id}: stepState ${JSON.stringify(e.stepState)}, proxy ${p.stepState}`);
+      if (p && e.runState !== p.runState) bad.push(`event ${e.id}: runState ${JSON.stringify(e.runState)}, proxy ${p.runState}`);
+    }
+    for (const lane of feed.lanes) {
+      const c = CASES.find(x => liveTask(x.scenario) === lane.task);
+      const p = c && proxy.get(c.run);
+      if (p && lane.runState !== p.runState) bad.push(`lane ${lane.task}: runState ${JSON.stringify(lane.runState)}, proxy ${p.runState}`);
+    }
+    assert.deepEqual(bad, []);
+  });
+});
+
+// finding-c35b61bd (M5): the events surface announces each step's end ONCE, on the step's newest delivery, at the
+// step's end; a step that has not ended announces none, though a delivery of it posted its own [done] (scenario B's
+// build, before its rework). Before this witness only the newest moment per step was read, so an end repeated on
+// every delivery of the step passed.
+test('P2 (LIN-4621) events: each ended step\'s end is announced once, on its newest delivery; an unfinished step announces none', async () => {
+  const { feed, proxy } = await readLive();
+  const stepOfRow = new Map();
+  for (const [step, rows] of stepsOfFixture()) for (const r of rows) stepOfRow.set(r.id, step);
+  const got = {};
+  const want = {};
+  for (const [step, rows] of stepsOfFixture()) {
+    const newest = rows[rows.length - 1];
+    const p = proxy.get(newest.id);
+    const end = ms(p.completedAt);
+    got[step] = feed.events
+      .filter(e => e.derived && END_MOMENTS.has(e.moment) && stepOfRow.get(e.loopId) === step)
+      .map(e => `${e.moment} on ${e.loopId} ${minAgo(e.ts)}`);
+    want[step] = p.stepState === 'done' && end != null ? [`finished on ${newest.id} ${minAgo(end)}`]
+      : p.stepState === 'failed' && end != null ? [`failed on ${newest.id} ${minAgo(end)}`]
+        : [];
+  }
+  assert.deepEqual(got, want);
+});
+
 // ─── LIN-4623 (P4): the observer and the ticket closer, over the same store ───────────────────────────────────
 
-/** The Loops the observer and the closer read: the real Loop read over the same store (lean, as the sweep reads). */
+/** The Loops the observer and the closer read: the real Loop read over the same store (lean, with each loop's step view, `steps`, as the sweep and the closer read). */
 async function readLoops() {
   const store = await seededStore({ history: structuredClone(CASES.map(c => c.row)), urlKey: URL_KEY });
-  const loops = await getLoopsForWorkspace(URL_KEY, { lean: true, dispatchStore: store, agentStatusStore: { listStatus: async () => ({ items: [] }) } });
+  const loops = await getLoopsForWorkspace(URL_KEY, { lean: true, steps: true, dispatchStore: store, agentStatusStore: { listStatus: async () => ({ items: [] }) } });
   return new Map(loops.map(l => [l.loopId, l]));
 }
 

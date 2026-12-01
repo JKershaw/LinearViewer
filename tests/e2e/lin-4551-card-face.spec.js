@@ -108,7 +108,7 @@ const HOSTS = ({ urlKey, runId, q31, q32 }) => [
   { name: 'Home', path: `/workspace/${urlKey}/`, card: `${SELECTORS.waitingOnYou.question} ${Q.byId(q31)}`, variant: 0 },
   { name: 'the rulings page', path: `/workspace/${urlKey}/observation?view=rulings`, card: `[data-testid="ruling-question-row"] ${Q.byId(q32)}`, variant: 1 },
   { name: 'the task page', path: `/workspace/${urlKey}/task/LOCAL-31`, card: `[data-testid="task-page-question-records"] ${Q.byId(q31)}`, variant: 0 },
-  { name: 'the run page', path: `/workspace/${urlKey}/observation/session/${runId}`, card: `[data-testid="session-question-records"] ${Q.byId(q32)}`, variant: 1 },
+  { name: 'the run page', path: `/workspace/${urlKey}/observation/run/${runId}`, card: `[data-testid="session-question-records"] ${Q.byId(q32)}`, variant: 1 },
 ];
 
 test('on Home, the rulings page, the task page and the run page: the derived lead and the closed fold that keeps the ask\'s shape', async ({ page, seedLocal, localWorkerUrlKey: urlKey }) => {
@@ -212,7 +212,7 @@ const ONE_QUESTION_HOSTS = ({ urlKey, runId, qid }) => [
   { name: 'Home', path: `/workspace/${urlKey}/`, card: `${SELECTORS.waitingOnYou.question} ${Q.byId(qid)}` },
   { name: 'the rulings page', path: `/workspace/${urlKey}/observation?view=rulings`, card: `[data-testid="ruling-question-row"] ${Q.byId(qid)}` },
   { name: 'the task page', path: `/workspace/${urlKey}/task/LOCAL-31`, card: `[data-testid="task-page-question-records"] ${Q.byId(qid)}` },
-  { name: 'the run page', path: `/workspace/${urlKey}/observation/session/${runId}`, card: `[data-testid="session-question-records"] ${Q.byId(qid)}` },
+  { name: 'the run page', path: `/workspace/${urlKey}/observation/run/${runId}`, card: `[data-testid="session-question-records"] ${Q.byId(qid)}` },
 ];
 
 test('the chosen option has a visible pressed style that moves with the choice, on Home, the rulings page, the task page and the run page', async ({ page, seedLocal, localWorkerUrlKey: urlKey }) => {
@@ -267,7 +267,7 @@ test('a run still working: the card keeps its read-only words under the same lea
   await seedTasks(page, seedLocal, urlKey);
   const runId = await runningRun(page, urlKey, 'LOCAL-31', { title: TASKS['LOCAL-31'] });
   const qid = await seedLongQuestion(page, urlKey, { ticket: 'LOCAL-31', title: TASKS['LOCAL-31'], runId, variant: 2 });
-  await page.goto(`/workspace/${urlKey}/observation/session/${runId}`);
+  await page.goto(`/workspace/${urlKey}/observation/run/${runId}`);
   const card = page.locator(`[data-testid="session-question-records"] ${Q.byId(qid)}`);
   await expect(card.locator(Q.readonly)).toHaveText('Harbour is still working; you can answer when it pauses.');
   for (const control of [Q.option, Q.input, Q.answer, Q.dismiss]) await expect(card.locator(control)).toHaveCount(0);

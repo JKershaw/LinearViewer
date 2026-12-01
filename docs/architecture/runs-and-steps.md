@@ -57,7 +57,7 @@ A step and a run are each in exactly one state at a time.
 | **failed** | Ended without its result. | `[failed]` |
 | **stopped** | Ended by a person or by Harbour without an outcome of its own: aborted, closed with no outcome, never ran, or a quiet worker left behind by an ended run. | `[aborted]`, a closed stamp with no outcome, `cancelled`/`expired` |
 
-The words a page shows come from `STATE_WORDS` (`lib/task-state.js`), never spelled per page:
+The words a page shows come from `STATE_WORDS` (`lib/state-words.js`, re-exported by `lib/task-state.js`), never spelled per page:
 `STEP_STATE_WORDS` (`lib/step-state.js`) maps each state to its word (waiting on you is `STATE_WORDS['needs-you']`).
 
 ### A step's state
@@ -91,6 +91,19 @@ finished run never shows anything as running:
 
 15 minutes (`RECENT_ACTIVITY_MS`) is the one notion of "recently active" (Simple Dispatcher posts at least every 10 minutes,
 `HEARTBEAT_POST_CAP_MS`). It applies to unfinished steps only.
+
+A step's last activity is `lastActivityAt` (`lib/step-state.js`): the latest pickup or entry across its deliveries that
+is something the session did (`isActivityEntry`: a `[stalled?]` warning says the session is not active, and a
+decision-lifecycle stamp is the store's metadata, so neither counts), or the value stored on a row
+(`stepLastActivityAt`) when the row is read without its entries. `isRecentlyActive` and
+`isQuiet` judge it against the clock: a finished step is neither, a queued step is neither, and an unfinished step with
+no recorded activity is quiet. Since LIN-4621 every "is this still going" reader uses this one clock: it replaced the
+Live console's 1h lane clock (a quiet unfinished lane now drops after 15 minutes) and the liveness detectors' own
+15-minute constant, and through them the observer sweep, the ticket closer, the chat tool's active-sessions list and the
+fossil pass moved from 1h to 15 minutes too. The ticket closer, which acts on a quiet row, judges quiet from the step's
+`lastActivityAt` (`closerView`, `lib/ticket-close-closer.js`), so a row whose step posted anything in the last 15
+minutes is left alone; the fossil pass's stamp needs 7 days of quiet, which the clock does not touch. The constant lives in the leaf `lib/recent-activity.js` (re-exported by
+`lib/step-state.js`) so modules whose import graph is pinned small can read it.
 
 ## What every row stores
 
@@ -143,10 +156,64 @@ stored state, not the run-adjusted one, because only stored values can be filter
 `runState` carry the run's view. The long poll of `GET /api/proxy/dispatch/:id?wait=` ends when the step has ended
 (done, failed, stopped), and the Dispatch page follows a row live only while its shown state is working or parked.
 
-What the later pieces still own, each reading this rule when it lands: the Live console lanes, events and timeline,
-and the one clock (P2); the run page, task page, Home and the Runs page (P3); the observer, the ticket closer, liveness,
-`computeWait`, `isLoopTerminal`, the KPIs, the effort readout and the run records (P4); then the renames (R1 to R4).
-The marker-import census (`tests/unit/lin-4620-marker-import-census.test.js`) lists their modules until then.
+The run page (P3, LIN-4622) reads it too: the run read (`getRunsForIssues` / `getRunsForWorkspace`, lib/pipeline-loops.js)
+asks the store for each row's step view, so every loop carries `stepState` (as its run shows it), `stepWords`, `runState`
+and `stepLastActivityAt`, and a loop's `lineageId` is its step by `membership`. The run view (lib/run-view.js) words each
+step from `STEP_STATE_WORDS` and carries the run's state; the page's waiting banner and live PR line read that state. The
+page is at `/workspace/:urlKey/observation/run/:runId`; the old `/observation/session/:id` answers a temporary redirect
+(302) until the renames' contract step (R4), so a revert leaves no cached redirect behind.
+
+The task page reads it too (P3, LIN-4622): its loop read asks for step views (`getLoopsForIssue` with `steps`), and each
+session's state is its step's (`sessionStateOf`, lib/task-page-loader.js), in the page's own names (a stopped step keeps
+how it stopped: aborted, closed, cancelled, expired, else stopped), worded from `STATE_WORDS` (`STAGE_STATE_WORD`,
+lib/run-view.js). Every delivery of a step reads the step's state, so a delivery a later one took over reads the step's,
+and a finished run shows none of its deliveries running. A run row's face (lib/render-run-steps.js, shared by the run
+page and the task page) says the same. The task timeline draws a lane running from the page's open sessions (LIN-4405)
+and words it by that session's step state. A loop read without a step view (a loop built by hand) goes through
+`stepStateOfLoop` / `stepStatesOfLoops` in lib/step-state.js, the rule's single-delivery form over the facts the loop
+builder took with the rule's own readers, grouped into steps as a run read groups them; no page decides on its own.
+
+Home and the Runs page read it too (P3, LIN-4622). Home's rows come from the task page's sessions (a kick-off whose
+step is working keeps its task running). The Runs page's card takes the run's state from `runStatesOfSession`
+(lib/run-view.js, the run page's own reading): ended or not, waiting on you, failed, stopped; its run segments say their
+step's state; every word comes from `STATE_WORDS`. `sessionIsTerminal` (lib/run-loop-state.js) is that run state, for
+every caller. The Runs page's default feed and the summary gate read runs from the materialized store
+(lib/observation-sessions-store.js), and the run state reads the clock, so a stored run keeps only the rule's inputs
+(each step's state and `stepLastActivityAt`, `storedRunOf` in lib/run-view.js) and both store reads derive the run
+state and the shown step states at read time (`runAtNow`): a stored card never holds the state it had when written.
+An unfinished run with no activity for `RECENT_ACTIVITY_MS` reads idle (it was 24 hours); which tab a run
+sits in is a separate 24-hour display window (`ACTIVE_WINDOW_MS`, routes/dashboard-session-state.js). P2's one clock had
+not landed when P3 did, so P3 reads the 15 minutes from this module.
+
+## The Live console (P2, LIN-4621)
+
+The Live console reads its loops with each row's step (`getLoopsForWorkspace(urlKey, { steps: true })`: the step
+view the proxy API reads, from the store's `listHistory` `withLineage`), and its lanes, events and timeline decide
+from it, never from a row's own markers. It reads the one Loop step shape the run pages read (P3): the flat keys
+`stepState`, `stepStatus`, `runState`, `stepCompletedAt` and `stepLastActivityAt`, with the loop's `lineageId` as its
+step. A delivery still in the queue reads `queued` and has not been picked up, so it is no lane, has no end and ends
+no other bar.
+
+- **Lanes.** A delivery is a lane member while its step, as shown in its run, is working or parked (`isLoopActive`) or
+  waiting (`memberWaiting`). A lane quiet beyond the one 15-minute clock drops. An agent-status-only lane shows for
+  a task only when the rule has not answered for it (`statusLaneRuledByStep`): none while the task has a lane
+  candidate read with its step, and none when its `working` event is not newer than the end of the task's latest
+  ended step, so a finished run shows no lane. A status session that starts after the task's run ended keeps its lane.
+- **Events.** A step's end is announced once, on its newest delivery, at the step's end time; a delivery whose own
+  `[done]` the step has since moved past (a rework) announces no end.
+- **Timeline.** A bar ends at the earliest of its own end, its step's end and the next delivery of its step being
+  picked up. It takes its step's colour: an ended step's outcome (done; failed; stopped by an abort reads failed,
+  otherwise the neutral colour), and an unfinished step's current state for every one of its bars. Only an unfinished
+  step's newest delivery, active within the clock, is drawn running; a quiet one reads stale. Every step of a finished
+  run has ended, so it draws nothing running and no stale tail.
+
+A loop read without its step (the observer sweep, and tests that build bare loops) gets the per-row answer it always
+had, from the per-row rule kept in `lib/run-loop-state.js` (`rowLoopIsRunning`, `rowLoopEnd`) until its last reader
+moves (LIN-4623). `lib/live-console.js` itself decides no finished-ness and imports no marker parser.
+
+What the later pieces still own, each reading this rule when it lands: the observer, the ticket closer's lanes,
+liveness, `computeWait`, `isLoopTerminal`, the KPIs, the effort readout and the run records (P4); then the renames
+(R1 to R4). The marker-import census (`tests/unit/lin-4620-marker-import-census.test.js`) lists their modules until then.
 
 ## Old names and new names
 

@@ -26,6 +26,10 @@ const { deriveLoopLanes, buildConsoleFeed, chooseKeyLane } = liveConsole;
 const NOW = Date.parse('2026-07-19T12:00:00Z');
 const MIN = 60 * 1000;
 const at = (minutesAgo) => new Date(NOW - minutesAgo * MIN).toISOString();
+// LIN-4621: the lane clock's default moved from 1h to the one 15-minute clock. The ranking witnesses below
+// were written with members up to 50 minutes old counted fresh; what they pin (rank, fold, count) does not
+// depend on the window, so they pass the window they were written against.
+const WRITTEN_WINDOW = { laneStaleMs: 60 * MIN };
 
 // A lean running loop, shaped like getLoopsForWorkspace(lean) output.
 function run(over = {}) {
@@ -74,7 +78,7 @@ test('LIN-3986 (witness, review round 1): a reply to a blocked run is one lane, 
 test('LIN-3986 (witness): the feed shows a reply to a blocked run once, as the reply, and counts it once', () => {
   const anchor = run({ loopId: 'anchor', agentAction: 'plan', dispatchedAt: at(45), agentTimestamp: at(45), wakeMarker: 'blocked' });
   const reply = run({ loopId: 'reply', followUpTo: 'anchor', agentAction: 'implementation', dispatchedAt: at(30), agentTimestamp: at(30) });
-  const feed = buildConsoleFeed({ statusItems: [], loops: [anchor, reply] }, { now: NOW });
+  const feed = buildConsoleFeed({ statusItems: [], loops: [anchor, reply] }, { now: NOW, ...WRITTEN_WINDOW });
   assert.equal(feed.lanes.length, 1);
   assert.equal(feed.lanes[0].action, 'implementation');
   assert.equal(feed.summary.active, 1);
@@ -112,7 +116,7 @@ for (const [label, waitingAgo, workingAgo] of [
   test(`LIN-3986 (witness): fresh waiting beside fresh working on one key shows the waiting lane — ${label}`, () => {
     const waiting = run({ loopId: 'w', agentAction: 'review', kind: 'review', dispatchedAt: at(waitingAgo), agentTimestamp: at(waitingAgo), wakeMarker: 'blocked' });
     const working = run({ loopId: 'k', agentAction: 'implementation', kind: 'implementation', dispatchedAt: at(workingAgo), agentTimestamp: at(workingAgo) });
-    const feed = buildConsoleFeed({ statusItems: [], loops: [waiting, working] }, { now: NOW });
+    const feed = buildConsoleFeed({ statusItems: [], loops: [waiting, working] }, { now: NOW, ...WRITTEN_WINDOW });
     assert.equal(feed.lanes.length, 1, 'one lane for the shared key');
     assert.equal(feed.lanes[0].action, 'review', 'the key never shows as not waiting');
   });
@@ -175,7 +179,7 @@ test('LIN-3986 (witness, review ledger 2): a group with a fresh waiting member r
   const a2 = run({ loopId: 'A2', agentAction: 'plan', dispatchedAt: at(50), agentTimestamp: at(50) });
   const b2 = run({ loopId: 'B2', followUpTo: 'A2', agentAction: 'reply-impl', dispatchedAt: at(40), agentTimestamp: at(20), wakeMarker: 'blocked' });
   const k2 = run({ loopId: 'K2', kind: 'review', agentAction: 'review', dispatchedAt: at(30), agentTimestamp: at(3) });
-  const feed = buildConsoleFeed({ statusItems: [], loops: [a2, b2, k2] }, { now: NOW });
+  const feed = buildConsoleFeed({ statusItems: [], loops: [a2, b2, k2] }, { now: NOW, ...WRITTEN_WINDOW });
   assert.equal(feed.lanes.length, 1);
   assert.equal(feed.lanes[0].sinceMs, Date.parse(at(40)), 'the A2/B2 group is shown (led by B2, dispatched 40 min ago), not K2 (30 min)');
 });

@@ -15,14 +15,15 @@ import assert from 'node:assert';
 import {
   getLoopsForIssue,
   getLoopsForWorkspace,
-  getSessionsForWorkspace,
-  getSessionsForIssues,
+  getRunsForWorkspace,
+  getRunsForIssues,
   isDecisionAnswerEntry,
   firstRaisedAt,
   __internal
 } from '../../lib/pipeline-loops.js';
 import { parseDecisions, parseHeartbeat, deriveRuntime } from '../../lib/session-telemetry.js';
-import { loopLastActivityMs, isFreshlyActive, isLoopActive, DEFAULT_LANE_STALE_MS } from '../../lib/live-console.js';
+import { loopLastActivityMs, isFreshlyActive, isLoopActive } from '../../lib/live-console.js';
+import { RECENT_ACTIVITY_MS } from '../../lib/step-state.js';
 import { digestFeedback, deriveLoopFacingFacts } from '../../lib/digest-feedback.js';
 import { createMockCollection } from '../fixtures/mock-collection.js';
 import { DispatchQueueStore } from '../../lib/dispatch-store.js';
@@ -884,7 +885,7 @@ describe('lean projection (LIN-622)', () => {
     assert.ok(!('promptText' in lean[0]), 'feed reconstruction must not carry promptText');
   });
 
-  test('getSessionsForWorkspace lean: no loop in any session carries promptText', async () => {
+  test('getRunsForWorkspace lean: no loop in any session carries promptText', async () => {
     // A session needs an autopilot orchestrator + a worker carrying its sessionId.
     const dispatchedAt = new Date(Date.now() - 60 * 60 * 1000).toISOString();
     const resolvedAt = new Date(Date.now() - 30 * 60 * 1000).toISOString();
@@ -894,7 +895,7 @@ describe('lean projection (LIN-622)', () => {
         historyItem({ id: 'w-1', sessionId: 'sess-1', dispatchedAt, resolvedAt, prompt: 'worker prompt body' })
       ]
     });
-    const sessions = await getSessionsForWorkspace('ws', { ...stores, lean: true });
+    const sessions = await getRunsForWorkspace('ws', { ...stores, lean: true });
     const allLoops = sessions.flatMap(s => s.loops || []);
     assert.ok(allLoops.length > 0, 'expected at least one reconstructed loop');
     for (const loop of allLoops) {
@@ -1070,8 +1071,8 @@ describe('lean projection (LIN-622)', () => {
         historyItem({ id: 'w-1', sessionId: 'sess-1', dispatchedAt, resolvedAt, feedback })
       ]
     });
-    const full = await getSessionsForWorkspace('ws', makeStores());
-    const lean = await getSessionsForWorkspace('ws', { ...makeStores(), lean: true });
+    const full = await getRunsForWorkspace('ws', makeStores());
+    const lean = await getRunsForWorkspace('ws', { ...makeStores(), lean: true });
     assert.strictEqual(lean.length, full.length);
     assert.strictEqual(lean[0].completedAt, full[0].completedAt, 'session completedAt must not regress under lean');
     assert.strictEqual(lean[0].completedAt, completedTs);
@@ -1084,10 +1085,10 @@ describe('lean projection (LIN-622)', () => {
 // Mongo read (the cold-start latency win) while leaving non-lean reads — and the
 // retained `feedback` the feed still derives telemetry from — untouched.
 describe('lean read projection (LIN-623)', () => {
-  test('getSessionsForWorkspace lean projects `prompt` AND `feedback` out of the history read (LIN-3011)', async () => {
+  test('getRunsForWorkspace lean projects `prompt` AND `feedback` out of the history read (LIN-3011)', async () => {
     const capture = {};
     const stores = makeMockStores({ capture });
-    await getSessionsForWorkspace('ws', { ...stores, lean: true });
+    await getRunsForWorkspace('ws', { ...stores, lean: true });
     // LIN-3812: lean is the store's DEFAULT read now (it excludes `prompt` AND `feedback` at the query,
     // pinned in dispatch-store-projection.test.js), so the lean feed asks for the default: no per-caller projection.
     assert.ok(!('projection' in capture.listHistoryOptions),
@@ -1118,7 +1119,7 @@ describe('lean read projection (LIN-623)', () => {
 
     const capture = {};
     const stores = makeMockStores({ capture });
-    await getSessionsForWorkspace('ws', { ...stores, lean: true });
+    await getRunsForWorkspace('ws', { ...stores, lean: true });
     assert.ok(!('projection' in capture.listHistoryOptions),
       'now that the digest carries every derived fact, the lean (default) read excludes feedback too (LIN-3011, LIN-3812)');
   });
@@ -1133,7 +1134,7 @@ describe('lean read projection (LIN-623)', () => {
   test('non-lean reads carry NO projection (byte-identical full documents)', async () => {
     const capture = {};
     const stores = makeMockStores({ capture });
-    await getSessionsForWorkspace('ws', stores);
+    await getRunsForWorkspace('ws', stores);
     assert.ok(!('projection' in capture.listHistoryOptions),
       'full paths (run-summary/pipeline/single-session) must read the whole document');
   });
@@ -1159,7 +1160,7 @@ describe('lean read projection (LIN-623)', () => {
         historyItem({ id: 'w-1', sessionId: 'sess-1', dispatchedAt, resolvedAt, feedback })
       ]
     });
-    const sessions = await getSessionsForWorkspace('ws', { ...stores, lean: true });
+    const sessions = await getRunsForWorkspace('ws', { ...stores, lean: true });
     assert.strictEqual(sessions.length, 1);
     assert.strictEqual(sessions[0].completedAt, completedTs,
       'derived terminal time survives the projected lean read');
@@ -1578,7 +1579,7 @@ describe('a digest-backed blocked loop (LIN-4538)', () => {
     const loop = loops[0];
     assert.strictEqual(loop.wakeMarker, 'blocked', 'sanity: the blocked marker derives from the digest');
 
-    const opts = { superseded: new Set(), now: Date.now(), staleMs: DEFAULT_LANE_STALE_MS };
+    const opts = { superseded: new Set(), now: Date.now(), staleMs: RECENT_ACTIVITY_MS };
     assert.strictEqual(classifyLoop(loop, opts), 'blocked', 'the digest alone does not discharge the row');
     assert.strictEqual(
       classifyLoop(loop, { ...opts, questionStanding: new Map([[loop.lineageId ?? loop.loopId, 'settled']]) }), 'resolved',
@@ -1891,8 +1892,8 @@ describe('lineage metrics union + retention-safe toolPeak on the lean digest-bac
   });
 });
 
-describe('getSessionsForIssues lean path inherits self-heal + digest-backed build (LIN-3011)', () => {
-  test('a lean getSessionsForIssues call heals a stale digest and builds the session from it (materializer\'s only lean caller, observation-sessions-materializer.js:336)', async () => {
+describe('getRunsForIssues lean path inherits self-heal + digest-backed build (LIN-3011)', () => {
+  test('a lean getRunsForIssues call heals a stale digest and builds the session from it (materializer\'s only lean caller, observation-sessions-materializer.js:336)', async () => {
     const findCalls = [];
     const stores = makeLeanDigestStores({
       items: [leanDigestItem({ feedbackVersion: 0, feedbackDigest: null })],
@@ -1902,8 +1903,8 @@ describe('getSessionsForIssues lean path inherits self-heal + digest-backed buil
       })],
       findSpy: (q, o) => findCalls.push({ q, o })
     });
-    const sessions = await getSessionsForIssues('ws', stores, [ISSUE_A], { lean: true });
-    assert.strictEqual(findCalls.length, 1, "getSessionsForIssues's lean read self-heals too");
+    const sessions = await getRunsForIssues('ws', stores, [ISSUE_A], { lean: true });
+    assert.strictEqual(findCalls.length, 1, "getRunsForIssues's lean read self-heals too");
     const loop = sessions.flatMap(s => s.loops).find(l => l.loopId === 'h-1');
     assert.ok(loop, 'the loop is present');
     assert.strictEqual(loop.terminalStatus, 'done');
@@ -2291,7 +2292,7 @@ describe('_buildLoops: decision/decisionCase derivation end-to-end (LIN-2182 / H
 describe('_buildLoops: decision prose does not float the activity clock (LIN-2182 ledger 1)', () => {
   const REAL_BEAT_TS = '2026-04-10T10:05:00.000Z';   // ~26h before NOW
   const LATE_TS = '2026-04-11T11:55:00.000Z';        // 5 min before NOW
-  const STALE_MS = 60 * 60 * 1000;                   // 1h, DEFAULT_LANE_STALE_MS
+  const STALE_MS = 60 * 60 * 1000;                   // 1h, RECENT_ACTIVITY_MS
   // Reproduced live during LIN-2182 research: this question mints { toolCount: 3 }.
   const HEARTBEAT_SHAPED_QUESTION = 'batch 3 tools in one turn, or keep them serial?';
 

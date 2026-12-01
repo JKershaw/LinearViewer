@@ -77,7 +77,7 @@ const countWork = (work, questions) => work.rows.length + (questions || 0);
 async function readCandidates({ urlKey, now, dispatchStore, agentStatusStore, recordsStore, readLoops, persist }) {
   const loops = readLoops
     ? await readLoops(urlKey)
-    : await getLoopsForWorkspace(urlKey, { lean: true, dispatchStore, agentStatusStore });
+    : await getLoopsForWorkspace(urlKey, { lean: true, steps: true, dispatchStore, agentStatusStore });
   const questionStanding = recordsStore ? await questionStandingOf(recordsStore, urlKey) : new Map();
   const candidates = await prepareCloserCandidates({ loops, questionStanding, now, dispatchStore, persist });
   return { candidates, openQuestions: await openQuestionsByTicket(recordsStore, urlKey) };

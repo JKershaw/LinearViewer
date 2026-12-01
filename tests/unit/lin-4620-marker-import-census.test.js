@@ -44,7 +44,7 @@ const NOT_MARKER_PARSERS = Object.freeze({
 
 /** The owner: the module that holds the rule (`lib/step-state.js`, renamed from `lib/dispatch-lineage-status.js` by LIN-4620). It stays. */
 const OWNERS = Object.freeze({
-  'lib/step-state.js': ['deriveCompletedAt', 'deriveWireStatus', 'feedbackWithHarvestedAbort', 'harvestAbortedTargets', 'isResumeEntry', 'isStatusBearingEntry', 'mergeLineageFeedback', 'terminalStatusOf', 'wakeMarkerOf']
+  'lib/step-state.js': ['deriveCompletedAt', 'deriveWireStatus', 'feedbackWithHarvestedAbort', 'findWakeEvent', 'harvestAbortedTargets', 'isResumeEntry', 'isStatusBearingEntry', 'mergeLineageFeedback', 'terminalStatusOf', 'wakeMarkerOf']
 });
 
 /**
@@ -100,20 +100,21 @@ const EVENT_OWNERS = Object.freeze({
 });
 
 /**
- * WAITING: modules of the surfaces the sibling pieces own, still reading markers until those pieces land (LIN-4617's P2,
- * LIN-4621: the Live console; P3, LIN-4622: the run page, task page, Home and the Runs page). P4 does not edit them. The
- * task closes when they are gone. lib/pipeline-loops.js is P4's own: its per-row classification is deleted once no
- * P2/P3 reader is left (it feeds them today).
+ * WAITING: modules that still read markers after P2 (LIN-4621, #2548) and P3 (LIN-4622, #2549) merged. P2 took the Live
+ * console off the census; P3 left the run page's waiting-clock read (`wakeMarkerOf`), the task page's line picker and
+ * run-loop-state, each named below with the piece it now waits on. lib/pipeline-loops.js is P4's own: its per-row
+ * classification is deleted in P4's deletion beat. The task closes when this list is empty.
  */
 const WAITING = Object.freeze({
-  'lib/live-console.js': { names: ['isRowClosed'], on: 'P2 (LIN-4621)' },
-  'lib/run-view.js': { names: ['findWakeEvent', 'isRowClosed', 'isWaitingWakeMarker', 'wakeMarkerOf'], on: 'P3 (LIN-4622)' },
-  'lib/task-page-loader.js': { names: ['WAKE_FEEDBACK_REGEX', 'derivePendingPark', 'findWakeEvent', 'isRowClosed', 'isWaitingWakeMarker'], on: 'P3 (LIN-4622)' },
-  'lib/run-loop-state.js': { names: ['deriveCompletedAt', 'deriveTerminalStatus', 'findWakeEvent', 'isRowClosed', 'isWaitingWakeMarker'], on: 'P3 (LIN-4622)' },
-  // The recommendation's read of a ticket's runs (lib/recommendation-input.js); P4's beat-1 census put it with P3's surfaces,
-  // which P3's plan text does not name: recorded for the parent to place.
-  'lib/recent-runs.js': { names: ['deriveCompletedAt', 'derivePendingPark', 'deriveWireStatus', 'feedbackWithHarvestedAbort', 'harvestAbortedTargets'], on: 'P3 (LIN-4622), or a follow-up' },
-  'lib/pipeline-loops.js': { names: ['deriveCompletedAt', 'feedbackWithHarvestedAbort', 'harvestAbortedTargets'], on: 'P2 (LIN-4621) and P3 (LIN-4622): their surfaces read the Loop\'s per-row terminalStatus/agentState' }
+  // LIN-4622 (P3) kept this one read: it dates the waiting clock (when the step asked).
+  'lib/run-view.js': { names: ['wakeMarkerOf'], on: 'LIN-4623 deletion beat (left by P3, LIN-4622: the waiting clock\'s start)' },
+  // LIN-4622 (P3): a session's state is the rule's (`sessionStateOf`); the rest picks which line a session shows.
+  'lib/task-page-loader.js': { names: ['WAKE_FEEDBACK_REGEX', 'derivePendingPark', 'findWakeEvent', 'isWaitingWakeMarker'], on: 'LIN-4623 deletion beat (left by P3, LIN-4622: the line a session shows)' },
+  'lib/run-loop-state.js': { names: ['deriveCompletedAt', 'deriveTerminalStatus', 'findWakeEvent', 'isRowClosed', 'isWaitingWakeMarker'], on: 'LIN-4623 deletion beat (left by P3, LIN-4622)' },
+  // The recommendation's read of a ticket's runs (lib/recommendation-input.js); no LIN-4617 piece names it
+  // (finding-c2f3486f): recorded for the parent to place.
+  'lib/recent-runs.js': { names: ['deriveCompletedAt', 'derivePendingPark', 'deriveWireStatus', 'feedbackWithHarvestedAbort', 'harvestAbortedTargets'], on: 'unowned (finding-c2f3486f)' },
+  'lib/pipeline-loops.js': { names: ['deriveCompletedAt', 'feedbackWithHarvestedAbort', 'harvestAbortedTargets'], on: 'LIN-4623 deletion beat: the Loop\'s per-row terminalStatus/agentState' }
 });
 
 const TODAY = Object.freeze(Object.fromEntries([...Object.entries(EVENT_OWNERS), ...Object.entries(WAITING)].map(([f, e]) => [f, e.names])));
@@ -191,7 +192,9 @@ test('the allowlist is exact: every entry still imports every name it lists (it 
 
 test('LIN-4623: every allowlisted module outside the rule\'s owner has a recorded reason, or names the piece it waits on', () => {
   for (const [file, e] of Object.entries(EVENT_OWNERS)) assert.ok(typeof e.why === 'string' && e.why.length > 20, `${file}: an owner needs its reason`);
-  for (const [file, e] of Object.entries(WAITING)) assert.match(e.on, /LIN-462[12]/, `${file}: names the sibling piece it waits on`);
+  // P2 and P3 have merged (LIN-4621 #2548, LIN-4622 #2549): what still waits names the LIN-4617 piece that removes it, or
+  // the open finding that records it as unowned (finding-c2f3486f).
+  for (const [file, e] of Object.entries(WAITING)) assert.match(e.on, /LIN-462[1-3]|finding-[0-9a-f]{8}/, `${file}: names the piece (or the open finding) it waits on`);
   for (const file of Object.keys(EVENT_OWNERS)) assert.ok(!(file in WAITING), `${file} is either an owner or waiting, never both`);
 });
 

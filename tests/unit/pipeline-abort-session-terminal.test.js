@@ -5,7 +5,7 @@
  *
  * Companion to the loop-level cases in pipeline-loops.test.js. These drive the
  * real end-to-end chain — reconstruction (`_buildLoops`, which runs the LIN-1257
- * abort pre-pass) → session assembly (`_buildSessions`) → the exported
+ * abort pre-pass) → session assembly (`buildRuns`) → the exported
  * `sessionIsTerminal` (routes/dashboard.js) — to prove the two card-level claims
  * the fix rests on:
  *
@@ -24,7 +24,7 @@ import assert from 'node:assert';
 import { __internal } from '../../lib/pipeline-loops.js';
 import { sessionIsTerminal } from '../../routes/dashboard.js';
 
-const { _buildLoops, _buildSessions } = __internal;
+const { _buildLoops, buildRuns } = __internal;
 
 const EPIC = 'LIN-590';   // the autopilot seed issue
 const CHILD = 'LIN-591';  // a worker subtask under the epic
@@ -121,7 +121,7 @@ function abortRow(abortTo, overrides = {}) {
 
 function sessionFor(sessionId, { liveItems = [], historyItems = [] }) {
   const loops = _buildLoops({ liveItems, historyItems, now: NOW });
-  const sessions = _buildSessions(loops, { now: NOW });
+  const sessions = buildRuns(loops, { now: NOW });
   return { sessions, session: sessions.find(s => s.sessionId === sessionId) };
 }
 

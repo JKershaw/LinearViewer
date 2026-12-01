@@ -166,8 +166,10 @@ describe('task page loader: what it reads', () => {
     const { loader } = loaderWith({ loops: [review1, impl, review2] });
     const { model } = await loader.loadTaskPage({ urlKey: 'ws', identifier: 'LIN-50', access: { provider, callScope: 'tok' } });
     assert.deepEqual(model.sessions.map(s => s.loopId), ['r1', 'i1', 'r2'], 'same lineage, three rows');
-    assert.deepEqual(model.sessions.map(s => s.state), ['done', 'done', 'running']);
-    assert.deepEqual(model.sessions.map(s => s.open), [false, false, true], 'the running row starts open');
+    // LIN-4622: one state per step (the step-state rule). r2 was taken into r1's step after its [done], so the step is
+    // working again, on every row of it (P1's traced change: a rework after [done] is working); was done, done, running.
+    assert.deepEqual(model.sessions.map(s => s.state), ['running', 'running', 'running']);
+    assert.deepEqual(model.sessions.map(s => s.open), [true, true, true], 'a working step\'s rows start open');
   });
 
   test('getLoopsForIssue is asked for the whole history (horizon:"all")', async () => {
@@ -309,15 +311,19 @@ describe('one finished rule: isTerminalState (LIN-3656)', () => {
 });
 
 describe('session rows', () => {
-  test('a marker-less end (cancelled / agent-status complete) reads as ended, not running', () => {
+  // LIN-4622: a session's end is the step-state rule's, which reads the run's own feedback (docs/architecture/runs-and-steps.md).
+  // A cancel (a row that never ran) still reads cancelled. An agent-status `completed` with no `[done]` does not end a
+  // step: the rule never read agent-status (LIN-4620), and the proxy API and the Dispatch page already say the row is
+  // working; the task page now says the same (it read done here before).
+  test('a marker-less end: a cancel reads cancelled; an agent-status complete alone does not end the step', () => {
     const model = buildTaskPageModel({
       identifier: 'LIN-50',
       loops: [loop({ loopId: 'c', historyStatus: 'cancelled', agentState: 'complete' }), loop({ loopId: 'a', agentState: 'complete' })],
       enrichLoop, deriveSessionWaiting, now: NOW,
     });
-    assert.deepEqual(model.sessions.map(s => s.state), ['cancelled', 'done']);
-    assert.deepEqual(model.sessions.map(s => s.loop.terminalStatus), ['cancelled', 'done'], 'the face gets the named end');
-    assert.equal(model.live, false);
+    assert.deepEqual(model.sessions.map(s => s.state), ['cancelled', 'running']);
+    assert.deepEqual(model.sessions.map(s => s.loop.stepState), ['stopped', 'working'], 'the face reads the same step state');
+    assert.equal(model.live, true);
   });
 
   test('a blocked row is open and waiting until a follow-up supersedes it', () => {
@@ -329,8 +335,10 @@ describe('session rows', () => {
     assert.equal(solo.sentence, 'need a key', 'the wait names its own sentence');
 
     const followed = buildTaskPageModel({ identifier: 'LIN-50', loops: [blocked, done({ loopId: 'f1', followUpTo: 'b1' })], enrichLoop, deriveSessionWaiting, now: NOW });
-    assert.equal(followed.sessions[0].state, 'continued', 'superseded: ended when the follow-up took over, not waiting and not running');
-    assert.equal(followed.sessions[0].loop.terminalStatus, 'continued', 'the face reads it too');
+    // LIN-4622: the follow-up is a delivery of b1's step, and its [done] ended the step: b1 reads the step's state (was
+    // `continued`, worded done). Still not waiting and not running.
+    assert.equal(followed.sessions[0].state, 'done', 'superseded: its step ended when the follow-up finished, not waiting and not running');
+    assert.equal(followed.sessions[0].loop.stepState, 'done', 'the face reads it too');
     assert.notEqual(followed.sentence, 'need a key', 'a replied-to block never drives the header');
   });
 
@@ -344,9 +352,11 @@ describe('session rows', () => {
       assert.equal(s.message, 'need a key');
     });
 
+    // LIN-4622: the answer's delivery is in the question's step and its [done] ended the step, so the question's delivery
+    // reads the step's state, done (was `continued`, worded done). Still no question shown.
     test('continued after an answer: does not show the question', () => {
       const [s] = msgs([loop(question), done({ loopId: 'f1', followUpTo: 'b1' })]);
-      assert.equal(s.state, 'continued');
+      assert.equal(s.state, 'done');
       assert.equal(s.message, null, 'renderer falls back to "no message recorded"');
     });
 
@@ -397,7 +407,7 @@ describe('session rows', () => {
 
     test('continued: hides the line, shows the closing line when there is one', () => {
       const [a] = msgs([loop(parked), done({ loopId: 'f1', followUpTo: 'p1' })]);
-      assert.equal(a.state, 'continued');
+      assert.equal(a.state, 'done', 'LIN-4622: its step ended on the follow-up\'s [done] (was `continued`, worded done)');
       assert.equal(a.message, null);
       const [b] = msgs([loop({ ...parked, agentSummary: 'wrapped up' }), done({ loopId: 'f1', followUpTo: 'p1' })]);
       assert.equal(b.message, 'wrapped up');
@@ -415,9 +425,11 @@ describe('session rows', () => {
       assert.equal(s.message, 'need a key');
     });
 
+    // LIN-4622: an agent status of `blocked` (agentState waiting) is not an input of the step-state rule, so this parked
+    // session reads running (a park), not waiting; it keeps its [pending] line all the same.
     test('waiting (agentState): keeps a [pending] line as today', () => {
       const [s] = msgs([loop({ ...parked, agentState: 'waiting' })]);
-      assert.equal(s.state, 'waiting');
+      assert.equal(s.state, 'running');
       assert.equal(s.message, 'waiting on CI');
       assert.equal(sessionMessage(loop(parked), 'waiting'), 'waiting on CI');
     });
@@ -669,3 +681,15 @@ describe('deriveReadyHeader: the one owner of the ready-to-merge answer (LIN-344
   }
 });
 
+
+describe('LIN-4621: a step with two deliveries asks with the delivery that asked', () => {
+  const base = { issueIdentifier: 'LIN-50', kind: 'implementation', source: 'history', historyStatus: 'taken', agentState: 'running', terminalStatus: null, terminalCompletedAt: null, telemetry: { producedArtifacts: [] }, followUpTo: null, lineageId: 'L1' };
+  test('the earlier delivery\'s summary does not replace the [blocked] question in the sentence or the card', () => {
+    const a = { ...base, loopId: 'a', dispatchedAt: '2026-10-06T10:00:00.000Z', takenAt: '2026-10-06T10:01:00.000Z', resolvedAt: '2026-10-06T10:01:00.000Z', agentSummary: 'earlier summary text', wakeMarker: null, waitingMessage: null, feedback: [{ message: 'progress', timestamp: '2026-10-06T10:05:00.000Z' }] };
+    const b = { ...base, loopId: 'b', dispatchedAt: '2026-10-06T10:10:00.000Z', takenAt: '2026-10-06T10:11:00.000Z', resolvedAt: '2026-10-06T10:11:00.000Z', wakeMarker: 'blocked', waitingMessage: '[blocked] need a key', feedback: [{ message: '[blocked] need a key', timestamp: '2026-10-06T10:12:00.000Z' }] };
+    const m = buildTaskPageModel({ identifier: 'LIN-50', loops: [a, b], enrichLoop, deriveSessionWaiting, now: new Date('2026-10-06T10:20:00.000Z') });
+    assert.match(m.sentence, /need a key/);
+    assert.doesNotMatch(m.sentence, /earlier summary text/);
+    assert.match(String(m.question && m.question.waitingMessage), /need a key/);
+  });
+});

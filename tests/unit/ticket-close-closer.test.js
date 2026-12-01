@@ -80,7 +80,8 @@ describe('ticket-close-closer (LIN-3366)', () => {
       ...extra
     ]
   });
-  const loopsOf = () => getLoopsForWorkspace(URL_KEY, { lean: true, dispatchStore: store, agentStatusStore });
+  // LIN-4623: the closer reads each loop's step view (`steps`), as `closeTicketRows` reads it.
+  const loopsOf = () => getLoopsForWorkspace(URL_KEY, { lean: true, steps: true, dispatchStore: store, agentStatusStore });
   const prep = async (o = {}) => {
     const loops = o.loops || await loopsOf();
     return prepareCloserCandidates({ loops, questionStanding: o.questionStanding || new Map(), now: Date.now(), dispatchStore: store, log, ...o.extra });
@@ -139,6 +140,40 @@ describe('ticket-close-closer (LIN-3366)', () => {
       await history.insertOne({ _id: 'working', urlKey: URL_KEY, issueIdentifier: 'LIN-1', issueId: 'iid-1', rootItemId: 'working', kind: 'implementation', status: 'taken', dispatchedAt: mins(30), resolvedAt: mins(29), bookkeeping: null, feedback: [{ message: 'tool use heartbeat', timestamp: mins(1) }] });
       const c = await prep();
       assert.deepEqual(c.rows.map(r => r.loopId), ['old']);
+    });
+    test('LIN-4621: under the 15-minute clock a row posting Simple Dispatcher\'s heartbeat line is working, not selected, however old its dispatch', async () => {
+      // The runner's heartbeat (`[working] N tools/Xs`, at least every 10 minutes) is what the lean loop reads as
+      // activity (lib/session-telemetry.js HEARTBEAT_HINT). A live session therefore never reads silent under the
+      // 15-minute clock, so the closer leaves it open on a closed ticket.
+      await seedBlocked('old');
+      await history.insertOne({ _id: 'beating', urlKey: URL_KEY, issueIdentifier: 'LIN-1', issueId: 'iid-1', rootItemId: 'beating', kind: 'implementation', status: 'taken', dispatchedAt: mins(50), resolvedAt: mins(49), bookkeeping: null, feedback: [{ message: '[working] 12 tools/300s', timestamp: mins(1) }] });
+      const c = await prep();
+      assert.deepEqual(c.rows.map(r => r.loopId), ['old']);
+    });
+    test('LIN-4621: quiet is the step\'s: any entry inside the 15-minute clock keeps a row open, a heartbeat-format line or not', async () => {
+      // Dispatched 30 minutes ago with a progress line 12 minutes ago: past the 10-minute grace, inside the clock.
+      // Its own lean loop sees only the dispatch (30 min), so per row it would read silent; its step reads 12 min.
+      await seedBlocked('old');
+      await history.insertOne({ _id: 'talking', urlKey: URL_KEY, issueIdentifier: 'LIN-1', issueId: 'iid-1', rootItemId: 'talking', kind: 'implementation', status: 'taken', dispatchedAt: mins(30), resolvedAt: mins(29), bookkeeping: null, feedback: [{ message: 'reading the diff', kind: 'assistant-text', timestamp: mins(12) }] });
+      const c = await prep();
+      assert.deepEqual(c.rows.map(r => r.loopId), ['old']);
+    });
+    test('LIN-4621: a stalled session is still closed: a `[stalled?]` warning is not activity', async () => {
+      // Simple Dispatcher re-posts `[stalled?]` every 10 minutes while a session makes no progress (LIN-3358). Counted
+      // as activity, the step would never go quiet and the closer would never close it.
+      const stalls = [40, 30, 20, 10, 1].map(m => ({ kind: 'heartbeat', message: `[stalled?] no tool activity for ${m + 60}m in implementation`, timestamp: mins(m) }));
+      await history.insertOne({ _id: 'stalled', urlKey: URL_KEY, issueIdentifier: 'LIN-1', issueId: 'iid-1', rootItemId: 'stalled', kind: 'implementation', status: 'taken', dispatchedAt: mins(120), resolvedAt: mins(119), bookkeeping: null, feedback: [{ message: '[working] 3 tools/90s', timestamp: mins(100) }, ...stalls] });
+      const c = await prep();
+      assert.deepEqual(c.rows.map(r => r.loopId), ['stalled']);
+    });
+    test('LIN-4621: when the step is not read, the candidate is held out (unverified), never closed on its per-row activity', async () => {
+      // LIN-4623: the closer reads the step from the loop itself (a `steps` read); a loop read without it (no `steps`)
+      // is the case the separate step-activity read failing used to be. The guarantee is the same.
+      await seedBlocked('old');
+      const loops = await getLoopsForWorkspace(URL_KEY, { lean: true, dispatchStore: store, agentStatusStore });
+      const c = await prepareCloserCandidates({ loops, questionStanding: new Map(), now: Date.now(), dispatchStore: store, log });
+      assert.deepEqual(c.rows, []);
+      assert.ok(c.unverified.includes('old'));
     });
     test('a blocked row on an In Progress ticket stays open (phase two returns nothing for a non-terminal state)', async () => {
       await seedBlocked('old');

@@ -47,7 +47,7 @@ const FRAMED = [
   { key: 'task', path: '/task/NOPE-404', name: 'Task not found', notFound: true },
   { key: 'runs' },
   { key: 'run', seeded: 'run', name: 'Walk run' },
-  { key: 'run', path: '/observation/session/nope-404', name: 'Run not found', notFound: true },
+  { key: 'run', path: '/observation/run/nope-404', name: 'Run not found', notFound: true },
   { key: 'live', flag: FEATURES.LIVE_CONSOLE },
   { key: 'swipe' },
   { key: 'swim' },
@@ -87,7 +87,7 @@ const urlOf = (urlKey, { key, path, query = '' }, seeded = {}) => `/workspace/${
 /** The pages this viewer walks: a page behind a flag only when the viewer has it on. */
 const framedFor = (viewer) => FRAMED.filter(entry => !entry.flag || viewer.flags[entry.flag] === true);
 
-/** A run to walk: an autopilot anchor dispatched in this workspace (its page is /observation/session/<id>). */
+/** A run to walk: an autopilot anchor dispatched in this workspace (its page is /observation/run/<id>). */
 async function seedWalkRun(page, urlKey) {
   const resp = await page.request.post(`/workspace/${urlKey}/api/dispatch`, {
     data: { prompt: 'orchestrate', promptName: 'autopilot', kind: 'autopilot', issueIdentifier: 'SHAPE-261', issueTitle: 'Walk run', target: 'cli' },
@@ -97,7 +97,7 @@ async function seedWalkRun(page, urlKey) {
   // first; each test re-seeds, so the walk runs the anchor it already has.
   const id = resp.status() === 201 ? body.item?.id : (resp.status() === 409 && body.code === 'DUPLICATE_DISPATCH' ? body.id : null);
   if (!id) throw new Error(`seedWalkRun: ${resp.status()} ${JSON.stringify(body)}`);
-  return `/observation/session/${encodeURIComponent(id)}`;
+  return `/observation/run/${encodeURIComponent(id)}`;
 }
 
 /** Reads what the rules need off the page in one pass. */

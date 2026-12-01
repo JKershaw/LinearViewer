@@ -561,7 +561,7 @@ export async function runFossilPass({
       // but NON-lean: gate 3 needs raw feedback[]. A rejection here throws
       // out of the try and this workspace stamps NOTHING — there is no
       // partial-read path that could stamp against half a picture (N4).
-      loops = await getLoopsForWorkspace(urlKey, { lean: false, dispatchStore, agentStatusStore });
+      loops = await getLoopsForWorkspace(urlKey, { lean: false, steps: true, dispatchStore, agentStatusStore });
       questionStanding = await questionStandingOf(recordsStore, urlKey);
     } catch (err) {
       log(`[fossil-pass] ${urlKey}: READ FAILED (${err?.message || err}) — stamping nothing for this workspace`);

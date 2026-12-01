@@ -291,10 +291,10 @@ describe('W6: a caller makes exactly one request-records load (witness 4, per ca
       getOpenRouterSource: () => 'env',
       getDeployInfo: () => ({}),
     });
-    const layer = router.stack.find(l => l.route?.path === '/workspace/:urlKey/observation/session/:sessionId' && l.route.methods.get);
+    const layer = router.stack.find(l => l.route?.path === '/workspace/:urlKey/observation/run/:runId' && l.route.methods.get);
     assert.ok(layer, 'the run page route is registered');
     const handler = layer.route.stack[layer.route.stack.length - 1].handle;
-    const req = { session: { workspaces: [{ urlKey: 'ws-a', name: 'Alpha' }], features: {} }, workspace: { urlKey: 'ws-a' }, params: { urlKey: 'ws-a', sessionId: 'sess-run' }, query: {}, body: {}, protocol: 'http', get: () => 'localhost' };
+    const req = { session: { workspaces: [{ urlKey: 'ws-a', name: 'Alpha' }], features: {} }, workspace: { urlKey: 'ws-a' }, params: { urlKey: 'ws-a', runId: 'sess-run' }, query: {}, body: {}, protocol: 'http', get: () => 'localhost' };
     const res = { statusCode: 200, status(code) { this.statusCode = code; return this; }, json(b) { this.jsonBody = b; return this; }, redirect() { return this; }, send(b) { this.sentBody = b; return this; }, end(b) { this.endedWith = b; return this; }, set() { return this; }, setHeader() {}, type() { return this; } };
     await handler(req, res);
     assert.equal(res.statusCode, 200);

@@ -510,7 +510,7 @@ describe('fossil pass — the threshold is the imported constant', () => {
       sessionGroupId: null, issueIdentifier: 'LIN-1', workspace: { urlKey: URL_KEY },
       // LIN-4623: the Loop carries its step (lib/pipeline-loops.js `_stepFields`): a working step whose last activity
       // was its take, just past the threshold.
-      stepState: 'working', storedStepState: 'working', stepOutcome: 'taken',
+      stepState: 'working', storedStepState: 'working', stepStatus: 'taken',
       stepLastActivityAt: new Date(NOW_MS - (FOSSIL_AGE_MS + 60_000)).toISOString()
     };
     const result = selectFossilRows({ loops: [justPast], now: NOW_MS });

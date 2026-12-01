@@ -141,7 +141,7 @@ describe('db-indexes', () => {
 
   test('declares the general-anchor agent-status dispatchId index (LIN-2934 D1)', () => {
     // Backs AgentStatusStore.listStatus's dispatchId pushdown (the
-    // getSessionsForIssues extraItems anchor read) so it uses the
+    // getRunsForIssues extraItems anchor read) so it uses the
     // {urlKey, dispatchId} index instead of scanning the workspace's status log.
     const hasIt = INDEX_SPECS.some(s =>
       s.collection === 'foreman-status' &&

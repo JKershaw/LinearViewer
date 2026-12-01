@@ -218,7 +218,8 @@ describe('backfillStepRuleVersion over a mixed store', () => {
     history.find = realFind;
     assert.equal(out.failed, 1);
     assert.ok(lines.some(l => /stopped early \(ECONNRESET\)/.test(l)));
-    assert.ok(lines.some(l => /^\[step-rule-backfill\] version=1 mode=write/.test(l)));
+    // LIN-4621 bumped STEP_RULE_VERSION to 2: the line names the current version, read from the constant.
+    assert.ok(lines.some(l => new RegExp(`^\\[step-rule-backfill\\] version=${STEP_RULE_VERSION} mode=write`).test(l)));
     assert.equal((await stepState.backfillStepRuleVersion({ history, log: silent })).rederived, 7);
   });
 });

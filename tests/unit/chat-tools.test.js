@@ -13,10 +13,10 @@ import assert from 'node:assert';
 import { createChatToolCatalog, CHAT_TOOL_SCHEMAS, CHAT_TOOL_SCOPE_TIERS, CHAT_TOOL_RESULT_BUDGETS, FOLLOW_UP_TOOL_SCHEMA, REMEMBER_TOOL_SCHEMA, PLAYBOOK_MAX_CHARS, projectActiveSession } from '../../lib/chat-tools.js';
 import { deriveFollowUpDispatch } from '../../lib/follow-up-dispatch.js';
 import { TOOL_RESULT_MAX_CHARS } from '../../lib/openrouter.js';
-import { getSessionsForWorkspace } from '../../lib/pipeline-loops.js';
+import { getRunsForWorkspace } from '../../lib/pipeline-loops.js';
 import { classifyLoop } from '../../lib/observer-sweep.js';
 import { computeSupersededLoopIds } from '../../lib/loop-supersede.js';
-import { DEFAULT_LANE_STALE_MS } from '../../lib/live-console.js';
+import { RECENT_ACTIVITY_MS } from '../../lib/step-state.js';
 import { withFreshDigests } from '../fixtures/with-fresh-digests.js';
 import { questionStandingOf } from '../../lib/records/question-standing.js';
 import { sessionIsTerminal } from '../../routes/dashboard.js';
@@ -554,8 +554,8 @@ describe('pass-2 stack tool — get_stack (LIN-1026)', () => {
 // A recording fake of the sessions read-model's two store deps. Mirrors
 // `makeMockStores` in tests/unit/pipeline-loops.test.js (dispatchStore.listItems/
 // listHistory + agentStatusStore.listStatus) so `list_task_sessions`/`get_session`
-// exercise the SAME real reconstruction (`getSessionsForIssues`/
-// `getSessionsForWorkspace`) the executors call directly, not a stubbed shortcut.
+// exercise the SAME real reconstruction (`getRunsForIssues`/
+// `getRunsForWorkspace`) the executors call directly, not a stubbed shortcut.
 function makeMockSessionStores({ history = [] } = {}) {
   return {
     dispatchQueueStore: {
@@ -581,7 +581,7 @@ function makeMockSessionStores({ history = [] } = {}) {
 }
 
 // Timestamps relative to "now" (like pipeline-loops.test.js's recentHistoryStore) —
-// getSessionsForIssues/getSessionsForWorkspace apply a rolling 30-day lookback,
+// getRunsForIssues/getRunsForWorkspace apply a rolling 30-day lookback,
 // so a fixed past date would silently fall outside the window.
 const T_DISPATCHED = new Date(Date.now() - 60 * 60 * 1000).toISOString();
 const T_WORKING = new Date(Date.now() - 40 * 60 * 1000).toISOString();
@@ -674,7 +674,7 @@ function multiWakeHistory({
 
 // LIN-1486 fixture: an ANCHORLESS multi-loop session — two workers sharing an
 // explicit `sessionId` ('sess-orphan') whose orchestrator never dispatched (no
-// kind:'autopilot' loop with that loopId exists), so `_buildSessions`' "orphan
+// kind:'autopilot' loop with that loopId exists), so `buildRuns`' "orphan
 // explicit-sessionId group" pass builds it with `anchorLoop: null`. Neither
 // worker carries `rootItemId`, so each is its OWN lineage — `w1` is dispatched
 // first and finishes; `w2` is dispatched later and is still running. This
@@ -1238,7 +1238,7 @@ describe('LIN-1486: send_follow_up targets the lineage tail, not the session roo
 // approve-follow-up route), this ticket owes it direct tests: call the
 // helper itself and assert on ITS OWN return value.
 //
-// Realistic scenarios reuse the SAME fixtures/real getSessionsForWorkspace
+// Realistic scenarios reuse the SAME fixtures/real getRunsForWorkspace
 // reconstruction as the block above (multiWakeHistory/orphanMultiLoopHistory)
 // rather than re-deriving a parallel fixture set. The two edge cases the
 // JSDoc promises but that fixture set never happens to produce — the dash/
@@ -1249,7 +1249,7 @@ describe('LIN-1486: send_follow_up targets the lineage tail, not the session roo
 describe('deriveFollowUpDispatch — direct unit coverage (LIN-2433 review ledger item 2)', () => {
   async function realSession(history, sessionId) {
     const stores = makeMockSessionStores({ history });
-    const sessions = await getSessionsForWorkspace(URL_KEY, {
+    const sessions = await getRunsForWorkspace(URL_KEY, {
       dispatchStore: stores.dispatchQueueStore, agentStatusStore: stores.agentStatusStore,
     });
     const session = sessions.find(s => s.sessionId === sessionId);
@@ -1828,7 +1828,7 @@ const T_FLEET_FRESH = new Date(Date.now() - 10 * 60 * 1000).toISOString();
 // A fleet with one of each thing the tool has to get right: a session still
 // moving, a session parked on a human, a finished session, and a bare `wake`
 // loop that — with no sessionId and no followUpTo — would otherwise surface as
-// its own session row via `_buildSessions`' standalone pass.
+// its own session row via `buildRuns`' standalone pass.
 function fleetHistory() {
   return [
     sessionHistoryItem({
@@ -2014,14 +2014,14 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
     // `questionStanding` (LIN-4538) — dropping any input, or hand-rolling the
     // rule, diverges from this. This fixture carries no question, so the standing
     // is empty and threading it is a parity check, not a red-first case.
-    const sessions = await getSessionsForWorkspace(URL_KEY, {
+    const sessions = await getRunsForWorkspace(URL_KEY, {
       dispatchStore: stores.dispatchQueueStore, agentStatusStore: stores.agentStatusStore,
     });
     const allLoops = sessions.flatMap(s => s.loops || []);
     const superseded = computeSupersededLoopIds(allLoops);
     const questionStanding = await questionStandingOf(questionRecordsStore([]), URL_KEY);
     const now = Date.now();
-    const laneOf = (loop) => classifyLoop(loop, { superseded, now, staleMs: DEFAULT_LANE_STALE_MS, questionStanding });
+    const laneOf = (loop) => classifyLoop(loop, { superseded, now, staleMs: RECENT_ACTIVITY_MS, questionStanding });
 
     assert.ok(superseded.size > 0, 'the fixture must actually exercise supersession');
     let sawMultiLoop = false;
@@ -2185,7 +2185,7 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
           terminalStatus: null, wakeMarker: null, feedback: [{ message: 'hello', timestamp: T_FLEET_MID }],
         }],
       },
-      { superseded: new Set(), now: Date.now(), staleMs: DEFAULT_LANE_STALE_MS }
+      { superseded: new Set(), now: Date.now(), staleMs: RECENT_ACTIVITY_MS }
     );
     assert.deepStrictEqual(Object.keys(row).sort(), [
       'dispatchedAt', 'kind', 'lastActivityAt', 'latestFeedback', 'latestMarker', 'lifecycle',
@@ -2212,7 +2212,7 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
           ],
         }],
       },
-      { superseded: new Set(), now: Date.now(), staleMs: DEFAULT_LANE_STALE_MS }
+      { superseded: new Set(), now: Date.now(), staleMs: RECENT_ACTIVITY_MS }
     );
     assert.strictEqual(row.latestFeedback, 'real feedback line');
   });
@@ -2230,7 +2230,7 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
           ],
         }],
       },
-      { superseded: new Set(), now: Date.now(), staleMs: DEFAULT_LANE_STALE_MS }
+      { superseded: new Set(), now: Date.now(), staleMs: RECENT_ACTIVITY_MS }
     );
     assert.strictEqual(row.latestFeedback, 'real feedback line');
   });
@@ -2240,9 +2240,9 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
       loopId: 's-fossil', kind: 'autopilot', dispatchedAt: T_FLEET_OLD, agentState: 'waiting',
       terminalStatus: null, wakeMarker: 'blocked', feedback: [{ message: '[blocked] waiting', timestamp: T_FLEET_OLD }],
       // LIN-4623: the Loop carries its step's state (lib/pipeline-loops.js `_stepFields`).
-      stepState: 'waiting', storedStepState: 'waiting', stepOutcome: 'blocked', stepLastActivityAt: T_FLEET_OLD,
+      stepState: 'waiting', storedStepState: 'waiting', stepStatus: 'blocked', stepLastActivityAt: T_FLEET_OLD,
     };
-    const opts = { superseded: new Set(), now: Date.now(), staleMs: DEFAULT_LANE_STALE_MS };
+    const opts = { superseded: new Set(), now: Date.now(), staleMs: RECENT_ACTIVITY_MS };
 
     const unstamped = projectActiveSession(
       { sessionId: 's1', seedIssue: 'LIN-9', tasksTouched: [], dispatchedAt: T_FLEET_OLD, loops: [baseLoop] },
@@ -2255,7 +2255,7 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
       {
         sessionId: 's1', seedIssue: 'LIN-9', tasksTouched: [], dispatchedAt: T_FLEET_OLD,
         // LIN-4623: a closer's stamp on the step's newest delivery stops the step (closed, no outcome of its own).
-        loops: [{ ...baseLoop, bookkeeping: { at: T_FLEET_OLD, by: 'operator', reason: 'fossil' }, stepState: 'stopped', storedStepState: 'stopped', stepOutcome: 'closed' }],
+        loops: [{ ...baseLoop, bookkeeping: { at: T_FLEET_OLD, by: 'operator', reason: 'fossil' }, stepState: 'stopped', storedStepState: 'stopped', stepStatus: 'closed' }],
       },
       opts
     );
@@ -2273,20 +2273,20 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
       terminalStatus: 'done', wakeMarker: null, agentState: null, decision: null,
       feedback: [{ message: '[done] answered on this loop', timestamp: T_FLEET_OLD }],
       // LIN-4623: one step, so both deliveries report the step's state: the tail, taken after the [done], blocked.
-      stepState: 'waiting', storedStepState: 'waiting', stepOutcome: 'blocked', stepLastActivityAt: T_FLEET_FRESH,
+      stepState: 'waiting', storedStepState: 'waiting', stepStatus: 'blocked', stepLastActivityAt: T_FLEET_FRESH,
     };
     const tailWithDecision = {
       loopId: 'g-tail', kind: 'implementation', dispatchedAt: T_FLEET_FRESH, lineageId: 'g-lineage',
       terminalStatus: null, wakeMarker: 'blocked', agentState: null, decision: { decision_id: 'dec-g' },
       feedback: [{ message: '[blocked] which option?', timestamp: T_FLEET_FRESH }],
-      stepState: 'waiting', storedStepState: 'waiting', stepOutcome: 'blocked', stepLastActivityAt: T_FLEET_FRESH,
+      stepState: 'waiting', storedStepState: 'waiting', stepStatus: 'blocked', stepLastActivityAt: T_FLEET_FRESH,
     };
     const session = { sessionId: 'g-root', seedIssue: 'LIN-741', tasksTouched: [], dispatchedAt: T_FLEET_OLD, loops: [answeringSibling, tailWithDecision] };
     const superseded = new Set();
     // The lineage's question was asked by its root run and has been answered (question records, LIN-4538).
     const questionStanding = new Map([['g-lineage', 'settled']]);
 
-    const row = projectActiveSession(session, { superseded, now: Date.now(), staleMs: DEFAULT_LANE_STALE_MS, questionStanding });
+    const row = projectActiveSession(session, { superseded, now: Date.now(), staleMs: RECENT_ACTIVITY_MS, questionStanding });
     assert.strictEqual(row.lifecycle, 'resolved', 'the lineage tail’s own decision, answered on a sibling loop, must discharge the session');
     assert.strictEqual(row.waitingOnHuman, false);
   });
@@ -2325,13 +2325,13 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
       terminalStatus: null, wakeMarker: 'blocked', agentState: null, decision: { decision_id: 'dec-solo' },
       feedback: [{ message: '[blocked] which option?', timestamp: T_FLEET_OLD }],
       // LIN-4623: the Loop carries its step's state (lib/pipeline-loops.js `_stepFields`).
-      stepState: 'waiting', storedStepState: 'waiting', stepOutcome: 'blocked', stepLastActivityAt: T_FLEET_OLD,
+      stepState: 'waiting', storedStepState: 'waiting', stepStatus: 'blocked', stepLastActivityAt: T_FLEET_OLD,
     };
     const session = { sessionId: 'solo-1', seedIssue: 'LIN-742', tasksTouched: [], dispatchedAt: T_FLEET_OLD, loops: [solo] };
     const superseded = new Set();
     const questionStanding = new Map([['solo-1', 'settled']]);
 
-    const row = projectActiveSession(session, { superseded, now: Date.now(), staleMs: DEFAULT_LANE_STALE_MS, questionStanding });
+    const row = projectActiveSession(session, { superseded, now: Date.now(), staleMs: RECENT_ACTIVITY_MS, questionStanding });
     assert.strictEqual(row.lifecycle, 'resolved');
     assert.strictEqual(row.waitingOnHuman, false);
   });
@@ -2408,7 +2408,7 @@ describe('pass-4 fleet reads — review-ledger witnesses (LIN-2617)', () => {
 
   test('projectActiveSession is total — an empty loop list returns a lane, never a TypeError', () => {
     const row = projectActiveSession({ sessionId: 's0', seedIssue: null, loops: [] }, {
-      superseded: new Set(), now: Date.now(), staleMs: DEFAULT_LANE_STALE_MS,
+      superseded: new Set(), now: Date.now(), staleMs: RECENT_ACTIVITY_MS,
     });
     assert.strictEqual(row.lifecycle, 'unknown');
     assert.strictEqual(row.lastActivityAt, null);

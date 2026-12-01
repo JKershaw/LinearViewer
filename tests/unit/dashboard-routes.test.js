@@ -57,7 +57,7 @@ function historyItem(id, identifier) {
 }
 function agentStatusDone(dispatchId, identifier, ts = NOW_ISO) {
   // The real agent-status-store maps every row to `id: doc._id` (a UUID); the
-  // issue-scoped getSessionsForIssues read dedups rows by that `id`, so a faithful
+  // issue-scoped getRunsForIssues read dedups rows by that `id`, so a faithful
   // fixture MUST carry one or the row is silently dropped (LIN-1022).
   return { id: `as-${dispatchId}`, dispatchId, taskIdentifier: identifier, action: 'implementation', status: 'completed', summary: 'all done', timestamp: ts };
 }
@@ -82,7 +82,7 @@ function markerDoneItem(id, identifier) {
 }
 
 
-// ─── Session fixtures (drive lib/pipeline-loops.getSessionsForWorkspace) ─────────
+// ─── Session fixtures (drive lib/pipeline-loops.getRunsForWorkspace) ─────────
 // An autopilot orchestrator dispatch (kind:'autopilot') anchors a session; its
 // session id is the orchestrator's own dispatch id. Workers carry that id as
 // `sessionId`. Terminality is folded in via agentStatus 'completed' / [done].
@@ -101,7 +101,7 @@ function workerLiveItem(id, identifier, sessionId, ts = NOW_ISO) {
 // A child autopilot fanned out FROM another session (`parentSessionId` — LIN-1314):
 // it is a `kind:'autopilot'` member of its parent's loop set (so it stamps
 // `sessionId: parentSessionId`), but its own `id` also anchors its OWN separate
-// session (`_buildSessions` pass 1) — so its own workers ("grandchildren" of the
+// session (`buildRuns` pass 1) — so its own workers ("grandchildren" of the
 // parent) never land in the parent's own-group `sessionActivityMs`.
 function childAutopilotLiveItem(id, identifier, parentSessionId, ts = NOW_ISO) {
   return { id, kind: 'autopilot', sessionId: parentSessionId, issueIdentifier: identifier, issueTitle: `Title ${identifier}`, promptName: 'autopilot', prompt: 'p', dispatchedAt: ts };
@@ -210,7 +210,8 @@ describe('GET /api/dashboard/loops', () => {
       workspaceFromUrl: (req, res, next) => next(),
       dispatchQueueStore: {
         async listItems(urlKey) { if (urlKey === 'bad') throw new Error('store down'); return []; },
-        async listHistory(urlKey) { if (urlKey === 'bad') throw new Error('store down'); return { items: withFreshDigests([historyItem('g', 'LIN-9')]) }; }
+        // LIN-4622: the run ended as the runner ends one, with its `[done]` (the step-state rule never reads agent status).
+        async listHistory(urlKey) { if (urlKey === 'bad') throw new Error('store down'); return { items: withFreshDigests([{ ...historyItem('g', 'LIN-9'), feedback: [{ message: '[done] all done', timestamp: NOW_ISO }] }]) }; }
       },
       agentStatusStore: { async listStatus() { return { items: [agentStatusDone('g', 'LIN-9')] }; } },
       runSummaryCacheStore: new InMemoryRunSummaryCacheStore(),
@@ -1100,27 +1101,31 @@ describe('GET /api/dashboard/sessions', () => {
     assert.match(s.waitingMessage, /need your decision on the auth flow/);
   });
 
-  test('an agent-status blocked run surfaces waiting even without a [blocked] feedback marker', async () => {
-    // The other, independent channel: agentState==='waiting' from an agent-status
-    // `blocked` entry (a close-out blocker awaiting verification, e.g. LIN-874).
-    const blockedWorker = {
-      id: 'w-ab', sessionId: 'sess-ab', issueIdentifier: 'LIN-411', issueTitle: 'Worker',
-      promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken'
-    };
+  // LIN-4622: whether a run waits on you is the step-state rule's, which reads the run's own feedback (its last event a
+  // `[blocked]`), as the proxy API, the run page and the task page do. An agent-status `blocked` entry on its own (the
+  // other channel this test once pinned) is not an input of the rule, so it no longer makes the run wait; the run's own
+  // `[blocked]` does, and the card says what it asked.
+  test('an agent-status blocked entry alone does not make a run wait; the run\'s own [blocked] does (LIN-4622)', async () => {
     const blockedStatus = { dispatchId: 'w-ab', taskIdentifier: 'LIN-411', action: 'implementation', status: 'blocked', summary: 'awaiting verification runs before close', timestamp: NOW_ISO };
-    const perWorkspace = {
-      'ws-a': { live: [autopilotLiveItem('sess-ab', 'LIN-410')], history: [blockedWorker], agentStatus: [blockedStatus] }
+    const read = async (feedback) => {
+      const blockedWorker = {
+        id: 'w-ab', sessionId: 'sess-ab', issueIdentifier: 'LIN-411', issueTitle: 'Worker',
+        promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken', feedback
+      };
+      const router = makeRouter({ 'ws-a': { live: [autopilotLiveItem('sess-ab', 'LIN-410')], history: [blockedWorker], agentStatus: [blockedStatus] } });
+      const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/sessions');
+      const { req, res } = makeReqRes({ session: { ...ENABLED, workspaces: [{ urlKey: 'ws-a', name: 'Alpha' }] } });
+      await handler(req, res);
+      assert.equal(res.statusCode, 200);
+      return findSession(res.jsonBody, 'sess-ab');
     };
-    const router = makeRouter(perWorkspace);
-    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/sessions');
-    const { req, res } = makeReqRes({ session: { ...ENABLED, workspaces: [{ urlKey: 'ws-a', name: 'Alpha' }] } });
-    await handler(req, res);
-    assert.equal(res.statusCode, 200);
-    const s = findSession(res.jsonBody, 'sess-ab');
-    assert.ok(s, 'waiting session is present');
-    assert.equal(s.status, 'waiting');
-    assert.equal(s.waiting, true);
-    assert.match(s.waitingMessage, /awaiting verification/, 'falls back to the blocked run summary');
+    const statusOnly = await read([]);
+    assert.ok(statusOnly, 'the session is present');
+    assert.equal(statusOnly.waiting, false, 'an agent status alone is not a wait');
+    const asked = await read([{ message: '[blocked] awaiting verification runs before close', timestamp: NOW_ISO }]);
+    assert.equal(asked.status, 'waiting');
+    assert.equal(asked.waiting, true);
+    assert.match(asked.waitingMessage, /awaiting verification/, 'the card says what it asked');
   });
 
   test('a [pending] feedback marker does NOT surface waiting — it is a machine handoff, not a human ask (LIN-1025)', async () => {
@@ -1181,10 +1186,14 @@ describe('GET /api/dashboard/sessions', () => {
     // loop is still [blocked] with no later [done]. `deriveSessionWaiting` unions
     // across all loops and would report the worker as waiting; the emitted flag
     // must be gated on SESSION terminality so a finished session is never waiting.
+    // LIN-4622: "lingering" in the step-state rule's terms is an unfinished worker quiet for longer than 15 minutes
+    // (`RECENT_ACTIVITY_MS`): it reads stopped under the ended run, so the run is done. (One that asked a minute ago
+    // keeps the run working and waiting: tests/unit/lin-4622-run-route.test.js.)
+    const anHourAgo = new Date(Date.parse(NOW_ISO) - 60 * 60 * 1000).toISOString();
     const blockedWorker = {
       id: 'w-tw', sessionId: 'sess-tw', issueIdentifier: 'LIN-431', issueTitle: 'Worker',
-      promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken',
-      feedback: [{ message: '[blocked] need your decision on the auth flow', timestamp: NOW_ISO }]
+      promptName: 'implementation', prompt: 'p', dispatchedAt: anHourAgo, resolvedAt: anHourAgo, status: 'taken',
+      feedback: [{ message: '[blocked] need your decision on the auth flow', timestamp: anHourAgo }]
     };
     const perWorkspace = {
       'ws-a': { live: [], history: [autopilotHistoryItem('sess-tw', 'LIN-430'), blockedWorker], agentStatus: [agentStatusDone('sess-tw', 'LIN-430')] }
@@ -1290,13 +1299,15 @@ describe('GET /api/dashboard/sessions', () => {
     // but adds a decision to the still-[blocked] worker loop, proving H4's ledger
     // rule holds through the widened projection: producerLoopId/decision/
     // decisionCase ride UNGATED even though the session's own `waiting` is false.
+    // LIN-4622: a lingering worker is one quiet for longer than 15 minutes (see the fixture above).
+    const anHourAgo = new Date(Date.parse(NOW_ISO) - 60 * 60 * 1000).toISOString();
     const decisionWorker = {
       id: 'w-dec3', sessionId: 'sess-dec3', issueIdentifier: 'LIN-481', issueTitle: 'Worker',
-      promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken',
+      promptName: 'implementation', prompt: 'p', dispatchedAt: anHourAgo, resolvedAt: anHourAgo, status: 'taken',
       feedback: [
-        { kind: 'assistant-text', message: 'Case for the lingering worker.', timestamp: NOW_ISO },
-        { kind: 'decision', message: '[decision] {"decision_id":"d-481"}', timestamp: NOW_ISO },
-        { message: '[blocked] need your decision on the auth flow', timestamp: NOW_ISO }
+        { kind: 'assistant-text', message: 'Case for the lingering worker.', timestamp: anHourAgo },
+        { kind: 'decision', message: '[decision] {"decision_id":"d-481"}', timestamp: anHourAgo },
+        { message: '[blocked] need your decision on the auth flow', timestamp: anHourAgo }
       ]
     };
     const perWorkspace = {
@@ -1735,11 +1746,11 @@ describe('descendant recency rollup (LIN-1314)', () => {
 
 describe('GET /api/dashboard/sessions — materialized read-model (LIN-623)', () => {
   // The session objects the derived store holds are exactly the lean
-  // getSessionsForWorkspace output, so produce them from a fixture once.
+  // getRunsForWorkspace output, so produce them from a fixture once.
   async function realSessions(perWorkspace, urlKey) {
-    const { getSessionsForWorkspace } = await import('../../lib/pipeline-loops.js');
+    const { getRunsForWorkspace } = await import('../../lib/pipeline-loops.js');
     const { dispatchQueueStore, agentStatusStore } = makeStores(perWorkspace);
-    return getSessionsForWorkspace(urlKey, { dispatchStore: dispatchQueueStore, agentStatusStore, lean: true });
+    return getRunsForWorkspace(urlKey, { dispatchStore: dispatchQueueStore, agentStatusStore, lean: true });
   }
   const throwingStores = {
     dispatchQueueStore: {
@@ -2120,8 +2131,9 @@ describe('buildTestSummary', () => {
     assert.deepEqual(s.blockers, []);
   });
 
+  // LIN-4622: an error run is one whose step failed by the step-state rule (its own `[failed]`), not an agent status.
   test('flags an error run as a blocker', () => {
-    const s = buildTestSummary({ issueIdentifier: 'LIN-6', iteration: 1, agentState: 'error', feedback: [] });
+    const s = buildTestSummary({ issueIdentifier: 'LIN-6', iteration: 1, agentState: 'error', feedback: [{ message: '[failed] broke', timestamp: NOW_ISO }] });
     assert.match(s.outcome, /error/);
     assert.equal(s.blockers.length, 1);
   });
@@ -2412,7 +2424,7 @@ describe('session-context endpoint', () => {
   // LIN-2934 (S6): `pointReadSession` (this endpoint's issue-scoped point-read,
   // used whenever `observationSessionsStore` misses/is absent) must build a
   // GENERAL run's session with the SAME anchor-aware construction as the feed
-  // (`getSessionsForIssues`'s `extraItems`) — not the old orphan shape, which
+  // (`getRunsForIssues`'s `extraItems`) — not the old orphan shape, which
   // silently dropped the anchor row entirely because it carries no
   // `issueIdentifier` for the per-issue queries to find. The anchor's own
   // completion time is LATER than its worker's, so `window.completedAt`
@@ -2634,7 +2646,7 @@ describe('buildTestSessionSummary', () => {
 // ─── Per-session page through the real route (LIN-1003 close-out) ───────────────
 // Drives the REAL route handler end-to-end for a session whose worker loop carries an issue UUID. LIN-4537 retired the
 // brief/recap cache join this block was written to pin; it now pins that the page draws none, and the anchor title.
-describe('GET /observation/session/:sessionId — the page through the route (LIN-1003)', () => {
+describe('GET /observation/run/:runId — the page through the route (LIN-1003)', () => {
   const ISSUE_UUID = '11111111-2222-3333-4444-555555555555';
 
   // A worker carrying the issue UUID (pipeline-loops copies item.issueId →
@@ -2668,11 +2680,11 @@ describe('GET /observation/session/:sessionId — the page through the route (LI
   }
 
   function driveSessionPage(router) {
-    const handler = getHandler(router, 'get', '/workspace/:urlKey/observation/session/:sessionId');
+    const handler = getHandler(router, 'get', '/workspace/:urlKey/observation/run/:runId');
     const { req, res } = makeReqRes({
       session: { ...ENABLED, workspaces: [{ urlKey: 'ws-a', name: 'Alpha' }] },
       workspace: { urlKey: 'ws-a' },
-      params: { sessionId: 'sess-ctx' }
+      params: { runId: 'sess-ctx' }
     });
     return handler(req, res).then(() => res);
   }
@@ -2700,7 +2712,7 @@ describe('GET /observation/session/:sessionId — the page through the route (LI
   });
 });
 
-describe('GET /observation/session/:sessionId — stored run paragraph, read-only (LIN-3253 S3)', () => {
+describe('GET /observation/run/:runId — stored run paragraph, read-only (LIN-3253 S3)', () => {
   function paragraphWorkspace() {
     return {
       'ws-a': {
@@ -2733,11 +2745,11 @@ describe('GET /observation/session/:sessionId — stored run paragraph, read-onl
   }
 
   function driveSessionPage(router) {
-    const handler = getHandler(router, 'get', '/workspace/:urlKey/observation/session/:sessionId');
+    const handler = getHandler(router, 'get', '/workspace/:urlKey/observation/run/:runId');
     const { req, res } = makeReqRes({
       session: { ...ENABLED, workspaces: [{ urlKey: 'ws-a', name: 'Alpha' }] },
       workspace: { urlKey: 'ws-a' },
-      params: { sessionId: 'sess-para' }
+      params: { runId: 'sess-para' }
     });
     return handler(req, res).then(() => res);
   }
@@ -2807,7 +2819,7 @@ describe('GET /observation/session/:sessionId — stored run paragraph, read-onl
   });
 });
 
-describe('GET /observation/session/:sessionId — waiting banner clears after a reply (LIN-1341 RC2)', () => {
+describe('GET /observation/run/:runId — waiting banner clears after a reply (LIN-1341 RC2)', () => {
   test('a reply after a [blocked] worker clears the session-page waiting banner', async () => {
     // Same scenario as the feed-level RC2 test, driven through the per-session
     // page instead — `deriveSessionWaiting` is the single shared truth for both
@@ -2827,11 +2839,11 @@ describe('GET /observation/session/:sessionId — waiting banner clears after a 
       'ws-a': { live: [autopilotLiveItem('sess-sp', 'LIN-460')], history: [blockedWorker, replyWorker], agentStatus: [] }
     };
     const router = makeRouter(perWorkspace);
-    const handler = getHandler(router, 'get', '/workspace/:urlKey/observation/session/:sessionId');
+    const handler = getHandler(router, 'get', '/workspace/:urlKey/observation/run/:runId');
     const { req, res } = makeReqRes({
       session: { ...ENABLED, workspaces: [{ urlKey: 'ws-a', name: 'Alpha' }] },
       workspace: { urlKey: 'ws-a' },
-      params: { sessionId: 'sess-sp' }
+      params: { runId: 'sess-sp' }
     });
     await handler(req, res);
 
@@ -2850,7 +2862,7 @@ describe('GET /observation/session/:sessionId — waiting banner clears after a 
 // own target/issue (so the follow-up resumes THAT run, not a hard-defaulted cli
 // target) and its latest assistant text (the "why" fallback, since a bare
 // blocker has no decisionCase).
-describe('GET /observation/session/:sessionId — bare-BLOCKED card routing (LIN-3252 S2.7)', () => {
+describe('GET /observation/run/:runId — bare-BLOCKED card routing (LIN-3252 S2.7)', () => {
   test('threads the producer loop\'s target/issue and latest assistant text into the card', async () => {
     const blockedWorker = {
       id: 'w-bare', sessionId: 'sess-bare', target: 'web', issueIdentifier: 'LIN-461', issueId: 'uuid-461',
@@ -2865,11 +2877,11 @@ describe('GET /observation/session/:sessionId — bare-BLOCKED card routing (LIN
       'ws-a': { live: [autopilotLiveItem('sess-bare', 'LIN-460')], history: [blockedWorker], agentStatus: [] }
     };
     const router = makeRouter(perWorkspace);
-    const handler = getHandler(router, 'get', '/workspace/:urlKey/observation/session/:sessionId');
+    const handler = getHandler(router, 'get', '/workspace/:urlKey/observation/run/:runId');
     const { req, res } = makeReqRes({
       session: { ...ENABLED, workspaces: [{ urlKey: 'ws-a', name: 'Alpha' }] },
       workspace: { urlKey: 'ws-a' },
-      params: { sessionId: 'sess-bare' }
+      params: { runId: 'sess-bare' }
     });
     await handler(req, res);
 
@@ -2892,7 +2904,7 @@ describe('GET /observation/session/:sessionId — bare-BLOCKED card routing (LIN
 // transcript WITHOUT the route ever issuing an unscoped (no issueIdentifier / no
 // sessionId) history/queue read — that unscoped read transferred the whole 30-day
 // workspace's feedback and tripped Heroku's H12. This store fails loud on any such
-// read, so a regression back to getSessionsForWorkspace on the happy path breaks it.
+// read, so a regression back to getRunsForWorkspace on the happy path breaks it.
 // A store that fails LOUD (records into `unscoped`) on any read lacking an
 // issueIdentifier / sessionId / taskIdentifier — i.e. a whole-workspace scan.
 // Shared by the LIN-1021 per-session-page test and the LIN-1022 sibling-handler
@@ -2925,7 +2937,7 @@ function scopedStore(items) {
   return { dispatchQueueStore, agentStatusStore, unscoped, get getItemStatusCalls() { return getItemStatusCalls; } };
 }
 
-describe('GET /observation/session/:sessionId — issue-scoped read, no whole-workspace scan (LIN-1021)', () => {
+describe('GET /observation/run/:runId — issue-scoped read, no whole-workspace scan (LIN-1021)', () => {
   test('renders the transcript via issue-scoped reads only (no unscoped whole-workspace read)', async () => {
     // Root autopilot (LIN-900, no sessionId — only reachable by id) + a worker
     // stamped sessionId, carrying the [done] transcript.
@@ -2948,11 +2960,11 @@ describe('GET /observation/session/:sessionId — issue-scoped read, no whole-wo
       getOpenRouterSource: () => 'env',
       getDeployInfo: () => ({})
     });
-    const handler = getHandler(router, 'get', '/workspace/:urlKey/observation/session/:sessionId');
+    const handler = getHandler(router, 'get', '/workspace/:urlKey/observation/run/:runId');
     const { req, res } = makeReqRes({
       session: { ...ENABLED, workspaces: [{ urlKey: 'ws-a', name: 'Alpha' }] },
       workspace: { urlKey: 'ws-a' },
-      params: { sessionId: 'sess-ctx' }
+      params: { runId: 'sess-ctx' }
     });
     await handler(req, res);
 
@@ -2987,11 +2999,11 @@ describe('GET /observation/session/:sessionId — issue-scoped read, no whole-wo
       getOpenRouterSource: () => 'env',
       getDeployInfo: () => ({})
     });
-    const handler = getHandler(router, 'get', '/workspace/:urlKey/observation/session/:sessionId');
+    const handler = getHandler(router, 'get', '/workspace/:urlKey/observation/run/:runId');
     const { req, res } = makeReqRes({
       session: { ...ENABLED, workspaces: [{ urlKey: 'ws-a', name: 'Alpha' }] },
       workspace: { urlKey: 'ws-a' },
-      params: { sessionId: 'nope-not-a-session' }
+      params: { runId: 'nope-not-a-session' }
     });
     await handler(req, res);
     assert.equal(res.statusCode, 404, 'unknown session 404s');
@@ -3007,7 +3019,7 @@ describe('GET /observation/session/:sessionId — issue-scoped read, no whole-wo
 // session's own loops alone. The read is a NON-producing `peek`: the run page
 // must never trigger a whole-workspace reconstruction (LIN-1021/H12); a cold
 // cache falls back to the session's own loops.
-describe('GET /observation/session/:sessionId — cross-session live anchor (LIN-3260)', () => {
+describe('GET /observation/run/:runId — cross-session live anchor (LIN-3260)', () => {
   const OLD_ISO = PAST_REAP_WINDOW_ISO(); // past the 7d record reap window
 
   // A worker whose decision is terminal + reaped (past the reap window) — the
@@ -3051,8 +3063,8 @@ describe('GET /observation/session/:sessionId — cross-session live anchor (LIN
   };
 
   async function renderSession(router, sessionId, session = SESSION) {
-    const handler = getHandler(router, 'get', '/workspace/:urlKey/observation/session/:sessionId');
-    const { req, res } = makeReqRes({ session, workspace: { urlKey: 'ws-a' }, params: { sessionId } });
+    const handler = getHandler(router, 'get', '/workspace/:urlKey/observation/run/:runId');
+    const { req, res } = makeReqRes({ session, workspace: { urlKey: 'ws-a' }, params: { runId: sessionId } });
     await handler(req, res);
     return res;
   }
@@ -3076,7 +3088,7 @@ describe('GET /observation/session/:sessionId — cross-session live anchor (LIN
 //
 // Class check on LIN-1021 (widen the model, don't patch the witness). session-summary,
 // session-context, and run-summary each reconstructed ONE record by id from the whole
-// 30-day workspace (getSessionsForWorkspace / getLoopsForWorkspace) and H12'd at scale —
+// 30-day workspace (getRunsForWorkspace / getLoopsForWorkspace) and H12'd at scale —
 // session-summary?cachedOnly=1 fired one such read per Observation card, starving the
 // event loop into mass H12. Each now point-reads via the same issue-scoped path the
 // per-session page uses; the scopedStore fails loud on any whole-workspace read, so a
@@ -3084,10 +3096,12 @@ describe('GET /observation/session/:sessionId — cross-session live anchor (LIN
 describe('sibling :id-keyed handlers are issue-scoped, no whole-workspace scan (LIN-1022)', () => {
   // Terminal session sess-ss (root LIN-950, only reachable by id) + a worker stamped
   // sessionId carrying LIN-951; both terminal via agentStatusDone.
+  // LIN-4622: both runs ended as the runner ends one, with its `[done]` (the step-state rule never reads agent status).
+  const ended = (item) => ({ ...item, feedback: [...(item.feedback || []), { message: '[done] all done', timestamp: NOW_ISO }] });
   function terminalSessionItems() {
     return {
       live: [],
-      history: [autopilotHistoryItem('sess-ss', 'LIN-950'), workerHistoryItem('w-ss', 'LIN-951', 'sess-ss')],
+      history: [ended(autopilotHistoryItem('sess-ss', 'LIN-950')), ended(workerHistoryItem('w-ss', 'LIN-951', 'sess-ss'))],
       agentStatus: [agentStatusDone('sess-ss', 'LIN-950'), agentStatusDone('w-ss', 'LIN-951')]
     };
   }
@@ -3954,7 +3968,7 @@ describe('GET /api/run/:runId/pr-state (LIN-3251, C1)', () => {
 // skips a missing store method, via `readTaskRunFacts`. The row table below was
 // captured on the base commit (before the extraction); only the missing-method
 // row changed (defaults -> skipped).
-describe('GET /observation/session/:sessionId — run-facts stopAt (LIN-3722)', () => {
+describe('GET /observation/run/:runId — run-facts stopAt (LIN-3722)', () => {
   const PR = { kind: 'autopilot', stopAt: 'pr' };
   const cases = [
     ['pr row', { live: [PR] }, 'pr'],
@@ -4021,11 +4035,11 @@ describe('GET /observation/session/:sessionId — run-facts stopAt (LIN-3722)', 
       getOpenRouterSource: () => 'env',
       getDeployInfo: () => ({})
     });
-    const handler = getHandler(router, 'get', '/workspace/:urlKey/observation/session/:sessionId');
+    const handler = getHandler(router, 'get', '/workspace/:urlKey/observation/run/:runId');
     const { req, res } = makeReqRes({
       session: { ...ENABLED, workspaces: [{ urlKey: 'ws-a', name: 'Alpha' }] },
       workspace: { urlKey: 'ws-a' },
-      params: { sessionId: 'sess-rf' }
+      params: { runId: 'sess-rf' }
     });
     await handler(req, res, err => { throw err; });
     assert.equal(res.statusCode, 200);
@@ -4069,5 +4083,40 @@ describe('GET /observation/session/:sessionId — run-facts stopAt (LIN-3722)', 
     });
     assert.equal(facts.stopAt, 'pr');
     assert.equal(facts.variant, 'unknown');
+  });
+});
+
+// ─── LIN-4622 (finding-48f55c6e): the route suites read the production step views ─────────────────────────────────
+
+/**
+ * Every production read on the Runs page passes `steps` (`getRunsFor*`), so the store hands each loop its step view
+ * (`listHistory` with `withLineage`, lib/dispatch-store.js `stepViewsOf`). The shared fake (`makeStores`) reads those views
+ * through a real store over the same rows, so this suite tests the production read, not the per-row fallback
+ * (lib/step-state.js `stepStateOfLoop` / `stepStatesOfLoops`). Over the step-agreement fixture, the Runs feed says each
+ * run's state and each segment's step state as the rule gives them.
+ */
+describe('LIN-4622 — the Runs feed reads the step views the store gives (finding-48f55c6e)', () => {
+  test('GET /api/dashboard/sessions over the agreement fixture: each run and each segment says the rule\'s state', async () => {
+    const { CASES, URL_KEY, rowsOnScenarioTasks } = await import('../fixtures/step-agreement-cases.js');
+    const { STEP_STATE_WORDS } = await import('../../lib/step-state.js');
+    const router = makeRouter({ [URL_KEY]: { live: [], history: rowsOnScenarioTasks(), agentStatus: [] } });
+    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/sessions');
+    // `view=sessions`: the source that carries standalone runs too (scenario B has no autopilot), so every run is here.
+    const { req, res } = makeReqRes({ session: { ...ENABLED, workspaces: [{ urlKey: URL_KEY, name: URL_KEY }] }, query: { view: 'sessions' } });
+    await handler(req, res);
+    assert.equal(res.statusCode, 200);
+    const cards = new Map([...res.jsonBody.active, ...res.jsonBody.recent].map(c => [c.sessionId, c]));
+    const got = { runs: {}, segments: {} };
+    const want = { runs: {}, segments: {} };
+    for (const c of CASES) {
+      const card = cards.get(c.run);
+      got.runs[c.run] = card ? card.runState : null;
+      want.runs[c.run] = c.runState;
+      const segment = card?.runs.find(r => r.loopId === c.row.id);
+      if (!segment) continue; // a run's anchor is the card, not a segment
+      got.segments[c.row.id] = segment.words;
+      want.segments[c.row.id] = STEP_STATE_WORDS[c.step];
+    }
+    assert.deepEqual(got, want);
   });
 });

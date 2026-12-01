@@ -89,7 +89,7 @@ window.taskPageHref = function taskPageHref(opts) {
  */
 window.runPageHref = function runPageHref(urlKey, sessionId) {
   if (!urlKey || !sessionId) return '';
-  return `/workspace/${encodeURIComponent(urlKey)}/observation/session/${encodeURIComponent(sessionId)}`;
+  return `/workspace/${encodeURIComponent(urlKey)}/observation/run/${encodeURIComponent(sessionId)}`;
 };
 
 /**

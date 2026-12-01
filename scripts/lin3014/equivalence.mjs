@@ -8,7 +8,7 @@
  * digest-backed path and today's non-lean baseline — and `deepStrictEqual`
  * them after stripping the known exemptions (`scripts/lin3014/lib/exemptions.mjs`).
  *
- * READ-ONLY: reuses the app's own `getLoopsForWorkspace`/`getSessionsForWorkspace`
+ * READ-ONLY: reuses the app's own `getLoopsForWorkspace`/`getRunsForWorkspace`
  * (lib/pipeline-loops.js) and `buildSessionCounts` (lib/sessions-view.js) —
  * never a re-implementation of loop/session construction — so this can only
  * ever measure equivalence against what the app actually does, not a model
@@ -27,7 +27,7 @@
  */
 import { MongoClient } from 'mongodb';
 import { DispatchQueueStore } from '../../lib/dispatch-store.js';
-import { getLoopsForWorkspace, getSessionsForWorkspace, __internal as pipelineInternal } from '../../lib/pipeline-loops.js';
+import { getLoopsForWorkspace, getRunsForWorkspace, __internal as pipelineInternal } from '../../lib/pipeline-loops.js';
 import { buildSessionCounts } from '../../lib/sessions-view.js';
 import { assertSafeConnection, isLoopbackHost, loadCredential } from './lib/guard.mjs';
 import {
@@ -176,19 +176,19 @@ async function main() {
 
     // Sessions vs the PRE-DIGEST LEAN baseline (beat 3 correction, `299efc16`
     // step 7 point 3 — NOT the non-lean baseline, and not reproducible by
-    // just calling getSessionsForWorkspace twice: today's code has no
+    // just calling getRunsForWorkspace twice: today's code has no
     // "lean output, non-digest derivation" branch any more (LIN-3011
     // retired it). Reconstruct it: take the NON-LEAN loops, strip
     // feedback/promptText from each (what the pre-digest lean QUERY
-    // projection excluded), then re-run the real `_buildSessions` over
+    // projection excluded), then re-run the real `buildRuns` over
     // those stripped loops so `session.telemetry` is genuinely recomputed
     // from empty feedback, not just patched after assembly.
-    const leanSessions = await getSessionsForWorkspace(args.urlKey, { dispatchStore, agentStatusStore: EMPTY_AGENT_STATUS_STORE, lean: true });
+    const leanSessions = await getRunsForWorkspace(args.urlKey, { dispatchStore, agentStatusStore: EMPTY_AGENT_STATUS_STORE, lean: true });
     const preDigestLeanLoops = baselineLoops.map((loop) => {
       const { promptText, ...rest } = loop;
       return { ...rest, feedback: [] };
     });
-    const preDigestLeanSessions = pipelineInternal._buildSessions(preDigestLeanLoops, { issueGraph: null });
+    const preDigestLeanSessions = pipelineInternal.buildRuns(preDigestLeanLoops, { issueGraph: null });
 
     // Session-id sets, BOTH directions (review ledger L1(a), `2fa813e3`): the
     // prior run only walked lean -> baseline, so a session dropped entirely

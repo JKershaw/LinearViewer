@@ -207,7 +207,7 @@ test.describe('the run page pins the questions its run asked', () => {
     await seedTree(page);
     const runId = await askingRun(page, URL_KEY, 'LOCAL-S');
     const qid = await seedQuestion(page, URL_KEY, { ticket: 'LOCAL-S', runId });
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${runId}`);
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${runId}`);
     const pinned = '[data-testid="session-question-records"]';
     await expect(cardFor(page, qid, pinned)).toHaveCount(1);
     await answerCard(cardFor(page, qid, pinned), 'left', 'left, from the run page');

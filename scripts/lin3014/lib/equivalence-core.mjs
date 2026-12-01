@@ -50,7 +50,7 @@ export function compareLoops(leanLoop, baselineLoop, exemptions = LOOP_EXEMPTION
  *
  * Callers build `preDigestLeanSession` by taking a non-lean session and,
  * BEFORE re-assembling it, stripping each loop's `feedback`/`promptText` —
- * see `equivalence.mjs`'s use of `pipeline-loops.js`'s `__internal._buildSessions`.
+ * see `equivalence.mjs`'s use of `pipeline-loops.js`'s `__internal.buildRuns`.
  * Stripping those two fields only, pre-assembly, reproduces what
  * `buildSessionTelemetry` derived from a pre-digest lean feed; the remaining
  * legitimate differences are exemptions 3-5 (`toolPeak`, `telemetry.metrics`,

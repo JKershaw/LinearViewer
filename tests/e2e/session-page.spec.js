@@ -4,7 +4,7 @@ import { askingRun, seedQuestion, questionState, decisionFor } from '../fixtures
 import { seedHistoryFeedback } from '../fixtures/history-feedback.js';
 
 // LIN-1003 (Phase 1 of LIN-950): the dedicated per-session page
-// (GET /workspace/:urlKey/observation/session/:sessionId) — the Observation
+// (GET /workspace/:urlKey/observation/run/:runId) — the Observation
 // in-feed drill-down promoted to a server-rendered page with its own URL.
 //
 // Seeding mirrors observation.spec.js: the live feed reconstructs sessions from
@@ -185,10 +185,11 @@ async function seedSteppedLineageSession(page) {
   return { anchorId, impl1, closeOut };
 }
 
-// Seed a FINISHED autopilot session (anchor driven to [done]) that still has a
-// worker left in a [blocked] state — the LIN-1005 session-level terminal-gate
-// case: the session is terminal, so it must NOT surface as waiting even though a
-// child run is still blocked ("a finished session is never waiting").
+// Seed an autopilot run whose kick-off was driven to [done] while a worker it
+// dispatched is left [blocked], moments ago. LIN-4622: by the step-state rule the
+// worker is unfinished and active in the last 15 minutes, so the run is still
+// working and waits on you; a worker quiet for longer would read stopped and the
+// run done (LIN-1005's "a finished session is never waiting").
 async function seedTerminalSessionWithBlockedWorker(page) {
   const anchor = await page.request.post(`/workspace/${URL_KEY}/api/dispatch`, {
     data: { prompt: 'orchestrate', promptName: 'autopilot', kind: 'autopilot', issueIdentifier: 'LIN-1005', issueTitle: 'Done seed', target: 'cli' }
@@ -368,7 +369,7 @@ test.describe('Dedicated per-session page (LIN-1003)', () => {
     await seedSessionWithTranscript(page);
     const sessionId = await discoverSessionId(page);
 
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(sessionId)}`);
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(sessionId)}`);
     await page.waitForLoadState('networkidle');
 
     // The page shell rendered.
@@ -430,7 +431,7 @@ test.describe('Dedicated per-session page (LIN-1003)', () => {
     await seedSessionWithTranscript(page);
     const sessionId = await discoverSessionId(page);
 
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(sessionId)}`);
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(sessionId)}`);
     await page.waitForLoadState('networkidle');
 
     const label = page.locator('[data-testid="session-seed"]')
@@ -485,7 +486,7 @@ test.describe('Dedicated per-session page (LIN-1003)', () => {
 
     // The session page renders the pinned question card for the bare blocker —
     // the worker's message, a free-text box and "Answer", with no dismiss.
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(sessionId)}`);
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(sessionId)}`);
     await page.waitForLoadState('networkidle');
     const card = page.locator('[data-testid="session-question-card"]');
     await expect(card).toBeVisible();
@@ -498,24 +499,27 @@ test.describe('Dedicated per-session page (LIN-1003)', () => {
     await expect(page.locator('[data-testid="session-question-card-if-unanswered"]')).toContainText('Harbour keeps waiting for your answer');
   });
 
-  test('a finished session with a lingering blocked worker is NOT waiting — no banner (LIN-1005 terminal gate)', async ({ page }) => {
+  // LIN-4622: whether the run has finished is the step-state rule's, on both pages (lib/step-state.js deriveRunState). The
+  // kick-off ended, but its worker asked a person moments ago, so it is unfinished and active in the last 15 minutes: the
+  // run is working and waits on you. LIN-1005's gate holds for a LINGERING worker (quiet for longer, it reads stopped and
+  // the run done, with no question); this seam cannot write a row that old, so that half is pinned over real HTTP in
+  // tests/unit/lin-4622-run-route.test.js.
+  test('a finished kick-off with a worker that just asked: the run is working and waits on you, on the feed and the run page', async ({ page }) => {
     await page.goto(`/test/set-session?urlKey=${URL_KEY}`);
     await clearRuns(page);
     await seedTerminalSessionWithBlockedWorker(page);
     const sessionId = await discoverSessionId(page);
 
-    // Feed: the session is terminal, so the waiting flag is gated off — the card
-    // reports done with no waiting flag/message even though a worker is [blocked].
+    // Feed: the run is not finished (its worker just asked), so the card waits on you, as the run page below does.
     //
     // LIN-3198: the feed is intentionally eventually consistent — a 5s
     // stale-while-revalidate cache plus an async per-workspace materializer whose
     // background backfill can race the seed and persist a mid-seed snapshot
     // (worker already [blocked], anchor not yet [done]). A single read then
-    // asserts against that transient "waiting" doc (observed ~2-3/20, only under
+    // asserts against that transient doc (observed ~2-3/20, only under
     // parallel repeats; clean HEAD flakes identically, so it is pre-existing and
-    // not one of the four fix surfaces). Poll the read until the terminal gate is
-    // reflected — the assertion is unchanged (it must become terminal and
-    // not-waiting), only the read outlasts the refresh window.
+    // not one of the four fix surfaces). Poll the read until the settled state is
+    // reflected; only the read outlasts the refresh window.
     await expect.poll(async () => {
       const feed = await page.request.get(`/workspace/${URL_KEY}/api/dashboard/sessions`);
       const body = await feed.json();
@@ -529,19 +533,18 @@ test.describe('Dedicated per-session page (LIN-1003)', () => {
       };
     }, {
       timeout: 15000,
-      message: 'session feed reflects the terminal gate once the async materializer settles',
+      message: 'session feed reflects the run state once the async materializer settles',
     }).toMatchObject({
-      terminal: true,
-      statusIsWaiting: false,
-      waiting: false,
-      waitingMessage: null,
+      terminal: false,
+      statusIsWaiting: true,
+      waiting: true,
     });
 
-    // Session page: a finished session with no decision renders no question card.
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(sessionId)}`);
+    // Run page: the same answer, its question shown.
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(sessionId)}`);
     await page.waitForLoadState('networkidle');
     await expect(page.locator('[data-testid="session-page"]')).toBeVisible();
-    await expect(page.locator('[data-testid="session-question-card"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="session-question-card"]')).toHaveCount(1);
   });
 
   // LIN-1163: the page-level reply box was removed — every reply now goes
@@ -560,7 +563,7 @@ test.describe('Dedicated per-session page (LIN-1003)', () => {
     await seedBlockedSession(page);
     const sessionId = await discoverSessionId(page);
 
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(sessionId)}`);
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(sessionId)}`);
     await page.waitForLoadState('networkidle');
 
     // The blocked worker's own run: non-terminal itself, but the SESSION is
@@ -615,7 +618,7 @@ test.describe('Dedicated per-session page (LIN-1003)', () => {
     await seedWarmSession(page);
     const sessionId = await discoverSessionId(page);
 
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(sessionId)}`);
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(sessionId)}`);
     await page.waitForLoadState('networkidle');
 
     const run = await expandRun(page, 'Warm worker');
@@ -647,13 +650,17 @@ test.describe('Dedicated per-session page (LIN-1003)', () => {
     await seedTerminalSessionWithBlockedWorker(page);
     const sessionId = await discoverSessionId(page);
 
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(sessionId)}`);
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(sessionId)}`);
     await page.waitForLoadState('networkidle');
 
     // The anchor run itself was driven to [done] — terminal — so ITS OWN inline
     // box forces to "resume anyway", independent of the still-blocked worker.
-    const run = await expandRun(page, 'Done seed');
-    const box = run.locator('[data-testid="session-inline-reply"]');
+    // LIN-4622: the wake the worker's [blocked] queued for the kick-off is a delivery of the kick-off's step (the
+    // step-state rule's membership), so the kick-off is a lineage of two rows and its one reply box sits in the lineage
+    // footer. The box targets the delivery the session last took, the done anchor, never the wake still queued.
+    const lineage = page.locator('[data-testid="session-lineage"]').filter({ hasText: 'Done seed' });
+    const box = lineage.locator(':scope > [data-testid="session-inline-reply"]');
+    await expect(box).toHaveCount(1);
     await expect(box).toHaveAttribute('data-terminal', 'true');
     const loopId = await box.getAttribute('data-loop-id');
 
@@ -680,7 +687,7 @@ test.describe('Dedicated per-session page (LIN-1003)', () => {
     await seedWarmSession(page);
     const sessionId = await discoverSessionId(page);
 
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(sessionId)}`);
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(sessionId)}`);
     await page.waitForLoadState('networkidle');
 
     const run = await expandRun(page, 'Warm worker');
@@ -715,7 +722,7 @@ test.describe('Dedicated per-session page (LIN-1003)', () => {
     await seedBlockedSession(page);
     const sessionId = await discoverSessionId(page);
 
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(sessionId)}`);
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(sessionId)}`);
     await page.waitForLoadState('networkidle');
 
     const run = await expandRun(page, 'Waiting worker');
@@ -743,7 +750,7 @@ test.describe('Dedicated per-session page (LIN-1003)', () => {
     await seedWarmSession(page);
     const sessionId = await discoverSessionId(page);
 
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(sessionId)}`);
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(sessionId)}`);
     await page.waitForLoadState('networkidle');
 
     const run = await expandRun(page, 'Warm worker');
@@ -791,7 +798,7 @@ test.describe('Dedicated per-session page (LIN-1003)', () => {
     await seedWarmSession(page);
     const sessionId = await discoverSessionId(page);
 
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(sessionId)}`);
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(sessionId)}`);
     await page.waitForLoadState('networkidle');
 
     const run = await expandRun(page, 'Warm worker');
@@ -820,7 +827,7 @@ test.describe('Dedicated per-session page (LIN-1003)', () => {
     const runId = await askingRun(page, URL_KEY, 'LIN-1728');
     const questionId = await seedQuestion(page, URL_KEY, { ticket: 'LIN-1728', runId, asks: 'Proceed with option A?', options: ['Approve', 'Hold'] });
 
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(runId)}`);
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(runId)}`);
     await page.waitForLoadState('networkidle');
 
     const card = page.locator(`[data-testid="session-question-records"] [data-testid="question-record-card"][data-question-id="${questionId}"]`);
@@ -848,7 +855,7 @@ test.describe('Dedicated per-session page (LIN-1003)', () => {
     const runId = await askingRun(page, URL_KEY, 'LIN-1728');
     const questionId = await seedQuestion(page, URL_KEY, { ticket: 'LIN-1728', runId, asks: 'Proceed with option A?', options: ['Approve'] });
 
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(runId)}`);
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(runId)}`);
     await page.waitForLoadState('networkidle');
 
     const card = page.locator(`[data-testid="session-question-records"] [data-testid="question-record-card"][data-question-id="${questionId}"]`);
@@ -897,7 +904,7 @@ test.describe('Dedicated per-session page (LIN-1003)', () => {
 
     const sessionId = await discoverSessionId(page);
 
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(sessionId)}`);
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(sessionId)}`);
     await page.waitForLoadState('networkidle');
 
     const run = await expandRun(page, 'Decision worker');
@@ -924,7 +931,7 @@ test.describe('Dedicated per-session page (LIN-1003)', () => {
     await page.goto(`/test/set-session?urlKey=${URL_KEY}`);
     await clearRuns(page);
 
-    const resp = await page.request.get(`/workspace/${URL_KEY}/observation/session/does-not-exist`);
+    const resp = await page.request.get(`/workspace/${URL_KEY}/observation/run/does-not-exist`);
     expect(resp.status()).toBe(404);
     expect(await resp.text()).toContain('data-testid="session-not-found"');
   });
@@ -937,7 +944,7 @@ test.describe('Dedicated per-session page (LIN-1003)', () => {
     await seedSessionWithTranscript(page);
     const sessionId = await discoverSessionId(page);
 
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(sessionId)}`);
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(sessionId)}`);
     await page.waitForLoadState('networkidle');
 
     await expect(page.locator('[data-testid="session-page"]')).toBeVisible();
@@ -957,7 +964,7 @@ test.describe('Dedicated per-session page (LIN-1003)', () => {
     await seedSessionWithTranscript(page);
     const sessionId = await discoverSessionId(page);
 
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(sessionId)}`);
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(sessionId)}`);
     await page.waitForLoadState('networkidle');
 
     // Header strip: the one progress number, active time, and the wall clock.
@@ -985,7 +992,7 @@ test.describe('Dedicated per-session page (LIN-1003)', () => {
     await seedBlockedSession(page);
     const sessionId = await discoverSessionId(page);
 
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(sessionId)}`);
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(sessionId)}`);
     await page.waitForLoadState('networkidle');
 
     // The session is waiting: the waiting clock is rendered with its since stamp.
@@ -1005,7 +1012,7 @@ test.describe('Dedicated per-session page (LIN-1003)', () => {
     await seedWarmSession(page);
     const sessionId = await discoverSessionId(page);
 
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(sessionId)}`);
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(sessionId)}`);
     await page.waitForLoadState('networkidle');
 
     const dot = page.locator('[data-testid="session-run"][data-status="running"] .status-pill__dot').first();
@@ -1037,7 +1044,7 @@ test.describe('Dedicated per-session page (LIN-1003)', () => {
     await seedSessionWithTranscript(page);
     const sessionId = await discoverSessionId(page);
 
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(sessionId)}`);
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(sessionId)}`);
     await page.waitForLoadState('networkidle');
     await expect(page.locator('html')).toHaveClass(/theme-dark/);
 
@@ -1072,7 +1079,7 @@ test.describe('Dedicated per-session page (LIN-1003)', () => {
       '[data-testid="session-proposal"][data-proposal-status="proposed"] [data-proposal-action="apply"]',
       '[data-testid="session-proposal"][data-proposal-status="proposed"] [data-proposal-action="decline"]',
     ];
-    const sessionUrl = `/workspace/${URL_KEY}/observation/session/${encodeURIComponent(sessionId)}`;
+    const sessionUrl = `/workspace/${URL_KEY}/observation/run/${encodeURIComponent(sessionId)}`;
 
     await page.goto(sessionUrl);
     await page.waitForLoadState('networkidle');
@@ -1102,9 +1109,9 @@ test.describe('Dedicated per-session page (LIN-1003)', () => {
   test('a real stepped single-lineage run reads 3 of 5 with Next: close-out while close-out runs (LIN-3250)', async ({ page }) => {
     await page.goto(`/test/set-session?urlKey=${URL_KEY}`);
     await clearRuns(page);
-    const { anchorId } = await seedSteppedLineageSession(page);
+    const { anchorId, impl1 } = await seedSteppedLineageSession(page);
 
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(anchorId)}`);
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(anchorId)}`);
     await page.waitForLoadState('networkidle');
 
     // The headline number is monotone through the whole rework chain: the
@@ -1113,12 +1120,15 @@ test.describe('Dedicated per-session page (LIN-1003)', () => {
     await expect(page.locator('[data-testid="session-progress"]')).toHaveText('3 of 5 stages');
     await expect(page.locator('[data-testid="session-next"]')).toHaveText('Next: close-out');
 
-    // The implementation lineage is one step with all five loops' rows intact.
-    const lineageStep = page.locator('[data-testid="session-step"]').filter({ has: page.locator('[data-testid="session-lineage"]') });
+    // The implementation lineage is one step with all five loops' rows intact. LIN-4622: the kick-off's step is a lineage
+    // too now (the wakes its workers' [done]s queued are deliveries of its step, by the step-state rule's membership), so
+    // the implementation lineage is picked by its first row.
+    const lineageStep = page.locator('[data-testid="session-step"]').filter({ has: page.locator(`[data-testid="session-lineage"][data-lineage-id="${impl1}"]`) });
     await expect(lineageStep).toHaveCount(1);
     await expect(lineageStep.locator('[data-testid="session-run"]')).toHaveCount(5);
-    // Its one-line summary is plain words, computed from the active (close-out) loop.
-    await expect(lineageStep.locator('[data-testid="session-step-summary"]')).toHaveText('Close-out · in progress · not reported');
+    // Its one-line summary is plain words: the kind from the active (close-out) loop, the state the rule's (LIN-4622:
+    // "working", the STATE_WORDS word, was "in progress").
+    await expect(lineageStep.locator('[data-testid="session-step-summary"]')).toHaveText('Close-out · working · not reported');
 
     await page.screenshot({ path: test.info().outputPath('session-run-stepped.png'), fullPage: true });
   });
@@ -1139,7 +1149,7 @@ test.describe('Follow-up thread stitching through the real reply-box path (LIN-1
     const { item: anchor, token } = await seedStandaloneWarm(page, { issueIdentifier: 'LIN-1292', issueTitle: 'Standalone thread-split repro' });
 
     // The standalone loop reconstructs as its own session keyed by its own dispatch id.
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(anchor.id)}`);
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(anchor.id)}`);
     await page.waitForLoadState('networkidle');
     await expect(page.locator('[data-testid="session-page"]')).toBeVisible();
     await expect(page.locator('[data-testid="session-run"]')).toHaveCount(1);
@@ -1193,7 +1203,7 @@ test.describe('Follow-up thread stitching through the real reply-box path (LIN-1
     // one a human would have bookmarked — shows BOTH runs: the follow-up's own
     // transcript is reachable from the original session, not vanished into a
     // separate one.
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(anchor.id)}`);
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(anchor.id)}`);
     await page.waitForLoadState('networkidle');
     await expect(page.locator('[data-testid="session-run"]')).toHaveCount(2);
     const loopIds = await page.locator('[data-testid="session-run"]').evaluateAll(els => els.map(el => el.getAttribute('data-loop-id')));
@@ -1203,7 +1213,7 @@ test.describe('Follow-up thread stitching through the real reply-box path (LIN-1
 
     // The follow-up's own dispatch id was never promoted to a session identity of
     // its own — the only live view of it is nested inside the original session.
-    const directResp = await page.request.get(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(followUp.id)}`);
+    const directResp = await page.request.get(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(followUp.id)}`);
     expect(directResp.status()).toBe(404);
   });
 });
@@ -1265,7 +1275,7 @@ test.describe('Lineage-continuous rendering (LIN-1478)', () => {
 
     // C1 — the fold: exactly one session-lineage container, holding both
     // wakes as still-individually-addressable session-run segments.
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(anchor.id)}`);
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(anchor.id)}`);
     await page.waitForLoadState('networkidle');
     await expect(page.locator('[data-testid="session-page"]')).toBeVisible();
     await expect(page.locator('[data-testid="session-lineage"]')).toHaveCount(1);
@@ -1301,7 +1311,7 @@ test.describe('Lineage-continuous rendering (LIN-1478)', () => {
     await clearRuns(page);
     const { anchor, followUp } = await seedLineageWarm(page, { issueIdentifier: 'LIN-1478', issueTitle: 'Lineage tail-reply repro' });
 
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(anchor.id)}`);
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(anchor.id)}`);
     await page.waitForLoadState('networkidle');
     const lineage = page.locator('[data-testid="session-lineage"]');
     await expect(lineage).toHaveCount(1);
@@ -1395,7 +1405,7 @@ test.describe('Session credential state (LIN-1588)', () => {
     await seedSessionWithTranscript(page);
     const sessionId = await discoverSessionId(page);
 
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(sessionId)}`);
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(sessionId)}`);
     await page.waitForLoadState('networkidle');
 
     const line = page.locator('[data-testid="session-credential"]');
@@ -1412,7 +1422,7 @@ test.describe('Session credential state (LIN-1588)', () => {
     await seedDeadCredential(page, 'tok-sess-dead');
     const sessionId = await discoverSessionId(page);
 
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(sessionId)}`);
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(sessionId)}`);
     await page.waitForLoadState('networkidle');
 
     const line = page.locator('[data-testid="session-credential"]');

@@ -13,6 +13,11 @@
  * The store-side pieces the corpus cannot reach are pinned below: a run-speaking post keeps its `rootItemId` tag and
  * still drives the lineage closers, the bulk closers' filter still sees a run's own terminal, and the chunk-seam
  * masking of the run's words is unchanged.
+ *
+ * LIN-4622: `runIsWaiting` (the run row's "waiting for input" flag) reads the step-state rule (lib/step-state.js), so
+ * exactly one recorded value moved: "blocked then resume" reads not waiting (`runIsWaiting: false`, was true). The rule's
+ * resume clears a pause; the old flag read the last wake marker and did not see the resume. Every other value is as
+ * recorded.
  */
 process.env.NODE_ENV = 'test';
 

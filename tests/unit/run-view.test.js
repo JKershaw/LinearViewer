@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildRunView as buildRunView__unplumbed, tierOf, SPINE } from '../../lib/run-view.js';
+import { buildRunView as buildRunView__unplumbed, tierOf, SPINE, runStatesOfSession } from '../../lib/run-view.js';
 import { NO_REQUEST_RECORDS, withDefaults } from '../fixtures/request-usage-loader.js';
 import { buildRunViewOf } from '../fixtures/cost-read-cores.js';
 // LIN-4201: these tests read snapshot-only lineages, so they pass "no request records" explicitly (plumbing only).
@@ -443,6 +443,7 @@ describe('run-view: waiting clock', () => {
     assert.equal(view.next, 'your answer');
   });
 
+  // LIN-4622: the stamps as Harbour writes them (a JSON body, lib/digest-feedback.js) carry no marker.
   test('decision-lifecycle stamps do not move the waiting clock (LIN-3037)', () => {
     const view = buildRunView(session([
       loop({
@@ -450,7 +451,7 @@ describe('run-view: waiting clock', () => {
         feedback: [
           { kind: 'status', message: '[blocked] need your call', timestamp: '2026-07-20T10:05:00.000Z' },
           { kind: 'decision-answer', message: '{"decision_id":"d1"}', timestamp: '2026-07-20T10:07:00.000Z' },
-          { kind: 'decision-withdrawn', message: '[done] withdrawn {"decision_id":"d1"}', timestamp: '2026-07-20T10:08:00.000Z' },
+          { kind: 'decision-withdrawn', message: '{"decision_id":"d1","reason":"moot"}', timestamp: '2026-07-20T10:08:00.000Z' },
           { kind: 'decision-withdrawal-reversed', message: '{"decision_id":"d1"}', timestamp: '2026-07-20T10:09:00.000Z' },
           { kind: 'usage', message: '[usage] {"costUsd":1}', timestamp: '2026-07-20T10:05:02.000Z' },
         ],
@@ -459,6 +460,22 @@ describe('run-view: waiting clock', () => {
     assert.equal(view.waiting.active, true);
     assert.equal(view.waiting.since, '2026-07-20T10:05:00.000Z', 'a stamp never advances the clock');
     assert.equal(view.waiting.ms, 5 * 60 * 1000);
+  });
+
+  // LIN-4622: whether the step still waits is the step-state rule's, which reads every kind that speaks for the run
+  // (lib/dispatch-feedback-kinds.js), as the proxy API and the Dispatch page do. A stamp whose body leads with `[done]`
+  // (never written by Harbour) ends the step there too; the run page's private stamp list no longer decides it.
+  test('a stamp body leading with [done] ends the step by the rule, as on every surface (LIN-4622)', () => {
+    const view = buildRunView(session([
+      loop({
+        loopId: 'w', kind: 'plan', terminalStatus: null,
+        feedback: [
+          { kind: 'status', message: '[blocked] need your call', timestamp: '2026-07-20T10:05:00.000Z' },
+          { kind: 'decision-withdrawn', message: '[done] withdrawn {"decision_id":"d1"}', timestamp: '2026-07-20T10:08:00.000Z' },
+        ],
+      }),
+    ]), { now });
+    assert.equal(view.waiting.active, false);
   });
 
   test('a later [pending] handoff means not waiting on a person', () => {
@@ -489,5 +506,33 @@ describe('run-view: waiting clock', () => {
     ]), { now });
     assert.equal(view.waiting.active, false);
     assert.equal(view.waiting.ms, null);
+  });
+});
+
+describe('LIN-4621: a loop with no step view counts only the session\'s activity (isActivityEntry)', () => {
+  const NOW = Date.parse('2026-10-06T12:00:00.000Z');
+  const at = (minAgo) => new Date(NOW - minAgo * 60_000).toISOString();
+  const loop = (over) => ({ source: 'history', historyStatus: 'taken', agentState: 'running', kind: 'implementation',
+    dispatchedAt: at(120), takenAt: at(119), resolvedAt: at(119), ...over });
+  const root = loop({ loopId: 's1', sessionId: 's1', kind: 'autopilot', terminalStatus: 'done', wakeMarker: null, feedback: [{ kind: 'assistant-text', message: '[done]', timestamp: at(60) }] });
+
+  test('a quiet worker posting only [stalled?] does not keep an ended run working', () => {
+    const worker = loop({ loopId: 'w1', terminalStatus: null, wakeMarker: null, feedback: [
+      { kind: 'assistant-text', message: 'building', timestamp: at(40) },
+      { kind: 'heartbeat', message: '[stalled?] no tool activity for 30m in implementation', timestamp: at(1) },
+    ] });
+    const { runState, stepOfLoop } = runStatesOfSession({ sessionId: 's1', loops: [root, worker] }, { now: NOW });
+    assert.equal(stepOfLoop.get('w1'), 'stopped', 'its newest activity is the 40-minute-old entry, not the warning');
+    assert.equal(runState, 'done');
+  });
+
+  test('the same worker with a fresh real entry keeps the ended run working', () => {
+    const worker = loop({ loopId: 'w1', terminalStatus: null, wakeMarker: null, feedback: [
+      { kind: 'assistant-text', message: 'building', timestamp: at(2) },
+      { kind: 'heartbeat', message: '[stalled?] no tool activity for 30m in implementation', timestamp: at(1) },
+    ] });
+    const { runState, stepOfLoop } = runStatesOfSession({ sessionId: 's1', loops: [root, worker] }, { now: NOW });
+    assert.equal(stepOfLoop.get('w1'), 'working');
+    assert.equal(runState, 'working');
   });
 });

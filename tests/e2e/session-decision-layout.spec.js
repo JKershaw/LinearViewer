@@ -179,7 +179,7 @@ test.beforeEach(async ({ page, workerUrlKey }) => {
 test.describe('Decision-bearing waiting-session layout (LIN-2193)', () => {
   test('desktop: the question card spaces the question and lays the options out as a chip row', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(QUESTION_RUN)}`);
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(QUESTION_RUN)}`);
     await page.waitForLoadState('networkidle');
 
     const card = page.locator('[data-testid="question-record-card"]');
@@ -205,7 +205,7 @@ test.describe('Decision-bearing waiting-session layout (LIN-2193)', () => {
 
   test('360px: option chips wrap and stay painted where they render', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 640 });
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(QUESTION_RUN)}`);
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(QUESTION_RUN)}`);
     await page.waitForLoadState('networkidle');
 
     const card = page.locator('[data-testid="question-record-card"]');
@@ -239,7 +239,7 @@ test.describe('Decision-bearing waiting-session layout (LIN-2193)', () => {
 
   test('360px: the unbroken token in the question text stays inside the card', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 640 });
-    await page.goto(`/workspace/${URL_KEY}/observation/session/${encodeURIComponent(QUESTION_RUN)}`);
+    await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(QUESTION_RUN)}`);
     await page.waitForLoadState('networkidle');
 
     const card = page.locator('[data-testid="question-record-card"]');

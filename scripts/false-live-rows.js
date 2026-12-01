@@ -86,7 +86,7 @@ import { TERMINAL_TYPES } from '../lib/providers/models.js';
 import { READ_HORIZON_MS } from '../lib/read-horizon.js';
 import { isLineageClosingTerminal } from '../lib/dispatch-terminal.js';
 import { TICKET_CLOSED_GRACE_MS } from '../lib/lineage-closure.js';
-import { stepValuesOf } from '../lib/step-state.js';
+import { statusWordOf, stepValuesOf } from '../lib/step-state.js';
 import { selectForWorkspace } from './lineage-close-backfill-lin3365.js';
 
 const toMs = (v) => (v == null ? NaN : (v instanceof Date ? v.getTime() : new Date(v).getTime()));
@@ -392,7 +392,7 @@ export async function withoutTicketClosedStamp(loops, { history = null, urlKey =
     if (!isStamped(l)) return l;
     const v = restated.get(l.loopId);
     if (!v) return { ...l, bookkeeping: null };
-    return { ...l, bookkeeping: null, stepState: v.stepState, storedStepState: v.stepState, stepOutcome: v.lineageStatus ?? 'taken' };
+    return { ...l, bookkeeping: null, stepState: v.stepState, storedStepState: v.stepState, stepStatus: statusWordOf({ status: 'taken', stepState: v.stepState, lineageStatus: v.lineageStatus }) };
   });
 }
 
@@ -422,7 +422,7 @@ export async function runFalseLiveRows({
   // One memo for the whole run, shared by the clause checks and the false-close checks.
   const readTicketMemo = createPacedMemoReader(readTicketState, { paceMs: 0 });
   const keys = urlKeys || await dispatchStore.listObservedWorkspaceKeys();
-  const loopsOf = readLoops || ((urlKey) => getLoopsForWorkspace(urlKey, { lean: true, dispatchStore, agentStatusStore }));
+  const loopsOf = readLoops || ((urlKey) => getLoopsForWorkspace(urlKey, { lean: true, steps: true, dispatchStore, agentStatusStore }));
   const perWorkspace = [];
   for (const urlKey of keys) {
     try {

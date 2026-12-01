@@ -256,6 +256,10 @@ const LOOP_ROWS = [
 ];
 
 // [name, input session, expected sessionIsTerminal(session)]
+// LIN-4622: `sessionIsTerminal` is the step-state rule's run state now (lib/run-view.js `runStatesOfSession`), which reads
+// a run's own markers and stamps, never the agent-status `agentState`. Three rows that ended by `agentState` alone (no
+// marker, no stamp) read not ended (were true): 'anchor terminal', 'anchorless all terminal' and 'autopilot loop id
+// differs from sessionId'. Every other row reads as captured.
 const SESSION_ROWS = [
   ['anchor terminal', {
       sessionId: 's1',
@@ -263,7 +267,7 @@ const SESSION_ROWS = [
         { loopId: 's1', agentState: 'complete', kind: 'autopilot' },
         { loopId: 'c1', agentState: 'running' }
       ]
-    }, true],
+    }, false],
   ['anchor not terminal, children terminal', {
       sessionId: 's1',
       loops: [
@@ -282,7 +286,7 @@ const SESSION_ROWS = [
   ['anchorless all terminal', {
       sessionId: 's2',
       loops: [{ loopId: 'c1', agentState: 'complete' }, { loopId: 'c2', agentState: 'error' }]
-    }, true],
+    }, false],
   ['anchorless mixed', {
       sessionId: 's2',
       loops: [{ loopId: 'c1', agentState: 'complete' }, { loopId: 'c2', agentState: 'running' }]
@@ -294,7 +298,7 @@ const SESSION_ROWS = [
         { loopId: 'c2', agentState: 'waiting', terminalStatus: 'aborted' }
       ]
     }, true],
-  ['autopilot loop id differs from sessionId', { sessionId: 's3', loops: [{ loopId: 'zz', agentState: 'complete', kind: 'autopilot' }] }, true],
+  ['autopilot loop id differs from sessionId', { sessionId: 's3', loops: [{ loopId: 'zz', agentState: 'complete', kind: 'autopilot' }] }, false],
   ['empty loops', { sessionId: 's4', loops: [] }, false],
   ['no loops key', { sessionId: 's4' }, false],
   ['null session', null, false],
@@ -412,7 +416,9 @@ test('route exports are the lib exports (identity, not copies)', () => {
   assert.strictEqual(flightCompanion.buildCensusSeedText, censusSeed.buildCensusSeedText);
 });
 
-test('run-loop-state exports exactly the seven moved names, plus loopIsWaiting (LIN-3977 hoist)', () => {
+test('run-loop-state exports exactly the seven moved names, plus loopIsWaiting (LIN-3977 hoist) and the per-row loop rule (LIN-4621 move)', () => {
+  // LIN-4621: `rowLoopIsRunning` and `rowLoopEnd` are lib/live-console.js's per-row rule, moved here unchanged so the
+  // Live console decides no finished-ness itself; this module already imports the row-closed predicate they read.
   assert.deepStrictEqual(Object.keys(runLoopState).sort(), [
     'MARKER_TO_AGENT_STATE',
     'TERMINAL_AGENT_STATES',
@@ -421,6 +427,8 @@ test('run-loop-state exports exactly the seven moved names, plus loopIsWaiting (
     'isTerminalLoop',
     'loopIsTerminal',
     'loopIsWaiting',
+    'rowLoopEnd',
+    'rowLoopIsRunning',
     'sessionIsTerminal'
   ]);
 });

@@ -72,7 +72,7 @@ describe('R-B runSessionsOf: the box\'s sessions, for runs only', () => {
       doneLoop('custom', { loopId: 'prompt-1', lineageId: 'prompt-1', promptName: 'Prompt' }),
       doneLoop('autopilot', { loopId: 'ap-1', lineageId: 'ap-1' }),
     ];
-    const runs = runSessionsOf(loops, { enrichLoop, deriveSessionWaiting, now: NOW });
+    const runs = runSessionsOf(loops, { enrichLoop, now: NOW });
     assert.deepEqual(runs.map((s) => s.loopId), ['run-1']);
     assert.equal(runs[0].label, 'Build', 'the box label for implementation');
     assert.equal(runs[0].state, 'done');
@@ -127,8 +127,10 @@ describe('R-C the Sessions route lists runs only, with the box\'s label and stat
 
 describe('R-D a waiting run reads "needs you" in the list, as in the strip', () => {
   test('a run blocked on a question reads needs you, the product\'s word (not a separate machine word)', async () => {
+    // LIN-4622: a run waits when the step-state rule says so (its last event is its own `[blocked]`), so the row is taken
+    // and blocked in its feedback; the agent status that once decided it stays beside it.
     const res = await callRoute(
-      [item('run-w', 5)],
+      [item('run-w', 5, { status: 'taken', feedback: [{ message: '[blocked] which key?', timestamp: minutesAgo(4) }] })],
       { statuses: [{ dispatchId: 'run-w', taskIdentifier: 'LIN-7', status: 'blocked', issueIdentifier: 'LIN-7', timestamp: minutesAgo(4) }] },
     );
     assert.equal(res.jsonBody.sessions[0].state, 'waiting');

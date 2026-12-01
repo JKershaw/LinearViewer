@@ -470,10 +470,11 @@ test('laneStaleMs is configurable', () => {
   const now = Date.parse('2026-07-19T12:00:00Z');
   const stale = loop({ issueIdentifier: 'LIN-8', dispatchedAt: '2026-07-19T11:30:00Z', agentTimestamp: '2026-07-19T11:30:00Z',
     telemetry: { metrics: [{ toolCount: 1, timestamp: '2026-07-19T11:30:00Z' }], producedArtifacts: [] } }); // 30 min ago
-  // Default 1h → kept.
-  assert.equal(buildConsoleFeed({ statusItems: [], loops: [stale] }, { now }).lanes.length, 1);
-  // Tighter 15-min cutoff → dropped.
-  assert.equal(buildConsoleFeed({ statusItems: [], loops: [stale] }, { now, laneStaleMs: 15 * 60 * 1000 }).lanes.length, 0);
+  // LIN-4621: the default is the one 15-minute clock (it was 1h, and this line asserted "kept"):
+  // a lane 30 minutes quiet is dropped by default, the plan's accepted visible change.
+  assert.equal(buildConsoleFeed({ statusItems: [], loops: [stale] }, { now }).lanes.length, 0);
+  // A wider 1h window, passed explicitly → kept. Still configurable either way.
+  assert.equal(buildConsoleFeed({ statusItems: [], loops: [stale] }, { now, laneStaleMs: 60 * 60 * 1000 }).lanes.length, 1);
 });
 
 // ─── lineage-aware lane survival (LIN-1477) ────────────────────────────────────

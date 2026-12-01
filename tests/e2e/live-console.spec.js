@@ -1998,7 +1998,7 @@ test.describe('Live Console (experimental)', () => {
       const lane = page.locator('[data-testid="live-console-lane"] a.lc-lane-run').first();
       const bar = page.locator('[data-testid="live-console-timeline-bar"] a.lc-timeline-bar-label').first();
       const row = page.locator('[data-testid="live-console-stream"] [data-testid="live-console-event"] a.lc-event-run').first();
-      const runPath = new RegExp(`^/workspace/${URL_KEY}/observation/session/[^/]+$`);
+      const runPath = new RegExp(`^/workspace/${URL_KEY}/observation/run/[^/]+$`);
       for (const link of [lane, bar, row]) {
         await expect(link).toHaveAttribute('href', runPath);
         const href = await link.getAttribute('href');
@@ -2097,7 +2097,7 @@ test.describe('Live Console (experimental)', () => {
         reached = await bar.evaluate(el => el === document.activeElement);
       }
       expect(reached, 'the bar is in the Tab order').toBe(true);
-      await Promise.all([page.waitForURL(/\/observation\/session\//), page.keyboard.press('Enter')]);
+      await Promise.all([page.waitForURL(/\/observation\/run\//), page.keyboard.press('Enter')]);
     });
 
     // LIN-3977 (outcome 4): a bar's full label is one step away with no ellipsis: the
@@ -2112,7 +2112,7 @@ test.describe('Live Console (experimental)', () => {
         await page.goto(PAGE_URL);
         await barLink(page).hover();
         await expect(detail(page)).toContainText('LIN-9310 · LIN-9310 worker — Build');
-        await expect(detail(page).locator('a.lc-timeline-detail-link').first()).toHaveAttribute('href', new RegExp(`/observation/session/`));
+        await expect(detail(page).locator('a.lc-timeline-detail-link').first()).toHaveAttribute('href', new RegExp(`/observation/run/`));
         await expect(detail(page).locator('a.lc-timeline-detail-task')).toHaveAttribute('href', new RegExp(`/workspace/${URL_KEY}/task/LIN-9310`));
       });
 
@@ -2126,7 +2126,7 @@ test.describe('Live Console (experimental)', () => {
       test('a mouse click on a bar opens its run', async ({ page }) => {
         await seedRunningLoopWithToken(page, URL_KEY, { task: 'LIN-9313' });
         await page.goto(PAGE_URL);
-        await Promise.all([page.waitForURL(/\/observation\/session\//), barLink(page).click()]);
+        await Promise.all([page.waitForURL(/\/observation\/run\//), barLink(page).click()]);
       });
 
       test('a touch tap reads a bar first; a second tap opens its run', async ({ page }) => {
@@ -2140,7 +2140,7 @@ test.describe('Live Console (experimental)', () => {
         await touchTap();
         await expect(detail(page)).toContainText('LIN-9312 · LIN-9312 worker — Build');
         expect(page.url(), 'the first tap only reads the bar').toContain(PAGE_URL);
-        await Promise.all([page.waitForURL(/\/observation\/session\//), touchTap()]);
+        await Promise.all([page.waitForURL(/\/observation\/run\//), touchTap()]);
       });
     });
 
@@ -2262,7 +2262,7 @@ test.describe('Live Console (experimental)', () => {
       await expect(row.locator('a.lc-event-task')).toHaveAttribute('href', new RegExp(`/workspace/${URL_KEY}/task/LIN-9324`));
       const run = row.locator('a.lc-event-run');
       await expect(run).toHaveText('run ↗');
-      await expect(run).toHaveAttribute('href', /\/observation\/session\//);
+      await expect(run).toHaveAttribute('href', /\/observation\/run\//);
     });
 
     test('the title shows on the stream row at 1280px and is hidden at 390px, while the task link still carries it', async ({ page }) => {

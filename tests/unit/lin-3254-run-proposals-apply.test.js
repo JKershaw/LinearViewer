@@ -19,7 +19,7 @@ import crypto from 'node:crypto';
 import { createDashboardRoutes as createDashboardRoutes__unplumbed } from '../../routes/dashboard.js';
 import { renderSessionPage as renderSessionPage__unplumbed } from '../../lib/render-session.js';
 import { RunProposalsStore } from '../../lib/run-proposals-store.js';
-import { getSessionsForWorkspace } from '../../lib/pipeline-loops.js';
+import { getRunsForWorkspace } from '../../lib/pipeline-loops.js';
 import { InMemoryRunSummaryCacheStore } from '../../lib/run-summary-cache.js';
 import { InMemorySessionSummaryCacheStore } from '../../lib/session-summary-cache.js';
 import { NO_REQUEST_RECORDS, withDefaults } from '../fixtures/request-usage-loader.js';
@@ -229,7 +229,7 @@ describe('LIN-3254 — run proposal Apply', () => {
     const rows = [historyRow()];
     const { store: dispatchStore } = makeDispatchStore(rows);
     // Persist the dispatched item where the run page reads follow-ups from: the
-    // dispatch history getSessionsForWorkspace reconstructs the session from.
+    // dispatch history getRunsForWorkspace reconstructs the session from.
     dispatchStore.addItem = async (urlKey, item) => {
       const rec = { id: 'disp-new-1', _id: 'disp-new-1', dispatchedAt: new Date().toISOString(), status: 'queued', feedback: [], ...item };
       rows.push(rec);
@@ -241,7 +241,7 @@ describe('LIN-3254 — run proposal Apply', () => {
     const res = await post(buildApp({ dispatchStore, runProposalsStore }), proposalPath(RUN_ID, proposal.id, 'apply'));
     assert.strictEqual(res.status, 200);
 
-    const sessions = await getSessionsForWorkspace(URL_KEY, {
+    const sessions = await getRunsForWorkspace(URL_KEY, {
       dispatchStore,
       agentStatusStore: { listStatus: async () => ({ items: [], total: 0 }) },
     });
