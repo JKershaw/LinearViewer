@@ -215,10 +215,6 @@
     "disposition": "global-only",
     "exception": "process-lifetime-memos"
   },
-  "lib/wire-names.js::uses": {
-    "disposition": "global-only",
-    "exception": "wire-name-uses"
-  },
   "lib/workspace-halt.js::_lastKnownHalt": {
     "disposition": "database-backed",
     "why": "A field of WorkspaceHaltStore, coherent only with its own clearWorkspaceHalt; out of scope per the plan."

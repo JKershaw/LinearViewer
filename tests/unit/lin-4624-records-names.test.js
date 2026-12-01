@@ -8,7 +8,7 @@ import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
 import { createRecordsRouteHarness } from '../helpers/records-route-harness.js';
 import { RECORDS_COLLECTION } from '../../lib/records-store.js';
 import { READ_WRITE } from '../../lib/proxy-scopes.js';
-import { oldNameUses, resetOldNameUses } from '../../lib/wire-names.js';
+import { oldNameUses, resetOldNameUses } from './helpers/old-name-uses.js';
 
 const URL_KEY = 'records-names-test';
 const harness = createMangoTmpdir('lin-4624-records-names-');

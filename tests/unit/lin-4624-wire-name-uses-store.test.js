@@ -118,7 +118,7 @@ describe('the wire-name-uses store (durable old-name counts)', () => {
     await client.close();
   });
 
-  test('a recorder that throws or rejects never reaches the request; the in-memory answer is unchanged', async () => {
+  test('a recorder that throws or rejects never reaches the request; the answer is unchanged', async () => {
     const warn = console.warn;
     const warned = [];
     console.warn = (m) => warned.push(m);

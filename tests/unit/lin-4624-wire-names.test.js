@@ -4,9 +4,10 @@
 import { describe, test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  INBOUND_NAMES, WIRE_INPUTS, WIRE_NAME_CONFLICT, acceptWireNames, oldNameUses, resetOldNameUses,
-  passIdOf, reportsToOf, runIdOf, stepIdOf
+  INBOUND_NAMES, WIRE_INPUTS, WIRE_NAME_CONFLICT, acceptWireNames,
+  passIdOf, reportsToOf, runIdOf, setOldNameRecorder, stepIdOf
 } from '../../lib/wire-names.js';
+import { oldNameUses, resetOldNameUses } from './helpers/old-name-uses.js';
 import { stepIdOf as stepStateStepIdOf, runIdOf as stepStateRunIdOf } from '../../lib/step-state.js';
 
 const usesOf = (input, oldName) => oldNameUses().inputs.find(u => u.input === input && u.oldName === oldName);
@@ -146,17 +147,22 @@ describe('old-name use, counted per input (LIN-4624)', () => {
     assert.ok(usesOf(WIRE_INPUTS.RUNNER_FEEDBACK, 'rootItemId').lastAt);
   });
 
-  test('every row reads, used or not, with the window it covers; a reset clears the counts and restarts the window', async () => {
+  test('every row reads, used or not; each use reaches the installed recorder once', () => {
     const before = oldNameUses();
     assert.strictEqual(before.inputs.length, INBOUND_NAMES.length);
     assert.ok(before.inputs.every(u => u.count === 0 && u.lastAt === null));
     acceptWireNames(WIRE_INPUTS.AUTOPILOT_KICKOFF, { sessionId: 's' });
     assert.strictEqual(usesOf(WIRE_INPUTS.AUTOPILOT_KICKOFF, 'sessionId').count, 1);
-    await new Promise(resolve => setTimeout(resolve, 2));
-    resetOldNameUses();
-    const after = oldNameUses();
+  });
+
+  test('with no recorder installed a use is accepted and counted nowhere (lib/wire-names.js keeps no count of its own)', () => {
+    const was = setOldNameRecorder(null);
+    try {
+      assert.deepStrictEqual(acceptWireNames(WIRE_INPUTS.AUTOPILOT_KICKOFF, { sessionId: 's' }).value, { reportsTo: 's' });
+    } finally {
+      setOldNameRecorder(was);
+    }
     assert.strictEqual(usesOf(WIRE_INPUTS.AUTOPILOT_KICKOFF, 'sessionId').count, 0);
-    assert.ok(after.since > before.since, `${after.since} > ${before.since}`);
   });
 
   test('a conflict refusal counts nothing', () => {
