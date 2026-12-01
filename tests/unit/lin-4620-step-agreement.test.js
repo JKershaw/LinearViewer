@@ -13,7 +13,8 @@
  * ended (`terminal`, `resolved`) exactly when the rule says its step has, and a finished run shows no lane as working or
  * waiting; the closer never selects a delivery whose step, by its own stored state, has ended. It also adds the KPIs
  * (`groupDispatchLineages`: a lineage's outcome is its step's stored outcome in the KPI words) and the pass records (the
- * run-records seam ends a run exactly when the post is its step's end).
+ * run-records seam ends a run exactly when the post is its step's end), follow-up force (forced exactly when the step has
+ * ended) and run liveness (the press-time disposition reads the step).
  *
  * Each surface reports, per delivery (row), `stepState` and `runState`, words from the vocabulary:
  * queued, working, waiting, parked, done, failed, stopped. Before the rule landed the surfaces reported only
@@ -52,6 +53,8 @@ import { closerCandidates } from '../../lib/ticket-close-closer.js';
 import { groupDispatchLineages } from '../../lib/dispatch-lineage.js';
 import { createRunRecords } from '../../lib/run-records.js';
 import { stepKeyOf, stepsAfterEntry } from '../../lib/step-state.js';
+import { followUpForLoop } from '../../lib/follow-up-dispatch.js';
+import { resolveDisposition, runLoopFactsOf } from '../../lib/run-liveness.js';
 
 const URL_KEY = 'acme';
 const NOW = Date.now();
@@ -458,5 +461,41 @@ describe('LIN-4623: the pass records read the rule (the run-records seam over th
       got[id] = ended.get(id) ?? null;
     }
     assert.deepEqual(got, RUN_END);
+  });
+});
+
+// ─── LIN-4623 (P4): follow-up force and run liveness, over the same fixture ──────────────────────────────────
+
+describe('LIN-4623: follow-up force reads the rule (followUpForLoop over the Loop read)', () => {
+  test('a follow-up is forced exactly when the delivery\'s step, as shown in its run, has ended', async () => {
+    const loops = await readLoops();
+    const got = {};
+    const want = {};
+    for (const c of CASES) {
+      got[c.row.id] = followUpForLoop(loops.get(c.row.id)).force;
+      want[c.row.id] = ENDED_STEP.has(c.step);
+    }
+    assert.deepEqual(got, want);
+  });
+});
+
+describe('LIN-4623: run liveness reads the rule (runLoopFactsOf over the store\'s step view, then resolveDisposition)', () => {
+  test('an ended step is resumable within the record window, a step waiting on a person is resumable, a working one is mid-turn', async () => {
+    const store = await seededStore({ history: structuredClone(CASES.map(c => c.row)), urlKey: URL_KEY });
+    const got = {};
+    const want = {};
+    for (const c of CASES) {
+      const doc = await store.historyCollection.findOne({ _id: c.row.id, urlKey: URL_KEY });
+      const view = await store.stepViewOfId(URL_KEY, c.row.id);
+      const facts = runLoopFactsOf(doc, { storedState: view.storedState, status: view.status, completedAt: view.completedAt });
+      got[c.row.id] = resolveDisposition(facts, { now: new Date(NOW) });
+      // The step's own stored state (not the run's view): e-worker-2 is stored working (quiet), so it reads mid-turn. A row
+      // with a stamp of its own has no live writer and ages from the stamp (resolveDisposition's stamp clause, LIN-3364):
+      // c-sup, stamped handed-on, is resumable though its step works on in c-wake.
+      const stored = view.storedState;
+      want[c.row.id] = ENDED_STEP.has(stored) || stored === 'waiting' || doc.bookkeeping ? 'resumable' : (stored === 'working' || stored === 'parked') ? 'mid-turn' : 'indeterminate';
+    }
+    assert.deepEqual(got, want);
+    assert.equal(got['b-build'], 'mid-turn', 'B: the build\'s own [done] is not its step\'s end: a rework is working, so it is mid-turn');
   });
 });

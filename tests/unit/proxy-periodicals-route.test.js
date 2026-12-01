@@ -33,15 +33,18 @@ const daysAgo = n => new Date(NOW - n * DAY_MS).toISOString();
 // positive-evidence fixtures below keep passing under the new gate; a case
 // exercising the negative direction passes `feedback` explicitly.
 function historyRow(overrides = {}) {
+  // LIN-4623: the default [done] lands at the row's own dispatch time, never before it (it was pinned ten days back, so a
+  // row dispatched later posted its end before it existed: the step-state rule reads that as the step picked up again).
+  const dispatchedAt = overrides.dispatchedAt ?? daysAgo(10);
   return {
     kind: 'periodical',
     periodicalId: TEMPLATE.id,
     promptName: TEMPLATE.title,
-    dispatchedAt: daysAgo(10),
+    dispatchedAt,
     status: 'taken',
     followUpTo: null,
     abort: false,
-    feedback: [{ message: '[done] Task completed', timestamp: daysAgo(10) }],
+    feedback: [{ message: '[done] Task completed', timestamp: dispatchedAt }],
     ...overrides
   };
 }
