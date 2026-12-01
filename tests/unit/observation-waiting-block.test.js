@@ -236,7 +236,7 @@ describe('the waiting line paint (LIN-3983, one line since LIN-4553)', () => {
     assert.deepEqual(plain(waitingLineWords({ questions: 1, runs: [] })), { questions: '1 question waiting →', runs: '', runHref: null });
     const one = [{ sessionId: 's-1', workspaceUrlKey: 'acme', title: 'x' }];
     assert.deepEqual(plain(waitingLineWords({ questions: 5, runs: one })),
-      { questions: '5 questions waiting →', runs: '1 run waiting →', runHref: '/workspace/acme/observation/session/s-1' });
+      { questions: '5 questions waiting →', runs: '1 run waiting →', runHref: '/workspace/acme/observation/run/s-1' });
     const two = [...one, { sessionId: 's-2', workspaceUrlKey: 'acme', title: 'y' }];
     assert.equal(waitingLineWords({ questions: 0, runs: two }).runHref, null, 'several runs link to the All filter, not to one run');
   });
@@ -259,7 +259,7 @@ describe('the waiting line paint (LIN-3983, one line since LIN-4553)', () => {
     const runs = byId(world, 'obs-waiting-runs');
     assert.equal(runs.hidden, false);
     assert.equal(runs.textContent, '1 run waiting →');
-    assert.equal(runs.getAttribute('href'), '/workspace/acme/observation/session/s-1');
+    assert.equal(runs.getAttribute('href'), '/workspace/acme/observation/run/s-1');
     assert.equal(byId(world, 'obs-waiting-questions').hidden, true, 'no question waits, so no question count');
     assert.equal(byId(world, 'obs-waiting-sep').hidden, true);
   });
@@ -462,7 +462,7 @@ describe('the standalone waiting read (decision 8, LIN-3983)', () => {
     await flush();
     const block = byId(world, 'obs-waiting');
     assert.equal(block.hidden, false, 'the line is shown on the standalone filter');
-    assert.equal(byId(world, 'obs-waiting-runs').getAttribute('href'), '/workspace/acme/observation/session/ap-1');
+    assert.equal(byId(world, 'obs-waiting-runs').getAttribute('href'), '/workspace/acme/observation/run/ap-1');
   });
 });
 

@@ -30,9 +30,11 @@ const item = (id, minutes) => ({
   dispatchedAt: minutesAgo(minutes), status: 'done', target: 'cli',
 });
 
-// One session that a worker left blocked (its agent status is `blocked`, which reads as waiting).
+// One session that a worker left blocked (its agent status is `blocked`, which reads as waiting). LIN-4622: whether a
+// session waits is the step-state rule's, which reads the run's own feedback, so the row is taken and its last event is
+// its `[blocked]` (the agent status stays: the view's `agentState` still reads it).
 const blockedSession = () => ({
-  dispatchQueueStore: { async listItems() { return []; }, async listHistory() { return { items: [item('d-1', 5)] }; } },
+  dispatchQueueStore: { async listItems() { return []; }, async listHistory() { return { items: [{ ...item('d-1', 5), status: 'taken', feedback: [{ message: '[blocked] which key?', timestamp: minutesAgo(4) }] }] }; } },
   agentStatusStore: { async listStatus() { return { items: [{ dispatchId: 'd-1', taskIdentifier: 'LIN-7', status: 'blocked', issueIdentifier: 'LIN-7', timestamp: minutesAgo(4) }] }; } },
 });
 
@@ -112,10 +114,12 @@ describe('LIN-4016 — the sessions route decides the word the fold paints', () 
     assert.equal(await parked(async () => ({ taskState: { state: 'needs-you' } })), 'needs you');
   });
 
-  test('a running session reads "running" whatever the park flag says', async () => {
-    const stores = { dispatchQueueStore: { async listItems() { return []; }, async listHistory() { return { items: [item('d-9', 5)] }; } }, agentStatusStore: { async listStatus() { return { items: [] }; } } };
+  // LIN-4622: a running session is a taken row with no end (a stored legacy `done` is a done row, by the rule), and its
+  // word is the step's, from STATE_WORDS: "working" (was "running").
+  test('a running session reads "working" whatever the park flag says', async () => {
+    const stores = { dispatchQueueStore: { async listItems() { return []; }, async listHistory() { return { items: [{ ...item('d-9', 5), status: 'taken' }] }; } }, agentStatusStore: { async listStatus() { return { items: [] }; } } };
     const res = await callRoute(async () => ({ taskState: { state: 'parked' } }), stores);
-    assert.equal(res.jsonBody.sessions[0].word, 'running');
+    assert.equal(res.jsonBody.sessions[0].word, 'working');
   });
 
   test('the fold paints the word it is given (the client decides no word)', async () => {
@@ -239,4 +243,45 @@ describe('LIN-4560 — the Sessions fold masks a row stored before intake maskin
     await flush(); await flush();
     assert.ok(container.innerHTML.includes(MASK) && !container.innerHTML.includes(FIXTURE_SECRETS.githubPat));
   });
+});
+
+// ─── LIN-4622 (finding-342e6d4b): the Dispatched Sessions glyph on Home and Swipe reads the rule's state ──────────
+
+/**
+ * The list over the real route on the step-agreement fixture (tests/fixtures/step-agreement-cases.js, the runs every P3
+ * surface is checked against in tests/unit/lin-4620-step-agreement.test.js): each row's glyph and `data-agent-state` say
+ * the rule's state for that run (`state`), never the agent's own per-row report (`agentState`), so a finished run never
+ * shows the running glyph beside a finished word. Kept here, not in the agreement suite, because this suite already
+ * loads the browser list as a classic script and the classic-loader census may only fall.
+ */
+async function readSessionsList(identifier, { home }) {
+  const { seededStore } = await import('../fixtures/dispatch-list-store.js');
+  const { URL_KEY, rowsOnScenarioTasks } = await import('../fixtures/step-agreement-cases.js');
+  const dispatchQueueStore = await seededStore({ history: rowsOnScenarioTasks(), urlKey: URL_KEY });
+  const router = createWorkspaceApiRoutes({ workspaceFromUrl: (req, res, next) => next(), dispatchQueueStore, agentStatusStore: { listStatus: async () => ({ items: [] }) } });
+  const res = { statusCode: 200, body: null, status(c) { this.statusCode = c; return this; }, json(b) { this.body = b; return this; } };
+  await getHandler(router, 'get', PATH)({ workspace: { urlKey: URL_KEY }, params: { urlKey: URL_KEY, identifier }, query: {} }, res, (err) => { if (err) throw err; });
+  assert.equal(res.statusCode, 200);
+  const world = loadWorld({ window: { escapeHtml, relativeTime: () => '', runPageHref: () => null, taskPageHref: () => '#', api: async () => res.body }, scripts: ['sessions.js'] });
+  const container = world.makeContainer();
+  world.window.SessionsSection.init(container, { urlKey: URL_KEY, identifier, home, stageWords: {} });
+  for (let i = 0; i < 4; i++) await flush();
+  // One entry per session, in the order the route sends them.
+  const entries = [...container.innerHTML.matchAll(/<div class="session-entry" data-agent-state="([^"]*)">\s*<div class="session-header">\s*<span class="session-state ([^"]*)">/g)]
+    .map(m => ({ attr: m[1], css: m[2] }));
+  assert.equal(entries.length, res.body.sessions.length, 'one entry per session');
+  return res.body.sessions.map((s, i) => ({ loopId: s.loopId, state: s.state, ...entries[i] }));
+}
+
+describe('LIN-4622 — the Dispatched Sessions glyph says the rule\'s state (finding-342e6d4b)', () => {
+  for (const home of [true, false]) {
+    test(`on ${home ? 'Home' : 'Swipe'}: no running glyph on a session the rule does not call running`, async () => {
+      const { SCENARIO_TASKS } = await import('../fixtures/step-agreement-cases.js');
+      const rows = [...await readSessionsList(SCENARIO_TASKS.A, { home }), ...await readSessionsList(SCENARIO_TASKS.D2, { home })];
+      for (const id of ['a-survey', 'a-plan', 'e-worker-1', 'e-worker-2']) assert.ok(rows.some(r => r.loopId === id), `${id} is listed`);
+      const mismatches = rows.filter(r => r.state !== 'running' && (r.css === 'state-running' || r.attr === 'running'));
+      assert.deepEqual(mismatches, [], 'no row the rule does not call running carries the running glyph');
+      for (const r of rows.filter(r => r.state === 'running')) assert.equal(r.css, 'state-running', `${r.loopId}: a running session shows the running glyph`);
+    });
+  }
 });

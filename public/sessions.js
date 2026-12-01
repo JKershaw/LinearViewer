@@ -41,8 +41,29 @@
     return STAGE_LABELS[stage] || stage || '—';
   }
 
-  function stateIndicator(agentState) {
-    return STATE_INDICATORS[agentState] || STATE_INDICATORS.queued;
+  // LIN-4622 (finding-342e6d4b): a row's glyph says the step-state rule's state for its run, the `state` the route sends
+  // beside the word (routes/workspace-api-run-evidence.js, the session states of lib/run-view.js), never the agent's own
+  // per-row report (`agentState`), so a finished run never shows the running glyph beside a finished word. Every way of
+  // stopping takes the dim tone, as the run page gives a stopped row (lib/render-run-steps.js `PILL_OF_STATE`).
+  const INDICATOR_OF_STATE = {
+    queued: 'queued',
+    running: 'running',
+    waiting: 'waiting',
+    done: 'complete',
+    failed: 'error',
+    stopped: 'queued',
+    aborted: 'queued',
+    cancelled: 'queued',
+    expired: 'queued',
+    closed: 'queued'
+  };
+
+  function indicatorKeyOf(state) {
+    return INDICATOR_OF_STATE[state] || 'queued';
+  }
+
+  function stateIndicator(state) {
+    return STATE_INDICATORS[indicatorKeyOf(state)];
   }
 
   // Home shows a ruling as the question card in the opened task, so the fold keeps only what a person wrote: a
@@ -107,7 +128,7 @@
   }
 
   function renderHomeSession(s, opts) {
-    const si = stateIndicator(s.agentState);
+    const si = stateIndicator(s.state);
     // LIN-4103 beat 3: the row paints the server's label and word (the box's own words; the server decides the parked and
     // unanswered exceptions), so the list and the box name a run the same way. The client decides no word.
     const stateWord = s.word || '';
@@ -122,7 +143,7 @@
       ? `<a class="session-run-link" data-testid="sessions-run-link" href="${esc(runHref)}">run ↗</a>`
       : '';
     return `
-      <div class="session-entry" data-agent-state="${esc(s.agentState || '')}">
+      <div class="session-entry" data-agent-state="${esc(indicatorKeyOf(s.state))}">
         <div class="session-header">
           <span class="session-state ${si.css}">${si.symbol}</span>
           <span class="session-stage">${esc(stage)}</span>
@@ -136,13 +157,13 @@
   }
 
   function renderSession(s) {
-    const si = stateIndicator(s.agentState);
+    const si = stateIndicator(s.state);
     const time = relativeTime(s.dispatchedAt);
     const summaryHtml = s.agentSummary
       ? `<div class="session-summary">${esc(s.agentSummary)}</div>`
       : '';
     return `
-      <div class="session-entry" data-agent-state="${esc(s.agentState || '')}">
+      <div class="session-entry" data-agent-state="${esc(indicatorKeyOf(s.state))}">
         <div class="session-header">
           <span class="session-state ${si.css}">${si.symbol}</span>
           <span class="session-stage badge">${esc(stageLabel(s.stage))}</span>

@@ -163,7 +163,7 @@ describe('LIN-3975 — an attempt links to its run page, or says why it cannot',
   test('an owner or member gets a link to the run page of an in-window attempt', () => {
     const html = trackOf([{ loop: recent }], { runLinks: true });
     const runId = runIdsOf('acme', [recent], NOW).get('l-recent');
-    const href = `/workspace/acme/observation/session/${encodeURIComponent(runId)}`;
+    const href = `/workspace/acme/observation/run/${encodeURIComponent(runId)}`;
     assert.match(html, new RegExp(`<a class="task-stage-run" data-testid="task-page-attempt-run" href="${href.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}">open run ›</a>`));
   });
 
@@ -175,7 +175,7 @@ describe('LIN-3975 — an attempt links to its run page, or says why it cannot',
 
   test('a guest (no run page to open) gets neither the link nor the reason', () => {
     const html = trackOf([{ loop: recent }, { loop: old }], { runLinks: false });
-    assert.doesNotMatch(html, /task-page-attempt-run|task-page-attempt-unlinked|observation\/session/);
+    assert.doesNotMatch(html, /task-page-attempt-run|task-page-attempt-unlinked|observation\/(?:run|session)\//);
   });
 
   test('the reason names the window from READ_HORIZON_DAYS, so it cannot drift', () => {

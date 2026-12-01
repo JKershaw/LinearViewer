@@ -22,7 +22,7 @@ const KNOWN = [
   ['/observation', 'GET', 'POST'],
   ['/api/dashboard/sessions', 'GET', 'POST'],
   ['/api/dashboard/loops', 'GET', 'DELETE'],
-  ['/observation/session/s1', 'GET', 'POST'],
+  ['/observation/run/s1', 'GET', 'POST'],
   ['/api/run/r1/pr-state', 'GET', 'POST'],
   ['/api/run/r1/proposals/p1/apply', 'POST', 'GET'],
   ['/api/run/r1/proposals/p1/decline', 'POST', 'GET'],

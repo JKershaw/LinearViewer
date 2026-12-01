@@ -3,7 +3,7 @@
  *
  * The load-bearing test is the EQUIVALENCE SPIKE: a fixture where one issue spans
  * two sessions plus a manual dispatch, asserting the issue-set-scoped recompute
- * yields session docs BYTE-IDENTICAL to a full `getSessionsForWorkspace` build.
+ * yields session docs BYTE-IDENTICAL to a full `getRunsForWorkspace` build.
  * That pins the one behaviour that could silently diverge — agent-status window
  * attribution across sessions that share an issue.
  */
@@ -14,7 +14,7 @@ import { DispatchQueueStore } from '../../lib/dispatch-store.js';
 import { AgentStatusStore } from '../../lib/agent-status-store.js';
 import { ObservationSessionsStore } from '../../lib/observation-sessions-store.js';
 import { createObservationMaterializer } from '../../lib/observation-sessions-materializer.js';
-import { getSessionsForWorkspace } from '../../lib/pipeline-loops.js';
+import { getRunsForWorkspace } from '../../lib/pipeline-loops.js';
 
 const URL_KEY = 'acme';
 const T0 = Date.now() - 60 * 60 * 1000; // 1h ago; everything stays inside the 30-day window
@@ -104,7 +104,7 @@ test('EQUIVALENCE: issue-set recompute == full build for sessions sharing an iss
   const { dispatchStore, agentStatusStore, observationSessionsStore, materializer } = ctx;
 
   // The ground truth: the live whole-workspace reconstruction the feed runs today.
-  const full = await getSessionsForWorkspace(URL_KEY, { dispatchStore, agentStatusStore, lean: true });
+  const full = await getRunsForWorkspace(URL_KEY, { dispatchStore, agentStatusStore, lean: true });
   const fullById = new Map(full.map(s => [s.sessionId, s]));
   // LIN-1194: the live full build now ALSO emits the manual sessionless cli
   // dispatch (M1) as a standalone single-loop session keyed by its own dispatch id.
@@ -131,7 +131,7 @@ test('rebuildForWrite by sessionId reconstructs that session\'s full closure (by
   seedSpanningFixture(ctx);
   const { dispatchStore, agentStatusStore, observationSessionsStore, materializer } = ctx;
 
-  const full = await getSessionsForWorkspace(URL_KEY, { dispatchStore, agentStatusStore, lean: true });
+  const full = await getRunsForWorkspace(URL_KEY, { dispatchStore, agentStatusStore, lean: true });
   const fullS1 = full.find(s => s.sessionId === 'S1');
 
   // A worker-dispatch write carries only its sessionId; the materializer must still
@@ -148,7 +148,7 @@ test('rebuildForWrite by sessionId reconstructs that session\'s full closure (by
 // NO issueIdentifier at all (that's the whole point of "general"). Before the
 // R1 fix this anchor was dropped by `_buildLoops` as "malformed" (so the pure
 // build never saw it either), AND even once retained, the materialized
-// incremental rebuild (`getSessionsForIssues`, issue-scoped by construction)
+// incremental rebuild (`getRunsForIssues`, issue-scoped by construction)
 // could never discover it — no issue in its closure is ever this anchor's own
 // id. Both halves are exercised here.
 function seedGeneralBudgetedFixture({ historyCollection, statusCollection }) {
@@ -165,7 +165,7 @@ test('LIN-2934 R1: a GENERAL (goal-only) run\'s materialized session doc carries
   seedGeneralBudgetedFixture(ctx);
   const { agentStatusStore, observationSessionsStore, materializer } = ctx;
 
-  const full = await getSessionsForWorkspace(URL_KEY, { dispatchStore: ctx.dispatchStore, agentStatusStore, lean: true });
+  const full = await getRunsForWorkspace(URL_KEY, { dispatchStore: ctx.dispatchStore, agentStatusStore, lean: true });
   const fullSG = full.find(s => s.sessionId === 'SG');
   assert.ok(fullSG, 'sanity: the pure build must find the general run\'s session at all — this is exactly the gap R1 closes');
   assert.deepEqual(fullSG.taskPosition, { count: 1, maxTasks: 3 });
@@ -216,7 +216,7 @@ test('LIN-2934 (S5): iteration is numbered PER anchor, not across all general ru
   archive(historyCollection, { id: 'WG2-1', issueIdentifier: 'LIN-810', sessionId: 'SG2', dispatchedAtMs: min(104), resolvedAtMs: min(107), feedback: [{ message: '[done] shipped WG2-1', tsMs: min(107) }] });
   status(statusCollection, { id: 'AS-sg2-w1', taskIdentifier: 'LIN-810', tsMs: min(105) });
 
-  const full = await getSessionsForWorkspace(URL_KEY, { dispatchStore: ctx.dispatchStore, agentStatusStore, lean: true });
+  const full = await getRunsForWorkspace(URL_KEY, { dispatchStore: ctx.dispatchStore, agentStatusStore, lean: true });
   const fullSG1 = full.find(s => s.sessionId === 'SG1');
   const fullSG2 = full.find(s => s.sessionId === 'SG2');
   assert.ok(fullSG1 && fullSG2, 'both general runs must surface in the same full build');
@@ -237,7 +237,7 @@ test('LIN-2934 (S5): iteration is numbered PER anchor, not across all general ru
 // under a free-form taskIdentifier — 'GOAL', matching the review's own probe —
 // that has nothing to do with the anchor's dispatch id). `_buildLoops` (T2)
 // already knows how to fall back to a dispatchId-keyed match for an anchorless
-// bucket, but only when it is GIVEN those rows: `getSessionsForIssues`
+// bucket, but only when it is GIVEN those rows: `getRunsForIssues`
 // (issue-scoped, used by both the incremental materializer and the dashboard
 // point read) fetched agent-status per-issue by `taskIdentifier` only, so an
 // anchor's own status row was invisible on that path even though the full
@@ -259,7 +259,7 @@ test('LIN-2934 (D1): a GENERAL anchor\'s own agent-status reaches the materializ
   seedGeneralAnchorStatusFixture(ctx);
   const { agentStatusStore, observationSessionsStore, materializer } = ctx;
 
-  const full = await getSessionsForWorkspace(URL_KEY, { dispatchStore: ctx.dispatchStore, agentStatusStore, lean: true });
+  const full = await getRunsForWorkspace(URL_KEY, { dispatchStore: ctx.dispatchStore, agentStatusStore, lean: true });
   const fullSG3 = full.find(s => s.sessionId === 'SG3');
   assert.ok(fullSG3, 'sanity: the pure full-workspace build finds the general run');
   const fullAnchorLoop = fullSG3.loops.find(l => l.loopId === 'SG3');
@@ -277,7 +277,7 @@ test('LIN-2934 (D1): a GENERAL anchor\'s own agent-status reaches the materializ
   assert.strictEqual(incrementalAnchorLoop.agentStatus, 'blocked');
 
   // Confirmed reachable through the dashboard point-read path too (S6):
-  // pointReadSession calls the SAME getSessionsForIssues, so the point-read
+  // pointReadSession calls the SAME getRunsForIssues, so the point-read
   // session doc must carry the same anchor fields.
   const point = await observationSessionsStore.getSession(URL_KEY, 'SG3');
   const pointAnchorLoop = point.loops.find(l => l.loopId === 'SG3');
@@ -304,7 +304,7 @@ test('LIN-1307: rebuildForWrite by sessionId pulls in a followUpTo-linked reply 
   seedFollowUpFixture(ctx);
   const { dispatchStore, agentStatusStore, observationSessionsStore, materializer } = ctx;
 
-  const full = await getSessionsForWorkspace(URL_KEY, { dispatchStore, agentStatusStore, lean: true });
+  const full = await getRunsForWorkspace(URL_KEY, { dispatchStore, agentStatusStore, lean: true });
   const fullS = full.find(s => s.sessionId === 'S');
   assert.ok(fullS.loops.some(l => l.loopId === 'F'), 'the live build stitches F into S via the followUpTo chain (LIN-1292)');
 
@@ -322,7 +322,7 @@ test('LIN-1307: rebuildForWrite by the follow-up\'s OWN issueIdentifier resolves
   seedFollowUpFixture(ctx);
   const { dispatchStore, agentStatusStore, observationSessionsStore, materializer } = ctx;
 
-  const full = await getSessionsForWorkspace(URL_KEY, { dispatchStore, agentStatusStore, lean: true });
+  const full = await getRunsForWorkspace(URL_KEY, { dispatchStore, agentStatusStore, lean: true });
   const fullS = full.find(s => s.sessionId === 'S');
 
   // A write on F's own issue (e.g. the reply's own addFeedback) must still find
@@ -346,7 +346,7 @@ test('LIN-1307: a followUpTo chain rooted at a standalone/manual dispatch is nev
   archive(historyCollection, { id: 'F2', issueIdentifier: 'LIN-504', followUpTo: 'M2', kind: 'custom', dispatchedAtMs: min(52), resolvedAtMs: min(53) });
   status(statusCollection, { id: 'AS-m2', taskIdentifier: 'LIN-503', tsMs: min(50) + 15 * 1000 });
 
-  const full = await getSessionsForWorkspace(URL_KEY, { dispatchStore, agentStatusStore, lean: true });
+  const full = await getRunsForWorkspace(URL_KEY, { dispatchStore, agentStatusStore, lean: true });
   assert.deepEqual(full.map(s => s.sessionId).sort(), ['M2'], 'the live build stitches F2 into M2\'s own standalone session (LIN-1292), never a separate one');
 
   await materializer.rebuildForWrite(URL_KEY, { issueIdentifier: 'LIN-504' });
@@ -366,7 +366,7 @@ test('LIN-1341: a STAMPED followUpTo chain rooted at a standalone/manual dispatc
   archive(historyCollection, { id: 'F3', issueIdentifier: 'LIN-506', followUpTo: 'M3', sessionGroupId: 'M3', kind: 'custom', dispatchedAtMs: min(56), resolvedAtMs: min(57) });
   status(statusCollection, { id: 'AS-m3', taskIdentifier: 'LIN-505', tsMs: min(54) + 15 * 1000 });
 
-  const full = await getSessionsForWorkspace(URL_KEY, { dispatchStore, agentStatusStore, lean: true });
+  const full = await getRunsForWorkspace(URL_KEY, { dispatchStore, agentStatusStore, lean: true });
   assert.deepEqual(full.map(s => s.sessionId).sort(), ['M3'], 'the live build still stitches F3 into M3\'s standalone session');
 
   await materializer.rebuildForWrite(URL_KEY, { issueIdentifier: 'LIN-506' });
@@ -388,7 +388,7 @@ test('LIN-1341: a STAMPED followUpTo reply closure is discovered via the direct 
   const f = historyCollection._docs.find(d => d._id === 'F');
   f.sessionGroupId = 'S';
 
-  const full = await getSessionsForWorkspace(URL_KEY, { dispatchStore, agentStatusStore, lean: true });
+  const full = await getRunsForWorkspace(URL_KEY, { dispatchStore, agentStatusStore, lean: true });
   const fullS = full.find(s => s.sessionId === 'S');
 
   await materializer.rebuildForWrite(URL_KEY, { sessionId: 'S' });
@@ -428,7 +428,7 @@ test('LIN-2243: a worker-lane dispatch (plain kind, self-stamped readable sessio
   });
   status(statusCollection, { id: 'AS-lane', taskIdentifier: 'LIN-2242', tsMs: min(61) });
 
-  const full = await getSessionsForWorkspace(URL_KEY, { dispatchStore, agentStatusStore, lean: true });
+  const full = await getRunsForWorkspace(URL_KEY, { dispatchStore, agentStatusStore, lean: true });
   assert.deepEqual(full.map(s => s.sessionId), ['voyage-lane-codification-2026-08-23'], 'the live build already groups the lane under its stamped id');
 
   await materializer.rebuildForWrite(URL_KEY, { issueIdentifier: 'LIN-2242' });
@@ -445,7 +445,7 @@ test('backfillWorkspace persists every full-build session and sets the marker', 
 
   await materializer.backfillWorkspace(URL_KEY);
 
-  const full = await getSessionsForWorkspace(URL_KEY, { dispatchStore, agentStatusStore, lean: true });
+  const full = await getRunsForWorkspace(URL_KEY, { dispatchStore, agentStatusStore, lean: true });
   const { sessions, backfilledAt } = await observationSessionsStore.findByWorkspace(URL_KEY);
 
   assert.ok(backfilledAt, 'marker set so an empty workspace stops re-fanning');

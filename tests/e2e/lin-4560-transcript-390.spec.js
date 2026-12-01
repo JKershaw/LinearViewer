@@ -90,7 +90,7 @@ test.describe('LIN-4560: the transcript at 390px, light and dark', () => {
   for (const theme of ['light', 'dark']) {
     test(`run page (${theme}): no sideways overflow with a long token, a code block and an opened child thread`, async ({ page, workerUrlKey }, testInfo) => {
       const sessionId = await sessionIdOf(page, workerUrlKey);
-      await page.goto(`/workspace/${workerUrlKey}/observation/session/${encodeURIComponent(sessionId)}`);
+      await page.goto(`/workspace/${workerUrlKey}/observation/run/${encodeURIComponent(sessionId)}`);
       await page.waitForLoadState('networkidle');
       await setTheme(page, theme);
       // The worker's row holds the transcript (the anchor's has none); open it.

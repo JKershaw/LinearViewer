@@ -15,6 +15,15 @@
  * `bodyOf` is that body: the viewer checks below compare bodies, since an owner's page sits in the rail's frame and a
  * guest's in the public frame.
  *
+ * LIN-4622 (P3 of LIN-4617): a session's state is its step's, from the step-state rule (lib/task-page-loader.js
+ * `sessionStateOf`; these hand-built loops carry no step view, so `stepStatesOfLoops` reads them as a run read groups
+ * them), and every state word comes from STATE_WORDS. Re-recorded; only these lines moved:
+ *   - every "running" stage state, session line and details count → "working" (the step's word);
+ *   - lin-3351's aborted attempt and its details count: "aborted" → "stopped" (every way of stopping is stopped);
+ *   - running-blocked-repeat's impl-2, whose reply (impl-3) took it over: `data-state` "continued" → "done" (it reads its
+ *     step's state; the word was already "done"), and its time 13:00 (the reply's dispatch) → 13:30 (the step's end: the
+ *     reply's `[done]`).
+ *
  * Also pinned here:
  *   - the page order (answer → stages → pull request → docs → details → share; LIN-4537 retired brief/recap);
  *   - `renderOwnerControls` is the ONLY owner/guest difference: owner HTML with

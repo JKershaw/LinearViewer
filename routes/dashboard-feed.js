@@ -18,14 +18,17 @@
 import { Router } from 'express';
 import { keepaliveError } from '../lib/errors.js';
 import { renderErrorPage } from '../lib/render-pages.js';
-import { getLoopsForWorkspace, getSessionsForWorkspace } from '../lib/pipeline-loops.js';
-import { isTerminalLoop, enrichLoop, sessionIsTerminal } from '../lib/run-loop-state.js';
+import { getLoopsForWorkspace, getRunsForWorkspace } from '../lib/pipeline-loops.js';
+import { enrichLoop } from '../lib/run-loop-state.js';
 import { armKeepalive } from '../lib/http-keepalive.js';
 import { toEpochMs } from '../lib/utils/time.js';
 import { stageLabel, ORCHESTRATION_KINDS } from '../lib/run-view.js';
 import { requestFeatureFlags } from '../lib/run-controls.js';
 import { findAnchorLoop, childLoops } from '../lib/session-summary.js';
-import { STALE_AFTER_MS, WORKSPACE_FANOUT_CONCURRENCY, settleWithConcurrency, isStandaloneSession, deriveSessionStatus, deriveSessionWaiting, waitingLoops, loopActivityMs, peakToolCount, deriveFeedStatusLine, connectedWorkspaces } from './dashboard-session-state.js';
+import { RECENT_ACTIVITY_MS, STEP_STATE_WORDS, isEndedState, stepStateOfLoop } from '../lib/step-state.js';
+import { runStatesOfSession } from '../lib/run-view.js';
+import { computeSupersededLoopIds } from '../lib/loop-supersede.js';
+import { ACTIVE_WINDOW_MS, WORKSPACE_FANOUT_CONCURRENCY, settleWithConcurrency, isStandaloneSession, deriveSessionStatus, deriveSessionWaiting, loopActivityMs, peakToolCount, deriveFeedStatusLine, connectedWorkspaces } from './dashboard-session-state.js';
 
 // Default archive page size for the observation /sessions feed (LIN-631). The
 // client requests this many archived sessions per "load more"; the server caps
@@ -94,9 +97,11 @@ function sessionActivityMs(enrichedLoops, session) {
 // surface on the card. Prefer the most-recently-active among the still-running
 // runs (what the session is doing right now); fall back to the most-recent
 // terminal run's kind (what it last did) when nothing is live.
-function recentRun(children) {
-  const live = children.filter(l => !isTerminalLoop(l));
-  const pool = live.length ? live : children.filter(isTerminalLoop);
+function recentRun(children, stepOf) {
+  // LIN-4622: live is the step-state rule's (its step has not ended), not the run's own markers.
+  const ended = (l) => isEndedState(stepOf(l));
+  const live = children.filter(l => !ended(l));
+  const pool = live.length ? live : children.filter(ended);
   let best = null;
   for (const l of pool) {
     if (!best || loopActivityMs(l) >= loopActivityMs(best)) best = l;
@@ -104,8 +109,8 @@ function recentRun(children) {
   return best;
 }
 
-function recentRunKind(children) {
-  const best = recentRun(children);
+function recentRunKind(children, stepOf) {
+  const best = recentRun(children, stepOf);
   return best ? (best.kind || null) : null;
 }
 
@@ -114,9 +119,26 @@ function recentRunKind(children) {
 // One run's projection for the feed (the progress-bar segment and its Level-3
 // drill-down payload). Every key is an allow-list entry, in the order the client
 // sees it: the identity block, then the telemetry block, spread in place.
-function projectRun(l) {
-  return { ...runIdentity(l), ...runTelemetry(l) };
+/**
+ * One run of the card. LIN-4622: its `agentState` (the client's segment vocabulary) and `words` are its step's state by
+ * the step-state rule, worded from STATE_WORDS, so a segment never says running under a finished run.
+ */
+function projectRun(l, step) {
+  return { ...runIdentity(l), agentState: AGENT_STATE_OF_STEP[step] ?? 'running', words: STEP_STATE_WORDS[step] ?? null, ...runTelemetry(l) };
 }
+
+/** The client's segment state (public/observation.js RUN_STATE) for each step state. */
+const AGENT_STATE_OF_STEP = Object.freeze({ queued: 'queued', working: 'running', parked: 'running', waiting: 'waiting', done: 'complete', failed: 'error', stopped: 'stopped' });
+
+/** The word each card status says (LIN-4622: from STATE_WORDS). `stale` is a recency flag, not a state: the client's "idle". */
+const STATUS_WORDS = Object.freeze({
+  'in-progress': STEP_STATE_WORDS.working,
+  waiting: STEP_STATE_WORDS.waiting,
+  done: STEP_STATE_WORDS.done,
+  'done-with-warning': STEP_STATE_WORDS.done,
+  error: STEP_STATE_WORDS.failed,
+  stopped: STEP_STATE_WORDS.stopped,
+});
 
 function runIdentity(l) {
   return {
@@ -251,13 +273,18 @@ export function buildSessionPayload(session, ws, taskDone = false, lastActivityO
   const anchor = findAnchorLoop(session);
   const enriched = (Array.isArray(session.loops) ? session.loops : []).map(enrichLoop);
   const children = childLoops(session).map(enrichLoop);
-  const terminal = sessionIsTerminal(session);
+  // LIN-4622: the run's state and each run's step state are the step-state rule's (lib/run-view.js
+  // `runStatesOfSession`), the same reading the run page takes; a finished run shows nothing running.
+  const { runState, stepOfLoop } = runStatesOfSession(session);
+  const stepOf = (l) => stepOfLoop.get(l.loopId) ?? 'queued';
+  const terminal = isEndedState(runState);
   const lastActivityMs = lastActivityOverrideMs != null ? lastActivityOverrideMs : sessionActivityMs(enriched, session);
 
-  // Derived staleness (Bug 3): a non-terminal session with no activity for >24h
-  // is bucketed out of Active. Purely derived from lastActivityMs — never a
-  // mutation — so a later heartbeat advances lastActivity and un-stales it.
-  const stale = !terminal && lastActivityMs > 0 && (Date.now() - lastActivityMs) > STALE_AFTER_MS;
+  // Derived staleness (Bug 3): an unfinished run with no activity for longer than the one notion of "recently active"
+  // (LIN-4622: `RECENT_ACTIVITY_MS`, 15 minutes, lib/step-state.js; it was 24 hours) reads idle. Purely derived from
+  // lastActivityMs, never a mutation, so a later heartbeat advances lastActivity and un-stales it. Which tab a run sits
+  // in is a separate, 24-hour window (`ACTIVE_WINDOW_MS`).
+  const stale = !terminal && lastActivityMs > 0 && (Date.now() - lastActivityMs) > RECENT_ACTIVITY_MS;
 
   // Session-level "waiting on user" rollup (LIN-1005): unions any agent-status
   // `blocked` run and any latest `[blocked]` feedback marker across
@@ -266,19 +293,24 @@ export function buildSessionPayload(session, ws, taskDone = false, lastActivityO
   // the session anchor can post `[done]` while a worker loop lingers `[blocked]`, so
   // the raw rollup must be `&&`-gated on session terminality or the flag contradicts
   // the `done` status ("a finished session is never waiting", LIN-1005 review).
-  const { waiting: rawWaiting, message: rawWaitingMessage, producerLoopId, decision, decisionCase } = deriveSessionWaiting(enriched);
-  const waiting = !terminal && rawWaiting;
-  const waitingMessage = waiting ? rawWaitingMessage : null;
+  // LIN-4622: whether the run waits on you is the rule's (a step of it is waiting, and the run has not ended); the
+  // rollup only supplies what was asked and by which delivery.
+  const { message: rawWaitingMessage, producerLoopId: rolledProducer, decision, decisionCase } = deriveSessionWaiting(enriched);
+  const superseded = computeSupersededLoopIds(enriched);
+  const asking = enriched.filter(l => stepOf(l) === 'waiting' && !superseded.has(l.loopId));
+  const waiting = !terminal && asking.length > 0;
+  const producerLoopId = rolledProducer ?? (asking.at(-1)?.loopId ?? null);
+  const waitingMessage = waiting ? (rawWaitingMessage ?? asking.at(-1)?.waitingMessage ?? null) : null;
   // LIN-3983: every loop this session is waiting on, by id, for the Observation
-  // waiting block (see `waitingLoops`). Empty when terminal, like waitingMessage.
-  const waitingLoopIds = waiting ? waitingLoops(enriched).map(l => l.loopId) : [];
+  // waiting block. Empty when terminal, like waitingMessage.
+  const waitingLoopIds = waiting ? asking.map(l => l.loopId) : [];
   // LIN-3983 PR 2: the run the card's state is about, for its stage word and how long it has run: the
   // waiting question's producer when the session waits, else its most recent worker run (an orchestration
   // row, such as the autopilot anchor, names no stage of its own), else its most recent run of any kind.
   // Read at request time from the loops already built, so no stored field and no BUILDER_VERSION bump.
   const stageRun = (waiting && enriched.find(l => l.loopId === producerLoopId))
-    || recentRun(children.filter(l => !ORCHESTRATION_KINDS.has(l.kind)))
-    || recentRun(children);
+    || recentRun(children.filter(l => !ORCHESTRATION_KINDS.has(l.kind)), stepOf)
+    || recentRun(children, stepOf);
   const stageSinceMs = toEpochMs(stageRun?.dispatchedAt);
 
   // Sessions-tab discriminators (LIN-1194), both additive fields the Autopilot
@@ -303,7 +335,9 @@ export function buildSessionPayload(session, ws, taskDone = false, lastActivityO
   const status = deriveSessionStatus({
     terminal,
     stale,
-    hasError: enriched.some(l => l.agentState === 'error'),
+    // LIN-4622: a step of the run failed, by the rule (an abort is stopped, not failed).
+    hasError: runState === 'failed' || enriched.some(l => stepOf(l) === 'failed'),
+    stopped: runState === 'stopped',
     waiting,
     taskDone
   });
@@ -315,7 +349,7 @@ export function buildSessionPayload(session, ws, taskDone = false, lastActivityO
   // agent summary, and its issueUrl. This stays inside the per-poll cost
   // contract: it is pure Mongo, no Linear call and no LLM (the on-demand
   // run-summary recap is fetched lazily, per node, by the client; LIN-595).
-  const runs = children.map(projectRun);
+  const runs = children.map(l => projectRun(l, stepOf(l)));
 
   return {
     sessionId: session.sessionId,
@@ -323,6 +357,9 @@ export function buildSessionPayload(session, ws, taskDone = false, lastActivityO
     workspaceName: ws.name || ws.urlKey,
     ...sessionIdentity(session, anchor),
     status,
+    // LIN-4622: the run's state (lib/step-state.js) and the word the card says for its status, from STATE_WORDS.
+    runState,
+    stateWords: STATUS_WORDS[status] ?? null,
     terminal,
     stale,
     // Sessions-tab discriminators (LIN-1194; additive, Autopilot ignores them).
@@ -346,7 +383,7 @@ export function buildSessionPayload(session, ws, taskDone = false, lastActivityO
     decisionCase,
     runCount: runs.length,
     runs,
-    recentKind: recentRunKind(children),
+    recentKind: recentRunKind(children, stepOf),
     dispatchedAt: session.dispatchedAt || null,
     completedAt: session.completedAt || null,
     lastActivity: lastActivityMs ? new Date(lastActivityMs).toISOString() : null,
@@ -372,7 +409,7 @@ export function buildSessionPayload(session, ws, taskDone = false, lastActivityO
  *   materialized `observation-sessions` store. The Sessions tab (LIN-1194) needs this
  *   because the materializer's discovery (`_sessionsTouchingIssue`) only marks
  *   autopilot/explicit-`sessionId` rows as session targets, so a store-backed read
- *   stays blind to standalone dispatches even after the `_buildSessions` pass-3
+ *   stays blind to standalone dispatches even after the `buildRuns` pass-3
  *   extension. Reading live sidesteps that second seam entirely (V1).
  * @returns {Promise<Array<Object>>}
  */
@@ -388,7 +425,7 @@ export async function mergeSessions(workspaces, { live = false, session = null }
   const sessionsForWorkspace = async (ws) => {
     // Sessions tab (LIN-1194): skip the materialized store and read live, so
     // standalone sessions (which the materializer never discovers) surface.
-    if (live) return getSessionsForWorkspace(ws.urlKey, { ...loopDeps, lean: true });
+    if (live) return getRunsForWorkspace(ws.urlKey, { ...loopDeps, lean: true });
     if (observationSessionsStore) {
       const { sessions, backfilledAt } = await observationSessionsStore.findByWorkspace(ws.urlKey);
       // Hit: derived docs exist, OR the workspace was backfilled and is genuinely
@@ -401,7 +438,7 @@ export async function mergeSessions(workspaces, { live = false, session = null }
         Promise.resolve(observationMaterializer.backfillWorkspace(ws.urlKey)).catch(() => {});
       }
     }
-    return getSessionsForWorkspace(ws.urlKey, { ...loopDeps, lean: true });
+    return getRunsForWorkspace(ws.urlKey, { ...loopDeps, lean: true });
   };
 
   // Bounded fan-out so peak memory tracks a couple of workspaces, not all
@@ -677,7 +714,7 @@ function observationPage({ renderObservationPage, getDeployInfo, getOpenRouterSo
 function recentlyActiveAt(now) {
   return (s) => {
     const t = Date.parse(s.lastActivity);
-    return Number.isFinite(t) && (now - t) <= STALE_AFTER_MS;
+    return Number.isFinite(t) && (now - t) <= ACTIVE_WINDOW_MS;
   };
 }
 
@@ -698,7 +735,7 @@ function splitSessionsFeed(merged, isSessionsView) {
   // Autopilot view — UNCHANGED (LIN-631): recency-only Active/Archive split
   // (Active iff touched within 24h, regardless of terminal state), mirrored
   // in public/observation.js so server and client buckets agree. Standalone
-  // sessions are filtered OUT so extending `_buildSessions` cannot leak them
+  // sessions are filtered OUT so extending `buildRuns` cannot leak them
   // into the existing feed on a live-fallback read (LIN-1194, concern #1).
   const feed = merged.filter(s => !s.standalone);
   return {
@@ -764,7 +801,7 @@ function sessionsFeed(ctx) {
 
 // ─── Merged cross-workspace loops (flat poll source) ──────────────────────────
 
-function loopsFeed({ mergeLoops, recentLimit }) {
+function loopsFeed({ loopDeps, recentLimit }) {
   return async (req, res) => {
     const workspaces = connectedWorkspaces(req.session);
 
@@ -772,9 +809,12 @@ function loopsFeed({ mergeLoops, recentLimit }) {
     // bound the request with a keepalive heartbeat, not a blanket store limit.
     const keepalive = armKeepalive(res);
     try {
-      const merged = await mergeLoops(workspaces);
-      const active = merged.filter(l => !isTerminalLoop(l));
-      const recent = merged.filter(isTerminalLoop).slice(0, recentLimit);
+      // LIN-4622: active or recent is the step-state rule's (each run's step has not ended, as its run shows it), so
+      // the read asks for the step views; a delivery a later one took over is as finished as its step.
+      const merged = await mergeLoopsFor(workspaces, { ...loopDeps, steps: true });
+      const ended = (l) => isEndedState(stepStateOfLoop(l).state);
+      const active = merged.filter(l => !ended(l));
+      const recent = merged.filter(ended).slice(0, recentLimit);
 
       keepalive.send(200, {
         workspaces,

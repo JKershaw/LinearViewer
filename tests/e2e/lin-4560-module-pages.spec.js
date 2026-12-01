@@ -96,7 +96,7 @@ test.describe('LIN-4560: the run page and Dispatch load their page scripts as mo
     const sessionId = await sessionIdOf(page, workerUrlKey);
     const errors = watchErrors(page);
     const scripts = await watchScripts(page);
-    const res = await page.goto(`/workspace/${workerUrlKey}/observation/session/${encodeURIComponent(sessionId)}`);
+    const res = await page.goto(`/workspace/${workerUrlKey}/observation/run/${encodeURIComponent(sessionId)}`);
     expect(res.status()).toBe(200);
     await expectModule(page, '/session.js');
     await expectModule(page, '/question-records.js');

@@ -91,8 +91,10 @@ const CARDS = {
   waitingWithChoices: () => ({ sessionId: 'S', loops: [anchor(), blocked({ loopId: 'w', decision })] }),
   waitingPlain: () => ({ sessionId: 'S', loops: [anchor(), blocked({ loopId: 'w' })] }),
   waitingNoMessage: () => ({ sessionId: 'S', loops: [anchor(), blocked({ loopId: 'w', waitingMessage: null, wakeMarker: null, decision })] }),
-  done: () => ({ sessionId: 'S', loops: [anchor({ agentState: 'complete', resolvedAt: RECENT, wakeMarker: 'done', waitingMessage: '[done] shipped' }), loop({ loopId: 'w', agentState: 'complete', resolvedAt: RECENT })] }),
-  failed: () => ({ sessionId: 'S', loops: [anchor({ agentState: 'error', resolvedAt: RECENT }), loop({ loopId: 'w', agentState: 'error', resolvedAt: RECENT })] }),
+  // LIN-4622: a finished or failed run carries the end the loop builder read off its rows (`terminalStatus`); the
+  // step-state rule reads that, never the agent-status `agentState` alone.
+  done: () => ({ sessionId: 'S', loops: [anchor({ agentState: 'complete', terminalStatus: 'done', resolvedAt: RECENT, wakeMarker: 'done', waitingMessage: '[done] shipped' }), loop({ loopId: 'w', agentState: 'complete', terminalStatus: 'done', resolvedAt: RECENT })] }),
+  failed: () => ({ sessionId: 'S', loops: [anchor({ agentState: 'error', terminalStatus: 'failed', resolvedAt: RECENT }), loop({ loopId: 'w', agentState: 'error', terminalStatus: 'failed', resolvedAt: RECENT })] }),
   idle: () => ({ sessionId: 'S', loops: [anchor({ dispatchedAt: LONG_AGO }), loop({ loopId: 'w', dispatchedAt: LONG_AGO })] }),
   untitled: () => ({ sessionId: 'S', loops: [anchor(), loop({ loopId: 'w', issueIdentifier: null, issueTitle: null, kind: 'implementation' })] }),
   // LIN-4555: a run dispatched on its own (no autopilot anchor): the feed's session has no seedIssue, only the one task it touched.
@@ -136,13 +138,15 @@ describe('a card says its state once (LIN-3983 PR 2)', () => {
   }
 });
 
+// LIN-4622: the words are STATE_WORDS' (the run state's, sent by the server), the words the run page and the task page
+// use: a running run reads "working" and a waiting one "needs you" (were "running" and "waiting"). Idle is a recency flag.
 describe('the pill words are the task page\'s own (LIN-3983 PR 2)', () => {
-  test('a running, waiting, finished, failed and idle card read running, waiting, done, failed, idle', async (t) => {
+  test('a running, waiting, finished, failed and idle card read working, needs you, done, failed, idle', async (t) => {
     const { world, page } = await loadPage({ workspaces: [WS] });
     t.after(() => world.restore());
     const word = (name) => pillWord(paint(page, buildSessionPayload(CARDS[name](), WS, false)));
-    assert.equal(word('running'), 'running');
-    assert.equal(word('waitingPlain'), 'waiting');
+    assert.equal(word('running'), 'working');
+    assert.equal(word('waitingPlain'), 'needs you');
     assert.equal(word('done'), 'done');
     assert.equal(word('failed'), 'failed');
     assert.equal(word('idle'), 'idle');
@@ -241,5 +245,52 @@ describe('a failed card keeps its summarise control (LIN-3983 PR 2)', () => {
     assert.equal(pillWord(html), 'failed');
     assert.match(html, /obs-summary-gen/, 'the explicit summarise control is still there');
     assert.match(visibleText(html), /last activity/);
+  });
+});
+
+// ─── LIN-4622 (finding-8dfdc4b3, part 1): with no server words, the card says the STATE_WORDS word ─────────────────
+
+/**
+ * The card and its run segments paint the server's words (`stateWords`, `runs[].words`). A payload without them (an
+ * older server, a cached payload) falls back to the client's own table, and that table's words are the shared ones
+ * (lib/state-words.js, served to the page as a shared leaf), never words spelled per page (lesson LIN-4552,
+ * docs/areas/front-end-pages.md). Each card here is the feed's payload with the server's words taken out.
+ */
+describe('with no server words, the card and its segments say the STATE_WORDS word (LIN-4622, finding-8dfdc4b3)', () => {
+  const withoutWords = (payload) => ({ ...payload, stateWords: undefined, runs: payload.runs.map(({ words: _w, ...r }) => r) });
+  const segmentTitles = (html) => [...html.matchAll(/title="([^"]*)"/g)].map(m => m[1]);
+  const want = async () => {
+    const { STATE_WORDS, IDLE_WORD } = await import('../../lib/state-words.js');
+    return { running: STATE_WORDS.working, waitingPlain: STATE_WORDS['needs-you'], done: STATE_WORDS.done, failed: STATE_WORDS.failed, idle: IDLE_WORD, STATE_WORDS };
+  };
+
+  for (const name of ['running', 'waitingPlain', 'done', 'failed', 'idle']) {
+    test(`${name}: the pill says the shared word`, async (t) => {
+      const { world, page } = await loadPage({ workspaces: [WS] });
+      t.after(() => world.restore());
+      const words = await want();
+      assert.equal(pillWord(paint(page, withoutWords(buildSessionPayload(CARDS[name](), WS, false)))), words[name]);
+    });
+  }
+
+  test('a run segment with no server word is titled with the shared word for its state', async (t) => {
+    const { world, page } = await loadPage({ workspaces: [WS] });
+    t.after(() => world.restore());
+    const { STATE_WORDS } = await want();
+    const cases = [['running', STATE_WORDS.working], ['done', STATE_WORDS.done], ['failed', STATE_WORDS.failed]];
+    for (const [name, word] of cases) {
+      const payload = withoutWords(buildSessionPayload(CARDS[name](), WS, false));
+      const titles = segmentTitles(paint(page, payload)).filter(tt => tt.includes(' — '));
+      assert.ok(titles.length > 0, `${name}: a segment is drawn`);
+      for (const tt of titles) assert.ok(tt.endsWith(` — ${word}`), `${name}: "${tt}" ends with the shared word "${word}"`);
+    }
+  });
+
+  test('public/observation.js spells no state word of its own (it reads lib/state-words.js)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync(new URL('../../public/observation.js', import.meta.url), 'utf8');
+    assert.match(src, /from '\.\.\/lib\/state-words\.js'/, 'the page imports the shared words');
+    // A word a person reads is a label; `agentState === 'stopped'` is a key the server sends, not a word.
+    assert.deepEqual(src.match(/label:\s*(?:[\w.]+\s*\|\|\s*)?'[^']+'/g) ?? [], [], 'no hand-spelled state word');
   });
 });

@@ -22,7 +22,6 @@ import { toSessionView } from '../lib/sessions-view.js';
 import { inReadWindow, TASK_LIFE_HORIZON } from '../lib/read-horizon.js';
 import { runSessionsOf } from '../lib/task-page-loader.js';
 import { enrichLoop } from '../lib/run-loop-state.js';
-import { deriveSessionWaiting } from './dashboard-session-state.js';
 import { STAGE_STATE_WORD } from '../lib/run-view.js';
 import { resolveIssueBinding } from '../lib/workspace.js';
 import { resolveStateRef } from '../lib/proxy-ref-resolver.js';
@@ -108,7 +107,8 @@ export function registerSessionsRoutes(router, { workspaceFromUrl, dispatchQueue
         dispatchStore: dispatchQueueStore,
         agentStatusStore,
         horizon: TASK_LIFE_HORIZON,
-        noPrompt: true // toSessionView never reads promptText (LIN-3812)
+        noPrompt: true, // toSessionView never reads promptText (LIN-3812)
+        steps: true // LIN-4622: each run's state is the step-state rule's, as on the task page
       });
       // The run's page is keyed by the session id the Live Console uses, so each session carries it for its run link
       // (LIN-4024). Same lookup as the Live Console, so the link and the console cannot disagree on a run.
@@ -118,7 +118,7 @@ export function registerSessionsRoutes(router, { workspaceFromUrl, dispatchQueue
       // Each row carries the box's `label` and `state`, so the list and the box name a run the same way. `historical` marks a
       // run older than the read window: history, not a question (LIN-4070 N5).
       const loopById = new Map(loops.map((loop) => [loop.loopId, loop]));
-      const runs = runSessionsOf(loops, { enrichLoop, deriveSessionWaiting, now: at }).reverse();
+      const runs = runSessionsOf(loops, { enrichLoop, now: at }).reverse();
       const sessions = runs.map((run) => {
         const loop = loopById.get(run.loopId);
         return {

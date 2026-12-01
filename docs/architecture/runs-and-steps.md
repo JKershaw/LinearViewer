@@ -57,7 +57,7 @@ A step and a run are each in exactly one state at a time.
 | **failed** | Ended without its result. | `[failed]` |
 | **stopped** | Ended by a person or by Harbour without an outcome of its own: aborted, closed with no outcome, never ran, or a quiet worker left behind by an ended run. | `[aborted]`, a closed stamp with no outcome, `cancelled`/`expired` |
 
-The words a page shows come from `STATE_WORDS` (`lib/task-state.js`), never spelled per page:
+The words a page shows come from `STATE_WORDS` (`lib/state-words.js`, re-exported by `lib/task-state.js`), never spelled per page:
 `STEP_STATE_WORDS` (`lib/step-state.js`) maps each state to its word (waiting on you is `STATE_WORDS['needs-you']`).
 
 ### A step's state
@@ -143,8 +143,37 @@ stored state, not the run-adjusted one, because only stored values can be filter
 `runState` carry the run's view. The long poll of `GET /api/proxy/dispatch/:id?wait=` ends when the step has ended
 (done, failed, stopped), and the Dispatch page follows a row live only while its shown state is working or parked.
 
+The run page (P3, LIN-4622) reads it too: the run read (`getRunsForIssues` / `getRunsForWorkspace`, lib/pipeline-loops.js)
+asks the store for each row's step view, so every loop carries `stepState` (as its run shows it), `stepWords`, `runState`
+and `stepLastActivityAt`, and a loop's `lineageId` is its step by `membership`. The run view (lib/run-view.js) words each
+step from `STEP_STATE_WORDS` and carries the run's state; the page's waiting banner and live PR line read that state. The
+page is at `/workspace/:urlKey/observation/run/:runId`; the old `/observation/session/:id` answers a temporary redirect
+(302) until the renames' contract step (R4), so a revert leaves no cached redirect behind.
+
+The task page reads it too (P3, LIN-4622): its loop read asks for step views (`getLoopsForIssue` with `steps`), and each
+session's state is its step's (`sessionStateOf`, lib/task-page-loader.js), in the page's own names (a stopped step keeps
+how it stopped: aborted, closed, cancelled, expired, else stopped), worded from `STATE_WORDS` (`STAGE_STATE_WORD`,
+lib/run-view.js). Every delivery of a step reads the step's state, so a delivery a later one took over reads the step's,
+and a finished run shows none of its deliveries running. A run row's face (lib/render-run-steps.js, shared by the run
+page and the task page) says the same. The task timeline draws a lane running from the page's open sessions (LIN-4405)
+and words it by that session's step state. A loop read without a step view (a loop built by hand) goes through
+`stepStateOfLoop` / `stepStatesOfLoops` in lib/step-state.js, the rule's single-delivery form over the facts the loop
+builder took with the rule's own readers, grouped into steps as a run read groups them; no page decides on its own.
+
+Home and the Runs page read it too (P3, LIN-4622). Home's rows come from the task page's sessions (a kick-off whose
+step is working keeps its task running). The Runs page's card takes the run's state from `runStatesOfSession`
+(lib/run-view.js, the run page's own reading): ended or not, waiting on you, failed, stopped; its run segments say their
+step's state; every word comes from `STATE_WORDS`. `sessionIsTerminal` (lib/run-loop-state.js) is that run state, for
+every caller. The Runs page's default feed and the summary gate read runs from the materialized store
+(lib/observation-sessions-store.js), and the run state reads the clock, so a stored run keeps only the rule's inputs
+(each step's state and `stepLastActivityAt`, `storedRunOf` in lib/run-view.js) and both store reads derive the run
+state and the shown step states at read time (`runAtNow`): a stored card never holds the state it had when written.
+An unfinished run with no activity for `RECENT_ACTIVITY_MS` reads idle (it was 24 hours); which tab a run
+sits in is a separate 24-hour display window (`ACTIVE_WINDOW_MS`, routes/dashboard-session-state.js). P2's one clock had
+not landed when P3 did, so P3 reads the 15 minutes from this module.
+
 What the later pieces still own, each reading this rule when it lands: the Live console lanes, events and timeline,
-and the one clock (P2); the run page, task page, Home and the Runs page (P3); the observer, the ticket closer, liveness,
+and the one clock (P2); the observer, the ticket closer, liveness,
 `computeWait`, `isLoopTerminal`, the KPIs, the effort readout and the run records (P4); then the renames (R1 to R4).
 The marker-import census (`tests/unit/lin-4620-marker-import-census.test.js`) lists their modules until then.
 

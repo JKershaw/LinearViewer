@@ -412,7 +412,8 @@ test.describe('Autopilot Observation page (first-class)', () => {
 
     test('a terminal (non-live) worker shows no livebar', async ({ page }) => {
       const worker = await openWorker(page, { terminalMarker: '[done] shipped' });
-      await expect(worker.locator('.obs-worker-state')).toHaveText('complete');
+      // LIN-4622: a run segment says its step's state in STATE_WORDS: "done" (was "complete").
+      await expect(worker.locator('.obs-worker-state')).toHaveText('done');
       await expect(worker.locator('.livebar')).toHaveCount(0);
     });
 
@@ -468,7 +469,7 @@ test.describe('Autopilot Observation page (first-class)', () => {
   // human follow-up reply box (LIN-1004) lives. A "waiting on you" card (LIN-1005)
   // without that link is a dead end. The header carries a persistent `open ↗`
   // anchor; a waiting card additionally carries a `reply →` CTA. Both point at
-  // /workspace/:urlKey/observation/session/:sessionId for the session's OWN key.
+  // /workspace/:urlKey/observation/run/:runId for the session's OWN key.
   test.describe('per-session page link (LIN-1019)', () => {
     // Drive a run to a non-terminal [blocked] wake marker so the session rolls up
     // to the session-level "waiting on user" state (LIN-1005).
@@ -501,7 +502,7 @@ test.describe('Autopilot Observation page (first-class)', () => {
 
       // Both affordances resolve to the same session route, and the href carries
       // this session's OWN workspace key (the feed is cross-workspace merged).
-      const sessionPathRe = new RegExp(`/workspace/${URL_KEY}/observation/session/[^"']+$`);
+      const sessionPathRe = new RegExp(`/workspace/${URL_KEY}/observation/run/[^"']+$`);
       const open = card.locator('.obs-session-open');
       await expect(open).toBeVisible();
       await expect(open).toHaveAttribute('href', sessionPathRe);
@@ -594,16 +595,17 @@ test.describe('Autopilot Observation page (first-class)', () => {
 
       // Poll #1 state: wake-1 is running.
       const wake1 = card.locator('.obs-worker').filter({ has: page.locator('[data-loop="wake-1"]') }).first();
-      await expect(wake1.locator('.obs-worker-state')).toHaveText('running');
+      // LIN-4622: the segment words are STATE_WORDS' ("working", "done"; were "running", "complete").
+      await expect(wake1.locator('.obs-worker-state')).toHaveText('working');
 
       // Advance the feed and force poll #2. lastActivity/status/runCount are
       // unchanged, so the signature moves ONLY on wake-1's agentState.
       advanced = true;
       await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 
-      // The open card must repaint: wake-1 now reads 'complete'. A frozen card
-      // (folded-signature regression) would still read 'running' here.
-      await expect(wake1.locator('.obs-worker-state')).toHaveText('complete');
+      // The open card must repaint: wake-1 now reads 'done'. A frozen card
+      // (folded-signature regression) would still read 'working' here.
+      await expect(wake1.locator('.obs-worker-state')).toHaveText('done');
       // The card stayed folded and intact across the repaint.
       await expect(card.locator('.obs-lineage .obs-worker')).toHaveCount(2);
     });
@@ -680,7 +682,7 @@ test.describe('Sessions tab — in-flight standalone sessions (LIN-1194)', () =>
 
     const card = page.locator('#obs-active .obs-session').filter({ hasText: 'Standalone drill-in' });
     await expect(card).toBeVisible();
-    const sessionPathRe = new RegExp(`/workspace/${URL_KEY}/observation/session/[^"']+$`);
+    const sessionPathRe = new RegExp(`/workspace/${URL_KEY}/observation/run/[^"']+$`);
     const open = card.locator('.obs-session-open');
     await expect(open).toHaveAttribute('href', sessionPathRe);
     await open.click();

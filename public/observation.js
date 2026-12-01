@@ -38,6 +38,7 @@ import { fmtDuration } from '../lib/time-words.js';
 import { renderQuestionRecordCard } from '../lib/question-record-card.js';
 import { holdsCard } from './question-records.js';
 import { taskPageHref } from '../lib/task-page-href.js';
+import { STATE_WORDS, IDLE_WORD } from '../lib/state-words.js';
 
 let observationData = null;
 let pollId = null;
@@ -47,9 +48,10 @@ const POLL_MS = 5000;
 const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Active vs Archive split (LIN-631): recency-only, mirrored EXACTLY from the
-// server (routes/dashboard.js — STALE_AFTER_MS + the recentlyActive predicate),
-// so both sides bucket a session the same way.
-const STALE_AFTER_MS = 24 * 60 * 60 * 1000; // 24h
+// server (routes/dashboard-session-state.js ACTIVE_WINDOW_MS + the recentlyActive
+// predicate), so both sides bucket a session the same way. LIN-4622: a display
+// window only; whether a run is idle is the server's (`stale`, 15 minutes).
+const ACTIVE_WINDOW_MS = 24 * 60 * 60 * 1000; // 24h
 const ARCHIVE_PAGE_SIZE = 30;               // archive "load more" page size
 
 // LIN-2184 (H5, beat 4): the feed card's decision-case excerpt budget. The
@@ -168,30 +170,39 @@ const PROVENANCE_LABEL = { seed: 'seed', descended: 'descended', 'spun-off': 'sp
 // the task page's own words (lib/render-task-page.js STATUS_PILL: done / waiting / running / failed /
 // idle), so one state is named the same on both pages. `waiting` lands in the amber running-family
 // with its own label; the label carries the meaning, never colour alone. `warn` adds the ⚠ marker.
+// LIN-4622: the label the card paints is the server's (`stateWords`, the run state's STATE_WORDS word); the labels here
+// stand in only for a payload that carries none, and they are the shared words (lib/state-words.js, a shared leaf), never
+// spelled here (finding-8dfdc4b3, lesson LIN-4552). `stopped` is a run the step-state rule says stopped. `stale` (idle)
+// is a recency flag, not a state (`IDLE_WORD`).
 const SESSION_PILL = {
-  'in-progress':       { variant: 'running', label: 'running' },
-  waiting:             { variant: 'running', label: 'waiting' },
-  done:                { variant: 'done',    label: 'done' },
-  'done-with-warning': { variant: 'done',    label: 'done', warn: true },
-  error:               { variant: 'error',   label: 'failed' },
-  stale:               { variant: 'queued',  label: 'idle' },
+  'in-progress':       { variant: 'running', label: STATE_WORDS.working },
+  waiting:             { variant: 'running', label: STATE_WORDS['needs-you'] },
+  done:                { variant: 'done',    label: STATE_WORDS.done },
+  'done-with-warning': { variant: 'done',    label: STATE_WORDS.done, warn: true },
+  error:               { variant: 'error',   label: STATE_WORDS.failed },
+  stopped:             { variant: 'queued',  label: STATE_WORDS.stopped },
+  stale:               { variant: 'queued',  label: IDLE_WORD },
 };
 
 // Worker-run agentState (effectiveAgentState) → segment cell + phase-node state.
+// LIN-4622: the server decides it from the step-state rule and sends the word (`words`); `stopped` is a run the rule
+// shows stopped (a quiet one under a finished run), never running.
 const RUN_STATE = {
-  queued:   { state: 'queued',  label: 'queued' },
-  running:  { state: 'running', label: 'running',  live: true },
-  waiting:  { state: 'running', label: 'waiting',  live: true },
-  complete: { state: 'done',    label: 'complete' },
-  error:    { state: 'error',   label: 'error' },
+  queued:   { state: 'queued',  label: STATE_WORDS.queued },
+  running:  { state: 'running', label: STATE_WORDS.working,  live: true },
+  waiting:  { state: 'running', label: STATE_WORDS['needs-you'], live: true },
+  complete: { state: 'done',    label: STATE_WORDS.done },
+  error:    { state: 'error',   label: STATE_WORDS.failed },
+  stopped:  { state: 'queued',  label: STATE_WORDS.stopped },
 };
 
 // Phase-timeline node glyph per canonical state (decorative — the textual state
 // label sits beside it, so state is never conveyed by glyph/colour alone).
 const NODE_GLYPH = { done: '✓', error: '✕', running: '◐', queued: '○' };
 
-function runState(agentState) {
-  return RUN_STATE[agentState] || { state: 'queued', label: agentState || 'queued' };
+function runState(agentState, words = null) {
+  const m = RUN_STATE[agentState] || { state: 'queued', label: agentState || STATE_WORDS.queued };
+  return words ? { ...m, label: words } : m;
 }
 
 // The run-status pill, from the shared client replica of lib/components/status-pill.js
@@ -287,7 +298,7 @@ function passesFilter(session) {
 // regardless of terminal state.
 function isRecentlyActive(session) {
   const t = Date.parse(session.lastActivity);
-  return Number.isFinite(t) && (Date.now() - t) <= STALE_AFTER_MS;
+  return Number.isFinite(t) && (Date.now() - t) <= ACTIVE_WINDOW_MS;
 }
 
 // The runs filter (LIN-3983). Autopilot is the feed without standalone runs;
@@ -321,7 +332,7 @@ function sessionHref(s) {
   const ws = s && s.workspaceUrlKey;
   const id = s && s.sessionId;
   if (!ws || !id) return '';
-  return `/workspace/${encodeURIComponent(ws)}/observation/session/${encodeURIComponent(id)}`;
+  return `/workspace/${encodeURIComponent(ws)}/observation/run/${encodeURIComponent(id)}`;
 }
 
 // LIN-4463 piece 4: the duration words are the shared leaf's (`fmtDuration`, lib/time-words.js), not a copy. The one
@@ -349,12 +360,12 @@ function renderProgressBar(s) {
     })}</div>`;
   }
   const segments = s.runs.map(r => {
-    const m = runState(r.agentState);
+    const m = runState(r.agentState, r.words);
     const title = `${r.issueIdentifier || 'run'}${r.stageWord ? ' · ' + r.stageWord : ''} — ${m.label}`;
     return { state: m.state, title, live: m.live };
   });
   const total = s.runCount || s.runs.length;
-  const done = s.runs.filter(r => r.agentState === 'complete' || r.agentState === 'error').length;
+  const done = s.runs.filter(isTerminalRun).length;
   const words = `${done} of ${total} ${total === 1 ? 'run' : 'runs'} finished`;
   return `<div class="obs-progress-row">${window.renderSegmentBar({ segments, ariaLabel: words, className: 'obs-progress' })}`
     + `<span class="obs-progress-count">${escapeHtml(words)}</span></div>`;
@@ -420,12 +431,12 @@ function renderSummaryLine(s) {
   const st = summaryState.get(s.sessionId);
   if (st && st.pending) return `<span class="obs-summary-line obs-summary-pending">summarising…</span>`;
   if (st && st.outcome) return `<span class="obs-summary-line">${escapeHtml(st.outcome)}</span>`;
-  // Staleness takes precedence over the "live" status line so a day-dead session is
+  // Staleness takes precedence over the "live" status line so an idle session (quiet for 15 minutes, LIN-4622) is
   // not shown as a live one (Bug 3, LIN-608).
-  if (s.stale) return `<span class="obs-summary-line obs-summary-dim">No activity for over a day</span>`;
+  if (s.stale) return `<span class="obs-summary-line obs-summary-dim">No activity for over 15 minutes</span>`;
   // "Waiting on you" (LIN-1005) beats the generic live status line — it is the
   // "this session needs you" signal — but sits under stale to match the server's
-  // deriveSessionStatus ordering (a day-dead session isn't shown as waiting).
+  // deriveSessionStatus ordering (an idle session is not shown as waiting).
   if (s.waiting) return renderWaitingSummary(s);
   // LIN-2244: parked on a wait (LIN-4558: a child run, a sub-agent, a background task or a scheduled wakeup), in the
   // same words as the run page and Live Console: what it waits on, when the runner's lines say. Checked before the
@@ -514,7 +525,9 @@ function multiWorkspace() {
 
 function fillSessionHead(li, s) {
   const status = displayStatus(s);
-  const pill = SESSION_PILL[status] || { variant: 'queued', label: status || '' };
+  const known = SESSION_PILL[status] || { variant: 'queued', label: status || '' };
+  // LIN-4622: the server's word for the run's state; a client-side done-with-warning upgrade keeps its own.
+  const pill = s.stateWords && status === s.status && status !== 'stale' ? { ...known, label: s.stateWords } : known;
   // A card is named by its task, else by its goal's stand-in: never by its id (LIN-3983 PR 2). The
   // payload carries no goal, so an untitled run reads "Untitled run" and says when it started.
   // LIN-4555: a run dispatched on its own has no anchor, so the feed sends no seedIssue (lib/pipeline-loops.js _assembleSession);
@@ -961,7 +974,7 @@ function workerPhase(run) {
 }
 
 function isTerminalRun(run) {
-  return run.agentState === 'complete' || run.agentState === 'error';
+  return run.agentState === 'complete' || run.agentState === 'error' || run.agentState === 'stopped';
 }
 
 // Pick the richest tool-activity figure across a run's heartbeats.
@@ -998,7 +1011,7 @@ function renderRecapLine(run) {
 }
 
 function renderWorkerNode(run, railClass = '') {
-  const m = runState(run.agentState);
+  const m = runState(run.agentState, run.words);
   const glyph = NODE_GLYPH[m.state] || '○';
   const expanded = expandedRuns.has(run.loopId);
   const detail = expanded ? renderWorkerDetail(run) : '';
@@ -1472,7 +1485,7 @@ function stripFeedbackMarkers(text) {
 }
 
 // The waiting runs the waiting line counts beside the questions. A session qualifies
-// on its status (`waiting`, so a day-dead run never does, LIN-608) and when one of
+// on its status (`waiting`, so an idle run never does, LIN-608) and when one of
 // its waiting loops is not an open question, since the question count already
 // speaks for the rest. Pure: the rulings list is not an input.
 //

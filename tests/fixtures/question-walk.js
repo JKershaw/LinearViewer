@@ -165,7 +165,7 @@ export function walkSurfaces({ urlKey, runId, role }) {
       },
     },
     {
-      name: 'a run page', path: `${base}/observation/session/${runId}`,
+      name: 'a run page', path: `${base}/observation/run/${runId}`,
       open: async (page) => {
         await expect(page.locator(`${SELECTORS.runPage.questions} ${SELECTORS.questionCard.card}`).first()).toBeVisible();
         await openQuestionFolds(page);

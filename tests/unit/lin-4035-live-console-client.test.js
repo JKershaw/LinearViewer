@@ -56,7 +56,7 @@ describe('the stream row names its task, and its run is a separate link (LIN-403
     const links = linksIn(html);
     assert.equal(links.find(l => l.cls === 'lc-event-task').href, '/workspace/ws/task/LIN-5?source=linear', 'the identifier never follows the run');
     const run = links.find(l => l.cls === 'lc-event-run');
-    assert.equal(run.href, '/workspace/ws/observation/session/S1');
+    assert.equal(run.href, '/workspace/ws/observation/run/S1');
     assert.equal(run.text, 'run ↗');
   });
 
@@ -124,7 +124,7 @@ describe('the lane reads "ID · title" (LIN-4035)', () => {
 });
 
 describe('the bar detail line names the task and offers both links (LIN-4035)', () => {
-  function detailHarness(run, href = '/workspace/ws/observation/session/S1') {
+  function detailHarness(run, href = '/workspace/ws/observation/run/S1') {
     const { api, el, world } = loadLiveConsole();
     const { document } = world;
     // The bar node: `_run` is the run the bar carries, and its first element child is the run link.
@@ -150,7 +150,7 @@ describe('the bar detail line names the task and offers both links (LIN-4035)', 
     const detail = detailHarness(run);
     const links = detail.querySelectorAll('.lc-timeline-detail-link');
     assert.deepEqual(links.map(l => l.textContent), ['open run →', 'open task →']);
-    assert.equal(links[0].getAttribute('href'), '/workspace/ws/observation/session/S1');
+    assert.equal(links[0].getAttribute('href'), '/workspace/ws/observation/run/S1');
     assert.equal(links[1].getAttribute('href'), '/workspace/ws/task/LIN-5?source=linear');
   });
 

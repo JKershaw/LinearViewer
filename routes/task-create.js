@@ -4,7 +4,7 @@
  *   GET /workspace/:urlKey/task/new — the dedicated task-create page
  *
  * A DRILL-DOWN page — the sibling of `/workspace/:urlKey/task/:issueId/edit`
- * (LIN-1565) and `/observation/session/:sessionId`. Per `docs/view-tiers.md` a
+ * (LIN-1565) and `/observation/run/:runId`. Per `docs/view-tiers.md` a
  * drill-down is discovered from the record that owns it, so it sits outside the
  * view-tier model by design: NO feature flag, no `EXPERIMENTAL_VIEWS` entry, no
  * nav or footer link. Reached from the project's "+ Add task" affordance

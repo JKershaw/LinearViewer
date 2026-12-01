@@ -107,7 +107,7 @@ test.describe('LIN-3975 — the task page moves the task on', () => {
     // A stage's attempts are drawn when its row opens (a click on its head), as task-page.spec.js does.
     await page.locator('[data-testid="task-page-stage-head"]').first().click();
     const link = page.locator('[data-testid="task-page-attempt-run"]').first();
-    await expect(link).toHaveAttribute('href', /\/observation\/session\/[^/?#]+$/);
+    await expect(link).toHaveAttribute('href', /\/observation\/run\/[^/?#]+$/);
     const href = await link.getAttribute('href');
     const response = await page.request.get(href);
     expect(response.status(), `the run link ${href} opens`).toBe(200);

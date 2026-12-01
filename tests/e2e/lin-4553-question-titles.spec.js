@@ -35,7 +35,7 @@ test('the run page titles the card from the tracker when the run carries only th
   const runId = await askingRun(page, urlKey, 'LOCAL-21');
   const qid = await seedQuestion(page, urlKey, { ticket: 'LOCAL-21', runId, asks: 'Which witness should the run page use?' });
 
-  await page.goto(`/workspace/${urlKey}/observation/session/${runId}`);
+  await page.goto(`/workspace/${urlKey}/observation/run/${runId}`);
   const section = page.locator('[data-testid="session-question-records"]');
   const card = section.locator(Q.byId(qid));
   await expect(card.locator(Q.taskId)).toHaveText('LOCAL-21');

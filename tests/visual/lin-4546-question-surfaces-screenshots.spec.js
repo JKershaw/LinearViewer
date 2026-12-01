@@ -118,7 +118,7 @@ test('owner: Home, rulings, Runs, task page, run page and Flight Companion', asy
   await shootAll(page, 'task-owner', `${base}/task/LOCAL-11`, async () => {
     await expect(page.locator(Q.card).first()).toBeVisible();
   });
-  await shootAll(page, 'run-owner', `${base}/observation/session/${runId}`, async () => {
+  await shootAll(page, 'run-owner', `${base}/observation/run/${runId}`, async () => {
     await expect(page.locator(`${SELECTORS.runPage.questions} ${Q.card}`).first()).toBeVisible();
   });
 
@@ -133,6 +133,6 @@ test('member: Home, rulings, Runs, task page, run page and Flight Companion', as
   await shootAll(page, 'rulings-member', `${base}/observation?view=rulings`, async () => { await page.waitForTimeout(500); });
   await shootRuns(page, 'member', base);
   await shootAll(page, 'task-member', `${base}/task/LOCAL-11`);
-  await shootAll(page, 'run-member', `${base}/observation/session/${runId}`);
+  await shootAll(page, 'run-member', `${base}/observation/run/${runId}`);
   await shootFlightCompanion(page, 'flight-companion-member', base, rows);
 });

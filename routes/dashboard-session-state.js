@@ -10,15 +10,14 @@
  * routes/task-chat.js, tests) resolve there.
  */
 import { computeSupersededLoopIds } from '../lib/loop-supersede.js';
-import { isTerminalLoop, loopIsWaiting } from '../lib/run-loop-state.js';
+import { stepStateOfLoop } from '../lib/step-state.js';
 import { findAnchorLoop } from '../lib/session-summary.js';
 import { toEpochMs } from '../lib/utils/time.js';
 
-// A non-terminal session whose last activity is older than this is considered
-// "stale" — a worker that died without emitting a terminal marker would otherwise
-// sit in the Active feed forever (Bug 3, LIN-608). Derived only: the stored record
-// is never mutated, so a later heartbeat (which advances lastActivity) un-stales it.
-export const STALE_AFTER_MS = 24 * 60 * 60 * 1000; // 24h ("after a day")
+// Which tab of the Runs page a run sits in (LIN-631): Active when touched within this window, else Archive, finished
+// or not. LIN-4622: this is a display window only. Whether an unfinished run is idle (`stale`) reads the one notion of
+// "recently active", `RECENT_ACTIVITY_MS` (15 minutes, lib/step-state.js); this constant (24 hours) was both before.
+export const ACTIVE_WINDOW_MS = 24 * 60 * 60 * 1000; // 24h
 
 // Max workspace histories reconstructed concurrently in the cross-workspace
 // fan-out. The old unbounded `Promise.allSettled` over every connected workspace
@@ -58,19 +57,19 @@ export async function settleWithConcurrency(items, limit, mapper) {
 
 /**
  * Is this a STANDALONE session — a single user-dispatched cli/web prompt that
- * `_buildSessions` pass 3 synthesized into its own single-loop session (LIN-1194)?
+ * `buildRuns` pass 3 synthesized into its own single-loop session (LIN-1194)?
  *
  * This is the DERIVED read-time discriminator that keeps the two Observation tabs
- * apart WITHOUT changing the shared session builder (cross-cutting concern #1 in
+ * apart WITHOUT changing the shared run builder (`buildRuns`; cross-cutting concern #1 in
  * the plan): the Autopilot feed filters standalone sessions OUT (so extending the
  * builder cannot leak them into the existing feed on a live-fallback read), and the
  * Sessions feed keeps them. A session is standalone iff it has NO autopilot anchor
  * AND none of its loops carries an explicit `sessionId` — the latter clause keeps
- * orphan explicit-`sessionId` worker groups (an aged-out orchestrator, `_buildSessions`
+ * orphan explicit-`sessionId` worker groups (an aged-out orchestrator, `buildRuns`
  * pass 2) on the Autopilot side, since those ARE autopilot-shaped. Pure; exported for
  * unit tests.
  *
- * @param {Object} session - a reconstructed session (getSessionsForWorkspace shape)
+ * @param {Object} session - a reconstructed session (getRunsForWorkspace shape)
  * @returns {boolean}
  */
 export function isStandaloneSession(session) {
@@ -84,10 +83,13 @@ export function isStandaloneSession(session) {
  * The observation session status string — the single contract consumed by the
  * client's icon/label maps and CSS (`public/observation.js` / `observation.css`).
  *
- * Six values: `stale`, `in-progress`, `waiting`, `error`, `done`, and
- * `done-with-warning`. `waiting` (LIN-1005) is the session-level "this session
- * needs you" rollup — a non-terminal session paused on a human (an agent-status
- * `blocked` run and/or a latest `[blocked]` feedback marker). It is
+ * Seven values: `stale`, `in-progress`, `waiting`, `error`, `done`,
+ * `done-with-warning` and `stopped` (LIN-4622: a run the step-state rule says
+ * stopped). Every input is the step-state rule's (LIN-4622; `buildSessionPayload`):
+ * `terminal` is the run state ended, `waiting` a step of the run waiting on you
+ * (its last event `[blocked]`), `hasError` a step failed, and `stale` an unfinished
+ * run quiet for longer than `RECENT_ACTIVITY_MS`. `waiting` (LIN-1005) is the
+ * session-level "this session needs you" rollup. It is
  * deliberately NON-terminal: `[blocked]` stays a pause/wait signal, never a
  * terminal state, so a genuinely finished session is never shown as waiting.
  * `done-with-warning` (LIN-749) is the done/error split's 5th outcome: a terminal
@@ -108,12 +110,13 @@ export function isStandaloneSession(session) {
  *
  * Pure; exported for unit tests.
  *
- * @param {{terminal: boolean, stale: boolean, hasError: boolean, waiting?: boolean, taskDone?: boolean}} input
- * @returns {'stale'|'in-progress'|'waiting'|'error'|'done'|'done-with-warning'}
+ * @param {{terminal: boolean, stale: boolean, hasError: boolean, waiting?: boolean, taskDone?: boolean, stopped?: boolean}} input
+ * @returns {'stale'|'in-progress'|'waiting'|'error'|'done'|'done-with-warning'|'stopped'}
  */
-export function deriveSessionStatus({ terminal, stale, hasError, waiting = false, taskDone = false }) {
+export function deriveSessionStatus({ terminal, stale, hasError, waiting = false, taskDone = false, stopped = false }) {
   if (stale) return 'stale';
-  if (terminal) return hasError ? (taskDone ? 'done-with-warning' : 'error') : 'done';
+  // LIN-4622: a run the step-state rule says ended stopped (aborted, closed with no outcome) reads `stopped`, never done.
+  if (terminal) return hasError ? (taskDone ? 'done-with-warning' : 'error') : (stopped ? 'stopped' : 'done');
   if (waiting) return 'waiting';
   return 'in-progress';
 }
@@ -175,20 +178,20 @@ export function deriveSessionWaiting(enrichedLoops) {
 
 /**
  * The loops a session is waiting on, in the order they were given (LIN-3983):
- * every non-superseded loop for which `loopIsWaiting` holds. This is the one
- * copy of that filter; `deriveSessionWaiting` rolls it up, and the feed payload
- * ships its ids as `waitingLoopIds` so the Observation waiting block can tell
- * which of the session's waits its ruling rows do not already cover.
+ * every non-superseded loop whose step is waiting on you, by the step-state rule
+ * (LIN-4622: `stepStateOfLoop`, lib/step-state.js; it read the loop's own markers
+ * through `loopIsWaiting` before). This is the one copy of that filter;
+ * `deriveSessionWaiting` rolls it up for the run page, the task page and the Runs
+ * page, which read its message and its asker.
  *
- * Pure, and read at read time from fields stored loops already carry, so it
- * needs no `BUILDER_VERSION` bump.
+ * Pure, and read at read time from the step views a run read gives every loop.
  *
  * @param {Array<Object>} enrichedLoops - loops already run through `enrichLoop`
  * @returns {Array<Object>}
  */
 export function waitingLoops(enrichedLoops) {
   const supersededLoopIds = computeSupersededLoopIds(enrichedLoops);
-  return enrichedLoops.filter(l => l && !supersededLoopIds.has(l.loopId) && loopIsWaiting(l));
+  return enrichedLoops.filter(l => l && !supersededLoopIds.has(l.loopId) && stepStateOfLoop(l).state === 'waiting');
 }
 
 /**
@@ -209,7 +212,11 @@ export function loopActivityMs(loop) {
   const t = loop.completedAt || loop.agentTimestamp || loop.resolvedAt || loop.dispatchedAt;
   const ownMs = toEpochMs(t) ?? 0;
   const lineageMs = Number.isFinite(loop.lineageLastActivityMs) ? loop.lineageLastActivityMs : 0;
-  const ms = Math.max(ownMs, lineageMs);
+  // LIN-4622: the step's last activity (its latest entry or take), the clock the step-state rule's 15 minutes read
+  // (`stepLastActivityAt`, carried by a run read), so the card's idle flag and the run rule share one notion of
+  // "recently active".
+  const stepMs = toEpochMs(loop.stepLastActivityAt) ?? 0;
+  const ms = Math.max(ownMs, lineageMs, stepMs);
   return Number.isFinite(ms) ? ms : 0;
 }
 
