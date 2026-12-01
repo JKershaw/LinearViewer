@@ -92,6 +92,19 @@ finished run never shows anything as running:
 15 minutes (`RECENT_ACTIVITY_MS`) is the one notion of "recently active" (Simple Dispatcher posts at least every 10 minutes,
 `HEARTBEAT_POST_CAP_MS`). It applies to unfinished steps only.
 
+A step's last activity is `lastActivityAt` (`lib/step-state.js`): the latest pickup or entry across its deliveries that
+is something the session did (`isActivityEntry`: a `[stalled?]` warning says the session is not active, and a
+decision-lifecycle stamp is the store's metadata, so neither counts), or the value stored on a row
+(`stepLastActivityAt`) when the row is read without its entries. `isRecentlyActive` and
+`isQuiet` judge it against the clock: a finished step is neither, a queued step is neither, and an unfinished step with
+no recorded activity is quiet. Since LIN-4621 every "is this still going" reader uses this one clock: it replaced the
+Live console's 1h lane clock (a quiet unfinished lane now drops after 15 minutes) and the liveness detectors' own
+15-minute constant, and through them the observer sweep, the ticket closer, the chat tool's active-sessions list and the
+fossil pass moved from 1h to 15 minutes too. The ticket closer, which acts on a quiet row, judges quiet from the step's
+`lastActivityAt` (`closerView`, `lib/ticket-close-closer.js`), so a row whose step posted anything in the last 15
+minutes is left alone; the fossil pass's stamp needs 7 days of quiet, which the clock does not touch. The constant lives in the leaf `lib/recent-activity.js` (re-exported by
+`lib/step-state.js`) so modules whose import graph is pinned small can read it.
+
 ## What every row stores
 
 Every delivery stores its step's values, so a reader of any subset of a step's rows reads the same answer
@@ -172,10 +185,30 @@ An unfinished run with no activity for `RECENT_ACTIVITY_MS` reads idle (it was 2
 sits in is a separate 24-hour display window (`ACTIVE_WINDOW_MS`, routes/dashboard-session-state.js). P2's one clock had
 not landed when P3 did, so P3 reads the 15 minutes from this module.
 
-What the later pieces still own, each reading this rule when it lands: the Live console lanes, events and timeline,
-and the one clock (P2); the observer, the ticket closer, liveness,
-`computeWait`, `isLoopTerminal`, the KPIs, the effort readout and the run records (P4); then the renames (R1 to R4).
-The marker-import census (`tests/unit/lin-4620-marker-import-census.test.js`) lists their modules until then.
+## The Live console (P2, LIN-4621)
+
+The Live console reads its loops with each row's step (`getLoopsForWorkspace(urlKey, { withSteps: true })`: the step
+view the proxy API reads, from the store's `listHistory` `withLineage`), and its lanes, events and timeline decide
+from it, never from a row's own markers:
+
+- **Lanes.** A delivery is a lane member while its step, as shown in its run, is working or parked (`isLoopActive`) or
+  waiting (`memberWaiting`). A lane quiet beyond the one 15-minute clock drops. A task whose loops carry a step gets
+  no agent-status-only lane: the rule answers for it, so a finished run shows no lane.
+- **Events.** A step's end is announced once, on its newest delivery, at the step's end time; a delivery whose own
+  `[done]` the step has since moved past (a rework) announces no end.
+- **Timeline.** A bar ends at the earliest of its own end, its step's end and the next delivery of its step being
+  picked up. It takes its step's colour: an ended step's outcome (done; failed; stopped by an abort reads failed,
+  otherwise the neutral colour), and an unfinished step's current state for every one of its bars. Only an unfinished
+  step's newest delivery, active within the clock, is drawn running; a quiet one reads stale. Every step of a finished
+  run has ended, so it draws nothing running and no stale tail.
+
+A loop read without its step (the observer sweep, and tests that build bare loops) gets the per-row answer it always
+had, from the per-row rule kept in `lib/run-loop-state.js` (`rowLoopIsRunning`, `rowLoopEnd`) until its last reader
+moves (LIN-4623). `lib/live-console.js` itself decides no finished-ness and imports no marker parser.
+
+What the later pieces still own, each reading this rule when it lands: the observer, the ticket closer's lanes,
+liveness, `computeWait`, `isLoopTerminal`, the KPIs, the effort readout and the run records (P4); then the renames
+(R1 to R4). The marker-import census (`tests/unit/lin-4620-marker-import-census.test.js`) lists their modules until then.
 
 ## Old names and new names
 

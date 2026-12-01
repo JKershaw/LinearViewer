@@ -26,7 +26,8 @@ import assert from 'node:assert/strict';
 import { __internal } from '../../lib/pipeline-loops.js';
 import { FOSSIL_AGE_MS, classifyLoop, buildSweepPayload } from '../../lib/observer-sweep.js';
 import { computeSupersededLoopIds } from '../../lib/loop-supersede.js';
-import { loopLastActivityMs, DEFAULT_LANE_STALE_MS } from '../../lib/live-console.js';
+import { loopLastActivityMs } from '../../lib/live-console.js';
+import { RECENT_ACTIVITY_MS } from '../../lib/step-state.js';
 import {
   selectFossilRows,
   isProvenSilent,
@@ -204,7 +205,7 @@ describe('fossil pass T2 — census agreement is an identity, not a coincidence'
       })
     ];
     const loops = build({ historyItems: rows });
-    const payload = buildSweepPayload(loops, { now: NOW_MS, staleMs: DEFAULT_LANE_STALE_MS });
+    const payload = buildSweepPayload(loops, { now: NOW_MS, staleMs: RECENT_ACTIVITY_MS });
 
     // N5's recovery: every attention-eligible loopId, minus those still
     // enumerated in `attention` (the fresh ones) = the fossil-cut rows.
@@ -265,7 +266,7 @@ describe('fossil pass T7 — the exact FOSSIL_AGE_MS boundary is strict >', () =
 // ─── T3: lineage-alive ─────────────────────────────────────────────────────
 
 describe('fossil pass T3 — a lineage-alive row is never stamped', () => {
-  test('a row silent 10 days whose lineage sibling heartbeated an HOUR ago is excluded (via the lane gate — a fresh lineage reads `working`)', () => {
+  test('a row silent 10 days whose lineage sibling heartbeated on the lane clock\'s edge is excluded (via the lane gate — a fresh lineage reads `working`)', () => {
     // Lineage is stitched on `rootItemId ?? loopId`
     // (lib/pipeline-loops.js:664) — NOT sessionGroupId — and
     // lineageLastActivityMs is parsed from the SIBLING's heartbeat feedback.
@@ -279,7 +280,8 @@ describe('fossil pass T3 — a lineage-alive row is never stamped', () => {
     const liveSibling = historyItem({
       id: 'h-lineage-fresh', issueIdentifier: 'LIN-911', rootItemId: 'root-1',
       dispatchedAt: daysAgo(10), resolvedAt: daysAgo(10),
-      feedback: [{ message: '[working] 9 tools/44s · alive', timestamp: msAgo(60 * 60 * 1000) }]
+      // LIN-4621: exactly the lane clock's length ago (it was 1h, the clock then); now the one 15-minute clock.
+      feedback: [{ message: '[working] 9 tools/44s · alive', timestamp: msAgo(RECENT_ACTIVITY_MS) }]
     });
     const loops = build({ historyItems: [fossil, liveSibling] });
 
@@ -294,8 +296,8 @@ describe('fossil pass T3 — a lineage-alive row is never stamped', () => {
     );
 
     assert.ok(!eligibleIds(loops).includes('h-lineage-old'), 'a row whose lineage is alive must never be stamped');
-    // Attributed to the LANE gate, not to gate 2: a lineage heartbeat an hour
-    // ago is inside DEFAULT_LANE_STALE_MS, so `loopLastActivityMs` — which
+    // Attributed to the LANE gate, not to gate 2: a lineage heartbeat on the
+    // clock's edge is inside RECENT_ACTIVITY_MS, so `loopLastActivityMs` — which
     // folds the lineage component in — makes `isFreshlyActive` true and the
     // row classifies `working`. It is refused before gate 2 is even reached.
     // Two independent guards then, arranged front to back; the next test
@@ -305,7 +307,7 @@ describe('fossil pass T3 — a lineage-alive row is never stamped', () => {
 
   test('a row whose lineage sibling heartbeated 2 DAYS ago is excluded by GATE 2, attributed to the lineage', () => {
     // The window that makes gate 2's lineage attribution reachable: older
-    // than DEFAULT_LANE_STALE_MS (1h, so the lane is `silent`, not `working`)
+    // than RECENT_ACTIVITY_MS (15 min, so the lane is `silent`, not `working`)
     // but newer than FOSSIL_AGE_MS (7d, so the row is not a fossil). This is
     // the case the plan's T3 is really about — a lineage that is quiet but
     // demonstrably not dead.
@@ -323,10 +325,10 @@ describe('fossil pass T3 — a lineage-alive row is never stamped', () => {
     const fossilLoop = loops.find((l) => l.loopId === 'h-lineage-2d-old');
 
     const ageOfLineage = NOW_MS - fossilLoop.lineageLastActivityMs;
-    assert.ok(ageOfLineage > DEFAULT_LANE_STALE_MS, 'sanity: past the lane-stale threshold, so the lane is silent not working');
+    assert.ok(ageOfLineage > RECENT_ACTIVITY_MS, 'sanity: past the lane-stale threshold, so the lane is silent not working');
     assert.ok(ageOfLineage < FOSSIL_AGE_MS, 'sanity: but inside the fossil threshold, so the lineage is not dead');
     assert.equal(
-      classifyLoop(fossilLoop, { superseded: computeSupersededLoopIds(loops), now: NOW_MS, staleMs: DEFAULT_LANE_STALE_MS }),
+      classifyLoop(fossilLoop, { superseded: computeSupersededLoopIds(loops), now: NOW_MS, staleMs: RECENT_ACTIVITY_MS }),
       'silent',
       'sanity: it really does reach the lane gate as a selected lane'
     );
@@ -520,7 +522,7 @@ describe('fossil pass T4 — a row with a live queue sibling is never stamped', 
     // without it this row would be stamped. See the comment at that check.
     assert.equal(
       classifyLoop(loops.find((l) => l.loopId === 'h-superseded'), {
-        superseded: computeSupersededLoopIds(loops), now: NOW_MS, staleMs: DEFAULT_LANE_STALE_MS
+        superseded: computeSupersededLoopIds(loops), now: NOW_MS, staleMs: RECENT_ACTIVITY_MS
       }),
       'silent',
       'the plan claimed `unknown` here; it is `silent`, which is why the explicit check is needed'
@@ -763,10 +765,10 @@ describe('fossil pass — answered-decision guard (LIN-2991 §2, plan-review 18a
     const superseded = computeSupersededLoopIds(loops);
     const standing = new Map([[loops[0].lineageId ?? loops[0].loopId, 'settled']]);
     assert.equal(
-      classifyLoop(loops[0], { superseded, now: NOW_MS, staleMs: DEFAULT_LANE_STALE_MS }), 'blocked',
+      classifyLoop(loops[0], { superseded, now: NOW_MS, staleMs: RECENT_ACTIVITY_MS }), 'blocked',
       'the answer stamp on the row\'s own feedback no longer discharges it: the question record does'
     );
-    assert.equal(classifyLoop(loops[0], { superseded, now: NOW_MS, staleMs: DEFAULT_LANE_STALE_MS, questionStanding: standing }), 'resolved');
+    assert.equal(classifyLoop(loops[0], { superseded, now: NOW_MS, staleMs: RECENT_ACTIVITY_MS, questionStanding: standing }), 'resolved');
 
     const result = selectFossilRows({ loops, now: NOW_MS, questionStanding: standing });
     assert.deepEqual(result.eligible, [], 'a resolved row is not silent-or-blocked, so it must never reach eligible');
@@ -805,10 +807,10 @@ describe('fossil pass — withdrawn-decision guard (LIN-2891/LIN-3036 Surface 6 
     const superseded = computeSupersededLoopIds(loops);
     const standing = new Map([[loops[0].lineageId ?? loops[0].loopId, 'settled']]);
     assert.equal(
-      classifyLoop(loops[0], { superseded, now: NOW_MS, staleMs: DEFAULT_LANE_STALE_MS }), 'blocked',
+      classifyLoop(loops[0], { superseded, now: NOW_MS, staleMs: RECENT_ACTIVITY_MS }), 'blocked',
       'a withdrawal on the row\'s own feedback no longer discharges it: the question record does (LIN-4538)'
     );
-    assert.equal(classifyLoop(loops[0], { superseded, now: NOW_MS, staleMs: DEFAULT_LANE_STALE_MS, questionStanding: standing }), 'resolved');
+    assert.equal(classifyLoop(loops[0], { superseded, now: NOW_MS, staleMs: RECENT_ACTIVITY_MS, questionStanding: standing }), 'resolved');
 
     const result = selectFossilRows({ loops, now: NOW_MS, questionStanding: standing });
     assert.deepEqual(result.eligible, [], 'a resolved row is not silent-or-blocked, so it must never reach eligible (never stamped)');

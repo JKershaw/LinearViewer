@@ -16,7 +16,7 @@ import { TOOL_RESULT_MAX_CHARS } from '../../lib/openrouter.js';
 import { getRunsForWorkspace } from '../../lib/pipeline-loops.js';
 import { classifyLoop } from '../../lib/observer-sweep.js';
 import { computeSupersededLoopIds } from '../../lib/loop-supersede.js';
-import { DEFAULT_LANE_STALE_MS } from '../../lib/live-console.js';
+import { RECENT_ACTIVITY_MS } from '../../lib/step-state.js';
 import { withFreshDigests } from '../fixtures/with-fresh-digests.js';
 import { questionStandingOf } from '../../lib/records/question-standing.js';
 import { sessionIsTerminal } from '../../routes/dashboard.js';
@@ -2016,7 +2016,7 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
     const superseded = computeSupersededLoopIds(allLoops);
     const questionStanding = await questionStandingOf(questionRecordsStore([]), URL_KEY);
     const now = Date.now();
-    const laneOf = (loop) => classifyLoop(loop, { superseded, now, staleMs: DEFAULT_LANE_STALE_MS, questionStanding });
+    const laneOf = (loop) => classifyLoop(loop, { superseded, now, staleMs: RECENT_ACTIVITY_MS, questionStanding });
 
     assert.ok(superseded.size > 0, 'the fixture must actually exercise supersession');
     let sawMultiLoop = false;
@@ -2180,7 +2180,7 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
           terminalStatus: null, wakeMarker: null, feedback: [{ message: 'hello', timestamp: T_FLEET_MID }],
         }],
       },
-      { superseded: new Set(), now: Date.now(), staleMs: DEFAULT_LANE_STALE_MS }
+      { superseded: new Set(), now: Date.now(), staleMs: RECENT_ACTIVITY_MS }
     );
     assert.deepStrictEqual(Object.keys(row).sort(), [
       'dispatchedAt', 'kind', 'lastActivityAt', 'latestFeedback', 'latestMarker', 'lifecycle',
@@ -2207,7 +2207,7 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
           ],
         }],
       },
-      { superseded: new Set(), now: Date.now(), staleMs: DEFAULT_LANE_STALE_MS }
+      { superseded: new Set(), now: Date.now(), staleMs: RECENT_ACTIVITY_MS }
     );
     assert.strictEqual(row.latestFeedback, 'real feedback line');
   });
@@ -2225,7 +2225,7 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
           ],
         }],
       },
-      { superseded: new Set(), now: Date.now(), staleMs: DEFAULT_LANE_STALE_MS }
+      { superseded: new Set(), now: Date.now(), staleMs: RECENT_ACTIVITY_MS }
     );
     assert.strictEqual(row.latestFeedback, 'real feedback line');
   });
@@ -2235,7 +2235,7 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
       loopId: 's-fossil', kind: 'autopilot', dispatchedAt: T_FLEET_OLD, agentState: 'waiting',
       terminalStatus: null, wakeMarker: 'blocked', feedback: [{ message: '[blocked] waiting', timestamp: T_FLEET_OLD }],
     };
-    const opts = { superseded: new Set(), now: Date.now(), staleMs: DEFAULT_LANE_STALE_MS };
+    const opts = { superseded: new Set(), now: Date.now(), staleMs: RECENT_ACTIVITY_MS };
 
     const unstamped = projectActiveSession(
       { sessionId: 's1', seedIssue: 'LIN-9', tasksTouched: [], dispatchedAt: T_FLEET_OLD, loops: [baseLoop] },
@@ -2275,7 +2275,7 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
     // The lineage's question was asked by its root run and has been answered (question records, LIN-4538).
     const questionStanding = new Map([['g-lineage', 'settled']]);
 
-    const row = projectActiveSession(session, { superseded, now: Date.now(), staleMs: DEFAULT_LANE_STALE_MS, questionStanding });
+    const row = projectActiveSession(session, { superseded, now: Date.now(), staleMs: RECENT_ACTIVITY_MS, questionStanding });
     assert.strictEqual(row.lifecycle, 'resolved', 'the lineage tail’s own decision, answered on a sibling loop, must discharge the session');
     assert.strictEqual(row.waitingOnHuman, false);
   });
@@ -2318,7 +2318,7 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
     const superseded = new Set();
     const questionStanding = new Map([['solo-1', 'settled']]);
 
-    const row = projectActiveSession(session, { superseded, now: Date.now(), staleMs: DEFAULT_LANE_STALE_MS, questionStanding });
+    const row = projectActiveSession(session, { superseded, now: Date.now(), staleMs: RECENT_ACTIVITY_MS, questionStanding });
     assert.strictEqual(row.lifecycle, 'resolved');
     assert.strictEqual(row.waitingOnHuman, false);
   });
@@ -2395,7 +2395,7 @@ describe('pass-4 fleet reads — review-ledger witnesses (LIN-2617)', () => {
 
   test('projectActiveSession is total — an empty loop list returns a lane, never a TypeError', () => {
     const row = projectActiveSession({ sessionId: 's0', seedIssue: null, loops: [] }, {
-      superseded: new Set(), now: Date.now(), staleMs: DEFAULT_LANE_STALE_MS,
+      superseded: new Set(), now: Date.now(), staleMs: RECENT_ACTIVITY_MS,
     });
     assert.strictEqual(row.lifecycle, 'unknown');
     assert.strictEqual(row.lastActivityAt, null);

@@ -109,7 +109,8 @@ import { RecordsStore, RECORDS_COLLECTION, REFS_COLLECTION, QUERY_LOG_COLLECTION
 import { questionStandingOf } from '../lib/records/question-standing.js';
 import { computeSupersededLoopIds } from '../lib/loop-supersede.js';
 import { classifyLoop, FOSSIL_AGE_MS } from '../lib/observer-sweep.js';
-import { loopLastActivityMs, DEFAULT_LANE_STALE_MS } from '../lib/live-console.js';
+import { loopLastActivityMs } from '../lib/live-console.js';
+import { RECENT_ACTIVITY_MS } from '../lib/step-state.js';
 import { deriveTerminalStatus } from '../lib/dispatch-terminal.js';
 
 export const STAMP_REASON = 'fossil-pass-lin2633';
@@ -317,7 +318,7 @@ export function bucketForAge(ageMs) {
  * @param {number} [params.staleMs] - classifyLoop's working→silent threshold
  * @returns {{eligible: Array<Object>, skipped: Array<Object>, skippedCounts: Object, laneCounts: Object, bucketCounts: Object}}
  */
-export function selectFossilRows({ loops, now, staleMs = DEFAULT_LANE_STALE_MS, questionStanding = new Map() }) {
+export function selectFossilRows({ loops, now, staleMs = RECENT_ACTIVITY_MS, questionStanding = new Map() }) {
   const all = Array.isArray(loops) ? loops : [];
   const superseded = computeSupersededLoopIds(all);
 

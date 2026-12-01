@@ -416,7 +416,9 @@ test('route exports are the lib exports (identity, not copies)', () => {
   assert.strictEqual(flightCompanion.buildCensusSeedText, censusSeed.buildCensusSeedText);
 });
 
-test('run-loop-state exports exactly the seven moved names, plus loopIsWaiting (LIN-3977 hoist)', () => {
+test('run-loop-state exports exactly the seven moved names, plus loopIsWaiting (LIN-3977 hoist) and the per-row loop rule (LIN-4621 move)', () => {
+  // LIN-4621: `rowLoopIsRunning` and `rowLoopEnd` are lib/live-console.js's per-row rule, moved here unchanged so the
+  // Live console decides no finished-ness itself; this module already imports the row-closed predicate they read.
   assert.deepStrictEqual(Object.keys(runLoopState).sort(), [
     'MARKER_TO_AGENT_STATE',
     'TERMINAL_AGENT_STATES',
@@ -425,6 +427,8 @@ test('run-loop-state exports exactly the seven moved names, plus loopIsWaiting (
     'isTerminalLoop',
     'loopIsTerminal',
     'loopIsWaiting',
+    'rowLoopEnd',
+    'rowLoopIsRunning',
     'sessionIsTerminal'
   ]);
 });

@@ -46,7 +46,8 @@ import { MangoClient } from '@jkershaw/mangodb';
 
 import { __internal } from '../../lib/pipeline-loops.js';
 import { computeSupersededLoopIds } from '../../lib/loop-supersede.js';
-import { DEFAULT_LANE_STALE_MS, loopLastActivityMs } from '../../lib/live-console.js';
+import { loopLastActivityMs } from '../../lib/live-console.js';
+import { RECENT_ACTIVITY_MS } from '../../lib/step-state.js';
 import {
   classifyLoop,
   buildSweepPayload,
@@ -73,7 +74,7 @@ const { _buildLoops } = __internal;
 const LANE_KEYS = ['working', 'silent', 'blocked', 'terminal', 'queued', 'resolved', 'unknown'];
 const NOW = new Date('2026-04-11T12:00:00.000Z');
 const NOW_MS = NOW.getTime();
-const STALE_MS = DEFAULT_LANE_STALE_MS;
+const STALE_MS = RECENT_ACTIVITY_MS;
 
 let idCounter = 0;
 
@@ -829,15 +830,17 @@ describe('observer-sweep: freshness ranking & fossil collapse (LIN-2619)', () =>
     );
   });
 
-  test('LIN-2647: a pure clock advance across a row\'s 1h lane-staleness boundary moves the payload hash AND changes attentionKeysFull — the census\'s own, pre-LIN-2619 clock dependence', () => {
+  test('LIN-2647: a pure clock advance across a row\'s lane-staleness boundary moves the payload hash AND changes attentionKeysFull — the census\'s own, pre-LIN-2619 clock dependence', () => {
     // The sibling of the fossil-boundary test above, pinning the OTHER
     // clock dependence the corrected header names: classifyLoop's
     // `now - loopLastActivityMs(loop) > staleMs` working→silent crossing,
     // which predates LIN-2619 entirely (it is the lane census's own
-    // staleness rule, `DEFAULT_LANE_STALE_MS`). A working row —
+    // staleness rule, `RECENT_ACTIVITY_MS`). A working row —
     // agentState 'running', no terminal marker, no blocked signal — whose
-    // last activity sits 59 minutes before tick A crosses the 1h threshold
+    // last activity sits one minute inside the threshold at tick A crosses it
     // on a 5-minute pure clock advance: identical fleet, only `now` moved.
+    // (LIN-4621: the threshold is the one 15-minute clock, 1h before; the row
+    // is placed relative to it, so the crossing pinned here is unchanged.)
     //
     // Unlike the fossil crossing, this one is a REAL attention-membership
     // change (a row that stopped being worked and started waiting), so
@@ -845,7 +848,7 @@ describe('observer-sweep: freshness ranking & fossil collapse (LIN-2619)', () =>
     // no-delta fold is scoped to fossil-boundary crossings, and this
     // crossing is exactly the kind of genuine membership change it exists
     // to let through.
-    const sinceMs = NOW_MS - 59 * 60 * 1000;
+    const sinceMs = NOW_MS - (STALE_MS - 60 * 1000);
     const rows = [historyItem({
       id: 'lane-staleness-boundary', issueIdentifier: 'LIN-524',
       dispatchedAt: new Date(sinceMs).toISOString(),
@@ -856,13 +859,13 @@ describe('observer-sweep: freshness ranking & fossil collapse (LIN-2619)', () =>
     assert.strictEqual(working.agentState, 'running', 'sanity: the row is an active working run (isLoopActive true)');
 
     const payloadA = buildSweepPayload(loops, { now: NOW_MS, staleMs: STALE_MS });
-    assert.strictEqual(payloadA.lanes.working, 1, 'tick A: 59 minutes old — still freshly active, working');
+    assert.strictEqual(payloadA.lanes.working, 1, 'tick A: one minute inside the clock — still freshly active, working');
     assert.strictEqual(payloadA.lanes.silent, 0, 'tick A: not yet silent');
     assert.strictEqual(payloadA.attention.length, 0, 'tick A: working is not an attention lane');
     assert.strictEqual(payloadA.attentionKeysFull.length, 0, 'tick A: no attention-eligible row exists yet');
 
     const payloadB = buildSweepPayload(loops, { now: NOW_MS + 5 * 60 * 1000, staleMs: STALE_MS });
-    assert.strictEqual(payloadB.lanes.working, 0, 'tick B: 64 minutes old — past the 1h threshold, no longer working');
+    assert.strictEqual(payloadB.lanes.working, 0, 'tick B: four minutes past the clock — no longer working');
     assert.strictEqual(payloadB.lanes.silent, 1, 'tick B: the row crossed to silent on a pure clock advance');
     assert.strictEqual(payloadB.attention.length, 1, 'tick B: silent is attention-eligible — the row is now waiting');
     assert.strictEqual(payloadB.attentionKeysFull.length, 1, 'tick B: the identity key gained the row');
@@ -1011,7 +1014,7 @@ describe('observer-sweep: idempotency (real MangoDB tmpdir, LIN-2131 / LIN-2128 
     // (the lane-staleness and fossil crossings, each pinned by its own
     // LIN-2647 boundary test above).
     const ADVANCE_MS = 5 * 60 * 1000;
-    assert.ok(ADVANCE_MS * 2 < DEFAULT_LANE_STALE_MS, 'sanity: the advance must stay well clear of the staleness boundary');
+    assert.ok(ADVANCE_MS * 2 < RECENT_ACTIVITY_MS, 'sanity: the advance must stay well clear of the staleness boundary');
     await sweepOneWorkspace(urlKey, { ...deps, now: now + ADVANCE_MS });
     const doc3 = await observerStateStore.readCurrent(instanceKey);
     assert.strictEqual(doc3.rev, doc1.rev, 'an ADVANCING clock over identical fleet state must not advance rev while every row stays clear of the lane-staleness and fossil boundaries — a boundary crossing legitimately moves the hash (see the LIN-2647 boundary tests)');
@@ -1447,12 +1450,13 @@ describe('observer-sweep: negative capability — no automated-intervention path
     const specifiers = [...src.matchAll(/^import\s+(?:[^;]*?from\s+)?['"](.+?)['"]\s*;?\s*$/gm)].map((m) => m[1]);
     assert.deepStrictEqual(
       specifiers.sort(),
-      ['./dispatch-terminal.js', './live-console.js', './loop-supersede.js', './pipeline-loops.js', './observer-shadow-log.js', './records/question-standing.js', './session-row-live.js'].sort(),
+      ['./dispatch-terminal.js', './live-console.js', './loop-supersede.js', './pipeline-loops.js', './observer-shadow-log.js', './records/question-standing.js', './recent-activity.js', './session-row-live.js'].sort(),
       'a new import here (e.g. a direct dispatch-store/agent-status-store import bypassing the injected deps seam, in EITHER statement form) must be caught by this assertion. ' +
       './observer-shadow-log.js (LIN-2132) is the one addition this ticket makes — it is itself pure (no dispatch-store/agent-status-store/linear-provider import; see its own static-import test in observer-shadow-log.test.js) and exports only the pure computeWouldBeActions, never a store instance. ' +
       './records/question-standing.js (LIN-4538) is itself pure (it reads a question record through its caller\'s store and imports only ./question-facts.js) and exports the ONE per-lineage question standing classifyLoop reads, so the lane and the question readers cannot disagree. ' +
       './dispatch-terminal.js (LIN-3602) is itself pure (imports only ./utils/time.js) and exports the ONE waiting-wake-marker predicate isWaitingWakeMarker that classifyLoop must reuse rather than fork. ' +
-      './session-row-live.js (LIN-3506) is itself pure (imports only ./utils/time.js) and exports the ONE session-row liveness rule resolveRosterFromSessions must reuse rather than fork'
+      './session-row-live.js (LIN-3506) is itself pure (imports only ./utils/time.js) and exports the ONE session-row liveness rule resolveRosterFromSessions must reuse rather than fork. ' +
+      './recent-activity.js (LIN-4621) is a leaf with no imports that exports only RECENT_ACTIVITY_MS, the one 15-minute clock the working→silent threshold reads'
     );
   });
 

@@ -162,11 +162,14 @@ export function createLiveConsoleRoutes({ workspaceFromUrl, agentStatusStore, di
   });
 
   // Every workspace's lean loops, tagged with their workspace. One read per
-  // workspace; the poll and the history page both call it.
+  // workspace; the poll and the history page both call it. LIN-4621: read with
+  // each history row's step view (`withSteps`), so the lanes, events and the
+  // summary read the step-state rule (lib/step-state.js), the same view the proxy
+  // API and the Dispatch page read, not each row's own markers.
   async function readLoops(workspaces) {
     if (!dispatchQueueStore) return [];
     return mergeAcross(workspaces, async (ws) => {
-      const wsLoops = await getLoopsForWorkspace(ws.urlKey, { dispatchStore: dispatchQueueStore, agentStatusStore, lean: true });
+      const wsLoops = await getLoopsForWorkspace(ws.urlKey, { dispatchStore: dispatchQueueStore, agentStatusStore, lean: true, withSteps: true });
       return (wsLoops || []).map(lp => ({ ...lp, workspaceUrlKey: ws.urlKey, workspaceName: ws.name || ws.urlKey }));
     }, 'loops');
   }

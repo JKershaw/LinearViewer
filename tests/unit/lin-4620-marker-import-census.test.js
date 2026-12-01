@@ -47,7 +47,10 @@ const OWNERS = Object.freeze({
   'lib/step-state.js': ['deriveCompletedAt', 'deriveWireStatus', 'feedbackWithHarvestedAbort', 'findWakeEvent', 'harvestAbortedTargets', 'isResumeEntry', 'isStatusBearingEntry', 'mergeLineageFeedback', 'terminalStatusOf', 'wakeMarkerOf']
 });
 
-/** Today's other importers (HEAD a5f7b7944), each with exactly the governed names it imports. P2 to P4 shrink this (P3: LIN-4622). */
+/**
+ * Today's other importers (HEAD a5f7b7944), each with exactly the governed names it imports. P2 to P4 shrink this (P3: LIN-4622).
+ * P2 (LIN-4621) removed `lib/live-console.js`: its lanes, events and timeline read the step state.
+ */
 const TODAY = Object.freeze({
   'lib/account-erasure.js': ['harvestAbortedTargets', 'noOwnTerminalMarkerFilter'],
   'lib/ci-wake-sweep.js': ['derivePendingPark', 'isLiveParkedWaiter', 'mergeLineageFeedback'],
@@ -62,7 +65,6 @@ const TODAY = Object.freeze({
   'lib/follow-up-dispatch.js': ['isRowClosed'],
   'lib/kpi-stats.js': ['__internal'],
   'lib/lineage-closure.js': ['isLineageClosingTerminal', 'isOwnTerminalEntry'],
-  'lib/live-console.js': ['isRowClosed'],
   'lib/liveness-alarm-sweep.js': ['isLiveParkedWaiter'],
   'lib/liveness-detectors.js': ['findWakeEvent', 'isWakeEvent', 'wakeMarkerOf'],
   'lib/observer-efficacy-signal.js': ['deriveLifecycleStatus', 'isWaitingWakeMarker', 'wakeMarkerOf'],

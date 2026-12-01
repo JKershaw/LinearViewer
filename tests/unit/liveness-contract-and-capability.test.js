@@ -55,7 +55,9 @@ describe('LIN-3258 static-import boundary', () => {
     const specifiers = importSpecifiers(readSrc('lib/liveness-detectors.js')).sort();
     // LIN-3503: the one shared stale limit lives in consumer-poll-warning.js;
     // the detector gains a numeric constant, still no store or I/O import.
-    assert.deepEqual(specifiers, ['./consumer-poll-warning.js', './dispatch-terminal.js']);
+    // LIN-4621: the one 15-minute clock (RECENT_ACTIVITY_MS) replaced the detector's
+    // own copy; lib/recent-activity.js is a leaf holding only that number (no imports).
+    assert.deepEqual(specifiers, ['./consumer-poll-warning.js', './dispatch-terminal.js', './recent-activity.js']);
   });
 
   test('lib/liveness-alarm-sweep.js imports no dispatch-store / provider / write path', () => {
