@@ -142,7 +142,6 @@ export function deriveSessionStatus({ terminal, stale, hasError, waiting = false
  * test asserts this against `lib/render-session.js`'s per-run mirror directly.
  *
  * @param {Array<Object>} enrichedLoops - loops already run through `enrichLoop`
- * @param {(loop: Object) => string} [stepOf] - a loop's step state, as `waitingLoops` takes it
  * @returns {{
  *   waiting: boolean,
  *   message: string|null,
@@ -156,14 +155,14 @@ export function deriveSessionStatus({ terminal, stale, hasError, waiting = false
  *   null/empty — a provenance pointer is meaningless without a message to
  *   attach it to, so a message-less loop's decision is never surfaced this way.
  */
-export function deriveSessionWaiting(enrichedLoops, stepOf) {
+export function deriveSessionWaiting(enrichedLoops) {
   let waiting = false;
   let message = null;
   let producerLoopId = null;
   let decision = null;
   let decisionCase = [];
   let foundProducer = false;
-  for (const l of waitingLoops(enrichedLoops, stepOf)) {
+  for (const l of waitingLoops(enrichedLoops)) {
     waiting = true;
     if (foundProducer) continue;
     const text = l.waitingMessage || l.agentSummary || null;
@@ -187,8 +186,8 @@ export function deriveSessionWaiting(enrichedLoops, stepOf) {
  *
  * Pure, and read at read time from the step views a run read gives every loop.
  *
- * A caller that holds a fuller step reading than one loop's own (a run read's `stepOfLoop`, the task page's
- * `stepStatesOfLoops`) injects it as `stepOf(loop)` -> state word; the filter itself stays this one.
+ * A caller that holds a fuller step reading than one loop's own (the run read's `stepOfLoop`, routes/dashboard-feed.js)
+ * injects it as `stepOf(loop)` -> state word; the filter itself stays this one.
  *
  * @param {Array<Object>} enrichedLoops - loops already run through `enrichLoop`
  * @param {(loop: Object) => string} [stepOf] - a loop's step state; default the loop's own (`stepStateOfLoop`)
