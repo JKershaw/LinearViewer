@@ -39,6 +39,8 @@ function loop(over = {}) {
   };
 }
 const closed = (over = {}) => loop({ bookkeeping: STAMP, ...over });
+// LIN-4622: a closing stamp (any reason but `handed-on`, which closes nothing under the step-state rule).
+const CLOSING = { ...STAMP, reason: 'lineage-terminal' };
 const closedBlocked = (over = {}) => closed({ wakeMarker: 'blocked', waitingMessage: '[blocked] x', feedback: [{ message: '[blocked] x', timestamp: '2026-10-06T10:05:00.000Z' }], ...over });
 
 describe('LIN-3364 readers honour the stamp', () => {
@@ -69,7 +71,6 @@ describe('LIN-3364 readers honour the stamp', () => {
   // LIN-4622: the task page reads the step-state rule. A closing stamp (any reason but `handed-on`) with no outcome stops
   // the step: still `closed` here, worded stopped (STATE_WORDS). `handed-on` is not an end (the session went on in a later
   // delivery), so a handed-on row keeps its own state.
-  const CLOSING = { ...STAMP, reason: 'lineage-terminal' };
   test('task-page: a closed session reads `closed` (not running/waiting) and the stage bar is neutral, not error', () => {
     for (const l of [closed({ bookkeeping: CLOSING }), closedBlocked({ bookkeeping: CLOSING })]) {
       const model = buildTaskPageModel({ identifier: 'LIN-50', loops: [l], enrichLoop, deriveSessionWaiting, now: NOW });
@@ -92,7 +93,8 @@ describe('LIN-3364 readers honour the stamp', () => {
     assert.equal(e.agentState, 'complete');
     assert.equal(e.completedAt, CLOSED_AT);
     assert.equal(isTerminalLoop(e), true);
-    assert.equal(deriveSessionWaiting([enrichLoop(closedBlocked())]).waiting, false, 'a closed [blocked] loop is not waiting');
+    // LIN-4622: the waiting rollup reads the step-state rule; a closing stamp stops the step (a `handed-on` one closes nothing).
+    assert.equal(deriveSessionWaiting([enrichLoop(closedBlocked({ bookkeeping: CLOSING }))]).waiting, false, 'a closed [blocked] loop is not waiting');
     assert.equal(deriveSessionWaiting([enrichLoop(loop({ wakeMarker: 'blocked', waitingMessage: '[blocked] x', feedback: [{ message: '[blocked] x' }] }))]).waiting, true);
   });
 

@@ -210,7 +210,8 @@ describe('GET /api/dashboard/loops', () => {
       workspaceFromUrl: (req, res, next) => next(),
       dispatchQueueStore: {
         async listItems(urlKey) { if (urlKey === 'bad') throw new Error('store down'); return []; },
-        async listHistory(urlKey) { if (urlKey === 'bad') throw new Error('store down'); return { items: withFreshDigests([historyItem('g', 'LIN-9')]) }; }
+        // LIN-4622: the run ended as the runner ends one, with its `[done]` (the step-state rule never reads agent status).
+        async listHistory(urlKey) { if (urlKey === 'bad') throw new Error('store down'); return { items: withFreshDigests([{ ...historyItem('g', 'LIN-9'), feedback: [{ message: '[done] all done', timestamp: NOW_ISO }] }]) }; }
       },
       agentStatusStore: { async listStatus() { return { items: [agentStatusDone('g', 'LIN-9')] }; } },
       runSummaryCacheStore: new InMemoryRunSummaryCacheStore(),
@@ -1100,27 +1101,31 @@ describe('GET /api/dashboard/sessions', () => {
     assert.match(s.waitingMessage, /need your decision on the auth flow/);
   });
 
-  test('an agent-status blocked run surfaces waiting even without a [blocked] feedback marker', async () => {
-    // The other, independent channel: agentState==='waiting' from an agent-status
-    // `blocked` entry (a close-out blocker awaiting verification, e.g. LIN-874).
-    const blockedWorker = {
-      id: 'w-ab', sessionId: 'sess-ab', issueIdentifier: 'LIN-411', issueTitle: 'Worker',
-      promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken'
-    };
+  // LIN-4622: whether a run waits on you is the step-state rule's, which reads the run's own feedback (its last event a
+  // `[blocked]`), as the proxy API, the run page and the task page do. An agent-status `blocked` entry on its own (the
+  // other channel this test once pinned) is not an input of the rule, so it no longer makes the run wait; the run's own
+  // `[blocked]` does, and the card says what it asked.
+  test('an agent-status blocked entry alone does not make a run wait; the run\'s own [blocked] does (LIN-4622)', async () => {
     const blockedStatus = { dispatchId: 'w-ab', taskIdentifier: 'LIN-411', action: 'implementation', status: 'blocked', summary: 'awaiting verification runs before close', timestamp: NOW_ISO };
-    const perWorkspace = {
-      'ws-a': { live: [autopilotLiveItem('sess-ab', 'LIN-410')], history: [blockedWorker], agentStatus: [blockedStatus] }
+    const read = async (feedback) => {
+      const blockedWorker = {
+        id: 'w-ab', sessionId: 'sess-ab', issueIdentifier: 'LIN-411', issueTitle: 'Worker',
+        promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken', feedback
+      };
+      const router = makeRouter({ 'ws-a': { live: [autopilotLiveItem('sess-ab', 'LIN-410')], history: [blockedWorker], agentStatus: [blockedStatus] } });
+      const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/sessions');
+      const { req, res } = makeReqRes({ session: { ...ENABLED, workspaces: [{ urlKey: 'ws-a', name: 'Alpha' }] } });
+      await handler(req, res);
+      assert.equal(res.statusCode, 200);
+      return findSession(res.jsonBody, 'sess-ab');
     };
-    const router = makeRouter(perWorkspace);
-    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/sessions');
-    const { req, res } = makeReqRes({ session: { ...ENABLED, workspaces: [{ urlKey: 'ws-a', name: 'Alpha' }] } });
-    await handler(req, res);
-    assert.equal(res.statusCode, 200);
-    const s = findSession(res.jsonBody, 'sess-ab');
-    assert.ok(s, 'waiting session is present');
-    assert.equal(s.status, 'waiting');
-    assert.equal(s.waiting, true);
-    assert.match(s.waitingMessage, /awaiting verification/, 'falls back to the blocked run summary');
+    const statusOnly = await read([]);
+    assert.ok(statusOnly, 'the session is present');
+    assert.equal(statusOnly.waiting, false, 'an agent status alone is not a wait');
+    const asked = await read([{ message: '[blocked] awaiting verification runs before close', timestamp: NOW_ISO }]);
+    assert.equal(asked.status, 'waiting');
+    assert.equal(asked.waiting, true);
+    assert.match(asked.waitingMessage, /awaiting verification/, 'the card says what it asked');
   });
 
   test('a [pending] feedback marker does NOT surface waiting — it is a machine handoff, not a human ask (LIN-1025)', async () => {
@@ -1181,10 +1186,14 @@ describe('GET /api/dashboard/sessions', () => {
     // loop is still [blocked] with no later [done]. `deriveSessionWaiting` unions
     // across all loops and would report the worker as waiting; the emitted flag
     // must be gated on SESSION terminality so a finished session is never waiting.
+    // LIN-4622: "lingering" in the step-state rule's terms is an unfinished worker quiet for longer than 15 minutes
+    // (`RECENT_ACTIVITY_MS`): it reads stopped under the ended run, so the run is done. (One that asked a minute ago
+    // keeps the run working and waiting: tests/unit/lin-4622-run-route.test.js.)
+    const anHourAgo = new Date(Date.parse(NOW_ISO) - 60 * 60 * 1000).toISOString();
     const blockedWorker = {
       id: 'w-tw', sessionId: 'sess-tw', issueIdentifier: 'LIN-431', issueTitle: 'Worker',
-      promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken',
-      feedback: [{ message: '[blocked] need your decision on the auth flow', timestamp: NOW_ISO }]
+      promptName: 'implementation', prompt: 'p', dispatchedAt: anHourAgo, resolvedAt: anHourAgo, status: 'taken',
+      feedback: [{ message: '[blocked] need your decision on the auth flow', timestamp: anHourAgo }]
     };
     const perWorkspace = {
       'ws-a': { live: [], history: [autopilotHistoryItem('sess-tw', 'LIN-430'), blockedWorker], agentStatus: [agentStatusDone('sess-tw', 'LIN-430')] }
@@ -1290,13 +1299,15 @@ describe('GET /api/dashboard/sessions', () => {
     // but adds a decision to the still-[blocked] worker loop, proving H4's ledger
     // rule holds through the widened projection: producerLoopId/decision/
     // decisionCase ride UNGATED even though the session's own `waiting` is false.
+    // LIN-4622: a lingering worker is one quiet for longer than 15 minutes (see the fixture above).
+    const anHourAgo = new Date(Date.parse(NOW_ISO) - 60 * 60 * 1000).toISOString();
     const decisionWorker = {
       id: 'w-dec3', sessionId: 'sess-dec3', issueIdentifier: 'LIN-481', issueTitle: 'Worker',
-      promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken',
+      promptName: 'implementation', prompt: 'p', dispatchedAt: anHourAgo, resolvedAt: anHourAgo, status: 'taken',
       feedback: [
-        { kind: 'assistant-text', message: 'Case for the lingering worker.', timestamp: NOW_ISO },
-        { kind: 'decision', message: '[decision] {"decision_id":"d-481"}', timestamp: NOW_ISO },
-        { message: '[blocked] need your decision on the auth flow', timestamp: NOW_ISO }
+        { kind: 'assistant-text', message: 'Case for the lingering worker.', timestamp: anHourAgo },
+        { kind: 'decision', message: '[decision] {"decision_id":"d-481"}', timestamp: anHourAgo },
+        { message: '[blocked] need your decision on the auth flow', timestamp: anHourAgo }
       ]
     };
     const perWorkspace = {
@@ -2120,8 +2131,9 @@ describe('buildTestSummary', () => {
     assert.deepEqual(s.blockers, []);
   });
 
+  // LIN-4622: an error run is one whose step failed by the step-state rule (its own `[failed]`), not an agent status.
   test('flags an error run as a blocker', () => {
-    const s = buildTestSummary({ issueIdentifier: 'LIN-6', iteration: 1, agentState: 'error', feedback: [] });
+    const s = buildTestSummary({ issueIdentifier: 'LIN-6', iteration: 1, agentState: 'error', feedback: [{ message: '[failed] broke', timestamp: NOW_ISO }] });
     assert.match(s.outcome, /error/);
     assert.equal(s.blockers.length, 1);
   });
@@ -3084,10 +3096,12 @@ describe('GET /observation/run/:runId — cross-session live anchor (LIN-3260)',
 describe('sibling :id-keyed handlers are issue-scoped, no whole-workspace scan (LIN-1022)', () => {
   // Terminal session sess-ss (root LIN-950, only reachable by id) + a worker stamped
   // sessionId carrying LIN-951; both terminal via agentStatusDone.
+  // LIN-4622: both runs ended as the runner ends one, with its `[done]` (the step-state rule never reads agent status).
+  const ended = (item) => ({ ...item, feedback: [...(item.feedback || []), { message: '[done] all done', timestamp: NOW_ISO }] });
   function terminalSessionItems() {
     return {
       live: [],
-      history: [autopilotHistoryItem('sess-ss', 'LIN-950'), workerHistoryItem('w-ss', 'LIN-951', 'sess-ss')],
+      history: [ended(autopilotHistoryItem('sess-ss', 'LIN-950')), ended(workerHistoryItem('w-ss', 'LIN-951', 'sess-ss'))],
       agentStatus: [agentStatusDone('sess-ss', 'LIN-950'), agentStatusDone('w-ss', 'LIN-951')]
     };
   }

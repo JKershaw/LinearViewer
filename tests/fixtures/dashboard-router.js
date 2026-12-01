@@ -12,12 +12,29 @@ import { InMemoryRunSummaryCacheStore } from '../../lib/run-summary-cache.js';
 import { InMemorySessionSummaryCacheStore } from '../../lib/session-summary-cache.js';
 import { InMemoryRunParagraphStore } from '../../lib/run-paragraph-store.js';
 import { withFreshDigests } from './with-fresh-digests.js';
+import { deriveTerminalStatus } from '../../lib/dispatch-terminal.js';
 import { NO_REQUEST_RECORDS, withDefaults } from './request-usage-loader.js';
 
 export const NOW_ISO = new Date().toISOString();
 
 // LIN-4201: these tests read snapshot-only lineages, so they pass "no request records" explicitly (plumbing only).
 export const createDashboardRoutes = withDefaults(createDashboardRoutes__unplumbed, 0, { requestUsageLoader: NO_REQUEST_RECORDS });
+
+/**
+ * LIN-4622: the runner's own end, for a fixture that ends a run with an agent status. These suites mark a run finished
+ * with an agent-status `completed` (`agentStatusDone`); in life the runner posts `[done]` on the row when its session
+ * ends, and that `[done]` is what the step-state rule reads (it never reads agent status, lib/step-state.js). So a history
+ * row whose `completed` status names it, and that carries no end of its own, gets the runner's `[done]` here. A row's own
+ * end is never changed, and nothing else is translated (an agent-status `blocked` stays what it is: not a rule input).
+ */
+function withRunnerEnds(history, statuses) {
+  const completed = new Map((statuses || []).filter(s => s && s.status === 'completed' && s.dispatchId).map(s => [s.dispatchId, s]));
+  return history.map((item) => {
+    const status = item && completed.get(item.id);
+    if (!status || deriveTerminalStatus(item.feedback)) return item;
+    return { ...item, feedback: [...(item.feedback || []), { message: `[done] ${status.summary || 'done'}`, timestamp: status.timestamp || item.resolvedAt }] };
+  });
+}
 
 export function makeStores(perWorkspace) {
   return {
@@ -27,7 +44,7 @@ export function makeStores(perWorkspace) {
       // production live items never do — feedback only ever lands on an
       // archived/history row) to exercise a derived field before archival.
       async listItems(urlKey) { return withFreshDigests(perWorkspace[urlKey]?.live || []); },
-      async listHistory(urlKey) { return { items: withFreshDigests(perWorkspace[urlKey]?.history || []) }; }
+      async listHistory(urlKey) { return { items: withFreshDigests(withRunnerEnds(perWorkspace[urlKey]?.history || [], perWorkspace[urlKey]?.agentStatus)) }; }
     },
     agentStatusStore: {
       async listStatus(urlKey) { return { items: perWorkspace[urlKey]?.agentStatus || [] }; }

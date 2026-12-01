@@ -10,8 +10,10 @@
  * P3 (LIN-4622) surfaces, at the end of this file: the run page (its view model, `buildRunViewOverRecords` over the run
  * read `getRunsForIssues`, the read the page's route makes), each delivery's step state and its run's state; the task
  * page (`buildTaskPageModel` over `getLoopsForIssue` with `steps`, the loader's read), each session's state and word; and
- * the task timeline, which draws a lane running from the page's open sessions (LIN-4405). These pages read by task, so
- * each scenario is filed under its own task (`rowsOnScenarioTasks`).
+ * the task timeline, which draws a lane running from the page's open sessions (LIN-4405); the Runs page (its card,
+ * `buildSessionPayload` over the lean run read `getRunsForWorkspace`): the run's state and word, and each run segment's;
+ * and Home (`buildRowStates` over the lean workspace read with `steps`): the task's row says what its run is doing. These
+ * pages read by task, so each scenario is filed under its own task (`rowsOnScenarioTasks`).
  *
  * Each surface reports, per delivery (row), `stepState` and `runState`, words from the vocabulary:
  * queued, working, waiting, parked, done, failed, stopped. Before the rule landed the surfaces reported only
@@ -45,7 +47,9 @@ import { createDispatchRoutes } from '../../routes/dispatch.js';
 import { createProxyRoutes } from '../../routes/proxy.js';
 import { seededStore } from '../fixtures/dispatch-list-store.js';
 import { URL_KEY, STATES, OLD_WORD_STATE, CASES, NOW, SCENARIO_TASKS, rowsOnScenarioTasks } from '../fixtures/step-agreement-cases.js';
-import { getRunsForIssues, getLoopsForIssue } from '../../lib/pipeline-loops.js';
+import { getRunsForIssues, getRunsForWorkspace, getLoopsForIssue, getLoopsForWorkspace } from '../../lib/pipeline-loops.js';
+import { buildRowStates } from '../../lib/task-page-loader.js';
+import { buildSessionPayload } from '../../routes/dashboard-feed.js';
 import { buildTaskPageModel } from '../../lib/task-page-loader.js';
 import { openItemIdsOf, openStatesOf, taskTimeline } from '../../lib/task-timeline.js';
 import { enrichLoop } from '../../lib/run-loop-state.js';
@@ -304,4 +308,64 @@ test('the task timeline draws a lane running exactly when its step is unfinished
   }
   assert.deepEqual(got, want);
   for (const c of CASES.filter(x => x.runState === 'done')) assert.equal(read.get(c.row.id).laneRunning, false, `${c.row.id}: a finished run draws no running lane`);
+});
+
+// ─── P3 (LIN-4622): the Runs page and Home ──────────────────────────────────────────────────────────────────────
+
+/** The Runs page's card for every run, and each delivery's run, from the lean run read the feed makes. */
+async function readRunsPage() {
+  const dispatchStore = await seededStore({ history: rowsOnScenarioTasks(), urlKey: URL_KEY });
+  const cards = new Map();
+  const runOf = new Map();
+  for (const run of await getRunsForWorkspace(URL_KEY, { dispatchStore, agentStatusStore: { listStatus: async () => ({ items: [] }) }, lean: true })) {
+    cards.set(run.sessionId, buildSessionPayload(run, { urlKey: URL_KEY, name: URL_KEY }));
+    for (const loop of run.loops) runOf.set(loop.loopId, run.sessionId);
+  }
+  return { cards, runOf };
+}
+
+test('the Runs page and the run page put every delivery in the same run (LIN-4622)', async () => {
+  const [{ runOf }, page] = await Promise.all([readRunsPage(), readRunPage()]);
+  for (const c of CASES) assert.equal(runOf.get(c.row.id), c.run, `${c.row.id}: the Runs page's run`);
+  assert.equal(page.size, CASES.length, 'the run page shows every delivery');
+});
+
+test('the Runs page card says the rule\'s run state, worded from STATE_WORDS; a finished run is terminal and never waiting (LIN-4622)', async () => {
+  const { cards } = await readRunsPage();
+  const got = {};
+  const want = {};
+  for (const c of CASES) {
+    const card = cards.get(c.run);
+    got[c.run] = { runState: card.runState, terminal: card.terminal, waiting: card.waiting };
+    want[c.run] = { runState: c.runState, terminal: ['done', 'failed', 'stopped'].includes(c.runState), waiting: false };
+    // The word is the run state's, except where the card is idle (a recency flag on an unfinished run, 15 minutes).
+    if (card.status === 'stale') assert.ok(!card.terminal, `${c.run}: only an unfinished run is idle`);
+    else assert.equal(card.stateWords, STEP_STATE_WORDS[c.runState], `${c.run}: the card's word`);
+  }
+  assert.deepEqual(got, want);
+});
+
+test('every run segment on the Runs page says its step\'s state as its run shows it; none runs under a finished run (LIN-4622)', async () => {
+  const { cards } = await readRunsPage();
+  const words = new Map();
+  for (const card of cards.values()) for (const r of card.runs) words.set(r.loopId, r.words);
+  for (const c of CASES) {
+    if (!words.has(c.row.id)) continue; // the card's anchor is the card itself, not a segment
+    assert.equal(words.get(c.row.id), STEP_STATE_WORDS[c.step], `${c.row.id}: its segment`);
+    if (c.runState === 'done') assert.notEqual(words.get(c.row.id), STEP_STATE_WORDS.working, `${c.row.id}: nothing runs under a finished run`);
+  }
+});
+
+test('Home says what each task\'s run is doing: running while it works, never running once it has finished (LIN-4622)', async () => {
+  const dispatchStore = await seededStore({ history: rowsOnScenarioTasks(), urlKey: URL_KEY });
+  const loops = await getLoopsForWorkspace(URL_KEY, { dispatchStore, agentStatusStore: { listStatus: async () => ({ items: [] }) }, lean: true, steps: true });
+  const got = {};
+  const want = {};
+  for (const [scenario, identifier] of Object.entries(SCENARIO_TASKS)) {
+    const states = buildRowStates({ roots: [{ issue: { identifier, state: { type: 'started' } }, children: [] }], loopsByIdentifier: new Map([[identifier, loops.filter(l => l.issueIdentifier === identifier)]]), enrichLoop, deriveSessionWaiting, now: new Date(NOW) });
+    const runState = CASES.find(c => c.scenario === scenario).runState;
+    got[scenario] = states.get(identifier).state === 'running';
+    want[scenario] = runState === 'working';
+  }
+  assert.deepEqual(got, want);
 });

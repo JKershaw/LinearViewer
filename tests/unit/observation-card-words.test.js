@@ -91,8 +91,10 @@ const CARDS = {
   waitingWithChoices: () => ({ sessionId: 'S', loops: [anchor(), blocked({ loopId: 'w', decision })] }),
   waitingPlain: () => ({ sessionId: 'S', loops: [anchor(), blocked({ loopId: 'w' })] }),
   waitingNoMessage: () => ({ sessionId: 'S', loops: [anchor(), blocked({ loopId: 'w', waitingMessage: null, wakeMarker: null, decision })] }),
-  done: () => ({ sessionId: 'S', loops: [anchor({ agentState: 'complete', resolvedAt: RECENT, wakeMarker: 'done', waitingMessage: '[done] shipped' }), loop({ loopId: 'w', agentState: 'complete', resolvedAt: RECENT })] }),
-  failed: () => ({ sessionId: 'S', loops: [anchor({ agentState: 'error', resolvedAt: RECENT }), loop({ loopId: 'w', agentState: 'error', resolvedAt: RECENT })] }),
+  // LIN-4622: a finished or failed run carries the end the loop builder read off its rows (`terminalStatus`); the
+  // step-state rule reads that, never the agent-status `agentState` alone.
+  done: () => ({ sessionId: 'S', loops: [anchor({ agentState: 'complete', terminalStatus: 'done', resolvedAt: RECENT, wakeMarker: 'done', waitingMessage: '[done] shipped' }), loop({ loopId: 'w', agentState: 'complete', terminalStatus: 'done', resolvedAt: RECENT })] }),
+  failed: () => ({ sessionId: 'S', loops: [anchor({ agentState: 'error', terminalStatus: 'failed', resolvedAt: RECENT }), loop({ loopId: 'w', agentState: 'error', terminalStatus: 'failed', resolvedAt: RECENT })] }),
   idle: () => ({ sessionId: 'S', loops: [anchor({ dispatchedAt: LONG_AGO }), loop({ loopId: 'w', dispatchedAt: LONG_AGO })] }),
   untitled: () => ({ sessionId: 'S', loops: [anchor(), loop({ loopId: 'w', issueIdentifier: null, issueTitle: null, kind: 'implementation' })] }),
   // LIN-4555: a run dispatched on its own (no autopilot anchor): the feed's session has no seedIssue, only the one task it touched.
@@ -136,13 +138,15 @@ describe('a card says its state once (LIN-3983 PR 2)', () => {
   }
 });
 
+// LIN-4622: the words are STATE_WORDS' (the run state's, sent by the server), the words the run page and the task page
+// use: a running run reads "working" and a waiting one "needs you" (were "running" and "waiting"). Idle is a recency flag.
 describe('the pill words are the task page\'s own (LIN-3983 PR 2)', () => {
-  test('a running, waiting, finished, failed and idle card read running, waiting, done, failed, idle', async (t) => {
+  test('a running, waiting, finished, failed and idle card read working, needs you, done, failed, idle', async (t) => {
     const { world, page } = await loadPage({ workspaces: [WS] });
     t.after(() => world.restore());
     const word = (name) => pillWord(paint(page, buildSessionPayload(CARDS[name](), WS, false)));
-    assert.equal(word('running'), 'running');
-    assert.equal(word('waitingPlain'), 'waiting');
+    assert.equal(word('running'), 'working');
+    assert.equal(word('waitingPlain'), 'needs you');
     assert.equal(word('done'), 'done');
     assert.equal(word('failed'), 'failed');
     assert.equal(word('idle'), 'idle');

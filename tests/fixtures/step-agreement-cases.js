@@ -127,7 +127,7 @@ export const CASES = [
 
 /**
  * The task each scenario is filed under when a surface reads by task (LIN-4622). P1's surfaces read every row by id,
- * so one identifier did; the run, task, Home and Runs pages group by task, and the session builder's issue-window claim
+ * so one identifier did; the run, task, Home and Runs pages group by task, and the run builder's issue-window claim
  * (`_claimAutopilotSessions`, lib/pipeline-loops.js) would pull one scenario's rows into another's run if they shared
  * one. A scenario is one task here, as in life.
  */

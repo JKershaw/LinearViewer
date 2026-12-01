@@ -412,7 +412,8 @@ test.describe('Autopilot Observation page (first-class)', () => {
 
     test('a terminal (non-live) worker shows no livebar', async ({ page }) => {
       const worker = await openWorker(page, { terminalMarker: '[done] shipped' });
-      await expect(worker.locator('.obs-worker-state')).toHaveText('complete');
+      // LIN-4622: a run segment says its step's state in STATE_WORDS: "done" (was "complete").
+      await expect(worker.locator('.obs-worker-state')).toHaveText('done');
       await expect(worker.locator('.livebar')).toHaveCount(0);
     });
 
@@ -594,16 +595,17 @@ test.describe('Autopilot Observation page (first-class)', () => {
 
       // Poll #1 state: wake-1 is running.
       const wake1 = card.locator('.obs-worker').filter({ has: page.locator('[data-loop="wake-1"]') }).first();
-      await expect(wake1.locator('.obs-worker-state')).toHaveText('running');
+      // LIN-4622: the segment words are STATE_WORDS' ("working", "done"; were "running", "complete").
+      await expect(wake1.locator('.obs-worker-state')).toHaveText('working');
 
       // Advance the feed and force poll #2. lastActivity/status/runCount are
       // unchanged, so the signature moves ONLY on wake-1's agentState.
       advanced = true;
       await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 
-      // The open card must repaint: wake-1 now reads 'complete'. A frozen card
-      // (folded-signature regression) would still read 'running' here.
-      await expect(wake1.locator('.obs-worker-state')).toHaveText('complete');
+      // The open card must repaint: wake-1 now reads 'done'. A frozen card
+      // (folded-signature regression) would still read 'working' here.
+      await expect(wake1.locator('.obs-worker-state')).toHaveText('done');
       // The card stayed folded and intact across the repaint.
       await expect(card.locator('.obs-lineage .obs-worker')).toHaveCount(2);
     });

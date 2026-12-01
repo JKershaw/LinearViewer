@@ -379,7 +379,7 @@ main.obs-page[data-url-key]             - page container
             .obs-session-headmain > .obs-session-idline  - .obs-session-dot[data-state] + .obs-session-ident (mono, ellipsizes)
             .obs-session-headmain > .obs-session-name    - bold session/seed title, truncates (omitted when it would only echo the ident)
             .obs-session-side           - fixed right column: status pill stacked above updated time
-          .status-pill.status-pill--{running|done|error|queued}  - theme StatusPill (LIN-783); dot + label, the task page's own words: running | waiting | done | failed | idle. done-with-warning = status-pill--done + a .status-pill__warn ⚠ marker (no 5th colour); stale → idle
+          .status-pill.status-pill--{running|done|error|queued}  - theme StatusPill (LIN-783); dot + label, the run state's words from STATE_WORDS (LIN-4622, the words the run page and task page use): working | needs you | done | failed | stopped | idle. done-with-warning = status-pill--done + a .status-pill__warn ⚠ marker (no 5th colour); stale → idle (an unfinished run with no activity for 15 minutes)
           .obs-session-summary          - one sentence saying what the run does, never repeating the pill's word: a waiting card's sentence is the question (runner markers removed; `.obs-summary-decision-options` offers the answer choices only while the question is open); a running card's is `{stage}, {time} in`; a failed card's is `{stage}, last activity {time}`
           .obs-session-meta-line        - labelled runtime / model (+ workspace, task count)
           .obs-progress-row             - per-worker-run progress bar + N/M count

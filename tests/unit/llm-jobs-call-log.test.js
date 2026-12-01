@@ -70,7 +70,8 @@ function makeReqRes(params) {
 
 // One terminal run (a taken dispatch with a completed agent-status row).
 function makeSummariesRouter({ observationSessionsStore = null } = {}) {
-  const history = [{ id: 'run-1', issueIdentifier: 'LIN-2', issueTitle: 'Title', promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken', feedback: [{ message: 'pr opened' }] }];
+  // LIN-4622: the run ended as the runner ends one, with its `[done]` beside the agent status (the step-state rule never reads agent status).
+  const history = [{ id: 'run-1', issueIdentifier: 'LIN-2', issueTitle: 'Title', promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken', feedback: [{ message: 'pr opened' }, { message: '[done] all done', timestamp: NOW_ISO }] }];
   const status = [{ id: 'as-run-1', dispatchId: 'run-1', taskIdentifier: 'LIN-2', action: 'implementation', status: 'completed', summary: 'all done', timestamp: NOW_ISO }];
   return createDashboardRoutes({
     workspaceFromUrl: (req, res, next) => next(),

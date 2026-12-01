@@ -159,8 +159,16 @@ and words it by that session's step state. A loop read without a step view (a lo
 `stepStateOfLoop` / `stepStatesOfLoops` in lib/step-state.js, the rule's single-delivery form over the facts the loop
 builder took with the rule's own readers, grouped into steps as a run read groups them; no page decides on its own.
 
+Home and the Runs page read it too (P3, LIN-4622). Home's rows come from the task page's sessions (a kick-off whose
+step is working keeps its task running). The Runs page's card takes the run's state from `runStatesOfSession`
+(lib/run-view.js, the run page's own reading): ended or not, waiting on you, failed, stopped; its run segments say their
+step's state; every word comes from `STATE_WORDS`. `sessionIsTerminal` (lib/run-loop-state.js) is that run state, for
+every caller. An unfinished run with no activity for `RECENT_ACTIVITY_MS` reads idle (it was 24 hours); which tab a run
+sits in is a separate 24-hour display window (`ACTIVE_WINDOW_MS`, routes/dashboard-session-state.js). P2's one clock had
+not landed when P3 did, so P3 reads the 15 minutes from this module.
+
 What the later pieces still own, each reading this rule when it lands: the Live console lanes, events and timeline,
-and the one clock (P2); Home's run state and the Runs page (P3); the observer, the ticket closer, liveness,
+and the one clock (P2); the observer, the ticket closer, liveness,
 `computeWait`, `isLoopTerminal`, the KPIs, the effort readout and the run records (P4); then the renames (R1 to R4).
 The marker-import census (`tests/unit/lin-4620-marker-import-census.test.js`) lists their modules until then.
 

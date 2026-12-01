@@ -185,10 +185,11 @@ async function seedSteppedLineageSession(page) {
   return { anchorId, impl1, closeOut };
 }
 
-// Seed a FINISHED autopilot session (anchor driven to [done]) that still has a
-// worker left in a [blocked] state — the LIN-1005 session-level terminal-gate
-// case: the session is terminal, so it must NOT surface as waiting even though a
-// child run is still blocked ("a finished session is never waiting").
+// Seed an autopilot run whose kick-off was driven to [done] while a worker it
+// dispatched is left [blocked], moments ago. LIN-4622: by the step-state rule the
+// worker is unfinished and active in the last 15 minutes, so the run is still
+// working and waits on you; a worker quiet for longer would read stopped and the
+// run done (LIN-1005's "a finished session is never waiting").
 async function seedTerminalSessionWithBlockedWorker(page) {
   const anchor = await page.request.post(`/workspace/${URL_KEY}/api/dispatch`, {
     data: { prompt: 'orchestrate', promptName: 'autopilot', kind: 'autopilot', issueIdentifier: 'LIN-1005', issueTitle: 'Done seed', target: 'cli' }
@@ -498,24 +499,27 @@ test.describe('Dedicated per-session page (LIN-1003)', () => {
     await expect(page.locator('[data-testid="session-question-card-if-unanswered"]')).toContainText('Harbour keeps waiting for your answer');
   });
 
-  test('a finished session with a lingering blocked worker is NOT waiting — no banner (LIN-1005 terminal gate)', async ({ page }) => {
+  // LIN-4622: whether the run has finished is the step-state rule's, on both pages (lib/step-state.js deriveRunState). The
+  // kick-off ended, but its worker asked a person moments ago, so it is unfinished and active in the last 15 minutes: the
+  // run is working and waits on you. LIN-1005's gate holds for a LINGERING worker (quiet for longer, it reads stopped and
+  // the run done, with no question); this seam cannot write a row that old, so that half is pinned over real HTTP in
+  // tests/unit/lin-4622-run-route.test.js.
+  test('a finished kick-off with a worker that just asked: the run is working and waits on you, on the feed and the run page', async ({ page }) => {
     await page.goto(`/test/set-session?urlKey=${URL_KEY}`);
     await clearRuns(page);
     await seedTerminalSessionWithBlockedWorker(page);
     const sessionId = await discoverSessionId(page);
 
-    // Feed: the session is terminal, so the waiting flag is gated off — the card
-    // reports done with no waiting flag/message even though a worker is [blocked].
+    // Feed: the run is not finished (its worker just asked), so the card waits on you, as the run page below does.
     //
     // LIN-3198: the feed is intentionally eventually consistent — a 5s
     // stale-while-revalidate cache plus an async per-workspace materializer whose
     // background backfill can race the seed and persist a mid-seed snapshot
     // (worker already [blocked], anchor not yet [done]). A single read then
-    // asserts against that transient "waiting" doc (observed ~2-3/20, only under
+    // asserts against that transient doc (observed ~2-3/20, only under
     // parallel repeats; clean HEAD flakes identically, so it is pre-existing and
-    // not one of the four fix surfaces). Poll the read until the terminal gate is
-    // reflected — the assertion is unchanged (it must become terminal and
-    // not-waiting), only the read outlasts the refresh window.
+    // not one of the four fix surfaces). Poll the read until the settled state is
+    // reflected; only the read outlasts the refresh window.
     await expect.poll(async () => {
       const feed = await page.request.get(`/workspace/${URL_KEY}/api/dashboard/sessions`);
       const body = await feed.json();
@@ -529,19 +533,14 @@ test.describe('Dedicated per-session page (LIN-1003)', () => {
       };
     }, {
       timeout: 15000,
-      message: 'session feed reflects the terminal gate once the async materializer settles',
+      message: 'session feed reflects the run state once the async materializer settles',
     }).toMatchObject({
-      terminal: true,
-      statusIsWaiting: false,
-      waiting: false,
-      waitingMessage: null,
+      terminal: false,
+      statusIsWaiting: true,
+      waiting: true,
     });
 
-    // Run page (LIN-4622): whether the run has finished is the step-state rule's (lib/step-state.js deriveRunState). The
-    // worker asked a person moments ago, so it is unfinished and active in the last 15 minutes: it keeps the run working,
-    // and its question shows. A worker that went quiet for longer reads stopped and the run done, with no question: that
-    // half of LIN-1005 needs a row older than 15 minutes, which this seam cannot write, so it is pinned over real HTTP in
-    // tests/unit/lin-4622-run-route.test.js. The feed half above moves onto the rule with the Runs page (LIN-4622 beat 4).
+    // Run page: the same answer, its question shown.
     await page.goto(`/workspace/${URL_KEY}/observation/run/${encodeURIComponent(sessionId)}`);
     await page.waitForLoadState('networkidle');
     await expect(page.locator('[data-testid="session-page"]')).toBeVisible();
