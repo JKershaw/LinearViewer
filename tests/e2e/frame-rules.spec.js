@@ -13,7 +13,8 @@ import { AREAS } from '../../lib/settings-areas.js';
  *   item is marked, and it is the one lib/places.js says; the footer's text is identical everywhere; no sideways scroll
  *   at 390; the rail's items are what the registry admits for this person; the first Tab stop is the skip link and it
  *   lands in <main>; every rail item is reachable by keyboard with a visible outline; the drawer opens, Escape closes it
- *   and returns focus to ☰; nothing in the rail or band is smaller than on desktop.
+ *   and returns focus to ☰; nothing in the rail or band is smaller than on desktop; <main> starts directly under the band
+ *   (at the top on desktop), however short the page (LIN-4631).
  *
  * The page list is generated from the registry (lib/places.js) and limited to the pages already on the frame. Later
  * pieces only widen FRAMED; piece 6 (LIN-4567) adds PUBLIC_PATHS, walked signed out and signed in (the last describe). The workspace is the shaped seed (tests/fixtures/
@@ -107,7 +108,13 @@ async function readFrame(page) {
     const h1 = h1s[0];
     const rect = h1 ? h1.getBoundingClientRect() : null;
     const marked = [...document.querySelectorAll('[data-testid="frame-rail"] .frame-rail__item[aria-current]')];
+    const main = document.querySelector('[data-testid="frame-main"]');
+    const band = document.querySelector('[data-testid="frame-band"]');
     return {
+      // Page coordinates, so a page that scrolled a field into view on load reads the same: the band is the first thing on
+      // the page (0 tall where it is not drawn), and <main> starts where it ends.
+      mainTop: main ? Math.round(main.getBoundingClientRect().top + window.scrollY) : null,
+      bandHeight: band ? Math.round(band.getBoundingClientRect().height) : null,
       h1Count: h1s.length,
       h1Text: h1 ? h1.textContent.trim() : null,
       h1Left: rect ? Math.round(rect.left) : null,
@@ -177,6 +184,9 @@ for (const viewer of VIEWERS) {
           expect(f.marked, `${entry.key}: one marked item`).toEqual([litPlaceFor(entry.key, { flags: viewer.flags }).key]);
           expect(f.items, `${entry.key}: the rail is what lib/places.js admits for ${viewer.name}`).toEqual(expectedItems);
           expect(f.scrollWidth, `${entry.key}: no sideways scroll`).toBeLessThanOrEqual(f.innerWidth);
+          // LIN-4631: the page starts directly under the band, however short it is. On a phone, a short page's spare height
+          // went half to the band's row, and the page sat in the middle of the screen (~250px down at 390x900).
+          expect(Math.abs(f.mainTop - f.bandHeight), `${entry.key}: <main> starts at ${f.mainTop}px, under the ${f.bandHeight}px band`).toBeLessThanOrEqual(1);
           footers.add(f.footer);
           edges.add(f.h1Left);
           sizes.add(f.h1Size);
