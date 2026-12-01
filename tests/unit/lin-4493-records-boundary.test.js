@@ -34,10 +34,9 @@ describe('LIN-4493: the Records leaf imports only Platform (built-ins and its ow
       for (const spec of importsOf(rel)) {
         const ok = spec.startsWith('node:')
           || (rel.startsWith('lib/records/') && /^\.\/[\w.-]+\.js$/.test(spec))
-          || (rel === 'lib/records-store.js' && /^\.\/records\/[\w.-]+\.js$/.test(spec))
-          // LIN-4624: lib/wire-names.js is a Platform leaf (docs/areas/areas.json) that imports nothing: the stored names
-          // and alias helpers every layer reads during the rename window. It is the one Platform module allowed here.
-          || spec === (rel === 'lib/records-store.js' ? './wire-names.js' : '../wire-names.js');
+          || (rel === 'lib/records-store.js' && /^\.\/records\/[\w.-]+\.js$/.test(spec));
+          // LIN-4624 allowed the rename window's Platform alias leaf here; LIN-4627 deleted it (the pass kind moved into
+          // lib/records/pass-kind.js), so Records again imports no Platform module.
         assert.ok(ok, `${rel} imports '${spec}': Records imports only Platform; inject it instead`);
       }
     });

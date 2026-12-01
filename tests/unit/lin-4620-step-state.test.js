@@ -142,7 +142,7 @@ describe('the stored step values: every row of a step stores the step\'s state',
 // ─── The pure rule ─────────────────────────────────────────────────────────────────────────────────────────
 
 describe('membership', () => {
-  // LIN-4627 deleted the `stepIdOf` accessor (it read the old stored name as a fallback); a row's step id is its `stepId`.
+  // LIN-4627 deleted the step-id accessor (it read the old stored name as a fallback); a row's step id is its `stepId`.
   const { membership } = stepState;
   const lookupOf = (...rows) => (id) => rows.find(r => r._id === id);
 

@@ -5,7 +5,7 @@
  *
  * A list whose items each have a distinct key compares BY KEY, not by position: a lineage that joins a
  * list shifts every later index, and that is not a difference in any lineage's figure. The key is the
- * item's `rootItemId` (lineage sessions), else its `id` (job rows), else its `kind` (per-kind rows), else
+ * item's `stepId` (lineage sessions), else its `id` (job rows), else its `kind` (per-kind rows), else
  * its `model`. The path names the key (`S1.LIN-42.body.workerSessions.P.costUsd`); a repeated key in one
  * list is named by its occurrence (`<key>#2`). Any other array compares by index.
  *

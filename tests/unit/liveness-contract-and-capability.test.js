@@ -59,7 +59,7 @@ describe('LIN-3258 static-import boundary', () => {
     // parked; it imports no store (its persistence helpers take a collection from their caller). LIN-4621: the one
     // 15-minute clock (RECENT_ACTIVITY_MS) replaced the detector's own copy; lib/recent-activity.js is a leaf holding
     // only that number (no imports).
-    // LIN-4624 added lib/wire-names.js (the stored-name alias helpers); LIN-4627 deleted it, and the edge is read as `reportsTo`.
+    // LIN-4624 added the stored-name alias module; LIN-4627 deleted it, and the edge is read as `reportsTo`.
     assert.deepEqual(specifiers, ['./consumer-poll-warning.js', './dispatch-terminal.js', './recent-activity.js', './step-state.js']);
   });
 

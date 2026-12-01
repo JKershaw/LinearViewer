@@ -1,10 +1,10 @@
 // LIN-4624 (R1 of LIN-4617), finding-6dd81a65: the autopilot prompts teach the reports-to field's new name.
 //
 // Autopilots are the main sender of `sessionId` on three R1 inputs (POST /dispatch, recommend-and-dispatch, the
-// autopilot kickoff; lib/wire-names.js INBOUND_NAMES). R4's gate reads those inputs' old-name counts as zero for 7 days
+// autopilot kickoff; the inputs table R1 kept, now lib/retired-wire-names.js). R4's gate reads those inputs' old-name counts as zero for 7 days
 // counted from the day the prompts taught the new name, so a prompt still telling an autopilot to send `sessionId`
 // keeps the counts above zero and the gate never starts. The retired-names census
-// (tests/unit/lin-4624-retired-names-census.test.js) cannot see this: `sessionId` also names the request session and
+// (tests/unit/lin-4627-retired-names-census.test.js) cannot see this: `sessionId` also names the request session and
 // the run page's id, so it is skipped there by spelling. This census reads the RENDERED text instead: every autopilot
 // kickoff shape, the block the dispatch factory appends to a queued kickoff, the operating manual the kickoff embeds,
 // the worker-lane body and the passage runner's prompt. In that text `sessionId` may appear only as a route's path parameter (`:sessionId`).
@@ -16,6 +16,7 @@ import { buildWorkerLaneKickoff } from '../../lib/prompts/worker-lane-kickoff.js
 import { buildPassageRunnerKickoff } from '../../lib/prompts/passage-runner-kickoff.js';
 import { buildRunnerKickoff } from '../../lib/prompts/runner-kickoff.js';
 import { withAutopilotSessionHeading } from '../../lib/run-identity.js';
+import { RENAMED, SPELLED_RETIRED_NAMES } from '../../lib/retired-wire-names.js';
 
 const BASE_URL = 'https://harbour.example';
 
@@ -51,7 +52,9 @@ function renderedPrompts() {
  * A retired wire name in a prompt: `sessionId` as anything but a route's path parameter, any other retired field name,
  * or (LIN-4627, the area lesson: R4 widens this to each name it retires) the records layer's old `"run"` field and kind.
  */
-const OLD_NAME = /(?<!:)\bsessionId\b|\b(?:rootItemId|runRecordId|sessionGroupId)\b|"run"\s*:|\bkind=run\b|`"run"`/;
+const OLD_FIELDS = SPELLED_RETIRED_NAMES.filter((n) => !n.startsWith('lineage')); // the stored step values are not taught
+const OLD_NAME = new RegExp(`(?<!:)\\bsessionId\\b|\\b(?:${OLD_FIELDS.join('|')})\\b|"run"\\s*:|\\bkind=run\\b|\`"run"\``);
+const [OLD_STEP, OLD_GROUP, OLD_PASS] = ['stepId', 'runId', 'passId'].map((n) => Object.keys(RENAMED).find((old) => RENAMED[old] === n));
 
 export function oldNameLines() {
   const hits = [];
@@ -83,8 +86,8 @@ test('LIN-4624: the queued kickoff block keeps its heading (the kickoff prose lo
 test('LIN-4624: the census catches a planted old-name instruction', () => {
   assert.ok(OLD_NAME.test('Pass it as `sessionId` on every worker dispatch'));
   assert.ok(OLD_NAME.test('{ issueIdentifier, target, sessionId }'));
-  assert.ok(OLD_NAME.test('Every post carries the lineage\'s first item as `rootItemId`'));
-  assert.ok(OLD_NAME.test('the `runRecordId` and `sessionGroupId` of the row'));
+  assert.ok(OLD_NAME.test(`Every post carries the lineage's first item as \`${OLD_STEP}\``));
+  assert.ok(OLD_NAME.test(`the \`${OLD_PASS}\` and \`${OLD_GROUP}\` of the row`));
   assert.ok(OLD_NAME.test('POST /api/proxy/records { "kind": "finding", "run": "<id>" }'));
   assert.ok(OLD_NAME.test('GET /api/proxy/records?kind=run'));
   assert.ok(!OLD_NAME.test('Every post carries the lineage\'s first item as `stepId`, filed under its `"pass"`'), 'the new names pass');

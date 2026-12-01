@@ -42,7 +42,7 @@ const NOT_MARKER_PARSERS = Object.freeze({
   runOwnFeedback: 'filters entries by kind (who speaks for the run); reads no marker'
 });
 
-/** The owner: the module that holds the rule (`lib/step-state.js`, renamed from `lib/dispatch-lineage-status.js` by LIN-4620). It stays. */
+/** The owner: the module that holds the rule (`lib/step-state.js`, renamed from the lineage-status module by LIN-4620). It stays. */
 const OWNERS = Object.freeze({
   'lib/step-state.js': ['deriveCompletedAt', 'deriveWireStatus', 'feedbackWithHarvestedAbort', 'harvestAbortedTargets', 'isResumeEntry', 'isStatusBearingEntry', 'mergeLineageFeedback', 'terminalStatusOf', 'wakeMarkerOf']
 });

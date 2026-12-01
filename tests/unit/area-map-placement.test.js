@@ -24,7 +24,7 @@ describe('code-shape area map placement (LIN-3729)', () => {
   });
 
   // LIN-4627 (R4 of LIN-4617): the retired wire names' refusal table is an import-free leaf the dispatch, proxy and
-  // records routes and the dispatch store read, so it sits in Platform & plumbing, where LIN-4624's wire-names table
+  // records routes and the dispatch store read, so it sits in Platform & plumbing, where LIN-4624's names table
   // (which it replaced) sat; without a name the file fell through to the ^lib/ catch-all in "Other features".
   test('the retired wire names table lands in Platform & plumbing, where every layer may import it', () => {
     assert.strictEqual(areaOf('lib/retired-wire-names.js'), 'Platform & plumbing');

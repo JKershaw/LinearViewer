@@ -48,7 +48,7 @@ export function buildCorpus() {
   const queue = [];
   let seq = 0;
 
-  // A raw dispatch doc. `root` is the lineage anchor (rootItemId); a founder's root is its own id.
+  // A raw dispatch doc. `root` is the lineage anchor (stepId); a founder's root is its own id.
   const row = ({ root, id, issue = null, kind = 'implementation', at, resolvedAt, status = 'taken', abort = false, feedback = [], harness }) => {
     seq += 1;
     const _id = id ?? `d${String(seq).padStart(5, '0')}`;

@@ -5,8 +5,8 @@
 // LIN-4626 (R3) moved what 1 to 5 and 7 pin to the new stored keys, on purpose. LIN-4627 (R4) ended the window: an old
 // name is no longer accepted as an input (lib/retired-wire-names.js refuses it; tests/unit/lin-4627-retired-wire-names.test.js)
 // nor answered (6 and 7 now pin that the answer carries the new names and not the old). So each input below is sent
-// under its new name, and each assertion names the new key literally (STORED_KEYS and OLD_NAMES went with
-// lib/wire-names.js); each is as strict as before.
+// under its new name, and each assertion names the new key literally; an old name it checks is absent is read from the
+// code-side glossary (lib/retired-wire-names.js `RENAMED`), via `OLD`. Each is as strict as before.
 import { describe, test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { DispatchQueueStore } from '../../lib/dispatch-store.js';
@@ -17,6 +17,10 @@ import { createMockCollection } from '../fixtures/mock-collection.js';
 import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
 import { RecordsStore, RECORDS_COLLECTION, REFS_COLLECTION, QUERY_LOG_COLLECTION } from '../../lib/records-store.js';
 import * as dbIndexes from '../../lib/db-indexes.js';
+import { RENAMED } from '../../lib/retired-wire-names.js';
+
+/** The old name a new name replaced, from the code-side glossary (`OLD.stepId` is the step's old name). */
+const OLD = Object.fromEntries(Object.entries(RENAMED).map(([oldName, newName]) => [newName, oldName]));
 
 const URL_KEY = 'acme';
 
@@ -47,7 +51,7 @@ describe('LIN-4624 characterization 1: list and history reads filter on the stor
     const store = makeStore();
     await store.lineageIdentityRows(URL_KEY, { anchors: ['a', 'b'] });
     assert.ok(store.historyCollection.filters.some((f) => Array.isArray(f.stepId?.$in) && f.stepId.$in.join() === 'a,b'));
-    assert.ok(!store.historyCollection.filters.some((f) => 'rootItemId' in f), 'no read filters on the old key');
+    assert.ok(!store.historyCollection.filters.some((f) => OLD.stepId in f), 'no read filters on the old key');
   });
 });
 
@@ -55,7 +59,7 @@ describe('LIN-4624 characterization 2 and 3: the request-usage key and the index
   test('the request-usage upsert filter is {urlKey, stepId, requestId} since R3', () => {
     const op = upsertOpFor({ urlKey: URL_KEY, stepId: 'step-1', itemId: 'row-1', issueIdentifier: 'LIN-1', record: { requestId: 'req-1', inputTokens: 3 }, now: new Date(0) });
     assert.deepEqual(op.updateOne.filter, { urlKey: URL_KEY, stepId: 'step-1', requestId: 'req-1' });
-    assert.ok(!('rootItemId' in op.updateOne.update.$setOnInsert), 'the old name is not written on insert');
+    assert.ok(!(OLD.stepId in op.updateOne.update.$setOnInsert), 'the old name is not written on insert');
   });
 
   test('no index spec names an old key since R3; the step, run and reports-to specs name the new ones', () => {
@@ -63,10 +67,10 @@ describe('LIN-4624 characterization 2 and 3: the request-usage key and the index
     const all = Object.values(dbIndexes).flatMap((v) => (Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v).flat() : [])))
       .filter((s) => s && typeof s === 'object' && s.keySpec)
       .map((s) => JSON.stringify(s.keySpec))
-      .filter((k) => /rootItemId|sessionGroupId|runRecordId|lineage/.test(k))
+      .filter((k) => [OLD.stepId, OLD.runId, OLD.passId, OLD.step].some((old) => k.includes(old)))
       .sort();
     assert.ok(specs.length > 0);
-    assert.deepEqual(all, [], 'no spec names rootItemId, sessionGroupId, runRecordId or lineage*');
+    assert.deepEqual(all, [], 'no spec names an old step, run, pass or lineage key');
     const renamed = Object.values(dbIndexes).flatMap((v) => (Array.isArray(v) ? v : []))
       .filter((s) => s && typeof s === 'object' && s.keySpec && ['dispatch-queue', 'dispatch-history', 'request-usage'].includes(s.collection))
       .map((s) => `${s.collection} ${JSON.stringify(s.keySpec)}`)
@@ -95,11 +99,11 @@ describe('LIN-4624 characterization 4 to 6: a stored row and the lean answer, un
     assert.equal(doc.runId, sup._id);
     assert.equal(doc.stepId, w._id);
     assert.equal(doc.passId, 'run-1');
-    for (const old of ['sessionId', 'sessionGroupId', 'rootItemId', 'runRecordId']) assert.ok(!(old in doc), `${old} is not stored`);
+    for (const old of [OLD.reportsTo, OLD.runId, OLD.stepId, OLD.passId]) assert.ok(!(old in doc), `${old} is not stored`);
     const own = await docOf(store, sup._id);
     assert.equal(own.runId, sup._id, 'a fresh root is its own run');
     assert.equal(own.stepId, sup._id);
-    for (const old of ['sessionId', 'sessionGroupId', 'rootItemId']) assert.ok(!(old in own), `${old} is not stored`);
+    for (const old of [OLD.reportsTo, OLD.runId, OLD.stepId]) assert.ok(!(old in own), `${old} is not stored`);
   });
 
   test('a tagged entry stores "stepId", the first tag sets the row\'s step id, and the step values are stored under step* (R3)', async () => {
@@ -111,14 +115,14 @@ describe('LIN-4624 characterization 4 to 6: a stored row and the lean answer, un
     await store.addFeedback(row._id, URL_KEY, { message: '[done] shipped' }, 'runner');
     const doc = await docOf(store, row._id);
     assert.equal(doc.feedback[0].stepId, step);
-    assert.ok(!('rootItemId' in doc.feedback[0]), 'the old tag name is not stored');
+    assert.ok(!(OLD.stepId in doc.feedback[0]), 'the old tag name is not stored');
     assert.equal(doc.stepId, step);
     assert.equal(doc.stepStatus, 'done');
     assert.ok(doc.stepCompletedAt, 'completed-at stored');
     assert.equal(typeof doc.stepFeedbackCount, 'number');
     assert.equal(typeof doc.stepBasis, 'number');
     assert.equal(doc.stepStatusBasis, doc.stepBasis);
-    for (const old of ['rootItemId', 'lineageStatus', 'lineageCompletedAt', 'lineageFeedbackCount', 'lineageBasis', 'lineageStatusBasis']) {
+    for (const old of [OLD.stepId, OLD.stepStatus, OLD.stepCompletedAt, OLD.stepFeedbackCount, OLD.stepBasis, OLD.stepStatusBasis]) {
       assert.ok(!(old in doc), `${old} is not stored`);
     }
   });
@@ -135,7 +139,7 @@ describe('LIN-4624 characterization 4 to 6: a stored row and the lean answer, un
     assert.equal(item.reportsTo, sup._id);
     assert.equal(item.runId, sup._id);
     assert.equal(item.stepId, row._id);
-    for (const old of ['sessionId', 'sessionGroupId', 'rootItemId']) assert.ok(!(old in item), `${old} is not answered`);
+    for (const old of [OLD.reportsTo, OLD.runId, OLD.stepId]) assert.ok(!(old in item), `${old} is not answered`);
   });
 
   test('a formatted queue row carries reportsTo, runId and stepId, and not their old names (R4)', async () => {
@@ -147,7 +151,7 @@ describe('LIN-4624 characterization 4 to 6: a stored row and the lean answer, un
     assert.equal(items[0].reportsTo, sup._id);
     assert.equal(items[0].runId, sup._id);
     assert.ok(items[0].stepId);
-    for (const old of ['sessionId', 'sessionGroupId', 'rootItemId']) assert.ok(!(old in items[0]), `${old} is not answered`);
+    for (const old of [OLD.reportsTo, OLD.runId, OLD.stepId]) assert.ok(!(old in items[0]), `${old} is not answered`);
   });
 });
 
@@ -159,10 +163,10 @@ describe('LIN-4624 characterization 7: a proxy token stores and answers passId o
     const minted = await tokens.createToken(URL_KEY, { ...dispatchMintOptions({ passId: 'run-9' }), scope: 'readWrite', createdBy: 'acct' });
     const stored = await collection.findOne({ _id: minted.tokenId });
     assert.equal(stored.passId, 'run-9');
-    assert.ok(!('runRecordId' in stored), 'the old name is not stored');
+    assert.ok(!(OLD.passId in stored), 'the old name is not stored');
     const valid = await tokens.validateToken(minted.token, { touch: false });
     assert.equal(valid.passId, 'run-9');
-    assert.ok(!('runRecordId' in valid), 'not answered under the old name (R4)');
+    assert.ok(!(OLD.passId in valid), 'not answered under the old name (R4)');
   });
 });
 
