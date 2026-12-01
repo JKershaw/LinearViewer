@@ -17,6 +17,8 @@
 // (scripts/stability-measures-blind.mjs; LIN-4439 replaced LIN-4422's sample with it) and the person's seat
 // (scripts/stability-measures-seat.mjs, LIN-4422). Their rows use row/notMeasured from here; formatTable prints them.
 
+import { stepValueOf } from '../lib/wire-names.js';
+
 export const SCOPE_INCLUDE = '^(server\\.js$|(lib|routes|public)/.*\\.[cm]?js$)';
 export const NOT_BUILT = 'not built yet';
 
@@ -618,7 +620,7 @@ export function heldRunsOf(dispatchRows) {
   const held = [];
   for (const leftover of dispatchRows) {
     if (!leftover.heldWakeFor) continue;
-    if (ENDED_STATUSES.has(leftover.status) || ENDED_LINEAGE_STATUSES.has(leftover.stepStatus ?? leftover.lineageStatus)) continue;
+    if (ENDED_STATUSES.has(leftover.status) || ENDED_LINEAGE_STATUSES.has(stepValueOf(leftover, 'stepStatus'))) continue;
     const producer = byId.get(leftover.heldWakeFor);
     if (!producer || !producer.heldWakeClaimedAt) continue;
     held.push({ leftover, producer });
