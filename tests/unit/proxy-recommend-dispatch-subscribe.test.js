@@ -1,8 +1,8 @@
 /**
  * LIN-901 — route-level: POST /api/proxy/recommend-and-dispatch subscription is
- * DECLARED on the edge (LIN-900 §6), never reconstructed from `sessionId`. The old
+ * DECLARED on the edge (LIN-900 §6), never reconstructed from `reportsTo`. The old
  * LIN-826 `subscribe` default-on-when-sessioned is removed: an undeclared edge is
- * `terminal-only`, whether or not a sessionId is present. An explicit
+ * `terminal-only`, whether or not a reportsTo is present. An explicit
  * `subscription: 'everything'` is honoured; any non-enum value is a 400.
  *
  * The default lives in the route (subscriptionResolved), not the store, so it must
@@ -81,13 +81,13 @@ describe('LIN-901 — recommend-and-dispatch subscription is declared, not recon
     const res = await call(app, 'post', '/api/proxy/recommend-and-dispatch', {
       issueIdentifier: 'TEST-1',
       kind: 'implementation',
-      sessionId: SESSION_ID
+      reportsTo: SESSION_ID
     });
 
     assert.equal(res.status, 201, `expected 201, got ${res.status}: ${JSON.stringify(res.body)}`);
     assert.ok(captured.item, 'verb-override path must dispatch an item');
     assert.equal(captured.item.reportsTo, SESSION_ID); // LIN-4626: the row's reports-to key (`sessionId` until R3)
-    assert.equal(captured.item.subscription, 'terminal-only', 'sessionId no longer implies a subscription (§6 removes the LIN-826 reconstruction)');
+    assert.equal(captured.item.subscription, 'terminal-only', 'reportsTo no longer implies a subscription (§6 removes the LIN-826 reconstruction)');
   });
 
   test('a non-sessioned dispatch with no declared subscription defaults to terminal-only', async () => {
@@ -108,7 +108,7 @@ describe('LIN-901 — recommend-and-dispatch subscription is declared, not recon
     const res = await call(app, 'post', '/api/proxy/recommend-and-dispatch', {
       issueIdentifier: 'TEST-1',
       kind: 'implementation',
-      sessionId: SESSION_ID,
+      reportsTo: SESSION_ID,
       subscription: 'everything'
     });
 
@@ -157,49 +157,49 @@ describe('LIN-901 — recommend-and-dispatch subscription is declared, not recon
     assert.equal(captured.item, undefined, 'nothing is dispatched on a refused none');
   });
 
-  // LIN-1118 — sessionId is an opaque string here too. This route had NO negative
-  // sessionId coverage before; without it the relaxation reads as removing the
+  // LIN-1118 — reportsTo is an opaque string here too. This route had NO negative
+  // reportsTo coverage before; without it the relaxation reads as removing the
   // guard rather than replacing it.
-  test('a composite sessionId is accepted and forwarded verbatim (LIN-1118)', async () => {
+  test('a composite reportsTo is accepted and forwarded verbatim (LIN-1118)', async () => {
     const captured = {};
     const app = buildApp(captured);
     const composite = 'LIN-1117-autopilot-standalone-2026-07-07';
     const res = await call(app, 'post', '/api/proxy/recommend-and-dispatch', {
-      issueIdentifier: 'TEST-1', kind: 'implementation', sessionId: composite
+      issueIdentifier: 'TEST-1', kind: 'implementation', reportsTo: composite
     });
 
     assert.equal(res.status, 201, `expected 201, got ${res.status}: ${JSON.stringify(res.body)}`);
     assert.equal(captured.item.reportsTo, composite); // LIN-4626: the row's reports-to key (`sessionId` until R3)
   });
 
-  test('an existing UUID sessionId is still accepted (pure relaxation)', async () => {
+  test('an existing UUID reportsTo is still accepted (pure relaxation)', async () => {
     const captured = {};
     const app = buildApp(captured);
     const res = await call(app, 'post', '/api/proxy/recommend-and-dispatch', {
-      issueIdentifier: 'TEST-1', kind: 'implementation', sessionId: SESSION_ID
+      issueIdentifier: 'TEST-1', kind: 'implementation', reportsTo: SESSION_ID
     });
 
     assert.equal(res.status, 201, `expected 201, got ${res.status}: ${JSON.stringify(res.body)}`);
     assert.equal(captured.item.reportsTo, SESSION_ID); // LIN-4626: the row's reports-to key (`sessionId` until R3)
   });
 
-  test('rejects a malformed sessionId with 400 (LIN-1118)', async () => {
-    for (const [sessionId, pattern] of [
-      ['', /sessionId must not be empty/],
-      ['a'.repeat(129), /sessionId exceeds maximum length of 128/],
-      ['a\nb', /sessionId contains invalid characters/],
-      ['__meta__', /sessionId must not be a reserved value/],
-      [42, /sessionId must be a string/]
+  test('rejects a malformed reportsTo with 400 (LIN-1118)', async () => {
+    for (const [reportsTo, pattern] of [
+      ['', /^reportsTo must not be empty/],
+      ['a'.repeat(129), /^reportsTo exceeds maximum length of 128/],
+      ['a\nb', /^reportsTo contains invalid characters/],
+      ['__meta__', /^reportsTo must not be a reserved value/],
+      [42, /^reportsTo must be a string/]
     ]) {
       const captured = {};
       const app = buildApp(captured);
       const res = await call(app, 'post', '/api/proxy/recommend-and-dispatch', {
-        issueIdentifier: 'TEST-1', kind: 'implementation', sessionId
+        issueIdentifier: 'TEST-1', kind: 'implementation', reportsTo
       });
 
-      assert.equal(res.status, 400, `expected 400 for ${JSON.stringify(sessionId)}, got ${res.status}`);
+      assert.equal(res.status, 400, `expected 400 for ${JSON.stringify(reportsTo)}, got ${res.status}`);
       assert.match(res.body.error, pattern);
-      assert.equal(captured.item, undefined, 'nothing is dispatched on a rejected sessionId');
+      assert.equal(captured.item, undefined, 'nothing is dispatched on a rejected reportsTo');
     }
   });
 
@@ -209,13 +209,13 @@ describe('LIN-901 — recommend-and-dispatch subscription is declared, not recon
 
     // Omitted → false (not defaulted true even for a sessioned worker).
     await call(app, 'post', '/api/proxy/recommend-and-dispatch', {
-      issueIdentifier: 'TEST-1', kind: 'implementation', sessionId: SESSION_ID
+      issueIdentifier: 'TEST-1', kind: 'implementation', reportsTo: SESSION_ID
     });
     assert.equal(captured.item.queueIfBusy, false, 'queueIfBusy is not defaulted on recommend-and-dispatch');
 
     // Explicit true → forwarded.
     await call(app, 'post', '/api/proxy/recommend-and-dispatch', {
-      issueIdentifier: 'TEST-1', kind: 'implementation', sessionId: SESSION_ID, queueIfBusy: true
+      issueIdentifier: 'TEST-1', kind: 'implementation', reportsTo: SESSION_ID, queueIfBusy: true
     });
     assert.equal(captured.item.queueIfBusy, true, 'explicit queueIfBusy:true is forwarded');
   });

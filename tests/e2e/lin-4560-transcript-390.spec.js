@@ -27,7 +27,7 @@ async function seedWideRun(page, urlKey) {
   });
   expect(anchor.status(), await anchor.text()).toBe(201);
   const worker = await page.request.post(`/workspace/${urlKey}/api/dispatch`, {
-    data: { prompt: 'implement', promptName: 'implementation', kind: 'implementation', issueIdentifier: 'LIN-4560', issueTitle: 'Phone worker', target: 'cli', sessionId: (await anchor.json()).item.id }
+    data: { prompt: 'implement', promptName: 'implementation', kind: 'implementation', issueIdentifier: 'LIN-4560', issueTitle: 'Phone worker', target: 'cli', reportsTo: (await anchor.json()).item.id }
   });
   expect(worker.status(), await worker.text()).toBe(201);
   const workerId = (await worker.json()).item.id;

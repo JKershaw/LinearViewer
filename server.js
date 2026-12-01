@@ -143,8 +143,6 @@ import { resolveEmailTransportKind, resolveEmailTransportRefusal, resolveEmailLi
 import { createOpenRouterAuthRoutes } from './routes/openrouter-auth.js'
 import { createDispatchRoutes } from './routes/dispatch.js'
 import { ConsumerHeartbeatStore } from './lib/consumer-heartbeat-store.js'
-import { WIRE_NAME_USES_COLLECTION, createWireNameUsesStore } from './lib/wire-name-uses-store.js'
-import { setOldNameRecorder } from './lib/wire-names.js'
 import { createTaskModeRoutes } from './routes/task-mode.js'
 import { createPipelineMergeRecorder, createSessionWorkspaceIdResolver } from './lib/close-out-merges.js'
 import { createProxyRoutes, commentDedupe } from './routes/proxy.js'
@@ -897,17 +895,6 @@ const observerStateStore = new ObserverStateStore({ collection: observerStateCol
 // 15 min expiry, cap 20 per workspace. Written by POST /api/dispatch/heartbeat
 // and POST /api/proxy/runner/heartbeat, read by GET /api/proxy/heartbeats.
 const consumerHeartbeatStore = new ConsumerHeartbeatStore({ collection: db.collection('consumer-heartbeats') })
-
-// Old wire names heard per Harbour input (LIN-4624, R1 of LIN-4617): every use acceptWireNames counts is also counted
-// here, durably and across instances, so R4's gate (zero for 7 days per input, LIN-4627) survives a deploy. Read by
-// GET /api/proxy/wire-names. `start` marks when counting began, once; a fault there is logged and counting goes on.
-const wireNameUsesStore = createWireNameUsesStore(db.collection(WIRE_NAME_USES_COLLECTION))
-try {
-  await wireNameUsesStore.start()
-} catch (err) {
-  console.warn('wire-name-uses: counting-since not marked:', err.message)
-}
-setOldNameRecorder(wireNameUsesStore.record)
 
 // Read-only shadow action log (LIN-2132, P1-5): logs what the sweep's
 // diagnosis WOULD have relayed, in the incumbent's own marker/comment
@@ -3337,7 +3324,7 @@ const recordPipelineMerge = createPipelineMergeRecorder({
 // LIN-4494: one reader, built once, for the proxy, the task and project pages, Home's Waiting section and `?assignee=me`.
 const listWorkspacePeople = createListWorkspacePeople({ workspaceStore, accountStore, accountWorkspaceStore })
 const canonicalAccountIdOf = (accountId) => accountStore.resolveCanonicalAccountId(accountId)
-app.use(createProxyRoutes({ proxyTokenStore, proxyEventStore, agentStatusStore, dispatchQueueStore, dispatchTokenStore, closeOutEventsStore, llmCallLogStore, harbourCommentsStore, recordsStore, changePrReaderFor, listRecordPeople: listWorkspacePeople, workspaceFromUrl, resolveWorkspaceAccess, getWorkspaceOpenRouterKey, getWorkspaceNorthStar, getNorthStarDocVersionForWorkspace, reportHistoryStore, workspacePreferencesStore, dispatchPresetsStore, freeTierStore, accountStore, rejectedCredentialRegistry, observerStateStore, savedChatStore, workspaceHaltStore, workspaceOwnerCheck, modelRoutingStore, livenessAlarmStore, onTicketWrite, recordPipelineMerge, consumerHeartbeatStore, wireNameUsesStore, requestUsageStore, requestUsageLoader, leftoverStep }))
+app.use(createProxyRoutes({ proxyTokenStore, proxyEventStore, agentStatusStore, dispatchQueueStore, dispatchTokenStore, closeOutEventsStore, llmCallLogStore, harbourCommentsStore, recordsStore, changePrReaderFor, listRecordPeople: listWorkspacePeople, workspaceFromUrl, resolveWorkspaceAccess, getWorkspaceOpenRouterKey, getWorkspaceNorthStar, getNorthStarDocVersionForWorkspace, reportHistoryStore, workspacePreferencesStore, dispatchPresetsStore, freeTierStore, accountStore, rejectedCredentialRegistry, observerStateStore, savedChatStore, workspaceHaltStore, workspaceOwnerCheck, modelRoutingStore, livenessAlarmStore, onTicketWrite, recordPipelineMerge, consumerHeartbeatStore, requestUsageStore, requestUsageLoader, leftoverStep }))
 
 // LIN-3098 S3: the runner kit (lib/runner-kit/*.mjs), public, for the served
 // runner prompt to fetch and verify against its sha256 pins (routes/runner-kit.js).

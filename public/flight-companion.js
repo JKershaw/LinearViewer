@@ -18,7 +18,7 @@
  * regardless of turn kind, so an auto-wake turn sending `[]` would make the
  * companion forget its own prior narration every tick. LIN-2772: proposal
  * turns are part of that same record — an entry kind alongside {role,
- * content}, storing {sessionId, prompt} — so a proposal survives a reload
+ * content}, storing {runId, prompt} — so a proposal survives a reload
  * and re-renders read-only (the server's filterChatTurns drops the entry
  * from body.history, so it never reaches the model).
  *
@@ -279,10 +279,10 @@ function loadStoredSession(urlKeyArg) {
       if (turn && typeof turn.role === 'string' && typeof turn.content === 'string') return true;
       // LIN-2772: proposal turns ride the SAME persisted record as
       // {role, content} turns, as a distinct entry kind storing
-      // {sessionId, prompt}. A well-formed proposal entry survives the
+      // {runId, prompt}. A well-formed proposal entry survives the
       // filter so rehydration can re-render it read-only; a malformed one
       // is dropped the same way a malformed chat turn is.
-      return turn && turn.kind === 'proposal' && typeof turn.sessionId === 'string' && typeof turn.prompt === 'string';
+      return turn && turn.kind === 'proposal' && typeof turn.runId === 'string' && typeof turn.prompt === 'string';
     });
     capHistory(history);
     var tabCheckInCount = typeof parsed.tabCheckInCount === 'number' && isFinite(parsed.tabCheckInCount) ? parsed.tabCheckInCount : 0;
@@ -521,7 +521,7 @@ function formatNextCheckIn(delayMs, nowMs) {
 function parseProposalResult(resultString) {
   try {
     var parsed = JSON.parse(resultString);
-    if (parsed && typeof parsed === 'object' && typeof parsed.sessionId === 'string' && typeof parsed.prompt === 'string') {
+    if (parsed && typeof parsed === 'object' && typeof parsed.runId === 'string' && typeof parsed.prompt === 'string') {
       return { ok: true, proposal: parsed };
     }
     return { ok: false };
@@ -1038,13 +1038,13 @@ function renderProposal(resultString, beforeLi, opts) {
 
   // LIN-2772: a proposal is a turn, not a transient artifact — persist it
   // so a reload re-renders it instead of losing it. An entry kind
-  // alongside {role, content}, storing {sessionId, prompt}; the server's
+  // alongside {role, content}, storing {runId, prompt}; the server's
   // filterChatTurns drops it from body.history (it has no user/assistant
   // role), so it never reaches the model. Skipped on the rehydrate call
   // (opts.restored): the entry is already in the restored chatHistory, and
   // pushing again would duplicate it and double-render on the NEXT reload.
   if (!(opts && opts.restored)) {
-    chatHistory.push({ kind: 'proposal', sessionId: proposal.sessionId, prompt: proposal.prompt });
+    chatHistory.push({ kind: 'proposal', runId: proposal.runId, prompt: proposal.prompt });
     capHistory(chatHistory);
   }
 
@@ -1107,7 +1107,7 @@ function renderProposal(resultString, beforeLi, opts) {
     window.api('/workspace/' + encodeURIComponent(urlKey) + '/api/flight-companion/approve-follow-up', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId: proposal.sessionId, prompt: proposal.prompt }),
+      body: JSON.stringify({ runId: proposal.runId, prompt: proposal.prompt }),
       on401: false,
     }).then(function (body) {
       setResolved('Approved — queued for ' + ((body && body.target) || 'dispatch') + '.');
@@ -1949,7 +1949,7 @@ if (mounted) {
   // renderMarkdownText -> setBubbleState(..., 'done') — no second rendering
   // path for restored turns), and the tab cost/counter total. LIN-2772:
   // proposal turns are part of that same persisted record (an entry kind
-  // storing {sessionId, prompt}, see renderProposal) and re-render READ-ONLY
+  // storing {runId, prompt}, see renderProposal) and re-render READ-ONLY
   // — the live proposal id cannot be reached after a reload (the SSE stream
   // and its correlation state are gone), so the restored card is evidence
   // of what was proposed, never an actionable control. A restored assistant
@@ -1993,7 +1993,7 @@ function startSession() {
           // immediately forced into its read-only resolved state — the
           // approve path cannot reach a live id after reload, so the card
           // must never be interactive.
-          renderProposal(JSON.stringify({ sessionId: turn.sessionId, prompt: turn.prompt }), null, { restored: true });
+          renderProposal(JSON.stringify({ runId: turn.runId, prompt: turn.prompt }), null, { restored: true });
         }
       });
     }

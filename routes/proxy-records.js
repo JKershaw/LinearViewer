@@ -57,7 +57,7 @@ import { createRecordWrites } from '../lib/records/writes.js';
 import { pinVerdictToHeads, refreshTaskChanges, blindReadSetProblems, versionChangeWrite } from '../lib/change-records.js';
 import { BLIND_READ_KIND } from '../lib/prompts/blind-read-words.js';
 import { isTerminalState } from '../lib/providers/state-map.js';
-import { acceptWireNames, acceptWireValue, recordStepOf, storedKindOf, WIRE_INPUTS } from '../lib/wire-names.js';
+import { retiredNameRefusal, retiredValueRefusal, WIRE_INPUTS } from '../lib/retired-wire-names.js';
 
 const LINK_TYPES = Object.keys(KINDS.links);
 
@@ -131,19 +131,22 @@ export function createProxyRecordsRoutes({ recordsStore, proxyLimiter, authentic
   /** The run a credential or a body names, as writerOf reads it: {id, kind (its stage), open, stepId}. */
   async function runRow(urlKey, id) {
     const run = await recordsStore.run(urlKey, id);
-    return run ? { id: run.id, kind: run.by, open: run.state === 'open', stepId: recordStepOf(run) } : null;
+    return run ? { id: run.id, kind: run.by, open: run.state === 'open', stepId: (run?.step ?? null) } : null;
   }
 
+  /** A retired name or value's 422 (LIN-4627), naming its replacement. */
+  const retiredReply = (req, res, endpoint, refused) =>
+    reply(req, res, endpoint, refused.status, { error: refused.error, code: refused.code, retired: refused.retired, use: refused.use });
+
   /**
-   * LIN-4624: a write's body brought to the new wire names (lib/wire-names.js), the first thing each write route does:
-   * an agent's prompt names `"run"` for as long as its session lives, and `"pass"` is its new name. Returns the body,
-   * or ANSWERED once it has answered the 400 for a body naming both with two values. A body that is not an object
-   * comes back as it is, for the route's own 400.
+   * LIN-4627 (R4 of LIN-4617): a write's body is checked for a retired wire name (lib/retired-wire-names.js) first, the
+   * first thing each write route does: `"run"` is refused 422 naming `"pass"`. Returns the body, or ANSWERED once it has
+   * answered. A body that is not an object comes back as it is, for the route's own 400.
    */
   function wiredBody(req, res, endpoint, input) {
-    const wired = acceptWireNames(input, req.body);
-    if (!wired.error) return wired.value;
-    reply(req, res, endpoint, 400, { error: wired.error, code: wired.code, names: wired.names });
+    const refused = retiredNameRefusal(input, req.body);
+    if (!refused) return req.body;
+    retiredReply(req, res, endpoint, refused);
     return ANSWERED;
   }
 
@@ -243,10 +246,10 @@ export function createProxyRecordsRoutes({ recordsStore, proxyLimiter, authentic
     const endpoint = '/api/proxy/records';
     const wired = wiredBody(req, res, endpoint, WIRE_INPUTS.RECORDS_WRITE);
     if (wired === ANSWERED) return undefined;
-    // LIN-4624: the pass kind's old name (`run`) is accepted and counted; the check sees the stored kind.
-    const body = isPlainObject(wired) && typeof wired.kind === 'string'
-      ? { ...wired, kind: storedKindOf(acceptWireValue('records-write', 'kind', wired.kind)) }
-      : wired;
+    // LIN-4627: the pass kind's old value (`run`) is refused 422 naming `pass`.
+    const retiredKind = isPlainObject(wired) ? retiredValueRefusal(WIRE_INPUTS.RECORDS_WRITE, 'kind', wired.kind) : null;
+    if (retiredKind) return retiredReply(req, res, endpoint, retiredKind);
+    const body = wired;
     if (!isPlainObject(body)) return reply(req, res, endpoint, 400, { error: 'The body must be a JSON object: {"kind": ..., ...}' });
     try {
       const writer = await writerFor(req, body);
@@ -396,9 +399,11 @@ export function createProxyRecordsRoutes({ recordsStore, proxyLimiter, authentic
       const q = req.query;
       const asOf = typeof q.asOf === 'string' ? q.asOf : undefined;
       const inRef = typeof q.in === 'string' ? (q.in === KINDS.addressees.project ? null : q.in) : undefined;
+      // LIN-4627: `?kind=run` (the pass kind's old value) is refused 422 naming `pass`.
+      const retiredKind = retiredValueRefusal(WIRE_INPUTS.RECORDS_FIND, 'kind', q.kind);
+      if (retiredKind) return retiredReply(req, res, endpoint, retiredKind);
       const matched = await recordsStore.find(urlKey, {
-        // LIN-4624: `?kind=run` (the pass kind's old name) is accepted and counted; the store is asked for the stored kind.
-        kind: typeof q.kind === 'string' ? storedKindOf(acceptWireValue('records-find', 'kind', q.kind)) : undefined,
+        kind: typeof q.kind === 'string' ? q.kind : undefined,
         state: typeof q.state === 'string' ? q.state : undefined,
         to: typeof q.to === 'string' ? q.to : undefined,
         inRef,

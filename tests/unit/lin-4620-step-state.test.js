@@ -24,7 +24,7 @@ const TOKEN = 'consumer-1';
 const T0 = Date.parse('2026-11-30T10:00:00.000Z');
 const at = (min) => new Date(T0 + min * 60_000);
 
-const entry = (message, min, rootItemId) => ({ message, timestamp: at(min), ...(rootItemId ? { stepId: rootItemId } : {}) });
+const entry = (message, min, stepId) => ({ message, timestamp: at(min), ...(stepId ? { stepId: stepId } : {}) });
 /** A taken history row. `min` is its dispatch (and take) time in minutes after T0. */
 function taken(id, min, extra = {}) {
   return { _id: id, urlKey: URL_KEY, status: 'taken', issueIdentifier: 'LIN-4620', dispatchedAt: at(min), resolvedAt: at(min), feedback: [], bookkeeping: null, takenByTokenLabel: TOKEN, takenByTokenId: null, stepId: id, ...extra };
@@ -60,7 +60,7 @@ describe('the stored step values: every row of a step stores the step\'s state',
   test('a wake not yet tagged belongs to its followUpTo target\'s step: the handed-on supervisor reads working', async () => {
     const got = await statusesAfterRecompute([
       taken('sup', 0, { kind: 'autopilot', feedback: [entry('working', 1, 'sup')], bookkeeping: { at: at(30), by: 'closer', reason: 'handed-on' } }),
-      taken('wake', 30, { kind: 'wake', followUpTo: 'sup', sessionId: 'sup' })
+      taken('wake', 30, { kind: 'wake', followUpTo: 'sup', reportsTo: 'sup' })
     ]);
     assert.deepEqual(got, { sup: null, wake: null });
   });
@@ -68,8 +68,8 @@ describe('the stored step values: every row of a step stores the step\'s state',
   test('a wake\'s [done] ends the supervisor\'s step on every row, the untagged wake included', async () => {
     const got = await statusesAfterRecompute([
       taken('sup', 0, { kind: 'autopilot', feedback: [entry('working', 1, 'sup')] }),
-      taken('wake-1', 30, { kind: 'wake', followUpTo: 'sup', sessionId: 'sup' }),
-      taken('wake-2', 40, { kind: 'wake', followUpTo: 'sup', sessionId: 'sup', stepId: 'sup', feedback: [entry('[done] finished', 45, 'sup')] })
+      taken('wake-1', 30, { kind: 'wake', followUpTo: 'sup', reportsTo: 'sup' }),
+      taken('wake-2', 40, { kind: 'wake', followUpTo: 'sup', reportsTo: 'sup', stepId: 'sup', feedback: [entry('[done] finished', 45, 'sup')] })
     ]);
     assert.deepEqual(got, { sup: 'done', 'wake-1': 'done', 'wake-2': 'done' });
   });
@@ -77,9 +77,9 @@ describe('the stored step values: every row of a step stores the step\'s state',
   test('sibling workers never collapse: one worker\'s [done] leaves the other working (LIN-1469 I1, LIN-1468)', async () => {
     const got = await statusesAfterRecompute([
       taken('sup', 0, { kind: 'autopilot', runId: 'sup' }),
-      taken('w1', 1, { sessionId: 'sup', runId: 'sup', feedback: [entry('[done] half', 10, 'w1')] }),
-      taken('w2', 2, { sessionId: 'sup', runId: 'sup', feedback: [entry('building', 11, 'w2')] }),
-      taken('wake', 10, { kind: 'wake', followUpTo: 'sup', sessionId: 'sup', runId: 'sup' })
+      taken('w1', 1, { reportsTo: 'sup', runId: 'sup', feedback: [entry('[done] half', 10, 'w1')] }),
+      taken('w2', 2, { reportsTo: 'sup', runId: 'sup', feedback: [entry('building', 11, 'w2')] }),
+      taken('wake', 10, { kind: 'wake', followUpTo: 'sup', reportsTo: 'sup', runId: 'sup' })
     ]);
     assert.deepEqual(got, { sup: null, w1: 'done', w2: null, wake: null });
   });
@@ -130,7 +130,7 @@ describe('the stored step values: every row of a step stores the step\'s state',
   test('a status entry on an untagged wake re-derives the supervisor\'s step', async () => {
     const { store, history } = await storeWith([
       taken('sup', 0, { kind: 'autopilot', feedback: [entry('working', 1, 'sup')] }),
-      taken('wake', 30, { kind: 'wake', followUpTo: 'sup', sessionId: 'sup' })
+      taken('wake', 30, { kind: 'wake', followUpTo: 'sup', reportsTo: 'sup' })
     ]);
     await stepState.recomputeLineageRows(history, URL_KEY, ['sup', 'wake']);
     await store.addFeedback('wake', URL_KEY, { message: '[blocked] which branch?' }, TOKEN);
@@ -141,23 +141,19 @@ describe('the stored step values: every row of a step stores the step\'s state',
 
 // ─── The pure rule ─────────────────────────────────────────────────────────────────────────────────────────
 
-describe('stepIdOf and membership', () => {
-  const { membership, stepIdOf } = stepState;
+describe('membership', () => {
+  // LIN-4627 deleted the step-id accessor (it read the old stored name as a fallback); a row's step id is its `stepId`.
+  const { membership } = stepState;
   const lookupOf = (...rows) => (id) => rows.find(r => r._id === id);
-
-  test('stepIdOf reads the stored step id (rootItemId until R3), null when absent', () => {
-    assert.equal(stepIdOf({ stepId: 'r' }), 'r');
-    assert.equal(stepIdOf({}), null);
-  });
 
   test('an abort row is never a member', () => {
     assert.equal(membership({ _id: 'x', abort: true, abortTo: 't', stepId: 'x' }), null);
   });
 
-  test('a row: its step id, else its first tagged feedback entry, else its own id; never sessionId/sessionGroupId', () => {
-    assert.equal(membership({ _id: 'x', stepId: 'r', sessionId: 's', runId: 'g' }), 'r');
-    assert.equal(membership({ _id: 'x', feedback: [{ message: 'a' }, { message: 'b', stepId: 'f' }], sessionId: 's' }), 'f');
-    assert.equal(membership({ id: 'x', sessionId: 's', runId: 'g' }), 'x');
+  test('a row: its step id, else its first tagged feedback entry, else its own id; never reportsTo/runId', () => {
+    assert.equal(membership({ _id: 'x', stepId: 'r', reportsTo: 's', runId: 'g' }), 'r');
+    assert.equal(membership({ _id: 'x', feedback: [{ message: 'a' }, { message: 'b', stepId: 'f' }], reportsTo: 's' }), 'f');
+    assert.equal(membership({ id: 'x', reportsTo: 's', runId: 'g' }), 'x');
   });
 
   test('a wake joins its followUpTo target\'s step, resolved recursively, whatever its own stored id says', () => {
@@ -182,8 +178,8 @@ describe('stepIdOf and membership', () => {
 
   test('a wake joins the supervisor\'s step, never a worker\'s (sibling guarantee)', () => {
     const sup = { _id: 'sup', stepId: 'sup' };
-    const worker = { _id: 'w1', stepId: 'w1', sessionId: 'sup' };
-    const wake = { _id: 'k', kind: 'wake', followUpTo: 'sup', sessionId: 'sup', stepId: 'k' };
+    const worker = { _id: 'w1', stepId: 'w1', reportsTo: 'sup' };
+    const wake = { _id: 'k', kind: 'wake', followUpTo: 'sup', reportsTo: 'sup', stepId: 'k' };
     assert.equal(membership(wake, lookupOf(sup, worker)), 'sup');
     assert.equal(membership(worker, lookupOf(sup, wake)), 'w1');
   });

@@ -86,7 +86,7 @@ describe('the server\'s transcript entries (lib/dispatch-transcript.js)', () => 
 
   test('the history read\'s shape is additive: the formatter\'s keys kept (no kind: null), fields masked, facts sparse', () => {
     const formatted = formatFeedbackEntries([
-      { message: 'untagged', timestamp: new Date(NOW), rootItemId: 'root-1' },
+      { message: 'untagged', timestamp: new Date(NOW), stepId: 'root-1' },
       { message: `token ${FIXTURE_SECRETS.githubPat}`, timestamp: new Date(NOW), kind: 'assistant-text' },
       { message: '[blocked] which branch?', timestamp: new Date(NOW), kind: 'status' },
       { message: '{"inputTokens":3}', timestamp: new Date(NOW), kind: 'usage' },

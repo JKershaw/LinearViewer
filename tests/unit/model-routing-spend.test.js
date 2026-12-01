@@ -17,7 +17,7 @@ function usage({ model = 'anthropic/claude-sonnet-5', costUsd, harness = 'claude
   if (costUsd !== undefined) payload.costUsd = costUsd;
   return { kind: 'usage', timestamp, message: `[usage] ${JSON.stringify(payload)}` };
 }
-const taken = ({ id, kind = 'implementation', feedback = [], dispatchedAt = '2026-10-20T10:00:00Z', rootItemId }) => ({ id, status: 'taken', kind, dispatchedAt, feedback, rootItemId });
+const taken = ({ id, kind = 'implementation', feedback = [], dispatchedAt = '2026-10-20T10:00:00Z', stepId }) => ({ id, status: 'taken', kind, dispatchedAt, feedback, stepId });
 
 describe('agentSpendByJob', () => {
   test('a priced run adds to spend; a run with no price is unpriced, never $0', () => {
@@ -62,8 +62,8 @@ describe('agentSpendByJob', () => {
 
   test('a lineage counts once, under its earliest row\'s kind', () => {
     const rows = [
-      taken({ id: 'first', kind: 'plan', dispatchedAt: '2026-10-20T10:00:00Z', feedback: [usage({ costUsd: 1 })], rootItemId: 'root' }),
-      taken({ id: 'follow', kind: 'make', dispatchedAt: '2026-10-20T11:00:00Z', feedback: [usage({ costUsd: 3 })], rootItemId: 'root' })
+      taken({ id: 'first', kind: 'plan', dispatchedAt: '2026-10-20T10:00:00Z', feedback: [usage({ costUsd: 1 })], stepId: 'root' }),
+      taken({ id: 'follow', kind: 'make', dispatchedAt: '2026-10-20T11:00:00Z', feedback: [usage({ costUsd: 3 })], stepId: 'root' })
     ];
     const [plan, make] = agentSpendByJob(rows, { jobs: ['plan', 'make'] });
     assert.equal(plan.runs, 1);

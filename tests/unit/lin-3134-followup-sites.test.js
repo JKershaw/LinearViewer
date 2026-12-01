@@ -321,7 +321,7 @@ async function viaSession(world, body) {
   return { ok: res.status === 201, status: res.status, body: res.body, itemId: res.body?.item?.id ?? null };
 }
 async function viaFc(world, parentId) {
-  const res = await callRoute(fcApp(world), 'post', FC_PATH, { sessionId: parentId, prompt: 'next beat' });
+  const res = await callRoute(fcApp(world), 'post', FC_PATH, { runId: parentId, prompt: 'next beat' });
   return { ok: res.status === 200, status: res.status, body: res.body, itemId: res.body?.itemId ?? null };
 }
 async function viaChat(world, parentId) {
@@ -336,7 +336,7 @@ async function viaChat(world, parentId) {
 // `family` selects the refusal table; `plainCreatedBy` is the leaf mint's
 // `createdBy` (today's value at that site). LIN-4492: `runs` is true when the branch's new row starts a
 // run (a stage kind: the recommend-and-dispatch arms pick `implementation`), so its mints name the row's
-// own id as runRecordId. A custom follow-up (no kind) of a parent that starts no run names none.
+// own id as passId. A custom follow-up (no kind) of a parent that starts no run names none.
 const BRANCHES = [
   { id: 'B1', name: 'proxy-dispatch POST /dispatch (pbt)', mode: 'pbt', family: 'proxy', plainCreatedBy: POSTER,
     run: (w, followUpTo, extra = {}) => viaProxy(w, DISPATCH, { prompt: 'next beat', issueIdentifier: 'TEST-1', target: 'cli', followUpTo, ...extra }) },

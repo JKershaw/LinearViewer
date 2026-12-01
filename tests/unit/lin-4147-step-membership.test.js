@@ -40,14 +40,14 @@ const hoursAgo = (h) => new Date(NOW.getTime() - h * 3600e3).toISOString();
 
 // A `[usage]` entry, tagged with its lineage root the way every producer tags it.
 const usage = ({ cost, at, anchor }) => ({
-  kind: 'usage', rootItemId: anchor, timestamp: at,
+  kind: 'usage', stepId: anchor, timestamp: at,
   message: `[usage] ${JSON.stringify({ model: 'anthropic/claude-sonnet-5', harness: 'claude-code', costUsd: cost })}`
 });
 const finished = (at) => ({ message: '[done] landed', timestamp: at });
 
 // Formatted `/dispatch` shape.
-const formatted = ({ id, rootItemId, issueIdentifier, kind = 'implementation', status = 'taken', abort, dispatchedAt, feedback = [] }) =>
-  ({ id, _id: id, rootItemId, issueIdentifier, kind, status, abort, dispatchedAt, feedback });
+const formatted = ({ id, stepId, issueIdentifier, kind = 'implementation', status = 'taken', abort, dispatchedAt, feedback = [] }) =>
+  ({ id, _id: id, stepId, issueIdentifier, kind, status, abort, dispatchedAt, feedback });
 
 // KPI projection: the same row without its feedback, carrying the derived usage and terminal entries.
 const kpiShape = (row) => {
@@ -60,28 +60,28 @@ const kpiShape = (row) => {
 const ids = (lineage) => lineage.members.map(row => row.id ?? row._id);
 
 describe('anchorOf — the lineage key (LIN-4147)', () => {
-  test('the doc-level rootItemId wins', () => {
-    assert.equal(anchorOf({ id: 'a', rootItemId: 'root1' }), 'root1');
+  test('the doc-level stepId wins', () => {
+    assert.equal(anchorOf({ id: 'a', stepId: 'root1' }), 'root1');
   });
 
-  test('a raw doc with no rootItemId anchors to its _id, then to its id', () => {
+  test('a raw doc with no stepId anchors to its _id, then to its id', () => {
     assert.equal(anchorOf({ _id: 'raw' }), 'raw');
     assert.equal(anchorOf({ id: 'formatted' }), 'formatted');
   });
 
-  test('a row with no doc rootItemId anchors to its own id; a row whose step is only tagged on its entries anchors to that step (LIN-4623)', () => {
-    // LIN-4147 dropped the feedback-tag tier from the cost key (`anchorOf`: no doc rootItemId → the row's own id). LIN-4623
+  test('a row with no doc stepId anchors to its own id; a row whose step is only tagged on its entries anchors to that step (LIN-4623)', () => {
+    // LIN-4147 dropped the feedback-tag tier from the cost key (`anchorOf`: no doc stepId → the row's own id). LIN-4623
     // retires that key: which step a row belongs to is the step-state rule's one answer (`membership`, rule 3: its stored
     // step id, else the first entry carrying one, else its own id), so the cost readers and every other surface agree.
-    // Only a pre-2026-07-20 row (every row since carries a doc rootItemId) can reach the tag tier.
+    // Only a pre-2026-07-20 row (every row since carries a doc stepId) can reach the tag tier.
     assert.equal(anchorOf({ id: 'legacy', feedback: [{ message: '[usage] {}' }] }), 'legacy');
-    const tagged = { id: 'legacy', feedback: [{ rootItemId: 'tagged-root', message: '[usage] {}' }] };
+    const tagged = { id: 'legacy', feedback: [{ stepId: 'tagged-root', message: '[usage] {}' }] };
     assert.equal(anchorOf(tagged), 'tagged-root');
   });
 
   test('a wake not yet stamped with its step anchors to its target\'s step (LIN-4623, the rule\'s wake clause)', () => {
-    assert.equal(anchorOf({ id: 'w1', kind: 'wake', rootItemId: 'w1', followUpTo: 'root1' }), 'root1');
-    assert.equal(anchorOf({ id: 'w2', kind: 'wake', rootItemId: 'root1', followUpTo: 'mid' }), 'root1', 'a stamped wake keeps its stamp');
+    assert.equal(anchorOf({ id: 'w1', kind: 'wake', stepId: 'w1', followUpTo: 'root1' }), 'root1');
+    assert.equal(anchorOf({ id: 'w2', kind: 'wake', stepId: 'root1', followUpTo: 'mid' }), 'root1', 'a stamped wake keeps its stamp');
   });
 
   test('a row with no id at all has no anchor', () => {
@@ -100,8 +100,8 @@ describe('groupLineageMembership — who is a member, and which issue counts (LI
 
   test('a never-ran row found nothing: its issue and its start do not count', () => {
     const rows = [
-      formatted({ id: 'q', rootItemId: 'L', issueIdentifier: 'LIN-EARLY', status: 'queued', dispatchedAt: hoursAgo(9) }),
-      formatted({ id: 'f', rootItemId: 'L', issueIdentifier: 'LIN-REAL', dispatchedAt: hoursAgo(5) })
+      formatted({ id: 'q', stepId: 'L', issueIdentifier: 'LIN-EARLY', status: 'queued', dispatchedAt: hoursAgo(9) }),
+      formatted({ id: 'f', stepId: 'L', issueIdentifier: 'LIN-REAL', dispatchedAt: hoursAgo(5) })
     ];
     const lineage = groupLineageMembership(rows).get('L');
     assert.equal(lineage.issueIdentifier, 'LIN-REAL');
@@ -111,23 +111,23 @@ describe('groupLineageMembership — who is a member, and which issue counts (LI
 
   test('a wake row never founds a lineage\'s issue; the earliest non-wake member with one does', () => {
     const rows = [
-      formatted({ id: 'w', rootItemId: 'L', kind: 'wake', issueIdentifier: 'LIN-WAKE', dispatchedAt: hoursAgo(9) }),
-      formatted({ id: 'f', rootItemId: 'L', issueIdentifier: 'LIN-FOUNDER', dispatchedAt: hoursAgo(8) })
+      formatted({ id: 'w', stepId: 'L', kind: 'wake', issueIdentifier: 'LIN-WAKE', dispatchedAt: hoursAgo(9) }),
+      formatted({ id: 'f', stepId: 'L', issueIdentifier: 'LIN-FOUNDER', dispatchedAt: hoursAgo(8) })
     ];
     assert.equal(groupLineageMembership(rows).get('L').issueIdentifier, 'LIN-FOUNDER');
   });
 
   test('a lineage whose only issued member is a wake counts under no issue', () => {
     const rows = [
-      formatted({ id: 'root', rootItemId: 'L', kind: 'autopilot', dispatchedAt: hoursAgo(9) }),
-      formatted({ id: 'w', rootItemId: 'L', kind: 'wake', issueIdentifier: 'LIN-WAKE', dispatchedAt: hoursAgo(8) })
+      formatted({ id: 'root', stepId: 'L', kind: 'autopilot', dispatchedAt: hoursAgo(9) }),
+      formatted({ id: 'w', stepId: 'L', kind: 'wake', issueIdentifier: 'LIN-WAKE', dispatchedAt: hoursAgo(8) })
     ];
     assert.equal(groupLineageMembership(rows).get('L').issueIdentifier, null);
   });
 
   test('members come back in dispatch order, whatever order the rows arrive in', () => {
-    const late = formatted({ id: 'late', rootItemId: 'L', dispatchedAt: hoursAgo(1) });
-    const early = formatted({ id: 'early', rootItemId: 'L', dispatchedAt: hoursAgo(7) });
+    const late = formatted({ id: 'late', stepId: 'L', dispatchedAt: hoursAgo(1) });
+    const early = formatted({ id: 'early', stepId: 'L', dispatchedAt: hoursAgo(7) });
     assert.deepEqual(ids(groupLineageMembership([late, early]).get('L')), ['early', 'late']);
     assert.deepEqual(ids(groupLineageMembership([early, late]).get('L')), ['early', 'late']);
   });
@@ -138,10 +138,10 @@ describe('the cost readers, one synthetic case per changed behaviour (LIN-4147)'
     // Before: /cost X and Y each reported P's lineage, noTelemetryCount 1 and totalUsd null (the
     // root's pre-wake usage is outside the wake's forward-only bound). The root is still counted
     // once in the workspace-wide read ($9).
-    const root = formatted({ id: 'P', rootItemId: 'P', kind: 'autopilot', dispatchedAt: hoursAgo(10),
+    const root = formatted({ id: 'P', stepId: 'P', kind: 'autopilot', dispatchedAt: hoursAgo(10),
       feedback: [usage({ cost: 9, at: hoursAgo(9.9), anchor: 'P' }), finished(hoursAgo(9.8))] });
-    const wakeX = formatted({ id: 'WX', rootItemId: 'P', kind: 'wake', issueIdentifier: 'LIN-X', dispatchedAt: hoursAgo(8), feedback: [finished(hoursAgo(7.9))] });
-    const wakeY = formatted({ id: 'WY', rootItemId: 'P', kind: 'wake', issueIdentifier: 'LIN-Y', dispatchedAt: hoursAgo(7), feedback: [finished(hoursAgo(6.9))] });
+    const wakeX = formatted({ id: 'WX', stepId: 'P', kind: 'wake', issueIdentifier: 'LIN-X', dispatchedAt: hoursAgo(8), feedback: [finished(hoursAgo(7.9))] });
+    const wakeY = formatted({ id: 'WY', stepId: 'P', kind: 'wake', issueIdentifier: 'LIN-Y', dispatchedAt: hoursAgo(7), feedback: [finished(hoursAgo(6.9))] });
     const all = [root, wakeX, wakeY];
     const siblings = new Map([['P', all]]);
 
@@ -156,9 +156,9 @@ describe('the cost readers, one synthetic case per changed behaviour (LIN-4147)'
   });
 
   test('D2: a follow-up filed under B counts under its founder\'s issue A; /cost B is noLineage', () => {
-    const founder = formatted({ id: 'F', rootItemId: 'A', issueIdentifier: 'LIN-A', dispatchedAt: hoursAgo(12),
+    const founder = formatted({ id: 'F', stepId: 'A', issueIdentifier: 'LIN-A', dispatchedAt: hoursAgo(12),
       feedback: [usage({ cost: 7, at: hoursAgo(11.9), anchor: 'A' }), finished(hoursAgo(11.8))] });
-    const followUp = formatted({ id: 'U', rootItemId: 'A', issueIdentifier: 'LIN-B', dispatchedAt: hoursAgo(6),
+    const followUp = formatted({ id: 'U', stepId: 'A', issueIdentifier: 'LIN-B', dispatchedAt: hoursAgo(6),
       feedback: [finished(hoursAgo(5.8))] });
     const all = [founder, followUp];
 
@@ -172,9 +172,9 @@ describe('the cost readers, one synthetic case per changed behaviour (LIN-4147)'
 
   test('Home-Stop abort row on A: it adds no telemetry gap, so A is priced; an issue whose only row is the abort is noLineage', () => {
     // Before: the abort row was a taken row with no telemetry, so noTelemetryCount 1 and totalUsd null.
-    const founder = formatted({ id: 'AF', rootItemId: 'A', issueIdentifier: 'LIN-A', dispatchedAt: hoursAgo(12),
+    const founder = formatted({ id: 'AF', stepId: 'A', issueIdentifier: 'LIN-A', dispatchedAt: hoursAgo(12),
       feedback: [usage({ cost: 7, at: hoursAgo(11.9), anchor: 'A' }), finished(hoursAgo(11.8))] });
-    const abort = formatted({ id: 'AB', rootItemId: 'AB', issueIdentifier: 'LIN-A', abort: true, dispatchedAt: hoursAgo(3) });
+    const abort = formatted({ id: 'AB', stepId: 'AB', issueIdentifier: 'LIN-A', abort: true, dispatchedAt: hoursAgo(3) });
 
     const a = buildTaskCost({ ownRows: [founder, abort], siblingRowsByAnchor: new Map([['A', [founder, abort]]]), issueIdentifier: 'LIN-A' });
     assert.equal(a.noTelemetryCount, 0);
@@ -185,7 +185,7 @@ describe('the cost readers, one synthetic case per changed behaviour (LIN-4147)'
   });
 
   test('a never-ran lineage is no cost lineage: it is counted in neither the window\'s lineageCount nor its priced count', () => {
-    const queued = kpiShape(formatted({ id: 'Q', rootItemId: 'Q', issueIdentifier: 'LIN-Q', status: 'queued', dispatchedAt: hoursAgo(5) }));
+    const queued = kpiShape(formatted({ id: 'Q', stepId: 'Q', issueIdentifier: 'LIN-Q', status: 'queued', dispatchedAt: hoursAgo(5) }));
     const rows = [queued];
     const spend = windowedSpend(lineageRecordsOf(rows), WINDOW_START, NOW.getTime());
     assert.equal(spend.lineageCount, 0);
@@ -194,9 +194,9 @@ describe('the cost readers, one synthetic case per changed behaviour (LIN-4147)'
 
   test('a never-ran row earlier on the same lineage does not set its start, so its day bucket is the founder\'s day', () => {
     // Before: the cancelled row (30h ago, Oct 31) set the lineage start, bucketing its spend on Oct 31.
-    const founder = kpiShape(formatted({ id: 'FD', rootItemId: 'FD', issueIdentifier: 'LIN-R', dispatchedAt: hoursAgo(8),
+    const founder = kpiShape(formatted({ id: 'FD', stepId: 'FD', issueIdentifier: 'LIN-R', dispatchedAt: hoursAgo(8),
       feedback: [usage({ cost: 4, at: hoursAgo(7.9), anchor: 'FD' }), finished(hoursAgo(7.8))] }));
-    const cancelled = kpiShape(formatted({ id: 'CE', rootItemId: 'FD', issueIdentifier: 'LIN-Z', status: 'cancelled', dispatchedAt: hoursAgo(30) }));
+    const cancelled = kpiShape(formatted({ id: 'CE', stepId: 'FD', issueIdentifier: 'LIN-Z', status: 'cancelled', dispatchedAt: hoursAgo(30) }));
     const rows = [founder, cancelled];
     const spend = windowedSpend(lineageRecordsOf(rows), WINDOW_START, NOW.getTime());
     assert.equal(spend.pricedCount, 1);
@@ -206,7 +206,7 @@ describe('the cost readers, one synthetic case per changed behaviour (LIN-4147)'
 
   test('a never-re-pointed failed wake on child issue C no longer counts under C', () => {
     // Before: its own anchor was its id, so /cost C reported its $2 under C.
-    const wake = formatted({ id: 'WR', rootItemId: 'WR', kind: 'wake', issueIdentifier: 'LIN-C', dispatchedAt: hoursAgo(4),
+    const wake = formatted({ id: 'WR', stepId: 'WR', kind: 'wake', issueIdentifier: 'LIN-C', dispatchedAt: hoursAgo(4),
       feedback: [usage({ cost: 2, at: hoursAgo(3.9), anchor: 'WR' }), { message: '[failed] x', timestamp: hoursAgo(3.8) }] });
     const result = buildTaskCost({ ownRows: [wake], siblingRowsByAnchor: new Map(), issueIdentifier: 'LIN-C' });
     assert.equal(result.noLineage, true);
@@ -216,14 +216,14 @@ describe('the cost readers, one synthetic case per changed behaviour (LIN-4147)'
   test('the outcome grouping keeps earliest, status and statusMs exactly as before (LIN-4147 fence)', () => {
     // Recorded from `main` on this fixture (before the change), and asserted unchanged.
     const rows = [
-      kpiShape(formatted({ id: 'A1', rootItemId: 'A', issueIdentifier: 'LIN-1', dispatchedAt: hoursAgo(6),
+      kpiShape(formatted({ id: 'A1', stepId: 'A', issueIdentifier: 'LIN-1', dispatchedAt: hoursAgo(6),
         feedback: [usage({ cost: 1, at: hoursAgo(5.9), anchor: 'A' }), finished(hoursAgo(5.8))] })),
-      kpiShape(formatted({ id: 'A2', rootItemId: 'A', abort: true, dispatchedAt: hoursAgo(5), feedback: [] })),
-      kpiShape(formatted({ id: 'A3', rootItemId: 'A', issueIdentifier: 'LIN-9', status: 'queued', dispatchedAt: hoursAgo(8) })),
-      kpiShape(formatted({ id: 'W0', rootItemId: 'W', dispatchedAt: hoursAgo(4), feedback: [finished(hoursAgo(3.9))] })),
-      kpiShape(formatted({ id: 'W1', rootItemId: 'W', kind: 'wake', issueIdentifier: 'LIN-2', dispatchedAt: hoursAgo(3),
+      kpiShape(formatted({ id: 'A2', stepId: 'A', abort: true, dispatchedAt: hoursAgo(5), feedback: [] })),
+      kpiShape(formatted({ id: 'A3', stepId: 'A', issueIdentifier: 'LIN-9', status: 'queued', dispatchedAt: hoursAgo(8) })),
+      kpiShape(formatted({ id: 'W0', stepId: 'W', dispatchedAt: hoursAgo(4), feedback: [finished(hoursAgo(3.9))] })),
+      kpiShape(formatted({ id: 'W1', stepId: 'W', kind: 'wake', issueIdentifier: 'LIN-2', dispatchedAt: hoursAgo(3),
         feedback: [{ message: '[failed] x', timestamp: hoursAgo(2.9) }] })),
-      kpiShape(formatted({ id: 'C1', rootItemId: 'C', issueIdentifier: 'LIN-3', status: 'cancelled', dispatchedAt: hoursAgo(2) }))
+      kpiShape(formatted({ id: 'C1', stepId: 'C', issueIdentifier: 'LIN-3', status: 'cancelled', dispatchedAt: hoursAgo(2) }))
     ];
     const outcomes = groupDispatchLineages(rows);
     assert.deepEqual(
@@ -242,8 +242,8 @@ describe('the cost readers, one synthetic case per changed behaviour (LIN-4147)'
 
 describe('buildTaskCost reports only lineages an own row is a member of (LIN-4147)', () => {
   test('with no issue filter, a lineage made only of siblings is not reported', () => {
-    const own = formatted({ id: 'own', rootItemId: 'own', issueIdentifier: 'LIN-1', dispatchedAt: hoursAgo(5), feedback: [usage({ cost: 1, at: hoursAgo(5), anchor: 'own' })] });
-    const stranger = formatted({ id: 'S', rootItemId: 'S', issueIdentifier: 'LIN-2', dispatchedAt: hoursAgo(4), feedback: [usage({ cost: 50, at: hoursAgo(4), anchor: 'S' })] });
+    const own = formatted({ id: 'own', stepId: 'own', issueIdentifier: 'LIN-1', dispatchedAt: hoursAgo(5), feedback: [usage({ cost: 1, at: hoursAgo(5), anchor: 'own' })] });
+    const stranger = formatted({ id: 'S', stepId: 'S', issueIdentifier: 'LIN-2', dispatchedAt: hoursAgo(4), feedback: [usage({ cost: 50, at: hoursAgo(4), anchor: 'S' })] });
     const siblings = new Map([['S', [stranger]]]);
     const result = buildTaskCost({ ownRows: [own], siblingRowsByAnchor: siblings });
     assert.equal(result.pricedUsd, 1, 'the sibling-only lineage is another issue\'s read');
@@ -258,8 +258,8 @@ describe('R9 effort readout: an in-flight earlier member becomes the merge base 
     const MIN = 60e3;
     const t0 = Date.parse('2026-11-02T08:00:00.000Z');
     const at = (min) => new Date(t0 + min * MIN).toISOString();
-    const root = formatted({ id: 'A', rootItemId: 'A', issueIdentifier: 'LIN-1', kind: 'autopilot', dispatchedAt: at(0), feedback: [usage({ cost: 0, at: at(1), anchor: 'A' })] });
-    const wake = formatted({ id: 'W', rootItemId: 'A', issueIdentifier: 'LIN-1', kind: 'wake', dispatchedAt: at(60), feedback: [usage({ cost: 2, at: at(70), anchor: 'A' }), { rootItemId: 'A', message: '[done] landed', timestamp: at(80) }] });
+    const root = formatted({ id: 'A', stepId: 'A', issueIdentifier: 'LIN-1', kind: 'autopilot', dispatchedAt: at(0), feedback: [usage({ cost: 0, at: at(1), anchor: 'A' })] });
+    const wake = formatted({ id: 'W', stepId: 'A', issueIdentifier: 'LIN-1', kind: 'wake', dispatchedAt: at(60), feedback: [usage({ cost: 2, at: at(70), anchor: 'A' }), { stepId: 'A', message: '[done] landed', timestamp: at(80) }] });
     const result = buildTaskCost({ ownRows: [wake], siblingRowsByAnchor: new Map([['A', [root]]]), issueIdentifier: 'LIN-1' });
     assert.equal(result.workerSessions.length, 1);
     assert.equal(result.workerSessions[0].kind, 'autopilot');
@@ -271,15 +271,15 @@ describe('one answer across the readers (LIN-4147)', () => {
   // One fixture, read through every engine in both shapes: a founder with usage, a follow-up under
   // another issue, an abort row, a never-ran row, a wake pointing at an issue-less root, and a
   // never-re-pointed wake.
-  const founder = formatted({ id: 'F', rootItemId: 'A', issueIdentifier: 'LIN-A', dispatchedAt: hoursAgo(12),
+  const founder = formatted({ id: 'F', stepId: 'A', issueIdentifier: 'LIN-A', dispatchedAt: hoursAgo(12),
     feedback: [usage({ cost: 7, at: hoursAgo(11.9), anchor: 'A' }), finished(hoursAgo(11.8))] });
-  const followUp = formatted({ id: 'U', rootItemId: 'A', issueIdentifier: 'LIN-B', dispatchedAt: hoursAgo(6), feedback: [finished(hoursAgo(5.8))] });
-  const abort = formatted({ id: 'AB', rootItemId: 'A', issueIdentifier: 'LIN-A', abort: true, dispatchedAt: hoursAgo(3) });
-  const queued = formatted({ id: 'Q', rootItemId: 'Q', issueIdentifier: 'LIN-Q', status: 'queued', dispatchedAt: hoursAgo(2) });
-  const rootP = formatted({ id: 'P', rootItemId: 'P', kind: 'autopilot', dispatchedAt: hoursAgo(20),
+  const followUp = formatted({ id: 'U', stepId: 'A', issueIdentifier: 'LIN-B', dispatchedAt: hoursAgo(6), feedback: [finished(hoursAgo(5.8))] });
+  const abort = formatted({ id: 'AB', stepId: 'A', issueIdentifier: 'LIN-A', abort: true, dispatchedAt: hoursAgo(3) });
+  const queued = formatted({ id: 'Q', stepId: 'Q', issueIdentifier: 'LIN-Q', status: 'queued', dispatchedAt: hoursAgo(2) });
+  const rootP = formatted({ id: 'P', stepId: 'P', kind: 'autopilot', dispatchedAt: hoursAgo(20),
     feedback: [usage({ cost: 9, at: hoursAgo(19.9), anchor: 'P' }), finished(hoursAgo(19.8))] });
-  const wakeP = formatted({ id: 'WP', rootItemId: 'P', kind: 'wake', issueIdentifier: 'LIN-X', dispatchedAt: hoursAgo(15), feedback: [finished(hoursAgo(14.9))] });
-  const rePointed = formatted({ id: 'WR', rootItemId: 'WR', kind: 'wake', issueIdentifier: 'LIN-C', dispatchedAt: hoursAgo(4),
+  const wakeP = formatted({ id: 'WP', stepId: 'P', kind: 'wake', issueIdentifier: 'LIN-X', dispatchedAt: hoursAgo(15), feedback: [finished(hoursAgo(14.9))] });
+  const rePointed = formatted({ id: 'WR', stepId: 'WR', kind: 'wake', issueIdentifier: 'LIN-C', dispatchedAt: hoursAgo(4),
     feedback: [usage({ cost: 2, at: hoursAgo(3.9), anchor: 'WR' }), { message: '[failed] x', timestamp: hoursAgo(3.8) }] });
   const rows = [founder, followUp, abort, queued, rootP, wakeP, rePointed];
 
@@ -325,9 +325,9 @@ describe('one answer across the readers (LIN-4147)', () => {
   });
 
   test('a sibling usage entry tagged with another root is still read from its own row (membership comes from the doc anchor alone)', () => {
-    const member = formatted({ id: 'S', rootItemId: 'T', issueIdentifier: 'LIN-T', dispatchedAt: hoursAgo(5),
+    const member = formatted({ id: 'S', stepId: 'T', issueIdentifier: 'LIN-T', dispatchedAt: hoursAgo(5),
       feedback: [usage({ cost: 3, at: hoursAgo(4.9), anchor: 'OTHER' }), finished(hoursAgo(4.8))] });
-    const base = formatted({ id: 'T0', rootItemId: 'T', issueIdentifier: 'LIN-T', dispatchedAt: hoursAgo(9), feedback: [finished(hoursAgo(8.9))] });
+    const base = formatted({ id: 'T0', stepId: 'T', issueIdentifier: 'LIN-T', dispatchedAt: hoursAgo(9), feedback: [finished(hoursAgo(8.9))] });
     const result = buildTaskCost({ ownRows: [base], siblingRowsByAnchor: new Map([['T', [member]]]), issueIdentifier: 'LIN-T' });
     assert.equal(result.pricedUsd, 3);
     assert.equal(result.workerSessions.length, 1);

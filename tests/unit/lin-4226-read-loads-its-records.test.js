@@ -35,7 +35,7 @@ const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9
 
 /** A taken, done row of lineage `root-1` whose snapshot says $4.90. */
 const snapshotRow = (overrides = {}) => ({
-  _id: 'root-1', id: 'root-1', rootItemId: 'root-1', urlKey: ACME, status: 'taken', kind: 'implementation',
+  _id: 'root-1', id: 'root-1', stepId: 'root-1', urlKey: ACME, status: 'taken', kind: 'implementation',
   issueIdentifier: 'LIN-42', issueId: 'issue-42', dispatchedAt: at(2),
   feedback: [
     { kind: 'usage', timestamp: at(2), message: `[usage] ${JSON.stringify({ harness: 'claude-code', model: 'claude-opus-5-5', inputTokens: 10, costUsd: 4.9 })}` },
@@ -45,8 +45,8 @@ const snapshotRow = (overrides = {}) => ({
 });
 /** The same lineage's request records: $0.30 in all. */
 const RECORDS = [
-  { rootItemId: 'root-1', itemId: 'root-1', requestId: 'm1', at: at(2), harness: 'claude-code', model: 'claude-opus-5-5', effort: 'high', inputTokens: 10, costUsd: 0.1 },
-  { rootItemId: 'root-1', itemId: 'root-1', requestId: 'm2', at: at(1.95), harness: 'claude-code', model: 'claude-opus-5-5', effort: 'high', inputTokens: 10, costUsd: 0.2 },
+  { stepId: 'root-1', itemId: 'root-1', requestId: 'm1', at: at(2), harness: 'claude-code', model: 'claude-opus-5-5', effort: 'high', inputTokens: 10, costUsd: 0.1 },
+  { stepId: 'root-1', itemId: 'root-1', requestId: 'm2', at: at(1.95), harness: 'claude-code', model: 'claude-opus-5-5', effort: 'high', inputTokens: 10, costUsd: 0.2 },
 ];
 
 describe('W1: the read is pure over the source it receives, and loads once', () => {
@@ -81,8 +81,8 @@ describe('W1: the read is pure over the source it receives, and loads once', () 
     });
     const session = { sessionId: 's', seedIssue: 'LIN-1', loops: [loop('L1', 5), loop('L2', 2)] };
     const source = loaderOver([
-      { rootItemId: 'L1', itemId: 'L1', requestId: 'a1', at: at(5), harness: 'claude-code', model: 'claude-opus-5-5', inputTokens: 1, costUsd: 0.1 },
-      { rootItemId: 'L2', itemId: 'L2', requestId: 'b1', at: at(2), harness: 'claude-code', model: 'claude-opus-5-5', inputTokens: 1, costUsd: 0.5 },
+      { stepId: 'L1', itemId: 'L1', requestId: 'a1', at: at(5), harness: 'claude-code', model: 'claude-opus-5-5', inputTokens: 1, costUsd: 0.1 },
+      { stepId: 'L2', itemId: 'L2', requestId: 'b1', at: at(2), harness: 'claude-code', model: 'claude-opus-5-5', inputTokens: 1, costUsd: 0.5 },
     ]);
     const view = await buildRunView(session, { now: NOW, requestSource: source, urlKey: ACME });
     assert.equal(source.calls.length, 1);
@@ -178,7 +178,7 @@ describe('W3: identity may be a promise, and both queries start before either re
 describe('W5: /kpis makes one batched, instance-wide load', () => {
   const NOW_KPI = new Date('2026-11-03T12:00:00.000Z');
   const dispatchRow = (urlKey, n) => ({
-    _id: `${urlKey}-${n}`, id: `${urlKey}-${n}`, rootItemId: `${urlKey}-${n}`, urlKey, status: 'taken', abort: false,
+    _id: `${urlKey}-${n}`, id: `${urlKey}-${n}`, stepId: `${urlKey}-${n}`, urlKey, status: 'taken', abort: false,
     kind: 'implementation', issueIdentifier: `LIN-${n}`, dispatchedAt: new Date(NOW_KPI.getTime() - DAY).toISOString(), feedback: [],
   });
   const collection = (docs) => ({
@@ -223,7 +223,7 @@ describe('W6: a caller makes exactly one request-records load (witness 4, per ca
   const storeFor = (rows) => ({
     listItems: async () => [],
     listHistory: async () => ({ items: rows, total: rows.length }),
-    lineageIdentityRows: async () => rows.map(r => ({ _id: r._id, rootItemId: r.rootItemId, status: r.status, kind: r.kind, issueIdentifier: r.issueIdentifier, dispatchedAt: r.dispatchedAt })),
+    lineageIdentityRows: async () => rows.map(r => ({ _id: r._id, stepId: r.stepId, status: r.status, kind: r.kind, issueIdentifier: r.issueIdentifier, dispatchedAt: r.dispatchedAt })),
   });
 
   // The route reads its 30-day horizon from the wall clock, so this witness's fixtures are stamped from Date.now(): the
@@ -231,7 +231,7 @@ describe('W6: a caller makes exactly one request-records load (witness 4, per ca
   // be withheld for the wrong reason.
   const liveAt = (daysAgo) => new Date(Date.now() - daysAgo * DAY).toISOString();
   const liveSnapshotRow = () => ({
-    _id: 'root-1', id: 'root-1', rootItemId: 'root-1', urlKey: FAKE_ACME, status: 'taken', kind: 'implementation',
+    _id: 'root-1', id: 'root-1', stepId: 'root-1', urlKey: FAKE_ACME, status: 'taken', kind: 'implementation',
     issueIdentifier: 'LIN-42', issueId: 'issue-42', dispatchedAt: liveAt(2),
     feedback: [
       { kind: 'usage', timestamp: liveAt(2), message: `[usage] ${JSON.stringify({ harness: 'claude-code', model: 'claude-opus-5-5', inputTokens: 10, costUsd: 4.9 })}` },
@@ -239,8 +239,8 @@ describe('W6: a caller makes exactly one request-records load (witness 4, per ca
     ],
   });
   const liveRecords = [
-    { rootItemId: 'root-1', itemId: 'root-1', requestId: 'm1', at: liveAt(2), harness: 'claude-code', model: 'claude-opus-5-5', effort: 'high', inputTokens: 10, costUsd: 0.1 },
-    { rootItemId: 'root-1', itemId: 'root-1', requestId: 'm2', at: liveAt(1.95), harness: 'claude-code', model: 'claude-opus-5-5', effort: 'high', inputTokens: 10, costUsd: 0.2 },
+    { stepId: 'root-1', itemId: 'root-1', requestId: 'm1', at: liveAt(2), harness: 'claude-code', model: 'claude-opus-5-5', effort: 'high', inputTokens: 10, costUsd: 0.1 },
+    { stepId: 'root-1', itemId: 'root-1', requestId: 'm2', at: liveAt(1.95), harness: 'claude-code', model: 'claude-opus-5-5', effort: 'high', inputTokens: 10, costUsd: 0.2 },
   ];
 
   test('GET /api/proxy/cost makes exactly one records load and shows the records figure', async () => {
@@ -259,7 +259,7 @@ describe('W6: a caller makes exactly one request-records load (witness 4, per ca
     const history = [
       { id: 'sess-run', kind: 'autopilot', issueIdentifier: 'LIN-4226', issueTitle: 'Title', promptName: 'autopilot', prompt: 'p', dispatchedAt: nowIso, resolvedAt: nowIso, status: 'taken' },
       {
-        id: 'w-run', sessionId: 'sess-run', issueIdentifier: 'LIN-4227', issueTitle: 'Title', promptName: 'implementation', prompt: 'p',
+        id: 'w-run', reportsTo: 'sess-run', issueIdentifier: 'LIN-4227', issueTitle: 'Title', promptName: 'implementation', prompt: 'p',
         dispatchedAt: nowIso, resolvedAt: nowIso, status: 'taken',
         feedback: [
           { kind: 'usage', timestamp: nowIso, message: `[usage] ${JSON.stringify({ harness: 'claude-code', model: 'claude-opus-5-5', inputTokens: 10, costUsd: 4.9 })}` },
@@ -268,8 +268,8 @@ describe('W6: a caller makes exactly one request-records load (witness 4, per ca
       },
     ];
     const records = [
-      { rootItemId: 'w-run', itemId: 'w-run', requestId: 'm1', at: nowIso, harness: 'claude-code', model: 'claude-opus-5-5', effort: 'high', inputTokens: 10, costUsd: 0.1 },
-      { rootItemId: 'w-run', itemId: 'w-run', requestId: 'm2', at: nowIso, harness: 'claude-code', model: 'claude-opus-5-5', effort: 'high', inputTokens: 10, costUsd: 0.2 },
+      { stepId: 'w-run', itemId: 'w-run', requestId: 'm1', at: nowIso, harness: 'claude-code', model: 'claude-opus-5-5', effort: 'high', inputTokens: 10, costUsd: 0.1 },
+      { stepId: 'w-run', itemId: 'w-run', requestId: 'm2', at: nowIso, harness: 'claude-code', model: 'claude-opus-5-5', effort: 'high', inputTokens: 10, costUsd: 0.2 },
     ];
     const loader = loaderOver(records);
     const router = createDashboardRoutes({

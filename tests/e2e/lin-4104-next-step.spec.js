@@ -341,7 +341,7 @@ test.describe('Home: a running Run to Done reads "Running to Done" (LIN-4104 D4)
     };
     // The unbounded autopilot kickoff is the run row (no stopAt); its Build worker names it through sessionId.
     const anchor = await start({ prompt: 'autopilot prompt', promptName: 'Autopilot', kind: 'autopilot', issueIdentifier: TOP, issueTitle: 'Next step container', entryRung: 'run-task' });
-    await start({ prompt: 'build prompt', promptName: 'Build', kind: 'implementation', issueIdentifier: TOP, issueTitle: 'Next step container', sessionId: anchor });
+    await start({ prompt: 'build prompt', promptName: 'Build', kind: 'implementation', issueIdentifier: TOP, issueTitle: 'Next step container', reportsTo: anchor });
     await gotoHome(page);
     const block = await openTopTask(page);
 

@@ -82,8 +82,8 @@ function goldenHistoryItem() {
     status: 'done',
     feedback: goldenFeedback(),
     kind: 'implementation',
-    sessionId: null,
-    sessionGroupId: null,
+    reportsTo: null,
+    runId: null,
     followUpTo: null,
     promptName: 'implementation',
     prompt: 'do the thing',
@@ -94,7 +94,7 @@ function goldenHistoryItem() {
     target: 'cli',
     repo: 'LinearViewer',
     bookkeeping: null,
-    rootItemId: null,
+    stepId: null,
     abort: false,
     abortTo: null
   };
@@ -110,9 +110,8 @@ const EXPECTED_GOLDEN_LOOP = {
   issueUrl: null,
   iteration: 1,
   kind: 'implementation',
-  sessionId: null,
-  // LIN-4624: the reports-to edge under its new name beside the old (pages and feeds read loops), and the loop's run id,
-  // renamed from sessionGroupId (renamed keys; the input row keeps the old shape).
+  // LIN-4627 (R4): the reports-to edge under its new name only (no `sessionId` beside it; pages and feeds read loops),
+  // and the loop's run id.
   reportsTo: null,
   runId: null,
   followUpTo: null,
@@ -217,6 +216,7 @@ describe('LIN-3008 characterization guard: non-lean _buildLoops stays byte-ident
     assert.equal(result.length, 1);
     assert.deepStrictEqual(result[0], EXPECTED_GOLDEN_LOOP,
       'non-lean _buildLoops output must stay byte-identical once it is re-pointed at the shared digest derivations (beat 3)');
+    assert.equal('sessionId' in result[0], false, 'LIN-4627: a loop carries the reports-to edge as reportsTo only');
   });
 
   test('lean fixture: same input plus a matching feedbackDigest, lean:true drops promptText and raw feedback, but keeps every derived fact identical (LIN-3011: now via the digest)', () => {

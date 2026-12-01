@@ -34,14 +34,14 @@ const ISSUE = { identifier: TICKET, title: 'Loop fixture', description: '', stat
 const at = (day) => `2026-01-${String(day).padStart(2, '0')}T00:00:00.000Z`;
 
 /**
- * A plan-review run as the records hold it: one `to: plan` finding per blocking issue, then the verdict, all under `run`.
+ * A plan-review run as the records hold it: one `to: plan` finding per blocking issue, then the verdict, all under one `pass`.
  * `outcome` is the verdict's outcome word; `findings` is how many blocking findings the run wrote.
  */
 function reviewRun(day, outcome, findings) {
   const run = `run-review-${day}`;
   const out = [];
-  for (let i = 0; i < findings; i++) out.push({ kind: 'finding', to: 'plan', run, at: at(day), id: `f-${day}-${i}` });
-  return { verdict: { id: `v-${day}`, fields: { judgement: 'plan-review', outcome, reasoning: 'r' }, run, at: at(day) }, findings: out };
+  for (let i = 0; i < findings; i++) out.push({ kind: 'finding', to: 'plan', pass: run, at: at(day), id: `f-${day}-${i}` });
+  return { verdict: { id: `v-${day}`, fields: { judgement: 'plan-review', outcome, reasoning: 'r' }, pass: run, at: at(day) }, findings: out };
 }
 
 /** The records of a run sequence, as the store reads them: verdicts and findings in one list each. */
@@ -66,7 +66,7 @@ describe('planReviewRunOf: the run from records (no comments)', () => {
   });
 
   test('an Approve resets the run; only verdicts after it count', () => {
-    const runs = [...rounds(3, 3, 3), reviewRun(4, 'approve', 0), ...rounds(2).map((r) => ({ ...r, verdict: { ...r.verdict, id: 'after', at: at(5), run: 'run-after' }, findings: r.findings.map((f) => ({ ...f, run: 'run-after' })) }))];
+    const runs = [...rounds(3, 3, 3), reviewRun(4, 'approve', 0), ...rounds(2).map((r) => ({ ...r, verdict: { ...r.verdict, id: 'after', at: at(5), pass: 'run-after' }, findings: r.findings.map((f) => ({ ...f, pass: 'run-after' })) }))];
     const f = planReviewRunOf(recordsOf(runs));
     assert.deepEqual(f.run.map((r) => r.verdict), ['request changes']);
     assert.equal(f.verdicts, 5, 'every plan-review verdict on record is counted in `verdicts`');
@@ -74,8 +74,8 @@ describe('planReviewRunOf: the run from records (no comments)', () => {
 
   test('a request-changes verdict with no finding of its run is not counted as zero: its blocking count is null', () => {
     const f = planReviewRunOf({
-      verdicts: [{ id: 'v', fields: { judgement: 'plan-review', outcome: 'request-changes' }, run: null, at: at(1) }],
-      findings: [{ kind: 'finding', to: 'plan', run: 'run-x', at: at(1) }],
+      verdicts: [{ id: 'v', fields: { judgement: 'plan-review', outcome: 'request-changes' }, pass: null, at: at(1) }],
+      findings: [{ kind: 'finding', to: 'plan', pass: 'run-x', at: at(1) }],
     });
     assert.deepEqual(f.run.map((r) => r.blocking), [null]);
     assert.equal(reviewLoopConverging(f.run), false);
@@ -83,8 +83,8 @@ describe('planReviewRunOf: the run from records (no comments)', () => {
 
   test('other judgements and other addressees are not the plan review', () => {
     const f = planReviewRunOf({
-      verdicts: [{ id: 'r', fields: { judgement: 'review', outcome: 'request-changes' }, run: 'x', at: at(1) }],
-      findings: [{ kind: 'finding', to: 'close-out', run: 'x', at: at(1) }, { kind: 'finding', to: 'plan', run: 'x', at: at(1) }],
+      verdicts: [{ id: 'r', fields: { judgement: 'review', outcome: 'request-changes' }, pass: 'x', at: at(1) }],
+      findings: [{ kind: 'finding', to: 'close-out', pass: 'x', at: at(1) }, { kind: 'finding', to: 'plan', pass: 'x', at: at(1) }],
     });
     assert.equal(f.verdicts, 0);
     assert.deepEqual(f.run, []);
@@ -129,9 +129,9 @@ describe('RecordsStore.planReviewRunForTicket folds the same run from the task r
       const runs = rounds(3, 2, 1);
       const r = runs[day - 1];
       for (const f of r.findings) {
-        await store.add(URL_KEY, { kind: 'finding', state: 'open', in: task.id, to: 'plan', links: { about: [plan.id] }, fields: { says: f.id, how: 'the check' } }, { by: 'plan-review', pass: f.run, at: f.at });
+        await store.add(URL_KEY, { kind: 'finding', state: 'open', in: task.id, to: 'plan', links: { about: [plan.id] }, fields: { says: f.id, how: 'the check' } }, { by: 'plan-review', pass: f.pass, at: f.at });
       }
-      await store.add(URL_KEY, { kind: 'verdict', state: 'stands', in: task.id, links: { on: [`${plan.id}@${plan.v}`] }, fields: { judgement: 'plan-review', outcome: r.verdict.fields.outcome, reasoning: 'r' } }, { by: 'plan-review', pass: r.verdict.run, at: r.verdict.at });
+      await store.add(URL_KEY, { kind: 'verdict', state: 'stands', in: task.id, links: { on: [`${plan.id}@${plan.v}`] }, fields: { judgement: 'plan-review', outcome: r.verdict.fields.outcome, reasoning: 'r' } }, { by: 'plan-review', pass: r.verdict.pass, at: r.verdict.at });
     }
     // A finding to another addressee in the same task does not count toward a run.
     await store.add(URL_KEY, { kind: 'finding', state: 'open', in: task.id, to: 'close-out', fields: { says: 'x', how: 'y' } }, { by: 'plan-review', pass: 'run-review-1', at: at(1) });

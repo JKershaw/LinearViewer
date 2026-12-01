@@ -15,7 +15,7 @@
  *
  * Order at deploy: dry run, backfill, indexes, dry run (missing a new key 0 everywhere, every new index present), all
  * with the code BEFORE the flip; deploy the flip; then at once kind, unset, and a dry run (both counts 0 everywhere, no
- * old index). The script reads which key is stored from the code it runs with (lib/wire-names.js STORED_KEYS): run
+ * old index). The script reads which key is stored from the code it runs with (lib/stored-key-migration.js `authorityOf`; `new` since R3's flip): run
  * before the flip, backfill overwrites each new key from the stored old one (R1 bumps counters on the old key only, so
  * a new copy may lag); run after it, backfill only fills a missing key. So the backfill must finish before the flip
  * deploys. `kind` and `unset` refuse until the flip is deployed; `indexes` refuses while anything is missing a new key;

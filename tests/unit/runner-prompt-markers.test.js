@@ -110,7 +110,7 @@ describe('every marker the prose quotes matches a pinned markers-block line', ()
 
 describe('the kit-authored lines are exactly what runner.mjs emits', () => {
   const has = (line) => assert.ok(lines.includes(line), `the markers block lacks the kit's own line:\n  ${line}`);
-  const row = (over) => ({ items: { [over.itemId]: { rootItemId: over.itemId, ...over } } });
+  const row = (over) => ({ items: { [over.itemId]: { stepId: over.itemId, ...over } } });
 
   test('[handoff] new and continued', () => {
     has(handoffMessage(K, AGENT, null));
@@ -183,7 +183,7 @@ describe('LIN-4533: the prompt asks with a question record, not a decision block
 // decision entry 422, naming the records route; an old decision row (history) still reads as the question it was.
 describe('a decision entry is refused at the server; an old one still reads (LIN-3505, LIN-4541)', () => {
   const json = JSON.stringify({ decision_id: 'keep-schema', question: 'Which schema do we keep?', options: [{ id: 'a', label: 'Schema A' }, { id: 'b', label: 'Schema B' }], recommended: 'a' });
-  const ledger = { items: { [K]: { rootItemId: K } } };
+  const ledger = { items: { [K]: { stepId: K } } };
   const blocked = lines.find((l) => l.startsWith('[blocked] Waiting'));
 
   test('a decision entry the kit forms is refused by the server validator, 422 naming POST /api/proxy/records', () => {

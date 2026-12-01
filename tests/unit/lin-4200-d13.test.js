@@ -103,9 +103,9 @@ describe('records-sum path', () => {
   test('priceRequest per record, summed per lineage; unpriceable records are counted, not summed', () => {
     const base = { harness: 'claude-code', model: 'claude-haiku-5-5', effort: null, lane: null, agent: 'main', at: '2026-11-04T05:40:00Z', cacheCreation1hInputTokens: 0 };
     const records = [
-      { ...base, rootItemId: 'L1', requestId: 'a', inputTokens: 1000, outputTokens: 500, cacheCreationInputTokens: 0, cacheReadInputTokens: 0 },
-      { ...base, rootItemId: 'L1', requestId: 'b', inputTokens: 1000, outputTokens: 500, cacheCreationInputTokens: 0, cacheReadInputTokens: 0 },
-      { ...base, rootItemId: 'L2', requestId: 'c', model: 'no-such-model', inputTokens: 1, outputTokens: 1, cacheCreationInputTokens: 0, cacheReadInputTokens: 0 }
+      { ...base, stepId: 'L1', requestId: 'a', inputTokens: 1000, outputTokens: 500, cacheCreationInputTokens: 0, cacheReadInputTokens: 0 },
+      { ...base, stepId: 'L1', requestId: 'b', inputTokens: 1000, outputTokens: 500, cacheCreationInputTokens: 0, cacheReadInputTokens: 0 },
+      { ...base, stepId: 'L2', requestId: 'c', model: 'no-such-model', inputTokens: 1, outputTokens: 1, cacheCreationInputTokens: 0, cacheReadInputTokens: 0 }
     ];
     const out = sumRecordsByLineage(records);
     assert.equal(out.records, 3);

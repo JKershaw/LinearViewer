@@ -67,7 +67,7 @@ beforeEach(async () => {
  * for a first resume is the run's own row). `followUpTo` defaults to the run, as it does for a first follow-up.
  */
 async function writeFollowUp({ runId, prompt, id = `fu-${enqueueCalls.length}`, followUpTo = runId, status = 'queued', feedback = [], dispatchedAt = NOW }) {
-  // As the factory writes one (lib/dispatch-factory.js inherits rootItemId from the parent). LIN-4623: a follow-up that ran
+  // As the factory writes one (lib/dispatch-factory.js inherits stepId from the parent). LIN-4623: a follow-up that ran
   // is seeded where it lives, the history collection (a take archives the row), so the step view reads it by the rule.
   await (status === 'queued' ? dispatch.collection : dispatch.historyCollection).insertOne({ _id: id, urlKey: URL_KEY, followUpTo, stepId: runId, prompt, feedback, status, dispatchedAt, target: 'cli', expiresAt: new Date('2099-01-01T00:00:00.000Z') });
   return id;

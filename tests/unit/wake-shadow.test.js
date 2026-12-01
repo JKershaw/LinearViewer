@@ -39,7 +39,7 @@ async function takenChild(store, overrides = {}) {
     prompt: 'do the thing',
     kind: 'implementation',
     issueIdentifier: 'LIN-42',
-    sessionId: 'parent-S1',
+    reportsTo: 'parent-S1',
     subscription: 'everything',
     ...overrides
   });
@@ -225,7 +225,7 @@ describe('no-suppression characterization', () => {
     const withShadow = await run(true);
     const withoutShadow = await run(false);
     // `producingItemId` is a freshly minted UUID in each run — strip it; every
-    // field that fixes delivery (prompt, followUpTo, sessionId, queueIfBusy,
+    // field that fixes delivery (prompt, followUpTo, reportsTo, queueIfBusy,
     // kind, issueIdentifier, subscription, producingItemAttempt) must match.
     const normalize = (calls) => calls.map(c => { const { producingItemId, ...rest } = c; return rest; });
     assert.deepEqual(normalize(withShadow.calls), normalize(withoutShadow.calls), 'the wake descriptor is byte-identical');

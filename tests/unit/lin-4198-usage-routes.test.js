@@ -288,7 +288,7 @@ for (const lane of LANES) {
       assert.equal(await world.records.countDocuments({ requestId: 'at-bound' }), 1);
     });
 
-    test('a rootItemId in the body is ignored: the record is anchored on the taken row', async () => {
+    test('a stepId in the body is ignored: the record is anchored on the taken row', async () => {
       const world = await freshWorld();
       const { id, headers } = await lane.takeAs(world);
       const hist = await world.history.findOne({ _id: id });

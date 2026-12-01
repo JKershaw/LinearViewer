@@ -224,9 +224,9 @@ describe('LIN-4559 run page: each child agent is its own collapsible thread unde
       liveItems: [], agentStatusEntries: [], lean: false, now: new Date(T0 + 600000),
       historyItems: [{
         id: 'loop-1', issueIdentifier: 'TEST-1', dispatchedAt: at(0), resolvedAt: at(1), status: 'taken', kind: 'implementation',
-        feedback: [own('Handed off.', 1), child('a1b2c3', '[done] found 3 call sites', 2)], sessionId: null, sessionGroupId: null,
+        feedback: [own('Handed off.', 1), child('a1b2c3', '[done] found 3 call sites', 2)], sessionId: null, runId: null,
         followUpTo: null, promptName: 'implementation', prompt: 'p', issueId: 'uuid-1', issueTitle: 'Seed task', issueUrl: null,
-        dispatchedBy: 'tester', target: 'cli', repo: 'LinearViewer', bookkeeping: null, rootItemId: 'loop-1', abort: false, abortTo: null
+        dispatchedBy: 'tester', target: 'cli', repo: 'LinearViewer', bookkeeping: null, stepId: 'loop-1', abort: false, abortTo: null
       }]
     });
     const { run, tx } = await drawn({ ...loop, telemetry: null });

@@ -36,7 +36,7 @@ const WORKSPACES = [{ urlKey: 'ws-iso', name: 'Iso' }];
 const history = [
   // LIN-4622: the run ended as the runner ends one, with its `[done]` beside the agent status (the step-state rule never reads agent status).
   { id: 'iso-sess', kind: 'autopilot', issueIdentifier: 'LIN-900', issueTitle: 'T', promptName: 'autopilot', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken', feedback: [{ message: '[done] done', timestamp: NOW_ISO }] },
-  { id: 'iso-w', sessionId: 'iso-sess', issueIdentifier: 'LIN-901', issueTitle: 'T', promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken', feedback: [{ message: '[failed] broke', timestamp: NOW_ISO }] }
+  { id: 'iso-w', reportsTo: 'iso-sess', issueIdentifier: 'LIN-901', issueTitle: 'T', promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken', feedback: [{ message: '[failed] broke', timestamp: NOW_ISO }] }
 ];
 const agentStatus = [{ id: 'as-iso-sess', dispatchId: 'iso-sess', taskIdentifier: 'LIN-900', action: 'autopilot', status: 'completed', summary: 'done', timestamp: NOW_ISO }];
 

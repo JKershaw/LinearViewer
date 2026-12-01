@@ -16,7 +16,7 @@
       "kind": "close-out",
       "status": "failed",
       "issueIdentifier": "LIN-3238",
-      "sessionId": "8608873d-af0f-47fd-8dea-61c36f85d8e5",
+      "reportsTo": "8608873d-af0f-47fd-8dea-61c36f85d8e5",
       "followUpTo": null,
       "dispatchedAt": "2026-10-02T15:04:26.311Z",
       "feedback": [
@@ -143,7 +143,7 @@
       "kind": "autopilot",
       "status": "taken",
       "issueIdentifier": "LIN-3238",
-      "sessionId": "600cc995-b7b9-42c0-ad71-a1db222d6c5a",
+      "reportsTo": "600cc995-b7b9-42c0-ad71-a1db222d6c5a",
       "followUpTo": null,
       "dispatchedAt": "2026-10-02T14:14:46.134Z",
       "feedback": [
@@ -702,7 +702,7 @@
       "kind": "custom",
       "status": "taken",
       "issueIdentifier": "LIN-3238",
-      "sessionId": null,
+      "reportsTo": null,
       "followUpTo": "8608873d-af0f-47fd-8dea-61c36f85d8e5",
       "dispatchedAt": "2026-10-02T18:53:23.877Z",
       "feedback": [
@@ -1069,7 +1069,7 @@
       "kind": "implementation",
       "status": "done",
       "issueIdentifier": "LIN-3238",
-      "sessionId": "8608873d-af0f-47fd-8dea-61c36f85d8e5",
+      "reportsTo": "8608873d-af0f-47fd-8dea-61c36f85d8e5",
       "followUpTo": "f9c7de5d-aeb3-46c2-ba64-c68727f767f0",
       "dispatchedAt": "2026-10-02T18:54:05.616Z",
       "feedback": [

@@ -47,11 +47,11 @@ function archived(overrides = {}) {
 
 // One row per outcome word the page must render, plus the two stored-status cases.
 const ROWS = [
-  archived({ id: 'done-1', feedback: [{ message: '[done] shipped', rootItemId: 'done-1', timestamp: T2 }] }),
-  archived({ id: 'failed-1', feedback: [{ message: '[failed] the build broke', rootItemId: 'failed-1', timestamp: T2 }] }),
-  archived({ id: 'aborted-1', feedback: [{ message: '[aborted] stopped by the operator', rootItemId: 'aborted-1', timestamp: T2 }] }),
-  archived({ id: 'blocked-1', feedback: [{ message: '[blocked] waiting on credentials', rootItemId: 'blocked-1', timestamp: T2 }] }),
-  archived({ id: 'skipped-1', feedback: [{ message: '[skipped] not needed any more', rootItemId: 'skipped-1', timestamp: T2 }] }),
+  archived({ id: 'done-1', feedback: [{ message: '[done] shipped', stepId: 'done-1', timestamp: T2 }] }),
+  archived({ id: 'failed-1', feedback: [{ message: '[failed] the build broke', stepId: 'failed-1', timestamp: T2 }] }),
+  archived({ id: 'aborted-1', feedback: [{ message: '[aborted] stopped by the operator', stepId: 'aborted-1', timestamp: T2 }] }),
+  archived({ id: 'blocked-1', feedback: [{ message: '[blocked] waiting on credentials', stepId: 'blocked-1', timestamp: T2 }] }),
+  archived({ id: 'skipped-1', feedback: [{ message: '[skipped] not needed any more', stepId: 'skipped-1', timestamp: T2 }] }),
   archived({ id: 'closed-1', bookkeeping: { at: new Date(T2), by: 'fossil-pass', reason: 'operator' } }),
   archived({ id: 'running-1' }),
   archived({ id: 'cancelled-1', status: 'cancelled' })
@@ -157,8 +157,8 @@ describe('GET /workspace/:urlKey/api/dispatch/history reports the outcome word (
   });
 
   test('a legacy row with no lineage fields at all is healed on read to its real word', async () => {
-    const legacy = archived({ id: 'legacy-1', feedback: [{ message: '[failed] old run', rootItemId: 'legacy-1', timestamp: T2 }] });
-    assert.equal(legacy.lineageStatusBasis, undefined, 'the fixture row carries no lineage fields');
+    const legacy = archived({ id: 'legacy-1', feedback: [{ message: '[failed] old run', stepId: 'legacy-1', timestamp: T2 }] });
+    assert.equal(legacy.stepStatusBasis, undefined, 'the fixture row carries no lineage fields');
     const apps = await buildApps(await seededStore({ history: [structuredClone(legacy)], urlKey: URL_KEY }));
     const item = byId((await pageHistory(apps)).body.items).get('legacy-1');
     assert.equal(item.outcome, 'failed');

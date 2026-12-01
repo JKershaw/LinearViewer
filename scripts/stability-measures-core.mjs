@@ -17,7 +17,6 @@
 // (scripts/stability-measures-blind.mjs; LIN-4439 replaced LIN-4422's sample with it) and the person's seat
 // (scripts/stability-measures-seat.mjs, LIN-4422). Their rows use row/notMeasured from here; formatTable prints them.
 
-import { stepValueOf } from '../lib/wire-names.js';
 
 export const SCOPE_INCLUDE = '^(server\\.js$|(lib|routes|public)/.*\\.[cm]?js$)';
 export const NOT_BUILT = 'not built yet';
@@ -598,7 +597,7 @@ export function recordsRows({ records, asOf, stageKinds, references = {} }) {
 const ENDED_STATUSES = new Set(['cancelled', 'expired', 'done', 'failed', 'aborted', 'skipped']);
 
 /**
- * A history row that ran keeps `status: 'taken'` and records its end in `stepStatus` (`lineageStatus` until LIN-4626;
+ * A history row that ran keeps `status: 'taken'` and records its end in `stepStatus` (its old name until LIN-4626;
  * lib/dispatch-store.js listHistoryLineageRows: `taken` is a running row, `stepStatus: null`). The terminal lineage statuses are
  * lib/step-state.js LINEAGE_TERMINAL_STATUSES; `closed` is a bookkeeping stamp, not a run's end, so a
  * `closed` leftover stays held.
@@ -620,7 +619,7 @@ export function heldRunsOf(dispatchRows) {
   const held = [];
   for (const leftover of dispatchRows) {
     if (!leftover.heldWakeFor) continue;
-    if (ENDED_STATUSES.has(leftover.status) || ENDED_LINEAGE_STATUSES.has(stepValueOf(leftover, 'stepStatus'))) continue;
+    if (ENDED_STATUSES.has(leftover.status) || ENDED_LINEAGE_STATUSES.has((leftover?.stepStatus ?? null))) continue;
     const producer = byId.get(leftover.heldWakeFor);
     if (!producer || !producer.heldWakeClaimedAt) continue;
     held.push({ leftover, producer });

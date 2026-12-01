@@ -59,7 +59,7 @@ describe('liveness-alarm-sweep: real getLoopsForWorkspace(lean) over a real Disp
     });
     const child = await dispatchStore.addItem(URL_KEY, {
       prompt: 'c', promptName: 'implementation', kind: 'close-out',
-      issueIdentifier: 'LIN-7777', sessionId: parent._id
+      issueIdentifier: 'LIN-7777', reportsTo: parent._id
     });
     const terminal = await dispatchStore.addItem(URL_KEY, {
       prompt: 't', promptName: 'implementation', kind: 'implementation', issueIdentifier: 'LIN-7777'
@@ -82,7 +82,7 @@ describe('liveness-alarm-sweep: real getLoopsForWorkspace(lean) over a real Disp
     await dispatchStore.addFeedback(parent._id, URL_KEY, {
       message: `[pending] waiting on the close-out session (dispatch ${child._id}) to land`
     }, null);
-    // C is parent-addressed and carries sessionId=P (parent edge C→P): P↔C.
+    // C is parent-addressed and carries reportsTo=P (parent edge C→P): P↔C.
     await dispatchStore.addFeedback(child._id, URL_KEY, {
       message: '[pending] I am waiting on the parent orchestrator to dispatch the next beat'
     }, null);
@@ -94,7 +94,7 @@ describe('liveness-alarm-sweep: real getLoopsForWorkspace(lean) over a real Disp
     await dispatchStore.takeItem(wake._id, URL_KEY);
     await new Promise((resolve) => setTimeout(resolve, 5));
     await dispatchStore.addFeedback(wake._id, URL_KEY, {
-      message: `[pending] still waiting on the close-out session (dispatch ${child._id}) to land`, rootItemId: parent._id
+      message: `[pending] still waiting on the close-out session (dispatch ${child._id}) to land`, stepId: parent._id
     }, null);
     // Same-ticket extra lineage: a stale heartbeat then a terminal. It must not
     // cover the cycle and must not join the record.
@@ -131,7 +131,7 @@ describe('liveness-alarm-sweep: real getLoopsForWorkspace(lean) over a real Disp
     assert.equal(pLoop.wakeMarker, 'pending', 'parent wait is a pending wake');
     assert.equal(pLoop.ownEnd, null, 'LIN-4623: no end of its own (the per-row terminalStatus is deleted)');
     assert.equal(cLoop.wakeMarker, 'pending', 'child wait is a pending wake');
-    assert.equal(cLoop.sessionId, parent._id, 'child carries sessionId = parent');
+    assert.equal(cLoop.reportsTo, parent._id, 'child carries reportsTo = parent');
     assert.equal(tLoop.ownEnd?.status, 'done', 'the extra same-ticket lineage posted its own [done] (LIN-4623: `ownEnd`)');
     assert.ok(Number.isFinite(tLoop.lineageLastActivityMs), 'lineageLastActivityMs is a real epoch-ms value on a lineage with a heartbeat');
 
@@ -307,7 +307,7 @@ describe('liveness-alarm-sweep: real getLoopsForWorkspace(lean) over a real Disp
     });
     const mid = await dispatchStore.addItem(URL_KEY, {
       prompt: 'm', promptName: 'implementation', kind: 'implementation', issueIdentifier: 'LIN-8888',
-      followUpTo: root._id, rootItemId: root._id
+      followUpTo: root._id, stepId: root._id
     });
     await dispatchStore.takeItem(waiter._id, URL_KEY);
     await dispatchStore.takeItem(root._id, URL_KEY);

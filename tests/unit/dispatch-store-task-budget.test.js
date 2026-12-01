@@ -161,10 +161,10 @@ describe('countDistinctTasksForSession (LIN-1751)', () => {
     const store = makeStore();
     // The same task (LIN-1) dispatched 3 times (research, plan, implementation) —
     // a real run's normal pipeline — plus one other task (LIN-2).
-    await store.addItem('acme', { prompt: 'x', issueIdentifier: 'LIN-1', sessionId: 'run-1' });
-    await store.addItem('acme', { prompt: 'x', issueIdentifier: 'LIN-1', sessionId: 'run-1' });
-    await store.addItem('acme', { prompt: 'x', issueIdentifier: 'LIN-1', sessionId: 'run-1' });
-    await store.addItem('acme', { prompt: 'x', issueIdentifier: 'LIN-2', sessionId: 'run-1' });
+    await store.addItem('acme', { prompt: 'x', issueIdentifier: 'LIN-1', reportsTo: 'run-1' });
+    await store.addItem('acme', { prompt: 'x', issueIdentifier: 'LIN-1', reportsTo: 'run-1' });
+    await store.addItem('acme', { prompt: 'x', issueIdentifier: 'LIN-1', reportsTo: 'run-1' });
+    await store.addItem('acme', { prompt: 'x', issueIdentifier: 'LIN-2', reportsTo: 'run-1' });
 
     const result = await store.countDistinctTasksForSession('acme', 'run-1', 'LIN-1');
     assert.equal(result.count, 2, 'two DISTINCT tasks, not four dispatches');
@@ -174,7 +174,7 @@ describe('countDistinctTasksForSession (LIN-1751)', () => {
 
   test('a row present in both queue and history during the archive window still counts its task once (LIN-2934, F3)', async () => {
     const store = makeStore();
-    const item = await store.addItem('acme', { prompt: 'x', issueIdentifier: 'LIN-1', sessionId: 'run-1' });
+    const item = await store.addItem('acme', { prompt: 'x', issueIdentifier: 'LIN-1', reportsTo: 'run-1' });
 
     // Simulate the `cleanup()` archive window: `_archiveItem` has inserted the
     // doc into history, but the matching `deleteMany` on the queue hasn't run
@@ -189,7 +189,7 @@ describe('countDistinctTasksForSession (LIN-1751)', () => {
 
   test('alreadyCounted is false for a genuinely new task', async () => {
     const store = makeStore();
-    await store.addItem('acme', { prompt: 'x', issueIdentifier: 'LIN-1', sessionId: 'run-1' });
+    await store.addItem('acme', { prompt: 'x', issueIdentifier: 'LIN-1', reportsTo: 'run-1' });
 
     const result = await store.countDistinctTasksForSession('acme', 'run-1', 'LIN-99');
     assert.equal(result.count, 1);
@@ -198,7 +198,7 @@ describe('countDistinctTasksForSession (LIN-1751)', () => {
 
   test('reads BOTH queue and history — a claimed dispatch has already left the queue', async () => {
     const store = makeStore();
-    const item = await store.addItem('acme', { prompt: 'x', issueIdentifier: 'LIN-1', sessionId: 'run-1' });
+    const item = await store.addItem('acme', { prompt: 'x', issueIdentifier: 'LIN-1', reportsTo: 'run-1' });
     await store.takeItem(item._id, 'acme');
     assert.equal((await store.listItems('acme')).length, 0, 'the dispatch must have left the queue');
 
@@ -209,14 +209,14 @@ describe('countDistinctTasksForSession (LIN-1751)', () => {
 
   test('excludes followUpTo beats, aborts, and issue-less rows — coordination is never a task', async () => {
     const store = makeStore();
-    await store.addItem('acme', { prompt: 'x', issueIdentifier: 'LIN-1', sessionId: 'run-1' });
+    await store.addItem('acme', { prompt: 'x', issueIdentifier: 'LIN-1', reportsTo: 'run-1' });
     // A follow-up beat on the same task — must not be double-counted, and a
     // followUpTo row on a DIFFERENT (hypothetical) task must not count either.
-    await store.addItem('acme', { prompt: 'x', issueIdentifier: 'LIN-1', sessionId: 'run-1', followUpTo: 'some-anchor' });
+    await store.addItem('acme', { prompt: 'x', issueIdentifier: 'LIN-1', reportsTo: 'run-1', followUpTo: 'some-anchor' });
     // A cascade abort.
-    await store.addItem('acme', { prompt: null, abort: true, abortTo: 'some-session', sessionId: 'run-1' });
+    await store.addItem('acme', { prompt: null, abort: true, abortTo: 'some-session', reportsTo: 'run-1' });
     // An issue-less row (e.g. a stack-walk kickoff dispatched under this sessionId).
-    await store.addItem('acme', { prompt: 'x', sessionId: 'run-1' });
+    await store.addItem('acme', { prompt: 'x', reportsTo: 'run-1' });
 
     const result = await store.countDistinctTasksForSession('acme', 'run-1', 'LIN-1');
     assert.equal(result.count, 1, 'only the one fresh, issue-bearing row counts');
@@ -224,7 +224,7 @@ describe('countDistinctTasksForSession (LIN-1751)', () => {
 
   test('never filters on status — a stale "taken" row still counts (LIN-1594)', async () => {
     const store = makeStore();
-    const item = await store.addItem('acme', { prompt: 'x', issueIdentifier: 'LIN-1', sessionId: 'run-1' });
+    const item = await store.addItem('acme', { prompt: 'x', issueIdentifier: 'LIN-1', reportsTo: 'run-1' });
     await store.takeItem(item._id, 'acme');
     const result = await store.countDistinctTasksForSession('acme', 'run-1', 'LIN-1');
     assert.equal(result.count, 1);
@@ -232,8 +232,8 @@ describe('countDistinctTasksForSession (LIN-1751)', () => {
 
   test('a different sessionId is a different run — never counted together', async () => {
     const store = makeStore();
-    await store.addItem('acme', { prompt: 'x', issueIdentifier: 'LIN-1', sessionId: 'run-1' });
-    await store.addItem('acme', { prompt: 'x', issueIdentifier: 'LIN-2', sessionId: 'run-2' });
+    await store.addItem('acme', { prompt: 'x', issueIdentifier: 'LIN-1', reportsTo: 'run-1' });
+    await store.addItem('acme', { prompt: 'x', issueIdentifier: 'LIN-2', reportsTo: 'run-2' });
 
     const result = await store.countDistinctTasksForSession('acme', 'run-1', 'LIN-1');
     assert.equal(result.count, 1);

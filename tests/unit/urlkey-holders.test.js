@@ -183,9 +183,8 @@ const COLLECTION_CLASSES = {
   'run-summary-cache': 'C-named', 'session-summary-cache': 'C-named',
   // No urlKey at all.
   'account-merge-events': 'N', 'account-workspaces': 'N', 'accounts': 'N', 'free-tier-usage': 'N',
-  'harbour-feedback-tokens': 'N', 'scheduler-locks': 'N', 'email-magic-links': 'N', 'shares': 'N',
-  // LIN-4624: old wire-name counts per Harbour input (lib/wire-name-uses-store.js); instance-wide, no urlKey.
-  'wire-name-uses': 'N'
+  'harbour-feedback-tokens': 'N', 'scheduler-locks': 'N', 'email-magic-links': 'N', 'shares': 'N'
+  // LIN-4624 added 'wire-name-uses' (old wire-name counts); LIN-4627 retired its store with the old names.
 };
 
 describe('class guard: every collection is classified', () => {

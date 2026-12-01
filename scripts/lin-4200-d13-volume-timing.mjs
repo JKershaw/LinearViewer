@@ -6,10 +6,10 @@
  * WHAT IT MEASURES
  *  1. Record volume: per-lineage distribution (min, median, p95, max), and records per UTC day and hour.
  *  2. explain('executionStats') on the two queries RequestUsageStore.listForAnchors issues (LIN-4212): the member
- *     rows from dispatch-history (rootItemId in anchors), then the records by {urlKey, itemId} (LIST_PROJECTION), for
+ *     rows from dispatch-history (stepId in anchors), then the records by {urlKey, itemId} (LIST_PROJECTION), for
  *     three anchor sets: one task, the 30-day /kpis-sized dispatch anchors, and the lineages that have records.
  *     Confirms each index is used (IXSCAN, no COLLSCAN) and records keysExamined, docsExamined, nReturned. The stamped
- *     read (the pre-LIN-4212 shape, {urlKey, rootItemId}) is explained beside them for the delta.
+ *     read (the pre-LIN-4212 shape, {urlKey, stepId}) is explained beside them for the delta.
  *  3. Wall times on live production data, with repetitions:
  *     (a) today's /kpis (collectKpiStats) and workspace KPIs (collectWorkspaceKpis), the real collectors, fed the
  *         production collection handles and the same stores server.js constructs;
@@ -147,7 +147,7 @@ export function sumRecordsByLineage(records) {
   for (const record of records) {
     const cost = priceRequest(record);
     if (cost === null) unpriced += 1;
-    else byAnchor.set(record.rootItemId, (byAnchor.get(record.rootItemId) || 0) + cost);
+    else byAnchor.set(record.stepId, (byAnchor.get(record.stepId) || 0) + cost);
   }
   return { lineages: byAnchor.size, records: records.length, unpriced };
 }
@@ -198,7 +198,7 @@ export async function timeReps(label, reps, fn) {
 
 /**
  * The explain pair for the two-step read the loader issues (LIN-4212): the member rows from dispatch-history
- * (`rootItemId in anchors`, projection {_id, rootItemId}), then the records by itemId (LIST_PROJECTION). Both are
+ * (`stepId in anchors`, projection {_id, stepId}), then the records by itemId (LIST_PROJECTION). Both are
  * explained on the handles the loader uses; `stampedRecords` is the pre-LIN-4212 read shape, kept for the delta.
  */
 async function explainListForAnchors(db, urlKey, anchors) {
@@ -206,14 +206,14 @@ async function explainListForAnchors(db, urlKey, anchors) {
   const history = db.collection('dispatch-history');
   const records = db.collection(REQUEST_USAGE_COLLECTION);
   const memberExplain = await history
-    .find({ urlKey, rootItemId: { $in: ids } }, { projection: { _id: 1, rootItemId: 1 } })
+    .find({ urlKey, stepId: { $in: ids } }, { projection: { _id: 1, stepId: 1 } })
     .explain('executionStats');
-  const memberIds = (await history.find({ urlKey, rootItemId: { $in: ids } }, { projection: { _id: 1 } }).toArray()).map(r => String(r._id));
+  const memberIds = (await history.find({ urlKey, stepId: { $in: ids } }, { projection: { _id: 1 } }).toArray()).map(r => String(r._id));
   const recordExplain = await records
     .find({ urlKey, itemId: { $in: memberIds } }, { projection: LIST_PROJECTION })
     .explain('executionStats');
   const stampedExplain = await records
-    .find({ urlKey, rootItemId: { $in: ids } }, { projection: LIST_PROJECTION })
+    .find({ urlKey, stepId: { $in: ids } }, { projection: LIST_PROJECTION })
     .explain('executionStats');
   return {
     anchorCount: ids.length,
@@ -232,7 +232,7 @@ async function recordLineageAnchors(db, urlKey) {
   const itemIds = (await db.collection(REQUEST_USAGE_COLLECTION).distinct('itemId', { urlKey })).map(String);
   if (itemIds.length === 0) return [];
   const postingRows = await db.collection('dispatch-history')
-    .find({ urlKey, _id: { $in: itemIds } }, { projection: { _id: 1, rootItemId: 1 } }).toArray();
+    .find({ urlKey, _id: { $in: itemIds } }, { projection: { _id: 1, stepId: 1 } }).toArray();
   return [...new Set(postingRows.map(r => stepKeyOf(r)))];
 }
 
@@ -245,7 +245,7 @@ async function readWorkspaceVolume(db, urlKey, now, records) {
   const ru = db.collection(REQUEST_USAGE_COLLECTION);
   const rows = await ru.find({ urlKey }, { projection: { _id: 0, at: 1 } }).toArray();
   const perLineage = new Map();
-  for (const r of records) perLineage.set(r.rootItemId, (perLineage.get(r.rootItemId) || 0) + 1);
+  for (const r of records) perLineage.set(r.stepId, (perLineage.get(r.stepId) || 0) + 1);
   const instants = [];
   for (const r of rows) {
     const ms = new Date(r.at).getTime();
@@ -313,7 +313,7 @@ async function historyAnchors(db, since, urlKey) {
   for (const name of ['dispatch-history', 'dispatch-queue']) {
     const rows = await db.collection(name).aggregate([
       { $match: { urlKey, dispatchedAt: { $gte: since } } },
-      { $group: { _id: { $ifNull: ['$rootItemId', '$_id'] } } }
+      { $group: { _id: { $ifNull: ['$stepId', '$_id'] } } }
     ]).toArray();
     for (const r of rows) anchors.add(String(r._id));
   }
@@ -342,7 +342,7 @@ async function measureProduction(db, urlKey, now, reps, taskAnchor) {
       return sumRecordsByLineage(recs);
     }),
     stampedKpiWindow: await timeReps('stamped read, 30-day window anchors (pre-LIN-4212 shape, comparison only)', reps, async () => {
-      const recs = await db.collection(REQUEST_USAGE_COLLECTION).find({ urlKey, rootItemId: { $in: windowAnchors } }, { projection: LIST_PROJECTION }).toArray();
+      const recs = await db.collection(REQUEST_USAGE_COLLECTION).find({ urlKey, stepId: { $in: windowAnchors } }, { projection: LIST_PROJECTION }).toArray();
       return sumRecordsByLineage(recs);
     }),
     recordsSumOneTask: await timeReps('records-sum path, one task', reps, async () => {
@@ -364,7 +364,7 @@ function summarizeLast(value) {
 /**
  * Scratch copy at steady-state volume on a LOCAL mongod: the records-sum path timed and explained.
  * LIN-4212: each lineage gets one posting row in dispatch-history (its `_id` is the item id the records name, its
- * `rootItemId` the lineage anchor), so the loader's member read has rows to find, exactly as in production.
+ * `stepId` the lineage anchor), so the loader's member read has rows to find, exactly as in production.
  */
 async function measureScratch(scratchClient, prodRecords, steadyRecords, reps, scratchDbName) {
   const db = scratchClient.db(scratchDbName);
@@ -372,15 +372,15 @@ async function measureScratch(scratchClient, prodRecords, steadyRecords, reps, s
   const col = db.collection(REQUEST_USAGE_COLLECTION);
   const history = db.collection('dispatch-history');
   // The indexes production declares for these two reads (lib/db-indexes.js).
-  await col.createIndex({ urlKey: 1, rootItemId: 1, requestId: 1 }, { unique: true });
-  await col.createIndex({ urlKey: 1, rootItemId: 1 });
+  await col.createIndex({ urlKey: 1, stepId: 1, requestId: 1 }, { unique: true });
+  await col.createIndex({ urlKey: 1, stepId: 1 });
   await col.createIndex({ urlKey: 1, itemId: 1 });
-  await history.createIndex({ urlKey: 1, rootItemId: 1 });
+  await history.createIndex({ urlKey: 1, stepId: 1 });
   const lineages = Math.max(1, Math.round(steadyRecords / 125));
   const anchors = Array.from({ length: lineages }, (_, i) => `scratch-${String(i).padStart(6, '0')}`);
   const itemOf = (i) => `scratch-row-${String(i % lineages).padStart(6, '0')}`;
   await history.insertMany(anchors.map((anchor, i) => ({
-    _id: itemOf(i), urlKey: 'scratch', rootItemId: anchor, kind: 'implementation', status: 'taken', abort: false,
+    _id: itemOf(i), urlKey: 'scratch', stepId: anchor, kind: 'implementation', status: 'taken', abort: false,
     dispatchedAt: new Date('2026-11-04T05:00:00Z')
   })));
   const BATCH = 5000;
@@ -389,7 +389,7 @@ async function measureScratch(scratchClient, prodRecords, steadyRecords, reps, s
   for (let i = 0; i < steadyRecords; i += 1) {
     const src = prodRecords[i % prodRecords.length];
     const at = src.at;
-    batch.push({ urlKey: 'scratch', itemId: itemOf(i), rootItemId: anchors[i % lineages], requestId: `scratch-${i}`, harness: 'claude-code', model: src.model,
+    batch.push({ urlKey: 'scratch', itemId: itemOf(i), stepId: anchors[i % lineages], requestId: `scratch-${i}`, harness: 'claude-code', model: src.model,
       effort: src.effort ?? null, lane: src.lane ?? null, agent: 'main', at, updatedAt: at,
       inputTokens: src.inputTokens, outputTokens: src.outputTokens, cacheCreationInputTokens: src.cacheCreationInputTokens,
       cacheCreation1hInputTokens: src.cacheCreation1hInputTokens, cacheReadInputTokens: src.cacheReadInputTokens });
@@ -403,7 +403,7 @@ async function measureScratch(scratchClient, prodRecords, steadyRecords, reps, s
     return sumRecordsByLineage(recs);
   });
   const stampedTiming = await timeReps(`scratch stamped read (pre-LIN-4212 shape), ${inserted} records, ${lineages} lineages`, reps, async () => {
-    const recs = await col.find({ urlKey: 'scratch', rootItemId: { $in: anchors } }, { projection: LIST_PROJECTION }).toArray();
+    const recs = await col.find({ urlKey: 'scratch', stepId: { $in: anchors } }, { projection: LIST_PROJECTION }).toArray();
     return sumRecordsByLineage(recs);
   });
   loaderTiming.last = summarizeLast(loaderTiming.last);

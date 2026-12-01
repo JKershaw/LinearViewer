@@ -1,11 +1,9 @@
-// LIN-4624 (R1 of LIN-4617): no input can skip the inbound-names table. A request body or query that can carry an old
-// wire name (`sessionId`, `run`, `rootItemId`, `sessionGroupId`) is read only after `acceptWireNames`
-// (lib/wire-names.js) has brought it to the new names, so no route or module reads the old name off a body or query
-// itself. This census fails on any such read in tracked code outside lib/wire-names.js: a property read
-// (`body.sessionId`, `req.body.run`, `req.query.rootItemId`), or a destructure from a body or query that names one.
-// An assignment (`query.sessionId = x`, building a Mongo filter on the stored field) is not a read and is not counted.
-// A new input that needs an old name adds a row to INBOUND_NAMES and calls acceptWireNames first; it does not join the
-// allowlist below, which holds only reads that are not wire inputs, each with its reason.
+// LIN-4624 (R1 of LIN-4617): no input can skip the inbound-names table. LIN-4627 (R4): the old wire names (every `oldName`
+// in lib/retired-wire-names.js `RETIRED_NAMES`, read from there) are retired: that table refuses each one 422 before a
+// route reads the body, so no route or module reads an old name off a body or query. This census fails on any such read
+// in tracked code: a property read (`body.sessionId`, `req.body.run`, `req.query.<old step name>`), or a destructure from a body or
+// query that names one. An assignment (`query.sessionId = x`) is not a read and is not counted. A new input reads only the
+// new names; the allowlist below holds only reads that are not wire inputs, each with its reason.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -14,8 +12,12 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..');
-const OLD = ['sessionId', 'run', 'rootItemId', 'sessionGroupId'];
-const OWNER = 'lib/wire-names.js';
+import { RENAMED, RETIRED_NAMES } from '../../lib/retired-wire-names.js';
+
+const OLD = [...new Set(RETIRED_NAMES.map((r) => r.oldName))];
+/** The old step and run-group names, from the code-side glossary (the samples below plant them). */
+const [OLD_STEP, OLD_GROUP] = ['stepId', 'runId'].map((n) => Object.keys(RENAMED).find((old) => RENAMED[old] === n));
+const OWNER = 'lib/retired-wire-names.js';
 
 /** Reads that are not wire inputs, by file and name. Each is matched exactly once, or the census fails as stale. */
 const ALLOWED = [
@@ -63,7 +65,7 @@ export function oldNameReads(file, text) {
   return hits.filter((h) => { const k = `${h.file}:${h.line}:${h.name}`; if (seen.has(k)) return false; seen.add(k); return true; });
 }
 
-test('LIN-4624: no tracked route or module reads an old wire name off a body or query outside lib/wire-names.js', () => {
+test('LIN-4624/LIN-4627: no tracked route or module reads a retired wire name off a body or query', () => {
   const hits = tracked().filter((f) => f !== OWNER).flatMap((f) => oldNameReads(f, readFileSync(join(ROOT, f), 'utf8')));
   const allowedUse = new Map(ALLOWED.map((a) => [`${a.file}|${a.name}`, 0]));
   const offending = [];
@@ -72,7 +74,7 @@ test('LIN-4624: no tracked route or module reads an old wire name off a body or 
     if (allowedUse.has(key)) allowedUse.set(key, allowedUse.get(key) + 1);
     else offending.push(`${h.file}:${h.line} ${h.how} of "${h.name}"`);
   }
-  assert.deepEqual(offending, [], 'route these inputs through acceptWireNames (lib/wire-names.js) and read the new name:\n' + offending.join('\n'));
+  assert.deepEqual(offending, [], 'read the new name; the retired one is refused 422 by lib/retired-wire-names.js:\n' + offending.join('\n'));
   for (const [key, count] of allowedUse) assert.equal(count, 1, `allowlist entry ${key} matched ${count} reads (stale or widened)`);
 });
 
@@ -80,10 +82,10 @@ test('LIN-4624: the census sees each shape of read it is meant to catch, and not
   const sample = [
     "const a = req.body.sessionId;",
     "const b = body?.run;",
-    "if (body.rootItemId) x();",
-    "const c = req.query.sessionGroupId;",
+    `if (body.${OLD_STEP}) x();`,
+    `const c = req.query.${OLD_GROUP};`,
     "const { prompt, sessionId } = req.body;",
-    "const {\n  message,\n  rootItemId,\n} = body;",
+    `const {\n  message,\n  ${OLD_STEP},\n} = body;`,
     "const { mode, run: named } = st.body;",
     "const { sessionId = null } = bodyOf(req);",
     "query.sessionId = reportsTo;",
@@ -93,8 +95,8 @@ test('LIN-4624: the census sees each shape of read it is meant to catch, and not
   ].join('\n');
   const found = oldNameReads('lib/sample.js', sample).map((h) => `${h.line}:${h.name}:${h.how}`);
   assert.deepEqual(found, [
-    '1:sessionId:body read', '2:run:body read', '3:rootItemId:body read', '4:sessionGroupId:query read',
-    '5:sessionId:destructure', '6:rootItemId:destructure', '10:run:destructure', '11:sessionId:destructure'
+    '1:sessionId:body read', '2:run:body read', `3:${OLD_STEP}:body read`, `4:${OLD_GROUP}:query read`,
+    '5:sessionId:destructure', `6:${OLD_STEP}:destructure`, '10:run:destructure', '11:sessionId:destructure'
   ]);
   assert.deepEqual(oldNameReads('routes/sample.js', 'const e = query.sessionId;').map((h) => h.name), ['sessionId']);
   assert.deepEqual(oldNameReads('lib/sample.js', 'const e = query.sessionId;'), [], 'in lib/, a bare `query` is a store filter');

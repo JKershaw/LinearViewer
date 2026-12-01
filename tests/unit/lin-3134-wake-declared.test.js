@@ -2,7 +2,7 @@
  * LIN-3139 (LIN-3134 T2-ii) S6 — the declared wake.
  *
  * The wake is Class F's eleventh member: `addFeedback` reads the parent's
- * persisted record (`edgeDoc.sessionId`) before the provider block, carries it
+ * persisted record (`edgeDoc.reportsTo`) before the provider block, carries it
  * onto the wake row, and hands it to the provider, which mints from the
  * RECORDED owner/workspace through `provisionResumeCredential`.
  *
@@ -145,9 +145,9 @@ async function seedParent(world, { record = null, harness = 'claude-code' } = {}
   return parent._id;
 }
 
-async function takenChild(world, sessionId, { subscription = 'terminal-only', tokenLabel = 'token-a', tokenId = null } = {}) {
+async function takenChild(world, reportsTo, { subscription = 'terminal-only', tokenLabel = 'token-a', tokenId = null } = {}) {
   const child = await world.store.addItem(URL_KEY, {
-    prompt: 'do the thing', kind: 'implementation', issueIdentifier: 'LIN-42', subscription, sessionId
+    prompt: 'do the thing', kind: 'implementation', issueIdentifier: 'LIN-42', subscription, reportsTo
   });
   await world.store.takeItem(child._id, URL_KEY, tokenLabel, tokenId);
   return child._id;
@@ -187,7 +187,7 @@ function assertDeclaredWakeMint(world, row) {
   assert.equal(world.spy.plain.length, 0, `a declared wake never mints plain; saw ${JSON.stringify(world.spy.plain)}`);
   assert.equal(world.spy.grant.length, 1, 'exactly one grant mint');
   // LIN-4492: every dispatch mint names its origin. The wake's parent row starts no run in these fixtures
-  // (no runRecordId on it), so the wake's mint carries no runRecordId key.
+  // (no passId on it), so the wake's mint carries no passId key.
   assert.deepEqual(world.spy.grant[0], {
     urlKey: URL_KEY, workspaceId: RECORDED_WORKSPACE, ownerAccountId: RECORDED_OWNER,
     grants: ['dispatch'], label: 'wake-bootstrap', profile: 'worker', origin: 'dispatch'

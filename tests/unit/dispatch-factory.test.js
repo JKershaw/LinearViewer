@@ -391,10 +391,10 @@ describe('createDispatchItem — followUpTo issue inheritance (LIN-1292)', () =>
   });
 });
 
-describe('createDispatchItem — sessionGroupId inheritance (LIN-1341)', () => {
-  test('a follow-up inherits its anchor\'s own sessionGroupId', async () => {
+describe('createDispatchItem — runId inheritance (LIN-1341)', () => {
+  test('a follow-up inherits its anchor\'s own runId', async () => {
     const store = capturingStoreWithItems({
-      'anchor-1': { id: 'anchor-1', issueIdentifier: 'LIN-1', sessionGroupId: 'grp-root' }
+      'anchor-1': { id: 'anchor-1', issueIdentifier: 'LIN-1', runId: 'grp-root' }
     });
     await createDispatchItem({
       store, urlKey: 'acme', prompt: 'one more thing', fields: { followUpTo: 'anchor-1', target: 'cli' }
@@ -402,12 +402,12 @@ describe('createDispatchItem — sessionGroupId inheritance (LIN-1341)', () => {
     assert.equal(store.captured.item.runId, 'grp-root');
   });
 
-  test('a follow-up to an autopilot worker inherits the worker\'s sessionId as the group (composes with sessionId grouping)', async () => {
+  test('a follow-up to an autopilot worker inherits the worker\'s reportsTo as the group (composes with reportsTo grouping)', async () => {
     // The worker itself predates a followUpTo of its own, so it carries no
-    // sessionGroupId yet — the anchor's own sessionId is the next fallback,
+    // runId yet — the anchor's own reportsTo is the next fallback,
     // which equals the orchestrator's session id.
     const store = capturingStoreWithItems({
-      'w1': { id: 'w1', issueIdentifier: 'LIN-1', sessionId: 'ap-1', sessionGroupId: null }
+      'w1': { id: 'w1', issueIdentifier: 'LIN-1', reportsTo: 'ap-1', runId: null }
     });
     await createDispatchItem({
       store, urlKey: 'acme', prompt: 'reply', fields: { followUpTo: 'w1', target: 'cli' }
@@ -417,7 +417,7 @@ describe('createDispatchItem — sessionGroupId inheritance (LIN-1341)', () => {
 
   test('a follow-up to a pre-field (un-stamped) anchor self-heals onto the anchor\'s own dispatch id', async () => {
     const store = capturingStoreWithItems({
-      'orig': { id: 'orig', issueIdentifier: 'LIN-1' } // no sessionGroupId, no sessionId — legacy row
+      'orig': { id: 'orig', issueIdentifier: 'LIN-1' } // no runId, no reportsTo — legacy row
     });
     await createDispatchItem({
       store, urlKey: 'acme', prompt: 'reply', fields: { followUpTo: 'orig', target: 'cli' }
@@ -427,7 +427,7 @@ describe('createDispatchItem — sessionGroupId inheritance (LIN-1341)', () => {
 
   test('session-group inheritance still runs even when the caller supplies its own issueIdentifier', async () => {
     const store = capturingStoreWithItems({
-      'anchor-1': { id: 'anchor-1', issueIdentifier: 'LIN-1292', sessionGroupId: 'grp-root' }
+      'anchor-1': { id: 'anchor-1', issueIdentifier: 'LIN-1292', runId: 'grp-root' }
     });
     await createDispatchItem({
       store, urlKey: 'acme', prompt: 'x',
@@ -453,16 +453,16 @@ describe('createDispatchItem — sessionGroupId inheritance (LIN-1341)', () => {
   });
 
   test('no followUpTo: no group id is inherited (the store mints its own root)', async () => {
-    const store = capturingStoreWithItems({ 'anchor-1': { issueIdentifier: 'LIN-1', sessionGroupId: 'grp-root' } });
+    const store = capturingStoreWithItems({ 'anchor-1': { issueIdentifier: 'LIN-1', runId: 'grp-root' } });
     await createDispatchItem({ store, urlKey: 'acme', prompt: 'x', fields: { target: 'cli' } });
     assert.strictEqual(store.captured.item.runId, undefined);
   });
 });
 
-describe('createDispatchItem — rootItemId inheritance (LIN-1468)', () => {
-  test('a follow-up inherits its anchor\'s own rootItemId', async () => {
+describe('createDispatchItem — stepId inheritance (LIN-1468)', () => {
+  test('a follow-up inherits its anchor\'s own stepId', async () => {
     const store = capturingStoreWithItems({
-      'anchor-1': { id: 'anchor-1', issueIdentifier: 'LIN-1', rootItemId: 'root-1' }
+      'anchor-1': { id: 'anchor-1', issueIdentifier: 'LIN-1', stepId: 'root-1' }
     });
     await createDispatchItem({
       store, urlKey: 'acme', prompt: 'one more thing', fields: { followUpTo: 'anchor-1', target: 'cli' }
@@ -471,24 +471,24 @@ describe('createDispatchItem — rootItemId inheritance (LIN-1468)', () => {
   });
 
   // The regression test for the single most likely implementation error: a
-  // rootItemId tier on `anchor.sessionId` would collapse every sibling worker
+  // stepId tier on `anchor.reportsTo` would collapse every sibling worker
   // an autopilot spawns onto one anchor (LIN-1461's sibling-collapse bug,
-  // reinstated in a new field). Unlike sessionGroupId inheritance immediately
-  // above, this must NOT fall back to the anchor's sessionId.
-  test('a follow-up to an autopilot worker does NOT inherit rootItemId from the worker\'s sessionId', async () => {
+  // reinstated in a new field). Unlike runId inheritance immediately
+  // above, this must NOT fall back to the anchor's reportsTo.
+  test('a follow-up to an autopilot worker does NOT inherit stepId from the worker\'s reportsTo', async () => {
     const store = capturingStoreWithItems({
-      'w1': { id: 'w1', issueIdentifier: 'LIN-1', sessionId: 'ap-1', rootItemId: null }
+      'w1': { id: 'w1', issueIdentifier: 'LIN-1', reportsTo: 'ap-1', stepId: null }
     });
     await createDispatchItem({
       store, urlKey: 'acme', prompt: 'reply', fields: { followUpTo: 'w1', target: 'cli' }
     });
     assert.notEqual(store.captured.item.stepId, 'ap-1');
-    assert.equal(store.captured.item.stepId, 'w1', 'falls through to the anchor\'s own dispatch id, not its sessionId');
+    assert.equal(store.captured.item.stepId, 'w1', 'falls through to the anchor\'s own dispatch id, not its reportsTo');
   });
 
   test('a follow-up to a pre-field (un-stamped) anchor self-heals onto the anchor\'s own dispatch id', async () => {
     const store = capturingStoreWithItems({
-      'orig': { id: 'orig', issueIdentifier: 'LIN-1' } // no rootItemId — legacy row
+      'orig': { id: 'orig', issueIdentifier: 'LIN-1' } // no stepId — legacy row
     });
     await createDispatchItem({
       store, urlKey: 'acme', prompt: 'reply', fields: { followUpTo: 'orig', target: 'cli' }
@@ -513,7 +513,7 @@ describe('createDispatchItem — rootItemId inheritance (LIN-1468)', () => {
   });
 
   test('no followUpTo: no anchor is inherited (the store mints its own root)', async () => {
-    const store = capturingStoreWithItems({ 'anchor-1': { issueIdentifier: 'LIN-1', rootItemId: 'root-1' } });
+    const store = capturingStoreWithItems({ 'anchor-1': { issueIdentifier: 'LIN-1', stepId: 'root-1' } });
     await createDispatchItem({ store, urlKey: 'acme', prompt: 'x', fields: { target: 'cli' } });
     assert.strictEqual(store.captured.item.stepId, undefined);
   });
@@ -1175,7 +1175,7 @@ describe('createDispatchItem — force bypasses the duplicate guard (LIN-1656)',
  * LIN-1751 — the task-budget guard.
  *
  * A kickoff run can declare `maxTasks` on its own row; the factory enforces it
- * at the same seam as the duplicate guard, keyed on `fields.sessionId` (the
+ * at the same seam as the duplicate guard, keyed on `fields.reportsTo` (the
  * run's own dispatch id) rather than issue+kind. A store with a fixed
  * `getItemStatus` table (the run row) plus a scriptable
  * `countDistinctTasksForSession` isolates the guard from any real store.
@@ -1215,13 +1215,13 @@ describe('createDispatchItem — task-budget guard, admitted (LIN-1751)', () => 
       runs: { 'run-1': { maxTasks: null } },
       countResult: { count: 3, alreadyCounted: false }
     });
-    await freshDispatch(store, { fields: { sessionId: 'run-1' } });
+    await freshDispatch(store, { fields: { reportsTo: 'run-1' } });
     assert.equal(store.getItemStatusCalls, 1, 'the run row is still read once: it is what reveals maxTasks');
     assert.equal(store.countCalls, 0, 'an undeclared budget is never counted (LIN-4528)');
     assert.equal(store.captured.item.issueIdentifier, 'LIN-1');
   });
 
-  test('no fields.sessionId at all: the run row is never even read', async () => {
+  test('no fields.reportsTo at all: the run row is never even read', async () => {
     const store = budgetStore({ runs: {} });
     await freshDispatch(store);
     assert.equal(store.getItemStatusCalls, 0, 'nothing to resolve a budget from — skip entirely');
@@ -1233,7 +1233,7 @@ describe('createDispatchItem — task-budget guard, admitted (LIN-1751)', () => 
       runs: { 'run-1': { maxTasks: 50 } },
       countResult: { count: 10, alreadyCounted: false }
     });
-    const item = await freshDispatch(store, { fields: { sessionId: 'run-1' } });
+    const item = await freshDispatch(store, { fields: { reportsTo: 'run-1' } });
     assert.equal(item.issueIdentifier, 'LIN-1');
     assert.equal(store.countArgs.urlKey, 'acme');
     assert.equal(store.countArgs.sessionId, 'run-1');
@@ -1245,19 +1245,19 @@ describe('createDispatchItem — task-budget guard, admitted (LIN-1751)', () => 
       runs: { 'run-1': { maxTasks: 50 } },
       countResult: { count: 50, alreadyCounted: true }
     });
-    const item = await freshDispatch(store, { fields: { sessionId: 'run-1' } });
+    const item = await freshDispatch(store, { fields: { reportsTo: 'run-1' } });
     assert.equal(item.issueIdentifier, 'LIN-1');
   });
 
   test('a run row with no resolvable maxTasks field (unreadable run): admitted, with no count read', async () => {
     const store = budgetStore({ runs: {}, countResult: { count: 0, alreadyCounted: false } }); // 'run-1' resolves to null
-    const item = await freshDispatch(store, { fields: { sessionId: 'run-1' } });
+    const item = await freshDispatch(store, { fields: { reportsTo: 'run-1' } });
     assert.equal(item.issueIdentifier, 'LIN-1');
     assert.equal(store.countCalls, 0, 'no declared maxTasks on the run, so nothing to count against (LIN-4528)');
   });
 
-  test('maxTasks set on the resolved run, but this dispatch carries no fields.sessionId: admitted', async () => {
-    // Nothing to key the anchor read on, so the guard's fields.sessionId gate
+  test('maxTasks set on the resolved run, but this dispatch carries no fields.reportsTo: admitted', async () => {
+    // Nothing to key the anchor read on, so the guard's fields.reportsTo gate
     // itself short-circuits — same as an unreadable run row.
     const store = budgetStore({ runs: { 'run-1': { maxTasks: 1 } }, countResult: { count: 5, alreadyCounted: false } });
     const item = await freshDispatch(store, { fields: {} });
@@ -1273,13 +1273,13 @@ describe('createDispatchItem — task-budget guard, refusals (LIN-1751)', () => 
       runs: { 'run-1': { maxTasks: 50 } },
       countResult: { count: 50, alreadyCounted: false }
     });
-    const err = await freshDispatch(store, { fields: { sessionId: 'run-1' } }).then(() => null, e => e);
+    const err = await freshDispatch(store, { fields: { reportsTo: 'run-1' } }).then(() => null, e => e);
     assert.ok(err, 'expected a refusal');
     assert.equal(err.status, 409);
     assert.equal(err.budgetExhausted.code, 'BUDGET_EXHAUSTED');
     assert.equal(err.budgetExhausted.count, 50);
     assert.equal(err.budgetExhausted.maxTasks, 50);
-    assert.equal(err.budgetExhausted.sessionId, 'run-1');
+    assert.equal(err.budgetExhausted.reportsTo, 'run-1');
   });
 
   test('a count above the budget (already past it) also refuses a new task', async () => {
@@ -1288,7 +1288,7 @@ describe('createDispatchItem — task-budget guard, refusals (LIN-1751)', () => 
       countResult: { count: 12, alreadyCounted: false }
     });
     await assert.rejects(
-      () => freshDispatch(store, { fields: { sessionId: 'run-1' } }),
+      () => freshDispatch(store, { fields: { reportsTo: 'run-1' } }),
       err => err.status === 409 && err.budgetExhausted.code === 'BUDGET_EXHAUSTED'
     );
   });
@@ -1298,7 +1298,7 @@ describe('createDispatchItem — task-budget guard, refusals (LIN-1751)', () => 
       runs: { 'run-1': { maxTasks: 50 } },
       countError: new Error('db unavailable')
     });
-    const err = await freshDispatch(store, { fields: { sessionId: 'run-1' } }).then(() => null, e => e);
+    const err = await freshDispatch(store, { fields: { reportsTo: 'run-1' } }).then(() => null, e => e);
     assert.ok(err, 'expected a refusal — a budget that silently admits on every read failure is useless');
     assert.equal(err.status, 409);
     assert.equal(err.budgetExhausted.code, 'BUDGET_EXHAUSTED');
@@ -1320,7 +1320,7 @@ describe('createDispatchItem — no per-task session cap (LIN-4528)', () => {
 
   test('an unbudgeted run: a fresh session is admitted, and the count is never read', async () => {
     const store = budgetStore({ runs: RUN, countResult: { count: 1, alreadyCounted: true } });
-    const item = await freshDispatch(store, { fields: { sessionId: 'run-1' } });
+    const item = await freshDispatch(store, { fields: { reportsTo: 'run-1' } });
     assert.equal(item.issueIdentifier, 'LIN-1');
     assert.equal(store.countCalls, 0, 'no declared budget, so no count read');
     assert.ok(!('budgetPosition' in item), 'an unbudgeted 201 carries no budgetPosition');
@@ -1328,7 +1328,7 @@ describe('createDispatchItem — no per-task session cap (LIN-4528)', () => {
 
   test('a declared budget: a fresh session to an already-counted task is admitted', async () => {
     const store = budgetStore({ runs: { 'run-1': { maxTasks: 50 } }, countResult: { count: 10, alreadyCounted: true } });
-    const item = await freshDispatch(store, { fields: { sessionId: 'run-1' } });
+    const item = await freshDispatch(store, { fields: { reportsTo: 'run-1' } });
     assert.equal(item.issueIdentifier, 'LIN-1');
     assert.equal(store.countCalls, 1, 'a declared budget is counted');
     assert.deepEqual(item.budgetPosition, { tasks: { count: 10, maxTasks: 50 } });
@@ -1339,20 +1339,20 @@ describe('createDispatchItem — no per-task session cap (LIN-4528)', () => {
     // fixture keeps it on purpose: on the code before the change it refuses with
     // TASK_SESSION_RUNAWAY, and after it admits. No current store returns the field.
     const store = budgetStore({ runs: RUN, countResult: { count: 1, alreadyCounted: true, taskDispatches: 30 } });
-    const item = await freshDispatch(store, { fields: { sessionId: 'run-1' } });
+    const item = await freshDispatch(store, { fields: { reportsTo: 'run-1' } });
     assert.equal(item.issueIdentifier, 'LIN-1');
   });
 
   test('the store cannot read run rows: admitted, with no count read', async () => {
     const store = budgetStore({ hasGetItemStatus: false, countResult: { count: 1, alreadyCounted: true } });
-    const item = await freshDispatch(store, { fields: { sessionId: 'run-1' } });
+    const item = await freshDispatch(store, { fields: { reportsTo: 'run-1' } });
     assert.equal(item.issueIdentifier, 'LIN-1');
     assert.equal(store.countCalls, 0);
   });
 
   test('an unbudgeted run whose count read would fail is admitted: the count is never asked', async () => {
     const store = budgetStore({ runs: RUN, countError: new Error('db unavailable') });
-    const item = await freshDispatch(store, { fields: { sessionId: 'run-1' } });
+    const item = await freshDispatch(store, { fields: { reportsTo: 'run-1' } });
     assert.equal(item.issueIdentifier, 'LIN-1');
     assert.equal(store.countCalls, 0);
     assert.ok(!('budgetPosition' in item));
@@ -1360,26 +1360,26 @@ describe('createDispatchItem — no per-task session cap (LIN-4528)', () => {
 
   test('an unbudgeted run whose count would be null is admitted without a null dereference', async () => {
     const store = budgetStore({ runs: RUN, countResult: null });
-    const item = await freshDispatch(store, { fields: { sessionId: 'run-1' } });
+    const item = await freshDispatch(store, { fields: { reportsTo: 'run-1' } });
     assert.equal(item.issueIdentifier, 'LIN-1');
     assert.equal(store.countCalls, 0);
   });
 
   test('a store lacking the count capability: admitted', async () => {
     const store = budgetStore({ runs: RUN, hasCountMethod: false });
-    const item = await freshDispatch(store, { fields: { sessionId: 'run-1' } });
+    const item = await freshDispatch(store, { fields: { reportsTo: 'run-1' } });
     assert.equal(item.issueIdentifier, 'LIN-1');
   });
 
   test('a follow-up and an abort are admitted, and never reach the count', async () => {
-    for (const fields of [{ sessionId: 'run-1', followUpTo: 'beat-1' }, { sessionId: 'run-1', abort: true, abortTo: 'beat-1' }]) {
+    for (const fields of [{ reportsTo: 'run-1', followUpTo: 'beat-1' }, { reportsTo: 'run-1', abort: true, abortTo: 'beat-1' }]) {
       const store = budgetStore({ runs: RUN, countResult: { count: 1, alreadyCounted: true } });
       await freshDispatch(store, { fields });
       assert.equal(store.countCalls, 0);
     }
   });
 
-  test('a dispatch with no sessionId cannot be tied to a run and is admitted (cooperating-orchestrator caveat)', async () => {
+  test('a dispatch with no reportsTo cannot be tied to a run and is admitted (cooperating-orchestrator caveat)', async () => {
     const store = budgetStore({ runs: RUN, countResult: { count: 1, alreadyCounted: true } });
     const item = await freshDispatch(store);
     assert.equal(item.issueIdentifier, 'LIN-1');
@@ -1392,7 +1392,7 @@ describe('createDispatchItem — no per-task session cap (LIN-4528)', () => {
       countResult: { count: 5, alreadyCounted: false }
     });
     await assert.rejects(
-      () => freshDispatch(store, { fields: { sessionId: 'run-1' } }),
+      () => freshDispatch(store, { fields: { reportsTo: 'run-1' } }),
       err => err.budgetExhausted?.code === 'BUDGET_EXHAUSTED' && err.budgetExhausted.bound === 'tasks'
     );
   });
@@ -1401,40 +1401,40 @@ describe('createDispatchItem — no per-task session cap (LIN-4528)', () => {
 describe('createDispatchItem — run-boundary seam guard (LIN-3245)', () => {
   test('a fresh close-out for a stopAt:pr run is refused with CLOSE_OUT_IS_THE_PERSONS', async () => {
     const store = budgetStore({ runs: { 'run-1': { stopAt: 'pr' } } });
-    const err = await freshDispatch(store, { kind: 'close-out', fields: { sessionId: 'run-1' } }).then(() => null, e => e);
+    const err = await freshDispatch(store, { kind: 'close-out', fields: { reportsTo: 'run-1' } }).then(() => null, e => e);
     assert.ok(err, 'expected a refusal');
     assert.equal(err.status, 409);
     assert.equal(err.closeOutRefusal.code, 'CLOSE_OUT_IS_THE_PERSONS');
-    assert.equal(err.closeOutRefusal.sessionId, 'run-1');
+    assert.equal(err.closeOutRefusal.reportsTo, 'run-1');
     assert.ok(!err.budgetExhausted, 'the run-boundary refusal never overloads budgetExhausted');
     assert.equal(store.captured.item, undefined, 'no row is created on refusal');
   });
 
   test('the run row is read ONCE — shared with the budget guard, never twice', async () => {
     const store = budgetStore({ runs: { 'run-1': { stopAt: 'pr' } } });
-    await freshDispatch(store, { kind: 'close-out', fields: { sessionId: 'run-1' } }).catch(() => {});
+    await freshDispatch(store, { kind: 'close-out', fields: { reportsTo: 'run-1' } }).catch(() => {});
     assert.equal(store.getItemStatusCalls, 1);
   });
 
   test('a run row with stopAt null admits the close-out (dormant default)', async () => {
     const store = budgetStore({ runs: { 'run-1': { stopAt: null } } });
-    const item = await freshDispatch(store, { kind: 'close-out', fields: { sessionId: 'run-1' } });
+    const item = await freshDispatch(store, { kind: 'close-out', fields: { reportsTo: 'run-1' } });
     assert.equal(item.kind, 'close-out');
   });
 
   test('a close-out for a run row with no stopAt field at all is admitted', async () => {
     const store = budgetStore({ runs: { 'run-1': {} } });
-    const item = await freshDispatch(store, { kind: 'close-out', fields: { sessionId: 'run-1' } });
+    const item = await freshDispatch(store, { kind: 'close-out', fields: { reportsTo: 'run-1' } });
     assert.equal(item.kind, 'close-out');
   });
 
   test('a close-out whose run row cannot be resolved (no row) is admitted', async () => {
     const store = budgetStore({ runs: {} });
-    const item = await freshDispatch(store, { kind: 'close-out', fields: { sessionId: 'run-1' } });
+    const item = await freshDispatch(store, { kind: 'close-out', fields: { reportsTo: 'run-1' } });
     assert.equal(item.kind, 'close-out');
   });
 
-  test('a close-out with no sessionId (the person\u2019s press) is admitted and never reads a run row', async () => {
+  test('a close-out with no reportsTo (the person\u2019s press) is admitted and never reads a run row', async () => {
     const store = budgetStore({ runs: { 'run-1': { stopAt: 'pr' } } });
     const item = await freshDispatch(store, { kind: 'close-out', fields: {} });
     assert.equal(item.kind, 'close-out');
@@ -1443,7 +1443,7 @@ describe('createDispatchItem — run-boundary seam guard (LIN-3245)', () => {
 
   test('a review dispatch for a stopAt:pr run is admitted (only close-out is the boundary)', async () => {
     const store = budgetStore({ runs: { 'run-1': { stopAt: 'pr' } } });
-    const item = await freshDispatch(store, { kind: 'review', fields: { sessionId: 'run-1' } });
+    const item = await freshDispatch(store, { kind: 'review', fields: { reportsTo: 'run-1' } });
     assert.equal(item.kind, 'review');
   });
 
@@ -1452,7 +1452,7 @@ describe('createDispatchItem — run-boundary seam guard (LIN-3245)', () => {
       runs: { 'run-1': { stopAt: 'pr', maxTasks: 1 } },
       countResult: { count: 1, alreadyCounted: false }
     });
-    const err = await freshDispatch(store, { kind: 'close-out', fields: { sessionId: 'run-1' } }).then(() => null, e => e);
+    const err = await freshDispatch(store, { kind: 'close-out', fields: { reportsTo: 'run-1' } }).then(() => null, e => e);
     assert.ok(err, 'expected a refusal');
     assert.equal(err.budgetExhausted?.code, 'BUDGET_EXHAUSTED', 'sequenced after the budget guard');
     assert.ok(!err.closeOutRefusal);
@@ -1465,14 +1465,14 @@ describe('createDispatchItem — run-boundary seam guard (LIN-3245)', () => {
   // orchestrator's own follow-up / abort on a stop-at-PR run. Pin both shapes.
   test('a close-out with followUpTo under a stopAt:pr run is ADMITTED (not a fresh dispatch)', async () => {
     const store = budgetStore({ runs: { 'run-1': { stopAt: 'pr' } } });
-    const item = await freshDispatch(store, { kind: 'close-out', fields: { sessionId: 'run-1', followUpTo: 'beat-1' } });
+    const item = await freshDispatch(store, { kind: 'close-out', fields: { reportsTo: 'run-1', followUpTo: 'beat-1' } });
     assert.equal(item.kind, 'close-out');
     assert.ok(item.stopAt == null, 'a follow-up close-out is not itself a boundary-bearing fresh run row');
   });
 
   test('a close-out with abort under a stopAt:pr run is ADMITTED (not a fresh dispatch)', async () => {
     const store = budgetStore({ runs: { 'run-1': { stopAt: 'pr' } } });
-    const item = await freshDispatch(store, { kind: 'close-out', fields: { sessionId: 'run-1', abort: true } });
+    const item = await freshDispatch(store, { kind: 'close-out', fields: { reportsTo: 'run-1', abort: true } });
     assert.equal(item.kind, 'close-out');
   });
 });
@@ -1480,18 +1480,18 @@ describe('createDispatchItem — run-boundary seam guard (LIN-3245)', () => {
 describe('createDispatchItem — child-autopilot stopAt inheritance (LIN-3245 N1)', () => {
   test('a fresh autopilot under a stopAt:pr run is stamped stopAt:pr (one shared run-row read)', async () => {
     const store = budgetStore({ runs: { 'run-1': { stopAt: 'pr' } } });
-    const item = await freshDispatch(store, { kind: 'autopilot', fields: { sessionId: 'run-1' } });
+    const item = await freshDispatch(store, { kind: 'autopilot', fields: { reportsTo: 'run-1' } });
     assert.equal(item.stopAt, 'pr');
     assert.equal(store.getItemStatusCalls, 1, 'the parent row is read once, shared with the guards');
   });
 
   test('a fresh autopilot under a run without stopAt is not stamped', async () => {
     const store = budgetStore({ runs: { 'run-1': { stopAt: null } } });
-    const item = await freshDispatch(store, { kind: 'autopilot', fields: { sessionId: 'run-1' } });
+    const item = await freshDispatch(store, { kind: 'autopilot', fields: { reportsTo: 'run-1' } });
     assert.ok(!('stopAt' in item) || item.stopAt === null, 'no boundary inherited');
   });
 
-  test('an autopilot with no sessionId inherits nothing and never reads a run row', async () => {
+  test('an autopilot with no reportsTo inherits nothing and never reads a run row', async () => {
     const store = budgetStore({ runs: { 'run-1': { stopAt: 'pr' } } });
     const item = await freshDispatch(store, { kind: 'autopilot', fields: {} });
     assert.ok(!('stopAt' in item) || item.stopAt === null, 'no boundary supplied or inherited');
@@ -1500,13 +1500,13 @@ describe('createDispatchItem — child-autopilot stopAt inheritance (LIN-3245 N1
 
   test('a caller-supplied stopAt is preserved, not overwritten by inheritance', async () => {
     const store = budgetStore({ runs: { 'run-1': { stopAt: null } } });
-    const item = await freshDispatch(store, { kind: 'autopilot', fields: { sessionId: 'run-1', stopAt: 'pr' } });
+    const item = await freshDispatch(store, { kind: 'autopilot', fields: { reportsTo: 'run-1', stopAt: 'pr' } });
     assert.equal(item.stopAt, 'pr');
   });
 
   test('a followUpTo autopilot beat does not inherit (freshness rule)', async () => {
     const store = budgetStore({ runs: { 'run-1': { stopAt: 'pr' } } });
-    const item = await freshDispatch(store, { kind: 'autopilot', fields: { sessionId: 'run-1', followUpTo: 'anchor-1' } });
+    const item = await freshDispatch(store, { kind: 'autopilot', fields: { reportsTo: 'run-1', followUpTo: 'anchor-1' } });
     assert.ok(!('stopAt' in item) || item.stopAt === null, 'a follow-up beat is not a fresh child launch');
   });
 });
@@ -1514,7 +1514,7 @@ describe('createDispatchItem — child-autopilot stopAt inheritance (LIN-3245 N1
 describe('createDispatchItem — budgetPosition snapshot (LIN-2934)', () => {
   test('budgetPosition is absent (not just null) when no budget is declared', async () => {
     const store = budgetStore({ runs: { 'run-1': {} } });
-    const item = await freshDispatch(store, { fields: { sessionId: 'run-1' } });
+    const item = await freshDispatch(store, { fields: { reportsTo: 'run-1' } });
     assert.ok(!('budgetPosition' in item), 'no budget declared, no position to report');
   });
 
@@ -1523,7 +1523,7 @@ describe('createDispatchItem — budgetPosition snapshot (LIN-2934)', () => {
       runs: { 'run-1': { maxTasks: 8 } },
       countResult: { count: 3, alreadyCounted: false }
     });
-    const item = await freshDispatch(store, { fields: { sessionId: 'run-1' } });
+    const item = await freshDispatch(store, { fields: { reportsTo: 'run-1' } });
     assert.deepEqual(item.budgetPosition.tasks, { count: 4, maxTasks: 8 }, 'a genuinely new task advances the distinct count by one');
     assert.ok(!('sessionsPerTask' in item.budgetPosition), 'the per-task sibling bound no longer exists on the position');
   });
@@ -1533,7 +1533,7 @@ describe('createDispatchItem — budgetPosition snapshot (LIN-2934)', () => {
       runs: { 'run-1': { maxTasks: 8 } },
       countResult: { count: 3, alreadyCounted: true }
     });
-    const item = await freshDispatch(store, { fields: { sessionId: 'run-1' } });
+    const item = await freshDispatch(store, { fields: { reportsTo: 'run-1' } });
     assert.deepEqual(item.budgetPosition.tasks, { count: 3, maxTasks: 8 }, 'continuing an already-counted task does not grow the distinct count');
   });
 
@@ -1542,7 +1542,7 @@ describe('createDispatchItem — budgetPosition snapshot (LIN-2934)', () => {
       runs: { 'run-1': { maxTasks: 8 } },
       countResult: { count: 3, alreadyCounted: false }
     });
-    await freshDispatch(store, { fields: { sessionId: 'run-1' } });
+    await freshDispatch(store, { fields: { reportsTo: 'run-1' } });
     assert.ok(!('budgetPosition' in store.captured.item), 'budgetPosition must be attached to the RETURNED item only, never sent to addItem');
   });
 });
@@ -1557,25 +1557,25 @@ describe('createDispatchItem — task-budget guard, entry gate (LIN-1751)', () =
 
   test('a followUpTo dispatch is never evaluated, even under a budgeted run', async () => {
     const store = alwaysExhaustedBudgetStore({ 'run-1': { maxTasks: 1 } });
-    await freshDispatch(store, { fields: { sessionId: 'run-1', followUpTo: 'anchor-1' } });
+    await freshDispatch(store, { fields: { reportsTo: 'run-1', followUpTo: 'anchor-1' } });
     assert.equal(store.countCalls, 0, 'a follow-up beat is the intended continuation, never a new task');
   });
 
   test('an abort dispatch is never evaluated, even under a budgeted run', async () => {
     const store = alwaysExhaustedBudgetStore({ 'run-1': { maxTasks: 1 } });
-    await freshDispatch(store, { fields: { sessionId: 'run-1', abort: true, abortTo: 'some-session' } });
+    await freshDispatch(store, { fields: { reportsTo: 'run-1', abort: true, abortTo: 'some-session' } });
     assert.equal(store.countCalls, 0, 'a cascade abort is coordination, not a task');
   });
 
   test('a dispatch with no issueIdentifier is never evaluated, even under a budgeted run', async () => {
     const store = alwaysExhaustedBudgetStore({ 'run-1': { maxTasks: 1 } });
-    await freshDispatch(store, { fields: { sessionId: 'run-1', issueIdentifier: null } });
+    await freshDispatch(store, { fields: { reportsTo: 'run-1', issueIdentifier: null } });
     assert.equal(store.countCalls, 0, 'nothing to key a task on');
   });
 
   test('a store without countDistinctTasksForSession skips the guard entirely and dispatches (fail-open on capability absence)', async () => {
     const store = budgetStore({ runs: { 'run-1': { maxTasks: 1 } }, hasCountMethod: false });
-    const item = await freshDispatch(store, { fields: { sessionId: 'run-1' } });
+    const item = await freshDispatch(store, { fields: { reportsTo: 'run-1' } });
     assert.equal(item.issueIdentifier, 'LIN-1');
   });
 
@@ -1585,7 +1585,7 @@ describe('createDispatchItem — task-budget guard, entry gate (LIN-1751)', () =
   test('force: true does NOT bypass the budget guard — it is still evaluated and can still be refused', async () => {
     const store = alwaysExhaustedBudgetStore({ 'run-1': { maxTasks: 1 } });
     await assert.rejects(
-      () => freshDispatch(store, { fields: { sessionId: 'run-1', force: true } }),
+      () => freshDispatch(store, { fields: { reportsTo: 'run-1', force: true } }),
       err => err.status === 409 && err.budgetExhausted.code === 'BUDGET_EXHAUSTED',
       'a caller-supplied force must not turn the budget into an advisory limit'
     );
@@ -1598,7 +1598,7 @@ describe('createDispatchItem — task-budget guard, entry gate (LIN-1751)', () =
     // subject to independent budget evaluation.
     const dupStore = alwaysDuplicateStore();
     dupStore.getItemStatus = async (_urlKey, id) => (id === 'run-1' ? { maxTasks: null } : null);
-    await freshDispatch(dupStore, { fields: { sessionId: 'run-1', force: true } });
+    await freshDispatch(dupStore, { fields: { reportsTo: 'run-1', force: true } });
     assert.equal(dupStore.lookupCalls, 0, 'force still bypasses the duplicate guard entry gate');
   });
 });

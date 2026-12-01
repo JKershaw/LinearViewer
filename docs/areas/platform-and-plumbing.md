@@ -25,9 +25,8 @@ Area notes for `platform-and-plumbing` in the registry. Format and rules: README
   from the tree with no row keeping them gone (`tests/unit/lin-4529-retirement-census.test.js`). A row for a generic
   name catches future honest uses too, so keep those out and say why.
 - A count that a gate reads is a database document, never module memory: a deploy resets memory and no other instance
-  sees it. `lib/wire-names.js` keeps no count; it hands each old-name use to the recorder `server.js` installs
-  (`lib/wire-name-uses-store.js`), and a unit test installs `tests/unit/helpers/old-name-uses.js`. LIN-4624's first
-  build kept a process-local count that met "counts old-name use" in letter and gave R4's 7-day gate nothing to read.
+  sees it. LIN-4624's first build kept a process-local old-name count that met "counts old-name use" in letter and gave
+  R4's 7-day gate nothing to read; the durable count it moved to retired with the names (LIN-4627).
 - A wire-name rename is taught only when every rendered prompt says the new name. The autopilot kickoff embeds
   `docs/autopilot-operating-manual.md`, and `docs/worker-lane-prompt.md` is a prompt too; a grep of `lib/` misses
   both. `tests/unit/lin-4624-autopilot-prompt-names.test.js` reads the rendered text: R4 widens it to each name it

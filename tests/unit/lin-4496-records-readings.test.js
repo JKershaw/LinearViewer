@@ -47,8 +47,8 @@ async function seed() {
   await db.collection('dispatch-history').insertMany([
     { _id: 'build-7', urlKey: URL_KEY, kind: 'implementation', issueIdentifier: 'LIN-9', status: 'taken', heldWakeClaimedAt: iso(-200) },
     { _id: 'build-8', urlKey: URL_KEY, kind: 'review', issueIdentifier: 'LIN-9', status: 'taken', heldWakeClaimedAt: null },
-    // build-9 was claimed and its leftover ran to completion: the row stays `taken` and its end is in lineageStatus, so
-    // it holds nothing (LIN-4496 finding 339d6a7f). The projection must carry lineageStatus or this reads as held.
+    // build-9 was claimed and its leftover ran to completion: the row stays `taken` and its end is in stepStatus, so
+    // it holds nothing (LIN-4496 finding 339d6a7f). The projection must carry stepStatus or this reads as held.
     { _id: 'build-9', urlKey: URL_KEY, kind: 'implementation', issueIdentifier: 'LIN-9', status: 'taken', heldWakeClaimedAt: iso(-100) },
     { _id: 'leftover-4', urlKey: URL_KEY, kind: 'leftover', status: 'taken', stepStatus: 'done', heldWakeFor: 'build-9' }
   ]);

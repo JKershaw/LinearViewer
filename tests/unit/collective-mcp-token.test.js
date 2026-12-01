@@ -259,7 +259,7 @@ describe('LIN-1582 — Collective prose branch under the ownerless switch', () =
     assert.equal(minted.length, 1, 'exactly one mint, as before');
     // The four forwarded options plus the owner stamp — this is the equivalence
     // the swap to provisionBootstrapToken has to preserve. LIN-4492: every dispatch
-    // mint also names its origin; a collective participant starts no run, so no runRecordId.
+    // mint also names its origin; a collective participant starts no run, so no passId.
     assert.deepEqual(minted[0], {
       urlKey: 'alpha',
       opts: {

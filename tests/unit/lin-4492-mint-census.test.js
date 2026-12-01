@@ -35,15 +35,15 @@ const SITE_TABLE = [
   { key: 'lib/dispatch-entrance.js | finalizePrompt | provisionResumeCredential', count: 1, origin: 'dispatch', run: 'factory: the row\'s own run (stage follow-up) or the resumed run (custom resume)' },
   { key: 'lib/dispatch-entrance.js | finalizePrompt | attachProxyContext', count: 1, origin: 'dispatch', run: 'factory: the launched row\'s own run, none for a kind that starts no run' },
   { key: 'lib/follow-up-dispatch.js | finalizePrompt | provisionResumeCredential', count: 1, origin: 'dispatch', run: 'factory: the row\'s own run or the resumed run' },
-  { key: 'routes/workspace-api-feedback.js | finalizePrompt | attachProxyContext', count: 2, origin: 'dispatch', run: 'factory: triage starts a run (its own id); autopilot takes none (kind autopilot, no runRecordId passed)' },
+  { key: 'routes/workspace-api-feedback.js | finalizePrompt | attachProxyContext', count: 2, origin: 'dispatch', run: 'factory: triage starts a run (its own id); autopilot takes none (kind autopilot, no passId passed)' },
   { key: 'routes/collective.js | finalizePrompt | attachProxyContext', count: 1, origin: 'dispatch', run: 'none: a collective participant is kind custom and starts no run' },
   { key: 'routes/collective.js | finalizePrompt | provisionBootstrapToken', count: 1, origin: 'dispatch', run: 'none: as the attach above' },
-  // The helpers and the preamble's mints (lib/proxy-preamble.js). They take `runRecordId` from their caller.
-  { key: 'lib/proxy-preamble.js | provisionBootstrapToken | createToken', count: 1, origin: 'dispatch', run: 'param: the runRecordId its caller passed (none by default)' },
-  { key: 'lib/proxy-preamble.js | provisionBootstrapToken | mintGrantBootstrap', count: 1, origin: 'dispatch', run: 'param: the runRecordId its caller passed (none by default)' },
-  { key: 'lib/proxy-preamble.js | attachProxyContext | provisionBootstrapToken', count: 1, origin: 'dispatch', run: 'internal: attachProxyContext\'s runRecordId' },
-  { key: 'lib/proxy-preamble.js | provisionResumeCredential | attachProxyContext', count: 2, origin: 'dispatch', run: 'internal: provisionResumeCredential\'s runRecordId' },
-  { key: 'lib/proxy-preamble.js | provisionResumeCredential | provisionBootstrapToken', count: 2, origin: 'dispatch', run: 'internal: provisionResumeCredential\'s runRecordId' },
+  // The helpers and the preamble's mints (lib/proxy-preamble.js). They take `passId` from their caller.
+  { key: 'lib/proxy-preamble.js | provisionBootstrapToken | createToken', count: 1, origin: 'dispatch', run: 'param: the passId its caller passed (none by default)' },
+  { key: 'lib/proxy-preamble.js | provisionBootstrapToken | mintGrantBootstrap', count: 1, origin: 'dispatch', run: 'param: the passId its caller passed (none by default)' },
+  { key: 'lib/proxy-preamble.js | attachProxyContext | provisionBootstrapToken', count: 1, origin: 'dispatch', run: 'internal: attachProxyContext\'s passId' },
+  { key: 'lib/proxy-preamble.js | provisionResumeCredential | attachProxyContext', count: 2, origin: 'dispatch', run: 'internal: provisionResumeCredential\'s passId' },
+  { key: 'lib/proxy-preamble.js | provisionResumeCredential | provisionBootstrapToken', count: 2, origin: 'dispatch', run: 'internal: provisionResumeCredential\'s passId' },
   // The wake: the credential is filed under the parent session's run (stampForWakeParent), as the wake row is.
   { key: 'lib/wake-credential.js | buildWakeCredentialProvisioner | provisionResumeCredential', count: 1, origin: 'dispatch', run: 'the resumed parent session\'s run (stampForWakeParent)' },
   // The runner's refire broker (routes/dispatch.js): the refired row's run, or none for a refire with no row.

@@ -1145,7 +1145,7 @@ describe('collectKpiStats — dispatch outcomes (find path)', () => {
     assert.strictEqual(result.rate, 1);
   });
 
-  test('pre-LIN-1468 rows with no rootItemId degrade to per-row counting', async () => {
+  test('pre-LIN-1468 rows with no stepId degrade to per-row counting', async () => {
     const result = await outcomes([
       { _id: 'old1', status: 'taken', dispatchedAt: daysAgo(2), feedback: [marker('[done] a', 1)] },
       { _id: 'old2', status: 'taken', dispatchedAt: daysAgo(2), feedback: [marker('[failed] b', 1)] }

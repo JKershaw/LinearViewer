@@ -31,11 +31,11 @@ const MODEL_A = 'claude-unrated-a';
 const MODEL_B = 'claude-haiku-5-5';
 const URL_KEY = 'acme';
 
-const row = { _id: 'b1', id: 'b1', rootItemId: 'b1', issueIdentifier: 'LIN-1', kind: 'implementation', status: 'taken', dispatchedAt: atMin(0), feedback: [] };
+const row = { _id: 'b1', id: 'b1', stepId: 'b1', issueIdentifier: 'LIN-1', kind: 'implementation', status: 'taken', dispatchedAt: atMin(0), feedback: [] };
 
 /** One request record of the one dispatch. `costUsd` undefined leaves it to the rate table (unpriced for A). */
 const rec = (requestId, minute, model, costUsd) => ({
-  urlKey: URL_KEY, rootItemId: 'b1', itemId: 'b1', requestId, at: atMin(minute), updatedAt: atMin(100),
+  urlKey: URL_KEY, stepId: 'b1', itemId: 'b1', requestId, at: atMin(minute), updatedAt: atMin(100),
   harness: 'claude-code', model, effort: 'high', inputTokens: 1000, outputTokens: 100,
   cacheCreationInputTokens: 0, cacheCreation1hInputTokens: 0, cacheReadInputTokens: 0,
   ...(costUsd === undefined ? {} : { costUsd }),

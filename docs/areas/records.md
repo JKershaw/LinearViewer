@@ -18,7 +18,7 @@ routes/task-records.js, routes/project-page.js, routes/dispatch.js, server.js).
 - A version write is a unique-key insert, not a read-then-write: `{urlKey, id, v}` (lib/db-indexes.js) is what
   makes two writers of one version collide. MangoDB does not enforce `_id` uniqueness without an index, so a claim
   that must be atomic (a ticket's task, `records-refs`) is keyed on its own unique index, not on `_id`.
-- A run record is written from the dispatch row's own id and lineage (`rootItemId`, else its own id), the same
+- A run record is written from the dispatch row's own id and step (`stepId`, else its own id), the same
   lineage lib/run-lineage.js reads. Every version of a run is kept: a resume or a wake reopens it as a new `open`
   version (a wake reopens the run it wakes, as a custom resume does).
 - A run ends when its row stops being live: its terminal marker, an abort row's `[aborted]` (which ends the run it

@@ -261,12 +261,12 @@ describe('the cost read is wired to the founder lookup (LIN-4177)', () => {
     // The founder (an implementation, 40 days old) is outside the history read; its in-window follow-up is a review
     // on another issue, priced at its whole running total. Only the wired route names the lineage's kind.
     const usageOf = (costUsd) => ({ kind: 'usage', timestamp: '2026-10-30T10:01:00.000Z', message: `[usage] ${JSON.stringify({ model: 'anthropic/claude-sonnet-5', harness: 'claude-code', costUsd })}` });
-    const followUp = { ...doneRow({ id: 'st-2', issueIdentifier: 'LIN-99', kind: 'review', dispatchedAt: '2026-10-30T10:00:00.000Z', completedAt: '2026-10-30T10:05:00.000Z' }), rootItemId: 'st' };
+    const followUp = { ...doneRow({ id: 'st-2', issueIdentifier: 'LIN-99', kind: 'review', dispatchedAt: '2026-10-30T10:00:00.000Z', completedAt: '2026-10-30T10:05:00.000Z' }), stepId: 'st' };
     followUp.feedback = [usageOf(4), ...followUp.feedback];
     // A priced implementation of its own, in the read, so the implementation row exists in the population.
     const own = doneRow({ id: 'impl-1', issueIdentifier: 'LIN-5', kind: 'implementation', dispatchedAt: '2026-10-29T10:00:00.000Z', completedAt: '2026-10-29T10:05:00.000Z' });
     own.feedback = [usageOf(1), ...own.feedback];
-    const founder = { id: 'st', _id: 'st', rootItemId: 'st', status: 'taken', abort: false, kind: 'implementation', issueIdentifier: 'LIN-42', dispatchedAt: '2026-09-20T10:00:00.000Z', feedback: [] };
+    const founder = { id: 'st', _id: 'st', stepId: 'st', status: 'taken', abort: false, kind: 'implementation', issueIdentifier: 'LIN-42', dispatchedAt: '2026-09-20T10:00:00.000Z', feedback: [] };
     const store = fakeStore({ historyRows: [followUp, own], identityOnly: [founder] });
     const { status, body } = await get(buildApp({ store, recordsStore: fakeRecords() }), '/workspace/ws-1/api/effort-readout');
     assert.equal(status, 200);

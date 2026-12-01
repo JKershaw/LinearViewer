@@ -52,7 +52,7 @@ describe('agent rows apply only when the workspace has agent work (LIN-3952 item
   });
 
   test('an agent run in the window shows the agent rows', () => {
-    const run = { id: 'r1', status: 'taken', kind: 'review', dispatchedAt: '2026-10-20T10:00:00Z', rootItemId: 'r1', feedback: [] };
+    const run = { id: 'r1', status: 'taken', kind: 'review', dispatchedAt: '2026-10-20T10:00:00Z', stepId: 'r1', feedback: [] };
     const html = body(emptyTable(), { agentSpend: agentSpendByJob([run], { jobs: AGENT_JOB_IDS }) });
     assert.match(html, /data-testid="models-job-review"/);
   });

@@ -111,7 +111,7 @@ describe('LIN-4212 W1: a wake row\'s pre-latch records are read under the lineag
 });
 
 describe('LIN-4212 W2: returned records carry the posting row\'s current anchor', () => {
-  test('[red on HEAD] every returned record has rootItemId equal to the root, never the wake id', async () => {
+  test('[red on HEAD] every returned record has stepId equal to the root, never the wake id', async () => {
     const ds = dispatchStore();
     const rootId = await mintRoot(ds);
     const wakeId = await mintAndTakeWake(ds, rootId, DISPATCH);
@@ -174,7 +174,7 @@ describe('LIN-4212 W4: the fold is order independent and grow-only [red on HEAD:
     { stepId: 'R', requestId: 'n', itemId: 'row-a', at: new Date('2026-11-04T09:00:00Z'), inputTokens: 1, outputTokens: 1 }
   ];
 
-  test('[red on HEAD] oneRecordPerRequest is exported and folds to one record per (rootItemId, requestId)', () => {
+  test('[red on HEAD] oneRecordPerRequest is exported and folds to one record per (stepId, requestId)', () => {
     assert.equal(typeof usageStoreModule.oneRecordPerRequest, 'function', 'oneRecordPerRequest must be exported from lib/request-usage-store.js');
     const folded = usageStoreModule.oneRecordPerRequest(rowsFixture());
     assert.deepEqual(folded.map((r) => r.requestId).sort(), ['m', 'n']);
@@ -309,7 +309,7 @@ describe('LIN-4212 W11: a record whose itemId has no row is dropped, not guessed
 });
 
 describe('LIN-4212 W12: a body cannot choose the lineage [guard]', () => {
-  test('a body naming another itemId and rootItemId is stored and read under the posting row only', async () => {
+  test('a body naming another itemId and stepId is stored and read under the posting row only', async () => {
     const ds = dispatchStore();
     const rootId = await mintRoot(ds);
     const wakeId = await mintAndTakeWake(ds, rootId, DISPATCH);
@@ -338,7 +338,7 @@ describe('LIN-4212 W13: the constructor refuses a missing history handle [red on
 });
 
 describe('LIN-4212 W14: the {urlKey, itemId} index is declared at boot tier [red on HEAD]', () => {
-  test('the record index on itemId is declared on request-usage, and the rootItemId lookup stays', () => {
+  test('the record index on itemId is declared on request-usage, and the stepId lookup stays', () => {
     const specs = INDEX_SPECS.filter((s) => s.collection === REQUEST_USAGE_COLLECTION);
     const byItem = specs.find((s) => sameKeySpec(s.keySpec, { urlKey: 1, itemId: 1 }));
     const byRoot = specs.find((s) => sameKeySpec(s.keySpec, { urlKey: 1, stepId: 1 }));

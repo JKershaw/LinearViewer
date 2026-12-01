@@ -1,7 +1,7 @@
 /**
  * LIN-3238 — DispatchQueueStore.countFreshRunsSince, the read behind the
  * free-tier run limit. Q1 defines a "run": one fresh dispatch row —
- * `followUpTo == null`, `abort != true`, `cascade != true`, `sessionId == null`,
+ * `followUpTo == null`, `abort != true`, `cascade != true`, `reportsTo == null`,
  * `kind != 'wake'`; any other kind/target counts.
  *
  * The read runs on a REAL MangoDB tmpdir (not the inline doubles) so the
@@ -170,7 +170,7 @@ describe('countFreshRunsSince — archive hop', () => {
       await store.addItem('acme', { prompt: 'x', kind: 'implementation', issueIdentifier: 'LIN-1', dispatchedBy: 'acct-1', followUpTo: 'p' }),
       await store.addItem('acme', { prompt: 'x', kind: 'implementation', issueIdentifier: 'LIN-1', dispatchedBy: 'acct-1', abort: true }),
       await store.addItem('acme', { prompt: 'x', kind: 'implementation', issueIdentifier: 'LIN-1', dispatchedBy: 'acct-1', cascade: true }),
-      await store.addItem('acme', { prompt: 'x', kind: 'implementation', issueIdentifier: 'LIN-1', dispatchedBy: 'acct-1', sessionId: 'run-1' }),
+      await store.addItem('acme', { prompt: 'x', kind: 'implementation', issueIdentifier: 'LIN-1', dispatchedBy: 'acct-1', reportsTo: 'run-1' }),
       await store.addItem('acme', { prompt: 'x', kind: 'wake', issueIdentifier: 'LIN-1', dispatchedBy: 'acct-1' })
     ];
 

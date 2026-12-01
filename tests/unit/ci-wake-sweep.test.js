@@ -132,10 +132,10 @@ describe('ci-wake-sweep: over a real DispatchQueueStore', () => {
   }
 
   /** A worker row parked [pending], under an autopilot anchor (sessionId), as production builds them. */
-  async function seedParked({ message = `[pending] Unit and four E2E jobs are still pending on ${PR_URL}`, issue = 'LIN-3647', anchor = null, dispatchedBy = OWNER, target = 'cli', park = true, kind = 'implementation', promptName = 'implementation', followUpTo, stepId: rootItemId } = {}) {
+  async function seedParked({ message = `[pending] Unit and four E2E jobs are still pending on ${PR_URL}`, issue = 'LIN-3647', anchor = null, dispatchedBy = OWNER, target = 'cli', park = true, kind = 'implementation', promptName = 'implementation', followUpTo, stepId: stepId } = {}) {
     const worker = await store.addItem(URL_KEY, {
       prompt: 'implement', promptName, kind,
-      issueIdentifier: issue, sessionId: anchor, dispatchedBy, target, followUpTo, stepId: rootItemId
+      issueIdentifier: issue, sessionId: anchor, dispatchedBy, target, followUpTo, stepId: stepId
     });
     await store.takeItem(worker._id, URL_KEY);
     const past = new Date(Date.now() - 30 * 60 * 1000);
@@ -299,7 +299,7 @@ describe('ci-wake-sweep: over a real DispatchQueueStore', () => {
 
   test('a second tick posts nothing once our follow-up is queued and the marker holds on re-park', async () => {
     const worker = await seedParked();
-    // The same row shape the real wake path writes (createDispatchItem inherits rootItemId), minus credential minting.
+    // The same row shape the real wake path writes (createDispatchItem inherits stepId), minus credential minting.
     const written = [];
     const spy = async (args) => {
       const item = await store.addItem(URL_KEY, {
@@ -332,7 +332,7 @@ describe('ci-wake-sweep: over a real DispatchQueueStore', () => {
   });
 
   // LIN-4623: the parked test reads the step-state rule's stored state (`isParkedWaiter`). The three raw writes below stand
-  // in for a store write (a closer's stamp, an archive), which moves the row's lineage inputs (`lineageBasis`) so its
+  // in for a store write (a closer's stamp, an archive), which moves the row's lineage inputs (`stepBasis`) so its
   // stored step is re-derived on the next read, as every store write does.
   describe('not parked', () => {
     for (const [label, mutate] of [

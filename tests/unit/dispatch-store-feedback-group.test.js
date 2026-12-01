@@ -1,6 +1,6 @@
 /**
  * Unit tests for LIN-1461: getItemStatus resolves a session's full feedback
- * across follow-up repoints via the durable sessionGroupId (LIN-1341), not
+ * across follow-up repoints via the durable runId (LIN-1341), not
  * just the queried item's own doc.
  *
  * The bug: simple-dispatcher keys every feedback/heartbeat POST on the
@@ -11,18 +11,18 @@
  * time — so it read as "gone dark" even while the session kept working
  * under the new ids for another 80+ minutes (the LIN-1461 incident).
  *
- * REWORK (request-changes review on PR #969): merging on `sessionGroupId`
- * ALONE is not safe. `sessionGroupId` falls back to `doc.sessionId`
+ * REWORK (request-changes review on PR #969): merging on `runId`
+ * ALONE is not safe. `runId` falls back to `doc.reportsTo`
  * (dispatch-store.js's `addItem`), and every WORKER an autopilot orchestrator
- * spawns carries `sessionId` == the orchestrator's own id — so ALL sibling
- * workers in one autopilot run share ONE sessionGroupId, with no `followUpTo`
- * between them. Merging on sessionGroupId alone therefore pulls a sibling's
+ * spawns carries `reportsTo` == the orchestrator's own id — so ALL sibling
+ * workers in one autopilot run share ONE runId, with no `followUpTo`
+ * between them. Merging on runId alone therefore pulls a sibling's
  * feedback — including a `[done]` terminal marker — into an unrelated,
  * still-running worker's view (a false-terminal regression, confirmed worse
  * than the original false-stall bug). The fix keeps the cheap indexed
  * `{urlKey, runId}` query to fetch CANDIDATE siblings, then scopes
- * the merge to entries whose `rootItemId` matches the queried item's own
- * lineage. `rootItemId` is tagged on every feedback entry by the runner
+ * the merge to entries whose `stepId` matches the queried item's own
+ * lineage. `stepId` is tagged on every feedback entry by the runner
  * (simple-dispatcher reapers.js/hook.js/feedback.js: `session.stepId ||
  * itemMetadata.itemId`) and is per-RUNNER-SESSION: distinct for sibling
  * workers, shared across a single lineage's follow-up repoints.
@@ -35,7 +35,7 @@
  * + in-memory filter/sort only runs on the watch/poll seam that actually
  * needs it.
  *
- * LIN-1468 (full-A) persists `rootItemId` as an item-doc-level field
+ * LIN-1468 (full-A) persists `stepId` as an item-doc-level field
  * (previously only a feedback-entry attribute) and re-keys the candidate
  * query above from `{urlKey, runId}` to `{urlKey, stepId}` — the
  * second describe block below covers that layer: field set at insert (never
@@ -59,16 +59,16 @@ function makeStore() {
 
 const TOKEN = 'consumer-1';
 
-// Dispatches + takes + feeds back on a follow-up, inheriting sessionGroupId
+// Dispatches + takes + feeds back on a follow-up, inheriting runId
 // from its anchor exactly like dispatch-factory.js's createDispatchItem seam
 // does in production — the store itself never performs this inheritance.
-async function dispatchTakenFollowUp(store, urlKey, { prompt, followUpTo, runId: sessionGroupId }) {
-  const doc = await store.addItem(urlKey, { prompt, followUpTo, runId: sessionGroupId });
+async function dispatchTakenFollowUp(store, urlKey, { prompt, followUpTo, runId: runId }) {
+  const doc = await store.addItem(urlKey, { prompt, followUpTo, runId: runId });
   await store.takeItem(doc._id, urlKey, TOKEN);
   return doc;
 }
 
-describe('getItemStatus merges feedback across a session-group, scoped to rootItemId (LIN-1461)', () => {
+describe('getItemStatus merges feedback across a session-group, scoped to stepId (LIN-1461)', () => {
   test('feedback posted to a REPOINTED follow-up item is retrievable via getItemStatus on the ORIGINAL id', async () => {
     const store = makeStore();
     const urlKey = 'acme';
@@ -76,12 +76,12 @@ describe('getItemStatus merges feedback across a session-group, scoped to rootIt
     const original = await store.addItem(urlKey, { prompt: 'do the thing' });
     await store.takeItem(original._id, urlKey, TOKEN);
     // The runner tags every post — including ones after a repoint — with the
-    // ORIGINAL dispatch id as rootItemId (simple-dispatcher's session.stepId
+    // ORIGINAL dispatch id as stepId (simple-dispatcher's session.stepId
     // convention). Real production traffic always carries this.
     await store.addFeedback(original._id, urlKey, { message: '[heartbeat] working', stepId: original._id }, TOKEN);
 
     // The follow-up repoints the session onto a NEW item id, but inherits the
-    // original's own sessionGroupId (== original._id, since it's the root).
+    // original's own runId (== original._id, since it's the root).
     const followUp = await dispatchTakenFollowUp(store, urlKey, {
       prompt: 'now confirm CI is green',
       followUpTo: original._id,
@@ -118,7 +118,7 @@ describe('getItemStatus merges feedback across a session-group, scoped to rootIt
     const b = await dispatchTakenFollowUp(store, urlKey, {
       prompt: 'continue', followUpTo: a._id, runId: a._id
     });
-    // Every hop's feedback carries the SAME rootItemId — the original launch's
+    // Every hop's feedback carries the SAME stepId — the original launch's
     // id — for the lifetime of the session, per simple-dispatcher's
     // `session.stepId || itemMetadata.itemId` convention (set once, never
     // overwritten by a repoint).
@@ -127,7 +127,7 @@ describe('getItemStatus merges feedback across a session-group, scoped to rootIt
 
     // C follows up on B (the immediate predecessor, matching simple-dispatcher's
     // repoint behavior), but per dispatch-factory.js's inheritance rule it still
-    // inherits B's own sessionGroupId, which is itself A's id — so the group
+    // inherits B's own runId, which is itself A's id — so the group
     // converges on the true root no matter how the followUpTo hops chain.
     const c = await dispatchTakenFollowUp(store, urlKey, {
       prompt: 'finish', followUpTo: b._id, runId: b.runId
@@ -159,19 +159,19 @@ describe('getItemStatus merges feedback across a session-group, scoped to rootIt
   // The failing class the review flagged: this is the shape EVERY autopilot
   // run produces (dispatch-factory.js / docs/autopilot-kickoff.md) — two
   // workers sharing the orchestrator's `sessionId` (and therefore the same
-  // `sessionGroupId`, via dispatch-store's fallback), with NO `followUpTo`
+  // `runId`, via dispatch-store's fallback), with NO `followUpTo`
   // between them. Each worker is its own runner session, so each tags its own
-  // feedback with its OWN id as `rootItemId`. Must FAIL if the merge is scoped
-  // to `sessionGroupId` alone (worker A would absorb worker B's `[done]` and
-  // read as terminal) and PASS once scoped to `rootItemId`.
+  // feedback with its OWN id as `stepId`. Must FAIL if the merge is scoped
+  // to `runId` alone (worker A would absorb worker B's `[done]` and
+  // read as terminal) and PASS once scoped to `stepId`.
   test('sibling workers sharing an autopilot sessionId (no followUpTo) stay isolated — one finishing does not terminate the other', async () => {
     const store = makeStore();
     const urlKey = 'acme';
     const orchestratorSessionId = 'orchestrator-1';
 
-    const workerA = await store.addItem(urlKey, { prompt: 'worker A: long task', sessionId: orchestratorSessionId });
+    const workerA = await store.addItem(urlKey, { prompt: 'worker A: long task', reportsTo: orchestratorSessionId });
     await store.takeItem(workerA._id, urlKey, TOKEN);
-    const workerB = await store.addItem(urlKey, { prompt: 'worker B: short task', sessionId: orchestratorSessionId });
+    const workerB = await store.addItem(urlKey, { prompt: 'worker B: short task', reportsTo: orchestratorSessionId });
     await store.takeItem(workerB._id, urlKey, TOKEN);
 
     // Sanity: both really do land in the same session-group (the shape that
@@ -201,15 +201,15 @@ describe('getItemStatus merges feedback across a session-group, scoped to rootIt
     await store.takeItem(original._id, urlKey, TOKEN);
     await store.addFeedback(original._id, urlKey, { message: 'own beat', stepId: original._id }, TOKEN);
 
-    // A follow-up exists (so sessionGroupId is set and the sibling query would
+    // A follow-up exists (so runId is set and the sibling query would
     // normally run), but the sibling `find()` itself fails — e.g. a live Mongo
     // fault mid-poll.
     await dispatchTakenFollowUp(store, urlKey, {
       prompt: 'follow up', followUpTo: original._id, runId: original._id
     });
 
-    // LIN-1468 re-keyed the candidate query onto `rootItemId` (was
-    // `sessionGroupId`) — intercept the same field the real query now sends,
+    // LIN-1468 re-keyed the candidate query onto `stepId` (was
+    // `runId`) — intercept the same field the real query now sends,
     // else this fault injection would silently never fire.
     const originalFind = store.historyCollection.find.bind(store.historyCollection);
     store.historyCollection.find = (query, opts) => {
@@ -287,12 +287,12 @@ describe('getItemStatus merges feedback across a session-group, scoped to rootIt
     ]);
   });
 
-  test('a pre-LIN-1341 legacy row (no sessionGroupId) falls back to its own feedback only, never throws', async () => {
+  test('a pre-LIN-1341 legacy row (no runId) falls back to its own feedback only, never throws', async () => {
     const store = makeStore();
     const urlKey = 'acme';
     const now = new Date();
 
-    // Simulates a doc written before sessionGroupId existed, inserted directly.
+    // Simulates a doc written before runId existed, inserted directly.
     await store.historyCollection.insertOne({
       _id: 'legacy-1', urlKey, prompt: 'old', promptName: 'Prompt', kind: 'custom',
       dispatchedAt: now, target: 'cli', status: 'taken', resolvedAt: now,
@@ -333,8 +333,8 @@ describe('getItemStatus merges feedback across a session-group, scoped to rootIt
     let siblingQueried = false;
     const originalFind = store.historyCollection.find.bind(store.historyCollection);
     store.historyCollection.find = (query, opts) => {
-      // LIN-1468 re-keyed the candidate query onto `rootItemId` (was
-      // `sessionGroupId`) — watch the same field the real query now sends.
+      // LIN-1468 re-keyed the candidate query onto `stepId` (was
+      // `runId`) — watch the same field the real query now sends.
       if (query && query.stepId) siblingQueried = true;
       return originalFind(query, opts);
     };
@@ -350,14 +350,14 @@ describe('getItemStatus merges feedback across a session-group, scoped to rootIt
   });
 });
 
-describe('rootItemId as a first-class item field (LIN-1468, full-A)', () => {
-  test('addItem stamps rootItemId = doc._id for a root dispatch', async () => {
+describe('stepId as a first-class item field (LIN-1468, full-A)', () => {
+  test('addItem stamps stepId = doc._id for a root dispatch', async () => {
     const store = makeStore();
     const doc = await store.addItem('acme', { prompt: 'root dispatch' });
     assert.equal(doc.stepId, doc._id);
   });
 
-  test('addItem inherits an explicit rootItemId (dispatch-factory.js\'s inheritance seam) for a follow-up', async () => {
+  test('addItem inherits an explicit stepId (dispatch-factory.js\'s inheritance seam) for a follow-up', async () => {
     const store = makeStore();
     const original = await store.addItem('acme', { prompt: 'start' });
     const followUp = await store.addItem('acme', {
@@ -366,25 +366,25 @@ describe('rootItemId as a first-class item field (LIN-1468, full-A)', () => {
     assert.equal(followUp.stepId, original._id);
   });
 
-  test('a worker sharing an autopilot sessionId does NOT inherit rootItemId from sessionId — the three-tier trap', async () => {
+  test('a worker sharing an autopilot sessionId does NOT inherit stepId from sessionId — the three-tier trap', async () => {
     // Regression test for the single most likely implementation error in the
-    // ticket: sessionGroupId falls back to sessionId, but rootItemId MUST NOT,
+    // ticket: runId falls back to sessionId, but stepId MUST NOT,
     // or every sibling worker an autopilot spawns would collapse onto one
-    // rootItemId (the exact sibling-collapse bug LIN-1461 fixed, reinstated
+    // stepId (the exact sibling-collapse bug LIN-1461 fixed, reinstated
     // in a new field).
     const store = makeStore();
     const orchestratorSessionId = 'orchestrator-1';
-    const workerA = await store.addItem('acme', { prompt: 'worker A', sessionId: orchestratorSessionId });
-    const workerB = await store.addItem('acme', { prompt: 'worker B', sessionId: orchestratorSessionId });
+    const workerA = await store.addItem('acme', { prompt: 'worker A', reportsTo: orchestratorSessionId });
+    const workerB = await store.addItem('acme', { prompt: 'worker B', reportsTo: orchestratorSessionId });
 
     assert.notEqual(workerA.stepId, orchestratorSessionId);
     assert.notEqual(workerB.stepId, orchestratorSessionId);
-    assert.notEqual(workerA.stepId, workerB.stepId, 'sibling workers must get DISTINCT rootItemId anchors');
+    assert.notEqual(workerA.stepId, workerB.stepId, 'sibling workers must get DISTINCT stepId anchors');
     assert.equal(workerA.stepId, workerA._id);
     assert.equal(workerB.stepId, workerB._id);
   });
 
-  test('rootItemId survives the take/archive path (_archiveItem allowlist) — the fixture gap', async () => {
+  test('stepId survives the take/archive path (_archiveItem allowlist) — the fixture gap', async () => {
     // The sharpest trap in the ticket: _archiveItem is an explicit field-by-
     // field allowlist that runs on the TAKE path. A direct history insert
     // (used by the legacy-row tests above) cannot catch a missing allowlist
@@ -394,17 +394,17 @@ describe('rootItemId as a first-class item field (LIN-1468, full-A)', () => {
     await store.takeItem(doc._id, 'acme', TOKEN);
 
     const archived = await store.historyCollection.findOne({ _id: doc._id, urlKey: 'acme' });
-    assert.equal(archived.stepId, doc._id, 'rootItemId must survive _archiveItem, not just addItem');
+    assert.equal(archived.stepId, doc._id, 'stepId must survive _archiveItem, not just addItem');
   });
 
-  test('addFeedback reconciles the item-doc-level rootItemId from tagged feedback, riding the existing atomic update', async () => {
+  test('addFeedback reconciles the item-doc-level stepId from tagged feedback, riding the existing atomic update', async () => {
     const store = makeStore();
     const original = await store.addItem('acme', { prompt: 'root' });
     await store.takeItem(original._id, 'acme', TOKEN);
 
     // A follow-up dispatched WITHOUT the factory's inheritance (simulating a
     // pre-LIN-1468-aware caller, or the inheritance window before the anchor
-    // existed) starts out with its OWN rootItemId, not the lineage's.
+    // existed) starts out with its OWN stepId, not the lineage's.
     const followUp = await store.addItem('acme', { prompt: 'continue', followUpTo: original._id });
     await store.takeItem(followUp._id, 'acme', TOKEN);
     const beforeFeedback = await store.historyCollection.findOne({ _id: followUp._id, urlKey: 'acme' });
@@ -419,7 +419,7 @@ describe('rootItemId as a first-class item field (LIN-1468, full-A)', () => {
   });
 
   test('legacy split under the straight swap — the queried doc itself falls back via the entry tier', async () => {
-    // A history doc with entry-level rootItemId but NO doc-level field (e.g.
+    // A history doc with entry-level stepId but NO doc-level field (e.g.
     // written before this ticket's reconciliation existed) must still resolve
     // its OWN anchor via the entry-fallback tier (Step 7's pinned precedence),
     // independent of the candidate query re-key.
@@ -429,7 +429,7 @@ describe('rootItemId as a first-class item field (LIN-1468, full-A)', () => {
       _id: 'legacy-root', urlKey: 'acme', prompt: 'old', promptName: 'Prompt', kind: 'custom',
       dispatchedAt: now, target: 'cli', status: 'taken', resolvedAt: now, runId: 'legacy-root',
       feedback: [{ message: 'legacy own beat', timestamp: now, stepId: 'legacy-root' }]
-      // no doc-level rootItemId
+      // no doc-level stepId
     });
 
     const status = await store.getItemFeedback('acme', 'legacy-root', { includeGroupFeedback: true });
@@ -440,7 +440,7 @@ describe('rootItemId as a first-class item field (LIN-1468, full-A)', () => {
   test('legacy split under the straight swap — a field-less SIBLING drops out of the merge (the accepted pre-launch gap)', async () => {
     // Named per the fork's ruling: under full-A's straight swap (chosen
     // because this project is pre-launch with no meaningful field-less
-    // corpus), a sibling carrying only an entry-level rootItemId and no
+    // corpus), a sibling carrying only an entry-level stepId and no
     // doc-level field is NOT a merge candidate — the candidate query can't
     // find it. This is the accepted gap; a union-query fallback would find it
     // instead, but that is not what full-A chose.
@@ -451,14 +451,14 @@ describe('rootItemId as a first-class item field (LIN-1468, full-A)', () => {
     await store.takeItem(root._id, 'acme', TOKEN);
     await store.addFeedback(root._id, 'acme', { message: 'root beat', stepId: root._id }, TOKEN);
 
-    // A legacy-shaped sibling in the SAME sessionGroupId, tagged at the entry
+    // A legacy-shaped sibling in the SAME runId, tagged at the entry
     // level with the same lineage anchor, but never reconciled to the
     // doc-level field (simulates a pre-LIN-1468 row, inserted directly).
     await store.historyCollection.insertOne({
       _id: 'legacy-sibling', urlKey: 'acme', prompt: 'old sibling', promptName: 'Prompt', kind: 'custom',
       dispatchedAt: now, target: 'cli', status: 'taken', resolvedAt: now, runId: root.runId,
       feedback: [{ message: 'legacy sibling beat', timestamp: now, stepId: root._id }]
-      // no doc-level rootItemId — the case the straight swap cannot find
+      // no doc-level stepId — the case the straight swap cannot find
     });
 
     const status = await store.getItemFeedback('acme', root._id, { includeGroupFeedback: true });
@@ -466,7 +466,7 @@ describe('rootItemId as a first-class item field (LIN-1468, full-A)', () => {
     assert.equal(status.feedback[0].message, 'root beat');
   });
 
-  test('_formatFeedbackEntries exposes rootItemId conditionally — present when stored, no null when absent', async () => {
+  test('_formatFeedbackEntries exposes stepId conditionally — present when stored, no null when absent', async () => {
     const store = makeStore();
     const doc = await store.addItem('acme', { prompt: 'do the thing' });
     await store.takeItem(doc._id, 'acme', TOKEN);
@@ -475,7 +475,7 @@ describe('rootItemId as a first-class item field (LIN-1468, full-A)', () => {
 
     const status = await store.getItemFeedback('acme', doc._id);
     assert.equal(status.feedback[0].stepId, doc._id);
-    assert.equal('rootItemId' in status.feedback[1], false, 'an untagged entry must not serialise a null rootItemId key');
+    assert.equal('stepId' in status.feedback[1], false, 'an untagged entry must not serialise a null stepId key');
     // Every previously-returned field stays byte-identical.
     assert.deepEqual(Object.keys(status.feedback[1]).sort(), ['message', 'timestamp', 'url', 'urlLabel'].sort());
   });

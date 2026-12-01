@@ -118,7 +118,7 @@ test.afterEach(async () => {
 test.describe('runner kit local loop (LIN-3098 S2)', () => {
   test('poll → take (confirmed) → handoff → [done]; a subscribed child\'s [done] wake passes', async ({ request }) => {
     const parent = await enqueue(request, { prompt: 'parent step' });
-    const child = await enqueue(request, { prompt: 'child step', sessionId: parent.id, subscription: 'terminal-only' });
+    const child = await enqueue(request, { prompt: 'child step', reportsTo: parent.id, subscription: 'terminal-only' });
 
     const polled = await runner(['poll']);
     const by = Object.fromEntries(polled.decisions.map((d) => [d.id, d]));
@@ -158,7 +158,7 @@ test.describe('runner kit local loop (LIN-3098 S2)', () => {
     await runner(['feedback', wake.id, 'status', '[done]']);
     const wakeWatch = await watch(request, wake.id);
     // NB1: the wake's feedback joins the parent's lineage.
-    expect(wakeWatch.feedback.every((f) => f.rootItemId === parent.id)).toBe(true);
+    expect(wakeWatch.feedback.every((f) => f.stepId === parent.id)).toBe(true);
   });
 
   test('B1: a non-owner item with the owner\'s kickoff as sessionId is left queued, never taken, and mints no wake', async ({ request, playwright }) => {
@@ -182,7 +182,7 @@ test.describe('runner kit local loop (LIN-3098 S2)', () => {
       expect(strangerId).not.toBe(ownerAccountId);
       const res = await other.post(`/workspace/${urlKey}/api/dispatch`, {
         headers: { 'Content-Type': 'application/json' },
-        data: { prompt: 'stranger work', promptName: 'Stranger', harness: 'claude-code', target: 'cli', sessionId: kickoff.id, subscription: 'terminal-only' }
+        data: { prompt: 'stranger work', promptName: 'Stranger', harness: 'claude-code', target: 'cli', reportsTo: kickoff.id, subscription: 'terminal-only' }
       });
       expect(res.status(), await res.text()).toBe(201);
       foreign = (await res.json()).item;

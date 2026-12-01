@@ -30,7 +30,7 @@ function world() {
 async function autopilotSession(store) {
   const anchor = await store.addItem(URL_KEY, { prompt: 'anchor', kind: 'autopilot', issueIdentifier: 'LIN-1' });
   await store.takeItem(anchor._id, URL_KEY, 't');
-  const worker = await store.addItem(URL_KEY, { prompt: 'worker', issueIdentifier: 'LIN-2', sessionId: anchor._id });
+  const worker = await store.addItem(URL_KEY, { prompt: 'worker', issueIdentifier: 'LIN-2', reportsTo: anchor._id });
   await store.takeItem(worker._id, URL_KEY, 't');
   return anchor._id;
 }
@@ -45,7 +45,7 @@ describe('readSessionById', () => {
 
     assert.equal(session.sessionId, sessionId);
     assert.deepEqual(new Set(session.loops.map(l => l.issueIdentifier)), new Set(['LIN-1', 'LIN-2']));
-    // LIN-3975: a sessionGroupId read is scoped too (the wake-on-another-issue read).
+    // LIN-3975: a runId read is scoped too (the wake-on-another-issue read).
     const scoped = (opts) => opts?.issueIdentifier || opts?.reportsTo || opts?.runId; // LIN-4624: the new filter names
     assert.ok(reads.every(([name, opts]) => name !== 'listHistory' || scoped(opts)), 'every history read is scoped');
     assert.ok(!reads.some(([name, opts]) => ['listItems', 'listHistory', 'listHistoryWithBodies', 'listItemsWithPrompt'].includes(name) && !scoped(opts)));

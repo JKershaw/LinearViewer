@@ -20,7 +20,7 @@ import { MongoClient } from 'mongodb';
 import { MangoClient } from '@jkershaw/mangodb';
 import { RecordsStore, RECORDS_COLLECTION, REFS_COLLECTION, QUERY_LOG_COLLECTION } from '../lib/records-store.js';
 import { STAGE_KINDS } from '../lib/prompts/stage-kinds.js';
-import { STORED_KEYS, isPassKind } from '../lib/wire-names.js';
+import { isPassKind } from '../lib/records/pass-kind.js';
 import { recordsRows, heldRunReading, heldRunRow, STATUS } from './stability-measures-core.mjs';
 
 export const READER = 'records-readings';
@@ -29,8 +29,8 @@ const DB_NAME = 'linear-viewer';
 const DISPATCH_QUEUE = 'dispatch-queue';
 const DISPATCH_HISTORY = 'dispatch-history';
 // The step's status is the run's end on a history row (status stays `taken`); without it a finished leftover reads as held.
-// Projected under its stored key (lib/wire-names.js STORED_KEYS; `lineageStatus` until LIN-4626).
-const DISPATCH_FIELDS = { _id: 1, kind: 1, status: 1, [STORED_KEYS.stepStatus]: 1, issueIdentifier: 1, heldWakeFor: 1, heldWakeClaimedAt: 1 };
+// Projected as `stepStatus` (its old name until LIN-4626).
+const DISPATCH_FIELDS = { _id: 1, kind: 1, status: 1, stepStatus: 1, issueIdentifier: 1, heldWakeFor: 1, heldWakeClaimedAt: 1 };
 
 /**
  * The current version of each record (its `in`, `to`, `state`, and a task's `ref`), its opening time (the first
@@ -49,7 +49,7 @@ export function recordsOfSnapshots(snaps, asOf, { since = null } = {}) {
   const runs = [];
   for (const [id, cur] of current) {
     records.push({ id, kind: cur.kind, state: cur.state, to: cur.to, in: cur.in, ref: cur.kind === 'task' ? cur.fields?.ref : undefined, openedAt: first.get(id).at });
-    // A pass under either stored kind value (`pass` since LIN-4626, `run` before), lib/wire-names.js isPassKind.
+    // A pass record (kind `pass`, lib/records/pass-kind.js).
     if (isPassKind(cur) && cur.state === 'open') openRuns.push({ id, at: cur.at });
     if (isPassKind(cur)) runs.push({ id, openedAt: first.get(id).at, inTask: Boolean(cur.in) });
   }

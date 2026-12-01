@@ -105,10 +105,10 @@ describe('assertion 1+2 (LIN-1870-F4): the sessionId asymmetry, both sides pinne
   // `closedReason` (LIN-3364): they come from `...closedProjection(i.bookkeeping)`, a
   // spread the text scan could not see, so the old set never listed them. The exact
   // set of the watch read is pinned in dispatch-entrance-proxy-key-sets.test.js.
-  test('/dispatch list item is an exact field set that includes sessionId and maxTasks', async () => {
+  test('/dispatch list item is an exact field set that includes reportsTo and maxTasks', async () => {
     const row = {
       id: SAMPLE_UUID, status: 'queued', promptName: 'Prompt', kind: 'custom', issueIdentifier: 'LIN-1', issueUrl: 'https://example.test/LIN-1',
-      target: 'cli', sessionId: 'sess-1', maxTasks: 3, dispatchedAt: '2026-10-17T00:00:00.000Z', feedback: [],
+      target: 'cli', reportsTo: 'sess-1', maxTasks: 3, dispatchedAt: '2026-10-17T00:00:00.000Z', feedback: [],
       bootstrapToken: 'fixture-bootstrap-token', prompt: 'fixture prompt', grantDeclaration: { grants: ['dispatch'] }, grantRefusal: { code: 'X' }, unknownKey: 'u'
     };
     const deps = BASE_DEPS();
@@ -124,14 +124,14 @@ describe('assertion 1+2 (LIN-1870-F4): the sessionId asymmetry, both sides pinne
       // artifact that misled a passage runner into reporting budget
       // stamping as absent when it was only unread.
       new Set(['id', 'status', 'promptName', 'kind', 'issueIdentifier', 'issueUrl', 'target',
-        // LIN-4624: reportsTo beside sessionId, both names until R4.
-        'sessionId', 'reportsTo', 'maxTasks', 'dispatchedAt', 'resolvedAt', 'completedAt', 'closedAt', 'closedReason',
+        // LIN-4624 renamed sessionId to reportsTo; LIN-4627 (R4) dropped the old name from the answer.
+        'reportsTo', 'maxTasks', 'dispatchedAt', 'resolvedAt', 'completedAt', 'closedAt', 'closedReason',
         'feedbackCount', 'consumerLastSeenAt', 'consumerPollWarning',
         // LIN-4620: the step-state rule's fields (the step as shown in its run, the run's state, the step's clock).
         'stepState', 'runState', 'stepLastActivityAt']),
-      'list item field set drifted — check whether sessionId/maxTasks was silently dropped, or a bootstrapToken-shaped leak was added'
+      'list item field set drifted — check whether reportsTo/maxTasks was silently dropped, or a bootstrapToken-shaped leak was added'
     );
-    assert.ok(keys.includes('sessionId'), 'sessionId must appear on the list item');
+    assert.ok(keys.includes('reportsTo'), 'reportsTo must appear on the list item');
   });
 
   // The other side of the asymmetry: formatDispatchWatch (the watch/detail
@@ -140,16 +140,17 @@ describe('assertion 1+2 (LIN-1870-F4): the sessionId asymmetry, both sides pinne
   // `sessionId: item.sessionId || null`; it now reads GET /api/proxy/dispatch/:id
   // and requires the stored sessionId in the reply, which fails whichever file the
   // formatter sits in the moment it stops carrying it.
-  test('formatDispatchWatch includes sessionId, scoped to its own function body', async () => {
-    const row = { id: SAMPLE_UUID, status: 'queued', promptName: 'Prompt', kind: 'custom', target: 'cli', sessionId: 'sess-watch', dispatchedAt: '2026-10-17T00:00:00.000Z', feedback: [] };
+  test('formatDispatchWatch includes reportsTo (LIN-4627: no longer sessionId), scoped to its own function body', async () => {
+    const row = { id: SAMPLE_UUID, status: 'queued', promptName: 'Prompt', kind: 'custom', target: 'cli', reportsTo: 'sess-watch', dispatchedAt: '2026-10-17T00:00:00.000Z', feedback: [] };
     const deps = BASE_DEPS();
     deps.dispatchQueueStore = withStepViews({ ...deps.dispatchQueueStore, getItemFeedback: async () => ({ ...row }) });
     const res = await request(appAround(createProxyRoutes(deps)), 'GET', `/api/proxy/dispatch/${SAMPLE_UUID}`, { headers: { Authorization: 'Bearer anything' } });
     assert.equal(res.status, 200, res.text);
-    assert.equal(res.body.sessionId, 'sess-watch');
-    const noSession = await request(appAround(createProxyRoutes({ ...deps, dispatchQueueStore: withStepViews({ ...deps.dispatchQueueStore, getItemFeedback: async () => ({ ...row, sessionId: undefined }) }) })),
+    assert.equal(res.body.reportsTo, 'sess-watch');
+    assert.ok(!('sessionId' in res.body), 'the old name is not answered (R4)');
+    const noSession = await request(appAround(createProxyRoutes({ ...deps, dispatchQueueStore: withStepViews({ ...deps.dispatchQueueStore, getItemFeedback: async () => ({ ...row, reportsTo: undefined }) }) })),
       'GET', `/api/proxy/dispatch/${SAMPLE_UUID}`, { headers: { Authorization: 'Bearer anything' } });
-    assert.ok('sessionId' in noSession.body && noSession.body.sessionId === null, 'the key is present even with no session (null)');
+    assert.ok('reportsTo' in noSession.body && noSession.body.reportsTo === null, 'the key is present even with no session (null)');
   });
 });
 

@@ -88,10 +88,10 @@ describe('LIN-4556 characterization: the stored un-keyed entry', () => {
     assert.equal(entry.urlLabel, 'PR #1');
     assert.equal(entry.kind, 'status');
     assert.equal(entry.stepId, ROOT);
-    assert.equal(row.stepId, ROOT, 'rootItemId is reconciled onto the row in the same update (LIN-1468)');
+    assert.equal(row.stepId, ROOT, 'stepId is reconciled onto the row in the same update (LIN-1468)');
   });
 
-  test('empty-string url/urlLabel are stored as null; an absent kind/rootItemId leaves no key at all', async () => {
+  test('empty-string url/urlLabel are stored as null; an absent kind/stepId leaves no key at all', async () => {
     const store = makeStore();
     const item = await takenItem(store);
 
@@ -100,7 +100,7 @@ describe('LIN-4556 characterization: the stored un-keyed entry', () => {
     const [entry] = storedRow(store, item._id).feedback;
     assert.equal(entry.url, null);
     assert.equal(entry.urlLabel, null);
-    assert.ok(!('kind' in entry) && !('rootItemId' in entry) && !('key' in entry));
+    assert.ok(!('kind' in entry) && !('stepId' in entry) && !('key' in entry));
   });
 
   test('ordinary code prose and a multi-line assistant-text chunk are stored byte-for-byte', async () => {
@@ -242,7 +242,7 @@ describe('LIN-4556 characterization: validateFeedbackBody for an un-keyed post',
     assert.ok(!('extra' in value));
   });
 
-  test('an unknown kind and a malformed rootItemId are dropped (LIN-1297), not refused', () => {
+  test('an unknown kind and a malformed stepId are dropped (LIN-1297), not refused', () => {
     const { value } = validateFeedbackBody({ message: 'm', kind: 'nope', stepId: 'not-a-uuid' });
     assert.equal(value.kind, undefined);
     assert.equal(value.stepId, undefined);

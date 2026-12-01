@@ -35,7 +35,7 @@ const queuedRow = () => ({
   issueIdentifier: 'LIN-1',
   issueUrl: 'https://example.test/LIN-1',
   target: 'cli',
-  sessionId: 'sess-1',
+  reportsTo: 'sess-1',
   maxTasks: 3,
   dispatchedAt: '2026-10-17T00:00:00.000Z',
   dispatchedBy: 'acct-1',
@@ -65,7 +65,7 @@ function appFor(row) {
 }
 
 const LIST_ITEM_KEYS = [
-  'id', 'status', 'promptName', 'kind', 'issueIdentifier', 'issueUrl', 'target', 'sessionId', 'reportsTo', 'maxTasks',
+  'id', 'status', 'promptName', 'kind', 'issueIdentifier', 'issueUrl', 'target', 'reportsTo', 'maxTasks',
   'dispatchedAt', 'resolvedAt', 'completedAt', 'closedAt', 'closedReason', 'feedbackCount',
   'consumerLastSeenAt', 'consumerPollWarning',
   // LIN-4620: the step-state rule's fields.
@@ -73,7 +73,7 @@ const LIST_ITEM_KEYS = [
 ];
 const WATCH_KEYS = [
   'id', 'status', 'promptName', 'kind', 'issueIdentifier', 'issueUrl', 'target', 'model', 'harness', 'terminal',
-  'effort', 'presetName', 'followUpTo', 'force', 'abort', 'abortTo', 'cascade', 'sessionId', 'reportsTo', 'maxTasks', 'repo',
+  'effort', 'presetName', 'followUpTo', 'force', 'abort', 'abortTo', 'cascade', 'reportsTo', 'maxTasks', 'repo',
   'dispatchedAt', 'dispatchedBy', 'resolvedAt', 'completedAt', 'closedAt', 'closedReason', 'consumerLastSeenAt',
   'consumerPollWarning', 'feedback', 'wakeShadow',
   // LIN-4620: the step-state rule's fields.
@@ -93,11 +93,12 @@ describe('LIN-3601 GET /api/proxy/dispatch — the list item key set', () => {
 });
 
 describe('LIN-3601 GET /api/proxy/dispatch/:id — the watch key set (formatDispatchWatch)', () => {
-  test('a fixed queued row: the exact key set as a literal, sessionId present, none of the withheld fields', async () => {
+  test('a fixed queued row: the exact key set as a literal, reportsTo present, none of the withheld fields', async () => {
     const res = await request(appFor(queuedRow()), 'GET', `/api/proxy/dispatch/${SAMPLE_UUID}`, { headers: HEADERS });
     assert.equal(res.status, 200, res.text);
     assert.deepEqual(Object.keys(res.body).sort(), [...WATCH_KEYS].sort());
-    assert.equal(res.body.sessionId, 'sess-1', 'sessionId is present (LIN-2975)');
+    assert.equal(res.body.reportsTo, 'sess-1', 'reportsTo is present (LIN-2975)');
+    assert.ok(!('sessionId' in res.body), 'the retired sessionId is absent (LIN-4627)');
     for (const key of NEVER) assert.ok(!(key in res.body), `${key} must not leave on the watch`);
     assert.ok(!res.text.includes('fixture-bootstrap-token') && !res.text.includes('fixture prompt text'));
   });
@@ -122,12 +123,12 @@ describe('LIN-3601 GET /api/proxy/dispatch/:id — the watch key set (formatDisp
     assert.equal(res.body.reason, 'terminal');
   });
 
-  test('a feedback entry carries exactly message, url, urlLabel, timestamp (rootItemId and kind only when set)', async () => {
+  test('a feedback entry carries exactly message, url, urlLabel, timestamp (stepId and kind only when set)', async () => {
     const row = { ...queuedRow(), feedback: [{ message: 'm', url: null, timestamp: '2026-10-17T00:30:00.000Z', secret: 'withheld' }] };
     const res = await request(appFor(row), 'GET', `/api/proxy/dispatch/${SAMPLE_UUID}`, { headers: HEADERS });
     assert.deepEqual(Object.keys(res.body.feedback[0]).sort(), ['message', 'timestamp', 'url', 'urlLabel']);
-    const withExtras = { ...queuedRow(), feedback: [{ message: 'm', rootItemId: 'r', kind: 'k' }] };
+    const withExtras = { ...queuedRow(), feedback: [{ message: 'm', stepId: 'r', kind: 'k' }] };
     const res2 = await request(appFor(withExtras), 'GET', `/api/proxy/dispatch/${SAMPLE_UUID}`, { headers: HEADERS });
-    assert.deepEqual(Object.keys(res2.body.feedback[0]).sort(), ['kind', 'message', 'rootItemId', 'stepId', 'timestamp', 'url', 'urlLabel']); // LIN-4624: both names until R4
+    assert.deepEqual(Object.keys(res2.body.feedback[0]).sort(), ['kind', 'message', 'stepId', 'timestamp', 'url', 'urlLabel']);
   });
 });

@@ -132,7 +132,7 @@ describe('LIN-3124 PR3 checkpoint C2 — D16 owner-blind threading on the dashbo
     const history = [
       // LIN-4622: the run ended as the runner ends one, with its `[done]` beside the agent status (the step-state rule never reads agent status).
       { id: 'sess-err', kind: 'autopilot', issueIdentifier: 'LIN-300', issueTitle: 'T', promptName: 'autopilot', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken', feedback: [{ message: '[done] done', timestamp: NOW_ISO }] },
-      { id: 'sess-err-w', sessionId: 'sess-err', issueIdentifier: 'LIN-301', issueTitle: 'T', promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken', feedback: [{ message: '[failed] broke', timestamp: NOW_ISO }] }
+      { id: 'sess-err-w', reportsTo: 'sess-err', issueIdentifier: 'LIN-301', issueTitle: 'T', promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken', feedback: [{ message: '[failed] broke', timestamp: NOW_ISO }] }
     ];
     const agentStatus = [{ id: 'as-sess-err', dispatchId: 'sess-err', taskIdentifier: 'LIN-300', action: 'implementation', status: 'completed', summary: 'done', timestamp: NOW_ISO }];
     const app = dashboardOver({

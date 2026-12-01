@@ -62,7 +62,7 @@ around it.
   LIN-1194, still surfaces it), but it surfaces as its own isolated, ungrouped session rather
   than one coherent multi-ticket lane, and it never materializes into the durable
   cross-workspace session store `lib/observation-sessions-materializer.js` builds (its
-  discovery predicate is `kind === 'autopilot' || reportsToOf(row)`) — so it is missing from any
+  discovery predicate is `kind === 'autopilot' || row.reportsTo`) — so it is missing from any
   cross-workspace merged feed. Stamping fixes both. A lane is a leaf: it does its tickets
   in-session and dispatches no workers of its own. Its credential holds no `dispatch` grant, so
   an enqueue from it gets `403 DISPATCH_GRANT_REQUIRED`. (Letting lanes coordinate would need the

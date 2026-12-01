@@ -33,12 +33,12 @@ const ts = (hm) => {
 };
 const T1 = ts('10:00');
 
-function usageEntry({ model = 'anthropic/claude-sonnet-5', costUsd, effort, timestamp = T1, rootItemId } = {}) {
+function usageEntry({ model = 'anthropic/claude-sonnet-5', costUsd, effort, timestamp = T1, stepId } = {}) {
   const payload = { model };
   if (costUsd !== undefined) payload.costUsd = costUsd;
   if (effort !== undefined) payload.effort = effort;
   const entry = { kind: 'usage', timestamp, message: `[usage] ${JSON.stringify(payload)}` };
-  if (rootItemId) entry.rootItemId = rootItemId;
+  if (stepId) entry.stepId = stepId;
   return entry;
 }
 
@@ -53,14 +53,14 @@ function row(overrides = {}) {
     target: 'cli',
     dispatchedAt: T1,
     resolvedAt: T1,
-    rootItemId: 'root-1',
+    stepId: 'root-1',
     feedback: [usageEntry({ costUsd: 4.9 })],
     ...overrides
   };
 }
 
 // Build an app whose dispatch store returns the given queued/history rows,
-// distinguishing the lineage batch query (`rootItemId: {$in: [...]}`) from
+// distinguishing the lineage batch query (`stepId: {$in: [...]}`) from
 // the ordinary issue-scoped page query so both can be asserted on.
 function buildApp({ queued = [], history = [], dispatchQueueStore: dispatchQueueStoreOverride, llmCallLogStore } = {}) {
   const historyCalls = [];
@@ -73,7 +73,7 @@ function buildApp({ queued = [], history = [], dispatchQueueStore: dispatchQueue
     historyCalls.push(opts);
     if (opts.stepId && opts.stepId.$in) {
       const anchors = opts.stepId.$in;
-      let items = history.filter(r => anchors.includes(r.rootItemId) && inSince(r, opts.since));
+      let items = history.filter(r => anchors.includes(r.stepId) && inSince(r, opts.since));
       const total = items.length;
       if (opts.limit) items = items.slice(0, opts.limit);
       return { items, total };
@@ -134,7 +134,7 @@ function lineageCallOf(historyCalls) {
   return historyCalls.find(c => c.stepId && c.stepId.$in); // LIN-4624: the lineage read names the step filter stepId
 }
 function pageCallOf(historyCalls) {
-  return historyCalls.find(c => !(c.rootItemId && c.rootItemId.$in));
+  return historyCalls.find(c => !(c.stepId && c.stepId.$in));
 }
 
 describe('GET /api/proxy/issues/:identifier/cost — validation', () => {
@@ -212,11 +212,11 @@ describe('GET /api/proxy/issues/:identifier/cost — store wiring', () => {
 
   test('the lineage-sibling batch query is UNSCOPED by issueIdentifier and carries the defensive limit', async () => {
     const ownRow = row();
-    // A cross-issue follow-up sharing the same rootItemId, filed under a
+    // A cross-issue follow-up sharing the same stepId, filed under a
     // DIFFERENT issue — must still be fetched and merged for cost correctness.
     const crossIssueSibling = row({
       id: 'row-2', issueIdentifier: 'LIN-99', dispatchedAt: ts('10:10'),
-      feedback: [usageEntry({ costUsd: 9, timestamp: ts('10:20'), rootItemId: 'root-1' })]
+      feedback: [usageEntry({ costUsd: 9, timestamp: ts('10:20'), stepId: 'root-1' })]
     });
     const { app, historyCalls, body: _unused } = buildApp({ history: [ownRow, crossIssueSibling] });
     const { status, body } = await get(app, '/api/proxy/issues/LIN-42/cost');
@@ -265,7 +265,7 @@ describe('GET /api/proxy/issues/:identifier/cost — response shape', () => {
     assert.deepEqual(body.unpriced, []);
     assert.equal(body.noTelemetryCount, 0);
     assert.equal(body.workerSessions.length, 1);
-    assert.equal(body.workerSessions[0].rootItemId, 'root-1');
+    assert.equal(body.workerSessions[0].stepId, 'root-1');
     assert.equal(body.workerSessions[0].kind, 'implementation');
     assert.equal(body.appCalls.calls, 2);
     assert.equal(body.appCalls.costUsd, 0.05);
@@ -324,30 +324,30 @@ describe('GET /api/proxy/issues/:identifier/cost — task-life read (LIN-4404, w
   const daysAgo = (n) => new Date(Date.now() - n * DAY_MS).toISOString();
 
   test('a lineage dispatched 40 days ago is read and priced', async () => {
-    const old = row({ id: 'O', rootItemId: 'O', dispatchedAt: daysAgo(40), resolvedAt: daysAgo(40), feedback: [usageEntry({ costUsd: 6, rootItemId: 'O', timestamp: daysAgo(40) })] });
+    const old = row({ id: 'O', stepId: 'O', dispatchedAt: daysAgo(40), resolvedAt: daysAgo(40), feedback: [usageEntry({ costUsd: 6, stepId: 'O', timestamp: daysAgo(40) })] });
     const { app } = buildApp({ history: [old] });
     const { status, body } = await get(app, '/api/proxy/issues/LIN-42/cost');
 
     assert.equal(status, 200);
     assert.equal(body.noLineage, false);
     assert.equal(body.workerSessions.length, 1);
-    assert.equal(body.workerSessions[0].rootItemId, 'O');
+    assert.equal(body.workerSessions[0].stepId, 'O');
     assert.equal(body.pricedUsd, 6);
     assert.equal(body.totalUsd, 6);
   });
 
   test('an old lineage and a recent one both count: totalUsd is the whole-life figure', async () => {
-    const old = row({ id: 'O', rootItemId: 'O', dispatchedAt: daysAgo(40), resolvedAt: daysAgo(40), feedback: [usageEntry({ costUsd: 6, rootItemId: 'O', timestamp: daysAgo(40) })] });
-    const recent = row({ id: 'N', rootItemId: 'N', feedback: [usageEntry({ costUsd: 1.5, rootItemId: 'N' })] });
+    const old = row({ id: 'O', stepId: 'O', dispatchedAt: daysAgo(40), resolvedAt: daysAgo(40), feedback: [usageEntry({ costUsd: 6, stepId: 'O', timestamp: daysAgo(40) })] });
+    const recent = row({ id: 'N', stepId: 'N', feedback: [usageEntry({ costUsd: 1.5, stepId: 'N' })] });
     const { app } = buildApp({ history: [old, recent] });
     const { body } = await get(app, '/api/proxy/issues/LIN-42/cost');
 
-    assert.deepEqual(body.workerSessions.map(s => s.rootItemId).sort(), ['N', 'O']);
+    assert.deepEqual(body.workerSessions.map(s => s.stepId).sort(), ['N', 'O']);
     assert.equal(body.totalUsd, 7.5);
   });
 
   test('an old snapshot-only lineage stays `dispatches: null`: no request spans are reconstructed', async () => {
-    const old = row({ id: 'O', rootItemId: 'O', dispatchedAt: daysAgo(40), resolvedAt: daysAgo(40), feedback: [usageEntry({ costUsd: 6, rootItemId: 'O', timestamp: daysAgo(40) })] });
+    const old = row({ id: 'O', stepId: 'O', dispatchedAt: daysAgo(40), resolvedAt: daysAgo(40), feedback: [usageEntry({ costUsd: 6, stepId: 'O', timestamp: daysAgo(40) })] });
     const { app } = buildApp({ history: [old] });
     const { body } = await get(app, '/api/proxy/issues/LIN-42/cost');
     assert.equal(body.workerSessions[0].dispatches, null);
@@ -368,7 +368,7 @@ describe('GET /api/proxy/issues/:identifier/cost — task-life read (LIN-4404, w
     const { app } = buildApp({ history: [row()] });
     const { body } = await get(app, '/api/proxy/issues/LIN-42/cost');
     assert.deepEqual(Object.keys(body), ['identifier', 'pricedUsd', 'totalUsd', 'unpriced', 'noTelemetryCount', 'unreadableCount', 'noLineage', 'workerSessions', 'appCalls', 'window']);
-    assert.deepEqual(Object.keys(body.workerSessions[0]), ['rootItemId', 'kind', 'dispatchedAt', 'harness', 'model', 'effort', 'costUsd', 'durationMs', 'tokens', 'byModel', 'dispatches', 'stepId']); // LIN-4624: the new name, additive and last
+    assert.deepEqual(Object.keys(body.workerSessions[0]), ['kind', 'dispatchedAt', 'harness', 'model', 'effort', 'costUsd', 'durationMs', 'tokens', 'byModel', 'dispatches', 'stepId']); // LIN-4627: the old step-id name is gone; the new name stays last
   });
 
   test('both listHistory calls carry no `since` (identity-bounded), and listInHorizon gets the explicit task-life Date', async () => {
@@ -420,8 +420,8 @@ describe('GET /api/proxy/issues/:identifier/cost — task-life read (LIN-4404, w
 // from readTaskCost's readCost call (lib/task-cost-read.js, LIN-4404) turns them red.
 describe('GET /api/proxy/issues/:identifier/cost — only lineages that count under the requested issue (LIN-4147)', () => {
   test('a wake row for LIN-X, re-pointed into an issue-less root, is not priced under LIN-X', async () => {
-    const root = row({ id: 'P', rootItemId: 'P', issueIdentifier: null, kind: 'autopilot', dispatchedAt: ts('10:00'), feedback: [usageEntry({ costUsd: 7, rootItemId: 'P' })] });
-    const wake = row({ id: 'W', rootItemId: 'P', issueIdentifier: 'LIN-X', kind: 'wake', dispatchedAt: ts('11:00'), feedback: [usageEntry({ costUsd: 2, rootItemId: 'P', timestamp: ts('11:00') })] });
+    const root = row({ id: 'P', stepId: 'P', issueIdentifier: null, kind: 'autopilot', dispatchedAt: ts('10:00'), feedback: [usageEntry({ costUsd: 7, stepId: 'P' })] });
+    const wake = row({ id: 'W', stepId: 'P', issueIdentifier: 'LIN-X', kind: 'wake', dispatchedAt: ts('11:00'), feedback: [usageEntry({ costUsd: 2, stepId: 'P', timestamp: ts('11:00') })] });
     const { app } = buildApp({ history: [root, wake] });
     const { status, body } = await get(app, '/api/proxy/issues/LIN-X/cost');
     assert.equal(status, 200);
@@ -432,8 +432,8 @@ describe('GET /api/proxy/issues/:identifier/cost — only lineages that count un
   });
 
   test('a follow-up under LIN-99 inside a LIN-42 root is priced under LIN-42 only, on both route paths', async () => {
-    const root = row({ id: 'R', rootItemId: 'R', issueIdentifier: 'LIN-42', kind: 'implementation', dispatchedAt: ts('10:00'), feedback: [usageEntry({ costUsd: 5, rootItemId: 'R' })] });
-    const followUp = row({ id: 'F', rootItemId: 'R', issueIdentifier: 'LIN-99', kind: 'review', dispatchedAt: ts('11:00'), feedback: [usageEntry({ costUsd: 3, rootItemId: 'R', timestamp: ts('11:00') })] });
+    const root = row({ id: 'R', stepId: 'R', issueIdentifier: 'LIN-42', kind: 'implementation', dispatchedAt: ts('10:00'), feedback: [usageEntry({ costUsd: 5, stepId: 'R' })] });
+    const followUp = row({ id: 'F', stepId: 'R', issueIdentifier: 'LIN-99', kind: 'review', dispatchedAt: ts('11:00'), feedback: [usageEntry({ costUsd: 3, stepId: 'R', timestamp: ts('11:00') })] });
     const history = [root, followUp];
 
     const other = await get(buildApp({ history }).app, '/api/proxy/cost/LIN-99');
@@ -452,8 +452,8 @@ describe('GET /api/proxy/issues/:identifier/cost — only lineages that count un
   test('LIN-4148: a founder the sibling read truncates is still the lineage\'s issue, and the lineage is counted once', async () => {
     // The founder (LIN-42) is the oldest row of its lineage, so a newest-first cap on the sibling read drops it and keeps
     // the follow-up (LIN-99). The founder lookup (lineageIdentityRows) is uncapped, so the lineage keeps its true issue.
-    const root = row({ id: 'R', rootItemId: 'R', issueIdentifier: 'LIN-42', kind: 'implementation', dispatchedAt: ts('10:00'), feedback: [usageEntry({ costUsd: 5, rootItemId: 'R' })] });
-    const followUp = row({ id: 'F', rootItemId: 'R', issueIdentifier: 'LIN-99', kind: 'review', dispatchedAt: ts('11:00'), feedback: [usageEntry({ costUsd: 3, rootItemId: 'R', timestamp: ts('11:00') })] });
+    const root = row({ id: 'R', stepId: 'R', issueIdentifier: 'LIN-42', kind: 'implementation', dispatchedAt: ts('10:00'), feedback: [usageEntry({ costUsd: 5, stepId: 'R' })] });
+    const followUp = row({ id: 'F', stepId: 'R', issueIdentifier: 'LIN-99', kind: 'review', dispatchedAt: ts('11:00'), feedback: [usageEntry({ costUsd: 3, stepId: 'R', timestamp: ts('11:00') })] });
     const history = [root, followUp];
     const identity = stubLineageIdentity(() => history);
     const truncating = {

@@ -39,7 +39,7 @@ import { requireStageWrite } from '../lib/stage-write-gate.js';
 import { Router } from 'express';
 import { badRequest, jsonError, notFound, replyStoreFault } from '../lib/errors.js';
 import { validateFeedbackBody } from '../lib/dispatch-feedback-validation.js';
-import { WIRE_INPUTS, acceptWireNames } from '../lib/wire-names.js';
+import { WIRE_INPUTS, retiredNameRefusal } from '../lib/retired-wire-names.js';
 import { UUID_REGEX } from '../lib/dispatch-validation.js';
 import { buildWakeCredentialProvisioner } from '../lib/wake-credential.js';
 import { readHaltForPoll, POLL_HALT_READ_TIMEOUT_MS } from '../lib/poll-halt.js';
@@ -214,14 +214,14 @@ export function createProxyRunnerRoutes({
     // own workspace.
     const wakeHook = leftoverStep?.forRequest({ baseUrl, workspaceId: req.proxyWorkspaceId ?? null });
 
-    // LIN-4624: the wire names first. `stepId` and the runner's old step-id field are one field; both with different values is refused
-    // (a deliberate exception to LIN-1297's tolerance: guessing would post under the wrong step).
-    const wired = acceptWireNames(WIRE_INPUTS.RUNNER_FEEDBACK, req.body);
-    if (wired.error) {
-      logEvent(req, FEEDBACK_ROUTE, 400);
-      return jsonError(res, 400, wired.error, { code: wired.code, names: wired.names });
+    // LIN-4627 (R4): a retired wire name first. The old step-id field is refused 422 naming `stepId`, whatever its value: the
+    // name is retired, so LIN-1297's tolerance (which drops a bad value) does not apply to it.
+    const refused = retiredNameRefusal(WIRE_INPUTS.RUNNER_FEEDBACK, req.body);
+    if (refused) {
+      logEvent(req, FEEDBACK_ROUTE, refused.status);
+      return jsonError(res, refused.status, refused.error, { code: refused.code, retired: refused.retired, use: refused.use });
     }
-    const validation = validateFeedbackBody(wired.value);
+    const validation = validateFeedbackBody(req.body);
     if (validation.error) {
       // LIN-4541: a retired decision kind is a 422 naming the records route; every other refusal is the 400 it always was.
       if (validation.status === 422) {

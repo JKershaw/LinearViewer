@@ -227,7 +227,7 @@ describe('LIN-4556: addFeedback with a key (MangoDB)', () => {
 
   test('a keyed duplicate [done] runs no run-record, wake or closer step, and the parent wakes once', async () => {
     const store = mangoStore();
-    const child = await taken(store, { sessionId: 'parent-S1', subscription: 'everything' });
+    const child = await taken(store, { reportsTo: 'parent-S1', subscription: 'everything' });
     const calls = { runRecords: 0, planWake: 0, deliverWake: 0, closeLineage: 0 };
     for (const [name, counter] of [['_runRecordsSeam', 'runRecords'], ['_planWake', 'planWake'], ['_deliverWake', 'deliverWake'], ['closeLineageRows', 'closeLineage']]) {
       const real = store[name].bind(store);
@@ -235,9 +235,9 @@ describe('LIN-4556: addFeedback with a key (MangoDB)', () => {
     }
 
     const doneKey = `${KEY}:done`;
-    const first = await store.addFeedback(child._id, URL_KEY, { message: '[done] shipped', rootItemId: '22222222-2222-4222-8222-222222222222', key: doneKey }, LABEL);
+    const first = await store.addFeedback(child._id, URL_KEY, { message: '[done] shipped', stepId: '22222222-2222-4222-8222-222222222222', key: doneKey }, LABEL);
     const after1 = { ...calls };
-    const second = await store.addFeedback(child._id, URL_KEY, { message: '[done] shipped', rootItemId: '22222222-2222-4222-8222-222222222222', key: doneKey }, LABEL);
+    const second = await store.addFeedback(child._id, URL_KEY, { message: '[done] shipped', stepId: '22222222-2222-4222-8222-222222222222', key: doneKey }, LABEL);
 
     // The wake enqueue itself was already once-only per producing item (LIN-1357's CAS); what the
     // key adds is that the duplicate runs none of the post-append steps at all.

@@ -42,7 +42,7 @@ function rowOf({ collection, historyCollection }, id) {
 async function takenWorker(store) {
   const worker = await store.addItem(URL_KEY, {
     prompt: 'do the thing', kind: 'implementation', issueIdentifier: 'LIN-42',
-    sessionId: PARENT, subscription: 'everything'
+    reportsTo: PARENT, subscription: 'everything'
   });
   await store.takeItem(worker._id, URL_KEY, 'token-a');
   return worker;

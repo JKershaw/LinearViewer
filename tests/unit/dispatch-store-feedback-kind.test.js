@@ -1,5 +1,5 @@
 /**
- * Unit tests for persisting the additive feedback-entry `kind`/`rootItemId`
+ * Unit tests for persisting the additive feedback-entry `kind`/`stepId`
  * fields in DispatchQueueStore#addFeedback (LIN-1297). The store trusts what
  * it is given (the route is the validation boundary, see feedback-route level
  * tests in tests/e2e/dispatch.spec.js) — these tests pin the storage shape:
@@ -30,26 +30,26 @@ async function takenItem(store) {
   return item;
 }
 
-describe('addFeedback persists kind/rootItemId (LIN-1297)', () => {
-  test('a valid kind + rootItemId persist onto the stored feedback entry', async () => {
+describe('addFeedback persists kind/stepId (LIN-1297)', () => {
+  test('a valid kind + stepId persist onto the stored feedback entry', async () => {
     const store = makeStore();
     const item = await takenItem(store);
-    const rootItemId = '11111111-2222-3333-4444-555555555555';
+    const stepId = '11111111-2222-3333-4444-555555555555';
 
     const res = await store.addFeedback(
       item._id,
       URL_KEY,
-      { message: 'Heartbeat', kind: 'heartbeat', stepId: rootItemId },
+      { message: 'Heartbeat', kind: 'heartbeat', stepId: stepId },
       'token-a'
     );
 
     assert.ok(res && res.success);
     const doc = store.historyCollection._docs.find(d => d._id === item._id);
     assert.equal(doc.feedback[0].kind, 'heartbeat');
-    assert.equal(doc.feedback[0].stepId, rootItemId);
+    assert.equal(doc.feedback[0].stepId, stepId);
   });
 
-  test('omitted kind/rootItemId are absent (not null) on the stored entry, byte-identical to prior shape', async () => {
+  test('omitted kind/stepId are absent (not null) on the stored entry, byte-identical to prior shape', async () => {
     const store = makeStore();
     const item = await takenItem(store);
 
@@ -63,7 +63,7 @@ describe('addFeedback persists kind/rootItemId (LIN-1297)', () => {
       timestamp: doc.feedback[0].timestamp
     });
     assert.ok(!('kind' in doc.feedback[0]));
-    assert.ok(!('rootItemId' in doc.feedback[0]));
+    assert.ok(!('stepId' in doc.feedback[0]));
   });
 
   test('the store persists whatever it is given — validation is the caller/route concern', async () => {
@@ -86,23 +86,23 @@ describe('addFeedback persists kind/rootItemId (LIN-1297)', () => {
     assert.ok(FEEDBACK_ENTRY_KINDS.includes('usage'));
   });
 
-  test('LIN-1425: a kind:"usage" feedback entry persists, keyed on rootItemId', async () => {
+  test('LIN-1425: a kind:"usage" feedback entry persists, keyed on stepId', async () => {
     const store = makeStore();
     const item = await takenItem(store);
-    const rootItemId = '11111111-2222-3333-4444-555555555555';
+    const stepId = '11111111-2222-3333-4444-555555555555';
     const message = '[usage] {"schema":1,"harness":"claude-code","model":"claude-opus-4-8","inputTokens":5529,"outputTokens":25811,"cacheCreationInputTokens":145449,"cacheCreation1hInputTokens":144502,"cacheReadInputTokens":4588835,"costUsd":null}';
 
     const res = await store.addFeedback(
       item._id,
       URL_KEY,
-      { message, kind: 'usage', stepId: rootItemId },
+      { message, kind: 'usage', stepId: stepId },
       'token-a'
     );
 
     assert.ok(res && res.success);
     const doc = store.historyCollection._docs.find(d => d._id === item._id);
     assert.equal(doc.feedback[0].kind, 'usage');
-    assert.equal(doc.feedback[0].stepId, rootItemId);
+    assert.equal(doc.feedback[0].stepId, stepId);
     assert.equal(doc.feedback[0].message, message);
   });
 
@@ -119,20 +119,20 @@ describe('addFeedback persists kind/rootItemId (LIN-1297)', () => {
   test('LIN-2180: a kind:"decision" feedback entry persists as given', async () => {
     const store = makeStore();
     const item = await takenItem(store);
-    const rootItemId = '11111111-2222-3333-4444-555555555555';
+    const stepId = '11111111-2222-3333-4444-555555555555';
     const message = '[decision] escalation ruling: proceed';
 
     const res = await store.addFeedback(
       item._id,
       URL_KEY,
-      { message, kind: 'decision', stepId: rootItemId },
+      { message, kind: 'decision', stepId: stepId },
       'token-a'
     );
 
     assert.ok(res && res.success);
     const doc = store.historyCollection._docs.find(d => d._id === item._id);
     assert.equal(doc.feedback[0].kind, 'decision');
-    assert.equal(doc.feedback[0].stepId, rootItemId);
+    assert.equal(doc.feedback[0].stepId, stepId);
     assert.equal(doc.feedback[0].message, message);
   });
 
@@ -145,10 +145,10 @@ describe('addFeedback persists kind/rootItemId (LIN-1297)', () => {
     // would (listHistory), pinning that 'decision' survives that hop AS SUCH.
     const store = makeStore();
     const item = await takenItem(store);
-    const rootItemId = '11111111-2222-3333-4444-555555555555';
+    const stepId = '11111111-2222-3333-4444-555555555555';
     const message = '[decision] {"decision_id":"d-1","question":"proceed?"}';
 
-    await store.addFeedback(item._id, URL_KEY, { message, kind: 'decision', stepId: rootItemId }, 'token-a');
+    await store.addFeedback(item._id, URL_KEY, { message, kind: 'decision', stepId: stepId }, 'token-a');
 
     const { items } = await store.listHistoryWithBodies(URL_KEY, { limit: 100 });
     const formatted = items.find((i) => i._id === item._id || i.id === item._id);
@@ -160,20 +160,20 @@ describe('addFeedback persists kind/rootItemId (LIN-1297)', () => {
   test('LIN-1427: a kind:"refusal" feedback entry posted at a [blocked] finalize boundary persists as given', async () => {
     const store = makeStore();
     const item = await takenItem(store);
-    const rootItemId = '11111111-2222-3333-4444-555555555555';
+    const stepId = '11111111-2222-3333-4444-555555555555';
     const message = '[blocked] refused to proceed: task required bypassing a safety control';
 
     const res = await store.addFeedback(
       item._id,
       URL_KEY,
-      { message, kind: 'refusal', stepId: rootItemId },
+      { message, kind: 'refusal', stepId: stepId },
       'token-a'
     );
 
     assert.ok(res && res.success);
     const doc = store.historyCollection._docs.find(d => d._id === item._id);
     assert.equal(doc.feedback[0].kind, 'refusal');
-    assert.equal(doc.feedback[0].stepId, rootItemId);
+    assert.equal(doc.feedback[0].stepId, stepId);
     assert.equal(doc.feedback[0].message, message);
   });
 });

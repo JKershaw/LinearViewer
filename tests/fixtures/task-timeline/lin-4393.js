@@ -12,7 +12,7 @@
 
 export const LIN_4393_SESSIONS = [
   {
-    rootItemId: 'aac50384-a59a-4497-8e6d-fde2bb158b41',
+    stepId: 'aac50384-a59a-4497-8e6d-fde2bb158b41',
     kind: 'autopilot',
     dispatchedAt: '2026-11-08T14:45:06.721Z',
     harness: 'claude-code',
@@ -134,7 +134,7 @@ export const LIN_4393_SESSIONS = [
     incomplete: false
   },
   {
-    rootItemId: '0af0901c-705d-404e-ba31-f391a8a8b4ce',
+    stepId: '0af0901c-705d-404e-ba31-f391a8a8b4ce',
     kind: 'close-out',
     dispatchedAt: '2026-11-08T15:33:19.785Z',
     harness: 'claude-code',
@@ -166,7 +166,7 @@ export const LIN_4393_SESSIONS = [
     incomplete: false
   },
   {
-    rootItemId: 'ed2ccbe7-bf13-432a-a52e-59572d778a19',
+    stepId: 'ed2ccbe7-bf13-432a-a52e-59572d778a19',
     kind: 'review',
     dispatchedAt: '2026-11-08T15:30:40.944Z',
     harness: 'claude-code',
@@ -198,7 +198,7 @@ export const LIN_4393_SESSIONS = [
     incomplete: false
   },
   {
-    rootItemId: '3878654a-a0d9-4a4d-a12d-06a30a3bb027',
+    stepId: '3878654a-a0d9-4a4d-a12d-06a30a3bb027',
     kind: 'implementation',
     dispatchedAt: '2026-11-08T14:52:21.848Z',
     harness: 'claude-code',
@@ -248,7 +248,7 @@ export const LIN_4393_SESSIONS = [
     incomplete: false
   },
   {
-    rootItemId: '68f67079-d12b-4554-92f9-1d3abc83a0ea',
+    stepId: '68f67079-d12b-4554-92f9-1d3abc83a0ea',
     kind: 'plan',
     dispatchedAt: '2026-11-08T14:47:43.984Z',
     harness: 'claude-code',
@@ -280,7 +280,7 @@ export const LIN_4393_SESSIONS = [
     incomplete: false
   },
   {
-    rootItemId: '8887e5bc-4460-4b5a-94a7-bd57a320ff8a',
+    stepId: '8887e5bc-4460-4b5a-94a7-bd57a320ff8a',
     kind: 'scoping',
     dispatchedAt: '2026-11-08T14:45:51.091Z',
     harness: 'claude-code',
@@ -312,7 +312,7 @@ export const LIN_4393_SESSIONS = [
     incomplete: false
   },
   {
-    rootItemId: '2430d226-73cd-4430-b127-37fc5b90167b',
+    stepId: '2430d226-73cd-4430-b127-37fc5b90167b',
     kind: 'survey-place',
     dispatchedAt: '2026-11-08T14:41:00.074Z',
     harness: 'claude-code',
@@ -344,7 +344,7 @@ export const LIN_4393_SESSIONS = [
     incomplete: false
   },
   {
-    rootItemId: '26ea49ac-7386-4378-a925-da99cbf1f75d',
+    stepId: '26ea49ac-7386-4378-a925-da99cbf1f75d',
     kind: 'survey-task',
     dispatchedAt: '2026-11-08T14:40:59.557Z',
     harness: 'claude-code',

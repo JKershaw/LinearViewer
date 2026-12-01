@@ -208,7 +208,7 @@ describe('R1 — dispatchQueueLimiter is applied to this route (behavioral, not 
 
     const statuses = [];
     for (let i = 0; i < 31; i++) {
-      const res = await post(app, PATH, { sessionId: 'sess-done', prompt: `p${i}` });
+      const res = await post(app, PATH, { runId: 'sess-done', prompt: `p${i}` });
       statuses.push(res.status);
     }
     process.env.NODE_ENV = 'test';
@@ -224,11 +224,11 @@ describe('R1 — dispatchQueueLimiter is applied to this route (behavioral, not 
 // ─── Missing-session guard (LIN-2433 ledger #3) ────────────────────────────
 
 describe('missing-session guard', () => {
-  test('an unknown sessionId is a clean 404, never a 500 from the helper\'s unguarded dereference', async () => {
+  test('an unknown runId is a clean 404, never a 500 from the helper\'s unguarded dereference', async () => {
     const { dispatchQueueStore, agentStatusStore, proxyTokenStore, addItemCalls } = makeStores({ history: [] });
     const app = buildApp({ dispatchQueueStore, agentStatusStore, proxyTokenStore });
 
-    const res = await post(app, PATH, { sessionId: 'does-not-exist', prompt: 'p' });
+    const res = await post(app, PATH, { runId: 'does-not-exist', prompt: 'p' });
 
     assert.strictEqual(res.status, 404);
     assert.match(res.json.error, /does-not-exist/);
@@ -244,7 +244,7 @@ describe('dash/local anchor mapping', () => {
       makeStores({ history: dashAnchorHistory() });
     const app = buildApp({ dispatchQueueStore, agentStatusStore, proxyTokenStore });
 
-    const res = await post(app, PATH, { sessionId: 'sess-dash', prompt: 'p' });
+    const res = await post(app, PATH, { runId: 'sess-dash', prompt: 'p' });
 
     assert.strictEqual(res.status, 422);
     assert.match(res.json.error, /only cli and web sessions can be followed up/);
@@ -256,7 +256,7 @@ describe('dash/local anchor mapping', () => {
       makeStores({ history: localAnchorHistory() });
     const app = buildApp({ dispatchQueueStore, agentStatusStore, proxyTokenStore });
 
-    const res = await post(app, PATH, { sessionId: 'sess-local', prompt: 'p' });
+    const res = await post(app, PATH, { runId: 'sess-local', prompt: 'p' });
 
     assert.strictEqual(res.status, 422);
     assert.match(res.json.error, /only cli and web sessions can be followed up/);
@@ -266,14 +266,14 @@ describe('dash/local anchor mapping', () => {
 
 // ─── Body narrowing — the guardrail's teeth ────────────────────────────────
 
-describe('body narrowing — only sessionId/prompt are read from the client', () => {
+describe('body narrowing — only runId/prompt are read from the client', () => {
   test('client-supplied target/force/followUpTo are ignored outright — the enqueued item carries the DERIVED values', async () => {
     const { dispatchQueueStore, agentStatusStore, proxyTokenStore, addItemCalls } =
       makeStores({ history: terminalCliHistory() });
     const app = buildApp({ dispatchQueueStore, agentStatusStore, proxyTokenStore });
 
     const res = await post(app, PATH, {
-      sessionId: 'sess-done', prompt: 'do the next thing',
+      runId: 'sess-done', prompt: 'do the next thing',
       // A hostile/buggy client asserting fields this route must never read for these purposes.
       target: 'web', force: false, followUpTo: 'evil-injected-id',
     });
@@ -301,7 +301,7 @@ describe('enqueue goes through createDispatchItem, never dispatchQueueStore.addI
       makeStores({ history: terminalCliHistory() });
     const app = buildApp({ dispatchQueueStore, agentStatusStore, proxyTokenStore });
 
-    const res = await post(app, PATH, { sessionId: 'sess-done', prompt: 'p' });
+    const res = await post(app, PATH, { runId: 'sess-done', prompt: 'p' });
 
     assert.strictEqual(res.status, 200);
     const { item } = addItemCalls[0];
@@ -327,7 +327,7 @@ describe('auth gate — attended, session-authed requests only', () => {
       session: { features: { flightCompanion: true } }, // no accountId
     });
 
-    const res = await post(app, PATH, { sessionId: 'sess-done', prompt: 'p' });
+    const res = await post(app, PATH, { runId: 'sess-done', prompt: 'p' });
 
     assert.strictEqual(res.status, 401);
     assert.strictEqual(addItemCalls.length, 0);
@@ -345,7 +345,7 @@ describe('feature gate', () => {
       session: { accountId: 'u1', features: { flightCompanion: false } },
     });
 
-    const res = await post(app, PATH, { sessionId: 'sess-done', prompt: 'p' });
+    const res = await post(app, PATH, { runId: 'sess-done', prompt: 'p' });
 
     assert.strictEqual(res.status, 403);
     assert.strictEqual(addItemCalls.length, 0);
@@ -364,7 +364,7 @@ describe('no LLM call is made or re-entered on the approval path', () => {
       createToolCatalog: poisonedCreateToolCatalog(),
     });
 
-    const res = await post(app, PATH, { sessionId: 'sess-done', prompt: 'p' });
+    const res = await post(app, PATH, { runId: 'sess-done', prompt: 'p' });
 
     assert.strictEqual(res.status, 200, 'a real model-call throw would have surfaced as a 500 here — it did not');
     assert.strictEqual(addItemCalls.length, 1);
@@ -382,7 +382,7 @@ describe('finalizePrompt mirrors send_follow_up\'s own bootstrap-provisioning br
     });
     const app = buildApp({ dispatchQueueStore, agentStatusStore, proxyTokenStore });
 
-    const res = await post(app, PATH, { sessionId: 'sess-done', prompt: 'p' });
+    const res = await post(app, PATH, { runId: 'sess-done', prompt: 'p' });
 
     assert.strictEqual(res.status, 200);
     assert.strictEqual(mintCalls.length, 1, 'shouldUseMcpTokenField(claude-code) must trigger exactly one mint');
@@ -398,7 +398,7 @@ describe('finalizePrompt mirrors send_follow_up\'s own bootstrap-provisioning br
     });
     const app = buildApp({ dispatchQueueStore, agentStatusStore, proxyTokenStore });
 
-    const res = await post(app, PATH, { sessionId: 'sess-done', prompt: 'p' });
+    const res = await post(app, PATH, { runId: 'sess-done', prompt: 'p' });
 
     assert.strictEqual(res.status, 200);
     assert.strictEqual(mintCalls.length, 0, 'a prose/blank harness must never attempt a mint');

@@ -98,7 +98,7 @@ async function seedFinishedRun(page, { variant = 'standard', stopAt = 'pr' } = {
   const anchorId = (await anchor.json()).item.id;
 
   const worker = await page.request.post(`/workspace/${URL_KEY}/api/dispatch`, {
-    data: { prompt: 'implement', promptName: 'implementation', kind: 'implementation', issueIdentifier: 'LOCAL-CO1', issueTitle: 'Runner', target: 'cli', sessionId: anchorId },
+    data: { prompt: 'implement', promptName: 'implementation', kind: 'implementation', issueIdentifier: 'LOCAL-CO1', issueTitle: 'Runner', target: 'cli', reportsTo: anchorId },
   });
   expect(worker.status(), `worker seed failed: ${await worker.text()}`).toBe(201);
   const workerId = (await worker.json()).item.id;

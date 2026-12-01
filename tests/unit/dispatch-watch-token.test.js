@@ -86,7 +86,7 @@ describe('getItemWatchToken', () => {
     assert.equal(await store.getItemWatchToken(URLKEY, root._id), t);
   });
 
-  test('legacy anchor tier: a sessionGroupId row with no doc-level rootItemId resolves its anchor from its tagged entry', async () => {
+  test('legacy anchor tier: a runId row with no doc-level stepId resolves its anchor from its tagged entry', async () => {
     const store = makeStore();
     const legacy = await dispatchTaken(store, { prompt: 'legacy' });
     await store.addFeedback(legacy._id, URLKEY, { message: '[working]', stepId: 'ANCHOR-1' }, TOKEN);

@@ -174,12 +174,12 @@ function fakeStore({ fault = null } = {}) {
 }
 
 describe('postUsage — the shared flow', () => {
-  test('the rootItemId is the taken row’s anchor, never the body’s, and itemId and issueIdentifier come from the row', async () => {
-    const queue = fakeQueue({ _id: ITEM, rootItemId: ROOT, issueIdentifier: 'LIN-42' });
+  test('the stepId is the taken row’s anchor, never the body’s, and itemId and issueIdentifier come from the row', async () => {
+    const queue = fakeQueue({ _id: ITEM, stepId: ROOT, issueIdentifier: 'LIN-42' });
     const store = fakeStore();
     const out = await postUsage({
       dispatchQueueStore: queue, store, itemId: ITEM, urlKey: 'acme', tokenLabel: 'consumer',
-      body: { rootItemId: 'attacker-chosen-lineage', records: [rec('msg_1')] }, now: new Date('2026-11-04T03:00:00Z')
+      body: { stepId: 'attacker-chosen-lineage', records: [rec('msg_1')] }, now: new Date('2026-11-04T03:00:00Z')
     });
     assert.equal(out.status, 200);
     assert.deepEqual(out.body, { applied: ['msg_1'], rejected: [] });
@@ -190,7 +190,7 @@ describe('postUsage — the shared flow', () => {
     assert.equal(store.upserts[0].urlKey, 'acme');
   });
 
-  test('a row with no rootItemId anchors on its own id (stepKeyOf)', async () => {
+  test('a row with no stepId anchors on its own id (stepKeyOf)', async () => {
     const store = fakeStore();
     await postUsage({ dispatchQueueStore: fakeQueue({ _id: ITEM }), store, itemId: ITEM, urlKey: 'acme', tokenLabel: 'consumer', body: { records: [rec('m')] } });
     assert.equal(store.upserts[0].stepId, ITEM);

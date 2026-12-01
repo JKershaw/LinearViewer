@@ -281,11 +281,11 @@ describe('trim + the LIN-1751 guard, end-to-end', () => {
     // Two distinct tasks dispatched under this run so far.
     await createDispatchItem({
       store, urlKey: 'acme', prompt: 'do LIN-1', kind: 'implementation',
-      fields: { issueIdentifier: 'LIN-1', sessionId }
+      fields: { issueIdentifier: 'LIN-1', reportsTo: sessionId }
     });
     await createDispatchItem({
       store, urlKey: 'acme', prompt: 'do LIN-2', kind: 'implementation',
-      fields: { issueIdentifier: 'LIN-2', sessionId }
+      fields: { issueIdentifier: 'LIN-2', reportsTo: sessionId }
     });
 
     // Trim to 0 remaining (per the acceptance sketch): the current count IS
@@ -297,7 +297,7 @@ describe('trim + the LIN-1751 guard, end-to-end', () => {
     await assert.rejects(
       () => createDispatchItem({
         store, urlKey: 'acme', prompt: 'do LIN-3', kind: 'implementation',
-        fields: { issueIdentifier: 'LIN-3', sessionId }
+        fields: { issueIdentifier: 'LIN-3', reportsTo: sessionId }
       }),
       err => err.status === 409 && err.budgetExhausted?.code === 'BUDGET_EXHAUSTED',
       'trim must make the run refuse a genuinely new task at the next boundary'
@@ -308,7 +308,7 @@ describe('trim + the LIN-1751 guard, end-to-end', () => {
     // already in progress.
     const reviewDispatch = await createDispatchItem({
       store, urlKey: 'acme', prompt: 'review LIN-1', kind: 'review',
-      fields: { issueIdentifier: 'LIN-1', sessionId }
+      fields: { issueIdentifier: 'LIN-1', reportsTo: sessionId }
     });
     assert.ok(reviewDispatch._id, 'the already-counted task\'s continuation must still be admitted after trim');
   });

@@ -44,7 +44,7 @@ export function tokenAuthenticator(tokenStore) {
     req.proxyWrites = result.writes ?? null;
     req.proxyWritesTarget = result.writesTarget ?? null;
     req.proxyOrigin = result.origin ?? null;
-    req.proxyPassId = result.runRecordId ?? null;
+    req.proxyPassId = result.passId ?? null;
     next();
   };
 }
@@ -96,7 +96,7 @@ export async function createRecordsRouteHarness({ harness, urlKey, tickets, peop
 
   /** Mint a dispatch credential for one run (its writes are the run's stage, filed under that run). */
   async function mintRunToken(runId, label = `run ${runId}`) {
-    const { token } = await tokenStore.createToken(urlKey, { label, scope: READ_WRITE, writes: WRITES.NONE, origin: TOKEN_ORIGIN.DISPATCH, runRecordId: runId });
+    const { token } = await tokenStore.createToken(urlKey, { label, scope: READ_WRITE, writes: WRITES.NONE, origin: TOKEN_ORIGIN.DISPATCH, passId: runId });
     return token;
   }
 

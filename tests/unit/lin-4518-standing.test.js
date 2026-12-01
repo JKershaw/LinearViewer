@@ -83,7 +83,7 @@ const post = (token, body) => rh.post('/api/proxy/records', token, body);
 
 async function addChange(n, sha) {
   prs.set(n, { sha, merged: false });
-  const r = await post(tokens.impl, { kind: 'change', in: taskId, ref: prUrl(n), head: sha, run: 'row-impl' });
+  const r = await post(tokens.impl, { kind: 'change', in: taskId, ref: prUrl(n), head: sha, pass: 'row-impl' });
   assert.equal(r.status, 201, `the change write was refused: ${JSON.stringify(r.body)}`);
   return r.body.id;
 }
@@ -99,7 +99,7 @@ const clock = (iso) => { store.now = () => new Date(iso); };
 async function reviewOn(changeIds, heads) {
   const v = await post(tokens.review, {
     kind: 'verdict', judgement: 'review', outcome: 'approve', reasoning: 'read at the head named',
-    on: changeIds, heads, run: 'row-review',
+    on: changeIds, heads, pass: 'row-review',
   });
   assert.equal(v.status, 201, `the review verdict was refused: ${JSON.stringify(v.body)}`);
   return v.body.id;
@@ -198,7 +198,7 @@ describe('witness 5: close-out after the review, and the blind read on record, r
   test('the latest blind read on record is the blind read on record, wherever it falls against the review (LIN-4544)', async () => {
     clock('2026-11-21T11:00:00.000Z');
     const c = await addChange(108, 'H1');
-    const b0 = await post(tokens.blind, { kind: 'verdict', judgement: 'blind-read', outcome: 'same', reasoning: 'early', on: [c], heads: { [c]: 'H1' }, run: 'row-blind' });
+    const b0 = await post(tokens.blind, { kind: 'verdict', judgement: 'blind-read', outcome: 'same', reasoning: 'early', on: [c], heads: { [c]: 'H1' }, pass: 'row-blind' });
     assert.equal(b0.status, 201, `early blind read refused: ${JSON.stringify(b0.body)}`);
     let s = await standing();
     // With no review on record, the latest blind read stands (readTrail's latestBlindRead does the same).
@@ -207,7 +207,7 @@ describe('witness 5: close-out after the review, and the blind read on record, r
     s = await standing();
     assert.equal(s.blindRead.outcome, 'same', 'a read on record stands through a later review: one read per change');
     clock('2026-11-21T11:50:00.000Z');
-    const b1 = await post(tokens.blind, { kind: 'verdict', judgement: 'blind-read', outcome: 'better', reasoning: 'late', on: [c], heads: { [c]: 'H1' }, run: 'row-blind' });
+    const b1 = await post(tokens.blind, { kind: 'verdict', judgement: 'blind-read', outcome: 'better', reasoning: 'late', on: [c], heads: { [c]: 'H1' }, pass: 'row-blind' });
     assert.equal(b1.status, 201, `late blind read refused: ${JSON.stringify(b1.body)}`);
     s = await standing();
     assert.equal(s.blindRead.outcome, 'better');
@@ -397,7 +397,7 @@ describe('witness 11 (finding d115ccd8): trailOfStanding carries the verdict, st
     const b = await addChange(212, 'B1');
     await reviewOn([a, b], { [a]: 'A1', [b]: 'B1' });
     clock('2026-11-21T11:10:00.000Z');
-    const bl = await post(tokens.blind, { kind: 'verdict', judgement: 'blind-read', outcome: 'same', reasoning: 'read both', on: [a, b], heads: { [a]: 'A1', [b]: 'B1' }, run: 'row-blind' });
+    const bl = await post(tokens.blind, { kind: 'verdict', judgement: 'blind-read', outcome: 'same', reasoning: 'read both', on: [a, b], heads: { [a]: 'A1', [b]: 'B1' }, pass: 'row-blind' });
     assert.equal(bl.status, 201, `blind read refused: ${JSON.stringify(bl.body)}`);
     prs.set(212, { sha: 'B2', merged: false });
     clock('2026-11-21T11:30:00.000Z');
@@ -429,7 +429,7 @@ describe('witness 12 (finding 6d32cb5a): an audit\'s notes PR is the change its 
   test('a change the backstop wrote for an audit run is the notes PR and is in the landing; an implementation run\'s change is not', async () => {
     clock('2026-11-21T10:00:00.000Z');
     await store.openRun(URL_KEY, { id: 'row-audit', stage: 'retrospective-audit', taskId, lineage: 'row-root', at: '2026-11-21T10:00:00.000Z' });
-    // An implementation run on the task. It must be a task run: standingOf reads only runs whose `in` is the task, so
+    // An implementation run on the task. It must be a task pass: standingOf reads only runs whose `in` is the task, so
     // a run opened without a task would make the stage filter untestable. (beforeEach's row-impl has no task.)
     await store.openRun(URL_KEY, { id: 'row-impl-task', stage: 'implementation', taskId, lineage: 'row-root', at: '2026-11-21T10:00:00.000Z' });
     // The backstop's shape: written under the backstop's name (not the audit), with the audit run as its run.
@@ -468,7 +468,7 @@ describe('witness 13 (finding 398df7e5): the landing and the standing cut the ro
     await store.endRun(URL_KEY, 'row-close-w13', { state: 'done', at: '2026-11-21T10:25:00.000Z' });
     clock('2026-11-21T10:30:00.000Z');
     await reviewOn([open], { [open]: 'H1' });
-    // A later write to the ended run: its current instant moves past the review, but its end stays at 10:25.
+    // A later write to the ended pass: its current instant moves past the review, but its end stays at 10:25.
     await store.revise(URL_KEY, 'row-close-w13', { fields: { stage: 'close-out' } }, { at: '2026-11-21T10:35:00.000Z', reason: 'a later write to the ended run' });
 
     const fromStore = await readLanding({ recordsStore: store, urlKey: URL_KEY, taskId });

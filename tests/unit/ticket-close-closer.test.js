@@ -319,7 +319,7 @@ describe('ticket-close-closer (LIN-3366)', () => {
       await close(); // closes both rows
       await reverse('a', 'dec-a');
       // Human re-opens the ruling: un-retire the carrier row too (as the dashboard does by deleting bookkeeping).
-      // LIN-4623: a store write moves the row's lineage inputs (`lineageBasis`), so its stored step state is re-derived.
+      // LIN-4623: a store write moves the row's lineage inputs (`stepBasis`), so its stored step state is re-derived.
       await history.updateOne({ _id: 'a' }, { $set: { bookkeeping: null }, $inc: { stepBasis: 1 } });
       const first = await close();
       const second = await close();

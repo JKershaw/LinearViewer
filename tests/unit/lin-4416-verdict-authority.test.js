@@ -80,13 +80,13 @@ const post = (path, token, body) => rh.post(path, token, body);
 const records = (token, body) => post('/api/proxy/records', token, body);
 
 async function addChange(sha = 'H1') {
-  const r = await records(tokens.impl, { kind: 'change', in: taskId, ref: PR, head: sha, run: 'row-impl' });
+  const r = await records(tokens.impl, { kind: 'change', in: taskId, ref: PR, head: sha, pass: 'row-impl' });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   return r.body.id;
 }
 
 const reviewBody = (changeId, run, outcome = 'approve') => ({
-  kind: 'verdict', in: taskId, judgement: 'review', outcome, reasoning: 'read at H1', on: [changeId], heads: { [changeId]: 'H1' }, run,
+  kind: 'verdict', in: taskId, judgement: 'review', outcome, reasoning: 'read at H1', on: [changeId], heads: { [changeId]: 'H1' }, pass: run,
 });
 
 /** The refusal names the judging stage, on the judgement field. */
@@ -113,9 +113,9 @@ describe('witness 1: a verdict is added only by the stage that judges it', () =>
   });
 
   test('plan-review and blind-read are held to their own judges the same way', async () => {
-    const plan = await records(tokens.impl, { kind: 'plan', in: taskId, says: 'Build it.', order: 1, to: 'implementation', run: 'row-impl' });
+    const plan = await records(tokens.impl, { kind: 'plan', in: taskId, says: 'Build it.', order: 1, to: 'implementation', pass: 'row-impl' });
     assert.equal(plan.status, 201, JSON.stringify(plan.body));
-    const pr = (run) => ({ kind: 'verdict', in: taskId, judgement: 'plan-review', outcome: 'approve', reasoning: 'ok', on: plan.body.id, run });
+    const pr = (run) => ({ kind: 'verdict', in: taskId, judgement: 'plan-review', outcome: 'approve', reasoning: 'ok', on: plan.body.id, pass: run });
     refusedNamingJudge(await records(tokens.review, pr('row-review')), 'plan-review');
     assert.equal((await records(tokens.planReview, pr('row-plan-review'))).status, 201);
     const blind = await writes.add({ urlKey: URL_KEY, kind: 'verdict', input: { in: taskId, judgement: 'blind-read', outcome: 'same', on: plan.body.id }, by: 'review' });
@@ -147,9 +147,9 @@ describe('witness 2: a verdict is revised or linked only by its judge', () => {
     const changeId = await addChange();
     const v = await records(tokens.review, reviewBody(changeId, 'row-review', 'request-changes'));
     assert.equal(v.status, 201, JSON.stringify(v.body));
-    refusedNamingJudge(await post(`/api/proxy/records/${v.body.id}/revise`, tokens.impl, { outcome: 'approve', reason: 'fixed', run: 'row-impl' }), 'review');
+    refusedNamingJudge(await post(`/api/proxy/records/${v.body.id}/revise`, tokens.impl, { outcome: 'approve', reason: 'fixed', pass: 'row-impl' }), 'review');
     refusedNamingJudge(await post(`/api/proxy/records/${v.body.id}/revise`, tokens.john, { outcome: 'approve', reason: 'I say so' }), 'review');
-    const own = await post(`/api/proxy/records/${v.body.id}/revise`, tokens.review, { outcome: 'approve', reason: 're-read', run: 'row-review' });
+    const own = await post(`/api/proxy/records/${v.body.id}/revise`, tokens.review, { outcome: 'approve', reason: 're-read', pass: 'row-review' });
     assert.equal(own.status, 200, JSON.stringify(own.body));
     assert.equal(own.body.fields.outcome, 'approve');
   });
@@ -165,9 +165,9 @@ describe('witness 2: a verdict is revised or linked only by its judge', () => {
   test('a link to a verdict by a non-judge is refused; by the judge it lands', async () => {
     const changeId = await addChange();
     const v = await records(tokens.review, reviewBody(changeId, 'row-review'));
-    const f = await records(tokens.impl, { kind: 'finding', in: taskId, to: 'close-out', says: 'Add the test.', run: 'row-impl' });
-    refusedNamingJudge(await post(`/api/proxy/records/${v.body.id}/link`, tokens.impl, { about: [f.body.id], run: 'row-impl' }), 'review');
-    const own = await post(`/api/proxy/records/${v.body.id}/link`, tokens.review, { about: [f.body.id], run: 'row-review' });
+    const f = await records(tokens.impl, { kind: 'finding', in: taskId, to: 'close-out', says: 'Add the test.', pass: 'row-impl' });
+    refusedNamingJudge(await post(`/api/proxy/records/${v.body.id}/link`, tokens.impl, { about: [f.body.id], pass: 'row-impl' }), 'review');
+    const own = await post(`/api/proxy/records/${v.body.id}/link`, tokens.review, { about: [f.body.id], pass: 'row-review' });
     assert.equal(own.status, 200, JSON.stringify(own.body));
   });
 
@@ -207,9 +207,9 @@ describe('witness 3: a withdrawn verdict is read as no verdict by every reader',
   test('readLanding: a withdrawn review does not cut the round', async () => {
     // A merged change, a close-out that ended, then a review: the review cuts the round at that close-out, so the merged
     // change is out of the landing. Withdraw the review and there is no cut: the merged change is back in.
-    const old = await records(tokens.impl, { kind: 'change', in: taskId, ref: 'https://github.com/acme/widget/pull/7', head: 'H0', run: 'row-impl' });
+    const old = await records(tokens.impl, { kind: 'change', in: taskId, ref: 'https://github.com/acme/widget/pull/7', head: 'H0', pass: 'row-impl' });
     store.now = () => new Date('2026-11-24T09:01:00.000Z');
-    await post(`/api/proxy/records/${old.body.id}/end`, tokens.impl, { state: 'merged', reason: 'merged', run: 'row-impl' });
+    await post(`/api/proxy/records/${old.body.id}/end`, tokens.impl, { state: 'merged', reason: 'merged', pass: 'row-impl' });
     store.now = () => new Date('2026-11-24T09:02:00.000Z');
     await store.openRun(URL_KEY, { id: 'row-close-1', stage: 'close-out', taskId, lineage: 'row-close-1', at: '2026-11-24T09:01:30.000Z' });
     await store.endRun(URL_KEY, 'row-close-1', { state: 'done', at: '2026-11-24T09:02:00.000Z' });
@@ -253,7 +253,7 @@ describe('witness 3: a withdrawn verdict is read as no verdict by every reader',
     assert.equal(standing.blindRead, null, 'standingOf blind read');
     assert.equal(standing.adversarialRead, null, 'standingOf adversarial read (the periodical gate)');
     const times = writeTimesOfVersions(versions);
-    const round = roundOf({ changes: [], runs: [{ id: 'run-c', kind: 'run', state: 'done', fields: { stage: 'close-out' }, at: '2026-11-24T08:00:00.000Z' }], verdicts: snaps, times, words: { review: 'review', closeOut: 'close-out' } });
+    const round = roundOf({ changes: [], runs: [{ id: 'run-c', kind: 'pass', state: 'done', fields: { stage: 'close-out' }, at: '2026-11-24T08:00:00.000Z' }], verdicts: snaps, times, words: { review: 'review', closeOut: 'close-out' } });
     assert.equal(round.cutAt, null, 'roundOf: a withdrawn review cuts nothing');
     assert.equal(planReviewRunOf({ verdicts: snaps.map((s) => ({ ...s, at: s.at })) }).verdicts, 0, 'planReviewRunOf');
     const views = snaps.map((s) => verdictViewOf(s, '2026-11-24T09:00:00.000Z'));
@@ -283,7 +283,7 @@ describe('witness 3: a withdrawn verdict is read as no verdict by every reader',
     const found = execFileSync('git', ['grep', '-lE', "kind: 'verdict'|kind === 'verdict'|kind !== 'verdict'", '--', 'lib', 'routes', 'server.js'], { encoding: 'utf8' })
       .split('\n').filter(Boolean);
     const unrun = found.filter((f) => !COVERED[f]);
-    assert.deepEqual(unrun, [], `a verdict reader this census does not run: ${unrun.join(', ')}. Run it over a withdrawn verdict above.`);
+    assert.deepEqual(unrun, [], `a verdict reader this census does not pass: ${unrun.join(', ')}. Run it over a withdrawn verdict above.`);
   });
 });
 

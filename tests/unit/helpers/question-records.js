@@ -10,7 +10,7 @@ const taskOf = (ticket) => `task-${ticket}`;
 export function questionRecordsOf(questions = []) {
   const v1 = (q) => ({
     id: q.id, v: 1, kind: 'question', state: 'open', to: q.to ?? 'person:acct-owner', in: taskOf(q.ticket),
-    run: q.run ?? null, at: q.at ?? '2026-10-30T10:05:00.000Z', by: 'implementation', fields: { asks: q.asks ?? 'Which way?' },
+    pass: q.run ?? null, at: q.at ?? '2026-10-30T10:05:00.000Z', by: 'implementation', fields: { asks: q.asks ?? 'Which way?' },
   });
   const current = (q) => {
     if (!q.ended) return v1(q);

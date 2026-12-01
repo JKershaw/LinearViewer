@@ -162,8 +162,6 @@ const AGGREGATE_SNAPSHOT = [
             dispatchedAt: 1,
             resolvedAt: 1,
             kind: 1,
-            // LIN-4624: both names during the window (lib/wire-names.js).
-            stepId: 1,
             stepId: 1,
             followUpTo: 1,
             abort: 1,

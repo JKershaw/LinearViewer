@@ -45,11 +45,11 @@ function workingRow(id, task, quietMin) {
     dispatchedAt: ago(40),
     takenAt: ago(39.5),
     resolvedAt: ago(39.5),
-    rootItemId: id,
-    sessionGroupId: id,
+    stepId: id,
+    runId: id,
     feedback: [
-      { message: 'working on it', kind: 'progress', rootItemId: id, timestamp: ago(39) },
-      { message: '[working] 12 tools/600s', kind: 'progress', rootItemId: id, timestamp: ago(quietMin) }
+      { message: 'working on it', kind: 'progress', stepId: id, timestamp: ago(39) },
+      { message: '[working] 12 tools/600s', kind: 'progress', stepId: id, timestamp: ago(quietMin) }
     ]
   };
 }
@@ -117,11 +117,11 @@ test('lastActivityAt(step): the newest pickup or entry across the step\'s delive
   assert.equal(typeof lastActivityAt, 'function', 'lib/step-state.js exports lastActivityAt');
   const step = 's-1';
   const deliveries = [
-    { id: 's-1', status: 'taken', rootItemId: step, dispatchedAt: ago(60), resolvedAt: ago(59), feedback: [{ message: 'on it', rootItemId: step, timestamp: ago(30) }] },
+    { id: 's-1', status: 'taken', stepId: step, dispatchedAt: ago(60), resolvedAt: ago(59), feedback: [{ message: 'on it', stepId: step, timestamp: ago(30) }] },
     // Picked up after the last entry: the pickup is the step's last activity.
-    { id: 's-2', status: 'taken', rootItemId: step, followUpTo: 's-1', dispatchedAt: ago(20), resolvedAt: ago(19), feedback: [] },
+    { id: 's-2', status: 'taken', stepId: step, followUpTo: 's-1', dispatchedAt: ago(20), resolvedAt: ago(19), feedback: [] },
     // An entry tagged with another step speaks for that step, not this one.
-    { id: 's-3', status: 'taken', rootItemId: step, dispatchedAt: ago(50), resolvedAt: ago(49), feedback: [{ message: 'other', rootItemId: 'elsewhere', timestamp: ago(2) }] }
+    { id: 's-3', status: 'taken', stepId: step, dispatchedAt: ago(50), resolvedAt: ago(49), feedback: [{ message: 'other', stepId: 'elsewhere', timestamp: ago(2) }] }
   ];
   assert.equal(lastActivityAt(deliveries, { stepId: step }), ago(19).getTime());
   assert.equal(deriveStepState(deliveries, { stepId: step }).lastActivityAt, lastActivityAt(deliveries, { stepId: step }), 'one definition');
@@ -162,7 +162,7 @@ test('lastActivityAt counts only the session\'s activity: a [stalled?] warning o
   assert.equal(isActivityEntry(stamp), false);
   assert.equal(isActivityEntry(beat), true);
   assert.equal(isActivityEntry({ kind: 'assistant-text', message: '[stalled?] is what I would call it', timestamp: ago(1) }), true, 'only a heartbeat-kind stall line is a stall warning');
-  const row = { id: 'r', status: 'taken', rootItemId: 'r', dispatchedAt: ago(40), resolvedAt: ago(39), feedback: [beat, stamp, stall] };
+  const row = { id: 'r', status: 'taken', stepId: 'r', dispatchedAt: ago(40), resolvedAt: ago(39), feedback: [beat, stamp, stall] };
   assert.equal(lastActivityAt([row], { stepId: 'r' }), ago(25).getTime());
   // A whole row never reads its stored value, so a re-derivation heals one that counted a stall line.
   assert.equal(lastActivityAt([{ ...row, stepLastActivityAt: ago(1) }], { stepId: 'r' }), ago(25).getTime());

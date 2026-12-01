@@ -10,7 +10,7 @@
  * read through the changed readers and must match it case by case. The two predicates whose argument changed from a
  * message to an entry (`isLineageClosingTerminal`, `isWakeEvent`) are called with the entry.
  *
- * The store-side pieces the corpus cannot reach are pinned below: a run-speaking post keeps its `rootItemId` tag and
+ * The store-side pieces the corpus cannot reach are pinned below: a run-speaking post keeps its `stepId` tag and
  * still drives the lineage closers, the bulk closers' filter still sees a run's own terminal, and the chunk-seam
  * masking of the run's words is unchanged.
  *
@@ -81,7 +81,7 @@ describe('LIN-4559: the store, for a run-speaking post, is unchanged (real Mango
   const stamp = async (id) => (await history.findOne({ _id: id })).bookkeeping ?? null;
 
   for (const kind of ['assistant-text', 'status', undefined]) {
-    test(`a ${kind ?? 'kind-less'} [done] keeps its rootItemId tag and closes the earlier rows of its lineage`, async () => {
+    test(`a ${kind ?? 'kind-less'} [done] keeps its stepId tag and closes the earlier rows of its lineage`, async () => {
       await seed('poster', { kind: 'implementation' });
       await seed('earlier');
       await store.addFeedback('poster', URL_KEY, { message: '[done] shipped', stepId: 'root-1', ...(kind ? { kind } : {}) }, 'tok');

@@ -192,7 +192,7 @@ describe('LIN-3335 — a Jira task on a Linear-primary workspace', () => {
   test('its wake descriptor carries the kind-only source (no pair)', () => {
     const wake = buildWakeFollowUp({
       id: 'child-1',
-      sessionId: 'parent-S1',
+      reportsTo: 'parent-S1',
       subscription: 'terminal-only',
       kind: 'implementation',
       issueIdentifier: 'ABC-12',

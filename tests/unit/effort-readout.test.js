@@ -219,7 +219,7 @@ describe('G4 — cost is per-lineage, survival is per-issue', async () => {
   test('two implementation lineages on one issue: 2 worker sessions, 1 survival denominator', async () => {
     const rows = [
       ...fourRowLineageRows({ issueIdentifier: 'LIN-9', issueId: 'issue-9' }),
-      // A second, independent implementation lineage on the SAME issue (different rootItemId/anchor via a distinct id).
+      // A second, independent implementation lineage on the SAME issue (different stepId/anchor via a distinct id).
       doneRow({ id: 'r5', issueId: 'issue-9', issueIdentifier: 'LIN-9', kind: 'implementation', dispatchedAt: '2026-09-02T00:00:00.000Z', completedAt: '2026-09-02T00:30:00.000Z' }),
       doneRow({ id: 'r6', issueId: 'issue-9', issueIdentifier: 'LIN-9', kind: 'review', dispatchedAt: '2026-09-02T01:00:00.000Z', completedAt: '2026-09-02T01:30:00.000Z' }),
     ];

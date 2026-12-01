@@ -206,7 +206,7 @@ describe('LIN-2620: a proxy turn never reaches createDispatchItem', () => {
     assert.equal(dispatchQueueStore.calls.length, 0, 'createDispatchItem (behind addItem) must never run for a proxy turn');
     assert.equal(body.tools.length, 1);
     assert.equal(body.tools[0].phase, 'proposed');
-    assert.deepEqual(body.proposals, [{ proposed: true, runId: 'hist-1', sessionId: 'hist-1', prompt: 'ship it' }]); // LIN-4624: both names until R4
+    assert.deepEqual(body.proposals, [{ proposed: true, runId: 'hist-1', prompt: 'ship it' }]); // LIN-4627 (R4): runId only, no sessionId (strict deepEqual)
   });
 });
 

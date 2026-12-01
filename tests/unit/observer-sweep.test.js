@@ -480,7 +480,7 @@ describe('LIN-4538: question standing discharges a blocked lineage, its siblings
 
   test('a question asked on the root settles the blocked follow-ups of its lineage too (the lineage is the key, not the loop)', () => {
     const root = blockedRow('lin-root');
-    const follow = blockedRow('lin-follow', { rootItemId: 'lin-root', dispatchedAt: '2026-04-11T10:30:00.000Z' });
+    const follow = blockedRow('lin-follow', { stepId: 'lin-root', dispatchedAt: '2026-04-11T10:30:00.000Z' });
     const loops = _buildLoops({ historyItems: [root, follow], now: NOW, lean: true });
     const standing = new Map([['lin-root', 'settled']]);
     const opts = { superseded: computeSupersededLoopIds(loops), now: NOW_MS, staleMs: STALE_MS, questionStanding: standing };

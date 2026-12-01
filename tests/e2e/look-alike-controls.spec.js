@@ -146,7 +146,7 @@ test.describe('Look-alike controls in ticket text answer nothing (LIN-3385)', ()
     expect(anchor.status(), `anchor seed failed: ${await anchor.text()}`).toBe(201);
     const anchorId = (await anchor.json()).item.id;
     const worker = await page.request.post(`/workspace/${URL_KEY}/api/dispatch`, {
-      data: { prompt: 'implement', promptName: 'implementation', kind: 'implementation', issueIdentifier: 'LOCAL-LA1', issueId: TASK_UUID, issueTitle: 'Runner', target: 'cli', sessionId: anchorId },
+      data: { prompt: 'implement', promptName: 'implementation', kind: 'implementation', issueIdentifier: 'LOCAL-LA1', issueId: TASK_UUID, issueTitle: 'Runner', target: 'cli', reportsTo: anchorId },
     });
     expect(worker.status(), `worker seed failed: ${await worker.text()}`).toBe(201);
     const workerId = (await worker.json()).item.id;

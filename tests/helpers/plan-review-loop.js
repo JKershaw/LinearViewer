@@ -18,9 +18,9 @@ import { loopFactsOf } from '../../lib/recommendation-facts.js';
  */
 export function planRound(at, outcome, blocking = 0) {
   const run = `run-plan-review-${at}`;
-  const findings = Array.from({ length: blocking }, (_, i) => ({ id: `finding-${at}-${i + 1}`, kind: 'finding', to: PLAN_FINDING_TO, run, at }));
+  const findings = Array.from({ length: blocking }, (_, i) => ({ id: `finding-${at}-${i + 1}`, kind: 'finding', to: PLAN_FINDING_TO, pass: run, at }));
   return {
-    verdict: { id: `verdict-${at}`, kind: 'verdict', at, run, fields: { judgement: PLAN_REVIEW_JUDGEMENT, outcome, reasoning: 'plan review' } },
+    verdict: { id: `verdict-${at}`, kind: 'verdict', at, pass: run, fields: { judgement: PLAN_REVIEW_JUDGEMENT, outcome, reasoning: 'plan review' } },
     findings,
   };
 }

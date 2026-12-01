@@ -896,7 +896,7 @@ describe('seat: blocking read from every lineage member\'s feedback', () => {
   });
 
   test('membership: roots stand in only where /cost cannot split a lineage, and are counted; no lineage is unreadable', () => {
-    const body = { workerSessions: [{ rootItemId: 'a', dispatches: [{ itemId: 'a' }, { itemId: 'b' }] }, { rootItemId: 'c', dispatches: null }] };
+    const body = { workerSessions: [{ stepId: 'a', dispatches: [{ itemId: 'a' }, { itemId: 'b' }] }, { stepId: 'c', dispatches: null }] };
     assert.deepStrictEqual(membersOf({ body }), { memberIds: ['a', 'b', 'c'], rootOnly: 1 });
     assert.match(membersOf({ body: { noLineage: true, workerSessions: [] } }).reason, /no lineage/);
     assert.match(membersOf({ reason: 'HTTP 500' }).reason, /cost read failed: HTTP 500/);
@@ -943,7 +943,7 @@ describe('seat: the operator-free share, an upper bound with its missing conditi
 });
 
 describe('the seat read end to end, through a fake proxy', () => {
-  const cost = { workerSessions: [{ rootItemId: 'root-1', dispatches: [{ itemId: 'root-1' }, { itemId: 'member-1' }] }] };
+  const cost = { workerSessions: [{ stepId: 'root-1', dispatches: [{ itemId: 'root-1' }, { itemId: 'member-1' }] }] };
   const fetchFrom = (routes) => {
     const paths = [];
     const fetch = async (url) => {
@@ -964,7 +964,7 @@ describe('the seat read end to end, through a fake proxy', () => {
     '/dispatch/root-2': { status: 200, body: { feedback: fb('[done] ok'), closedReason: null } },
   };
   const finished = [{ id: 'LIN-30', parent: null }, { id: 'LIN-31', parent: null }];
-  const tasks = [{ id: 'LIN-30', cost: { body: cost } }, { id: 'LIN-31', cost: { body: { workerSessions: [{ rootItemId: 'root-2', dispatches: null }] } } }];
+  const tasks = [{ id: 'LIN-30', cost: { body: cost } }, { id: 'LIN-31', cost: { body: { workerSessions: [{ stepId: 'root-2', dispatches: null }] } } }];
 
   test('questions once, then each task\'s list and every member\'s detail; the member\'s marker blocks LIN-30', async () => {
     const { client, paths } = fetchFrom(routes);

@@ -124,7 +124,7 @@ const NOW_ISO = new Date().toISOString();
 // a dispatch `_id`, so the session exists ONLY as the group of rows stamped with it.
 function workerHistoryItem(id, identifier, sessionId) {
   return {
-    id, sessionId, issueIdentifier: identifier, issueTitle: `Title ${identifier}`,
+    id, reportsTo: sessionId, issueIdentifier: identifier, issueTitle: `Title ${identifier}`,
     promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO,
     status: 'taken', feedback: [{ message: 'pr opened', timestamp: NOW_ISO }]
   };
@@ -142,7 +142,7 @@ function sessionStores(items) {
     let r = arr;
     if (opts.issueIdentifier) r = r.filter(i => i.issueIdentifier === opts.issueIdentifier);
     // LIN-4624: the store's callers name the filters in the new vocabulary (reportsTo, runId, stepId).
-    if (opts.reportsTo) r = r.filter(i => i.sessionId === opts.reportsTo);
+    if (opts.reportsTo) r = r.filter(i => i.reportsTo === opts.reportsTo);
     return r;
   };
   return {
@@ -222,7 +222,7 @@ describe('LIN-1118 seam: a relaxed sessionId survives dispatch storage and stays
       prompt: 'do the thing',
       issueIdentifier: 'LIN-1118',
       target: 'cli',
-      sessionId: HOSTILE_SESSION_ID
+      reportsTo: HOSTILE_SESSION_ID
     });
     assert.equal(res.status, 201,
       `the relaxation must accept an HTML-significant sessionId (got ${res.status}: ${JSON.stringify(res.body)})`);
@@ -272,7 +272,7 @@ describe('LIN-1118 seam: a relaxed sessionId survives dispatch storage and stays
       prompt: 'do the thing',
       issueIdentifier: 'LIN-1118',
       target: 'cli',
-      sessionId: COMPOSITE
+      reportsTo: COMPOSITE
     });
     assert.equal(res.status, 201, 'the composite id the ticket exists to enable is accepted');
     assert.equal(captured.item?.reportsTo, COMPOSITE, 'stored verbatim'); // LIN-4626: the row's reports-to key (`sessionId` until R3)

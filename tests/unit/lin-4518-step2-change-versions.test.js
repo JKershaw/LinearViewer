@@ -92,7 +92,7 @@ const standing = () => readStandingRecords({ recordsStore: store, urlKey: URL_KE
 /** The stage's change write for PR `n` at `sha`, as the implementation stage makes it. */
 async function stageChangeWrite(n, sha) {
   prs.set(n, { sha, merged: false });
-  const r = await post(tokens.impl, { kind: 'change', in: TICKET, ref: prUrl(n), head: sha, run: 'row-impl' });
+  const r = await post(tokens.impl, { kind: 'change', in: TICKET, ref: prUrl(n), head: sha, pass: 'row-impl' });
   assert.equal(r.status, 201, `the change write was refused: ${JSON.stringify(r.body)}`);
   return r.body;
 }
@@ -103,7 +103,7 @@ describe('witness 1: two stage writes for one PR at two heads leave one change, 
     const first = await stageChangeWrite(201, 'H1');
     const v = await post(tokens.review, {
       kind: 'verdict', judgement: 'review', outcome: 'approve', reasoning: 'read at H1',
-      on: [first.id], heads: { [first.id]: 'H1' }, run: 'row-review',
+      on: [first.id], heads: { [first.id]: 'H1' }, pass: 'row-review',
     });
     assert.equal(v.status, 201, `the review verdict was refused: ${JSON.stringify(v.body)}`);
 
@@ -144,7 +144,7 @@ describe('witness 3: the blind read is handed the change records the landing nam
     const heads = Object.fromEntries(ids.map((c) => [c.id, c.head]));
     const blind = await post(tokens.blind, {
       kind: 'verdict', judgement: BLIND_READ_KIND, outcome: 'same', reasoning: 'the change is neither better nor worse.',
-      on: judged, heads, run: 'row-blind',
+      on: judged, heads, pass: 'row-blind',
     });
     assert.equal(blind.status, 201, `a blind read on the handed ids was refused: ${JSON.stringify(blind.body)}`);
   });

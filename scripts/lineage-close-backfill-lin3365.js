@@ -39,13 +39,12 @@ import { execFileSync } from 'node:child_process';
 import { DispatchQueueStore } from '../lib/dispatch-store.js';
 import { READ_HORIZON_MS } from '../lib/read-horizon.js';
 import { selectLineageCloses, SKIP_BUCKETS } from '../lib/lineage-closure.js';
-import { STORED_KEYS as K, stepIdOf } from '../lib/wire-names.js';
 
 export const STAMP_BY_DEFAULT = 'lineage-close-backfill-lin3365';
 
 // Columns the selector reads (plus `kind`/`status` for filtering and the report).
 const PROJECTION = {
-  _id: 1, urlKey: 1, issueIdentifier: 1, [K.stepId]: 1, kind: 1, status: 1, dispatchedAt: 1, resolvedAt: 1,
+  _id: 1, urlKey: 1, issueIdentifier: 1, stepId: 1, kind: 1, status: 1, dispatchedAt: 1, resolvedAt: 1,
   followUpTo: 1, bookkeeping: 1, feedback: 1
 };
 
@@ -58,11 +57,11 @@ export async function selectForWorkspace({ dispatchStore, urlKey, now }) {
   const horizon = new Date(now - READ_HORIZON_MS);
 
   const band = await history.find({ urlKey, status: 'taken', bookkeeping: null, dispatchedAt: { $gte: horizon } }, { projection: PROJECTION }).toArray();
-  const noRoot = band.filter(r => !stepIdOf(r)).length;
-  const roots = [...new Set(band.map(r => stepIdOf(r)).filter(Boolean))];
+  const noRoot = band.filter(r => !(r?.stepId || null)).length;
+  const roots = [...new Set(band.map(r => r?.stepId).filter(Boolean))];
   // Full lineage of every touched root (any status, any age): terminals and successors outside the band count.
   const lineage = roots.length
-    ? await history.find({ urlKey, [K.stepId]: { $in: roots } }, { projection: PROJECTION }).toArray()
+    ? await history.find({ urlKey, stepId: { $in: roots } }, { projection: PROJECTION }).toArray()
     : [];
   const byId = new Map(lineage.map(r => [r._id, r]));
   for (const r of band) if (!byId.has(r._id)) byId.set(r._id, r);
@@ -87,9 +86,9 @@ export async function selectForWorkspace({ dispatchStore, urlKey, now }) {
   for (const c of sel.closes) {
     if (c.ownTerminalNow) { ownTerminalNow += 1; continue; } // closeLineageRows would not write it either
     if (!bandIds.has(c.id)) { outsideHorizon += 1; continue; }
-    // closeLineageRows re-asserts rootItemId at write time, so the write key is the
+    // closeLineageRows re-asserts stepId at write time, so the write key is the
     // row's CURRENT root, not the event root the selector matched it under (N1).
-    writable.push({ ...c, currentRoot: stepIdOf(byId.get(c.id)) ?? c.stepId });
+    writable.push({ ...c, currentRoot: ((byId.get(c.id))?.stepId || null) ?? c.stepId });
   }
   const heldOpen = {};
   for (const b of SKIP_BUCKETS) heldOpen[b] = sel.skippedIds[b].filter(id => bandIds.has(id)).length;
@@ -206,7 +205,7 @@ export function buildReport({ perWorkspace, now, headSha, execute, stamped, rema
   L.push(`  not-member-at-event         ${String(sum(w => w.heldOpen['not-member-at-event'])).padStart(5)}   not yet in the lineage when the event happened`);
   L.push(`  membership-unresolved       ${String(sum(w => w.heldOpen['membership-unresolved'])).padStart(5)}   anchor unreadable: left open, never closed`);
   L.push(`  own-terminal-now            ${String(sum(w => w.ownTerminalNow)).padStart(5)}   closed live, then posted its own terminal: reads terminal already`);
-  L.push(`  no-rootItemId               ${String(sum(w => w.noRoot)).padStart(5)}   pre-LIN-1468 rows: no lineage to close in`);
+  L.push(`  no-stepId                   ${String(sum(w => w.noRoot)).padStart(5)}   pre-LIN-1468 rows: no lineage to close in`);
   L.push(`  older rows in touched lineages ${String(sum(w => w.outsideHorizon)).padStart(2)}   outside the 30d horizon: counted, NOT stamped (only lineages that share a row with the band are read, so this is not every older eligible row)`);
 
   if (execute) {

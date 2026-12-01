@@ -53,7 +53,7 @@ async function seedParent(world, { kind, issueIdentifier }) {
 /** A child reporting to `parentId`, taken by the consumer token (dispatch route) or the runner (runner route). */
 async function seedChild(world, parentId, { kind, route }) {
   const child = await world.store.addItem(URL_KEY, {
-    prompt: 'child work', kind, issueIdentifier: 'LIN-42', subscription: 'terminal-only', sessionId: parentId
+    prompt: 'child work', kind, issueIdentifier: 'LIN-42', subscription: 'terminal-only', reportsTo: parentId
   });
   if (route === 'dispatch') await world.store.takeItem(child._id, URL_KEY, 'consumer');
   else await world.store.takeItem(child._id, URL_KEY, 'runner', RUNNER_TOKEN_ID);
@@ -190,7 +190,7 @@ describe('LIN-4468 review F2 — enqueueFollowUp: a restricted kind takes its ow
       followUpTo: parentId,
       target: 'cli',
       force: true,
-      sessionId: parentId,
+      runId: parentId,
       kind
     });
   }
@@ -245,7 +245,7 @@ describe('LIN-4468 — a held wake\'s release takes the RESUMED parent\'s stage 
     await world.store.takeItem(parent._id, URL_KEY, 'orchestrator');
     const build = await world.store.addItem(URL_KEY, {
       prompt: 'build it', kind: 'implementation', promptName: 'implementation', issueIdentifier: 'LIN-7',
-      target: 'cli', dispatchedBy: OWNER, subscription: 'terminal-only', sessionId: parent._id
+      target: 'cli', dispatchedBy: OWNER, subscription: 'terminal-only', reportsTo: parent._id
     });
     await world.store.takeItem(build._id, URL_KEY, TOKEN);
     await world.store.addFeedback(build._id, URL_KEY, { message: DONE }, TOKEN, undefined, { wakeHook: world.hook });
@@ -310,7 +310,7 @@ describe('LIN-4468 — a held wake\'s release takes the RESUMED parent\'s stage 
 });
 
 describe('LIN-4492 — a wake carries the RESUMED parent\'s run (credential at the mint boundary, row through getItemStatus)', () => {
-  /** A parent stage row dispatched THROUGH THE FACTORY, so it has `runRecordId === its _id`; then taken. */
+  /** A parent stage row dispatched THROUGH THE FACTORY, so it has `passId === its _id`; then taken. */
   async function seedFactoryParent(world, { kind = 'implementation', issueIdentifier = 'LIN-9' } = {}) {
     const parent = await createDispatchItem({
       store: world.store, urlKey: URL_KEY, kind, prompt: 'parent work', applyDefaultHarness: false,

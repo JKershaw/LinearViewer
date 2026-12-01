@@ -66,7 +66,7 @@ describe('only a person ends a question dismissed (the real records route)', () 
 
   async function ask() {
     const r = await rh.post('/api/proxy/records', runToken, {
-      kind: 'question', in: 'LIN-4451', to: 'John', run: 'row-impl',
+      kind: 'question', in: 'LIN-4451', to: 'John', pass: 'row-impl',
       asks: 'The footer can show runs left or runs used. Which should it show?', options: ['runs left', 'runs used'], recommended: 'runs left',
     });
     assert.equal(r.status, 201, JSON.stringify(r.body));
@@ -75,7 +75,7 @@ describe('only a person ends a question dismissed (the real records route)', () 
 
   test('an agent\'s run credential ending its question dismissed is refused 422, naming the rule and withdrawal; the question stays open', async () => {
     const id = await ask();
-    const r = await rh.post(`/api/proxy/records/${id}/end`, runToken, { run: 'row-impl', state: 'dismissed', reason: 'not needed any more' });
+    const r = await rh.post(`/api/proxy/records/${id}/end`, runToken, { pass: 'row-impl', state: 'dismissed', reason: 'not needed any more' });
     assert.equal(r.status, 422, JSON.stringify(r.body));
     const problem = r.body.problems.find((p) => p.field === 'state');
     assert.ok(problem, JSON.stringify(r.body));
@@ -88,7 +88,7 @@ describe('only a person ends a question dismissed (the real records route)', () 
 
   test('the same run may still withdraw its own question (an agent\'s withdrawal is unchanged)', async () => {
     const id = await ask();
-    const r = await rh.post(`/api/proxy/records/${id}/end`, runToken, { run: 'row-impl', state: 'withdrawn', reason: 'answered it myself' });
+    const r = await rh.post(`/api/proxy/records/${id}/end`, runToken, { pass: 'row-impl', state: 'withdrawn', reason: 'answered it myself' });
     assert.equal(r.status, 200, JSON.stringify(r.body));
     assert.equal(r.body.state, 'withdrawn');
     assert.equal(r.body.by, 'implementation');
@@ -142,7 +142,7 @@ describe('scripts/pipeline-churn.mjs books old and new dismissals as dismissed',
   const get = async (path) => {
     if (path.startsWith('/records?')) return { records };
     const id = /^\/records\/([^@]+)@1$/.exec(path)?.[1];
-    return { id, v: 1, at: '2026-11-24T11:00:00.000Z', run: 'row-impl', fields: { asks: 'Which?', options: ['a', 'b'] } };
+    return { id, v: 1, at: '2026-11-24T11:00:00.000Z', pass: 'row-impl', fields: { asks: 'Which?', options: ['a', 'b'] } };
   };
 
   test('old withdrawn+"dismissed" and new dismissed read dismissed; an agent\'s withdrawal reads withdrawn', async () => {

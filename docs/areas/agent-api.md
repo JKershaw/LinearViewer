@@ -44,7 +44,7 @@ Area notes for `agent-api` in the registry. Format and rules: README.md.
   reason in `tests/unit/dispatch-entrance-mint-sweep.test.js`. The refire broker minted unrestricted
   tokens for read-only rows because its mint was a bare `createToken`, which no helper-name search
   finds (LIN-4468).
-- A proxy token records its `origin` and, for a dispatch token, its `runRecordId`, set at mint and copied once by the
+- A proxy token records its `origin` and, for a dispatch token, its `passId`, set at mint and copied once by the
   exchange (LIN-4492). A person's mint goes through `personMint()` (`lib/stage-writes.js`), which the census pins to the tokens
   page and the test seams; a bare `origin: 'person'` is ignored. Find every mint by its call (`tests/unit/lin-4492-mint-census.test.js`):
   a helper-name search misses a bare `createToken`, which is how LIN-4468 found its gap. A new mint fails the census until it is listed.
@@ -55,9 +55,9 @@ Area notes for `agent-api` in the registry. Format and rules: README.md.
   credential minted for the row name it; `addItem` takes that id only as its trusted third argument, never from a body field.
 - A new proxy route file adds a row per registration to `tests/unit/proxy-endpoint-inventory-witness.test.js`, and each write
   mount a `CENSUS` row in `tests/unit/lin-4468-stage-write-allowance.test.js`; both fail until it does (LIN-4493 added seven and four).
-- A dispatch credential files records only if its row names a run, so every finalizer passes the factory's `runRecordId`
+- A dispatch credential files records only if its row names a run, so every finalizer passes the factory's `passId`
   to its mint. The feedback autopilot dropped it (`routes/workspace-api-feedback.js`) until LIN-4531 made a fresh kickoff
-  start a run (`startsRunRow`, `lib/run-identity.js`). Every `runRecordIdFor` caller passes `followUpTo` too, or a
+  start a run (`startsRunRow`, `lib/run-identity.js`). Every `passIdFor` caller passes `followUpTo` too, or a
   kickoff's follow-up reads as a run of its own.
 - Records reads log who asked via `proxyAskerOf` (`lib/stage-writes.js`). The brief logs carried ids under a run only
   on its own task: a run's end ends them (LIN-4536).

@@ -57,7 +57,8 @@ const TABLE = JSON.parse(fs.readFileSync(CONTRACT_PATH, 'utf8'));
 // (FIXTURE_SHA256 beside LV_COMMIT in test/runner-contract.test.js), so an edit here that is not
 // re-copied there would go unnoticed on this side without this tripwire.
 // LIN-4624: version 2 (the step is `stepId`); simple-dispatcher re-copies and re-pins it in LIN-4625.
-const CONTRACT_SHA256 = '60cb319b8e2b0bea8d16ce8b813467826a499fe4c424a99ea2e1aef88017127c';
+// LIN-4627: version 3 (the old names are refused 422); simple-dispatcher re-copies and re-pins it in LIN-4627's SD change.
+const CONTRACT_SHA256 = 'f7574b005af9c1656a7556d9c65d040b8fc32d8fcba7d1925ddbb6df20e68e04';
 
 const OWNER = 'acct-owner-1111';
 const NOW = Date.parse('2026-10-18T12:00:00.000Z');
@@ -67,7 +68,7 @@ const ITEM_ID = '55555555-5555-4555-8555-555555555555';
 const ROOT_DIR = '/work/root';
 
 // The take-driven tests and the halt-text rows keep this running ledger (setup() writes it too).
-const ledger = { items: { [LIVE]: { itemId: LIVE, agentId: 'agent-live', rootItemId: LIVE, state: 'running' } } };
+const ledger = { items: { [LIVE]: { itemId: LIVE, agentId: 'agent-live', stepId: LIVE, state: 'running' } } };
 
 // LIN-4475: the contract's session vocabulary, and the kit ledger state each value stands for
 // (`none` has no row). The retired `live` is not a key, so a row that still says it throws.
@@ -80,7 +81,7 @@ function sessionLedger(session) {
   }
   const state = SESSION_LEDGER_STATE[session];
   if (!state) return { items: {} };
-  return { items: { [LIVE]: { itemId: LIVE, agentId: `agent-${session}`, rootItemId: LIVE, state } } };
+  return { items: { [LIVE]: { itemId: LIVE, agentId: `agent-${session}`, stepId: LIVE, state } } };
 }
 
 function itemFor(d) {
@@ -318,7 +319,7 @@ async function harbourFor(row) {
       await store.addFeedback(queued._id, 'acme', checked.value, 'tok');
       const [entry] = store.historyCollection._docs.find((d) => d._id === queued._id).feedback;
       const runs = terminalStatusOf(entry) || wakeMarkerOf(entry) || isLineageClosingTerminal(entry);
-      return `stored as ${entry.kind} from ${entry.agent}, ${entry.rootItemId ? 'tagged' : 'untagged'}; ${runs ? 'read as the run\'s marker' : 'ends, wakes and closes nothing'}`;
+      return `stored as ${entry.kind} from ${entry.agent}, ${entry.stepId ? 'tagged' : 'untagged'}; ${runs ? 'read as the run\'s marker' : 'ends, wakes and closes nothing'}`;
     }
     default:
       throw new Error(`unknown harbour area ${row.area}`);
@@ -456,7 +457,7 @@ describe('contract table shape', () => {
   });
 
   test('is versioned and every row has the declared fields', () => {
-    assert.equal(TABLE.version, 2); // LIN-4624: bumped from 1 with the rename
+    assert.equal(TABLE.version, 3); // LIN-4624: bumped from 1 with the rename; LIN-4627: to 3, the old names refused
     for (const r of TABLE.rows) assert.deepEqual(checkRowShape(r), [], `${r.area}: ${r.case}`);
   });
 
@@ -819,18 +820,20 @@ describe('take posts what it dropped to the item (LIN-3857)', () => {
     const b = bodies.find((x) => x.message.startsWith('[subagent]'));
     assert.equal(b.kind, 'status');
     assert.equal(b.stepId, ITEM_ID);
-    assert.equal('rootItemId' in b, false, 'the kit sends the new name only (Harbour accepts both until R4)');
+    // LIN-4627: Harbour refuses the old step name 422, so the kit sends the step under its one name and no other.
+    assert.deepEqual(Object.keys(b).filter((k) => /step|root/i.test(k)), ['stepId'], 'the kit sends the step as `stepId` only');
   });
 
-  // LIN-4624: a kit upgraded while its sessions run reads ledger rows its earlier version wrote, which name the step by
-  // the old name. A follow-up to such a row continues the ORIGINAL step, never the follow-up row's own id.
-  test('a ledger row an earlier kit wrote (old step name, itemId repointed at a follow-up) still resolves to its step', () => {
-    const old = { items: { 'fu-2': { itemId: 'fu-2', agentId: 'agent-x', rootItemId: 'orig-1', state: 'done', takenAt: '2026-11-30T10:00:00.000Z' } } };
+  // LIN-4624: a ledger row whose itemId was repointed at a follow-up names its ORIGINAL step: a follow-up to such a row
+  // continues that step, never the follow-up row's own id. (LIN-4627 retired the earlier kit's old step name; the row
+  // carries `stepId`.)
+  test('a ledger row whose itemId is a follow-up resolves to its original step', () => {
+    const old = { items: { 'fu-2': { itemId: 'fu-2', agentId: 'agent-x', stepId: 'orig-1', state: 'done', takenAt: '2026-11-30T10:00:00.000Z' } } };
     const viaFollowUpRow = resolveFollowUp({ followUpTo: 'fu-2' }, old);
     assert.equal(viaFollowUpRow.action, 'continue');
     assert.equal(viaFollowUpRow.stepId, 'orig-1', 'the original step, not the follow-up row');
     const viaStep = resolveFollowUp({ followUpTo: 'orig-1' }, old);
-    assert.equal(viaStep.action, 'continue', 'a follow-up addressed to the original id finds the old-shape row');
+    assert.equal(viaStep.action, 'continue', 'a follow-up addressed to the original id finds the row');
     assert.equal(viaStep.stepId, 'orig-1');
   });
 

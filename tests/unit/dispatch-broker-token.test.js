@@ -272,7 +272,7 @@ describe('LIN-3135 — no itemId: byte-identical grant-less mint', () => {
       assert.equal(captured.length, 1);
       assert.equal(captured[0].urlKey, 'acme');
       // LIN-4492: every dispatch mint names its origin; with no itemId there is no row,
-      // so no run is named and no runRecordId key is present.
+      // so no run is named and no passId key is present.
       assert.deepEqual(captured[0].options, {
         kind: 'bootstrap',
         scope: 'readWrite',

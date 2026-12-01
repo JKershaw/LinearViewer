@@ -213,10 +213,10 @@ describe('LIN-4559: a child [done] on the parent\'s row is not the run\'s termin
   });
 
   test('lineage closure (backfill): selectLineageCloses closes nothing on a child [done]', () => {
-    const fb = (f) => ({ ...f, timestamp: new Date(f.timestamp), rootItemId: 'P' });
+    const fb = (f) => ({ ...f, timestamp: new Date(f.timestamp), stepId: 'P' });
     const rows = [
-      { _id: 'P', rootItemId: 'P', kind: 'implementation', status: 'taken', dispatchedAt: new Date(ago(300)), resolvedAt: new Date(ago(300)), followUpTo: null, bookkeeping: null, feedback: feedback.map(fb) },
-      { _id: 'beat', rootItemId: 'P', kind: 'implementation', status: 'taken', dispatchedAt: new Date(ago(250)), resolvedAt: new Date(ago(240)), followUpTo: 'P', bookkeeping: null, feedback: [] }
+      { _id: 'P', stepId: 'P', kind: 'implementation', status: 'taken', dispatchedAt: new Date(ago(300)), resolvedAt: new Date(ago(300)), followUpTo: null, bookkeeping: null, feedback: feedback.map(fb) },
+      { _id: 'beat', stepId: 'P', kind: 'implementation', status: 'taken', dispatchedAt: new Date(ago(250)), resolvedAt: new Date(ago(240)), followUpTo: 'P', bookkeeping: null, feedback: [] }
     ];
     assert.deepEqual(selectLineageCloses(rows).closes.map((c) => c.id), []);
   });
@@ -238,9 +238,9 @@ describe('LIN-4559: a child [done] on the parent\'s row is not the run\'s termin
 describe('LIN-4559: Live Console and the task page read the parent as still running', () => {
   const liveRow = () => ({
     id: 'parent-1', _id: 'parent-1', issueIdentifier: 'LIN-9001', dispatchedAt: ago(200), resolvedAt: ago(195), status: 'taken',
-    feedback: liveParentFeedback(), kind: 'implementation', sessionId: null, sessionGroupId: null, followUpTo: null,
+    feedback: liveParentFeedback(), kind: 'implementation', reportsTo: null, runId: null, followUpTo: null,
     promptName: 'implementation', prompt: 'do it', issueId: 'issue-1', issueTitle: 'A task', issueUrl: null,
-    dispatchedBy: 'tester', target: 'cli', repo: 'LinearViewer', bookkeeping: null, rootItemId: 'parent-1', abort: false, abortTo: null
+    dispatchedBy: 'tester', target: 'cli', repo: 'LinearViewer', bookkeeping: null, stepId: 'parent-1', abort: false, abortTo: null
   });
   const loops = () => _buildLoops({ liveItems: [], historyItems: [liveRow()], agentStatusEntries: [], now: new Date(NOW), lean: false });
 
@@ -290,11 +290,11 @@ describe('LIN-4559: a child [done] posted on the parent\'s row through the store
 
   const queued = (id, extra = {}) => ({
     _id: id, urlKey: URL_KEY, prompt: 'work', promptName: null, kind: 'implementation', target: 'cli', issueIdentifier: 'LIN-1',
-    dispatchedAt: new Date(NOW - 600000), dispatchedBy: null, followUpTo: null, abort: false, cascade: false, sessionId: null,
-    rootItemId: id, runRecordId: id, feedback: [], expiresAt: new Date('2099-01-01T00:00:00.000Z'), ...extra
+    dispatchedAt: new Date(NOW - 600000), dispatchedBy: null, followUpTo: null, abort: false, cascade: false, reportsTo: null,
+    stepId: id, passId: id, feedback: [], expiresAt: new Date('2099-01-01T00:00:00.000Z'), ...extra
   });
   const post = (id, message, kind, extra = {}) => dispatch.addFeedback(id, URL_KEY, { message, ...(kind ? { kind } : {}), ...extra }, null, null);
-  const postChild = (id, message) => post(id, message, 'agent-text', { agent: AGENT, rootItemId: id });
+  const postChild = (id, message) => post(id, message, 'agent-text', { agent: AGENT, stepId: id });
   const row = (id) => dispatch.historyCollection.findOne({ _id: id });
 
   test('the run does not end, and the row stays live', async () => {
@@ -326,7 +326,7 @@ describe('LIN-4559: a child [done] posted on the parent\'s row through the store
 
   test('the lineage is not closed: an earlier taken row of the same lineage keeps no stamp', async () => {
     await dispatch.historyCollection.insertOne({
-      ...queued('earlier-beat', { rootItemId: 'parent', runRecordId: 'earlier-beat' }),
+      ...queued('earlier-beat', { stepId: 'parent', passId: 'earlier-beat' }),
       status: 'taken', resolvedAt: new Date(NOW - 500000), bookkeeping: null, takenByTokenLabel: null, takenByTokenId: null
     });
     await dispatch.collection.insertOne(queued('parent'));
@@ -354,7 +354,7 @@ describe('LIN-4559: a child [done] on a subscribed row wakes no parent', () => {
     const wakesTo = (parentId) => [...collection._docs, ...historyCollection._docs].filter((d) => d.kind === 'wake' && d.followUpTo === parentId);
 
     const orchestrator = await store.addItem('acme', { prompt: 'run', kind: 'autopilot', issueIdentifier: 'LIN-42' });
-    const worker = await store.addItem('acme', { prompt: 'build', kind: 'implementation', issueIdentifier: 'LIN-42', sessionId: orchestrator._id, subscription: 'terminal-only' });
+    const worker = await store.addItem('acme', { prompt: 'build', kind: 'implementation', issueIdentifier: 'LIN-42', reportsTo: orchestrator._id, subscription: 'terminal-only' });
     await store.takeItem(worker._id, 'acme', 'tok');
 
     await store.addFeedback(worker._id, 'acme', { message: CHILD_DONE, kind: 'agent-text', agent: AGENT }, 'tok');

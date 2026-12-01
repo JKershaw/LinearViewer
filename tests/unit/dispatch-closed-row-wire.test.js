@@ -146,7 +146,7 @@ const makeStore = () => new DispatchQueueStore({ collection: createMockCollectio
 async function dispatchTaken(store, message) {
   const doc = await store.addItem(URLKEY, { prompt: 'p', issueIdentifier: 'LIN-1' });
   await store.takeItem(doc._id, URLKEY, TOKEN);
-  if (message) await store.addFeedback(doc._id, URLKEY, { message, rootItemId: doc._id }, TOKEN);
+  if (message) await store.addFeedback(doc._id, URLKEY, { message, stepId: doc._id }, TOKEN);
   return doc;
 }
 // A stamp written straight to the collection (a fossil pass with a custom `at`), then the
@@ -213,7 +213,7 @@ describe('LIN-3364 wire: proxy list + :id watch', () => {
     const app = buildApp({ dispatchQueueStore: store });
     const a = await dispatchTaken(store, '[pending] waiting');
     await stamp(store, a._id);
-    await store.addFeedback(a._id, URLKEY, { message: '[done] finished', rootItemId: a._id }, TOKEN);
+    await store.addFeedback(a._id, URLKEY, { message: '[done] finished', stepId: a._id }, TOKEN);
     const detail = await call(app, `/api/proxy/dispatch/${a._id}`);
     assert.equal(detail.body.status, 'done');
   });

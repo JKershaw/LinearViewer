@@ -22,13 +22,13 @@ function row({
   id,
   kind = 'custom',
   status = 'taken',
-  sessionId = null,
+  reportsTo = null,
   followUpTo = null,
   issueIdentifier = null,
   dispatchedAt,
   feedback = []
 }) {
-  return { id, kind, status, sessionId, followUpTo, issueIdentifier, dispatchedAt, rootItemId: id, feedback };
+  return { id, kind, status, reportsTo, followUpTo, issueIdentifier, dispatchedAt, stepId: id, feedback };
 }
 
 function feedback(message, iso) {
@@ -122,7 +122,7 @@ describe('Rule D2: cycles, orphans, coverage and the RC1/RC4/RC5 precedence', ()
       [child, [row({
         id: child,
         kind: 'close-out',
-        sessionId: parent,
+        reportsTo: parent,
         issueIdentifier: 'LIN-3238',
         dispatchedAt: '2026-10-02T15:04:00.000Z',
         feedback: [feedback('[pending] I am waiting on the orchestrator to dispatch an implementation beat', '2026-10-02T15:12:57.700Z')]
@@ -152,7 +152,7 @@ describe('Rule D2: cycles, orphans, coverage and the RC1/RC4/RC5 precedence', ()
       })]],
       [child, [row({
         id: child,
-        sessionId: parent,
+        reportsTo: parent,
         dispatchedAt: '2026-10-02T09:00:00.000Z',
         feedback: [feedback('[pending] waiting on the orchestrator to dispatch the next beat', '2026-10-02T09:55:00.000Z')]
       })]]
@@ -176,7 +176,7 @@ describe('Rule D2: cycles, orphans, coverage and the RC1/RC4/RC5 precedence', ()
       ]],
       [child, [row({
         id: child,
-        sessionId: parent,
+        reportsTo: parent,
         dispatchedAt: '2026-10-02T09:00:00.000Z',
         feedback: [feedback('[pending] waiting on the orchestrator to dispatch the next beat', '2026-10-02T09:55:00.000Z')]
       })]]
@@ -192,13 +192,13 @@ describe('Rule D2: cycles, orphans, coverage and the RC1/RC4/RC5 precedence', ()
     const rowsByLineage = mapOf([
       [parent, [row({
         id: parent,
-        sessionId: child,
+        reportsTo: child,
         dispatchedAt: '2026-10-02T09:00:00.000Z',
         feedback: [feedback(`[pending] waiting on the child dispatch ${child}`, '2026-10-02T09:50:00.000Z')]
       })]],
       [child, [row({
         id: child,
-        sessionId: parent,
+        reportsTo: parent,
         dispatchedAt: '2026-10-02T09:00:00.000Z',
         feedback: [feedback('[pending] waiting on CI run 37022288987 to finish', '2026-10-02T09:55:00.000Z')]
       })]]
@@ -219,7 +219,7 @@ describe('Rule D2: cycles, orphans, coverage and the RC1/RC4/RC5 precedence', ()
       })]],
       [b, [row({
         id: b,
-        sessionId: a,
+        reportsTo: a,
         dispatchedAt: '2026-10-02T09:00:00.000Z',
         feedback: [feedback(`[pending] waiting on the orchestrator to wake ${a}`, '2026-10-02T09:51:30.000Z')]
       })]]
@@ -242,7 +242,7 @@ describe('Rule D2: cycles, orphans, coverage and the RC1/RC4/RC5 precedence', ()
       })]],
       [child, [row({
         id: child,
-        sessionId: parent,
+        reportsTo: parent,
         dispatchedAt: '2026-10-02T15:04:00.000Z',
         feedback: [feedback(
           '[pending] CI green on 634545b9 (run 37022288987), base 0f10ab0a, comment e53d0af0; I am waiting on the orchestrator to dispatch a beat',
@@ -262,7 +262,7 @@ describe('Rule D2: cycles, orphans, coverage and the RC1/RC4/RC5 precedence', ()
     const rowsByLineage = mapOf([
       [child, [row({
         id: child,
-        sessionId: 'ffffffff-0000-0000-0000-000000000099',
+        reportsTo: 'ffffffff-0000-0000-0000-000000000099',
         dispatchedAt: '2026-10-02T15:04:00.000Z',
         feedback: [feedback('[pending] I am waiting on the orchestrator to dispatch a beat', '2026-10-02T15:12:57.700Z')]
       })]]
@@ -279,7 +279,7 @@ describe('Rule D2: cycles, orphans, coverage and the RC1/RC4/RC5 precedence', ()
       [parent, [row({ id: parent, dispatchedAt: '2026-10-02T14:00:00.000Z', feedback: [feedback('[pending] waiting on ' + child, '2026-10-02T15:00:00.000Z')] })]],
       [child, [row({
         id: child,
-        sessionId: parent,
+        reportsTo: parent,
         dispatchedAt: '2026-10-02T14:00:00.000Z',
         feedback: [feedback('[pending] waiting on the orchestrator for a ruling from John', '2026-10-02T15:10:00.000Z')]
       })]]
@@ -300,7 +300,7 @@ describe('Rule D2: cycles, orphans, coverage and the RC1/RC4/RC5 precedence', ()
       })]],
       [b, [row({
         id: b,
-        sessionId: a,
+        reportsTo: a,
         dispatchedAt: '2026-10-02T09:00:00.000Z',
         feedback: [feedback('[working] done, last heartbeat long ago', '2026-10-02T09:10:00.000Z')]
       })]]
@@ -363,7 +363,7 @@ describe('Rule D2: cycles, orphans, coverage and the RC1/RC4/RC5 precedence', ()
       [child, [row({
         id: child,
         kind: 'close-out',
-        sessionId: parent,
+        reportsTo: parent,
         issueIdentifier: 'LIN-3238',
         dispatchedAt: '2026-10-02T15:04:00.000Z',
         feedback: [feedback('[pending] I am waiting on the orchestrator to dispatch an implementation beat', '2026-10-02T15:12:57.700Z')]
@@ -514,7 +514,7 @@ describe('Rule D2: cycles, orphans, coverage and the RC1/RC4/RC5 precedence', ()
       })]],
       [b, [row({
         id: b,
-        sessionId: a,
+        reportsTo: a,
         dispatchedAt: '2026-10-02T09:00:00.000Z',
         feedback: [feedback('[working] heartbeat', heartbeatAt)]
       })]]
@@ -548,7 +548,7 @@ describe('Rule D2: cycles, orphans, coverage and the RC1/RC4/RC5 precedence', ()
       })]],
       [b, [row({
         id: b,
-        sessionId: a,
+        reportsTo: a,
         dispatchedAt: '2026-10-02T09:00:00.000Z',
         feedback: [feedback('[working] target last moved long ago', '2026-10-02T09:10:00.000Z')]
       })]]
@@ -643,7 +643,7 @@ describe('RC13: context (terminated-before-wait) is dropped, not a cover', () =>
     const rowsByLineage = mapOf([
       [child, [row({
         id: child,
-        sessionId: parent,
+        reportsTo: parent,
         dispatchedAt: '2026-10-02T09:00:00.000Z',
         feedback: [feedback(`[pending] waiting on the orchestrator to dispatch a beat; also the worker dispatch ${stoppedY}`, '2026-10-02T09:50:00.000Z')]
       })]]

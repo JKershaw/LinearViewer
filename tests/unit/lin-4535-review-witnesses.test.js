@@ -373,7 +373,7 @@ describe('D. the dispatch seat ingests the ticket\'s person comments before its 
 // ---- E. the ender ends the findings the run's brief carried, at the run that carried them (finding-cc3d47df) ----------
 
 describe('E. the ender ends a person finding at the run whose brief carried it', () => {
-  const row = (over) => ({ _id: 'run-1', urlKey: URL_KEY, kind: 'implementation', rootItemId: null, runRecordId: null, issueIdentifier: 'LIN-1', feedback: [], ...over });
+  const row = (over) => ({ _id: 'run-1', urlKey: URL_KEY, kind: 'implementation', stepId: null, passId: null, issueIdentifier: 'LIN-1', feedback: [], ...over });
 
   async function seamAndFinding() {
     const tracker = trackerFake({ 'LIN-1': ticket('LIN-1', 'Words.') });

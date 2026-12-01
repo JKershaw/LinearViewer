@@ -1157,12 +1157,12 @@ test.describe('Proxy API - Dispatch', () => {
   // session onto a new item id — the runner's next feedback (including the
   // terminal marker) lands on the follow-up's own history doc, not the
   // original's, so the watch endpoint must resolve the whole session's
-  // activity via the durable sessionGroupId rather than the queried item's
-  // own frozen feedback[]. Every real feedback POST carries `rootItemId`
+  // activity via the durable runId rather than the queried item's
+  // own frozen feedback[]. Every real feedback POST carries `stepId`
   // (simple-dispatcher reapers.js/hook.js/feedback.js tag every post with
-  // `session.rootItemId || itemMetadata.itemId`) — set it here too, matching
-  // production, since the merge is now SCOPED to the queried item's rootItemId
-  // lineage rather than the whole sessionGroupId family (LIN-1461 rework; see
+  // `session.stepId || itemMetadata.itemId`) — set it here too, matching
+  // production, since the merge is now SCOPED to the queried item's stepId
+  // lineage rather than the whole runId family (LIN-1461 rework; see
   // the sibling-isolation test below for why the wider scope regressed).
   test('watch on the ORIGINAL id sees feedback (and the terminal marker) posted to a REPOINTED follow-up', async ({ request }) => {
     const enqueue = await request.post('/api/proxy/dispatch', {
@@ -1175,7 +1175,7 @@ test.describe('Proxy API - Dispatch', () => {
     });
     await request.post(`/api/dispatch/feedback/${originalId}`, {
       headers: { Authorization: `Bearer ${consumerToken}`, 'Content-Type': 'application/json' },
-      data: { message: '[working] Session launched', rootItemId: originalId }
+      data: { message: '[working] Session launched', stepId: originalId }
     });
 
     // A watcher polling the original id sees the pre-follow-up activity.
@@ -1198,10 +1198,10 @@ test.describe('Proxy API - Dispatch', () => {
     });
     await request.post(`/api/dispatch/feedback/${followUpId}`, {
       headers: { Authorization: `Bearer ${consumerToken}`, 'Content-Type': 'application/json' },
-      // The runner's rootItemId ALWAYS carries the ORIGINAL dispatch id, even
+      // The runner's stepId ALWAYS carries the ORIGINAL dispatch id, even
       // on a repointed follow-up item — that's what keeps this lineage's
       // entries findable regardless of which item id they're filed under.
-      data: { message: '[done] CI is green', rootItemId: originalId }
+      data: { message: '[done] CI is green', stepId: originalId }
     });
 
     // The watcher never stopped polling the ORIGINAL id — it must see BOTH
@@ -1220,13 +1220,13 @@ test.describe('Proxy API - Dispatch', () => {
   });
 
   // LIN-1461 rework: the class of regression the request-changes review
-  // caught. `sessionGroupId` falls back to `sessionId` (dispatch-store.js),
+  // caught. `runId` falls back to `sessionId` (dispatch-store.js),
   // and every worker an autopilot orchestrator spawns carries `sessionId` ==
   // the orchestrator's own id (docs/autopilot-kickoff.md) — so ALL sibling
-  // workers in one run share ONE sessionGroupId, with NO followUpTo between
-  // them. A merge scoped only to sessionGroupId pulls a finished sibling's
+  // workers in one run share ONE runId, with NO followUpTo between
+  // them. A merge scoped only to runId pulls a finished sibling's
   // feedback (and terminal marker) into a still-running sibling's watch
-  // response. rootItemId (distinct per runner session) must keep them apart.
+  // response. stepId (distinct per runner session) must keep them apart.
   test('watch on one autopilot WORKER does not absorb a SIBLING worker\'s feedback or terminal marker', async ({ request }) => {
     const sessionId = (await (await request.post('/api/proxy/dispatch', {
       headers: { Authorization: `Bearer ${writeToken}`, 'Content-Type': 'application/json' },
@@ -1236,7 +1236,7 @@ test.describe('Proxy API - Dispatch', () => {
     const dispatchWorker = async (prompt) => {
       const res = await request.post('/api/proxy/dispatch', {
         headers: { Authorization: `Bearer ${writeToken}`, 'Content-Type': 'application/json' },
-        data: { prompt, target: 'cli', sessionId }
+        data: { prompt, target: 'cli', reportsTo: sessionId }
       });
       const { id } = await res.json();
       await request.post(`/api/dispatch/take/${id}`, { headers: { Authorization: `Bearer ${consumerToken}` } });
@@ -1246,15 +1246,15 @@ test.describe('Proxy API - Dispatch', () => {
     const workerA = await dispatchWorker('worker A: long task');
     const workerB = await dispatchWorker('worker B: short task');
 
-    // Both workers post feedback tagged with THEIR OWN rootItemId (each is a
+    // Both workers post feedback tagged with THEIR OWN stepId (each is a
     // distinct runner session) — worker A is still going, worker B finishes.
     await request.post(`/api/dispatch/feedback/${workerA}`, {
       headers: { Authorization: `Bearer ${consumerToken}`, 'Content-Type': 'application/json' },
-      data: { message: '[heartbeat] worker A still working', rootItemId: workerA }
+      data: { message: '[heartbeat] worker A still working', stepId: workerA }
     });
     await request.post(`/api/dispatch/feedback/${workerB}`, {
       headers: { Authorization: `Bearer ${consumerToken}`, 'Content-Type': 'application/json' },
-      data: { message: '[done] worker B finished', rootItemId: workerB }
+      data: { message: '[done] worker B finished', stepId: workerB }
     });
 
     // Watching worker A must show ONLY worker A's own feedback, stay 'taken',
@@ -1281,7 +1281,7 @@ test.describe('Proxy API - Dispatch', () => {
   // the real store rather than a stubbed `dispatchQueueStore`. Every unit test in
   // proxy-dispatch-lineage-join.test.js injects a stub, and the existing
   // real-store repoint fixture above covers only the `:id` WATCH endpoint — so
-  // nothing yet proved that `listHistory(urlKey, {rootItemId: {$in: [...]}, limit,
+  // nothing yet proved that `listHistory(urlKey, {stepId: {$in: [...]}, limit,
   // projection})` actually merges a real repointed lineage on the list path. This
   // is the same fixture as the `:id` test above, asserted on `GET /api/proxy/dispatch`.
   test('list endpoint reports lineage-wide feedbackCount/status/completedAt for a REPOINTED row (LIN-1470)', async ({ request }) => {
@@ -1295,7 +1295,7 @@ test.describe('Proxy API - Dispatch', () => {
     });
     await request.post(`/api/dispatch/feedback/${originalId}`, {
       headers: { Authorization: `Bearer ${consumerToken}`, 'Content-Type': 'application/json' },
-      data: { message: '[working] Session launched', rootItemId: originalId }
+      data: { message: '[working] Session launched', stepId: originalId }
     });
 
     // Pre-repoint baseline on the LIST endpoint: the original is mid-flight.
@@ -1326,7 +1326,7 @@ test.describe('Proxy API - Dispatch', () => {
     });
     await request.post(`/api/dispatch/feedback/${followUpId}`, {
       headers: { Authorization: `Bearer ${consumerToken}`, 'Content-Type': 'application/json' },
-      data: { message: '[done] CI is green', rootItemId: originalId }
+      data: { message: '[done] CI is green', stepId: originalId }
     });
 
     const all = await (await request.get('/api/proxy/dispatch', {
@@ -2226,7 +2226,7 @@ test.describe('Proxy API - Autopilot kickoff (fused launch verb, LIN-569)', () =
     expect(resp.status()).toBe(400);
   });
 
-  test('general run: launches, returns id===sessionId, kind autopilot, NO prompt body, and is watchable', async ({ request }) => {
+  test('general run: launches, returns id===runId, kind autopilot, NO prompt body, and is watchable', async ({ request }) => {
     const resp = await request.post('/api/proxy/autopilot/kickoff', {
       headers: { Authorization: `Bearer ${writeToken}`, 'Content-Type': 'application/json' },
       data: { goal: 'clear the bug backlog', target: 'cli' }
@@ -2235,7 +2235,8 @@ test.describe('Proxy API - Autopilot kickoff (fused launch verb, LIN-569)', () =
     const created = await resp.json();
 
     expect(created.id).toBeTruthy();
-    expect(created.sessionId).toBe(created.id);   // the dispatch id IS the session id
+    expect(created.runId).toBe(created.id);   // the dispatch id IS the run id (`sessionId` until LIN-4627)
+    expect(created.sessionId).toBeUndefined();
     expect(created.status).toBe('queued');
     expect(created.kind).toBe('autopilot');
     expect(created.mode).toBe('write');

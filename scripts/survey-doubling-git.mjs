@@ -28,7 +28,7 @@ const ROWS = [
   ['AWAITING_EXTERNAL: follow-ups to a PENDING-EXTERNAL session land', [['SD', 'LIN-1260']]],
   ['sessions run at the dispatch tier', [['SD', 'LIN-1285'], ['LV', 'LIN-1282'], ['LV', 'LIN-1278']]],
   ['Stop-hook cap 9 to 1000; silent-EXECUTING re-fire', [['SD', 'LIN-1266'], ['SD', 'LIN-1280']]],
-  ['oplog starts; feedback carries rootItemId', [['SD', 'LIN-1291'], ['SD', 'LIN-1289']]],
+  ['oplog starts; feedback carries the step id', [['SD', 'LIN-1291'], ['SD', 'LIN-1289']]],
   ['follow-ups inherit the anchor issue id (log artefact)', [['LV', 'LIN-1292']]],
   ['bootstrap header names the kind', [['SD', 'LIN-1361']]],
   ['a wake per stepper beat, not per edge', [['LV', 'LIN-1357'], ['LV', 'LIN-1343']]],

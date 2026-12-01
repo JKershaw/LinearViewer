@@ -2,7 +2,7 @@
  * LIN-3340 — `lib/task-run-facts.js`, the task-keyed `{ stopAt, variant }`
  * reader shared by the check route and the task-page loader.
  *
- * Pins: own rows (queue and history); the subtask `sessionId` hop to the parent
+ * Pins: own rows (queue and history); the subtask `reportsTo` hop to the parent
  * run row; the null case (a run row with no stopAt); a store without
  * `getItemStatus`; a store error; and the fail-closed variant rule.
  *
@@ -37,10 +37,10 @@ describe('readTaskRunFacts: own rows', () => {
   });
 });
 
-describe('readTaskRunFacts: the subtask sessionId hop', () => {
-  test('a worker row with no facts resolves the parent run row through sessionId', async () => {
+describe('readTaskRunFacts: the subtask reportsTo hop', () => {
+  test('a worker row with no facts resolves the parent run row through reportsTo', async () => {
     const s = store({
-      queue: [{ kind: 'implementation', sessionId: 'run-1' }],
+      queue: [{ kind: 'implementation', reportsTo: 'run-1' }],
       hops: { 'run-1': { kind: 'autopilot', stopAt: 'pr', variant: 'standard' } },
     });
     assert.deepEqual(await readTaskRunFacts({ store: s, urlKey: 'ws', issueIdentifier: 'LIN-51' }), { stopAt: 'pr', variant: 'standard' });
@@ -48,14 +48,14 @@ describe('readTaskRunFacts: the subtask sessionId hop', () => {
 
   test('a run row without stopAt leaves stopAt null (the null case)', async () => {
     const s = store({
-      queue: [{ kind: 'implementation', sessionId: 'run-1' }],
+      queue: [{ kind: 'implementation', reportsTo: 'run-1' }],
       hops: { 'run-1': { kind: 'autopilot', variant: 'standard' } },
     });
     assert.deepEqual(await readTaskRunFacts({ store: s, urlKey: 'ws', issueIdentifier: 'LIN-51' }), { stopAt: null, variant: 'standard' });
   });
 
   test('no getItemStatus: the hop is skipped, defaults stand', async () => {
-    const s = { async listItems() { return [{ kind: 'implementation', sessionId: 'run-1' }]; }, async listHistory() { return { items: [] }; } };
+    const s = { async listItems() { return [{ kind: 'implementation', reportsTo: 'run-1' }]; }, async listHistory() { return { items: [] }; } };
     assert.deepEqual(await readTaskRunFacts({ store: s, urlKey: 'ws', issueIdentifier: 'LIN-51' }), { stopAt: null, variant: 'unknown' });
   });
 });
@@ -134,7 +134,7 @@ describe('readTaskRunFacts: stopAt over the same row table as the run page', () 
   ];
   for (const [name, parent, expected] of hopCases) {
     test(`hop: ${name} -> ${expected}`, async () => {
-      const s = store({ queue: [{ kind: 'implementation', sessionId: 'sess-1' }], hops: parent ? { 'sess-1': parent } : {} });
+      const s = store({ queue: [{ kind: 'implementation', reportsTo: 'sess-1' }], hops: parent ? { 'sess-1': parent } : {} });
       assert.equal((await ask(s)).stopAt, expected);
     });
   }
@@ -143,7 +143,7 @@ describe('readTaskRunFacts: stopAt over the same row table as the run page', () 
 // LIN-3725: the run page calls with `hopVariant: false`: the hop lifts stopAt only.
 describe('readTaskRunFacts: hopVariant false (the run page)', () => {
   const hops = { 'run-1': { kind: 'autopilot', stopAt: 'pr', variant: 'standard' } };
-  const queue = [{ kind: 'implementation', sessionId: 'run-1' }];
+  const queue = [{ kind: 'implementation', reportsTo: 'run-1' }];
   test('stopAt hops, variant stays unknown', async () => {
     assert.deepEqual(
       await readTaskRunFacts({ store: store({ queue, hops }), urlKey: 'ws', issueIdentifier: 'LIN-50', hopVariant: false }),
@@ -155,7 +155,7 @@ describe('readTaskRunFacts: hopVariant false (the run page)', () => {
       { stopAt: 'pr', variant: 'standard' });
   });
   test('no hop read when own rows already carry stopAt', async () => {
-    const s = store({ queue: [{ kind: 'autopilot', stopAt: 'pr', variant: 'standard', sessionId: 'run-1' }] });
+    const s = store({ queue: [{ kind: 'autopilot', stopAt: 'pr', variant: 'standard', reportsTo: 'run-1' }] });
     s.getItemStatus = async () => { throw new Error('should not hop'); };
     assert.equal((await readTaskRunFacts({ store: s, urlKey: 'ws', issueIdentifier: 'LIN-50', hopVariant: false })).stopAt, 'pr');
   });
@@ -184,7 +184,7 @@ describe('readTaskRunState: found vs not found (LIN-4104 D4)', () => {
 
   test('the subtask hop finds the parent run row: found, with its id', async () => {
     const s = store({
-      queue: [{ kind: 'implementation', sessionId: 'run-1' }],
+      queue: [{ kind: 'implementation', reportsTo: 'run-1' }],
       hops: { 'run-1': { _id: 'run-1', kind: 'autopilot', stopAt: 'pr', variant: 'standard' } },
     });
     const got = await readTaskRunState({ store: s, urlKey: 'ws', issueIdentifier: 'LIN-51' });

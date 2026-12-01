@@ -118,7 +118,7 @@ describe('the Mongo copy ($last over kind usage) reads lastUsageEntry (real Mong
       urlKey: 'acme',
       dispatchedAt: new Date(Date.UTC(2026, 10, 1, 0, 0) + i),
       status: 'taken',
-      rootItemId: `row-${name}`,
+      stepId: `row-${name}`,
       feedback: FIXTURES[name],
     })));
     const rows = await loadDispatchHistory(history, { urlKey: 'acme' });

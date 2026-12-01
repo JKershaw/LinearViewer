@@ -116,7 +116,7 @@ describe('a take and a feedback through the real dispatch store', () => {
     await dispatch.takeItem('row-wake', URL_KEY);
     const reopened = await runOf('row-impl');
     assert.equal(reopened.state, 'open');
-    assert.equal(reopened.step, 'row-impl', 'a wake keeps its run\'s lineage, not its own rootItemId');
+    assert.equal(reopened.step, 'row-impl', 'a wake keeps its run\'s lineage, not its own stepId');
     await dispatch.addFeedback('row-wake', URL_KEY, message('[failed] could not reach the remote'), null, null);
     assert.equal((await runOf('row-impl')).state, 'failed');
   });

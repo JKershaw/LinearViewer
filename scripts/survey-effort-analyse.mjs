@@ -71,7 +71,7 @@ for (const id of sample) {
   if (!cost || !(cost.workerSessions || []).length) { skipped.push({ id, why: cost?.noLineage ? 'no fleet lineage' : 'no cost data' }); continue; }
   const own = []; const upper = [];
   for (const s of cost.workerSessions) {
-    const d = read(`/dispatch/${s.rootItemId}`); if (!d || d.error) { droppedLineages++; continue; }
+    const d = read(`/dispatch/${s.stepId}`); if (!d || d.error) { droppedLineages++; continue; }
     const fb = (d.feedback || []).slice().sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
     const L = { kind: s.kind, promptName: d.promptName || '', tier: tierOf(s.model || d.model), fb, pts: usageSeries(fb), durationMs: s.durationMs, dispatchedAt: Date.parse(s.dispatchedAt), completedAt: Date.parse(d.completedAt || fb.at(-1)?.timestamp || s.dispatchedAt) };
     if (s.harness === 'opencode' && s.costUsd != null && !L.pts.length) L.pts = [[L.completedAt, s.costUsd / USD_PER_UNIT]];

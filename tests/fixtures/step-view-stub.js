@@ -5,8 +5,7 @@
  * the real rule (`deriveStepState` over that one row, `statusWordOf`): a route test sees the rule's word for the row it
  * stubbed, never a restated copy of it.
  */
-import { deriveStepState, membership, runIdOf, runStatesOf, statusWordOf, stepValuesOf, STEP_STATE_WORDS } from '../../lib/step-state.js';
-import { stepValueOf } from '../../lib/wire-names.js';
+import { deriveStepState, membership, runStatesOf, statusWordOf, stepValuesOf, STEP_STATE_WORDS } from '../../lib/step-state.js';
 
 /** The step view of one stubbed row, by the rule. */
 export function viewOfRow(row) {
@@ -58,17 +57,17 @@ export function withStepViewByRule(rows, { now = Date.now() } = {}) {
   const byId = new Map(stored.map(r => [r.id ?? r._id, r]));
   return stored.map((r) => {
     const own = r.stepState;
-    const run = runs.get(runIdOf(r));
+    const run = runs.get((r?.runId || null));
     const step = r.abort === true ? null : membership(r, (id) => byId.get(id));
     const shown = (step && run?.stepStates.get(step)) || own;
     return {
       ...r,
-      outcome: statusWordOf({ status: r.status, stepState: own, stepStatus: stepValueOf(r, 'stepStatus') }),
+      outcome: statusWordOf({ status: r.status, stepState: own, stepStatus: (r?.stepStatus ?? null) }),
       stepState: shown,
       stepWords: STEP_STATE_WORDS[shown] ?? null,
-      runState: run ? run.state : (runIdOf(r) ? null : own),
+      runState: run ? run.state : ((r?.runId || null) ? null : own),
       storedStepState: own,
-      stepCompletedAt: stepValueOf(r, 'stepCompletedAt')
+      stepCompletedAt: (r?.stepCompletedAt ?? null)
     };
   });
 }

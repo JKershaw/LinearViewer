@@ -69,9 +69,9 @@ each can only shrink the eligible set:
    `[blocked]`, a decision entry or an `[evidence]` line contributes *nothing* to gate 6
    and would look ancient to it. `blocked` is roughly half the target population and a
    blocked row's defining feedback is exactly such a marker, so this is not a corner case.
-8. **No live queue sibling** shares its `sessionGroupId` — belt-and-suspenders for the
+8. **No live queue sibling** shares its `runId` — belt-and-suspenders for the
    historical paths that do not set `followUpTo` reliably. A row whose own
-   `sessionGroupId` is null matches no sibling (nullness is not a wildcard).
+   `runId` is null matches no sibling (nullness is not a wildcard).
 
 **Eligibility requires proof of silence.** The selection asks "can I prove this row is
 silent?", never "did I fail to find evidence it is alive?" — the second phrasing degrades
@@ -144,7 +144,7 @@ would-stamp total.
 The itemised rejection reasons are the point of the dry run: they are what lets an
 operator sanity-check the pass against the real corpus, which no fixture can substitute
 for. In particular, a named residual is worth looking for — a sibling that is actively
-running but has atypically posted no heartbeat *and* has no `sessionGroupId`-linked queue
+running but has atypically posted no heartbeat *and* has no `runId`-linked queue
 entry is not independently guarded beyond gates 7 and 8.
 
 ## Where the stamp is visible afterwards

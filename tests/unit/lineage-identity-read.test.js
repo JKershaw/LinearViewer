@@ -30,7 +30,7 @@ describe('lineageIdentityOfRows: the query shape', () => {
     const history = recordingCollection([]);
     const queue = recordingCollection([]);
     await lineageIdentityOfRows([history, queue], [
-      ...anchors.map(rootItemId => ({ urlKey: 'ws-1', stepId: rootItemId })),
+      ...anchors.map(stepId => ({ urlKey: 'ws-1', stepId: stepId })),
       { urlKey: 'ws-2', stepId: 'b0' },
     ]);
     for (const collection of [history, queue]) {
@@ -54,7 +54,7 @@ describe('lineageIdentityOfRows: the query shape', () => {
     assert.deepEqual(history.calls[0].query.stepId.$in, ['r']);
   });
 
-  test('rows without a urlKey or a rootItemId are not looked up, and no rows means no read', async () => {
+  test('rows without a urlKey or a stepId are not looked up, and no rows means no read', async () => {
     const history = recordingCollection([]);
     await lineageIdentityOfRows([history], [{ stepId: 'r' }, { urlKey: 'ws' }, null]);
     assert.equal(history.calls.length, 0);
@@ -72,7 +72,7 @@ describe('lineageIdentityOfRows: the query shape', () => {
 });
 
 describe('findLineageIdentity: the one implementation carries the bounded-read guard (LIN-4201)', () => {
-  test('a query with a urlKey but no rootItemId and no issueIdentifier is rejected, and nothing is read', async () => {
+  test('a query with a urlKey but no stepId and no issueIdentifier is rejected, and nothing is read', async () => {
     const history = recordingCollection([]);
     const queue = recordingCollection([]);
     await assert.rejects(() => findLineageIdentity([history, queue], { urlKey: 'ws' }), UnboundedHistoryReadError);

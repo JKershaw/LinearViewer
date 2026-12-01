@@ -267,7 +267,7 @@ describe('W-6 (LIN-4475): a stored final paragraph survives cost, usage and tier
   });
   // One request record of the lineage, in the shape the request-usage loader returns it.
   const record = (requestId, fields = {}) => ({
-    rootItemId: LINEAGE, itemId: `${RUN_ID}-l0`, requestId, at: T0, updatedAt: T0,
+    stepId: LINEAGE, itemId: `${RUN_ID}-l0`, requestId, at: T0, updatedAt: T0,
     harness: 'claude-code', model: 'claude-sonnet-5', effort: 'high', inputTokens: 1000, outputTokens: 10, ...fields
   });
 

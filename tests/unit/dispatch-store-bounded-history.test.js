@@ -129,10 +129,10 @@ test('LIN-3812: a read with no limit, no since and no identity key is refused, n
   await assert.rejects(store.listHistory('acme', { silentSince: new Date(), periodicalEvidenceRow: true }), /requires a limit/);
   // operator objects other than $in of scalars are not bounds (N4)
   await assert.rejects(store.listHistory('acme', { issueIdentifier: { $exists: true } }), /requires a limit/);
-  await assert.rejects(store.listHistory('acme', { rootItemId: { $in: [] } }), /requires a limit/);
-  await assert.rejects(store.listHistory('acme', { rootItemId: { $in: [{ a: 1 }] } }), /requires a limit/);
+  await assert.rejects(store.listHistory('acme', { stepId: { $in: [] } }), /requires a limit/);
+  await assert.rejects(store.listHistory('acme', { stepId: { $in: [{ a: 1 }] } }), /requires a limit/);
   // the bounds that do count
-  for (const opts of [{ limit: 1 }, { since: new Date(0) }, { issueIdentifier: 'LIN-1' }, { sessionId: 's' }, { sessionGroupId: { $in: ['g'] } }, { rootItemId: 'r' }, { followUpTo: { $in: ['f'] } }]) {
+  for (const opts of [{ limit: 1 }, { since: new Date(0) }, { issueIdentifier: 'LIN-1' }, { reportsTo: 's' }, { runId: { $in: ['g'] } }, { stepId: 'r' }, { followUpTo: { $in: ['f'] } }]) {
     await store.listHistory('acme', opts);
   }
 });

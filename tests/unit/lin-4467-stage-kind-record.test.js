@@ -77,9 +77,9 @@ describe('LIN-4467 — every stage kind gives every field, well-typed', () => {
 });
 
 describe('LIN-4467 — the record imports leaves only, so it cannot form a cycle with the views it feeds', () => {
-  const LEAVES = new Set(['lib/stage-writes.js', 'lib/records/words.js', 'lib/asked-of.js', 'lib/description-edit.js', 'lib/prompts/blind-read-words.js', 'lib/prompts/leftover-words.js', 'lib/prompts/area-registry-path.js', 'lib/legacy-plan-text.js', 'lib/prompts/plan-record-words.js',
-    // LIN-4624: stage-writes reads a credential's pass through the alias helper; lib/wire-names.js imports nothing.
-    'lib/wire-names.js']);
+  const LEAVES = new Set(['lib/stage-writes.js', 'lib/records/words.js', 'lib/asked-of.js', 'lib/description-edit.js', 'lib/prompts/blind-read-words.js', 'lib/prompts/leftover-words.js', 'lib/prompts/area-registry-path.js', 'lib/legacy-plan-text.js', 'lib/prompts/plan-record-words.js'
+    // LIN-4624 added the window's alias module here; LIN-4627 deleted it, and stage-writes imports nothing again.
+  ]);
   /** The static import targets of a module, as repo paths. */
   const importsOf = (rel) => [...read(rel).matchAll(/^import[^;]*?from '([^']+)';/gm)]
     .map(m => resolve(dirname(resolve(ROOT, rel)), m[1]).slice(ROOT.length + 1));

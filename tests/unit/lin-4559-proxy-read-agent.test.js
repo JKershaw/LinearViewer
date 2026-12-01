@@ -22,7 +22,7 @@ async function readItem(feedback) {
     queued: [],
     history: [{
       id: 'row-1', status: 'taken', promptName: 'close-out', kind: 'close-out', issueIdentifier: 'LIN-4559',
-      issueUrl: null, target: 'cli', dispatchedAt: T1, resolvedAt: null, rootItemId: 'row-1', feedback
+      issueUrl: null, target: 'cli', dispatchedAt: T1, resolvedAt: null, stepId: 'row-1', feedback
     }]
   });
   const app = express();
@@ -50,7 +50,7 @@ async function readItem(feedback) {
 
 test('an agent-text entry reads back with the agent it names; every other entry keeps its key set', async () => {
   const { status, body } = await readItem([
-    { message: 'own words', kind: 'assistant-text', rootItemId: 'row-1', timestamp: T1 },
+    { message: 'own words', kind: 'assistant-text', stepId: 'row-1', timestamp: T1 },
     { message: 'child words', kind: 'agent-text', agent: 'a36e5480e6d5e7023', timestamp: T1 },
     { message: 'plain', timestamp: T1 }
   ]);

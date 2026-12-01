@@ -2,7 +2,7 @@
  * LIN-4177: a test stub for the founder lookup (`DispatchQueueStore.lineageIdentityRows`).
  *
  * It answers from the same rows a test's list stub serves, in the scalar shape the real lookup
- * returns: the lineage's members by anchor (`rootItemId`, else the row's own id) or, for an issue, the
+ * returns: the lineage's members by anchor (`stepId`, else the row's own id) or, for an issue, the
  * rows whose `issueIdentifier` matches. Rows are passed as a getter so a stub built before its rows
  * still sees them.
  */

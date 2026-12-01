@@ -47,7 +47,7 @@ async function seedSessionWithTranscript(page) {
   const anchorId = (await anchor.json()).item.id;
 
   const worker = await page.request.post(`/workspace/${URL_KEY}/api/dispatch`, {
-    data: { prompt: 'implement', promptName: 'implementation', kind: 'implementation', issueIdentifier: 'LIN-1003', issueTitle: 'Session-page worker', target: 'cli', sessionId: anchorId }
+    data: { prompt: 'implement', promptName: 'implementation', kind: 'implementation', issueIdentifier: 'LIN-1003', issueTitle: 'Session-page worker', target: 'cli', reportsTo: anchorId }
   });
   expect(worker.status(), `worker seed failed: ${await worker.text()}`).toBe(201);
   const workerId = (await worker.json()).item.id;
@@ -82,7 +82,7 @@ async function seedBlockedSession(page) {
   const anchorId = (await anchor.json()).item.id;
 
   const worker = await page.request.post(`/workspace/${URL_KEY}/api/dispatch`, {
-    data: { prompt: 'implement', promptName: 'implementation', kind: 'implementation', issueIdentifier: 'LIN-1005', issueTitle: 'Waiting worker', target: 'cli', sessionId: anchorId }
+    data: { prompt: 'implement', promptName: 'implementation', kind: 'implementation', issueIdentifier: 'LIN-1005', issueTitle: 'Waiting worker', target: 'cli', reportsTo: anchorId }
   });
   expect(worker.status(), `worker seed failed: ${await worker.text()}`).toBe(201);
   const workerId = (await worker.json()).item.id;
@@ -114,7 +114,7 @@ async function seedWarmSession(page) {
   const anchorId = (await anchor.json()).item.id;
 
   const worker = await page.request.post(`/workspace/${URL_KEY}/api/dispatch`, {
-    data: { prompt: 'implement', promptName: 'implementation', kind: 'implementation', issueIdentifier: 'LIN-1252', issueTitle: 'Warm worker', target: 'cli', sessionId: anchorId }
+    data: { prompt: 'implement', promptName: 'implementation', kind: 'implementation', issueIdentifier: 'LIN-1252', issueTitle: 'Warm worker', target: 'cli', reportsTo: anchorId }
   });
   expect(worker.status(), `worker seed failed: ${await worker.text()}`).toBe(201);
   const workerId = (await worker.json()).item.id;
@@ -155,7 +155,7 @@ async function seedSteppedLineageSession(page) {
 
   const dispatch = async (data) => {
     const res = await page.request.post(`/workspace/${URL_KEY}/api/dispatch`, {
-      data: { issueIdentifier: 'LIN-3250', issueTitle: 'Stepped run', target: 'cli', sessionId: anchorId, ...data }
+      data: { issueIdentifier: 'LIN-3250', issueTitle: 'Stepped run', target: 'cli', reportsTo: anchorId, ...data }
     });
     expect(res.status(), `dispatch ${data.kind} failed: ${await res.text()}`).toBe(201);
     return (await res.json()).item.id;
@@ -198,7 +198,7 @@ async function seedTerminalSessionWithBlockedWorker(page) {
   const anchorId = (await anchor.json()).item.id;
 
   const worker = await page.request.post(`/workspace/${URL_KEY}/api/dispatch`, {
-    data: { prompt: 'implement', promptName: 'implementation', kind: 'implementation', issueIdentifier: 'LIN-1005', issueTitle: 'Lingering blocked worker', target: 'cli', sessionId: anchorId }
+    data: { prompt: 'implement', promptName: 'implementation', kind: 'implementation', issueIdentifier: 'LIN-1005', issueTitle: 'Lingering blocked worker', target: 'cli', reportsTo: anchorId }
   });
   expect(worker.status(), `worker seed failed: ${await worker.text()}`).toBe(201);
   const workerId = (await worker.json()).item.id;
@@ -263,7 +263,7 @@ async function seedSessionWithDecision(page) {
   const anchorId = (await anchor.json()).item.id;
 
   const worker = await page.request.post(`/workspace/${URL_KEY}/api/dispatch`, {
-    data: { prompt: 'implement', promptName: 'implementation', kind: 'implementation', issueIdentifier: 'LIN-1728', issueTitle: 'Decision worker', target: 'cli', sessionId: anchorId }
+    data: { prompt: 'implement', promptName: 'implementation', kind: 'implementation', issueIdentifier: 'LIN-1728', issueTitle: 'Decision worker', target: 'cli', reportsTo: anchorId }
   });
   expect(worker.status(), `worker seed failed: ${await worker.text()}`).toBe(201);
   const workerId = (await worker.json()).item.id;
@@ -1225,7 +1225,7 @@ test.describe('Follow-up thread stitching through the real reply-box path (LIN-1
 // sessionId) driven to a [working] heartbeat, then a REAL reply-box-shaped
 // POST ({prompt, followUpTo, target}) that stitches a follow-up into the same
 // session and — via dispatch-factory.js's followUpTo inheritance seam —
-// inherits the anchor's rootItemId, so this is a genuine lineage, not a
+// inherits the anchor's stepId, so this is a genuine lineage, not a
 // hand-built one. Left non-terminal (no [done]/[failed]) on both wakes, per
 // the ticket's C1 clause: a still-running multi-wake session, not a finished
 // one. C2 (advancing heartbeat) and C3 (not stale) are S2a's (LIN-1477),
@@ -1367,7 +1367,7 @@ async function seedSessionWithCredential(page, { tokenId, tokenLabel = 'dispatch
   const anchorId = (await anchor.json()).item.id;
 
   const worker = await page.request.post(`/workspace/${URL_KEY}/api/dispatch`, {
-    data: { prompt: 'implement', promptName: 'implementation', kind: 'implementation', issueIdentifier: 'LIN-1588', issueTitle: 'Credential worker', target: 'cli', sessionId: anchorId }
+    data: { prompt: 'implement', promptName: 'implementation', kind: 'implementation', issueIdentifier: 'LIN-1588', issueTitle: 'Credential worker', target: 'cli', reportsTo: anchorId }
   });
   expect(worker.status(), `worker seed failed: ${await worker.text()}`).toBe(201);
   const workerId = (await worker.json()).item.id;

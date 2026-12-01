@@ -127,7 +127,7 @@ describe('LIN-2975 — POST /api/proxy/dispatch maxTasks validation', () => {
 });
 
 describe('LIN-2975 — end-to-end: a custom run declares a pool through the proxy', () => {
-  test('a custom run with maxTasks: 2 admits two distinct sessionId-stamped workers, then refuses a third', async () => {
+  test('a custom run with maxTasks: 2 admits two distinct reportsTo-stamped workers, then refuses a third', async () => {
     const recordedEvents = [];
     const { store } = makeSpiedStore();
     const app = buildApp({ dispatchQueueStore: store, recordedEvents });
@@ -138,32 +138,32 @@ describe('LIN-2975 — end-to-end: a custom run declares a pool through the prox
     const run = await call(app, 'post', DISPATCH, { prompt: 'launch the runner', target: 'cli', maxTasks: 2 });
     assert.equal(run.status, 201, JSON.stringify(run.body));
     assert.equal(run.body.maxTasks, 2);
-    const sessionId = run.body.id;
+    const reportsTo = run.body.id;
 
     const t1 = await call(app, 'post', DISPATCH, {
-      prompt: 'work on it', promptName: 'implementation', issueIdentifier: 'LIN-1', target: 'cli', sessionId
+      prompt: 'work on it', promptName: 'implementation', issueIdentifier: 'LIN-1', target: 'cli', reportsTo
     });
     assert.equal(t1.status, 201, JSON.stringify(t1.body));
 
     const t2 = await call(app, 'post', DISPATCH, {
-      prompt: 'work on it', promptName: 'implementation', issueIdentifier: 'LIN-2', target: 'cli', sessionId
+      prompt: 'work on it', promptName: 'implementation', issueIdentifier: 'LIN-2', target: 'cli', reportsTo
     });
     assert.equal(t2.status, 201, JSON.stringify(t2.body));
 
     const t3 = await call(app, 'post', DISPATCH, {
-      prompt: 'work on it', promptName: 'implementation', issueIdentifier: 'LIN-3', target: 'cli', sessionId
+      prompt: 'work on it', promptName: 'implementation', issueIdentifier: 'LIN-3', target: 'cli', reportsTo
     });
     assert.equal(t3.status, 409, JSON.stringify(t3.body));
     assert.equal(t3.body.code, 'BUDGET_EXHAUSTED');
     assert.equal(t3.body.bound, 'tasks', 'LIN-2934: the refusal body now names which bound fired');
     assert.equal(t3.body.maxTasks, 2);
-    assert.equal(t3.body.sessionId, sessionId);
+    assert.equal(t3.body.reportsTo, reportsTo);
 
     // LIN-2934 (F1): the durable proxy-event note carries the bound
     // discriminator too, independent of the 409 body itself.
     const refusalEvent = recordedEvents.find(e => e.status === 409);
     assert.ok(refusalEvent, 'expected a durable proxy-event record for the refusal');
-    assert.equal(refusalEvent.note, `BUDGET_EXHAUSTED tasks ${sessionId}`);
+    assert.equal(refusalEvent.note, `BUDGET_EXHAUSTED tasks ${reportsTo}`);
   });
 });
 
@@ -199,10 +199,10 @@ describe('LIN-2934 R4 — fail-closed budget-read failure, end to end (N3)', () 
 
     const run = await call(app, 'post', DISPATCH, { prompt: 'launch the runner', target: 'cli', maxTasks: 3 });
     assert.equal(run.status, 201, JSON.stringify(run.body));
-    const sessionId = run.body.id;
+    const reportsTo = run.body.id;
 
     const t1 = await call(app, 'post', DISPATCH, {
-      prompt: 'work on it', promptName: 'implementation', issueIdentifier: 'LIN-1', target: 'cli', sessionId
+      prompt: 'work on it', promptName: 'implementation', issueIdentifier: 'LIN-1', target: 'cli', reportsTo
     });
     assert.equal(t1.status, 409, JSON.stringify(t1.body));
     assert.equal(t1.body.code, 'BUDGET_EXHAUSTED');
@@ -211,7 +211,7 @@ describe('LIN-2934 R4 — fail-closed budget-read failure, end to end (N3)', () 
 
     const refusalEvent = recordedEvents.find(e => e.status === 409);
     assert.ok(refusalEvent, 'the fail-closed refusal must still write a durable proxy-event note');
-    assert.equal(refusalEvent.note, `BUDGET_EXHAUSTED tasks ${sessionId}`);
+    assert.equal(refusalEvent.note, `BUDGET_EXHAUSTED tasks ${reportsTo}`);
   });
 
   test('a real count-read error with NO maxTasks declared is never read: the dispatch is admitted (LIN-4528)', async () => {
@@ -222,7 +222,7 @@ describe('LIN-2934 R4 — fail-closed budget-read failure, end to end (N3)', () 
     assert.equal(run.status, 201, JSON.stringify(run.body));
 
     const t1 = await call(app, 'post', DISPATCH, {
-      prompt: 'work on it', promptName: 'implementation', issueIdentifier: 'LIN-1', target: 'cli', sessionId: run.body.id
+      prompt: 'work on it', promptName: 'implementation', issueIdentifier: 'LIN-1', target: 'cli', reportsTo: run.body.id
     });
     assert.equal(t1.status, 201, JSON.stringify(t1.body));
   });
@@ -232,12 +232,12 @@ describe('LIN-4528 — no per-task session cap, relayed by the proxy dispatch ro
   // Seeds n prior fresh worker dispatches to LIN-1 under the run, then ages them
   // more than five minutes, so the duplicate-dispatch guard (same issue and kind,
   // five minutes) never fires and the next dispatch is decided by the budget guards alone.
-  async function ageSessions(collection, store, sessionId, n) {
+  async function ageSessions(collection, store, reportsTo, n) {
     for (let i = 0; i < n; i++) {
-      await store.addItem('acme', { prompt: `worker ${i}`, kind: 'implementation', issueIdentifier: 'LIN-1', sessionId });
+      await store.addItem('acme', { prompt: `worker ${i}`, kind: 'implementation', issueIdentifier: 'LIN-1', reportsTo });
     }
     await collection.updateMany(
-      { reportsTo: sessionId, issueIdentifier: 'LIN-1' }, // LIN-4626: the stored key
+      { reportsTo, issueIdentifier: 'LIN-1' }, // LIN-4626: the stored key
       { $set: { dispatchedAt: new Date(Date.now() - 10 * 60 * 1000) } }
     );
   }
@@ -249,11 +249,11 @@ describe('LIN-4528 — no per-task session cap, relayed by the proxy dispatch ro
 
     const run = await call(app, 'post', DISPATCH, { prompt: 'launch the runner', target: 'cli' });
     assert.equal(run.status, 201, JSON.stringify(run.body));
-    const sessionId = run.body.id;
-    await ageSessions(collection, store, sessionId, 30);
+    const reportsTo = run.body.id;
+    await ageSessions(collection, store, reportsTo, 30);
 
     const thirtyFirst = await call(app, 'post', DISPATCH, {
-      prompt: 'one more', promptName: 'implementation', issueIdentifier: 'LIN-1', target: 'cli', sessionId
+      prompt: 'one more', promptName: 'implementation', issueIdentifier: 'LIN-1', target: 'cli', reportsTo
     });
     assert.equal(thirtyFirst.status, 201, JSON.stringify(thirtyFirst.body));
     assert.equal(thirtyFirst.body.code, undefined, 'no refusal code on an admitted dispatch');
@@ -267,11 +267,11 @@ describe('LIN-4528 — no per-task session cap, relayed by the proxy dispatch ro
 
     const run = await call(app, 'post', DISPATCH, { prompt: 'launch the runner', target: 'cli', maxTasks: 5 });
     assert.equal(run.status, 201, JSON.stringify(run.body));
-    const sessionId = run.body.id;
-    await ageSessions(collection, store, sessionId, 30);
+    const reportsTo = run.body.id;
+    await ageSessions(collection, store, reportsTo, 30);
 
     const thirtyFirst = await call(app, 'post', DISPATCH, {
-      prompt: 'one more', promptName: 'implementation', issueIdentifier: 'LIN-1', target: 'cli', sessionId
+      prompt: 'one more', promptName: 'implementation', issueIdentifier: 'LIN-1', target: 'cli', reportsTo
     });
     assert.equal(thirtyFirst.status, 201, JSON.stringify(thirtyFirst.body));
     assert.deepEqual(thirtyFirst.body.budgetPosition, { tasks: { count: 1, maxTasks: 5 } });

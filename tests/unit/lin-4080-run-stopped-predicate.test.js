@@ -11,8 +11,8 @@
  *
  * Lineage resolution: a `kind:'wake'` row belongs to the run its `followUpTo`
  * names; every other row belongs to `anchorFor(row)`. The wake rule matters
- * because a wake row's doc `rootItemId` is not the parent's at creation, and a
- * feedback `rootItemId` can re-point it later (LIN-4080 adaptation 4).
+ * because a wake row's doc `stepId` is not the parent's at creation, and a
+ * feedback `stepId` can re-point it later (LIN-4080 adaptation 4).
  *
  * The stop is sticky (a later `[done]` does not un-stop a run), scoped by
  * urlKey, and the workspace halt is NOT part of this predicate: halt is read
@@ -38,13 +38,13 @@ function autopilot(store, urlKey = URL_KEY) {
   return store.addItem(urlKey, { prompt: 'run', kind: 'autopilot', issueIdentifier: 'LIN-42' });
 }
 
-/** A worker the run dispatched: its `sessionId` names the run. */
+/** A worker the run dispatched: its `reportsTo` names the run. */
 function worker(store, runId, overrides = {}) {
   return store.addItem(URL_KEY, {
     prompt: 'research',
     kind: 'research',
     issueIdentifier: 'LIN-42',
-    sessionId: runId,
+    reportsTo: runId,
     subscription: 'terminal-only',
     ...overrides
   });
@@ -141,10 +141,10 @@ describe('LIN-4080 isRunStopped — lineage [aborted] (halt-shape, W3/W5/W6)', (
   test('an [aborted] on a follow-up of the run stops it', async () => {
     const store = makeStore();
     const run = await autopilot(store);
-    // The factory's followUpTo inheritance stamps the run's rootItemId; addItem
+    // The factory's followUpTo inheritance stamps the run's stepId; addItem
     // alone would fall back to the follow-up's own id, so the test names it.
     const followUp = await store.addItem(URL_KEY, {
-      prompt: 'note', kind: 'implementation', followUpTo: run._id, rootItemId: run._id
+      prompt: 'note', kind: 'implementation', followUpTo: run._id, stepId: run._id
     });
     await postOn(store, followUp, '[aborted] Cancelled running session (stopped by operator).');
     assert.equal(await store.isRunStopped(URL_KEY, run._id), true);
@@ -153,23 +153,23 @@ describe('LIN-4080 isRunStopped — lineage [aborted] (halt-shape, W3/W5/W6)', (
   test('an [aborted] on a wake row addressed to the run stops it (halt-sweep shape, no abort row)', async () => {
     const store = makeStore();
     const run = await autopilot(store);
-    // A wake row carries no inherited rootItemId: its own id is its anchor.
+    // A wake row carries no inherited stepId: its own id is its anchor.
     const wake = await store.addItem(URL_KEY, { prompt: 'wake', kind: 'wake', followUpTo: run._id });
     await postOn(store, wake, '[aborted] Cancelled running session (stopped by operator).');
     assert.equal(await store.isRunStopped(URL_KEY, run._id), true);
   });
 
-  test('a wake row resolves through followUpTo, not a doc rootItemId that names another run', async () => {
+  test('a wake row resolves through followUpTo, not a doc stepId that names another run', async () => {
     const store = makeStore();
     const live = await autopilot(store);
     const stopped = await autopilot(store);
     const wake = await store.addItem(URL_KEY, { prompt: 'wake', kind: 'wake', followUpTo: live._id });
-    // The halt sweep's feedback carries a rootItemId, which $sets the wake row's
-    // doc rootItemId to the STOPPED run. The wake still belongs to `live`.
+    // The halt sweep's feedback carries a stepId, which $sets the wake row's
+    // doc stepId to the STOPPED run. The wake still belongs to `live`.
     await store.takeItem(wake._id, URL_KEY, TOKEN);
     await store.addFeedback(wake._id, URL_KEY, {
       message: '[aborted] Cancelled running session (stopped by operator).',
-      rootItemId: stopped._id
+      stepId: stopped._id
     }, TOKEN);
     assert.equal(await store.isRunStopped(URL_KEY, stopped._id), false, 'not stopped by a wake that is not its own');
     assert.equal(await store.isRunStopped(URL_KEY, live._id), true, 'stopped by its own wake row');

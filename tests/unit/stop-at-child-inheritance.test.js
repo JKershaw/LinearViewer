@@ -108,11 +108,11 @@ describe('LIN-3245 N1 — child autopilot stopAt inheritance', () => {
     const app = buildApp({ dispatchQueueStore: store });
     const parentId = await seedParent(store, 'pr');
 
-    const res = await call(app, 'post', KICKOFF, { goal: 'ship it', target: 'cli', sessionId: parentId });
+    const res = await call(app, 'post', KICKOFF, { goal: 'ship it', target: 'cli', reportsTo: parentId });
     assert.equal(res.status, 201, JSON.stringify(res.body));
     const child = await store.getItemStatus('acme', res.body.id);
     assert.equal(child.stopAt, 'pr');
-    assert.equal(child.sessionId, parentId, 'sanity: the child row records the parent edge');
+    assert.equal(child.reportsTo, parentId, 'sanity: the child row records the parent edge');
   });
 
   test('two-step shape: plain /dispatch kind:autopilot under a stopAt:pr parent is stamped stopAt:pr', async () => {
@@ -120,7 +120,7 @@ describe('LIN-3245 N1 — child autopilot stopAt inheritance', () => {
     const app = buildApp({ dispatchQueueStore: store });
     const parentId = await seedParent(store, 'pr');
 
-    const res = await call(app, 'post', DISPATCH, { prompt: 'kick off the child', kind: 'autopilot', issueIdentifier: 'LIN-1', target: 'cli', sessionId: parentId, force: true });
+    const res = await call(app, 'post', DISPATCH, { prompt: 'kick off the child', kind: 'autopilot', issueIdentifier: 'LIN-1', target: 'cli', reportsTo: parentId, force: true });
     assert.equal(res.status, 201, JSON.stringify(res.body));
     const child = await store.getItemStatus('acme', res.body.id);
     assert.equal(child.stopAt, 'pr');
@@ -131,11 +131,11 @@ describe('LIN-3245 N1 — child autopilot stopAt inheritance', () => {
     const app = buildApp({ dispatchQueueStore: store });
     const parentId = await seedParent(store, null);
 
-    const fused = await call(app, 'post', KICKOFF, { goal: 'ship it', target: 'cli', sessionId: parentId });
+    const fused = await call(app, 'post', KICKOFF, { goal: 'ship it', target: 'cli', reportsTo: parentId });
     assert.equal(fused.status, 201, JSON.stringify(fused.body));
     assert.strictEqual((await store.getItemStatus('acme', fused.body.id)).stopAt, null);
 
-    const twoStep = await call(app, 'post', DISPATCH, { prompt: 'kick off the child', kind: 'autopilot', issueIdentifier: 'LIN-1', target: 'cli', sessionId: parentId, force: true });
+    const twoStep = await call(app, 'post', DISPATCH, { prompt: 'kick off the child', kind: 'autopilot', issueIdentifier: 'LIN-1', target: 'cli', reportsTo: parentId, force: true });
     assert.equal(twoStep.status, 201, JSON.stringify(twoStep.body));
     assert.strictEqual((await store.getItemStatus('acme', twoStep.body.id)).stopAt, null);
   });
@@ -145,7 +145,7 @@ describe('LIN-3245 N1 — child autopilot stopAt inheritance', () => {
     const app = buildApp({ dispatchQueueStore: store });
     const parentId = await seedParent(store, 'pr');
 
-    const res = await call(app, 'post', DISPATCH, { prompt: 'work on it', kind: 'implementation', issueIdentifier: 'LIN-1', target: 'cli', sessionId: parentId });
+    const res = await call(app, 'post', DISPATCH, { prompt: 'work on it', kind: 'implementation', issueIdentifier: 'LIN-1', target: 'cli', reportsTo: parentId });
     assert.equal(res.status, 201, JSON.stringify(res.body));
     assert.strictEqual((await store.getItemStatus('acme', res.body.id)).stopAt, null);
   });
@@ -164,12 +164,12 @@ describe('LIN-3245 N1 — child autopilot stopAt inheritance', () => {
     const app = buildApp({ dispatchQueueStore: store });
     const parentId = await seedParent(store, 'pr');
 
-    const child = await call(app, 'post', DISPATCH, { prompt: 'kick off the child', kind: 'autopilot', issueIdentifier: 'LIN-1', target: 'cli', sessionId: parentId, force: true });
+    const child = await call(app, 'post', DISPATCH, { prompt: 'kick off the child', kind: 'autopilot', issueIdentifier: 'LIN-1', target: 'cli', reportsTo: parentId, force: true });
     assert.equal(child.status, 201, JSON.stringify(child.body));
     const childId = child.body.id;
     assert.equal((await store.getItemStatus('acme', childId)).stopAt, 'pr', 'sanity: the child inherited the boundary');
 
-    const closeOut = await call(app, 'post', DISPATCH, { prompt: 'close it out', kind: 'close-out', issueIdentifier: 'LIN-1', target: 'cli', sessionId: childId });
+    const closeOut = await call(app, 'post', DISPATCH, { prompt: 'close it out', kind: 'close-out', issueIdentifier: 'LIN-1', target: 'cli', reportsTo: childId });
     assert.equal(closeOut.status, 409, JSON.stringify(closeOut.body));
     assert.equal(closeOut.body.code, 'CLOSE_OUT_IS_THE_PERSONS');
   });
@@ -193,7 +193,7 @@ describe('LIN-3246 P1b — child autopilot stopAt PROMPT inheritance', () => {
     const parentId = await seedParent(store, null);
 
     const { withParent, withoutParent } = await withServer(app, async (post) => ({
-      withParent: await post(KICKOFF, { goal: 'ship it', target: 'cli', sessionId: parentId }),
+      withParent: await post(KICKOFF, { goal: 'ship it', target: 'cli', reportsTo: parentId }),
       withoutParent: await post(KICKOFF, { goal: 'ship it', target: 'cli' }),
     }));
     assert.equal(withParent.status, 201, JSON.stringify(withParent.body));
@@ -212,7 +212,7 @@ describe('LIN-3246 P1b — child autopilot stopAt PROMPT inheritance', () => {
       const app = buildApp({ dispatchQueueStore: store });
       const parentId = await seedParent(store, 'pr');
 
-      const res = await call(app, 'post', KICKOFF, { goal: 'ship it', target: 'cli', sessionId: parentId, variant });
+      const res = await call(app, 'post', KICKOFF, { goal: 'ship it', target: 'cli', reportsTo: parentId, variant });
       assert.equal(res.status, 201, JSON.stringify(res.body));
       const child = await store.getItemPrompt('acme', res.body.id);
       assert.equal(child.stopAt, 'pr', 'the child row is stamped from the same parent fact');

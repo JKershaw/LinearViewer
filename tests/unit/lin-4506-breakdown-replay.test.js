@@ -118,7 +118,7 @@ async function factsOf(identifier, comments = []) {
  * Returns it with the instant the records hold for it.
  */
 async function verdictOf(run, planId, outcome, reasoning) {
-  const made = ok(await rh.post('/api/proxy/records', run.token, { kind: 'verdict', judgement: 'plan-review', outcome, in: run.taskId, on: [planId], reasoning, run: run.runId }), `plan-review verdict ${outcome}`);
+  const made = ok(await rh.post('/api/proxy/records', run.token, { kind: 'verdict', judgement: 'plan-review', outcome, in: run.taskId, on: [planId], reasoning, pass: run.runId }), `plan-review verdict ${outcome}`);
   const { snap } = await rh.store.read(URL_KEY, made.id);
   assert.ok(snap?.at, 'the verdict record reads back with its time');
   return { id: made.id, outcome, at: snap.at };
@@ -153,8 +153,8 @@ async function replay() {
 
   // Plan: one plan addressed to breakdown (several sessions), and a plan-review finding about it.
   const planRun = track(await stage('plan', parentTask));
-  const plan = ok(await rh.post('/api/proxy/records', planRun.token, { kind: 'plan', in: parentTask, to: 'breakdown', says: PLAN_TEXT, order: 0, run: planRun.runId }), 'plan');
-  const finding = ok(await rh.post('/api/proxy/records', planRun.token, { kind: 'finding', to: 'plan-review', in: parentTask, links: { about: [plan.id] }, says: 'Review the plan before breakdown: seven pieces, each with its witness.', how: 'read the plan with GET /api/proxy/records/<plan id>', run: planRun.runId }), 'plan-review finding');
+  const plan = ok(await rh.post('/api/proxy/records', planRun.token, { kind: 'plan', in: parentTask, to: 'breakdown', says: PLAN_TEXT, order: 0, pass: planRun.runId }), 'plan');
+  const finding = ok(await rh.post('/api/proxy/records', planRun.token, { kind: 'finding', to: 'plan-review', in: parentTask, links: { about: [plan.id] }, says: 'Review the plan before breakdown: seven pieces, each with its witness.', how: 'read the plan with GET /api/proxy/records/<plan id>', pass: planRun.runId }), 'plan-review finding');
   Object.assign(out, { planId: plan.id, findingId: finding.id });
   out.factsReviewDue = await factsOf(parent.identifier);
 
@@ -167,27 +167,27 @@ async function replay() {
   // The plan is revised (v2, a new last-changed time), with its reason.
   await sleep(10);
   const reviseRun = track(await stage('plan', parentTask));
-  out.revised = ok(await rh.post(`/api/proxy/records/${plan.id}/revise`, reviseRun.token, { says: PLAN_TEXT_V2, reason: 'answers the request-changes verdict: piece 6 names its witness', run: reviseRun.runId }), 'plan revise');
+  out.revised = ok(await rh.post(`/api/proxy/records/${plan.id}/revise`, reviseRun.token, { says: PLAN_TEXT_V2, reason: 'answers the request-changes verdict: piece 6 names its witness', pass: reviseRun.runId }), 'plan revise');
   out.factsRevised = await factsOf(parent.identifier);
 
   // Plan-review again: Approve, which ends the finding (the plan-review route's own step).
   await sleep(10);
   const approveRun = track(await stage('plan-review', parentTask));
   out.approved = await verdictOf(approveRun, plan.id, 'approve', APPROVED_REASONING);
-  ok(await rh.post(`/api/proxy/records/${finding.id}/end`, approveRun.token, { state: 'done', reason: 'approved: the verdict on the revised plan', run: approveRun.runId }), 'finding end');
+  ok(await rh.post(`/api/proxy/records/${finding.id}/end`, approveRun.token, { state: 'done', reason: 'approved: the verdict on the revised plan', pass: approveRun.runId }), 'finding end');
   out.factsApproved = await factsOf(parent.identifier);
 
   // Breakdown: each piece to implementation, then each child task with its piece. ensureTicket makes each child's ticket.
   const breakdownRun = track(await stage('breakdown', parentTask));
   out.pieces = [];
   for (const [i, p] of PIECES.entries()) {
-    const r = ok(await rh.post('/api/proxy/records', breakdownRun.token, { kind: 'plan', in: parentTask, to: 'implementation', says: p.says, order: i + 1, run: breakdownRun.runId }), `piece ${p.seed}`);
+    const r = ok(await rh.post('/api/proxy/records', breakdownRun.token, { kind: 'plan', in: parentTask, to: 'implementation', says: p.says, order: i + 1, pass: breakdownRun.runId }), `piece ${p.seed}`);
     out.pieces.push({ seed: p.seed, id: r.id, says: p.says });
   }
   const pieceOf = (seed) => out.pieces.find((p) => p.seed === seed);
   out.children = [];
   for (const c of CHILDREN) {
-    const r = ok(await rh.post('/api/proxy/records', breakdownRun.token, { kind: 'task', in: parentTask, 'done-when': c.doneWhen, links: { piece: pieceOf(c.pieceSeed).id }, run: breakdownRun.runId }), `child of ${c.pieceSeed}`);
+    const r = ok(await rh.post('/api/proxy/records', breakdownRun.token, { kind: 'task', in: parentTask, 'done-when': c.doneWhen, links: { piece: pieceOf(c.pieceSeed).id }, pass: breakdownRun.runId }), `child of ${c.pieceSeed}`);
     assert.ok(r.ticket && !r.ticket.error, `the child's ticket: ${JSON.stringify(r.ticket)}`);
     out.children.push({ seed: c.seed, id: r.id, identifier: r.ticket.identifier, piece: pieceOf(c.pieceSeed) });
   }
@@ -216,12 +216,12 @@ async function replay() {
   const unreviewed = await localProvider.createIssue(URL_KEY, { title: 'Walk 8 extra: a breakdown with no review', description: 'Extra ticket words.' });
   const unreviewedTask = await taskFromTicket(unreviewed.identifier);
   const unreviewedRun = track(await stage('plan', unreviewedTask));
-  ok(await rh.post('/api/proxy/records', unreviewedRun.token, { kind: 'plan', in: unreviewedTask, to: 'breakdown', says: 'Two sessions.', order: 0, run: unreviewedRun.runId }), 'unreviewed plan');
+  ok(await rh.post('/api/proxy/records', unreviewedRun.token, { kind: 'plan', in: unreviewedTask, to: 'breakdown', says: 'Two sessions.', order: 0, pass: unreviewedRun.runId }), 'unreviewed plan');
   out.unreviewedFacts = await factsOf(unreviewed.identifier);
   const oneSession = await localProvider.createIssue(URL_KEY, { title: 'Walk 8 extra: one session', description: 'One session words.' });
   const oneSessionTask = await taskFromTicket(oneSession.identifier);
   const oneSessionRun = track(await stage('plan', oneSessionTask));
-  ok(await rh.post('/api/proxy/records', oneSessionRun.token, { kind: 'plan', in: oneSessionTask, to: 'implementation', says: 'One session.', order: 0, run: oneSessionRun.runId }), 'one-session plan');
+  ok(await rh.post('/api/proxy/records', oneSessionRun.token, { kind: 'plan', in: oneSessionTask, to: 'implementation', says: 'One session.', order: 0, pass: oneSessionRun.runId }), 'one-session plan');
   out.oneSessionFacts = await factsOf(oneSession.identifier);
 
   for (const run of out.runs) await rh.store.endRun(URL_KEY, run.runId, { state: 'done' });

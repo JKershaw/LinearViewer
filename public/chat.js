@@ -524,8 +524,8 @@
         // been sent at call time. The verdict belongs on the settled frame: the
         // 'proposed' phase below for a proposal; the route's own 'queued'
         // result for an executed follow-up.
-        // LIN-4624: the tool takes `runId`; a saved transcript's older calls name it `sessionId`.
-        var runId = args.runId || args.sessionId;
+        // The tool takes `runId` (LIN-4624; LIN-4627 retired the old argument name, so it is not read).
+        var runId = args.runId;
         if (!runId) return name;
         var prompt = typeof args.prompt === 'string' ? args.prompt.trim() : '';
         var snippet = prompt ? ': "' + (prompt.length > 60 ? prompt.slice(0, 60) + '…' : prompt) + '"' : '';
@@ -542,7 +542,7 @@
         return args.issueId ? 'checked sessions for ' + args.issueId : 'checked task sessions';
       }
       if (name === 'get_session') {
-        var checked = args.runId || args.sessionId; // LIN-4624: `runId`, or `sessionId` on an older saved call
+        var checked = args.runId; // LIN-4624: `runId` (the old argument name is retired, LIN-4627)
         return checked ? 'checked session ' + checked : 'checked a session';
       }
       if (name === 'list_active_sessions') {

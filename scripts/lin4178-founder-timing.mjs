@@ -48,7 +48,7 @@ function seedRows() {
       const founderAge = straddler ? 35 + rand() * 20 : 1 + rand() * 25;
       const founderAt = ago(founderAge);
       history.push({
-        _id: `${root}-f`, urlKey, rootItemId: root, issueIdentifier: issue, kind: 'implementation', promptName: 'implementation',
+        _id: `${root}-f`, urlKey, stepId: root, issueIdentifier: issue, kind: 'implementation', promptName: 'implementation',
         status: 'taken', abort: false, target: 'cli', dispatchedAt: founderAt, resolvedAt: founderAt,
         feedback: [usage(0.5 + rand(), founderAt), terminal(founderAt)],
       });
@@ -57,7 +57,7 @@ function seedRows() {
         const at = ago(Math.max(0.05, Math.min(founderAge - 0.1, rand() * 25)));
         const crossIssue = straddler || rand() < 0.2;
         history.push({
-          _id: `${root}-${f}`, urlKey, rootItemId: root, followUpTo: f === 0 ? `${root}-f` : `${root}-0`,
+          _id: `${root}-${f}`, urlKey, stepId: root, followUpTo: f === 0 ? `${root}-f` : `${root}-0`,
           issueIdentifier: crossIssue ? `LIN-${(l % 997) + 2}` : issue, kind: rand() < 0.2 ? 'review' : 'implementation',
           promptName: 'implementation', status: 'taken', abort: false, target: 'cli', dispatchedAt: at, resolvedAt: at,
           feedback: [usage(0.2 + rand(), at), terminal(at)],
@@ -65,7 +65,7 @@ function seedRows() {
       }
       if (rand() < 0.02) {
         const at = ago(0.5 + rand());
-        queue.push({ _id: `${root}-q`, urlKey, rootItemId: root, issueIdentifier: issue, kind: 'implementation', promptName: 'implementation', status: 'queued', abort: false, target: 'cli', dispatchedAt: at, feedback: [] });
+        queue.push({ _id: `${root}-q`, urlKey, stepId: root, issueIdentifier: issue, kind: 'implementation', promptName: 'implementation', status: 'queued', abort: false, target: 'cli', dispatchedAt: at, feedback: [] });
       }
     }
   }
@@ -103,27 +103,27 @@ try {
   // A lineage whose root is fetched has every true member fetched, so its identity is already whole.
   const earliest = new Map();
   for (const r of fetched) {
-    const cur = earliest.get(r.rootItemId);
-    if (!cur || new Date(r.dispatchedAt) < new Date(cur.dispatchedAt)) earliest.set(r.rootItemId, r);
+    const cur = earliest.get(r.stepId);
+    if (!cur || new Date(r.dispatchedAt) < new Date(cur.dispatchedAt)) earliest.set(r.stepId, r);
   }
   const byAnchor = new Map();
   for (const r of fetched) {
-    const list = byAnchor.get(r.rootItemId);
+    const list = byAnchor.get(r.stepId);
     if (list) list.push(r);
-    else byAnchor.set(r.rootItemId, [r]);
+    else byAnchor.set(r.stepId, [r]);
   }
-  const narrowRows = [...earliest.values()].filter(r => r.followUpTo).flatMap(r => byAnchor.get(r.rootItemId));
+  const narrowRows = [...earliest.values()].filter(r => r.followUpTo).flatMap(r => byAnchor.get(r.stepId));
   t0 = performance.now();
   const narrowFounders = await lineageIdentityOfRows({ dispatchHistory, dispatchQueue }, narrowRows);
   const narrowMs = performance.now() - t0;
 
-  const anchors = new Set(rows.map(r => r.rootItemId).filter(Boolean));
+  const anchors = new Set(rows.map(r => r.stepId).filter(Boolean));
   console.log(JSON.stringify({
     workspaces, lineagesPerWorkspace, seededHistoryRows: history.length, seededQueueRows: queue.length,
     horizonHistoryRows: fetched.length, queueRows: queued.length, anchors: anchors.size,
     batchSize: LINEAGE_IDENTITY_BATCH_SIZE, findQueries: queries, founderRows: founders.length,
     horizonReadMs: Math.round(readMs), founderLookupMs: Math.round(lookupMs),
-    narrowedAnchors: new Set(narrowRows.map(r => r.rootItemId)).size, narrowedFounderRows: narrowFounders.length,
+    narrowedAnchors: new Set(narrowRows.map(r => r.stepId)).size, narrowedFounderRows: narrowFounders.length,
     narrowedFounderLookupMs: Math.round(narrowMs),
   }, null, 2));
 } finally {

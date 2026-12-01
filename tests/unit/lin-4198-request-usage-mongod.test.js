@@ -56,8 +56,8 @@ describe(
       await client.connect();
       db = client.db(`request_usage_${randomUUID().slice(0, 8)}`);
       raw = db.collection(REQUEST_USAGE_COLLECTION);
-      await raw.createIndex({ urlKey: 1, rootItemId: 1, requestId: 1 }, { unique: true });
-      await raw.createIndex({ urlKey: 1, rootItemId: 1 });
+      await raw.createIndex({ urlKey: 1, stepId: 1, requestId: 1 }, { unique: true });
+      await raw.createIndex({ urlKey: 1, stepId: 1 });
       store = new RequestUsageStore({ collection: raw, historyCollection: db.collection('dispatch-history') });
     });
 
@@ -66,7 +66,7 @@ describe(
     });
 
     const post = (records, now = NOW) =>
-      store.upsertRecords({ urlKey: 'ws-a', rootItemId: 'root-1', itemId: 'item-1', records, now });
+      store.upsertRecords({ urlKey: 'ws-a', stepId: 'root-1', itemId: 'item-1', records, now });
     const docs = (requestId) => raw.find({ requestId }).toArray();
 
     test('posting a request twice leaves one document', async () => {

@@ -164,7 +164,7 @@ describe('the records route: a short over the cap is refused 422, never cut', ()
   afterEach(async () => { await rh.close(); });
 
   const question = (short) => ({
-    kind: 'question', in: 'LIN-4451', to: 'John', run: 'row-impl',
+    kind: 'question', in: 'LIN-4451', to: 'John', pass: 'row-impl',
     asks: 'The footer can show runs left or runs used. Which should it show?',
     options: ['runs left', 'runs used'], recommended: 'runs left', 'if-unanswered': 'show runs left',
     ...(short === undefined ? {} : { short }),
@@ -191,7 +191,7 @@ describe('the records route: a short over the cap is refused 422, never cut', ()
   test('a revise that makes short too long is refused 422 too, and the stored short is unchanged', async () => {
     const made = await rh.post('/api/proxy/records', runToken, question('Runs left or runs used?'));
     assert.equal(made.status, 201, JSON.stringify(made.body));
-    const r = await rh.post(`/api/proxy/records/${made.body.id}/revise`, runToken, { run: 'row-impl', reason: 'longer', short: 'y'.repeat(QUESTION_SHORT_MAX + 50) });
+    const r = await rh.post(`/api/proxy/records/${made.body.id}/revise`, runToken, { pass: 'row-impl', reason: 'longer', short: 'y'.repeat(QUESTION_SHORT_MAX + 50) });
     assert.equal(r.status, 422, JSON.stringify(r.body));
     assert.ok(r.body.problems.some((p) => p.field === 'short'), JSON.stringify(r.body));
     const [stored] = await rh.store.find(URL_KEY, { kind: 'question' });
@@ -219,11 +219,11 @@ describe('openQuestionsFor: every row carries short', () => {
   test('a new question reads its written short; an older one, asked without it, reads the derived lead', async () => {
     const real = REAL.find((q) => q.id === 'question-829a69b1');
     const older = await rh.post('/api/proxy/records', runToken, {
-      kind: 'question', in: 'LIN-4451', to: 'John', run: 'row-impl', asks: real.asks, options: ['small piece', 'the chain'], recommended: 'small piece',
+      kind: 'question', in: 'LIN-4451', to: 'John', pass: 'row-impl', asks: real.asks, options: ['small piece', 'the chain'], recommended: 'small piece',
     });
     assert.equal(older.status, 201, JSON.stringify(older.body));
     const newer = await rh.post('/api/proxy/records', runToken, {
-      kind: 'question', in: 'LIN-4451', to: 'John', run: 'row-impl', short: 'Runs left or runs used in the footer?',
+      kind: 'question', in: 'LIN-4451', to: 'John', pass: 'row-impl', short: 'Runs left or runs used in the footer?',
       asks: 'The footer can show either. Background follows. Which should it show?', options: ['runs left', 'runs used'], recommended: 'runs left',
     });
     assert.equal(newer.status, 201, JSON.stringify(newer.body));

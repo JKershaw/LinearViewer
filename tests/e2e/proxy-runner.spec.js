@@ -132,7 +132,7 @@ test.describe('Runner loop - owner copy → exchange → poll → take → feedb
     const parent = await parentRes.json();
     const childRes = await request.post('/api/proxy/dispatch', {
       headers: auth,
-      data: { prompt: 'child work', harness: 'claude-code', sessionId: parent.id, subscription: 'terminal-only' }
+      data: { prompt: 'child work', harness: 'claude-code', reportsTo: parent.id, subscription: 'terminal-only' }
     });
     expect(childRes.status()).toBe(201);
     const child = await childRes.json();

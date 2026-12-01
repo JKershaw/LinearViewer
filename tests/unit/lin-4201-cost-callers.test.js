@@ -31,7 +31,7 @@ const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9
 
 /** A taken, done row of lineage `root-1` whose snapshot says $4.90. */
 const snapshotRow = (overrides = {}) => ({
-  _id: 'root-1', id: 'root-1', rootItemId: 'root-1', urlKey: ACME, status: 'taken', kind: 'implementation',
+  _id: 'root-1', id: 'root-1', stepId: 'root-1', urlKey: ACME, status: 'taken', kind: 'implementation',
   issueIdentifier: 'LIN-42', issueId: 'issue-42', dispatchedAt: at(2),
   feedback: [
     { kind: 'usage', timestamp: at(2), message: `[usage] ${JSON.stringify({ harness: 'claude-code', model: 'claude-opus-5-5', inputTokens: 10, costUsd: 4.9 })}` },
@@ -41,8 +41,8 @@ const snapshotRow = (overrides = {}) => ({
 });
 /** The same lineage's request records: $0.30 in all. */
 const RECORDS = [
-  { rootItemId: 'root-1', itemId: 'root-1', requestId: 'm1', at: at(2), harness: 'claude-code', model: 'claude-opus-5-5', effort: 'high', inputTokens: 10, costUsd: 0.1 },
-  { rootItemId: 'root-1', itemId: 'root-1', requestId: 'm2', at: at(1.95), harness: 'claude-code', model: 'claude-opus-5-5', effort: 'high', inputTokens: 10, costUsd: 0.2 },
+  { stepId: 'root-1', itemId: 'root-1', requestId: 'm1', at: at(2), harness: 'claude-code', model: 'claude-opus-5-5', effort: 'high', inputTokens: 10, costUsd: 0.1 },
+  { stepId: 'root-1', itemId: 'root-1', requestId: 'm2', at: at(1.95), harness: 'claude-code', model: 'claude-opus-5-5', effort: 'high', inputTokens: 10, costUsd: 0.2 },
 ];
 const askedFor = (loader, anchor) => loader.calls.some(c => c.urlKey === ACME && c.anchors.includes(anchor));
 
@@ -50,7 +50,7 @@ describe('GET /api/proxy/cost/:identifier (S1)', () => {
   const store = (rows) => ({
     listItems: async () => [],
     listHistory: async (urlKey, opts = {}) => ({ items: rows, total: rows.length }),
-    lineageIdentityRows: async () => rows.map(r => ({ _id: r._id, rootItemId: r.rootItemId, status: r.status, kind: r.kind, issueIdentifier: r.issueIdentifier, dispatchedAt: r.dispatchedAt })),
+    lineageIdentityRows: async () => rows.map(r => ({ _id: r._id, stepId: r.stepId, status: r.status, kind: r.kind, issueIdentifier: r.issueIdentifier, dispatchedAt: r.dispatchedAt })),
   });
 
   test('the route reads the lineage\'s records through the loader', async () => {

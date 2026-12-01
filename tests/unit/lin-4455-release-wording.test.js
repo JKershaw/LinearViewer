@@ -38,7 +38,7 @@ async function heldWorld({ bind } = {}) {
   await store.takeItem(runRow._id, URL_KEY, 'orchestrator');
   const buildRow = await store.addItem(URL_KEY, {
     prompt: 'build it', kind: 'implementation', promptName: 'implementation', issueIdentifier: 'LIN-7',
-    target: 'cli', dispatchedBy: 'owner', subscription: 'terminal-only', sessionId: runRow._id
+    target: 'cli', dispatchedBy: 'owner', subscription: 'terminal-only', reportsTo: runRow._id
   });
   await store.takeItem(buildRow._id, URL_KEY, 'token-a');
   historyCollection._docs.find((d) => d._id === buildRow._id).feedback = [{ message: DONE, timestamp: new Date().toISOString() }];

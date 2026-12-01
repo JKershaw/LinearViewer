@@ -64,7 +64,7 @@ describe('LIN-4080 ruling — a person\'s forced follow-up into a stopped run is
 
     const item = await dispatch(
       store,
-      { followUpTo: run._id, rootItemId: run._id, force: true },
+      { followUpTo: run._id, stepId: run._id, force: true },
       { personOriginated: true }
     );
 
@@ -79,7 +79,7 @@ describe('LIN-4080 ruling — a person\'s forced follow-up into a stopped run is
 
     const item = await dispatch(
       store,
-      { followUpTo: live._id, rootItemId: live._id, force: true },
+      { followUpTo: live._id, stepId: live._id, force: true },
       { personOriginated: true }
     );
 
@@ -94,7 +94,7 @@ describe('LIN-4080 ruling — every other path into a stopped run stays refused,
     const run = await stoppedRun(store);
 
     await assert.rejects(
-      () => dispatch(store, { followUpTo: run._id, rootItemId: run._id, force: true }),
+      () => dispatch(store, { followUpTo: run._id, stepId: run._id, force: true }),
       (err) => err.status === 409 && err.runStopped?.code === 'RUN_STOPPED'
     );
   });
@@ -105,7 +105,7 @@ describe('LIN-4080 ruling — every other path into a stopped run stays refused,
     const before = rowsOf(store).length;
 
     await assert.rejects(
-      () => dispatch(store, { followUpTo: run._id, rootItemId: run._id, force: true, personOriginated: true }),
+      () => dispatch(store, { followUpTo: run._id, stepId: run._id, force: true, personOriginated: true }),
       (err) => err.status === 409 && err.runStopped?.code === 'RUN_STOPPED'
     );
     assert.equal(rowsOf(store).length, before, 'no row is written');
@@ -116,7 +116,7 @@ describe('LIN-4080 ruling — every other path into a stopped run stays refused,
     const run = await stoppedRun(store);
 
     await assert.rejects(
-      () => dispatch(store, { followUpTo: run._id, rootItemId: run._id, force: false }, { personOriginated: true }),
+      () => dispatch(store, { followUpTo: run._id, stepId: run._id, force: false }, { personOriginated: true }),
       (err) => err.status === 409 && err.runStopped?.code === 'RUN_STOPPED'
     );
   });
@@ -126,7 +126,7 @@ describe('LIN-4080 ruling — every other path into a stopped run stays refused,
     const run = await stoppedRun(store);
 
     await assert.rejects(
-      () => dispatch(store, { sessionId: run._id, force: true }, { kind: 'research', personOriginated: true }),
+      () => dispatch(store, { reportsTo: run._id, force: true }, { kind: 'research', personOriginated: true }),
       (err) => err.status === 409 && err.runStopped?.code === 'RUN_STOPPED'
     );
   });
@@ -136,7 +136,7 @@ describe('LIN-4080 ruling — every other path into a stopped run stays refused,
     const run = await stoppedRun(store);
 
     await assert.rejects(
-      () => dispatch(store, { followUpTo: run._id, sessionId: run._id, rootItemId: run._id, force: true }, { personOriginated: true }),
+      () => dispatch(store, { followUpTo: run._id, reportsTo: run._id, stepId: run._id, force: true }, { personOriginated: true }),
       (err) => err.status === 409 && err.runStopped?.code === 'RUN_STOPPED'
     );
   });
@@ -146,7 +146,7 @@ describe('LIN-4080 ruling — every other path into a stopped run stays refused,
     const run = await stoppedRun(store);
 
     await assert.rejects(
-      () => dispatch(store, { followUpTo: run._id, rootItemId: run._id, force: true }, { kind: 'wake', personOriginated: true }),
+      () => dispatch(store, { followUpTo: run._id, stepId: run._id, force: true }, { kind: 'wake', personOriginated: true }),
       (err) => err.status === 409 && err.runStopped?.code === 'RUN_STOPPED'
     );
   });
@@ -156,7 +156,7 @@ describe('LIN-4080 ruling — every other path into a stopped run stays refused,
     const run = await stoppedRun(store);
 
     await assert.rejects(
-      () => dispatch(store, { followUpTo: run._id, rootItemId: run._id, force: true }, { kind: 'custom' }),
+      () => dispatch(store, { followUpTo: run._id, stepId: run._id, force: true }, { kind: 'custom' }),
       (err) => err.status === 409 && err.runStopped?.code === 'RUN_STOPPED'
     );
   });
@@ -166,7 +166,7 @@ describe('LIN-4080 ruling — every other path into a stopped run stays refused,
     const run = await stoppedRun(store);
 
     await assert.rejects(
-      () => dispatch(store, { sessionId: run._id, force: true }, { kind: 'research' }),
+      () => dispatch(store, { reportsTo: run._id, force: true }, { kind: 'research' }),
       (err) => err.status === 409 && err.runStopped?.code === 'RUN_STOPPED'
     );
   });
@@ -188,7 +188,7 @@ describe('LIN-4080 ruling — the person stamp reaches the runner (SD\'s LIN-408
     const run = await stoppedRun(store);
     const item = await dispatch(
       store,
-      { followUpTo: run._id, rootItemId: run._id, force: true },
+      { followUpTo: run._id, stepId: run._id, force: true },
       { personOriginated: true }
     );
     return { run, item };
@@ -226,7 +226,7 @@ describe('LIN-4080 ruling — the person stamp reaches the runner (SD\'s LIN-408
   test('an ordinary row\'s items (poll, take, history) do NOT carry the key at all', async () => {
     const store = makeStore();
     const run = await autopilot(store);
-    const ordinary = await dispatch(store, { followUpTo: run._id, rootItemId: run._id, force: true }, { personOriginated: true });
+    const ordinary = await dispatch(store, { followUpTo: run._id, stepId: run._id, force: true }, { personOriginated: true });
 
     const polled = (await store.listItemsWithPrompt(URL_KEY)).find(i => i.id === ordinary._id);
     assert.equal('personOriginated' in polled, false, 'poll');

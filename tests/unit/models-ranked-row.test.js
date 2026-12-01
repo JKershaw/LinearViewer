@@ -21,7 +21,7 @@ const agentSpendByJob = agentSpendByJobOf;
 const AGENT = SURFACES.AGENT_SESSION;
 
 const usageRow = (id, kind, costUsd) => ({
-  id, status: 'taken', kind, dispatchedAt: '2026-10-20T10:00:00Z', rootItemId: id,
+  id, status: 'taken', kind, dispatchedAt: '2026-10-20T10:00:00Z', stepId: id,
   feedback: [{ kind: 'usage', timestamp: '2026-10-20T10:01:00Z', message: `[usage] ${JSON.stringify({ model: 'anthropic/claude-sonnet-5', harness: 'claude-code', costUsd })}` }]
 });
 

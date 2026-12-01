@@ -129,7 +129,7 @@ function buildMockToolReference(context) {
 function buildMockFollowUpTrigger(question) {
   const text = String(question || '').toLowerCase();
   if (!text.includes('follow up') && !text.includes('follow-up')) return null;
-  return { sessionId: 'mock-session-1', prompt: 'Please post a status update.' };
+  return { runId: 'mock-session-1', prompt: 'Please post a status update.' };
 }
 
 /**
@@ -503,20 +503,20 @@ export function createTaskChatRoutes({ workspaceFromUrl, freeTierStore, workspac
       // proposal's session, so a proposal must be for the turn's own subject: a run-scoped turn's proposal is for THAT
       // run, and a task-scoped (fold) turn's proposal is for a session that touches THIS task. Either way a proposal
       // for something else would show Apply on another run's page. A refusal is a tool-error breadcrumb in the chat.
-      if (rawRunId && proposal.sessionId !== rawRunId) {
-        throw new Error(`Proposal targets session ${proposal.sessionId}, not this run`);
+      if (rawRunId && proposal.runId !== rawRunId) {
+        throw new Error(`Proposal targets session ${proposal.runId}, not this run`);
       }
-      const session = await readSessionById(workspace.urlKey, proposal.sessionId, { dispatchStore: dispatchQueueStore, agentStatusStore });
-      if (!session) throw new Error(`Session ${proposal.sessionId} not found`);
+      const session = await readSessionById(workspace.urlKey, proposal.runId, { dispatchStore: dispatchQueueStore, agentStatusStore });
+      if (!session) throw new Error(`Session ${proposal.runId} not found`);
       // The turn's task: the context's identifier, else the path's (the page posts the identifier it shows).
       if (!rawRunId && propose && !(session.tasksTouched || []).includes(context.issue?.identifier || issueId)) {
-        throw new Error(`Proposal targets session ${proposal.sessionId}, which does not touch this task`);
+        throw new Error(`Proposal targets session ${proposal.runId}, which does not touch this task`);
       }
       let stepLoopId = null;
       try { ({ followUpTo: stepLoopId } = deriveFollowUpDispatch(session)); } catch { stepLoopId = null; }
       await runProposalsStore.create({
         urlKey: workspace.urlKey,
-        runId: proposal.sessionId,
+        runId: proposal.runId,
         stepLoopId,
         prompt: proposal.prompt,
       });
@@ -541,17 +541,17 @@ export function createTaskChatRoutes({ workspaceFromUrl, freeTierStore, workspac
           // LIN-3254: a run-scoped turn proposes instead of queueing — emit the
           // same "proposed" shape the real propose-mode tool returns, persist
           // one proposal, and dispatch nothing.
-          const proposal = runScoped ? { sessionId: rawRunId, prompt: followUp.prompt } : followUp;
-          sendSSE(res, 'tool', { phase: 'call', iteration: 1, name: 'send_follow_up', arguments: { runId: proposal.sessionId, prompt: proposal.prompt } });
+          const proposal = runScoped ? { runId: rawRunId, prompt: followUp.prompt } : followUp;
+          sendSSE(res, 'tool', { phase: 'call', iteration: 1, name: 'send_follow_up', arguments: { runId: proposal.runId, prompt: proposal.prompt } });
           if (runScoped || propose) {
             try {
               await persistProposal(proposal);
-              sendSSE(res, 'tool', { phase: 'proposed', iteration: 1, name: 'send_follow_up', result: `proposed a follow-up to session ${proposal.sessionId}` });
+              sendSSE(res, 'tool', { phase: 'proposed', iteration: 1, name: 'send_follow_up', result: `proposed a follow-up to session ${proposal.runId}` });
             } catch (err) {
               sendSSE(res, 'tool', { phase: 'error', iteration: 1, name: 'send_follow_up', error: err.message });
             }
           } else {
-            sendSSE(res, 'tool', { phase: 'result', iteration: 1, name: 'send_follow_up', result: `queued a follow-up to session ${followUp.sessionId}` });
+            sendSSE(res, 'tool', { phase: 'result', iteration: 1, name: 'send_follow_up', result: `queued a follow-up to session ${followUp.runId}` });
           }
         } else if (related) {
           sendSSE(res, 'tool', { phase: 'call', iteration: 1, name: 'lookup_task', arguments: { issueId: related.identifier } });

@@ -741,13 +741,13 @@ describe('flight-companion.js — pure helpers (no DOM/timers)', () => {
 
   test('parseProposalResult: valid shape parses; a truncated/malformed payload fails safely, never throws', async () => {
     const { exports: m } = await loadClient();
-    const ok = m.parseProposalResult(JSON.stringify({ proposed: true, sessionId: 'sess-1', prompt: 'go' }));
-    looseDeepEqual(ok, { ok: true, proposal: { proposed: true, sessionId: 'sess-1', prompt: 'go' } });
+    const ok = m.parseProposalResult(JSON.stringify({ proposed: true, runId: 'sess-1', prompt: 'go' }));
+    looseDeepEqual(ok, { ok: true, proposal: { proposed: true, runId: 'sess-1', prompt: 'go' } });
 
     const truncated = 'x'.repeat(50) + '\n… [truncated 4000 chars]';
     looseDeepEqual(m.parseProposalResult(truncated), { ok: false });
 
-    // Valid JSON, wrong shape (missing sessionId/prompt).
+    // Valid JSON, wrong shape (missing runId/prompt).
     looseDeepEqual(m.parseProposalResult(JSON.stringify({ ok: true, itemId: 'x' })), { ok: false });
   });
 
@@ -1430,7 +1430,7 @@ describe('flight-companion.js — LIN-2443 stream render lifecycle', () => {
   });
 
   test('AC3 preservation: a `proposed` event on a text-free turn still renders a wired Approve/Dismiss card (null-beforeLi fallback)', async () => {
-    const proposal = { proposed: true, sessionId: 'sess-1', prompt: 'go do the thing' };
+    const proposal = { proposed: true, runId: 'sess-1', prompt: 'go do the thing' };
     const { exports: m, thread, apiCalls } = await loadClient({
       fetchImpl: () => sseResponse([
         sseFrame('tool', { id: 'c1', name: 'send_follow_up', phase: 'proposed', result: JSON.stringify(proposal) }),
@@ -1997,7 +1997,7 @@ describe('flight-companion.js — tool-wire phases (F5) + the proposal control',
   test('"error" marks the matching "call" breadcrumb failed, recomputed from the error event', async () => {
     const { exports: m, chatUICalls, thread } = await loadClient({
       fetchImpl: () => sseResponse([
-        sseFrame('tool', { phase: 'call', id: '2', name: 'get_session', arguments: { sessionId: 'abc' } }),
+        sseFrame('tool', { phase: 'call', id: '2', name: 'get_session', arguments: { runId: 'abc' } }),
         sseFrame('tool', { phase: 'error', id: '2', name: 'get_session', error: 'boom' }),
         sseFrame('done', { surface: true }),
       ]),
@@ -2026,7 +2026,7 @@ describe('flight-companion.js — tool-wire phases (F5) + the proposal control',
     const { chatUICalls, thread, exports: m } = await loadClient({
       fetchImpl: () => sseResponse([
         sseFrame('tool', { phase: 'call', id: 'a', name: 'get_stack', arguments: {} }),
-        sseFrame('tool', { phase: 'call', id: 'b', name: 'get_session', arguments: { sessionId: 'xyz' } }),
+        sseFrame('tool', { phase: 'call', id: 'b', name: 'get_session', arguments: { runId: 'xyz' } }),
         sseFrame('tool', { phase: 'result', id: 'a', name: 'get_stack', result: '{}' }),
         sseFrame('tool', { phase: 'error', id: 'b', name: 'get_session', error: 'timeout' }),
         sseFrame('done', { surface: true }),
@@ -2047,7 +2047,7 @@ describe('flight-companion.js — tool-wire phases (F5) + the proposal control',
   });
 
   test('a valid proposal renders Approve/Dismiss; Dismiss is zero-fetch and terminal', async () => {
-    const proposal = { proposed: true, sessionId: 'sess-1', prompt: 'go do the thing' };
+    const proposal = { proposed: true, runId: 'sess-1', prompt: 'go do the thing' };
     const { exports: m, thread, apiCalls } = await loadClient({
       fetchImpl: () => sseResponse([
         sseFrame('tool', { id: 'c1', name: 'send_follow_up', phase: 'proposed', result: JSON.stringify(proposal) }),
@@ -2069,7 +2069,7 @@ describe('flight-companion.js — tool-wire phases (F5) + the proposal control',
   });
 
   test('Approve: 200 confirms and never re-enables; 404/422 is terminal; 429/500 restores for retry; 403 also stops the cadence', async () => {
-    const proposal = { proposed: true, sessionId: 'sess-1', prompt: 'go' };
+    const proposal = { proposed: true, runId: 'sess-1', prompt: 'go' };
     async function loadWithApprove(apiImpl) {
       return await loadClient({
         fetchImpl: () => sseResponse([
@@ -2132,7 +2132,7 @@ describe('flight-companion.js — tool-wire phases (F5) + the proposal control',
   });
 
   test('a truncated/unparseable proposal payload falls back to a dismiss-only note, never throws', async () => {
-    const truncated = '{"proposed":true,"sessionId":"s1","prompt":"' + 'x'.repeat(20) + '\n… [truncated 4000 chars]';
+    const truncated = '{"proposed":true,"runId":"s1","prompt":"' + 'x'.repeat(20) + '\n… [truncated 4000 chars]';
     const { exports: m, chatUICalls } = await loadClient({
       fetchImpl: () => sseResponse([
         sseFrame('tool', { id: 'c1', name: 'send_follow_up', phase: 'proposed', result: truncated }),
@@ -2545,15 +2545,28 @@ describe('window.ChatUI.toolBreadcrumbLabel (LIN-2632) — lifted from task-chat
     );
   });
 
-  test('get_session: names the session when a sessionId was requested', () => {
+  test('get_session: names the session when a runId was requested', () => {
     const ChatUI = loadChatUI();
     assert.equal(
-      ChatUI.toolBreadcrumbLabel({ phase: 'call', name: 'get_session', arguments: { sessionId: 'abc-123' } }),
+      ChatUI.toolBreadcrumbLabel({ phase: 'call', name: 'get_session', arguments: { runId: 'abc-123' } }),
       'checked session abc-123'
     );
   });
 
-  test('get_session: falls back to a plain description with no sessionId', () => {
+  // LIN-4627: the old argument name is retired with the rest; a call naming only it reads as naming no run.
+  test('get_session and send_follow_up: a call naming only the retired sessionId argument names no run', () => {
+    const ChatUI = loadChatUI();
+    assert.equal(
+      ChatUI.toolBreadcrumbLabel({ phase: 'call', name: 'get_session', arguments: { sessionId: 'abc-123' } }),
+      'checked a session'
+    );
+    assert.equal(
+      ChatUI.toolBreadcrumbLabel({ phase: 'call', name: 'send_follow_up', arguments: { sessionId: 'sess-1', prompt: 'keep going' } }),
+      'send_follow_up'
+    );
+  });
+
+  test('get_session: falls back to a plain description with no runId', () => {
     const ChatUI = loadChatUI();
     assert.equal(
       ChatUI.toolBreadcrumbLabel({ phase: 'call', name: 'get_session', arguments: {} }),
@@ -2618,7 +2631,7 @@ describe('window.ChatUI.toolBreadcrumbLabel (LIN-2632) — lifted from task-chat
   test('send_follow_up: the call frame is NEUTRAL and names the write-tool snippet (LIN-3254)', () => {
     const ChatUI = loadChatUI();
     const call = ChatUI.toolBreadcrumbLabel({
-      phase: 'call', name: 'send_follow_up', arguments: { sessionId: 'sess-1', prompt: 'keep going' }
+      phase: 'call', name: 'send_follow_up', arguments: { runId: 'sess-1', prompt: 'keep going' }
     });
     assert.equal(call, 'follow-up to session sess-1: "keep going"');
     // RC1: the call frame must not claim the follow-up was SENT — a run-scoped
@@ -3776,16 +3789,16 @@ describe('flight-companion.js — LIN-2771 beat 3: persisted stop reason decides
 // ephemeral `phase: 'proposed'` SSE tool events and never entered the stored
 // record, so a proposal on screen when the page reloaded rendered as nothing
 // after it. These tests pin the widened record shape — a proposal is an entry
-// kind alongside {role, content}, storing {sessionId, prompt} — and the
+// kind alongside {role, content}, storing {runId, prompt} — and the
 // rehydrate behaviour: a restored proposal re-renders READ-ONLY (the live
 // proposal id is unreachable after a reload), never as an interactive card.
 describe('flight-companion.js — proposal persistence + read-only rehydrate (LIN-2772)', () => {
   const proposalFrame = (proposal) => (
     sseFrame('tool', { phase: 'proposed', id: 't1', name: 'send_follow_up', result: JSON.stringify(proposal) })
   );
-  const PROPOSAL = { proposed: true, sessionId: 'sess-1', prompt: 'approve me?' };
+  const PROPOSAL = { proposed: true, runId: 'sess-1', prompt: 'approve me?' };
 
-  test('a live proposal enters chatHistory as {kind, sessionId, prompt} and round-trips through storage', async () => {
+  test('a live proposal enters chatHistory as {kind, runId, prompt} and round-trips through storage', async () => {
     const storage = makeFakeStorage();
     const { exports: m, questionInput } = await loadClient({
       storageImpl: storage,
@@ -3800,7 +3813,7 @@ describe('flight-companion.js — proposal persistence + read-only rehydrate (LI
 
     looseDeepEqual(m.getChatHistory(), [
       { role: 'user', content: 'is there a proposal?' },
-      { kind: 'proposal', sessionId: 'sess-1', prompt: 'approve me?' },
+      { kind: 'proposal', runId: 'sess-1', prompt: 'approve me?' },
     ]);
 
     // The persistence is what makes the reload case work: the proposal turn
@@ -3811,7 +3824,7 @@ describe('flight-companion.js — proposal persistence + read-only rehydrate (LI
     const stored = m.loadStoredSession('acme');
     looseDeepEqual(stored.history, [
       { role: 'user', content: 'is there a proposal?' },
-      { kind: 'proposal', sessionId: 'sess-1', prompt: 'approve me?' },
+      { kind: 'proposal', runId: 'sess-1', prompt: 'approve me?' },
     ]);
     assert.strictEqual(stored.tabCheckInCount, 1);
     assert.strictEqual(stored.tabTotalCost, 0);
@@ -3824,7 +3837,7 @@ describe('flight-companion.js — proposal persistence + read-only rehydrate (LI
       'flight-companion-session:acme': JSON.stringify({
         history: [
           { role: 'user', content: 'is there a proposal?' },
-          { kind: 'proposal', sessionId: 'sess-1', prompt: 'approve me?' },
+          { kind: 'proposal', runId: 'sess-1', prompt: 'approve me?' },
           { role: 'assistant', content: 'ack' },
         ],
         tabCheckInCount: 1,
@@ -3856,9 +3869,9 @@ describe('flight-companion.js — proposal persistence + read-only rehydrate (LI
       'flight-companion-session:acme': JSON.stringify({
         history: [
           { role: 'user', content: 'hi' },
-          { kind: 'proposal', sessionId: 'sess-1' }, // missing prompt
-          { kind: 'proposal', prompt: 'orphan' }, // missing sessionId
-          { kind: 'proposal', sessionId: 'sess-2', prompt: 'valid' },
+          { kind: 'proposal', runId: 'sess-1' }, // missing prompt
+          { kind: 'proposal', prompt: 'orphan' }, // missing runId
+          { kind: 'proposal', runId: 'sess-2', prompt: 'valid' },
         ],
         tabCheckInCount: 0,
         tabTotalCost: 0,
@@ -3868,7 +3881,7 @@ describe('flight-companion.js — proposal persistence + read-only rehydrate (LI
     assert.strictEqual(findByClass(thread, 'fc-proposal').classList.contains('fc-proposal--resolved'), true, 'only the well-formed proposal renders');
     looseDeepEqual(m.getChatHistory(), [
       { role: 'user', content: 'hi' },
-      { kind: 'proposal', sessionId: 'sess-2', prompt: 'valid' },
+      { kind: 'proposal', runId: 'sess-2', prompt: 'valid' },
     ]);
   });
 
@@ -3978,7 +3991,7 @@ describe('flight-companion.js — scannable thread (LIN-3361)', () => {
   });
 
   test('a proposal card between two calls splits the run — the card is never a group member', async () => {
-    const proposal = { proposed: true, sessionId: 'sess-1', prompt: 'go' };
+    const proposal = { proposed: true, runId: 'sess-1', prompt: 'go' };
     const { exports: m, thread } = await loadClient({
       fetchImpl: () => sseResponse([
         sseFrame('tool', { phase: 'call', id: 'a', name: 'get_stack', arguments: {} }),
@@ -4168,7 +4181,7 @@ describe('flight-companion.js — restore runs late, in order (LIN-3385)', () =>
       history: [
         { role: 'user', content: 'is there a proposal?' },
         { role: 'assistant', content: 'a <button data-action="closeout-press">x</button> reply' },
-        { kind: 'proposal', sessionId: 'sess-1', prompt: 'approve me?' },
+        { kind: 'proposal', runId: 'sess-1', prompt: 'approve me?' },
       ],
       tabCheckInCount: 1,
       tabTotalCost: 0,

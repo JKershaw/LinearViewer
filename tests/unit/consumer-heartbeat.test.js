@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as heartbeat from '../../lib/consumer-heartbeat.js';
 import { HEARTBEAT_FIELDS, parseHeartbeat, buildHeartbeatView, HEARTBEAT_STALE_FACTOR } from '../../lib/consumer-heartbeat.js';
+import { RETIRED_CODE_NAMES } from '../../lib/retired-wire-names.js';
 
 // LIN-1952: the field set is pinned here AND in simple-dispatcher's builder
 // test, so a rename on either side fails a test.
@@ -12,8 +13,9 @@ const FIELD_SET = [
   'hostMemFreeBytes', 'hostMemTotalBytes',
   'activeSessionCount', 'heldSessionCount',
   'authStoppedWorkspaces',
-  // LIN-4632: appended last, in this order (Simple Dispatcher's R2, LIN-4625, pins the same list).
-  'runnerContractVersion', 'oldStepKeySessionCount', 'oldStepKeyOutboxCount'
+  // LIN-4632: appended last (Simple Dispatcher pins the same list). LIN-4627 dropped the two old-step-key
+  // counts that followed it.
+  'runnerContractVersion'
 ];
 
 const minimal = () => ({
@@ -41,7 +43,7 @@ test('parseHeartbeat accepts every optional field', () => {
     hostMemFreeBytes: 1e9, hostMemTotalBytes: 16e9,
     activeSessionCount: 3, heldSessionCount: 0,
     authStoppedWorkspaces: ['acme', 'side.project_2'],
-    runnerContractVersion: 2, oldStepKeySessionCount: 0, oldStepKeyOutboxCount: 4
+    runnerContractVersion: 2
   };
   assert.deepEqual(parseHeartbeat(full), full);
 });
@@ -172,25 +174,15 @@ test('HEARTBEAT_FIELDS is exactly the required keys plus the optional keys the p
 });
 
 // LIN-4632: the runner contract version (the top-level "version" of lib/runner-kit/contract.json, not
-// the consumer's own software `version`) and the two old-step-key counts R4's gate (LIN-4627) reads.
-const NEW_FIELDS = ['runnerContractVersion', 'oldStepKeySessionCount', 'oldStepKeyOutboxCount'];
-const COUNTS = ['oldStepKeySessionCount', 'oldStepKeyOutboxCount'];
+// the consumer's own software `version`). LIN-4627 dropped the two old-step-key counts R4's gate read; their
+// names are read from the refusal table, the one place that spells them.
+const NEW_FIELDS = ['runnerContractVersion'];
+const RETIRED_COUNTS = RETIRED_CODE_NAMES.filter((n) => n.startsWith('old') && n.endsWith('Count'));
 
-test('each new field is kept at a valid value', () => {
+test('the runner contract version is kept at a valid value', () => {
   assert.equal(parseHeartbeat({ ...minimal(), runnerContractVersion: 2 }).runnerContractVersion, 2);
   assert.equal(parseHeartbeat({ ...minimal(), runnerContractVersion: 1 }).runnerContractVersion, 1);
-  for (const key of COUNTS) {
-    assert.equal(parseHeartbeat({ ...minimal(), [key]: 7 })[key], 7, key);
-    assert.equal(parseHeartbeat({ ...minimal(), [key]: Number.MAX_SAFE_INTEGER })[key], Number.MAX_SAFE_INTEGER, key);
-  }
-});
-
-test('a count of 0 is kept: zero is a reading, the one R4 waits for', () => {
-  for (const key of COUNTS) {
-    const parsed = parseHeartbeat({ ...minimal(), [key]: 0 });
-    assert.ok(key in parsed, `${key}: 0 is kept`);
-    assert.equal(parsed[key], 0, key);
-  }
+  assert.equal(parseHeartbeat({ ...minimal(), runnerContractVersion: Number.MAX_SAFE_INTEGER }).runnerContractVersion, Number.MAX_SAFE_INTEGER);
 });
 
 test('a runner contract version of 0, a negative, a fraction, a string or null is dropped; the rest of the beat is kept', () => {
@@ -203,15 +195,15 @@ test('a runner contract version of 0, a negative, a fraction, a string or null i
   }
 });
 
-test('a negative, fractional, non-numeric, null or unsafe count is dropped; the rest of the beat is kept', () => {
-  for (const key of COUNTS) {
-    for (const bad of [-1, 0.5, '0', null, NaN, Infinity, false, [], Number.MAX_SAFE_INTEGER + 1, 1e300]) {
-      assert.deepEqual(
-        parseHeartbeat({ ...minimal(), activeSessionCount: 1, [key]: bad }),
-        { ...minimal(), activeSessionCount: 1 },
-        `${key}: ${String(bad)}`
-      );
-    }
+test('the retired old-step-key counts are no longer accepted: dropped, the rest of the beat kept (LIN-4627)', () => {
+  assert.equal(RETIRED_COUNTS.length, 2, 'the refusal table names both counts');
+  for (const key of RETIRED_COUNTS) {
+    assert.ok(!HEARTBEAT_FIELDS.includes(key), `${key} is not a heartbeat field`);
+    assert.deepEqual(
+      parseHeartbeat({ ...minimal(), activeSessionCount: 1, runnerContractVersion: 3, [key]: 0 }),
+      { ...minimal(), activeSessionCount: 1, runnerContractVersion: 3 },
+      key
+    );
   }
 });
 
@@ -225,13 +217,11 @@ test('an absent new field stays absent, never 0, in the parsed beat and in the v
     assert.ok(!(key in parsed), `${key} absent from the parsed beat`);
     assert.ok(!(key in view.fields), `${key} absent from the view`);
   }
-  // Sent ones reach the view as sent, zero included.
-  const sent = parseHeartbeat({ ...minimal(), runnerContractVersion: 2, oldStepKeySessionCount: 0, oldStepKeyOutboxCount: 3 });
+  // A sent one reaches the view as sent.
+  const sent = parseHeartbeat({ ...minimal(), runnerContractVersion: 2 });
   const sentView = buildHeartbeatView(
     { consumerKind: 'simple-dispatcher', instanceId: 'a', receivedAt: new Date('2026-10-18T12:00:00.000Z'), clockSkewMs: 0, fields: sent },
     new Date('2026-10-18T12:00:30.000Z')
   );
   assert.equal(sentView.fields.runnerContractVersion, 2);
-  assert.equal(sentView.fields.oldStepKeySessionCount, 0);
-  assert.equal(sentView.fields.oldStepKeyOutboxCount, 3);
 });

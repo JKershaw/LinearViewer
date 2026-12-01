@@ -86,7 +86,7 @@ describe('LIN-901 — plain /dispatch subscription is declared, not reconstructe
     const captured = {};
     const app = buildApp(captured);
     const res = await call(app, 'post', '/api/proxy/dispatch', {
-      prompt: 'do the thing', sessionId: SESSION_ID
+      prompt: 'do the thing', reportsTo: SESSION_ID
     });
 
     assert.equal(res.status, 201, `expected 201, got ${res.status}: ${JSON.stringify(res.body)}`);
@@ -100,7 +100,7 @@ describe('LIN-901 — plain /dispatch subscription is declared, not reconstructe
     const res = await call(app, 'post', '/api/proxy/dispatch', {
       // The exact shape of a live beat: HOLD present, followUpTo resumes the warm
       // session, sessionId is the head, and the beat DECLARES the up-chain wake.
-      prompt: 'beat 2/4', sessionId: SESSION_ID, followUpTo: FOLLOW_UP_ID,
+      prompt: 'beat 2/4', reportsTo: SESSION_ID, followUpTo: FOLLOW_UP_ID,
       force: true, waitForFollowUps: true, subscription: 'everything'
     });
 
@@ -113,7 +113,7 @@ describe('LIN-901 — plain /dispatch subscription is declared, not reconstructe
     const captured = {};
     const app = buildApp(captured);
     const res = await call(app, 'post', '/api/proxy/dispatch', {
-      prompt: 'do the thing', sessionId: SESSION_ID, subscription: 'terminal-only'
+      prompt: 'do the thing', reportsTo: SESSION_ID, subscription: 'terminal-only'
     });
 
     assert.equal(res.status, 201, `expected 201, got ${res.status}: ${JSON.stringify(res.body)}`);
@@ -166,7 +166,7 @@ describe('LIN-901 — /autopilot/kickoff subscription is declared, not reconstru
     const captured = {};
     const app = buildApp(captured);
     const res = await call(app, 'post', '/api/proxy/autopilot/kickoff', {
-      goal: 'ship LIN-1', sessionId: SESSION_ID
+      goal: 'ship LIN-1', reportsTo: SESSION_ID
     });
 
     assert.equal(res.status, 201, `expected 201, got ${res.status}: ${JSON.stringify(res.body)}`);
@@ -178,7 +178,7 @@ describe('LIN-901 — /autopilot/kickoff subscription is declared, not reconstru
     const captured = {};
     const app = buildApp(captured);
     const res = await call(app, 'post', '/api/proxy/autopilot/kickoff', {
-      goal: 'ship LIN-1', sessionId: SESSION_ID, subscription: 'everything'
+      goal: 'ship LIN-1', reportsTo: SESSION_ID, subscription: 'everything'
     });
 
     assert.equal(res.status, 201, `expected 201, got ${res.status}: ${JSON.stringify(res.body)}`);
@@ -197,7 +197,7 @@ describe('LIN-901 — /autopilot/kickoff subscription is declared, not reconstru
   test('rejects an invalid subscription value with 400', async () => {
     const app = buildApp({});
     const res = await call(app, 'post', '/api/proxy/autopilot/kickoff', {
-      goal: 'ship LIN-1', sessionId: SESSION_ID, subscription: true
+      goal: 'ship LIN-1', reportsTo: SESSION_ID, subscription: true
     });
 
     assert.equal(res.status, 400, `expected 400, got ${res.status}: ${JSON.stringify(res.body)}`);

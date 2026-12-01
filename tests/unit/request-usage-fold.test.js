@@ -19,7 +19,7 @@ seedPinnedCatalog();
 const at = (minute) => new Date(Date.UTC(2026, 10, 4, 9, minute));
 // One stored request record, in the loader's projection shape (its LIST_PROJECTION).
 const rec = (requestId, minute, fields = {}) => ({
-  rootItemId: 'root-1', itemId: 'root-1', requestId, at: at(minute), updatedAt: at(minute),
+  stepId: 'root-1', itemId: 'root-1', requestId, at: at(minute), updatedAt: at(minute),
   harness: 'claude-code', model: 'claude-opus-5-5', effort: 'high', lane: null, agent: 'main',
   inputTokens: 1000, outputTokens: 100, cacheCreationInputTokens: 0, cacheCreation1hInputTokens: 0, cacheReadInputTokens: 0,
   ...fields,
@@ -153,7 +153,7 @@ describe('foldRequestUsage: labels', () => {
   });
 
   test('effort and harness are the latest record\'s, by `at`, whatever order the loader returned', () => {
-    // The loader sorts by (rootItemId, requestId), not time: `z` is first by id but latest by time.
+    // The loader sorts by (stepId, requestId), not time: `z` is first by id but latest by time.
     const fold = foldRequestUsage([
       rec('a', 1, { effort: 'low', harness: 'opencode' }),
       rec('z', 9, { effort: 'max', harness: 'claude-code' }),

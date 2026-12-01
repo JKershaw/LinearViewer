@@ -33,8 +33,8 @@ function usageEntry({ costUsd, lane = null, days, harness = 'claude-code' }) {
   return { kind: 'usage', message: `[usage] ${JSON.stringify(payload)}`, timestamp: daysAgo(days).toISOString() };
 }
 
-function row({ id, rootItemId = id, issueIdentifier, harness = null, kind = 'implementation', dispatchedAt, feedback = [] }) {
-  return { _id: id, rootItemId, issueIdentifier, harness, kind, status: 'taken', dispatchedAt, feedback };
+function row({ id, stepId = id, issueIdentifier, harness = null, kind = 'implementation', dispatchedAt, feedback = [] }) {
+  return { _id: id, stepId, issueIdentifier, harness, kind, status: 'taken', dispatchedAt, feedback };
 }
 
 describe('computeTerminalMarkedTaskCost — the harness-conditional reduce', () => {
@@ -45,7 +45,7 @@ describe('computeTerminalMarkedTaskCost — the harness-conditional reduce', () 
         feedback: [usageEntry({ costUsd: 1.5, lane: 'api', days: 3, harness: 'opencode' }), doneMarker(2.9)]
       }),
       row({
-        id: 'a2', rootItemId: 'a1', issueIdentifier: 'LIN-1', harness: 'opencode', dispatchedAt: daysAgo(2.5),
+        id: 'a2', stepId: 'a1', issueIdentifier: 'LIN-1', harness: 'opencode', dispatchedAt: daysAgo(2.5),
         feedback: [usageEntry({ costUsd: 2.5, lane: 'api', days: 2.5, harness: 'opencode' }), doneMarker(2.4)]
       })
     ];
@@ -105,11 +105,11 @@ describe('computeTerminalMarkedTaskCost — F1 (LIN-1957 review, Request Changes
 
   test('F1a: an issue with one priced lineage and a sibling lineage that never posted usage must flag unpriced, not silently present only the priced lineage\'s sum', () => {
     const priced = row({
-      id: 'f1a-priced', rootItemId: 'f1a-priced', issueIdentifier: 'LIN-100', harness: 'claude-code', dispatchedAt: daysAgo(2),
+      id: 'f1a-priced', stepId: 'f1a-priced', issueIdentifier: 'LIN-100', harness: 'claude-code', dispatchedAt: daysAgo(2),
       feedback: [usageEntry({ costUsd: 6, lane: 'api', days: 2 }), doneMarker(1.9)]
     });
     const neverPriced = row({
-      id: 'f1a-unpriced', rootItemId: 'f1a-unpriced', issueIdentifier: 'LIN-100', harness: 'claude-code', dispatchedAt: daysAgo(1),
+      id: 'f1a-unpriced', stepId: 'f1a-unpriced', issueIdentifier: 'LIN-100', harness: 'claude-code', dispatchedAt: daysAgo(1),
       feedback: [doneMarker(0.9)] // done, but no [usage] entry ever posted
     });
     const result = computeTerminalMarkedTaskCost([priced, neverPriced], NOW);
@@ -120,15 +120,15 @@ describe('computeTerminalMarkedTaskCost — F1 (LIN-1957 review, Request Changes
 
   test('F1b: an opencode lineage with one unpriceable row among priced ones must flag unpriced, not silently sum only the priced rows', () => {
     const r1 = row({
-      id: 'f1b-1', rootItemId: 'f1b-1', issueIdentifier: 'LIN-101', harness: 'opencode', dispatchedAt: daysAgo(3),
+      id: 'f1b-1', stepId: 'f1b-1', issueIdentifier: 'LIN-101', harness: 'opencode', dispatchedAt: daysAgo(3),
       feedback: [usageEntry({ costUsd: 1, lane: 'api', days: 3, harness: 'opencode' })]
     });
     const r2 = row({
-      id: 'f1b-2', rootItemId: 'f1b-1', issueIdentifier: 'LIN-101', harness: 'opencode', dispatchedAt: daysAgo(2),
+      id: 'f1b-2', stepId: 'f1b-1', issueIdentifier: 'LIN-101', harness: 'opencode', dispatchedAt: daysAgo(2),
       feedback: [usageEntry({ lane: 'api', days: 2, harness: 'opencode' })] // no costUsd, no model — unpriceable
     });
     const r3 = row({
-      id: 'f1b-3', rootItemId: 'f1b-1', issueIdentifier: 'LIN-101', harness: 'opencode', dispatchedAt: daysAgo(1),
+      id: 'f1b-3', stepId: 'f1b-1', issueIdentifier: 'LIN-101', harness: 'opencode', dispatchedAt: daysAgo(1),
       feedback: [usageEntry({ costUsd: 2, lane: 'api', days: 1, harness: 'opencode' }), doneMarker(0.9)]
     });
     const result = computeTerminalMarkedTaskCost([r1, r2, r3], NOW);
@@ -147,11 +147,11 @@ describe('computeTerminalMarkedTaskCost — F2 (LIN-1957 review, Request Changes
 
   test('F2: a lineage whose earliest retained row has no issueIdentifier, but a later contributing row does, must stay attributable', () => {
     const earliestNoId = row({
-      id: 'f2-1', rootItemId: 'f2-1', issueIdentifier: undefined, harness: 'claude-code', dispatchedAt: daysAgo(3),
+      id: 'f2-1', stepId: 'f2-1', issueIdentifier: undefined, harness: 'claude-code', dispatchedAt: daysAgo(3),
       feedback: [usageEntry({ costUsd: 4, days: 3 })]
     });
     const laterWithId = row({
-      id: 'f2-2', rootItemId: 'f2-1', issueIdentifier: 'LIN-102', harness: 'claude-code', dispatchedAt: daysAgo(2),
+      id: 'f2-2', stepId: 'f2-1', issueIdentifier: 'LIN-102', harness: 'claude-code', dispatchedAt: daysAgo(2),
       feedback: [usageEntry({ costUsd: 9, days: 2 }), doneMarker(1.9)]
     });
     const result = computeTerminalMarkedTaskCost([earliestNoId, laterWithId], NOW);
@@ -172,11 +172,11 @@ describe('computeTerminalMarkedTaskCost — F3 (LIN-1957 review, should-fix): ro
 
   test('F3: the same two rows in reversed array order must give the same costUsd', () => {
     const earlier = row({
-      id: 'f3-1', rootItemId: 'f3-1', issueIdentifier: 'LIN-103', harness: 'claude-code', dispatchedAt: daysAgo(4),
+      id: 'f3-1', stepId: 'f3-1', issueIdentifier: 'LIN-103', harness: 'claude-code', dispatchedAt: daysAgo(4),
       feedback: [usageEntry({ costUsd: 2, days: 4 })]
     });
     const later = row({
-      id: 'f3-2', rootItemId: 'f3-1', issueIdentifier: 'LIN-103', harness: 'claude-code', dispatchedAt: daysAgo(1),
+      id: 'f3-2', stepId: 'f3-1', issueIdentifier: 'LIN-103', harness: 'claude-code', dispatchedAt: daysAgo(1),
       feedback: [usageEntry({ costUsd: 11, days: 1 }), doneMarker(0.9)]
     });
     const forward = computeTerminalMarkedTaskCost([earlier, later], NOW);
@@ -193,11 +193,11 @@ describe('computeTerminalMarkedTaskCost — issue-level denominator', () => {
         id: 'j1', issueIdentifier: 'LIN-12', harness: 'claude-code', dispatchedAt: daysAgo(5),
         feedback: [usageEntry({ costUsd: 2, lane: 'api', days: 5 }), doneMarker(4.9)]
       }),
-      // A genuinely SEPARATE dispatch (own rootItemId, no followUpTo) for the
+      // A genuinely SEPARATE dispatch (own stepId, no followUpTo) for the
       // same issue, e.g. re-opened and redone later — the ticket's own
       // measured claim: 82% of issues in the research probe had >1 lineage.
       row({
-        id: 'j2', rootItemId: 'j2', issueIdentifier: 'LIN-12', harness: 'claude-code', dispatchedAt: daysAgo(1),
+        id: 'j2', stepId: 'j2', issueIdentifier: 'LIN-12', harness: 'claude-code', dispatchedAt: daysAgo(1),
         feedback: [usageEntry({ costUsd: 3, lane: 'api', days: 1 }), doneMarker(0.9)]
       })
     ];
@@ -507,7 +507,7 @@ describe('computeTerminalMarkedTaskCost — LIN-2253: lane-landed, no-lineage ti
     // independent re-dispatch) — this is the case a naive first-pass add
     // would double-count.
     const ownLineage = row({
-      id: 'own821', rootItemId: 'own821', issueIdentifier: 'LIN-821', harness: 'claude-code', dispatchedAt: daysAgo(1),
+      id: 'own821', stepId: 'own821', issueIdentifier: 'LIN-821', harness: 'claude-code', dispatchedAt: daysAgo(1),
       feedback: [usageEntry({ costUsd: 3, days: 0.8 }), doneMarker(0.5)]
     });
     const result = computeTerminalMarkedTaskCost([lane, ownLineage], NOW);
@@ -549,7 +549,7 @@ describe('computeTerminalMarkedTaskCost — LIN-2253: lane-landed, no-lineage ti
     // LIN-841 has its own real anchor lineage — dispatched, in-window, but
     // still IN-FLIGHT (no terminal marker at all).
     const inFlightOwnLineage = row({
-      id: 'own841', rootItemId: 'own841', issueIdentifier: 'LIN-841', harness: 'claude-code', dispatchedAt: daysAgo(1),
+      id: 'own841', stepId: 'own841', issueIdentifier: 'LIN-841', harness: 'claude-code', dispatchedAt: daysAgo(1),
       feedback: [usageEntry({ costUsd: 4, days: 0.9 })]
     });
     const result = computeTerminalMarkedTaskCost([laneA, inFlightOwnLineage], NOW);
@@ -674,17 +674,17 @@ describe('computeTerminalMarkedTaskCost — LIN-2418: denominator excludes noLin
     // Pins Kleene strong-OR against the rejected "unknown dominates true"
     // variant: a genuinely known approximation must never be demoted to
     // unknown by a sibling lineage's ignorance.
-    // Two SEPARATE lineages (distinct rootItemId) sharing one issueIdentifier
+    // Two SEPARATE lineages (distinct stepId) sharing one issueIdentifier
     // — an issue can carry more than one DONE lineage (module doc, `:203-206`)
     // — not two rows merged into one lineage (a single lineage's harness is
     // captured from its earliest row only, kpi-stats.js `:515-521`, so two
-    // rows under one rootItemId could never disagree on harness).
+    // rows under one stepId could never disagree on harness).
     const opencodeLineage = row({
-      id: 'fold-opencode', rootItemId: 'fold-opencode', issueIdentifier: 'LIN-9600', harness: 'opencode', dispatchedAt: daysAgo(2),
+      id: 'fold-opencode', stepId: 'fold-opencode', issueIdentifier: 'LIN-9600', harness: 'opencode', dispatchedAt: daysAgo(2),
       feedback: [usageEntry({ costUsd: 1, lane: 'api', days: 1.9, harness: 'opencode' }), doneMarker(1.8)]
     });
     const unknownLineage = row({
-      id: 'fold-unknown', rootItemId: 'fold-unknown', issueIdentifier: 'LIN-9600', harness: null, dispatchedAt: daysAgo(1),
+      id: 'fold-unknown', stepId: 'fold-unknown', issueIdentifier: 'LIN-9600', harness: null, dispatchedAt: daysAgo(1),
       feedback: [usageEntry({ costUsd: 1, days: 0.9, harness: null }), doneMarker(0.8)]
     });
     const control = row({
@@ -792,7 +792,7 @@ describe('computeTerminalMarkedTaskCost — LIN-2253 (narrowed): pricedTicketCou
     });
     // LIN-981 ALSO has its own separate lineage — DONE, but never priced.
     const unpricedOwnLineage = row({
-      id: 'transitivity-own981', rootItemId: 'transitivity-own981', issueIdentifier: 'LIN-981', harness: 'claude-code', dispatchedAt: daysAgo(1),
+      id: 'transitivity-own981', stepId: 'transitivity-own981', issueIdentifier: 'LIN-981', harness: 'claude-code', dispatchedAt: daysAgo(1),
       feedback: [doneMarker(0.8)] // no usage posted at all
     });
     const result = computeTerminalMarkedTaskCost([lane, unpricedOwnLineage], NOW);
@@ -814,7 +814,7 @@ describe('computeTerminalMarkedTaskCost — LIN-2253 review F1 (Request Changes)
       ]
     });
     const unpricedOwnLineage = row({
-      id: 'f1-blackout-own', rootItemId: 'f1-blackout-own', issueIdentifier: 'LIN-9411', harness: 'claude-code', dispatchedAt: daysAgo(1),
+      id: 'f1-blackout-own', stepId: 'f1-blackout-own', issueIdentifier: 'LIN-9411', harness: 'claude-code', dispatchedAt: daysAgo(1),
       feedback: [doneMarker(0.8)] // DONE, no usage ever posted
     });
     const result = computeTerminalMarkedTaskCost([lane, unpricedOwnLineage], NOW);
@@ -842,7 +842,7 @@ describe('computeTerminalMarkedTaskCost — LIN-2253 review F1 (Request Changes)
       const rows = [lane];
       if (contaminated) {
         rows.push(row({
-          id: 'f1-c-own', rootItemId: 'f1-c-own', issueIdentifier: 'LIN-9421', harness: 'claude-code', dispatchedAt: daysAgo(1),
+          id: 'f1-c-own', stepId: 'f1-c-own', issueIdentifier: 'LIN-9421', harness: 'claude-code', dispatchedAt: daysAgo(1),
           feedback: [doneMarker(0.8)] // DONE, no usage ever posted — the contaminating sibling
         }));
       }

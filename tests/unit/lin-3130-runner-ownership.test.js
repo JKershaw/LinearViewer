@@ -366,7 +366,7 @@ describe('LIN-3130 — wake provisioning through runner feedback yields a grant-
     const parent = await store.addItem(ACME, { prompt: 'parent work', kind: 'implementation', harness: 'claude-code' });
     const child = await store.addItem(ACME, {
       prompt: 'child work', kind: 'implementation', harness: 'claude-code',
-      sessionId: parent._id, subscription: 'terminal-only',
+      reportsTo: parent._id, subscription: 'terminal-only',
     });
     await call(app, 'POST', `/api/proxy/runner/take/${child._id}`, { headers: bearer(working.token), body: {} });
 

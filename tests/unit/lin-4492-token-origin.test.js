@@ -1,6 +1,6 @@
 /**
  * LIN-4492 (plan decision 2a): every proxy-token mint carries who minted it (`origin`) and, for a dispatch
- * credential, the run it writes for (`runRecordId`). These tests pin the store side: what a mint stores,
+ * credential, the run it writes for (`passId`). These tests pin the store side: what a mint stores,
  * what validation returns, what the exchange copies, and what `createToken` refuses to stamp.
  */
 import { test, describe } from 'node:test';
@@ -48,7 +48,7 @@ describe('LIN-4492: the origin and run a proxy token is minted with', () => {
 
     const doc = await collection.findOne({ _id: minted.tokenId });
     assert.equal(doc.origin, 'dispatch');
-    assert.equal('runRecordId' in doc, false, 'a run-less dispatch token keeps no runRecordId key');
+    assert.equal('passId' in doc, false, 'a run-less dispatch token keeps no passId key');
 
     const validated = await store.validateToken(minted.token, { touch: false });
     assert.equal(validated.passId, null);
@@ -74,7 +74,7 @@ describe('LIN-4492: the origin and run a proxy token is minted with', () => {
 
     const doc = await collection.findOne({ _id: minted.tokenId });
     assert.equal(doc.origin, TOKEN_ORIGIN.PERSON);
-    assert.equal('runRecordId' in doc, false);
+    assert.equal('passId' in doc, false);
   });
 
   test('personMint with no owner stamps no origin: a person mint must name who it acts for', async () => {

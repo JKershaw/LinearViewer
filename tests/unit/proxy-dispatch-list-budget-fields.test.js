@@ -57,8 +57,8 @@ async function call(app, path) {
   }
 }
 
-describe('LIN-2975 — /dispatch list carries sessionId/maxTasks', () => {
-  test('a row with sessionId/maxTasks set comes back on the list with both fields', async () => {
+describe('LIN-2975 — /dispatch list carries reportsTo/maxTasks', () => {
+  test('a row with reportsTo/maxTasks set comes back on the list with both fields', async () => {
     const dispatchQueueStore = new DispatchQueueStore({
       collection: createMockCollection(),
       historyCollection: createMockCollection()
@@ -67,7 +67,7 @@ describe('LIN-2975 — /dispatch list carries sessionId/maxTasks', () => {
 
     const created = await dispatchQueueStore.addItem('acme', {
       prompt: 'run me', kind: 'implementation', issueIdentifier: 'LIN-1',
-      sessionId: 'run-1', maxTasks: 5
+      reportsTo: 'run-1', maxTasks: 5
     });
 
     const res = await call(app, '/api/proxy/dispatch');
@@ -75,11 +75,12 @@ describe('LIN-2975 — /dispatch list carries sessionId/maxTasks', () => {
 
     const item = res.body.items.find(i => i.id === created._id);
     assert.ok(item, 'created item not found in list response');
-    assert.equal(item.sessionId, 'run-1');
+    assert.equal(item.reportsTo, 'run-1');
+    assert.ok(!('sessionId' in item), 'LIN-4627: the retired name is not answered');
     assert.equal(item.maxTasks, 5);
   });
 
-  test('a row without sessionId/maxTasks comes back with both KEYS PRESENT and null, not absent', async () => {
+  test('a row without reportsTo/maxTasks comes back with both KEYS PRESENT and null, not absent', async () => {
     const dispatchQueueStore = new DispatchQueueStore({
       collection: createMockCollection(),
       historyCollection: createMockCollection()
@@ -95,9 +96,9 @@ describe('LIN-2975 — /dispatch list carries sessionId/maxTasks', () => {
 
     const item = res.body.items.find(i => i.id === created._id);
     assert.ok(item, 'created item not found in list response');
-    assert.ok('sessionId' in item, 'sessionId key must be present even when unset');
+    assert.ok('reportsTo' in item, 'reportsTo key must be present even when unset');
     assert.ok('maxTasks' in item, 'maxTasks key must be present even when unset');
-    assert.strictEqual(item.sessionId, null);
+    assert.strictEqual(item.reportsTo, null);
     assert.strictEqual(item.maxTasks, null);
   });
 

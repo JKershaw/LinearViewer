@@ -42,7 +42,7 @@ function credential(req, res, next) {
   if (!t) return res.status(401).json({ error: 'Invalid, expired, or consumed token' });
   req.proxyUrlKey = URL_KEY;
   req.proxyOrigin = t.origin === undefined ? null : t.origin;
-  req.proxyPassId = t.runRecordId ?? null;
+  req.proxyPassId = t.passId ?? null;
   req.proxyCreatedBy = t.createdBy ?? null;
   req.proxyWrites = t.writes ?? null;
   req.proxyTokenScope = t.scope ?? READ_WRITE;
@@ -72,12 +72,12 @@ beforeEach(async () => {
   db = rh.db;
   tokens = {
     john: { origin: 'person', createdBy: 'acc-john', writes: null },
-    impl: { origin: 'dispatch', runRecordId: 'row-impl', writes: 'implementation' },
-    left: { origin: 'dispatch', runRecordId: 'row-left', writes: 'implementation' },
-    other: { origin: 'dispatch', runRecordId: 'row-other', writes: 'implementation' },
-    blind: { origin: 'dispatch', runRecordId: 'row-blind', writes: 'blind-comment' },
+    impl: { origin: 'dispatch', passId: 'row-impl', writes: 'implementation' },
+    left: { origin: 'dispatch', passId: 'row-left', writes: 'implementation' },
+    other: { origin: 'dispatch', passId: 'row-other', writes: 'implementation' },
+    blind: { origin: 'dispatch', passId: 'row-blind', writes: 'blind-comment' },
     legacy: { origin: undefined, writes: null },
-    dispatchNoRun: { origin: 'dispatch', runRecordId: null, writes: 'implementation' }
+    dispatchNoRun: { origin: 'dispatch', passId: null, writes: 'implementation' }
   };
   // Three dispatch rows are taken: an implementation run and its leftover in one lineage, and a run elsewhere.
   await store.openRun(URL_KEY, { id: 'row-impl', stage: 'implementation', lineage: 'row-root', at: '2026-11-19T10:00:00.000Z' });
@@ -95,10 +95,10 @@ const get = (path, token) => rh.get(path, token);
 
 describe('a stage credential writes, reads and ends through the proxy, filed by its run', () => {
   test('a finding names its run and is filed as the run\'s stage, not as a person', async () => {
-    const r = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', says: 'Footer count is off by one.', how: 'run the footer test', run: 'row-impl' });
+    const r = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', says: 'Footer count is off by one.', how: 'run the footer test', pass: 'row-impl' });
     assert.equal(r.status, 201, JSON.stringify(r.body));
     assert.equal(r.body.by, 'implementation');
-    assert.equal(r.body.run, 'row-impl');
+    assert.equal(r.body.pass, 'row-impl');
     assert.equal(r.body.state, 'open');
     assert.equal(r.body.to, 'review');
   });
@@ -107,13 +107,13 @@ describe('a stage credential writes, reads and ends through the proxy, filed by 
     const r = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', says: 'x' });
     assert.equal(r.status, 403);
     assert.equal(r.body.reason, 'run-not-named');
-    const byBody = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', says: 'x', run: 'row-impl', by: 'John' });
+    const byBody = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', says: 'x', pass: 'row-impl', by: 'John' });
     assert.equal(byBody.status, 422);
     assert.ok(byBody.body.problems.some((p) => p.field === 'by'), JSON.stringify(byBody.body));
   });
 
   test('a dispatch credential with no run is refused, and never filed as a person', async () => {
-    const r = await post('/api/proxy/records', 'dispatchNoRun', { kind: 'finding', to: 'review', says: 'x', run: 'row-impl' });
+    const r = await post('/api/proxy/records', 'dispatchNoRun', { kind: 'finding', to: 'review', says: 'x', pass: 'row-impl' });
     assert.equal(r.status, 403);
     assert.equal(r.body.reason, 'no-run');
   });
@@ -125,42 +125,42 @@ describe('a stage credential writes, reads and ends through the proxy, filed by 
   });
 
   test('a leftover run in the same lineage writes as leftover', async () => {
-    const r = await post('/api/proxy/records', 'left', { kind: 'finding', to: 'project', says: 'Found after the build.', run: 'row-left' });
+    const r = await post('/api/proxy/records', 'left', { kind: 'finding', to: 'project', says: 'Found after the build.', pass: 'row-left' });
     assert.equal(r.status, 201, JSON.stringify(r.body));
     assert.equal(r.body.by, 'leftover');
   });
 
   test('a run in another lineage is refused, and so is a run that was never taken', async () => {
-    const other = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', says: 'x', run: 'row-other' });
+    const other = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', says: 'x', pass: 'row-other' });
     assert.equal(other.status, 403);
     assert.equal(other.body.reason, 'other-lineage');
-    const missing = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', says: 'x', run: 'row-nobody' });
+    const missing = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', says: 'x', pass: 'row-nobody' });
     assert.equal(missing.status, 403);
     assert.equal(missing.body.reason, 'run-not-found');
   });
 
   test('a credential that carries a run cannot write as another run it does not hold (token run must match)', async () => {
-    tokens.spoof = { origin: 'dispatch', runRecordId: 'row-nobody', writes: 'implementation' };
-    const r = await post('/api/proxy/records', 'spoof', { kind: 'finding', to: 'review', says: 'x', run: 'row-impl' });
+    tokens.spoof = { origin: 'dispatch', passId: 'row-nobody', writes: 'implementation' };
+    const r = await post('/api/proxy/records', 'spoof', { kind: 'finding', to: 'review', says: 'x', pass: 'row-impl' });
     assert.equal(r.status, 403);
     assert.equal(r.body.reason, 'token-run-unknown');
   });
 
   test('a stage credential reads its record back, revises it, links it and ends it', async () => {
-    const made = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', says: 'First.', how: 'check it', run: 'row-impl' });
+    const made = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', says: 'First.', how: 'check it', pass: 'row-impl' });
     const id = made.body.id;
-    const rev = await post(`/api/proxy/records/${id}/revise`, 'impl', { says: 'Second.', reason: 'sharpened', run: 'row-impl' });
+    const rev = await post(`/api/proxy/records/${id}/revise`, 'impl', { says: 'Second.', reason: 'sharpened', pass: 'row-impl' });
     assert.equal(rev.status, 200, JSON.stringify(rev.body));
     assert.equal(rev.body.v, 2);
-    const change = await post('/api/proxy/records', 'impl', { kind: 'change', ref: 'https://github.com/acme/widget/pull/9', head: 'abc', run: 'row-impl' });
-    const linked = await post(`/api/proxy/records/${id}/link`, 'impl', { about: change.body.id, run: 'row-impl' });
+    const change = await post('/api/proxy/records', 'impl', { kind: 'change', ref: 'https://github.com/acme/widget/pull/9', head: 'abc', pass: 'row-impl' });
+    const linked = await post(`/api/proxy/records/${id}/link`, 'impl', { about: change.body.id, pass: 'row-impl' });
     assert.equal(linked.status, 200, JSON.stringify(linked.body));
     assert.deepEqual(linked.body.links.about, [change.body.id]);
-    const ended = await post(`/api/proxy/records/${id}/end`, 'impl', { state: 'done', reason: 'the check passed', run: 'row-impl' });
+    const ended = await post(`/api/proxy/records/${id}/end`, 'impl', { state: 'done', reason: 'the check passed', pass: 'row-impl' });
     assert.equal(ended.status, 200);
     assert.equal(ended.body.state, 'done');
     assert.equal(ended.body.changed, true);
-    const again = await post(`/api/proxy/records/${id}/end`, 'impl', { state: 'declined', reason: 'later', run: 'row-impl' });
+    const again = await post(`/api/proxy/records/${id}/end`, 'impl', { state: 'declined', reason: 'later', pass: 'row-impl' });
     assert.equal(again.status, 200);
     assert.equal(again.body.changed, false, 'an ended record returns unchanged');
     assert.equal(again.body.state, 'done');
@@ -171,8 +171,8 @@ describe('a stage credential writes, reads and ends through the proxy, filed by 
 
   test('every stamp may write a finding (recordWrite is allowed to every stamp)', async () => {
     for (const writes of [null, 'work', 'none', 'one-comment', 'blind-comment', 'ticket-fields']) {
-      tokens.stamp = { origin: 'dispatch', runRecordId: 'row-impl', writes };
-      const r = await post('/api/proxy/records', 'stamp', { kind: 'finding', to: 'review', says: `from ${writes}`, run: 'row-impl' });
+      tokens.stamp = { origin: 'dispatch', passId: 'row-impl', writes };
+      const r = await post('/api/proxy/records', 'stamp', { kind: 'finding', to: 'review', says: `from ${writes}`, pass: 'row-impl' });
       assert.equal(r.status, 201, `${writes}: ${JSON.stringify(r.body)}`);
     }
   });
@@ -186,7 +186,7 @@ describe('the API review\'s call shape', () => {
   });
 
   test('a to Harbour cannot brief is refused, and names the names that work', async () => {
-    const r = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'nobody', says: 'x', run: 'row-impl' });
+    const r = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'nobody', says: 'x', pass: 'row-impl' });
     assert.equal(r.status, 422);
     const p = r.body.problems.find((x) => x.field === 'to');
     assert.match(p.message, /'nobody' is not a reader Harbour can brief/);
@@ -194,14 +194,14 @@ describe('the API review\'s call shape', () => {
   });
 
   test('a hand-off with no to is refused, naming the readers that would work', async () => {
-    const r = await post('/api/proxy/records', 'impl', { kind: 'finding', says: 'x', run: 'row-impl' });
+    const r = await post('/api/proxy/records', 'impl', { kind: 'finding', says: 'x', pass: 'row-impl' });
     assert.equal(r.status, 422);
     assert.equal(r.body.problems[0].field, 'to');
     assert.ok(r.body.problems[0].works.includes('leftover'));
   });
 
   test('one 422 names every problem at once', async () => {
-    const r = await post('/api/proxy/records', 'impl', { kind: 'finding', says: 1, asks: 'x', to: 'nobody', run: 'row-impl' });
+    const r = await post('/api/proxy/records', 'impl', { kind: 'finding', says: 1, asks: 'x', to: 'nobody', pass: 'row-impl' });
     assert.equal(r.status, 422);
     assert.ok(r.body.problems.length >= 3, JSON.stringify(r.body.problems));
   });
@@ -209,31 +209,31 @@ describe('the API review\'s call shape', () => {
   test('a bare id in on is pinned to the current version of its record', async () => {
     // LIN-4516: a change is pinned by the head its judge read (heads), not by its current version; see the next test.
     // LIN-4416: the verdict is written by the review run (`other`, row-other), its judge.
-    const f = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', says: 'Check the footer.', run: 'row-impl' });
+    const f = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', says: 'Check the footer.', pass: 'row-impl' });
     assert.equal(f.status, 201, JSON.stringify(f.body));
-    const v = await post('/api/proxy/records', 'other', { kind: 'verdict', judgement: 'review', outcome: 'approve', reasoning: 'fine', on: f.body.id, run: 'row-other' });
+    const v = await post('/api/proxy/records', 'other', { kind: 'verdict', judgement: 'review', outcome: 'approve', reasoning: 'fine', on: f.body.id, pass: 'row-other' });
     assert.equal(v.status, 201, JSON.stringify(v.body));
     assert.deepEqual(v.body.links.on, [`${f.body.id}@1`]);
   });
 
   test('a verdict on a change with no head named is refused (LIN-4516): a bare id no longer pins a change to whatever it is now', async () => {
-    const c = await post('/api/proxy/records', 'impl', { kind: 'change', ref: 'https://github.com/acme/widget/pull/9', head: 'abc', run: 'row-impl' });
-    const v = await post('/api/proxy/records', 'other', { kind: 'verdict', judgement: 'review', outcome: 'approve', reasoning: 'fine', on: c.body.id, run: 'row-other' });
+    const c = await post('/api/proxy/records', 'impl', { kind: 'change', ref: 'https://github.com/acme/widget/pull/9', head: 'abc', pass: 'row-impl' });
+    const v = await post('/api/proxy/records', 'other', { kind: 'verdict', judgement: 'review', outcome: 'approve', reasoning: 'fine', on: c.body.id, pass: 'row-other' });
     assert.equal(v.status, 422, JSON.stringify(v.body));
     assert.ok(v.body.problems.some((p) => p.field === 'heads'), JSON.stringify(v.body));
-    const pinned = await post('/api/proxy/records', 'other', { kind: 'verdict', judgement: 'review', outcome: 'approve', reasoning: 'fine', on: c.body.id, heads: { [c.body.id]: 'abc' }, run: 'row-other' });
+    const pinned = await post('/api/proxy/records', 'other', { kind: 'verdict', judgement: 'review', outcome: 'approve', reasoning: 'fine', on: c.body.id, heads: { [c.body.id]: 'abc' }, pass: 'row-other' });
     assert.equal(pinned.status, 201, JSON.stringify(pinned.body));
     assert.deepEqual(pinned.body.links.on, [`${c.body.id}@1`]);
   });
 
   test('a ticket id names its task: made from the tracker with its words, and a sibling not yet dispatched lands', async () => {
-    const r = await post('/api/proxy/records', 'impl', { kind: 'finding', in: 'LIN-4451', to: 'review', says: 'About the ticket.', run: 'row-impl' });
+    const r = await post('/api/proxy/records', 'impl', { kind: 'finding', in: 'LIN-4451', to: 'review', says: 'About the ticket.', pass: 'row-impl' });
     assert.equal(r.status, 201, JSON.stringify(r.body));
     const task = await store.taskForTicket(URL_KEY, 'LIN-4451');
     assert.equal(r.body.in, task);
     const taskRec = await store.current(URL_KEY, task);
     assert.equal(taskRec.fields.asked, 'Make the footer show runs left.\n\n## As asked\n\nThe person\'s words.\n\n*End of what was asked. Steps write below this line; nothing above it changes.*\n\n## Steps\nbelow', 'the ticket\'s asked is its description as filed (LIN-4527: whole, no block or plan cut)');
-    const sib = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'LIN-4452', says: 'Hand-off to a sibling.', run: 'row-impl' });
+    const sib = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'LIN-4452', says: 'Hand-off to a sibling.', pass: 'row-impl' });
     assert.equal(sib.status, 201, JSON.stringify(sib.body));
     assert.ok(await store.taskForTicket(URL_KEY, 'LIN-4452'), 'the sibling\'s task was made');
     const parent = await store.taskForTicket(URL_KEY, 'LIN-4450');
@@ -244,29 +244,29 @@ describe('the API review\'s call shape', () => {
   // a run id such as `row-12345`). A reference to a record that exists resolves to it, and never reads the tracker.
   test('a reference to an existing record shaped like a ticket id resolves to the record, without a tracker read', async () => {
     await store.openRun(URL_KEY, { id: 'row-12345', stage: 'review', lineage: 'row-12345', at: '2026-11-19T10:00:04.000Z' });
-    const r = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', says: 'About that run.', about: 'row-12345', run: 'row-impl' });
+    const r = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', says: 'About that run.', about: 'row-12345', pass: 'row-impl' });
     assert.equal(r.status, 201, JSON.stringify(r.body));
     assert.deepEqual(r.body.links.about, ['row-12345']);
     assert.equal(calls.ticketReads.includes('row-12345'), false, 'no tracker read for a record that exists');
   });
 
   test('a closed ticket is refused with the reason, and no task is made for it', async () => {
-    const r = await post('/api/proxy/records', 'impl', { kind: 'finding', in: 'LIN-9', to: 'review', says: 'x', run: 'row-impl' });
+    const r = await post('/api/proxy/records', 'impl', { kind: 'finding', in: 'LIN-9', to: 'review', says: 'x', pass: 'row-impl' });
     assert.equal(r.status, 422);
     assert.match(r.body.problems[0].message, /LIN-9 is closed \(Done\)/);
     assert.equal(await store.taskForTicket(URL_KEY, 'LIN-9'), null);
   });
 
   test('a ticket the tracker cannot read is named as such', async () => {
-    const r = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', in: 'LIN-77777', says: 'x', run: 'row-impl' });
+    const r = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', in: 'LIN-77777', says: 'x', pass: 'row-impl' });
     assert.equal(r.status, 422);
     assert.match(r.body.problems[0].message, /LIN-77777 is not a ticket this workspace can read/);
   });
 
   test('a record kind a write may not add is refused, and run records are Harbour\'s', async () => {
-    const r = await post('/api/proxy/records', 'impl', { kind: 'run', stage: 'review', run: 'row-impl' });
+    const r = await post('/api/proxy/records', 'impl', { kind: 'pass', stage: 'review', pass: 'row-impl' });
     assert.equal(r.status, 422);
-    const rev = await post('/api/proxy/records/row-impl/revise', 'impl', { reason: 'x', stage: 'review', run: 'row-impl' });
+    const rev = await post('/api/proxy/records/row-impl/revise', 'impl', { reason: 'x', stage: 'review', pass: 'row-impl' });
     assert.equal(rev.status, 422);
   });
 });
@@ -274,14 +274,14 @@ describe('the API review\'s call shape', () => {
 describe('a run and its writes (decision 2c)', () => {
   test('a run that ended refuses writes; taking its resume row reopens it; its terminal ends it again', async () => {
     await store.endRun(URL_KEY, 'row-impl', { state: 'done', account: 'Built it.', at: '2026-11-19T10:05:00.000Z' });
-    const refused1 = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', says: 'x', run: 'row-impl' });
+    const refused1 = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', says: 'x', pass: 'row-impl' });
     assert.equal(refused1.status, 403);
     assert.equal(refused1.body.reason, 'run-ended');
     await store.openRun(URL_KEY, { id: 'row-impl', stage: 'implementation', lineage: 'row-root', at: '2026-11-19T10:06:00.000Z' });
-    const ok = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', says: 'Follow-up finding.', run: 'row-impl' });
+    const ok = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', says: 'Follow-up finding.', pass: 'row-impl' });
     assert.equal(ok.status, 201);
     await store.endRun(URL_KEY, 'row-impl', { state: 'aborted', at: '2026-11-19T10:07:00.000Z' });
-    const refused2 = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', says: 'x', run: 'row-impl' });
+    const refused2 = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', says: 'x', pass: 'row-impl' });
     assert.equal(refused2.status, 403);
     assert.equal(refused2.body.reason, 'run-ended');
   });
@@ -289,7 +289,7 @@ describe('a run and its writes (decision 2c)', () => {
 
 describe('reads: find, show, get and the query log', () => {
   test('find and show read current versions; a count is available; each read is logged with who asked', async () => {
-    const t = await post('/api/proxy/records', 'impl', { kind: 'finding', in: 'LIN-4451', to: 'review', says: 'Find me.', run: 'row-impl' });
+    const t = await post('/api/proxy/records', 'impl', { kind: 'finding', in: 'LIN-4451', to: 'review', says: 'Find me.', pass: 'row-impl' });
     const task = await store.taskForTicket(URL_KEY, 'LIN-4451');
     const found = await get('/api/proxy/records?to=review&state=open', 'john');
     assert.equal(found.status, 200);
@@ -308,7 +308,7 @@ describe('reads: find, show, get and the query log', () => {
     const read = await get('/api/proxy/records?to=review', 'blind');
     assert.equal(read.status, 403);
     assert.match(read.body.error, /blind read may not read records/);
-    const write = await post('/api/proxy/records', 'blind', { kind: 'finding', to: 'close-out', says: 'Verdict.', run: 'row-blind' });
+    const write = await post('/api/proxy/records', 'blind', { kind: 'finding', to: 'close-out', says: 'Verdict.', pass: 'row-blind' });
     assert.equal(write.status, 201, JSON.stringify(write.body));
   });
 
@@ -336,18 +336,18 @@ describe('wakes and follow-ups are filed under the run they resume (decision 2c;
 
   test('a wake writes under the run it wakes: refused while that run has ended, and taking the wake reopens it', async () => {
     await store.endRun(URL_KEY, 'row-impl', { state: 'done', at });
-    const refused = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', says: 'x', run: 'row-impl' });
+    const refused = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', says: 'x', pass: 'row-impl' });
     assert.equal(refused.status, 403);
     assert.equal(refused.body.reason, 'run-ended');
     const seam = createRunRecords({ recordsStore: store, now: () => new Date(at) });
-    const wake = { _id: 'row-wake', urlKey: URL_KEY, kind: 'wake', runRecordId: 'row-impl', rootItemId: 'row-wake-root' };
+    const wake = { _id: 'row-wake', urlKey: URL_KEY, kind: 'wake', passId: 'row-impl', stepId: 'row-wake-root' };
     await seam.onTaken(wake);
-    const ok = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', says: 'Woken finding.', how: 'check', run: 'row-impl' });
+    const ok = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', says: 'Woken finding.', how: 'check', pass: 'row-impl' });
     assert.equal(ok.status, 201, JSON.stringify(ok.body));
     assert.equal(ok.body.by, 'implementation');
-    assert.equal(ok.body.run, 'row-impl');
+    assert.equal(ok.body.pass, 'row-impl');
     await seam.onFeedback(wake, doneEntry, [doneEntry], stepsAfter(wake, [doneEntry]));
-    const after = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', says: 'x', run: 'row-impl' });
+    const after = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', says: 'x', pass: 'row-impl' });
     assert.equal(after.status, 403);
     assert.equal(after.body.reason, 'run-ended', 'the wake\'s own terminal ends the run again');
   });
@@ -355,12 +355,12 @@ describe('wakes and follow-ups are filed under the run they resume (decision 2c;
   test('a stage-kind follow-up writes under its own new run, never under the finished build\'s run', async () => {
     await store.endRun(URL_KEY, 'row-impl', { state: 'done', at });
     const seam = createRunRecords({ recordsStore: store, now: () => new Date(at) });
-    await seam.onTaken({ _id: 'row-follow', urlKey: URL_KEY, kind: 'implementation', runRecordId: 'row-follow', rootItemId: 'row-root' });
-    tokens.follow = { origin: 'dispatch', runRecordId: 'row-follow', writes: 'implementation' };
-    const own = await post('/api/proxy/records', 'follow', { kind: 'finding', to: 'review', says: 'Follow-up finding.', how: 'check', run: 'row-follow' });
+    await seam.onTaken({ _id: 'row-follow', urlKey: URL_KEY, kind: 'implementation', passId: 'row-follow', stepId: 'row-root' });
+    tokens.follow = { origin: 'dispatch', passId: 'row-follow', writes: 'implementation' };
+    const own = await post('/api/proxy/records', 'follow', { kind: 'finding', to: 'review', says: 'Follow-up finding.', how: 'check', pass: 'row-follow' });
     assert.equal(own.status, 201, JSON.stringify(own.body));
-    assert.equal(own.body.run, 'row-follow');
-    const build = await post('/api/proxy/records', 'follow', { kind: 'finding', to: 'review', says: 'x', run: 'row-impl' });
+    assert.equal(own.body.pass, 'row-follow');
+    const build = await post('/api/proxy/records', 'follow', { kind: 'finding', to: 'review', says: 'x', pass: 'row-impl' });
     assert.equal(build.status, 403);
     assert.equal(build.body.reason, 'run-ended');
   });
@@ -368,15 +368,15 @@ describe('wakes and follow-ups are filed under the run they resume (decision 2c;
   test('a kind-less custom resume reopens the build\'s run through the seam, and its write is filed under that run', async () => {
     await store.endRun(URL_KEY, 'row-impl', { state: 'done', at });
     const seam = createRunRecords({ recordsStore: store, now: () => new Date(at) });
-    await seam.onTaken({ _id: 'row-resume', urlKey: URL_KEY, kind: null, runRecordId: 'row-impl', rootItemId: 'row-root' });
-    const ok = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', says: 'Resumed finding.', how: 'check', run: 'row-impl' });
+    await seam.onTaken({ _id: 'row-resume', urlKey: URL_KEY, kind: null, passId: 'row-impl', stepId: 'row-root' });
+    const ok = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', says: 'Resumed finding.', how: 'check', pass: 'row-impl' });
     assert.equal(ok.status, 201, JSON.stringify(ok.body));
     assert.equal(ok.body.by, 'implementation');
   });
 
   test('a wake credential naming a run in another lineage is refused', async () => {
-    tokens.wakeElsewhere = { origin: 'dispatch', runRecordId: 'row-other', writes: 'implementation' };
-    const r = await post('/api/proxy/records', 'wakeElsewhere', { kind: 'finding', to: 'review', says: 'x', run: 'row-impl' });
+    tokens.wakeElsewhere = { origin: 'dispatch', passId: 'row-other', writes: 'implementation' };
+    const r = await post('/api/proxy/records', 'wakeElsewhere', { kind: 'finding', to: 'review', says: 'x', pass: 'row-impl' });
     assert.equal(r.status, 403);
     assert.equal(r.body.reason, 'other-lineage');
   });

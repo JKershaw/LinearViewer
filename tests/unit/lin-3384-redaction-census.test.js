@@ -143,7 +143,7 @@ const TABLE = {
   // both server-side-only) are gone. The dashboard unit (routes/dashboard.js, routes/dashboard-*.js)
   // is judged by reader kind at the end of this file and swept with a canary token by
   // dashboard-redaction-canary-sweep.test.js.
-  'lib/dispatch-session-read.js :: pointReadSession': [SRV, 5], // LIN-3812: lifted from routes/dashboard.js; LIN-3975: +2 group reads (listItems/listHistory by sessionGroupId, indexed)
+  'lib/dispatch-session-read.js :: pointReadSession': [SRV, 5], // LIN-3812: lifted from routes/dashboard.js; LIN-3975: +2 group reads (listItems/listHistory by runId, indexed)
   // LIN-3855: the Models page's 30-day agent spend, reduced to numbers in the route (no row is returned).
   // LIN-3962: the one shared read (Settings › Models and Home's decision panel), moved into lib/model-routing-history.js.
   'lib/model-routing-history.js :: readModelsHistory': [SRV, 1],
@@ -174,7 +174,7 @@ const TABLE = {
   'lib/observation-sessions-materializer.js :: _collectSessionIssues': [SRV, 7],
   'lib/observation-sessions-materializer.js :: _sessionsTouchingIssue': [SRV, 2],
   'lib/kpi-daily-rollup.js :: oldestDayOf': [PRJ, 1], // LIN-3724: raw history find projecting `dispatchedAt` only (backfill operator script)
-  // LIN-4212: the lineage member read is a raw dispatch-history find projecting `{_id, rootItemId}` only; the
+  // LIN-4212: the lineage member read is a raw dispatch-history find projecting `{_id, stepId}` only; the
   // records it keys on come from request-usage and carry no session, token or prompt field (LIST_PROJECTION).
   'lib/request-usage-store.js :: listForAnchors': [PRJ, 1],
   // LIN-3812: the loop builders' reads (lean default or the named whole-document pair); the digest

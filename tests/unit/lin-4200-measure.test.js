@@ -25,17 +25,17 @@ const NOW_ISO = '2026-11-04T05:00:00.000Z';
 const SNAP_AT = '2026-11-04T06:00:00.000Z';
 
 /** A dispatch row carrying one `[usage]` snapshot (a running total, claude-code). */
-function row({ id, rootItemId, usage, usageAt = SNAP_AT, dispatchedAt = '2026-11-04T05:30:00.000Z', kind = 'implementation' }) {
+function row({ id, stepId, usage, usageAt = SNAP_AT, dispatchedAt = '2026-11-04T05:30:00.000Z', kind = 'implementation' }) {
   const feedback = usage
     ? [{ kind: 'usage', message: `[usage] ${JSON.stringify({ harness: 'claude-code', model: usage.model ?? HAIKU, ...usage })}`, timestamp: usageAt }]
     : [];
-  return { _id: id, id, rootItemId, status: 'taken', abort: false, kind, issueIdentifier: 'LIN-1', dispatchedAt, feedback };
+  return { _id: id, id, stepId, status: 'taken', abort: false, kind, issueIdentifier: 'LIN-1', dispatchedAt, feedback };
 }
 
 /** A request record as the intake stores it (identity, metadata, and the five token fields). */
 function rec({ requestId, at, agent = 'main', model = HAIKU, input = 0, output = 0, cacheRead = 0, cacheWrite = 0, updatedAt = at }) {
   return {
-    requestId, rootItemId: 'L1', agent, model, harness: 'claude-code', at, updatedAt,
+    requestId, stepId: 'L1', agent, model, harness: 'claude-code', at, updatedAt,
     inputTokens: input, outputTokens: output, cacheCreationInputTokens: cacheWrite,
     cacheCreation1hInputTokens: 0, cacheReadInputTokens: cacheRead
   };
@@ -53,7 +53,7 @@ const SNAP = { inputTokens: 1000, outputTokens: 500 };
 describe('to-the-cent subset', () => {
   test('a priced, single-model, main-only lineage whose records equal the snapshot agrees exactly', () => {
     const r = classify(
-      [row({ id: 'a', rootItemId: 'L1', usage: SNAP })],
+      [row({ id: 'a', stepId: 'L1', usage: SNAP })],
       [rec({ requestId: 'm1', at: '2026-11-04T05:40:00.000Z', input: 1000, output: 500 })]
     );
     assert.equal(r.toCent, true);
@@ -64,7 +64,7 @@ describe('to-the-cent subset', () => {
 
   test('a lineage with a subagent record is excluded from the to-the-cent subset', () => {
     const r = classify(
-      [row({ id: 'a', rootItemId: 'L1', usage: SNAP })],
+      [row({ id: 'a', stepId: 'L1', usage: SNAP })],
       [
         rec({ requestId: 'm1', at: '2026-11-04T05:40:00.000Z', input: 1000, output: 500 }),
         rec({ requestId: 's1', at: '2026-11-04T05:41:00.000Z', agent: 'agent-abc', input: 10, output: 1 })
@@ -77,7 +77,7 @@ describe('to-the-cent subset', () => {
 
   test('a lineage with two models is excluded from the to-the-cent subset', () => {
     const r = classify(
-      [row({ id: 'a', rootItemId: 'L1', usage: SNAP })],
+      [row({ id: 'a', stepId: 'L1', usage: SNAP })],
       [
         rec({ requestId: 'm1', at: '2026-11-04T05:40:00.000Z', input: 1000, output: 500 }),
         rec({ requestId: 'm2', at: '2026-11-04T05:41:00.000Z', model: 'claude-sonnet-5', input: 10, output: 1 })
@@ -89,7 +89,7 @@ describe('to-the-cent subset', () => {
 
   test('a snapshot priced to null (Haiku over the 100k threshold) is excluded from the subset', () => {
     const r = classify(
-      [row({ id: 'a', rootItemId: 'L1', usage: { inputTokens: 150000, outputTokens: 500 } })],
+      [row({ id: 'a', stepId: 'L1', usage: { inputTokens: 150000, outputTokens: 500 } })],
       [rec({ requestId: 'm1', at: '2026-11-04T05:40:00.000Z', input: 150000, output: 500 })]
     );
     assert.equal(r.snapshotPriced, false);
@@ -98,7 +98,7 @@ describe('to-the-cent subset', () => {
 
   test('a token disagreement inside the subset is reported as a disagreement, not hidden', () => {
     const r = classify(
-      [row({ id: 'a', rootItemId: 'L1', usage: SNAP })],
+      [row({ id: 'a', stepId: 'L1', usage: SNAP })],
       [rec({ requestId: 'm1', at: '2026-11-04T05:40:00.000Z', input: 1000, output: 501 })]
     );
     assert.equal(r.toCent, true);
@@ -108,7 +108,7 @@ describe('to-the-cent subset', () => {
 
   test('a record stamped after the last snapshot leaves the subset and joins the tail', () => {
     const r = classify(
-      [row({ id: 'a', rootItemId: 'L1', usage: SNAP })],
+      [row({ id: 'a', stepId: 'L1', usage: SNAP })],
       [
         rec({ requestId: 'm1', at: '2026-11-04T05:40:00.000Z', input: 1000, output: 500 }),
         rec({ requestId: 'm2', at: '2026-11-04T06:30:00.000Z', input: 200, output: 20 })
@@ -126,7 +126,7 @@ describe('same-Stop race (the final request missed by the snapshot walk)', () =>
     // The snapshot (06:00:00.000) covers m1 only. m2 first lines at 05:59:59.800, posted at 06:00:00.100:
     // the snapshot walked before m2's line reached disk.
     const r = classify(
-      [row({ id: 'a', rootItemId: 'L1', usage: SNAP })],
+      [row({ id: 'a', stepId: 'L1', usage: SNAP })],
       [
         rec({ requestId: 'm1', at: '2026-11-04T05:40:00.000Z', input: 1000, output: 500 }),
         rec({ requestId: 'm2', at: '2026-11-04T05:59:59.800Z', updatedAt: '2026-11-04T05:59:59.900Z', input: 200, output: 130 })
@@ -141,7 +141,7 @@ describe('same-Stop race (the final request missed by the snapshot walk)', () =>
 
   test('a gap whose final line led the snapshot by a minute is NOT the race (unexplained)', () => {
     const r = classify(
-      [row({ id: 'a', rootItemId: 'L1', usage: SNAP })],
+      [row({ id: 'a', stepId: 'L1', usage: SNAP })],
       [
         rec({ requestId: 'm1', at: '2026-11-04T05:40:00.000Z', input: 1000, output: 500 }),
         rec({ requestId: 'm2', at: '2026-11-04T05:59:00.000Z', updatedAt: '2026-11-04T05:59:30.000Z', input: 200, output: 130 })
@@ -155,7 +155,7 @@ describe('same-Stop race (the final request missed by the snapshot walk)', () =>
 
   test('a gap that is NOT exactly the last record is not the race, even when posted close in time', () => {
     const r = classify(
-      [row({ id: 'a', rootItemId: 'L1', usage: SNAP })],
+      [row({ id: 'a', stepId: 'L1', usage: SNAP })],
       [
         rec({ requestId: 'm1', at: '2026-11-04T05:40:00.000Z', input: 1000, output: 500 }),
         rec({ requestId: 'm2', at: '2026-11-04T05:59:59.800Z', updatedAt: '2026-11-04T05:59:59.900Z', input: 200, output: 130 }),
@@ -171,7 +171,7 @@ describe('same-Stop race (the final request missed by the snapshot walk)', () =>
 describe('pre-deploy requests', () => {
   test('a record whose first line predates the deploy is counted as pre-deploy', () => {
     const r = classify(
-      [row({ id: 'a', rootItemId: 'L1', usage: SNAP })],
+      [row({ id: 'a', stepId: 'L1', usage: SNAP })],
       [rec({ requestId: 'old', at: '2026-11-04T04:20:00.000Z', input: 1000, output: 500 })]
     );
     assert.equal(r.preDeployRecords, 1);
@@ -181,7 +181,7 @@ describe('pre-deploy requests', () => {
 describe('D7 residue and the tail', () => {
   test('records below the snapshot on any token field are flagged as residue', () => {
     const r = classify(
-      [row({ id: 'a', rootItemId: 'L1', usage: SNAP })],
+      [row({ id: 'a', stepId: 'L1', usage: SNAP })],
       [rec({ requestId: 'm1', at: '2026-11-04T05:40:00.000Z', input: 600, output: 500 })]
     );
     assert.equal(r.d7Residue, true);
@@ -190,7 +190,7 @@ describe('D7 residue and the tail', () => {
 
   test('records equal to or above the snapshot are not residue', () => {
     const r = classify(
-      [row({ id: 'a', rootItemId: 'L1', usage: SNAP })],
+      [row({ id: 'a', stepId: 'L1', usage: SNAP })],
       [rec({ requestId: 'm1', at: '2026-11-04T05:40:00.000Z', input: 1000, output: 500 })]
     );
     assert.equal(r.d7Residue, false);
@@ -200,7 +200,7 @@ describe('D7 residue and the tail', () => {
 describe('classes and shares', () => {
   test('a record-only lineage (no snapshot) is record-backed and not priced by snapshot', () => {
     const r = classify(
-      [row({ id: 'a', rootItemId: 'L1' })],
+      [row({ id: 'a', stepId: 'L1' })],
       [rec({ requestId: 'm1', at: '2026-11-04T05:40:00.000Z', input: 1000, output: 500 })]
     );
     assert.equal(r.klass, 'record-backed');
@@ -209,7 +209,7 @@ describe('classes and shares', () => {
   });
 
   test('a snapshot-only lineage with no records is snapshot-only', () => {
-    const r = classify([row({ id: 'a', rootItemId: 'L1', usage: SNAP })], []);
+    const r = classify([row({ id: 'a', stepId: 'L1', usage: SNAP })], []);
     assert.equal(r.klass, 'snapshot-only');
   });
 
@@ -220,11 +220,11 @@ describe('classes and shares', () => {
   test('orphan records are those whose itemId has no posting row in dispatch-history (not the stamp)', () => {
     const a = requestRecordAudit({
       usageDocs: [
-        { itemId: 'row-a', rootItemId: 'row-a', requestId: 'm1' },
-        { itemId: 'ghost', rootItemId: 'L9', requestId: 'm2' },
-        { itemId: 'ghost', rootItemId: 'L9', requestId: 'm3' }
+        { itemId: 'row-a', stepId: 'row-a', requestId: 'm1' },
+        { itemId: 'ghost', stepId: 'L9', requestId: 'm2' },
+        { itemId: 'ghost', stepId: 'L9', requestId: 'm3' }
       ],
-      postingRows: [{ _id: 'row-a', rootItemId: 'L1', kind: 'implementation' }],
+      postingRows: [{ _id: 'row-a', stepId: 'L1', kind: 'implementation' }],
       folded: [], lineages: []
     });
     assert.equal(a.orphanRecords, 2);
@@ -237,12 +237,12 @@ describe('classes and shares', () => {
     // m2 was posted before the latch and never re-posted: stranded under W, reachable through its posting row.
     const a = requestRecordAudit({
       usageDocs: [
-        { itemId: 'W', rootItemId: 'W', requestId: 'm1' },
-        { itemId: 'W', rootItemId: 'L1', requestId: 'm1' },
-        { itemId: 'W', rootItemId: 'W', requestId: 'm2' }
+        { itemId: 'W', stepId: 'W', requestId: 'm1' },
+        { itemId: 'W', stepId: 'L1', requestId: 'm1' },
+        { itemId: 'W', stepId: 'W', requestId: 'm2' }
       ],
-      postingRows: [{ _id: 'W', rootItemId: 'L1', kind: 'wake' }],
-      folded: [{ rootItemId: 'L1', requestId: 'm1' }, { rootItemId: 'L1', requestId: 'm2' }],
+      postingRows: [{ _id: 'W', stepId: 'L1', kind: 'wake' }],
+      folded: [{ stepId: 'L1', requestId: 'm1' }, { stepId: 'L1', requestId: 'm2' }],
       lineages: [{ members: [{ kind: 'implementation' }] }]
     });
     assert.equal(a.orphanRecords, 0, 'a record whose posting row exists is never an orphan');
@@ -257,7 +257,7 @@ describe('classes and shares', () => {
     const a = requestRecordAudit({
       usageDocs: [],
       postingRows: [],
-      folded: [{ rootItemId: 'L1', requestId: 'm1' }, { rootItemId: 'L1', requestId: 'm1' }],
+      folded: [{ stepId: 'L1', requestId: 'm1' }, { stepId: 'L1', requestId: 'm1' }],
       lineages: [{ members: [{ kind: 'wake' }] }, { members: [{ kind: 'implementation' }, { kind: 'wake' }] }]
     });
     assert.equal(a.phantomLineages, 1, 'a wake-only lineage is phantom; a lineage with a real member is not');
@@ -267,8 +267,8 @@ describe('classes and shares', () => {
   test('readWorkspace only reads: every collection call is a find, and no write method is ever invoked', async () => {
     const writes = [];
     const canned = {
-      'request-usage': [{ urlKey: 'ws', itemId: 'row-a', rootItemId: 'row-a', requestId: 'm1', at: NOW_ISO, updatedAt: NOW_ISO, inputTokens: 1 }],
-      'dispatch-history': [{ _id: 'row-a', urlKey: 'ws', rootItemId: 'row-a', kind: 'implementation', status: 'taken', abort: false, dispatchedAt: NOW_ISO }],
+      'request-usage': [{ urlKey: 'ws', itemId: 'row-a', stepId: 'row-a', requestId: 'm1', at: NOW_ISO, updatedAt: NOW_ISO, inputTokens: 1 }],
+      'dispatch-history': [{ _id: 'row-a', urlKey: 'ws', stepId: 'row-a', kind: 'implementation', status: 'taken', abort: false, dispatchedAt: NOW_ISO }],
       'dispatch-queue': []
     };
     const WRITE_METHODS = ['insertOne', 'insertMany', 'updateOne', 'updateMany', 'replaceOne', 'deleteOne', 'deleteMany', 'bulkWrite', 'findOneAndUpdate', 'findOneAndDelete', 'findOneAndReplace', 'createIndex', 'drop'];
@@ -284,13 +284,13 @@ describe('classes and shares', () => {
     assert.deepEqual(writes, []);
     assert.equal(postingRows.length, 1);
     assert.equal(records.length, 1, 'the record side is the loader, and it returns the record under its posting row');
-    assert.equal(records[0].rootItemId, 'row-a');
+    assert.equal(records[0].stepId, 'row-a');
   });
 
   test('shares are token-weighted over the priced lineages', () => {
-    const priced = classify([row({ id: 'a', rootItemId: 'L1', usage: SNAP })],
+    const priced = classify([row({ id: 'a', stepId: 'L1', usage: SNAP })],
       [rec({ requestId: 'm1', at: '2026-11-04T05:40:00.000Z', input: 1000, output: 500 })]);
-    const unpriced = classify([row({ id: 'b', rootItemId: 'L2', usage: { inputTokens: 150000, outputTokens: 0 } })], []);
+    const unpriced = classify([row({ id: 'b', stepId: 'L2', usage: { inputTokens: 150000, outputTokens: 0 } })], []);
     const unpricedWithId = { ...unpriced, anchor: 'L2' };
     const s = sharesOf([priced, unpricedWithId]);
     assert.equal(s.counts.lineagesWithUsage, 2);
@@ -336,7 +336,7 @@ describe('to-the-cent subset: model mismatch with equal tokens', () => {
     // The same five token counts, but the record's model differs from the snapshot's: the one-model
     // check excludes it, so no agreement is asserted for it.
     const r = classify(
-      [row({ id: 'a', rootItemId: 'L1', usage: { ...SNAP, model: 'claude-sonnet-5' } })],
+      [row({ id: 'a', stepId: 'L1', usage: { ...SNAP, model: 'claude-sonnet-5' } })],
       [rec({ requestId: 'm1', at: '2026-11-04T05:40:00.000Z', model: HAIKU, input: 1000, output: 500 })]
     );
     assert.equal(r.oneModel, false);
@@ -349,7 +349,7 @@ describe('coverage by post time (review finding 1)', () => {
     // at 05:59:59.800 <= snapshot 06:00:00.000 < updatedAt 06:00:00.100: the snapshot cannot include a record
     // posted after it, so the excess is the late record, and it is counted as a late post.
     const r = classify(
-      [row({ id: 'a', rootItemId: 'L1', usage: SNAP })],
+      [row({ id: 'a', stepId: 'L1', usage: SNAP })],
       [
         rec({ requestId: 'm1', at: '2026-11-04T05:40:00.000Z', input: 1000, output: 500 }),
         rec({ requestId: 'm2', at: '2026-11-04T05:59:59.800Z', updatedAt: '2026-11-04T06:00:00.100Z', input: 200, output: 130 })
@@ -367,7 +367,7 @@ describe('coverage by post time (review finding 1)', () => {
   });
 
   test('equal tokens with a different snapshot cost do not agree (the to-the-cent half of the rule)', () => {
-    const rows = [row({ id: 'a', rootItemId: 'L1', usage: SNAP })];
+    const rows = [row({ id: 'a', stepId: 'L1', usage: SNAP })];
     const [lineage] = lineageRecords({ fetchedRows: rows, identityRows: rows });
     lineage.fold = { ...lineage.fold, costUsd: 999 }; // the snapshot's dollars differ; its tokens are equal
     const r = classifyLineage({
