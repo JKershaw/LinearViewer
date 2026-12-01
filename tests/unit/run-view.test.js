@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildRunView as buildRunView__unplumbed, tierOf, SPINE } from '../../lib/run-view.js';
+import { buildRunView as buildRunView__unplumbed, tierOf, SPINE, runStatesOfSession } from '../../lib/run-view.js';
 import { NO_REQUEST_RECORDS, withDefaults } from '../fixtures/request-usage-loader.js';
 import { buildRunViewOf } from '../fixtures/cost-read-cores.js';
 // LIN-4201: these tests read snapshot-only lineages, so they pass "no request records" explicitly (plumbing only).
@@ -506,5 +506,33 @@ describe('run-view: waiting clock', () => {
     ]), { now });
     assert.equal(view.waiting.active, false);
     assert.equal(view.waiting.ms, null);
+  });
+});
+
+describe('LIN-4621: a loop with no step view counts only the session\'s activity (isActivityEntry)', () => {
+  const NOW = Date.parse('2026-10-06T12:00:00.000Z');
+  const at = (minAgo) => new Date(NOW - minAgo * 60_000).toISOString();
+  const loop = (over) => ({ source: 'history', historyStatus: 'taken', agentState: 'running', kind: 'implementation',
+    dispatchedAt: at(120), takenAt: at(119), resolvedAt: at(119), ...over });
+  const root = loop({ loopId: 's1', sessionId: 's1', kind: 'autopilot', terminalStatus: 'done', wakeMarker: null, feedback: [{ kind: 'assistant-text', message: '[done]', timestamp: at(60) }] });
+
+  test('a quiet worker posting only [stalled?] does not keep an ended run working', () => {
+    const worker = loop({ loopId: 'w1', terminalStatus: null, wakeMarker: null, feedback: [
+      { kind: 'assistant-text', message: 'building', timestamp: at(40) },
+      { kind: 'heartbeat', message: '[stalled?] no tool activity for 30m in implementation', timestamp: at(1) },
+    ] });
+    const { runState, stepOfLoop } = runStatesOfSession({ sessionId: 's1', loops: [root, worker] }, { now: NOW });
+    assert.equal(stepOfLoop.get('w1'), 'stopped', 'its newest activity is the 40-minute-old entry, not the warning');
+    assert.equal(runState, 'done');
+  });
+
+  test('the same worker with a fresh real entry keeps the ended run working', () => {
+    const worker = loop({ loopId: 'w1', terminalStatus: null, wakeMarker: null, feedback: [
+      { kind: 'assistant-text', message: 'building', timestamp: at(2) },
+      { kind: 'heartbeat', message: '[stalled?] no tool activity for 30m in implementation', timestamp: at(1) },
+    ] });
+    const { runState, stepOfLoop } = runStatesOfSession({ sessionId: 's1', loops: [root, worker] }, { now: NOW });
+    assert.equal(stepOfLoop.get('w1'), 'working');
+    assert.equal(runState, 'working');
   });
 });

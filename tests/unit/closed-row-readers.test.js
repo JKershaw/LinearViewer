@@ -178,7 +178,9 @@ describe('LIN-3364 readers honour the stamp', () => {
     test('a stamped wake marker folded into its target is not stillRunning', () => {
       const now = Date.parse('2026-10-06T10:30:00.000Z');
       const markerOf = (w) => {
-        const { runs } = buildTimeline([target(), w], { now });
+        // LIN-4621: the control's wake is 30 minutes old, fresh under the 1h default this was written
+        // against; the default is now 15 minutes, so the window is passed (what is pinned does not move).
+        const { runs } = buildTimeline([target(), w], { now, staleMs: 60 * 60 * 1000 });
         const bar = packTimelineRows(runs).rows.flat().find(r => r.id === 'l1');
         assert.ok(bar, 'the target keeps its bar; the wake has none of its own');
         assert.equal(runs.length, 2, 'control: buildTimeline emits both runs');

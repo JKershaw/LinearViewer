@@ -528,7 +528,7 @@ describe('Rule D2: cycles, orphans, coverage and the RC1/RC4/RC5 precedence', ()
     assert.equal(chains[0].shape, 'orphan');
   });
 
-  test('RC10: the WAITER\'s own post-wait activity older than ACTIVE_FRESH_MS does not cover a stopped target', () => {
+  test('RC10: the WAITER\'s own post-wait activity older than the 15-minute clock (RECENT_ACTIVITY_MS) does not cover a stopped target', () => {
     const a = 'aaaaaaaa-0000-0000-0000-000000000080';
     const b = 'bbbbbbbb-0000-0000-0000-000000000081';
     const rowsByLineage = mapOf([
@@ -538,7 +538,8 @@ describe('Rule D2: cycles, orphans, coverage and the RC1/RC4/RC5 precedence', ()
         feedback: [
           feedback(`[pending] waiting on worker dispatch ${b}`, '2026-10-02T09:50:00.000Z'),
           // The waiter's OWN post-wait activity, 28 min old at `now`: past the
-          // 15-min ACTIVE_FRESH_MS bound, so it must NOT read as active. Drop
+          // 15-min RECENT_ACTIVITY_MS bound (LIN-4621: the detectors' own copy
+          // retired for the one clock), so it must NOT read as active. Drop
           // that bound and the waiter covers its own stopped chain (0 alarms).
           feedback('[working] a stale post-wait heartbeat', '2026-10-02T09:52:00.000Z')
         ]

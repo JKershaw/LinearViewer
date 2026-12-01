@@ -4,7 +4,9 @@
  * `docs/architecture/runs-and-steps.md` gives.
  *
  * Surfaces covered here (P1): the proxy API's list (`GET /api/proxy/dispatch`) and single read
- * (`GET /api/proxy/dispatch/:id`), and the Dispatch page's history (`GET /workspace/:urlKey/api/dispatch/history`). P2 to P4 add the Live console, the run, task, Home and
+ * (`GET /api/proxy/dispatch/:id`), and the Dispatch page's history (`GET /workspace/:urlKey/api/dispatch/history`).
+ * P2 (LIN-4621) adds the Live console's lanes, events and timeline (`GET /workspace/:urlKey/api/live-console/events`,
+ * the section at the end of this file). P3 and P4 add the run, task, Home and
  * Runs pages, the observer, the closer, the KPIs and the records to this same fixture.
  *
  * P3 (LIN-4622) surfaces, at the end of this file: the run page (its view model, `buildRunViewOverRecords` over the run
@@ -45,8 +47,10 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import { createDispatchRoutes } from '../../routes/dispatch.js';
 import { createProxyRoutes } from '../../routes/proxy.js';
+import { createLiveConsoleRoutes } from '../../routes/live-console.js';
+import { membership } from '../../lib/step-state.js';
 import { seededStore } from '../fixtures/dispatch-list-store.js';
-import { URL_KEY, STATES, OLD_WORD_STATE, CASES, NOW, SCENARIO_TASKS, rowsOnScenarioTasks } from '../fixtures/step-agreement-cases.js';
+import { URL_KEY, STATES, OLD_WORD_STATE, CASES, NOW, SCENARIO_TASKS, ago, rowsOnScenarioTasks } from '../fixtures/step-agreement-cases.js';
 import { getRunsForIssues, getRunsForWorkspace, getLoopsForIssue, getLoopsForWorkspace } from '../../lib/pipeline-loops.js';
 import { buildRowStates } from '../../lib/task-page-loader.js';
 import { buildSessionPayload } from '../../routes/dashboard-feed.js';
@@ -413,3 +417,243 @@ test('the stored Runs card says what the live one says 30 minutes after it was w
 // The Dispatched Sessions glyph on Home and Swipe (finding-342e6d4b) is checked over this same fixture in
 // tests/unit/lin-4016-sessions-fold-parked.test.js: it loads the browser list (public/sessions.js, a classic script), and
 // the classic-loader census (tests/unit/classic-loader-census.test.js) is a ratchet that a new classic suite may not join.
+
+// ─── P2 (LIN-4621): the Live console's lanes, events and timeline ────────────────────────────────────────────
+//
+// The same fixture, read through the Live console's poll (`GET /workspace/:urlKey/api/live-console/events`) over the
+// same real store. A lane is one per task, so each scenario is read as its own task (`liveTask`), on a copy: the rows
+// above are unchanged. The proxy list is the reference the Live console must agree with, for each delivery: its step
+// state and run state, its step's end (`completedAt`) and its step's last activity (`stepLastActivityAt`).
+//
+// The Live console is read FIRST, before the proxy, so it cannot lean on a self-heal the proxy read happened to write.
+
+/** The one notion of "recently active" (LIN-4617), spelled here so the witness does not read the constant it tests. */
+const RECENT_MS = 15 * 60_000;
+const ENDED = new Set(['done', 'failed', 'stopped']);
+/** The timeline colour (`outcomeKind`) an ended step takes: never amber. A stopped step is never green either. */
+const ENDED_KINDS = Object.freeze({ done: ['done'], failed: ['failed'], stopped: ['info', 'failed'] });
+/** The stream moments that announce an end. */
+const END_MOMENTS = new Set(['finished', 'failed', 'stopped']);
+
+const liveTask = (scenario) => `LIN-4620-${scenario}`;
+const ms = (v) => (v == null ? null : new Date(v).getTime());
+
+function buildLiveApp(store) {
+  const app = express();
+  app.use(createLiveConsoleRoutes({
+    workspaceFromUrl: (req, res, next) => {
+      req.workspace = { urlKey: URL_KEY, name: 'Acme' };
+      req.session = { workspaces: [{ urlKey: URL_KEY, name: 'Acme' }], features: { liveConsole: true } };
+      next();
+    },
+    agentStatusStore: { listStatus: async () => ({ items: [], total: 0 }) },
+    dispatchQueueStore: store,
+    getOpenRouterSource: () => null,
+    getDeployInfo: () => ({})
+  }));
+  return app;
+}
+
+/** Each step's deliveries (by the rule's membership over the fixture's rows), oldest pickup first. */
+function stepsOfFixture() {
+  const byId = new Map(CASES.map(c => [c.row.id, c.row]));
+  const steps = new Map();
+  for (const c of CASES) {
+    const step = membership(c.row, id => byId.get(id));
+    if (!steps.has(step)) steps.set(step, []);
+    steps.get(step).push(c.row);
+  }
+  for (const rows of steps.values()) rows.sort((a, b) => a.takenAt - b.takenAt);
+  return steps;
+}
+
+/** The Live console's feed, its timeline by delivery (a bar, or a wake marker folded onto its target's bar), and the proxy's items. */
+async function readLive() {
+  const rows = CASES.map(c => ({ ...structuredClone(c.row), issueIdentifier: liveTask(c.scenario) }));
+  const store = await seededStore({ history: rows, urlKey: URL_KEY });
+  const live = await call(buildLiveApp(store), `/workspace/${URL_KEY}/api/live-console/events`);
+  assert.equal(live.status, 200, `live console answered ${live.status}: ${JSON.stringify(live.body)}`);
+  const proxy = await call(buildApps(store).proxy, '/api/proxy/dispatch?limit=100');
+  assert.equal(proxy.status, 200, `proxy answered ${proxy.status}: ${JSON.stringify(proxy.body)}`);
+  const timeline = new Map();
+  for (const bar of live.body.timeline.rows.flat()) {
+    timeline.set(bar.id, { ...bar, marker: false });
+    for (const m of bar.wakeMarkers || []) timeline.set(m.id, { ...m, marker: true, on: bar.id });
+  }
+  return { feed: live.body, timeline, proxy: new Map(proxy.body.items.map(i => [i.id, i])) };
+}
+
+/** Minutes before the fixture's now, for readable failure output. */
+const minAgo = (v) => (v == null ? v : `${((NOW - v) / 60_000).toFixed(1)}m ago`);
+
+describe('P2 (LIN-4621): the Live console agrees with the rule', () => {
+  test('LIN-3510\'s shape (scenario A): the timeline draws no amber bar and no stale tail, every delivery in the step\'s outcome colour', async () => {
+    const { timeline } = await readLive();
+    const got = {};
+    const want = {};
+    for (const c of CASES.filter(x => x.scenario === 'A')) {
+      const t = timeline.get(c.row.id);
+      assert.ok(t, `the timeline draws ${c.row.id}`);
+      got[c.row.id] = { colour: t.outcomeKind, stillRunning: t.stillRunning };
+      want[c.row.id] = { colour: 'done', stillRunning: false };
+    }
+    assert.deepEqual(got, want);
+  });
+
+  test('LIN-3510\'s shape: each bar ends at the earliest of its own end, its step\'s end and the next delivery picked up in its step', async () => {
+    const { timeline } = await readLive();
+    // The kick-off's step {a-sup, a-wake-1, a-resume, a-wake-2} ended at a-wake-2's [done], 5 minutes ago. a-sup
+    // handed on when a-wake-1 was picked up, a-resume when a-wake-2 was; the two workers end at their own [done].
+    const WANT_END = { 'a-sup': ago(65.5), 'a-survey': ago(66), 'a-resume': ago(49.5), 'a-plan': ago(50) };
+    const got = {};
+    const want = {};
+    for (const [id, end] of Object.entries(WANT_END)) {
+      const t = timeline.get(id);
+      assert.ok(t && !t.marker, `the timeline draws ${id} as a bar`);
+      got[id] = minAgo(t.end);
+      want[id] = minAgo(end.getTime());
+    }
+    assert.deepEqual(got, want);
+  });
+
+  test('a finished run shows nothing running on the Live console: no lane, no amber bar or wake, no open or stale bar (scenarios A and D2)', async () => {
+    const { feed, timeline } = await readLive();
+    const finished = CASES.filter(c => c.runState === 'done');
+    const tasks = new Set(finished.map(c => liveTask(c.scenario)));
+    assert.deepEqual(feed.lanes.filter(l => tasks.has(l.task)).map(l => l.task), [], 'no lane for a finished run');
+    const running = finished
+      .map(c => ({ id: c.row.id, t: timeline.get(c.row.id) }))
+      .filter(({ t }) => !t || t.outcomeKind === 'working' || t.stillRunning !== false)
+      .map(({ id, t }) => `${id}: ${t ? `${t.outcomeKind}/${t.stillRunning}` : 'not drawn'}`);
+    assert.deepEqual(running, []);
+  });
+
+  test('timeline: a delivery whose step has ended takes the step\'s outcome colour, is not running, and its bar ends by the step\'s end', async () => {
+    const { timeline, proxy } = await readLive();
+    const bad = [];
+    for (const c of CASES) {
+      const p = proxy.get(c.row.id);
+      if (!ENDED.has(p.stepState)) continue;
+      const t = timeline.get(c.row.id);
+      if (!t) { bad.push(`${c.row.id}: not drawn`); continue; }
+      if (!ENDED_KINDS[p.stepState].includes(t.outcomeKind)) bad.push(`${c.row.id}: step ${p.stepState}, colour ${t.outcomeKind}`);
+      if (t.stillRunning !== false) bad.push(`${c.row.id}: step ${p.stepState}, stillRunning ${t.stillRunning}`);
+      const stepEnd = ms(p.completedAt);
+      if (!t.marker && stepEnd != null && (t.end == null || t.end > stepEnd)) bad.push(`${c.row.id}: bar ends ${minAgo(t.end)}, after its step's end ${minAgo(stepEnd)}`);
+    }
+    assert.deepEqual(bad, []);
+  });
+
+  test('timeline: only an unfinished step\'s newest delivery, active in the last 15 minutes, is drawn running; every other bar ends by the next pickup in its step', async () => {
+    const { timeline, proxy } = await readLive();
+    const now = Date.now();
+    const bad = [];
+    for (const rows of stepsOfFixture().values()) {
+      rows.forEach((row, i) => {
+        const t = timeline.get(row.id);
+        const p = proxy.get(row.id);
+        if (!t) { bad.push(`${row.id}: not drawn`); return; }
+        const newest = i === rows.length - 1;
+        const recent = ms(p.stepLastActivityAt) != null && now - ms(p.stepLastActivityAt) <= RECENT_MS;
+        const shouldRun = newest && !ENDED.has(p.stepState) && recent;
+        if (shouldRun && t.stillRunning !== true) bad.push(`${row.id}: the active step's newest delivery reads stillRunning ${t.stillRunning}`);
+        if (!shouldRun && t.stillRunning === true) bad.push(`${row.id}: drawn running (step ${p.stepState}, newest ${newest}, last activity ${minAgo(ms(p.stepLastActivityAt))})`);
+        if (!newest && !t.marker) {
+          const next = ms(rows[i + 1].takenAt);
+          if (t.end == null || t.end > next) bad.push(`${row.id}: bar ends ${minAgo(t.end)}, after ${rows[i + 1].id} was picked up ${minAgo(next)}`);
+        }
+      });
+    }
+    assert.deepEqual(bad, []);
+  });
+
+  test('lanes: one per task whose run is unfinished with a step active in the last 15 minutes, none for a finished or quiet run', async () => {
+    const { feed, proxy } = await readLive();
+    const now = Date.now();
+    const got = {};
+    const want = {};
+    for (const scenario of [...new Set(CASES.map(c => c.scenario))]) {
+      const cases = CASES.filter(c => c.scenario === scenario);
+      const runState = proxy.get(cases[0].run).runState;
+      const active = cases.some(c => {
+        const p = proxy.get(c.row.id);
+        return !ENDED.has(p.stepState) && ms(p.stepLastActivityAt) != null && now - ms(p.stepLastActivityAt) <= RECENT_MS;
+      });
+      const lanes = feed.lanes.filter(l => l.task === liveTask(scenario));
+      got[scenario] = lanes.length === 0 ? 'no lane' : lanes.map(l => (l.waiting ? 'waiting' : 'working')).join(',');
+      want[scenario] = ENDED.has(runState) || !active ? 'no lane' : (runState === 'waiting' ? 'waiting' : 'working');
+    }
+    assert.deepEqual(got, want);
+  });
+
+  test('events: the newest moment the stream shows for each step agrees with the step\'s state', async () => {
+    const { feed, proxy } = await readLive();
+    const stepOfRow = new Map();
+    for (const [step, rows] of stepsOfFixture()) for (const r of rows) stepOfRow.set(r.id, step);
+    const newestByStep = new Map();
+    for (const e of feed.events.filter(x => x.derived && stepOfRow.has(x.loopId))) {
+      const step = stepOfRow.get(e.loopId);
+      const prev = newestByStep.get(step);
+      if (!prev || e.ts > prev.ts) newestByStep.set(step, e);
+    }
+    const got = {};
+    const want = {};
+    for (const [step, rows] of stepsOfFixture()) {
+      const p = proxy.get(rows[rows.length - 1].id);
+      const e = newestByStep.get(step);
+      const end = ms(p.completedAt);
+      got[step] = e ? (END_MOMENTS.has(e.moment) ? `${e.moment} ${minAgo(e.ts)}` : 'not an end') : 'no moment';
+      want[step] = p.stepState === 'done' && end != null ? `finished ${minAgo(end)}`
+        : p.stepState === 'failed' && end != null ? `failed ${minAgo(end)}`
+          : 'not an end';
+    }
+    assert.deepEqual(got, want);
+  });
+
+  test('the fields themselves: every timeline bar and wake marker, every derived event and every lane carries the rule\'s step and run state', async () => {
+    const { feed, timeline, proxy } = await readLive();
+    const bad = [];
+    for (const c of CASES) {
+      const p = proxy.get(c.row.id);
+      const t = timeline.get(c.row.id);
+      if (!t) { bad.push(`timeline ${c.row.id}: not drawn`); continue; }
+      if (t.stepState !== p.stepState) bad.push(`timeline ${c.row.id}: stepState ${JSON.stringify(t.stepState)}, proxy ${p.stepState}`);
+      if (t.runState !== p.runState) bad.push(`timeline ${c.row.id}: runState ${JSON.stringify(t.runState)}, proxy ${p.runState}`);
+    }
+    for (const e of feed.events.filter(x => x.derived)) {
+      const p = proxy.get(e.loopId);
+      if (p && e.stepState !== p.stepState) bad.push(`event ${e.id}: stepState ${JSON.stringify(e.stepState)}, proxy ${p.stepState}`);
+      if (p && e.runState !== p.runState) bad.push(`event ${e.id}: runState ${JSON.stringify(e.runState)}, proxy ${p.runState}`);
+    }
+    for (const lane of feed.lanes) {
+      const c = CASES.find(x => liveTask(x.scenario) === lane.task);
+      const p = c && proxy.get(c.run);
+      if (p && lane.runState !== p.runState) bad.push(`lane ${lane.task}: runState ${JSON.stringify(lane.runState)}, proxy ${p.runState}`);
+    }
+    assert.deepEqual(bad, []);
+  });
+});
+
+// finding-c35b61bd (M5): the events surface announces each step's end ONCE, on the step's newest delivery, at the
+// step's end; a step that has not ended announces none, though a delivery of it posted its own [done] (scenario B's
+// build, before its rework). Before this witness only the newest moment per step was read, so an end repeated on
+// every delivery of the step passed.
+test('P2 (LIN-4621) events: each ended step\'s end is announced once, on its newest delivery; an unfinished step announces none', async () => {
+  const { feed, proxy } = await readLive();
+  const stepOfRow = new Map();
+  for (const [step, rows] of stepsOfFixture()) for (const r of rows) stepOfRow.set(r.id, step);
+  const got = {};
+  const want = {};
+  for (const [step, rows] of stepsOfFixture()) {
+    const newest = rows[rows.length - 1];
+    const p = proxy.get(newest.id);
+    const end = ms(p.completedAt);
+    got[step] = feed.events
+      .filter(e => e.derived && END_MOMENTS.has(e.moment) && stepOfRow.get(e.loopId) === step)
+      .map(e => `${e.moment} on ${e.loopId} ${minAgo(e.ts)}`);
+    want[step] = p.stepState === 'done' && end != null ? [`finished on ${newest.id} ${minAgo(end)}`]
+      : p.stepState === 'failed' && end != null ? [`failed on ${newest.id} ${minAgo(end)}`]
+        : [];
+  }
+  assert.deepEqual(got, want);
+});

@@ -22,7 +22,8 @@ import {
   __internal
 } from '../../lib/pipeline-loops.js';
 import { parseDecisions, parseHeartbeat, deriveRuntime } from '../../lib/session-telemetry.js';
-import { loopLastActivityMs, isFreshlyActive, isLoopActive, DEFAULT_LANE_STALE_MS } from '../../lib/live-console.js';
+import { loopLastActivityMs, isFreshlyActive, isLoopActive } from '../../lib/live-console.js';
+import { RECENT_ACTIVITY_MS } from '../../lib/step-state.js';
 import { digestFeedback, deriveLoopFacingFacts } from '../../lib/digest-feedback.js';
 import { createMockCollection } from '../fixtures/mock-collection.js';
 import { DispatchQueueStore } from '../../lib/dispatch-store.js';
@@ -1576,7 +1577,7 @@ describe('a digest-backed blocked loop (LIN-4538)', () => {
     const loop = loops[0];
     assert.strictEqual(loop.wakeMarker, 'blocked', 'sanity: the blocked marker derives from the digest');
 
-    const opts = { superseded: new Set(), now: Date.now(), staleMs: DEFAULT_LANE_STALE_MS };
+    const opts = { superseded: new Set(), now: Date.now(), staleMs: RECENT_ACTIVITY_MS };
     assert.strictEqual(classifyLoop(loop, opts), 'blocked', 'the digest alone does not discharge the row');
     assert.strictEqual(
       classifyLoop(loop, { ...opts, questionStanding: new Map([[loop.lineageId ?? loop.loopId, 'settled']]) }), 'resolved',
@@ -2289,7 +2290,7 @@ describe('_buildLoops: decision/decisionCase derivation end-to-end (LIN-2182 / H
 describe('_buildLoops: decision prose does not float the activity clock (LIN-2182 ledger 1)', () => {
   const REAL_BEAT_TS = '2026-04-10T10:05:00.000Z';   // ~26h before NOW
   const LATE_TS = '2026-04-11T11:55:00.000Z';        // 5 min before NOW
-  const STALE_MS = 60 * 60 * 1000;                   // 1h, DEFAULT_LANE_STALE_MS
+  const STALE_MS = 60 * 60 * 1000;                   // 1h, RECENT_ACTIVITY_MS
   // Reproduced live during LIN-2182 research: this question mints { toolCount: 3 }.
   const HEARTBEAT_SHAPED_QUESTION = 'batch 3 tools in one turn, or keep them serial?';
 

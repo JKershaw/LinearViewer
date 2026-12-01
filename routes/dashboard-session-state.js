@@ -186,12 +186,16 @@ export function deriveSessionWaiting(enrichedLoops) {
  *
  * Pure, and read at read time from the step views a run read gives every loop.
  *
+ * A caller that holds a fuller step reading than one loop's own (the run read's `stepOfLoop`, routes/dashboard-feed.js)
+ * injects it as `stepOf(loop)` -> state word; the filter itself stays this one.
+ *
  * @param {Array<Object>} enrichedLoops - loops already run through `enrichLoop`
+ * @param {(loop: Object) => string} [stepOf] - a loop's step state; default the loop's own (`stepStateOfLoop`)
  * @returns {Array<Object>}
  */
-export function waitingLoops(enrichedLoops) {
+export function waitingLoops(enrichedLoops, stepOf = (l) => stepStateOfLoop(l).state) {
   const supersededLoopIds = computeSupersededLoopIds(enrichedLoops);
-  return enrichedLoops.filter(l => l && !supersededLoopIds.has(l.loopId) && stepStateOfLoop(l).state === 'waiting');
+  return enrichedLoops.filter(l => l && !supersededLoopIds.has(l.loopId) && stepOf(l) === 'waiting');
 }
 
 /**
