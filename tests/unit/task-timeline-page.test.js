@@ -29,6 +29,7 @@ import { AgentStatusStore } from '../../lib/agent-status-store.js';
 import { NO_REQUEST_RECORDS } from '../fixtures/request-usage-loader.js';
 import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
 import { LIN_4393_SESSIONS, LIN_4393_PRICED_USD, LIN_4393_MERGE_EVENTS, LIN_4393_NOW } from '../fixtures/task-timeline/lin-4393.js';
+import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 
 const NOW = new Date('2026-11-10T12:00:00.000Z');
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -45,12 +46,12 @@ function ctxFor(identifier) {
 const provider = (identifier = 'LIN-50') => ({ provider: { async fetchRecommendationContext() { return ctxFor(identifier); } }, callScope: 'tok' });
 
 function loop(over = {}) {
-  return {
+  return withStep({
     loopId: 'loop-1', issueIdentifier: 'LIN-50', issueId: ISSUE_UUID, issueTitle: 'Stored', kind: 'implementation', iteration: 1, source: 'history',
     historyStatus: 'taken', agentState: 'running', dispatchedAt: '2026-11-10T10:00:00.000Z', takenAt: '2026-11-10T10:01:00.000Z',
     resolvedAt: '2026-11-10T10:01:00.000Z', terminalStatus: null, terminalCompletedAt: null, wakeMarker: null, waitingMessage: null,
     feedback: [], telemetry: { producedArtifacts: [] }, followUpTo: null, ...over,
-  };
+  });
 }
 
 /** The LIN-4393 timeline: a real, priced task. */

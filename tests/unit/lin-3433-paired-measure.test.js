@@ -57,7 +57,16 @@ describe('paired measure (LIN-3433)', () => {
   });
   const w = (r) => r.perWorkspace[0];
   const head = (r) => r.report.split('\n')[0];
-  const blockedLoop = (loopId, issueIdentifier, extra = {}) => ({ loopId, issueIdentifier, terminalStatus: null, wakeMarker: 'blocked', agentState: null, historyStatus: 'taken', source: 'history', bookkeeping: null, ...extra });
+  // LIN-4623: the Loop carries its step (lib/pipeline-loops.js `_stepFields`). A blocked step reads `waiting`; a step
+  // whose newest delivery carries a closer's stamp (any reason but handed-on) reads stopped (closed), as the store stores it.
+  const blockedLoop = (loopId, issueIdentifier, extra = {}) => {
+    const closed = extra.bookkeeping && extra.bookkeeping.reason !== 'handed-on';
+    const step = closed ? { stepState: 'stopped', storedStepState: 'stopped', stepStatus: 'closed' } : { stepState: 'waiting', storedStepState: 'waiting', stepStatus: 'blocked' };
+    return { loopId, issueIdentifier, terminalStatus: null, wakeMarker: 'blocked', agentState: null, historyStatus: 'taken', source: 'history', bookkeeping: null, stepLastActivityAt: null, ...step, ...extra };
+  };
+  // LIN-4623: the stamp-disabled view re-derives a stamped step from its raw rows (`withoutTicketClosedStamp`), so a
+  // hand-built stamped Loop has its row in the history collection too: blocked, then stamped.
+  const seedStamped = (id, issueIdentifier, bookkeeping) => seed(id, { issueIdentifier, bookkeeping, feedback: [{ message: '[blocked] waiting', timestamp: ago(2, 3) }] });
 
   describe('posts after the end', () => {
     test('F1: lineage-terminal-stamped and own-[done] rows that still receive [stalled?] are counted; a quiet ended row is not', async () => {
@@ -96,6 +105,7 @@ describe('paired measure (LIN-3433)', () => {
   describe('c3 with C\'s row stamp disabled', () => {
     test('F2: a ticket-closed-stamped row on a terminal ticket with a live writer counts in the headline c3; the stamp-honoured reading is 0', async () => {
       const stamped = blockedLoop('s1', 'LIN-DONE', { bookkeeping: { reason: 'ticket-closed', at: ago(1), by: 'ticket-closer' } });
+      await seedStamped('s1', 'LIN-DONE', stamped.bookkeeping);
       const r = await run({ readLoops: async () => [stamped] });
       assert.equal(w(r).clause3, 0, 'honoured: the stamp hides it');
       assert.equal(w(r).clause3NoStamp, 1);
@@ -110,8 +120,11 @@ describe('paired measure (LIN-3433)', () => {
         blockedLoop('t', 'LIN-DONE', { bookkeeping: { reason: 'lineage-terminal' } }),
         blockedLoop('c', 'LIN-DONE', { bookkeeping: { reason: 'ticket-closed' } })
       ];
-      const out = withoutTicketClosedStamp(loops);
+      for (const l of loops) await seedStamped(l.loopId, 'LIN-DONE', l.bookkeeping);
+      const out = await withoutTicketClosedStamp(loops, { history, urlKey: 'acme' });
       assert.deepEqual(out.map(l => l.bookkeeping?.reason ?? null), ['handed-on', 'lineage-terminal', null]);
+      assert.equal(out[2].stepState, 'waiting', 'LIN-4623: without the stamp the step is re-derived by the rule: still waiting');
+      assert.equal(out[1].stepState, 'stopped', 'the lineage-terminal stamp still closes its step');
       assert.equal(loops[2].bookkeeping.reason, 'ticket-closed', 'input not mutated');
       const r = await run({ readLoops: async () => loops });
       assert.equal(w(r).clause3NoStamp, 1);
@@ -121,7 +134,7 @@ describe('paired measure (LIN-3433)', () => {
       const agentStatusStore = new AgentStatusStore({ collection: client.db('p_status').collection('s') });
       const mins = (m) => new Date(Date.now() - m * 60000);
       await history.insertOne({ _id: 'b1', urlKey: 'acme', issueIdentifier: 'LIN-1', issueId: 'iid-1', rootItemId: 'b1', kind: 'implementation', status: 'taken', dispatchedAt: mins(300), resolvedAt: mins(299), bookkeeping: null, feedback: [{ message: '[blocked] waiting', timestamp: mins(280) }] });
-      const readLoops = () => getLoopsForWorkspace('acme', { lean: true, dispatchStore: store, agentStatusStore });
+      const readLoops = () => getLoopsForWorkspace('acme', { lean: true, steps: true, dispatchStore: store, agentStatusStore }); // LIN-4623: the step view the closer reads, as the script's own read
       const readTicketState = async () => ({ issueId: 'iid-1', stateType: 'completed' });
       const now = Date.now();
       const before = await runFalseLiveRows({ dispatchStore: store, urlKeys: ['acme'], now, readLoops, readTicketState });

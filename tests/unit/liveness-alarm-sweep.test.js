@@ -15,6 +15,7 @@ import { findWakeEvent } from '../../lib/dispatch-terminal.js';
 import { LivenessAlarmStore } from '../../lib/liveness-alarm-store.js';
 import { createLivenessAlarmSweepRun, sweepOneWorkspace } from '../../lib/liveness-alarm-sweep.js';
 import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
+import { deriveStepState } from '../../lib/step-state.js';
 
 const TICK = 10 * 60 * 1000;
 const URL_KEY = 'acme';
@@ -82,8 +83,23 @@ function makeGetLoops(rows, nowRef) {
   const lineageOf = lineageResolver(rows);
   return async () => {
     const now = nowRef.value;
-    return rows
-      .filter((r) => Date.parse(r.dispatchedAt) <= now)
+    // LIN-4623: a lean Loop carries its step as the step-state rule stores it (`storedStepState`); the simulator derives it
+    // by the same rule from each lineage's rows as they stood at this tick (entries and stamps not yet written are not
+    // there; a row that ran is a delivery whatever word is stored on it), as the detectors' own `stepAt` does.
+    const visible = rows.filter((r) => Date.parse(r.dispatchedAt) <= now);
+    const byLineage = new Map();
+    for (const r of visible) {
+      const id = lineageOf(r);
+      if (!byLineage.has(id)) byLineage.set(id, []);
+      byLineage.get(id).push({
+        ...r,
+        status: r.status === 'queued' || r.status === 'cancelled' || r.status === 'expired' ? r.status : 'taken',
+        feedback: (r.feedback || []).filter((e) => !Number.isFinite(Date.parse(e.timestamp)) || Date.parse(e.timestamp) <= now),
+        bookkeeping: r.bookkeeping && !(Date.parse(r.bookkeeping.at) > now) ? r.bookkeeping : null
+      });
+    }
+    const stepOf = new Map([...byLineage].map(([id, members]) => [id, deriveStepState(members, { stepId: id }).state]));
+    return visible
       .map((r) => {
         const wake = lastVisibleWake(r, now);
         let lastActivityMs = null;
@@ -102,7 +118,9 @@ function makeGetLoops(rows, nowRef) {
           terminalStatus: terminalStatusFor(r, now),
           historyStatus: 'taken',
           source: 'history',
-          lineageLastActivityMs: lastActivityMs
+          lineageLastActivityMs: lastActivityMs,
+          storedStepState: stepOf.get(lineageOf(r)),
+          stepState: stepOf.get(lineageOf(r))
         };
       });
   };

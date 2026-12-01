@@ -66,7 +66,7 @@ describe('ticket-closed-clear (LIN-3399)', () => {
     dispatchStore: store, agentStatusStore, recordsStore: records, urlKeys: ['acme'],
     readTicketState: async () => ticket, log: () => {}, ...o
   });
-  const readLoops = () => getLoopsForWorkspace('acme', { lean: true, dispatchStore: store, agentStatusStore });
+  const readLoops = () => getLoopsForWorkspace('acme', { lean: true, steps: true, dispatchStore: store, agentStatusStore }); // LIN-4623: the step view the closer reads, as the script's own read
   const live = () => runFalseLiveRows({ dispatchStore: store, urlKeys: ['acme'], readLoops, readTicketState: async () => ticket });
 
   // The loops read caches a digest on first sight (pre-existing); compare the fields a clear would write.

@@ -25,6 +25,7 @@ import { createDashboardRoutes } from '../../routes/dashboard.js';
 import { InMemoryRunSummaryCacheStore } from '../../lib/run-summary-cache.js';
 import { InMemorySessionSummaryCacheStore } from '../../lib/session-summary-cache.js';
 import { withFreshDigests } from '../fixtures/with-fresh-digests.js';
+import { withStepViewByRule } from '../fixtures/step-view-stub.js'; // LIN-4623: a withLineage read carries the step view
 
 const NOW_ISO = new Date().toISOString();
 const SESSIONS_PATH = '/workspace/:urlKey/api/dashboard/sessions';
@@ -45,7 +46,7 @@ function countingStores() {
     counts,
     dispatchQueueStore: {
       async listItems() { counts.listItems++; return []; },
-      async listHistory() { counts.listHistory++; return { items: withFreshDigests(history) }; }
+      async listHistory(_u, opts) { counts.listHistory++; const items = withFreshDigests(history); return { items: opts && opts.withLineage ? withStepViewByRule(items) : items }; }
     },
     agentStatusStore: { async listStatus() { return { items: agentStatus }; } }
   };

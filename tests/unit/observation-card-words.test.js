@@ -22,6 +22,7 @@ import { stageLabel } from '../../lib/run-view.js';
 import { loadCommonWindow } from '../fixtures/client-common.js';
 import { importWorld } from './helpers/import-world.js';
 import { clickOn, fireDOMContentLoaded } from './helpers/client-world.js';
+import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 
 const escapeHtml = (str) => (str == null ? '' : String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'));
 
@@ -73,13 +74,13 @@ const EARLIER = new Date(Date.now() - 20 * 60 * 1000).toISOString();
 const LONG_AGO = '2020-01-01T00:00:00.000Z';
 
 function loop(over = {}) {
-  return {
+  return withStep({
     loopId: 'w', lineageId: null, kind: 'implementation', followUpTo: null, sessionId: 'S',
     issueIdentifier: 'LIN-900', issueTitle: 'Remove the old route', workspaceUrlKey: 'acme', dispatchedAt: RECENT, resolvedAt: null,
     decision: null, decisionCase: [], withdrawal: null,
     wakeMarker: null, waitingMessage: null,
     ...over
-  };
+  });
 }
 const anchor = (over = {}) => loop({ loopId: 'ap', lineageId: 'ap', kind: 'autopilot', sessionId: 'ap', issueIdentifier: null, issueTitle: null, ...over });
 const blocked = (over = {}) => loop({ wakeMarker: 'blocked', waitingMessage: '[blocked] Which sign-in method should I build?', ...over });

@@ -14,7 +14,11 @@ import { withPersonFindings } from './helpers/person-findings.js';
 
 const fb = (message, timestamp) => ({ message, timestamp });
 const row = (kind, over = {}) => ({ kind, status: 'taken', dispatchedAt: '2026-10-04T14:00:00.000Z', feedback: [], ...over });
-const done = (kind, at) => row(kind, { feedback: [fb('[working] started', at), fb('[done] finished', at)] });
+// LIN-4623: dispatched a minute before its own [done]: each run reads its step by the rule, which reads a delivery's
+// entries from its take on (a take after an end is the newer event, LIN-1470 F7), and this helper dated every run's
+// dispatch at 14:00 on the 4th whatever its [done] said.
+const minuteBefore = (at) => new Date(Date.parse(at) - 60 * 1000).toISOString();
+const done = (kind, at) => row(kind, { dispatchedAt: minuteBefore(at), feedback: [fb('[working] started', at), fb('[done] finished', at)] });
 
 describe('recentRuns (LIN-3300)', () => {
   test('each stage run reads as its stage, outcome and time, oldest first', () => {
@@ -71,7 +75,7 @@ describe('recentRuns (LIN-3300)', () => {
         { stage: 'implementation', at: '2026-10-05T00:00:00.000Z', outcome: 'queued' }
       ],
       allRuns: [
-        { stage: 'plan', at: '2026-10-04T00:00:00.000Z', outcome: 'done', dispatchedAt: '2026-10-04T14:00:00.000Z', id: null },
+        { stage: 'plan', at: '2026-10-04T00:00:00.000Z', outcome: 'done', dispatchedAt: '2026-10-03T23:59:00.000Z', id: null },
         { stage: 'implementation', at: '2026-10-05T00:00:00.000Z', outcome: 'queued', dispatchedAt: '2026-10-05T00:00:00.000Z', id: 'disp-7' }
       ]
     });

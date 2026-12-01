@@ -125,8 +125,9 @@ const EXPECTED_GOLDEN_LOOP = {
   target: 'cli',
   repo: 'LinearViewer',
   feedback: goldenFeedback(),
-  terminalStatus: 'done',
-  terminalCompletedAt: '2026-01-01T10:01:00.000Z',
+  // LIN-4623: the per-row `terminalStatus` / `terminalCompletedAt` / `agentState` are deleted; the delivery's own end is
+  // `ownEnd`, an event carrying the same status and time those two keys did.
+  ownEnd: { status: 'done', at: '2026-01-01T10:01:00.000Z' },
   wakeMarker: 'done',
   waitingMessage: null,
   // LIN-3977: the last wake event's time (any marker), surfaced beside the wake fields.
@@ -152,7 +153,6 @@ const EXPECTED_GOLDEN_LOOP = {
   agentTimestamp: null,
   agentTokenId: null,
   agentTokenLabel: null,
-  agentState: 'running',
   stage: 'implementation',
   telemetry: {
     runtime: {

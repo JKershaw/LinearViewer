@@ -522,9 +522,14 @@ describe('LIN-4459: a stage parked [pending] is not live once its lineage ends b
     assert.equal(liveWaitOf(await runsOf()).wait.id, stage);
   });
 
-  test('control: a stage NOT parked is judged by its own row only, as before (a follow-up block does not end it)', async () => {
+  // LIN-4623: every stage run reads its STEP by the step-state rule (lib/recent-runs.js), parked or not: a follow-up's
+  // [blocked] in the stage's step makes the step wait on a person, so the stage is not a live run and holds nothing (as
+  // LIN-4459 already read it for a parked stage). It was judged by its own row only before, and read running.
+  test('a stage NOT parked takes its step too: a follow-up [blocked] in its step waits on a person, so nothing is live', async () => {
     const stage = await lineage({ park: null, follow: { kind: 'custom', message: '[blocked] need a human' } });
-    assert.equal(liveWaitOf(await runsOf()).wait.id, stage);
+    const runs = await runsOf();
+    assert.equal(stageOf(runs, stage).outcome, WAITING_ON_A_PERSON, JSON.stringify(runs));
+    assert.equal(liveWaitOf(runs), null);
   });
 });
 

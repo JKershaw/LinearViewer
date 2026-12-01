@@ -20,6 +20,7 @@ import assert from 'node:assert/strict';
 // Namespace import: at the base commit `chooseKeyLane` does not exist yet, and a
 // named import would fail the whole file to load instead of failing one test.
 import * as liveConsole from '../../lib/live-console.js';
+import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 
 const { deriveLoopLanes, buildConsoleFeed, chooseKeyLane } = liveConsole;
 
@@ -33,7 +34,7 @@ const WRITTEN_WINDOW = { laneStaleMs: 60 * MIN };
 
 // A lean running loop, shaped like getLoopsForWorkspace(lean) output.
 function run(over = {}) {
-  return {
+  return withStep({
     loopId: 'run',
     issueIdentifier: 'LIN-9',
     workspaceUrlKey: 'acme',
@@ -45,7 +46,7 @@ function run(over = {}) {
     agentTimestamp: at(10),
     telemetry: { metrics: [], producedArtifacts: [] },
     ...over,
-  };
+  });
 }
 
 // A workspace-tagged agent-status entry, shaped like the store's listStatus items.
@@ -143,7 +144,10 @@ test('LIN-3986 (pin, order 2): a stale waiting run dispatched after a fresh work
 // ─── 5. Stale loop lane beside fresh status-only lane ────────────────────────
 
 test('LIN-3986 (witness): a stale loop lane does not hide a fresh status-only lane on the same key', () => {
-  const stale = run({ loopId: 'old', agentAction: 'implementation', dispatchedAt: at(300), agentTimestamp: at(300) });
+  // LIN-4623: a loop WITHOUT a step view, the case `chooseKeyLane` chooses between a loop and a status lane for (a loop
+  // read with its step rules its task's status lane instead, LIN-4621 `statusLaneRuledByStep`).
+  const { stepState: _s, storedStepState: _ss, stepStatus: _st, stepCompletedAt: _sc, stepLastActivityAt: _sl, ...stale } =
+    run({ loopId: 'old', agentAction: 'implementation', dispatchedAt: at(300), agentTimestamp: at(300) });
   const feed = buildConsoleFeed({ statusItems: [statusItem({ timestamp: at(5) })], loops: [stale] }, { now: NOW });
   assert.equal(feed.lanes.length, 1);
   assert.equal(feed.lanes[0].task, 'LIN-9');
@@ -231,6 +235,10 @@ test('LIN-3986 (pin): a lone lane is deep-equal to today\'s lane shape, sparse i
     waiting: false,
     waitingSince: null,
     waitingFor: null,
+    // LIN-4621: a lane of a loop read with its step carries its step's state and its run's (sparse; LIN-4623 fixtures
+    // carry the step view a run read gives).
+    stepState: 'working',
+    runState: null,
   }]);
 });
 

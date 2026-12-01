@@ -33,6 +33,7 @@ import { MangoClient } from '@jkershaw/mangodb';
 
 import { DispatchQueueStore } from '../../lib/dispatch-store.js';
 import { FOSSIL_AGE_MS } from '../../lib/observer-sweep.js';
+import { withStepViewByRule } from '../fixtures/step-view-stub.js';
 import {
   runFossilPass,
   buildFossilReport,
@@ -111,8 +112,12 @@ function fossilItem(id, overrides = {}) {
 // to inject. A stub that ignores its options argument therefore returns rows a
 // real Mongo would have discarded, which is how an aged-out fixture hides
 // behind a green check (LIN-1535). Same field, same inclusive `$gte` boundary.
+//
+// LIN-4623: the real read (`listHistory` with `withLineage`) also carries each row's step view, derived over the whole
+// step and run (`stepViewsOf`); this stub derives it by the same rule over the rows it holds (`withStepViewByRule`).
 function withinSince(items, since) {
-  return since ? items.filter((i) => new Date(i.dispatchedAt) >= since) : items;
+  const viewed = withStepViewByRule(items, { now: NOW_MS });
+  return since ? viewed.filter((i) => new Date(i.dispatchedAt) >= since) : viewed;
 }
 
 // A store stub whose write method fails the test if it is ever reached.
@@ -502,7 +507,11 @@ describe('fossil pass — the threshold is the imported constant', () => {
       feedback: [], terminalStatus: null, wakeMarker: null, agentState: 'running',
       dispatchedAt: new Date(NOW_MS - (FOSSIL_AGE_MS + 60_000)).toISOString(),
       agentTimestamp: null, telemetry: { metrics: [] }, lineageLastActivityMs: null,
-      sessionGroupId: null, issueIdentifier: 'LIN-1', workspace: { urlKey: URL_KEY }
+      sessionGroupId: null, issueIdentifier: 'LIN-1', workspace: { urlKey: URL_KEY },
+      // LIN-4623: the Loop carries its step (lib/pipeline-loops.js `_stepFields`): a working step whose last activity
+      // was its take, just past the threshold.
+      stepState: 'working', storedStepState: 'working', stepStatus: 'taken',
+      stepLastActivityAt: new Date(NOW_MS - (FOSSIL_AGE_MS + 60_000)).toISOString()
     };
     const result = selectFossilRows({ loops: [justPast], now: NOW_MS });
     assert.equal(result.eligible.length, 1);

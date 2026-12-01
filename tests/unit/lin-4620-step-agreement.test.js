@@ -9,6 +9,18 @@
  * the section at the end of this file). P3 and P4 add the run, task, Home and
  * Runs pages, the observer, the closer, the KPIs and the records to this same fixture.
  *
+ * LIN-4623 (P4) adds the observer (`classifyLoop` over the real Loop read, lib/observer-sweep.js) and the ticket closer
+ * (`closerCandidates`, lib/ticket-close-closer.js), read from the same store. They answer in their own words (a census
+ * lane; a row to close or not), so they are judged on what those words claim: the observer says a delivery's work has
+ * ended (`terminal`, `resolved`) exactly when the rule says its step has, and a finished run shows no lane as working or
+ * waiting; the closer never selects a delivery whose step, by its own stored state, has ended. It also adds the KPIs
+ * (`groupDispatchLineages`: a lineage's outcome is its step's stored outcome in the KPI words) and the pass records (the
+ * run-records seam ends a run exactly when the post is its step's end), follow-up force (forced exactly when the step has
+ * ended) and run liveness (the press-time disposition reads the step). Its section follows P2's. LIN-4623's beat 3 adds
+ * the liveness detectors' wait state (`computeWait`, the closed stamp included), run-loop-state (`isTerminalLoop`,
+ * `enrichLoop`, `sessionIsTerminal`), the effort read-out's row outcome, the stage selector's recent runs
+ * (lib/recent-runs.js) and the ship biscuit's session beats (lib/ship-biscuit.js).
+ *
  * P3 (LIN-4622) surfaces, at the end of this file: the run page (its view model, `buildRunViewOverRecords` over the run
  * read `getRunsForIssues`, the read the page's route makes), each delivery's step state and its run's state; the task
  * page (`buildTaskPageModel` over `getLoopsForIssue` with `steps`, the loader's read), each session's state and word; and
@@ -49,6 +61,7 @@ import { createDispatchRoutes } from '../../routes/dispatch.js';
 import { createProxyRoutes } from '../../routes/proxy.js';
 import { createLiveConsoleRoutes } from '../../routes/live-console.js';
 import { membership } from '../../lib/step-state.js';
+import { NO_REQUEST_RECORDS } from '../fixtures/request-usage-loader.js';
 import { seededStore } from '../fixtures/dispatch-list-store.js';
 import { URL_KEY, STATES, OLD_WORD_STATE, CASES, NOW, SCENARIO_TASKS, ago, rowsOnScenarioTasks } from '../fixtures/step-agreement-cases.js';
 import { getRunsForIssues, getRunsForWorkspace, getLoopsForIssue, getLoopsForWorkspace } from '../../lib/pipeline-loops.js';
@@ -61,6 +74,19 @@ import { deriveSessionWaiting } from '../../routes/dashboard-session-state.js';
 import { STAGE_STATE_WORD } from '../../lib/run-view.js';
 import { buildRunViewOverRecords } from '../../lib/run-view.js';
 import { STEP_STATE_WORDS } from '../../lib/step-state.js';
+import { classifyLoop } from '../../lib/observer-sweep.js';
+import { computeSupersededLoopIds } from '../../lib/loop-supersede.js';
+import { closerCandidates } from '../../lib/ticket-close-closer.js';
+import { groupDispatchLineages } from '../../lib/dispatch-lineage.js';
+import { createRunRecords } from '../../lib/run-records.js';
+import { stepKeyOf, stepsAfterEntry } from '../../lib/step-state.js';
+import { followUpForLoop } from '../../lib/follow-up-dispatch.js';
+import { resolveDisposition, runStepOf } from '../../lib/run-liveness.js';
+import { waitStateOf } from '../../lib/liveness-detectors.js';
+import { isTerminalLoop, sessionIsTerminal } from '../../lib/run-loop-state.js';
+import { normalizeDispatchRow, computeEffortReadout } from '../../lib/effort-readout.js';
+import { stageRuns, WAITING_ON_A_PERSON } from '../../lib/recent-runs.js';
+import { buildEditionModel } from '../../lib/ship-biscuit.js';
 
 // ─── The two surfaces, over ONE real store ─────────────────────────────────────────────────────────────────
 
@@ -656,4 +682,343 @@ test('P2 (LIN-4621) events: each ended step\'s end is announced once, on its new
         : [];
   }
   assert.deepEqual(got, want);
+});
+
+// ─── LIN-4623 (P4): the observer and the ticket closer, over the same store ───────────────────────────────────
+
+/** The Loops the observer and the closer read: the real Loop read over the same store (lean, with each loop's step view, `steps`, as the sweep and the closer read). */
+async function readLoops() {
+  const store = await seededStore({ history: structuredClone(CASES.map(c => c.row)), urlKey: URL_KEY });
+  const loops = await getLoopsForWorkspace(URL_KEY, { lean: true, steps: true, dispatchStore: store, agentStatusStore: { listStatus: async () => ({ items: [] }) } });
+  return new Map(loops.map(l => [l.loopId, l]));
+}
+
+const ENDED_STEP = new Set(['done', 'failed', 'stopped']);
+const ENDED_LANE = new Set(['terminal', 'resolved']);
+/** A delivery whose session moved on to a later delivery of its step: done with, whatever its step's state. */
+const handedOnRow = (c) => c.row.bookkeeping?.reason === 'handed-on';
+
+describe('LIN-4623: the observer reads the rule (classifyLoop over the Loop read)', () => {
+  test('the observer says a delivery\'s work ended exactly when the rule says its step ended', async () => {
+    const loops = await readLoops();
+    const superseded = computeSupersededLoopIds([...loops.values()]);
+    const got = {};
+    const want = {};
+    for (const c of CASES) {
+      const loop = loops.get(c.row.id);
+      assert.ok(loop, `the Loop read lists ${c.row.id}`);
+      const lane = classifyLoop(loop, { superseded, now: NOW });
+      got[c.row.id] = ENDED_LANE.has(lane) ? 'ended' : 'not ended';
+      want[c.row.id] = ENDED_STEP.has(c.step) || handedOnRow(c) ? 'ended' : 'not ended';
+    }
+    assert.deepEqual(got, want);
+  });
+
+  test('the observer\'s ended lane is the rule\'s outcome: terminal for done or failed, never for a step that is not ended', async () => {
+    const loops = await readLoops();
+    const superseded = computeSupersededLoopIds([...loops.values()]);
+    for (const c of CASES) {
+      const lane = classifyLoop(loops.get(c.row.id), { superseded, now: NOW });
+      if (c.step === 'done' || c.step === 'failed') assert.equal(lane, 'terminal', `${c.row.id}: a ${c.step} step is terminal`);
+      if (!ENDED_STEP.has(c.step)) assert.notEqual(lane, 'terminal', `${c.row.id}: a ${c.step} step is not terminal`);
+    }
+  });
+
+  test('a finished run shows no delivery as working or waiting on the observer (scenarios A and D2)', async () => {
+    const loops = await readLoops();
+    const superseded = computeSupersededLoopIds([...loops.values()]);
+    for (const c of CASES.filter(x => x.runState === 'done')) {
+      const lane = classifyLoop(loops.get(c.row.id), { superseded, now: NOW });
+      assert.ok(!['working', 'silent', 'blocked'].includes(lane), `${c.row.id} reads ${lane}`);
+    }
+  });
+
+  test('sibling isolation (LIN-1469 I1, LIN-1468): a worker\'s [done] never ends its still-active sibling (D1)', async () => {
+    const loops = await readLoops();
+    const superseded = computeSupersededLoopIds([...loops.values()]);
+    assert.equal(classifyLoop(loops.get('d-worker-1'), { superseded, now: NOW }), 'terminal');
+    assert.equal(classifyLoop(loops.get('d-worker-2'), { superseded, now: NOW }), 'working');
+  });
+});
+
+describe('LIN-4623: the ticket closer reads the rule (closerCandidates over the Loop read)', () => {
+  test('the closer never selects a delivery whose step, by its stored state, has ended', async () => {
+    const loops = await readLoops();
+    const { rows } = closerCandidates({ loops: [...loops.values()], now: NOW });
+    const selected = new Set(rows.map(r => r.loopId));
+    const wrong = CASES.filter(c => selected.has(c.row.id) && ENDED_STEP.has(loops.get(c.row.id).storedStepState)).map(c => c.row.id);
+    assert.deepEqual(wrong, [], 'rows of ended steps selected for closing');
+    // And every row the rule reads as ended is out of the selection: the kick-off whose step ended on a wake's [done]
+    // (A) and the supervisor whose step ended on its wake while its own row posted no end (D1) included.
+    for (const id of ['a-sup', 'a-resume', 'd-sup', 'e-sup', 'b-build']) assert.ok(!selected.has(id), `${id} is not selected`);
+  });
+
+  test('the closer still selects the quiet unfinished worker left under an ended run, so its stored state follows (D2)', async () => {
+    const loops = await readLoops();
+    const { rows } = closerCandidates({ loops: [...loops.values()], now: NOW });
+    assert.ok(rows.some(r => r.loopId === 'e-worker-2'), 'e-worker-2 (stored working, shown stopped, quiet 90 minutes) is closed');
+  });
+});
+
+// ─── LIN-4623 (P4): the KPIs and the pass records, over the same fixture ──────────────────────────────────────
+
+/** The KPI word (`groupDispatchLineages`, lib/dispatch-lineage.js) a step's stored status word stands for. */
+const KPI_WORD_OF_STATUS = Object.freeze({ done: 'done', skipped: 'skipped', failed: 'failed', aborted: 'aborted', closed: 'aborted' });
+
+describe('LIN-4623: the KPIs read the rule (groupDispatchLineages over the fixture rows)', () => {
+  test('each lineage\'s KPI outcome is its step\'s stored outcome, in the KPI words (null for a step that has not ended)', async () => {
+    const read = await readSurfaces();
+    const lineages = groupDispatchLineages(CASES.map(c => ({ ...structuredClone(c.row), _id: c.row.id })));
+    const got = {};
+    const want = {};
+    for (const c of CASES) {
+      const key = String(stepKeyOf(c.row));
+      got[c.row.id] = lineages.get(key)?.status ?? null;
+      // The proxy's status word is the step's STORED state's word (statusWordOf): the rule's answer for the row.
+      want[c.row.id] = KPI_WORD_OF_STATUS[read.proxy.get(c.row.id).status] ?? null;
+    }
+    assert.deepEqual(got, want);
+  });
+
+  test('a rework after [done] counts as not ended, and the kick-off whose step ended on a wake counts as done', () => {
+    const lineages = groupDispatchLineages(CASES.map(c => ({ ...structuredClone(c.row), _id: c.row.id })));
+    assert.equal(lineages.get('b-build').status, null, 'B: the step is working again, so it is not a done lineage');
+    assert.equal(lineages.get('a-sup').status, 'done', 'A: the kick-off\'s step ended on its last wake\'s [done]');
+    assert.equal(lineages.get('d-sup').status, 'done', 'D1: the supervisor\'s step ended on its wake, not on its own row');
+  });
+});
+
+/** The pass-record end each fixture row's last entry makes, when that entry is an end marker: the rule's answer. */
+const RUN_END = Object.freeze({
+  'a-survey': 'done', 'a-plan': 'done', 'a-wake-2': 'done',
+  // B: the build's [done] is not its step's end any more: a rework was taken after it, so the step is working.
+  'b-build': null,
+  'c-worker': 'done', 'd-worker-1': 'done', 'd-wake': 'done', 'e-sup': 'done', 'e-worker-1': 'done'
+});
+
+describe('LIN-4623: the pass records read the rule (the run-records seam over the fixture rows)', () => {
+  test('a row\'s run ends on its last end marker exactly when that marker is its step\'s end', async () => {
+    const store = await seededStore({ history: structuredClone(CASES.map(c => c.row)), urlKey: URL_KEY });
+    const ended = new Map();
+    const recordsStore = {
+      endRun: async (_u, runId, { state }) => { ended.set(runId, state); return { id: runId, state }; },
+      carriedOfRun: async () => new Set()
+    };
+    const seam = createRunRecords({ recordsStore, readRow: async () => null });
+    const got = {};
+    for (const id of Object.keys(RUN_END)) {
+      const doc = await store.historyCollection.findOne({ _id: id, urlKey: URL_KEY });
+      const entry = doc.feedback[doc.feedback.length - 1];
+      const steps = await stepsAfterEntry([store.collection, store.historyCollection], doc, entry);
+      // Each row is read as a stage run of its own (its own run id), so the end the seam makes is visible.
+      await seam.onFeedback({ ...doc, kind: 'review', runRecordId: id }, entry, doc.feedback, steps);
+      got[id] = ended.get(id) ?? null;
+    }
+    assert.deepEqual(got, RUN_END);
+  });
+});
+
+// ─── LIN-4623 (P4): follow-up force and run liveness, over the same fixture ──────────────────────────────────
+
+describe('LIN-4623: follow-up force reads the rule (followUpForLoop over the Loop read)', () => {
+  test('a follow-up is forced exactly when the delivery\'s step, as shown in its run, has ended', async () => {
+    const loops = await readLoops();
+    const got = {};
+    const want = {};
+    for (const c of CASES) {
+      got[c.row.id] = followUpForLoop(loops.get(c.row.id)).force;
+      want[c.row.id] = ENDED_STEP.has(c.step);
+    }
+    assert.deepEqual(got, want);
+  });
+});
+
+describe('LIN-4623: run liveness reads the rule (runStepOf over the store\'s step view, then resolveDisposition)', () => {
+  test('an ended step is resumable within the record window, a step waiting on a person is resumable, a working one is mid-turn', async () => {
+    const store = await seededStore({ history: structuredClone(CASES.map(c => c.row)), urlKey: URL_KEY });
+    const got = {};
+    const want = {};
+    for (const c of CASES) {
+      const doc = await store.historyCollection.findOne({ _id: c.row.id, urlKey: URL_KEY });
+      const view = await store.stepViewOfId(URL_KEY, c.row.id);
+      const step = runStepOf(doc, { storedState: view.storedState, completedAt: view.completedAt });
+      got[c.row.id] = resolveDisposition(step, { now: new Date(NOW) });
+      // The step's own stored state (not the run's view): e-worker-2 is stored working (quiet), so it reads mid-turn. A row
+      // with a stamp of its own has no live writer and ages from the stamp (resolveDisposition's stamp clause, LIN-3364):
+      // c-sup, stamped handed-on, is resumable though its step works on in c-wake.
+      const stored = view.storedState;
+      want[c.row.id] = ENDED_STEP.has(stored) || stored === 'waiting' || doc.bookkeeping ? 'resumable' : (stored === 'working' || stored === 'parked') ? 'mid-turn' : 'indeterminate';
+    }
+    assert.deepEqual(got, want);
+    assert.equal(got['b-build'], 'mid-turn', 'B: the build\'s own [done] is not its step\'s end: a rework is working, so it is mid-turn');
+  });
+});
+
+// ─── LIN-4623 (P4, beat 3): the remaining surfaces, over the same fixture ─────────────────────────────────────
+
+/** Every fixture row's step as the store shows it (`stepViewOfId`: `storedState`, `status`, `completedAt`). */
+async function storedViews() {
+  const store = await seededStore({ history: structuredClone(CASES.map(c => c.row)), urlKey: URL_KEY });
+  const views = new Map();
+  for (const c of CASES) views.set(c.row.id, await store.stepViewOfId(URL_KEY, c.row.id));
+  return { store, views };
+}
+
+/** The fixture rows grouped into steps by the one membership rule, as the detectors' `rowsByLineage` holds them. */
+function rowsByStep(rows) {
+  const byId = new Map(rows.map(r => [r.id, { ...r, _id: r.id }]));
+  const out = new Map();
+  for (const row of byId.values()) {
+    const step = membership(row, (id) => byId.get(id));
+    if (step == null) continue;
+    if (!out.has(step)) out.set(step, []);
+    out.get(step).push(row);
+  }
+  return { out, stepOf: (id) => membership(byId.get(id), (x) => byId.get(x)) };
+}
+
+describe('LIN-4623: computeWait reads the rule (the liveness detectors\' wait state, per step)', () => {
+  test('a step reads terminal on the detectors exactly when the rule says it has ended (LIN-3510\'s shape and the sibling workers included)', async () => {
+    const { views } = await storedViews();
+    const { out, stepOf } = rowsByStep(CASES.map(c => structuredClone(c.row)));
+    const got = {};
+    const want = {};
+    for (const c of CASES) {
+      got[c.row.id] = waitStateOf(stepOf(c.row.id), { now: NOW, rowsByLineage: out }).kind === 'terminal';
+      want[c.row.id] = ENDED_STEP.has(views.get(c.row.id).storedState);
+    }
+    assert.deepEqual(got, want);
+    assert.equal(got['a-sup'], true, 'A: the kick-off\'s step ended on its last wake\'s [done]');
+    assert.equal(got['d-worker-2'], false, 'D1: a sibling worker\'s [done] never ends the still-active worker (LIN-1469 I1)');
+  });
+
+  test('the closed stamp: a parked step closed by a closer reads terminal on the detectors and stopped (closed) by the rule', async () => {
+    const parked = CASES.map(c => structuredClone(c.row)).map(r => (r.id === 'd-worker-2'
+      ? { ...r, feedback: [...r.feedback, { message: '[pending] waiting on CI', rootItemId: 'd-worker-2', timestamp: ago(3) }], bookkeeping: { at: ago(2), by: 'harbour', reason: 'ticket-closed' } }
+      : r));
+    const { out, stepOf } = rowsByStep(parked);
+    assert.equal(waitStateOf(stepOf('d-worker-2'), { now: NOW, rowsByLineage: out }).kind, 'terminal', 'a closed step is not waiting');
+    const store = await seededStore({ history: parked, urlKey: URL_KEY });
+    const view = await store.stepViewOfId(URL_KEY, 'd-worker-2');
+    assert.deepEqual({ state: view.storedState, status: view.status }, { state: 'stopped', status: 'closed' });
+    // Control: the same parked step without the stamp is waiting (parked) on the detectors.
+    const { out: open } = rowsByStep(parked.map(r => (r.id === 'd-worker-2' ? { ...r, bookkeeping: null } : r)));
+    assert.equal(waitStateOf(stepOf('d-worker-2'), { now: NOW, rowsByLineage: open }).kind, 'parked');
+  });
+});
+
+describe('LIN-4623: run-loop-state reads the rule (isTerminalLoop, enrichLoop, sessionIsTerminal)', () => {
+  test('a loop is terminal, and has a completion time, exactly when its step as shown in its run has ended', async () => {
+    const loops = await readLoops();
+    const got = {};
+    const want = {};
+    for (const c of CASES) {
+      const loop = loops.get(c.row.id);
+      got[c.row.id] = { terminal: isTerminalLoop(loop), completed: enrichLoop(loop).completedAt != null };
+      want[c.row.id] = { terminal: ENDED_STEP.has(c.step), completed: ENDED_STEP.has(c.step) };
+    }
+    assert.deepEqual(got, want);
+  });
+
+  test('a run is terminal exactly when the rule says its run has ended (A and D2 finished; B, C and D1 still running)', async () => {
+    // Each scenario on its own task, as the run pages read them (`rowsOnScenarioTasks`).
+    const store = await seededStore({ history: rowsOnScenarioTasks(), urlKey: URL_KEY });
+    const runs = await getRunsForWorkspace(URL_KEY, { dispatchStore: store, agentStatusStore: { listStatus: async () => ({ items: [] }) } });
+    const want = Object.fromEntries(CASES.map(c => [c.run, ENDED_STEP.has(c.runState)]));
+    const got = {};
+    for (const run of Object.keys(want)) {
+      const session = runs.find(s => s.loops.some(l => l.loopId === run));
+      assert.ok(session, `the run read holds ${run}`);
+      got[run] = sessionIsTerminal(session);
+    }
+    assert.deepEqual(got, want);
+  });
+});
+
+describe('LIN-4623: the effort read-out reads the rule (normalizeDispatchRow over the history read with the step view)', () => {
+  test('each taken row\'s lifecycle status and end are its step\'s stored word and end', async () => {
+    const { store, views } = await storedViews();
+    const { items } = await store.listHistory(URL_KEY, { limit: 100, withLineage: true });
+    const got = {};
+    const want = {};
+    for (const item of items) {
+      const out = normalizeDispatchRow(item, { isLive: false, step: { status: item.outcome, completedAt: item.stepCompletedAt ?? null } });
+      got[item.id] = { status: out.lifecycleStatus, ended: out.completedAt != null };
+      const view = views.get(item.id);
+      want[item.id] = { status: view.status, ended: view.completedAt != null };
+    }
+    assert.deepEqual(got, want);
+    assert.equal(got['b-build'].status, 'taken', 'B: the build\'s own [done] is not its step\'s end: a rework is working');
+  });
+});
+
+describe('LIN-4623: the effort read-out picks each row\'s step outcome by the rule (computeEffortReadout, finding-6a151a13)', () => {
+  // The read-out's own choice of a row's step (stored outcome, else the rule over the whole corpus read) is only seen
+  // through its kind cards: a row whose step has not ended counts under `inFlight`, an ended one does not. A per-row
+  // read ([row] alone) would end b-build on its own [done] and leave a-sup, whose step ended on a wake's [done], working.
+  const ASOF = new Date(NOW).toISOString();
+  const inFlightOf = async (historyRows) => {
+    const readout = await computeEffortReadout({ liveRows: [], historyRows, asOf: ASOF, urlKey: URL_KEY, requestSource: NO_REQUEST_RECORDS });
+    return Object.fromEntries(readout.perKind.map(k => [k.kind, k.inFlight]));
+  };
+
+  test('over the history read with the step view and over raw rows with no outcome, a-sup reads done and b-build reads taken', async () => {
+    const { store, views } = await storedViews();
+    const { items: withView } = await store.listHistory(URL_KEY, { limit: 100, withLineage: true });
+    assert.ok(withView.every(i => i.outcome !== undefined), 'the step view read carries each row\'s outcome');
+    const { items: raw } = await store.listHistoryWithBodies(URL_KEY, { limit: 100 });
+    assert.ok(raw.length === withView.length && raw.every(i => i.outcome === undefined), 'the read with bodies carries every row, its feedback and no outcome');
+    // What the rule says is in flight, per kind: a taken row whose step has not ended.
+    const want = {};
+    for (const c of CASES) {
+      const v = views.get(c.row.id);
+      if (v.status === 'taken' && v.completedAt == null) want[c.row.kind] = { taken: (want[c.row.kind]?.taken ?? 0) + 1 };
+    }
+    assert.equal(views.get('a-sup').completedAt != null, true, 'A: a-sup\'s step ended on a wake\'s [done]');
+    assert.equal(views.get('b-build').status, 'taken', 'B: b-build\'s step is a rework still working');
+    for (const [shape, rows] of [['with the step view', withView], ['raw rows', raw]]) {
+      const got = await inFlightOf(rows);
+      for (const kind of ['autopilot', 'implementation', 'custom']) {
+        assert.deepEqual(got[kind] ?? {}, want[kind] ?? {}, `${shape}: ${kind} rows in flight are those whose step has not ended`);
+      }
+      assert.ok(got.implementation.taken >= 1, `${shape}: b-build reads taken`);
+    }
+  });
+});
+
+/** The stage selector's outcome word a step's stored state stands for (lib/recent-runs.js `runFact`). */
+const RUN_OUTCOME_OF = (view) => (view.storedState === 'waiting' ? WAITING_ON_A_PERSON
+  : ENDED_STEP.has(view.storedState) ? view.status
+  : 'running');
+
+describe('LIN-4623: the stage selector\'s recent runs read the rule (stageRuns over the history read with the step view)', () => {
+  test('each stage run\'s outcome is its step\'s: running while the step works, else its stored word', async () => {
+    const { store, views } = await storedViews();
+    const { items } = await store.listHistory(URL_KEY, { limit: 100, withLineage: true });
+    const runs = stageRuns(items);
+    assert.ok(runs.length >= 5, 'the fixture\'s stage runs (survey, plan, implementation) are read');
+    const got = Object.fromEntries(runs.map(r => [r.id, r.outcome]));
+    const want = Object.fromEntries(runs.map(r => [r.id, RUN_OUTCOME_OF(views.get(r.id))]));
+    assert.deepEqual(got, want);
+    assert.equal(got['b-build'], 'running', 'B: a rework after [done] is a running stage, not a done one');
+    assert.equal(got['d-worker-2'], 'running', 'D1: the live sibling worker is running whatever its sibling posted');
+  });
+});
+
+describe('LIN-4623: the ship biscuit reads the rule (buildEditionModel over the run read)', () => {
+  test('each session beat\'s state is its loop\'s step state as its run shows it; a finished run never reads as running', async () => {
+    const store = await seededStore({ history: rowsOnScenarioTasks(), urlKey: URL_KEY });
+    const sessions = await getRunsForWorkspace(URL_KEY, { lean: true, dispatchStore: store, agentStatusStore: { listStatus: async () => ({ items: [] }) } });
+    const model = buildEditionModel({ window: 'week', now: NOW, sessions });
+    const slices = model.sources.filter(s => s.kind === 'session');
+    assert.ok(slices.length > 0, 'the run read gives the biscuit its sessions');
+    // A slice's beats are its run's loops in order (the first twelve): each beat says its loop's step as its run shows it.
+    for (const slice of slices) {
+      const run = sessions.find(s => s.sessionId === slice.snapshot.sessionId);
+      slice.snapshot.beats.forEach((beat, i) => assert.equal(beat.state, run.loops[i].stepState, `${run.sessionId} beat ${i} (${run.loops[i].loopId})`));
+    }
+    const finished = model.sources.filter(s => s.kind === 'session' && CASES.some(c => c.run === s.snapshot.sessionId && c.runState === 'done'));
+    assert.ok(finished.length > 0, 'the finished runs (A, D2) are in the edition');
+    for (const s of finished) assert.notEqual(s.snapshot.outcome, 'is still running', `${s.snapshot.sessionId} is finished`);
+  });
 });

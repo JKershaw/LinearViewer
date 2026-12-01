@@ -35,6 +35,7 @@ import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import { createFlightCompanionRoutes } from '../../routes/flight-companion.js';
+import { withStepViewByRule } from '../fixtures/step-view-stub.js';
 
 const PATH = '/workspace/acme/api/flight-companion/approve-follow-up';
 const URL_KEY = 'acme';
@@ -117,7 +118,8 @@ function makeStores({ history = [], anchorStatus = null, mintedToken = 'boot-abc
   const dispatchQueueStore = {
     getGrantDeclaration: async () => ({ state: 'none' }),
     async listItems() { return []; },
-    async listHistory() { return { items: history, total: history.length }; },
+    // LIN-4623: the real store answers `withLineage` with each row's step view (`stepViewsOf`); derived here by the rule.
+    async listHistory(_urlKey, opts = {}) { const items = opts.withLineage ? withStepViewByRule(history) : history; return { items, total: items.length }; },
     async getItemStatus() { return anchorStatus; },
     async addItem(urlKey, item) {
       addItemCalls.push({ urlKey, item });

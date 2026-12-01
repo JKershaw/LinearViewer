@@ -184,7 +184,8 @@ const SESSION_PILL = {
   stale:               { variant: 'queued',  label: IDLE_WORD },
 };
 
-// Worker-run agentState (effectiveAgentState) → segment cell + phase-node state.
+// Worker-run agentState (the client's segment word for the run's step state, routes/dashboard-feed.js
+// `AGENT_STATE_OF_STEP`; LIN-4623 deleted the per-row effectiveAgentState it named) → segment cell + phase-node state.
 // LIN-4622: the server decides it from the step-state rule and sends the word (`words`); `stopped` is a run the rule
 // shows stopped (a quiet one under a finished run), never running.
 const RUN_STATE = {

@@ -51,7 +51,9 @@ async function leftoverAsks({ ticket = 'LIN-70' } = {}) {
   return asked.record.id;
 }
 
-const blockedLoop = { loopId: STAGE_ROOT, lineageId: STAGE_ROOT, issueIdentifier: 'LIN-70', source: 'history', agentState: 'waiting' };
+// LIN-4623: `classifyLoop` reads the agent-status channel's raw `agentStatus` (`blocked`), the input the per-row
+// `agentState: 'waiting'` was derived from (lib/pipeline-loops.js), not the derived field.
+const blockedLoop = { loopId: STAGE_ROOT, lineageId: STAGE_ROOT, issueIdentifier: 'LIN-70', source: 'history', agentState: 'waiting', agentStatus: 'blocked' };
 
 describe('a leftover run\'s question stands on the stage lineage it is grouped under', () => {
   test('the fact carries the run record\'s lineage, and the run id when no run record names one', async () => {

@@ -190,7 +190,7 @@ describe('postUsage — the shared flow', () => {
     assert.equal(store.upserts[0].urlKey, 'acme');
   });
 
-  test('a row with no rootItemId anchors on its own id (anchorOf)', async () => {
+  test('a row with no rootItemId anchors on its own id (stepKeyOf)', async () => {
     const store = fakeStore();
     await postUsage({ dispatchQueueStore: fakeQueue({ _id: ITEM }), store, itemId: ITEM, urlKey: 'acme', tokenLabel: 'consumer', body: { records: [rec('m')] } });
     assert.equal(store.upserts[0].rootItemId, ITEM);

@@ -27,6 +27,13 @@ import { __internal } from '../../lib/pipeline-loops.js';
 import { FOSSIL_AGE_MS, classifyLoop, buildSweepPayload } from '../../lib/observer-sweep.js';
 import { computeSupersededLoopIds } from '../../lib/loop-supersede.js';
 import { loopLastActivityMs } from '../../lib/live-console.js';
+// The ROW's own heartbeat clock, the quantity these sanity checks measure. LIN-4621 made `loopLastActivityMs` read a
+// loop's step when it carries one (`stepState`), and these loops carry the step view (LIN-4623), so the row's own clock
+// is read with the step keys taken off.
+const rowClockMs = (loop) => {
+  const { stepState, storedStepState, stepWords, stepStatus, stepCompletedAt, runState, stepLastActivityAt, ...row } = loop;
+  return loopLastActivityMs(row);
+};
 import { RECENT_ACTIVITY_MS } from '../../lib/step-state.js';
 import {
   selectFossilRows,
@@ -37,8 +44,11 @@ import {
   bucketForAge,
   AGE_BUCKETS
 } from '../../scripts/fossil-pass-lin2633.js';
+import { withStepViewByRule } from '../fixtures/step-view-stub.js';
 
-const { _buildLoops } = __internal;
+// LIN-4623: the production read carries each history row's step view (`listHistory` with `withLineage`, the store's
+// `stepViewsOf`); `_buildLoops` is driven directly here, so the rows get the same view from the same rule first.
+const _buildLoops = (args) => __internal._buildLoops({ ...args, historyItems: withStepViewByRule(args.historyItems || [], { now: (args.now || NOW).getTime() }) });
 
 const NOW = new Date('2026-09-05T12:00:00.000Z');
 const NOW_MS = NOW.getTime();
@@ -119,36 +129,40 @@ describe('fossil pass T1 — the age gate', () => {
 
   test('the age gate is load-bearing on its OWN: a row gate 3 would pass is still refused by gate 2', () => {
     // The 3-day row above is refused by gate 2 AND gate 3 alike (with no
-    // feedback, both clocks reduce to `dispatchedAt`), so it cannot witness
-    // gate 2 by itself — dropping gate 2 would leave it refused anyway. This
-    // row separates them: its own raw feedback is 12 days old, so GATE 3
-    // PASSES it, but an agent-status decoration a day ago feeds
-    // `loopLastActivityMs` (and not gate 3), so only gate 2 can refuse it.
+    // feedback, both clocks reduce to its take), so it cannot witness gate 2
+    // by itself — dropping gate 2 would leave it refused anyway. This row
+    // separates them: its own raw feedback is 12 days old, so GATE 3 PASSES
+    // it, but another delivery of its step was active a day ago, and gate 2
+    // reads the step's last activity, so only gate 2 can refuse it.
+    //
+    // LIN-4623: the witness used to be an agent-status decoration a day ago,
+    // which fed `loopLastActivityMs`. Gate 2 now reads the step-state rule's
+    // `stepLastActivityAt` (the step's latest entry or take, the census's own
+    // clock), which an agent-status decoration is not part of; a later
+    // delivery of the same step is.
     const row = historyItem({
-      id: 'h-agent-fresh', issueIdentifier: 'LIN-905',
+      id: 'h-agent-fresh', issueIdentifier: 'LIN-905', rootItemId: 'root-905',
       dispatchedAt: daysAgo(12), resolvedAt: daysAgo(12),
       feedback: [{ message: '[working] 2 tools/9s · alive', timestamp: daysAgo(12) }]
     });
-    const recentAgentStatus = {
-      id: 'fmn-fresh',
-      taskIdentifier: 'LIN-905',
-      dispatchId: 'h-agent-fresh',
-      action: 'implementation',
-      status: 'in-progress',
-      summary: 'still going',
-      timestamp: daysAgo(1)
-    };
-    const loops = build({ historyItems: [row], agentStatusEntries: [recentAgentStatus] });
+    const later = historyItem({
+      id: 'h-agent-fresh-2', issueIdentifier: 'LIN-905', rootItemId: 'root-905',
+      dispatchedAt: daysAgo(12), resolvedAt: daysAgo(12),
+      feedback: [{ message: '[working] 3 tools/12s · alive', timestamp: daysAgo(1) }]
+    });
+    const loops = build({ historyItems: [row, later] });
+    const loop = loops.find((l) => l.loopId === 'h-agent-fresh');
 
     assert.ok(
-      NOW_MS - ownRawLastActivityMs(loops[0]) > FOSSIL_AGE_MS,
+      NOW_MS - ownRawLastActivityMs(loop) > FOSSIL_AGE_MS,
       'sanity: gate 3 alone would admit this row — its own raw feedback is ancient'
     );
     assert.ok(
-      NOW_MS - loopLastActivityMs(loops[0]) < FOSSIL_AGE_MS,
-      'sanity: but gate 2 sees the recent agent-status decoration'
+      NOW_MS - Date.parse(loop.stepLastActivityAt) < FOSSIL_AGE_MS,
+      'sanity: but gate 2 sees its step\'s recent activity'
     );
     assert.deepEqual(eligibleIds(loops), [], 'the age gate must refuse it on its own');
+    assert.equal(reasonFor(loops, 'h-agent-fresh'), 'lineage-alive', 'and says another delivery of the step holds it');
   });
 
   test('the cutoff is the IMPORTED FOSSIL_AGE_MS, not a local literal — a row just past it is selected, just inside it is not', () => {
@@ -198,10 +212,19 @@ describe('fossil pass T2 — census agreement is an identity, not a coincidence'
         feedback: [{ message: '[blocked] need a decision', timestamp: daysAgo(3) }]
       }),
       // A row gate 3 refuses but the census still counts as stale — the case
-      // that makes this a SUBSET rather than an equality.
+      // that makes this a SUBSET rather than an equality. LIN-4623: the census
+      // clock is the step's last activity, which counts every entry that speaks
+      // for the step; an entry tagged with ANOTHER step speaks for that step
+      // (docs/architecture/runs-and-steps.md), so the census does not see it,
+      // while gate 3 reads the row's own raw feedback unfiltered and does. (It
+      // used to be a recent `[blocked]` line, which the old heartbeat-only
+      // clock did not count; the step clock does.)
       historyItem({
-        id: 'c-f3-refused', issueIdentifier: 'LIN-1215', dispatchedAt: daysAgo(12), resolvedAt: daysAgo(12),
-        feedback: [{ message: '[blocked] recent', timestamp: msAgo(2 * 60 * 60 * 1000) }]
+        id: 'c-f3-refused', rootItemId: 'c-f3-refused', issueIdentifier: 'LIN-1215', dispatchedAt: daysAgo(12), resolvedAt: daysAgo(12),
+        feedback: [
+          { message: '[blocked] need a decision', timestamp: daysAgo(12) },
+          { message: '[working] 1 tools/2s · alive', timestamp: msAgo(2 * 60 * 60 * 1000), rootItemId: 'another-step' }
+        ]
       })
     ];
     const loops = build({ historyItems: rows });
@@ -246,7 +269,7 @@ describe('fossil pass T7 — the exact FOSSIL_AGE_MS boundary is strict >', () =
     // Sanity: the fixture really does sit on the boundary, so this is a
     // boundary test rather than an accidentally-fresh row.
     assert.equal(
-      NOW_MS - loopLastActivityMs(loops[0]), FOSSIL_AGE_MS,
+      NOW_MS - rowClockMs(loops[0]), FOSSIL_AGE_MS,
       'sanity: the row sits exactly on the threshold'
     );
     assert.deepEqual(eligibleIds(loops), [], 'strict > means exactly-at-threshold is NOT past it');
@@ -280,8 +303,9 @@ describe('fossil pass T3 — a lineage-alive row is never stamped', () => {
     const liveSibling = historyItem({
       id: 'h-lineage-fresh', issueIdentifier: 'LIN-911', rootItemId: 'root-1',
       dispatchedAt: daysAgo(10), resolvedAt: daysAgo(10),
-      // LIN-4621: exactly the lane clock's length ago (it was 1h, the clock then); now the one 15-minute clock.
-      feedback: [{ message: '[working] 9 tools/44s · alive', timestamp: msAgo(RECENT_ACTIVITY_MS) }]
+      // LIN-4623: five minutes ago, inside the one clock (`RECENT_ACTIVITY_MS`, 15 minutes); it was an hour, inside the
+      // old 1h lane clock.
+      feedback: [{ message: '[working] 9 tools/44s · alive', timestamp: msAgo(5 * 60 * 1000) }]
     });
     const loops = build({ historyItems: [fossil, liveSibling] });
 
@@ -296,10 +320,10 @@ describe('fossil pass T3 — a lineage-alive row is never stamped', () => {
     );
 
     assert.ok(!eligibleIds(loops).includes('h-lineage-old'), 'a row whose lineage is alive must never be stamped');
-    // Attributed to the LANE gate, not to gate 2: a lineage heartbeat on the
-    // clock's edge is inside RECENT_ACTIVITY_MS, so `loopLastActivityMs` — which
-    // folds the lineage component in — makes `isFreshlyActive` true and the
-    // row classifies `working`. It is refused before gate 2 is even reached.
+    // Attributed to the LANE gate, not to gate 2: a heartbeat on another
+    // delivery of the step five minutes ago is inside the one clock, and every
+    // delivery of a step reads the step, so the row classifies `working`. It is
+    // refused before gate 2 is even reached.
     // Two independent guards then, arranged front to back; the next test
     // covers the window where gate 2 is the one that fires.
     assert.equal(reasonFor(loops, 'h-lineage-old'), 'not-silent-or-blocked');
@@ -338,7 +362,7 @@ describe('fossil pass T3 — a lineage-alive row is never stamped', () => {
 
     // The witness that this is really about the lineage: the row's OWN
     // signals alone are well past the threshold.
-    const ownOnly = loopLastActivityMs({ ...fossilLoop, lineageLastActivityMs: null });
+    const ownOnly = rowClockMs({ ...fossilLoop, lineageLastActivityMs: null });
     assert.ok(NOW_MS - ownOnly > FOSSIL_AGE_MS, 'its own activity is ancient — only the lineage keeps it alive');
   });
 
@@ -395,7 +419,7 @@ describe('fossil pass F3 gate — the row\'s own raw, unfiltered feedback', () =
     // Sanity: gate 2 ALONE would have allowed this row through — that is what
     // makes gate 3 load-bearing rather than redundant.
     assert.ok(
-      NOW_MS - loopLastActivityMs(loops[0]) > FOSSIL_AGE_MS,
+      NOW_MS - rowClockMs(loops[0]) > FOSSIL_AGE_MS,
       'sanity: the heartbeat-based clock alone reads this row as ancient'
     );
     assert.ok(
@@ -418,7 +442,7 @@ describe('fossil pass F3 gate — the row\'s own raw, unfiltered feedback', () =
     });
     const loops = build({ historyItems: [row] });
 
-    assert.ok(NOW_MS - loopLastActivityMs(loops[0]) > FOSSIL_AGE_MS, 'sanity: invisible to the heartbeat clock');
+    assert.ok(NOW_MS - rowClockMs(loops[0]) > FOSSIL_AGE_MS, 'sanity: invisible to the heartbeat clock');
     assert.deepEqual(eligibleIds(loops), [], 'any feedback kind counts for gate 3, not just heartbeats');
   });
 
@@ -464,7 +488,7 @@ describe('fossil pass F3 gate — the row\'s own raw, unfiltered feedback', () =
     ];
     const loops = build({ historyItems: rows });
     const gate2Only = loops
-      .filter((l) => NOW_MS - loopLastActivityMs(l) > FOSSIL_AGE_MS)
+      .filter((l) => NOW_MS - rowClockMs(l) > FOSSIL_AGE_MS)
       .map((l) => l.loopId);
     const selected = eligibleIds(loops);
 
@@ -556,7 +580,7 @@ describe('fossil pass T5 — a terminal row is never stamped', () => {
     });
     const loops = build({ historyItems: [done] });
 
-    assert.equal(loops[0].terminalStatus, 'done', 'sanity: the row really is terminal');
+    assert.equal(loops[0].ownEnd?.status, 'done', 'sanity: the row really posted its [done] (LIN-4623: its own end, `ownEnd`)');
     assert.deepEqual(eligibleIds(loops), []);
     assert.equal(reasonFor(loops, 'h-done'), 'terminal');
   });
@@ -622,7 +646,7 @@ describe('fossil pass T10 — an inconclusive activity read leaves the row unsta
     // would leave them.
     const inconclusive = { ...loops[0], loopId: 'h-inconclusive', dispatchedAt: null, agentTimestamp: null, telemetry: { metrics: [] }, lineageLastActivityMs: null };
 
-    assert.equal(loopLastActivityMs(inconclusive), 0, 'sanity: no activity signal can be established');
+    assert.equal(rowClockMs(inconclusive), 0, 'sanity: no activity signal can be established');
     const proof = isProvenSilent(inconclusive, NOW_MS);
     assert.equal(proof.silent, false, 'an unestablishable clock must never read as silent');
     assert.equal(proof.reason, 'inconclusive-activity');

@@ -21,6 +21,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert';
 import { getRunsForWorkspace, __internal } from '../../lib/pipeline-loops.js';
+import { withStepViewByRule } from '../fixtures/step-view-stub.js';
 
 const { _buildLoops, buildRuns } = __internal;
 
@@ -746,15 +747,42 @@ describe('lineage-aware instruments (LIN-1477)', () => {
     ]);
     const follow = loops.find(l => l.loopId === 'follow-3');
 
+    // LIN-4623: the loop's own end is an event (`ownEnd`); the other member's [done] never becomes it.
     assert.strictEqual(
-      follow.terminalStatus,
+      follow.ownEnd,
       null,
-      "a sibling's terminal marker must not leak into this loop's OWN terminal status"
+      "a sibling's terminal marker must not leak into this loop's OWN end"
     );
+    // And whether it ended is its step's, by the rule: the follow-up was taken into the step AFTER the [done], so the
+    // step is working again (the latest event decides), on every delivery of it. The [done] marks nothing terminal.
+    const viewed = loopsFrom(withStepViewByRule([
+      worker('root-3', CHILD, '2026-06-22T10:00:00.000Z', { feedback: done('2026-06-22T10:30:00.000Z') }),
+      worker('follow-3', CHILD, '2026-06-22T11:00:00.000Z', { rootItemId: 'root-3', feedback: [heartbeat('2026-06-22T11:05:00.000Z', '[working] 2 tools/10s · alive')] })
+    ], { now: NOW.getTime() }));
+    assert.strictEqual(viewed.find(l => l.loopId === 'follow-3').stepState, 'working');
+    assert.strictEqual(viewed.find(l => l.loopId === 'root-3').stepState, 'working', 'one step: the [done] is not its end any more');
     // The lineage aggregate is still built from BOTH loops' feedback (metrics
     // path only) — isolation applies to terminal/wake derivation, not to the
     // lineage metrics themselves.
     assert.strictEqual(follow.lineageId, 'root-3');
     assert.ok(follow.lineageMetrics.length >= 1);
+  });
+
+  // LIN-1469 I1 / LIN-1468, after LIN-4623 deleted the per-row classification: whether a loop's work ended is its STEP's
+  // (lib/step-state.js), and a sibling worker of the same supervisor is another step (`membership` keys a step by the
+  // row's own step id, never the run or reports-to id), so its [done] ends only its own step.
+  test("I1: a sibling WORKER's [done] ends only its own step; the other worker under the same supervisor stays working", () => {
+    const rows = [
+      { ...worker('sup-4', EPIC, '2026-06-22T10:00:00.000Z', { kind: 'autopilot', promptName: 'autopilot', sessionGroupId: 'sup-4' }), rootItemId: 'sup-4' },
+      worker('w-a', CHILD, '2026-06-22T10:05:00.000Z', { sessionId: 'sup-4', sessionGroupId: 'sup-4', rootItemId: 'w-a', feedback: done('2026-06-22T10:30:00.000Z') }),
+      worker('w-b', CHILD, '2026-06-22T10:06:00.000Z', { sessionId: 'sup-4', sessionGroupId: 'sup-4', rootItemId: 'w-b', feedback: [heartbeat('2026-06-22T10:40:00.000Z', '[working] 3 tools/20s · alive')] })
+    ];
+    const loops = loopsFrom(withStepViewByRule(rows, { now: Date.parse('2026-06-22T10:45:00.000Z') }));
+    const a = loops.find(l => l.loopId === 'w-a');
+    const b = loops.find(l => l.loopId === 'w-b');
+    assert.notStrictEqual(a.lineageId, b.lineageId, 'two workers, two steps');
+    assert.strictEqual(a.stepState, 'done');
+    assert.strictEqual(b.stepState, 'working', "a sibling's [done] never ends another worker's step");
+    assert.strictEqual(b.ownEnd, null);
   });
 });

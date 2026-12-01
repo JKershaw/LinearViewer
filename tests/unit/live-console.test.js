@@ -34,11 +34,12 @@ import {
   PULSE_BUCKET_COUNT,
 } from '../../lib/live-console.js';
 import { parseHeartbeat } from '../../lib/session-telemetry.js';
+import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 
 // A lean loop record, shaped like getLoopsForWorkspace(lean) output after the
 // route folds in { workspaceUrlKey, workspaceName }.
 function loop(over = {}) {
-  return {
+  return withStep({
     loopId: 'loop-1',
     issueIdentifier: 'LIN-9',
     agentState: 'running',
@@ -58,7 +59,7 @@ function loop(over = {}) {
       producedArtifacts: [],
     },
     ...over,
-  };
+  });
 }
 
 // A workspace-tagged agent-status entry, shaped like the store's listStatus items
@@ -412,10 +413,16 @@ test('latestHeartbeat plumbs the parsed state through (running/idle/absent)', ()
   assert.equal(latestHeartbeat(noState).state, null);
 });
 
+// LIN-4623: ended is the step's (an end marker), never the agent-status channel alone (`agentState` complete/error with
+// no marker now leaves the step working, as the rule reads it).
 test('deriveLoopLanes excludes terminal / non-running loops', () => {
-  assert.equal(deriveLoopLanes([loop({ agentState: 'complete' })]).length, 0);
-  assert.equal(deriveLoopLanes([loop({ agentState: 'error' })]).length, 0);
+  assert.equal(deriveLoopLanes([loop({ terminalStatus: 'done' })]).length, 0);
+  assert.equal(deriveLoopLanes([loop({ terminalStatus: 'failed' })]).length, 0);
   assert.equal(deriveLoopLanes([loop({ agentState: 'queued' })]).length, 0);
+  // The agent-status channel alone ends nothing (LIN-4623): a run whose agent reported complete or error with no end
+  // marker keeps its lane, working, as the rule reads it (it had no lane before, by the per-row agentState).
+  assert.equal(deriveLoopLanes([loop({ agentState: 'complete', agentStatus: 'completed' })]).length, 1);
+  assert.equal(deriveLoopLanes([loop({ agentState: 'error', agentStatus: 'failed' })]).length, 1);
   // A terminal marker overrides a stale 'running' agentState.
   assert.equal(deriveLoopLanes([loop({ agentState: 'running', terminalStatus: 'done' })]).length, 0);
 });
@@ -595,6 +602,9 @@ test('buildConsoleFeed with no credentialByToken → every lane unknown, rest of
     parkedWait: null,
     // LIN-3977: additive lane fields (this fixture has no title, no kind, no session index).
     title: null,
+    // LIN-4621: a lane read with its step carries its step's state and its run's (sparse).
+    stepState: 'working',
+    runState: null,
     stage: 'Step',
     sessionId: null,
     waiting: false,
@@ -637,7 +647,11 @@ test("LIN-2905: a woken session's lane carries the TARGET's issueIdentifier — 
 
 test("LIN-2905 (implementation review finding B1 regression pin): a WAITING/blocked target (not terminalStatus) resumed by a live wake must not donate its stale pre-park action to the lane", () => {
   const target = loop({
-    loopId: 'target-1b', issueIdentifier: 'LIN-TARGET1B', terminalStatus: null,
+    // LIN-4623: waiting by its own `[blocked]` (the rule reads no agent status), as raw evidence with no step view: in a
+    // run read the live wake would have made their one step working, so B1's guard (a superseded waiting target donates
+    // nothing) is the case of a target read without its step.
+    loopId: 'target-1b', issueIdentifier: 'LIN-TARGET1B', terminalStatus: undefined, wakeMarker: undefined,
+    feedback: [{ message: '[blocked] blocked on review', timestamp: '2026-07-19T11:58:00.000Z' }],
     agentState: 'waiting', agentStatus: 'blocked',
     agentAction: 'blocked on review', agentTokenId: 'tok-target-1b',
   });

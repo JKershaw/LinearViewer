@@ -58,7 +58,9 @@ describe('false-live-rows (LIN-3365)', () => {
     assert.ok(snap.record, `question refused: ${JSON.stringify(snap.problems)}`);
     return snap.record.id;
   };
-  const blockedLoop = (loopId, issueIdentifier) => ({ loopId, issueIdentifier, terminalStatus: null, wakeMarker: 'blocked', agentState: null, historyStatus: 'taken', source: 'history', bookkeeping: null });
+  // LIN-4623: the Loop carries its step (lib/pipeline-loops.js `_stepFields`): a blocked step with no recorded activity.
+  const blockedLoop = (loopId, issueIdentifier) => ({ loopId, issueIdentifier, terminalStatus: null, wakeMarker: 'blocked', agentState: null, historyStatus: 'taken', source: 'history', bookkeeping: null,
+    stepState: 'waiting', storedStepState: 'waiting', stepStatus: 'blocked', stepLastActivityAt: null });
   const termTicket = { issueId: 'iid', stateType: 'completed' };
   const run = (o = {}) => runFalseLiveRows({
     dispatchStore: store, recordsStore: records, urlKeys: ['acme'], now: NOW,
@@ -98,7 +100,8 @@ describe('false-live-rows (LIN-3365)', () => {
     const r = await run({
       readLoops: async () => [
         blockedLoop('l1', 'LIN-OLD'), blockedLoop('l1b', 'LIN-CXL'), blockedLoop('l1c', 'LIN-DUP'),
-        { ...blockedLoop('l2', 'LIN-FRESH'), dispatchedAt: new Date(NOW - 1000).toISOString() },
+        // LIN-4623: the quiet bound reads the step's last activity (`stepLastActivityAt`), the one clock's input.
+        { ...blockedLoop('l2', 'LIN-FRESH'), dispatchedAt: new Date(NOW - 1000).toISOString(), stepLastActivityAt: new Date(NOW - 1000).toISOString() },
         blockedLoop('l3', 'LIN-OPEN')
       ],
       readTicketState: async (_k, issue) => states[issue]
@@ -151,7 +154,7 @@ describe('false-live-rows (LIN-3365)', () => {
     await history.insertOne({ _id: 'b1', urlKey: 'acme', issueIdentifier: 'LIN-1', issueId: 'iid-1', rootItemId: 'b1', kind: 'implementation', status: 'taken', dispatchedAt: mins(300), resolvedAt: mins(299), bookkeeping: null, feedback: [
       { message: '[blocked] waiting', timestamp: mins(280) }] });
     await askOpen('LIN-1', mins(290));
-    const readLoops = () => getLoopsForWorkspace('acme', { lean: true, dispatchStore: store, agentStatusStore });
+    const readLoops = () => getLoopsForWorkspace('acme', { lean: true, steps: true, dispatchStore: store, agentStatusStore }); // LIN-4623: the step view the closer reads, as the script's own read
     const readTicketState = async () => ({ issueId: 'iid-1', stateType: 'completed' });
     const now = Date.now();
     const before = await runFalseLiveRows({ dispatchStore: store, recordsStore: records, urlKeys: ['acme'], now, readLoops, readTicketState });

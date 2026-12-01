@@ -994,12 +994,18 @@ describe('NB1 against the real store and buildTaskCost: kickoff + two wakes coun
     assert.equal(cost.totalUsd, last);
   });
 
-  test('untagged (the bug NB1 prevents): three sessions, every snapshot summed', TIMEOUT, async () => {
+  test('untagged (the bug NB1 prevented): the step-state rule keeps the wakes in their target\'s step, so it is one session costed once (LIN-4623)', TIMEOUT, async () => {
+    // Moved value, with its reason (LIN-4623): before the cost readers read the step-state rule's membership, an untagged
+    // wake (its stored step id still its own, as `addItem` leaves it here without `_deliverWake`'s stamp) was a session of
+    // its own, so the three cumulative snapshots read as three sessions and were summed (1000+2000+3000 output tokens):
+    // the double count NB1's tagging prevents. The rule's wake clause puts a wake in its `followUpTo` target's step
+    // whether it is tagged or not (lib/step-state.js `membership`, `stepKeyOf`), so the read now agrees with the
+    // tagged case: one session, costed once at the last cumulative snapshot.
     const cost = await runLineage({ tagged: false });
-    assert.equal(cost.workerSessions.length, 3);
-    const summed = costOf({ outputTokens: 1000, inputTokens: 10 }) + costOf({ outputTokens: 2000, inputTokens: 20 }) + costOf({ outputTokens: 3000, inputTokens: 30 });
-    assert.ok(Math.abs(cost.totalUsd - summed) < 1e-9);
-    assert.ok(cost.totalUsd > costOf({ outputTokens: 3000, inputTokens: 30 }));
+    assert.equal(cost.workerSessions.length, 1);
+    const last = costOf({ outputTokens: 3000, inputTokens: 30 });
+    assert.equal(cost.workerSessions[0].costUsd, last);
+    assert.equal(cost.totalUsd, last);
   });
 });
 

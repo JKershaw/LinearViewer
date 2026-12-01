@@ -23,17 +23,20 @@ const repoTemplate = { id: 'seams-tangles', title: 'Seams & Tangles', mode: 'cor
 const workspaceTemplate = { id: 'recent-headwinds', title: 'Recent Headwinds', mode: 'advisory', scope: 'workspace', cadence: 'weekly' };
 
 function run(overrides = {}) {
+  // LIN-4623: the default [done] lands at the row's own dispatch time, never before it (it was pinned three days back, so a
+  // row dispatched later posted its end before it existed: the step-state rule reads that as the step picked up again).
+  const dispatchedAt = overrides.dispatchedAt ?? ago(3 * DAY_MS);
   return {
     kind: 'periodical',
     periodicalId: repoTemplate.id,
     promptName: repoTemplate.title,
     issueIdentifier: null,
-    dispatchedAt: ago(3 * DAY_MS),
+    dispatchedAt,
     status: 'taken',
     followUpTo: null,
     abort: false,
     repo: null,
-    feedback: [{ message: '[done] Task completed', timestamp: ago(3 * DAY_MS) }],
+    feedback: [{ message: '[done] Task completed', timestamp: dispatchedAt }],
     ...overrides
   };
 }

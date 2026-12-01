@@ -78,7 +78,9 @@ describe('rollupCountsByDay', () => {
 
   test('a lineage done on D and again on D+5 counts once, on D+5', () => {
     const first = row({ root: 'L1', day: '2026-10-01', terminal: ['done', at('2026-10-01', '13:00:00')] });
-    const followUp = row({ root: 'L1', day: '2026-10-06', terminal: ['done', at('2026-10-06', '09:00:00')] });
+    // LIN-4623: dispatched at 08:00, before its own [done] at 09:00. It was dispatched at noon (the builder's default),
+    // after it posted; the step-state rule reads a delivery taken after the end as the step working again.
+    const followUp = row({ root: 'L1', day: '2026-10-06', time: '08:00:00', terminal: ['done', at('2026-10-06', '09:00:00')] });
     const days = byDay(rollupCountsByDay([first, followUp], range));
     assert.equal(days['2026-10-01'].done, 0);
     assert.equal(days['2026-10-06'].done, 1);

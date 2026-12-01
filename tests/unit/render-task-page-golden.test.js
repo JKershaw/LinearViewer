@@ -46,6 +46,7 @@ import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
 import { standingOfLoops } from './helpers/question-records.js';
 import { buildRunEvidence } from '../../lib/run-evidence.js';
 import { CLOSE_OUT_STATUS, deriveCloseOutState } from '../../lib/run-closeout-state.js';
+import { withStep, oneViewPerStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const GOLDEN_PATH = join(__dirname, '../fixtures/render-task-page-golden.json');
@@ -57,7 +58,7 @@ const BINDING = { source: 'linear' };
 const UUID = '11111111-2222-3333-4444-555555555555';
 
 function loop(over = {}) {
-  return {
+  return withStep({
     loopId: 'loop-x',
     issueIdentifier: 'LIN-50',
     issueId: UUID,
@@ -78,7 +79,7 @@ function loop(over = {}) {
     telemetry: { runtime: { ms: 60000 }, metrics: [{ toolCount: 2 }], producedArtifacts: [] },
     followUpTo: null,
     ...over,
-  };
+  });
 }
 
 const done = (over) => loop({
@@ -176,8 +177,14 @@ const QUESTION_ROW = {
 };
 
 /** Each case's inputs, shared by its page model and its gathered state (LIN-4071: the page is rendered with the state the
- *  route sends, so the golden pins the same picture production paints). */
+ *  route sends, so the golden pins the same picture production paints). LIN-4623: its loops as a run read gives them,
+ *  every delivery of a step reporting the step's state (tests/fixtures/legacy-loop-step.js `oneViewPerStep`). */
 function caseOf(name) {
+  const inputs = caseInputsOf(name);
+  return { ...inputs, loops: oneViewPerStep(inputs.loops) };
+}
+
+function caseInputsOf(name) {
   switch (name) {
     case 'running-blocked-repeat':
       return { loops: RUNNING_LOOPS, ctx: ctx(), evidence: EVIDENCE };

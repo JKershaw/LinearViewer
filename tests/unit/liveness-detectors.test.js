@@ -106,6 +106,8 @@ describe('D2 edge building: isParentAddressed / extractDispatchIds', () => {
   });
 });
 
+// LIN-4623: a `lineageInfo` entry is a lean Loop, which carries its step as the step-state rule stores it
+// (`storedStepState`, lib/pipeline-loops.js `_stepFields`); the detectors read that, not the row's own `terminalStatus`.
 describe('Rule D2: cycles, orphans, coverage and the RC1/RC4/RC5 precedence', () => {
   test('LIN-3238 shape: target-less parent-addressed wait + full-id text edge forms a cycle', () => {
     const parent = '8608873d-0000-0000-0000-000000000001';
@@ -371,7 +373,7 @@ describe('Rule D2: cycles, orphans, coverage and the RC1/RC4/RC5 precedence', ()
     // The sweep's lineageInfo holds every lean loop in the 30-day horizon: a
     // terminal and an unrelated live lineage of the SAME ticket.
     const lineageInfo = mapOf([
-      [terminalSameTicket, { loopId: terminalSameTicket, issueIdentifier: 'LIN-3238', terminalStatus: 'done', lineageLastActivityMs: Date.parse('2026-10-02T12:00:00.000Z') }],
+      [terminalSameTicket, { loopId: terminalSameTicket, issueIdentifier: 'LIN-3238', terminalStatus: 'done', storedStepState: 'done', lineageLastActivityMs: Date.parse('2026-10-02T12:00:00.000Z') }],
       [liveSameTicket, { loopId: liveSameTicket, issueIdentifier: 'LIN-3238', terminalStatus: null, lineageLastActivityMs: now - MIN }]
     ]);
     const { chains } = detectStoppedOrCircularWait({ now, waiters: waitersFor(rowsByLineage), rowsByLineage, lineageInfo });
@@ -396,7 +398,7 @@ describe('Rule D2: cycles, orphans, coverage and the RC1/RC4/RC5 precedence', ()
     // Rule (b) makes it a dead leaf. (At head this covered and the fixture was
     // edited to `null` to hide the regression.)
     const lineageInfo = mapOf([
-      [doneTicket, { loopId: doneTicket, issueIdentifier: 'LIN-200', terminalStatus: 'done', lineageLastActivityMs: Date.parse('2026-10-02T09:55:00.000Z') }]
+      [doneTicket, { loopId: doneTicket, issueIdentifier: 'LIN-200', terminalStatus: 'done', storedStepState: 'done', lineageLastActivityMs: Date.parse('2026-10-02T09:55:00.000Z') }]
     ]);
     const now = Date.parse('2026-10-02T10:00:00.000Z');
     const { chains } = detectStoppedOrCircularWait({ now, waiters: waitersFor(rowsByLineage), rowsByLineage, lineageInfo });
@@ -440,7 +442,7 @@ describe('Rule D2: cycles, orphans, coverage and the RC1/RC4/RC5 precedence', ()
     // Done at 09:10, BEFORE the 09:50 wait: the id is context, not a target, so
     // the edge is dropped and the waiter is covered — it neither covers nor fires.
     const lineageInfo = mapOf([
-      [doneTicket, { loopId: doneTicket, issueIdentifier: 'LIN-200', terminalStatus: 'done', lineageLastActivityMs: Date.parse('2026-10-02T09:10:00.000Z') }]
+      [doneTicket, { loopId: doneTicket, issueIdentifier: 'LIN-200', terminalStatus: 'done', storedStepState: 'done', lineageLastActivityMs: Date.parse('2026-10-02T09:10:00.000Z') }]
     ]);
     const now = Date.parse('2026-10-02T10:00:00.000Z');
     const { chains } = detectStoppedOrCircularWait({ now, waiters: waitersFor(rowsByLineage), rowsByLineage, lineageInfo });
@@ -528,7 +530,7 @@ describe('Rule D2: cycles, orphans, coverage and the RC1/RC4/RC5 precedence', ()
     assert.equal(chains[0].shape, 'orphan');
   });
 
-  test('RC10: the WAITER\'s own post-wait activity older than the 15-minute clock (RECENT_ACTIVITY_MS) does not cover a stopped target', () => {
+  test('RC10: the WAITER\'s own post-wait activity older than the one clock (RECENT_ACTIVITY_MS, was ACTIVE_FRESH_MS) does not cover a stopped target', () => {
     const a = 'aaaaaaaa-0000-0000-0000-000000000080';
     const b = 'bbbbbbbb-0000-0000-0000-000000000081';
     const rowsByLineage = mapOf([
@@ -574,7 +576,7 @@ describe('RC13: context (terminated-before-wait) is dropped, not a cover', () =>
     // Production shape: a ticket's first dispatch (contextDone) finished on
     // 1 Oct; the current dispatch stopped. The context lineage must not cover.
     const lineageInfo = mapOf([
-      [contextDone, { loopId: contextDone, issueIdentifier: 'LIN-200', terminalStatus: 'done', lineageLastActivityMs: Date.parse('2026-10-01T12:00:00.000Z') }],
+      [contextDone, { loopId: contextDone, issueIdentifier: 'LIN-200', terminalStatus: 'done', storedStepState: 'done', lineageLastActivityMs: Date.parse('2026-10-01T12:00:00.000Z') }],
       [stopped, { loopId: stopped, issueIdentifier: 'LIN-200', terminalStatus: null, lineageLastActivityMs: Date.parse('2026-10-02T09:10:00.000Z') }]
     ]);
     const now = Date.parse('2026-10-02T10:30:00.000Z');
@@ -598,8 +600,8 @@ describe('RC13: context (terminated-before-wait) is dropped, not a cover', () =>
       })]]
     ]);
     const lineageInfo = mapOf([
-      [contextDone, { loopId: contextDone, issueIdentifier: 'LIN-200', terminalStatus: 'done', lineageLastActivityMs: Date.parse('2026-10-01T12:00:00.000Z') }],
-      [lostWake, { loopId: lostWake, issueIdentifier: 'LIN-200', terminalStatus: 'done', lineageLastActivityMs: Date.parse('2026-10-02T09:55:00.000Z') }]
+      [contextDone, { loopId: contextDone, issueIdentifier: 'LIN-200', terminalStatus: 'done', storedStepState: 'done', lineageLastActivityMs: Date.parse('2026-10-01T12:00:00.000Z') }],
+      [lostWake, { loopId: lostWake, issueIdentifier: 'LIN-200', terminalStatus: 'done', storedStepState: 'done', lineageLastActivityMs: Date.parse('2026-10-02T09:55:00.000Z') }]
     ]);
     const now = Date.parse('2026-10-02T10:30:00.000Z');
     const { chains } = detectStoppedOrCircularWait({ now, waiters: waitersFor(rowsByLineage), rowsByLineage, lineageInfo });
@@ -624,7 +626,7 @@ describe('RC13: context (terminated-before-wait) is dropped, not a cover', () =>
     // X finished at 09:10, before the 09:50 wait (context); Y stopped. Keeping
     // X's edge would let it cover the waiter and hide the Y orphan (mutation R2).
     const lineageInfo = mapOf([
-      [contextX, { loopId: contextX, terminalStatus: 'done', lineageLastActivityMs: Date.parse('2026-10-02T09:10:00.000Z') }],
+      [contextX, { loopId: contextX, terminalStatus: 'done', storedStepState: 'done', lineageLastActivityMs: Date.parse('2026-10-02T09:10:00.000Z') }],
       [stoppedY, { loopId: stoppedY, terminalStatus: null, lineageLastActivityMs: Date.parse('2026-10-02T09:10:00.000Z') }]
     ]);
     const now = Date.parse('2026-10-02T10:30:00.000Z');
@@ -649,7 +651,7 @@ describe('RC13: context (terminated-before-wait) is dropped, not a cover', () =>
     // The parent finished at 09:10, before the 09:50 wait (context). Keeping the
     // parent edge would cover the waiter and hide the Y orphan.
     const lineageInfo = mapOf([
-      [parent, { loopId: parent, terminalStatus: 'done', lineageLastActivityMs: Date.parse('2026-10-02T09:10:00.000Z') }],
+      [parent, { loopId: parent, terminalStatus: 'done', storedStepState: 'done', lineageLastActivityMs: Date.parse('2026-10-02T09:10:00.000Z') }],
       [stoppedY, { loopId: stoppedY, terminalStatus: null, lineageLastActivityMs: Date.parse('2026-10-02T09:10:00.000Z') }]
     ]);
     const now = Date.parse('2026-10-02T10:30:00.000Z');

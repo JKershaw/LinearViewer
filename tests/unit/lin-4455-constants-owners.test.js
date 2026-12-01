@@ -33,6 +33,7 @@ import { decideLeftover } from '../../lib/dispatch-leftover.js';
 import { DispatchQueueStore } from '../../lib/dispatch-store.js';
 import { classifyLoop } from '../../lib/observer-sweep.js';
 import { createMockCollection } from '../fixtures/mock-collection.js';
+import { storedStateOf } from '../../lib/step-state.js';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -83,7 +84,13 @@ describe('the store releases a held wake exactly for a NEVER_RAN archive', () =>
 });
 
 describe('the observer sweep files a NEVER_RAN history row as resolved', () => {
-  const loop = (historyStatus) => ({ loopId: 'l1', terminalStatus: null, wakeMarker: null, agentState: null, historyStatus, source: 'history' });
+  // LIN-4623: the Loop carries its step (lib/pipeline-loops.js `_stepFields`); a row that never ran reads stopped by the
+  // rule's own reading of a row with no derived state (`storedStateOf`), and its word is its stored status.
+  const loop = (historyStatus) => {
+    const stepState = storedStateOf({ status: historyStatus });
+    return { loopId: 'l1', terminalStatus: null, wakeMarker: null, agentState: null, historyStatus, source: 'history',
+      stepState, storedStepState: stepState, stepStatus: historyStatus === 'taken' ? 'taken' : historyStatus, stepLastActivityAt: new Date().toISOString() };
+  };
   for (const status of NEVER_RAN) {
     test(`historyStatus ${status} is resolved`, () => {
       assert.equal(classifyLoop(loop(status), { now: Date.now(), staleMs: 60_000 }), 'resolved');

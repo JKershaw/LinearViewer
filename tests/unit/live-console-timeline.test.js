@@ -28,6 +28,7 @@ import {
   TIMELINE_MAX_SPAN_MS,
   TIMELINE_FIT_MIN_SPAN_MS,
 } from '../../lib/timeline-zoom.js';
+import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 
 const NOW = Date.parse('2026-07-31T12:00:00.000Z');
 const MIN = 60 * 1000;
@@ -37,13 +38,13 @@ const DAY = 24 * HOUR;
 // A lean loop record, shaped like getLoopsForWorkspace(lean) output after the
 // route folds in { workspaceUrlKey, workspaceName }.
 function loop(over = {}) {
-  return {
+  return withStep({
     loopId: 'l1',
     issueIdentifier: 'LIN-1',
     agentState: 'running',
     dispatchedAt: new Date(NOW - HOUR).toISOString(),
     ...over,
-  };
+  });
 }
 
 // A buildTimeline output row, for packTimelineRows tests that don't need to

@@ -17,6 +17,7 @@ import {
   cleanRunParagraph,
   inputHash
 } from '../../lib/run-paragraph.js';
+import { withSteps } from '../fixtures/legacy-loop-step.js';
 
 function step(overrides = {}) {
   const s = {
@@ -37,7 +38,7 @@ function step(overrides = {}) {
   // The gate reads a step's loops, so carry the real `buildRunView` shape: a
   // step's `loops` hold every loop of its lineage, ended or not.
   if (!s.loops || s.loops.length === 0) {
-    s.loops = [{
+    s.loops = withSteps([{
       loopId: `${s.lineageId}-l0`,
       lineageId: s.lineageId,
       kind: s.kind,
@@ -45,8 +46,10 @@ function step(overrides = {}) {
       iteration: s.iteration,
       telemetry: {},
       feedback: []
-    }];
+    }]);
   }
+  // LIN-4623: the gate reads each loop's own end (`ownEnd`), which the legacy `terminalStatus` here carries.
+  s.loops = withSteps(s.loops);
   return s;
 }
 

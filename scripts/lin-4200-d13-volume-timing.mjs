@@ -37,7 +37,7 @@
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { RequestUsageStore, LIST_PROJECTION, REQUEST_USAGE_COLLECTION } from '../lib/request-usage-store.js';
-import { anchorOf } from '../lib/lineage-membership.js';
+import { stepKeyOf } from '../lib/step-state.js';
 import { priceRequest } from '../lib/model-pricing.js';
 import { readHorizonStart } from '../lib/read-horizon.js';
 import { ACTIVITY_WINDOW_DAYS } from '../lib/kpi-stats.js';
@@ -233,7 +233,7 @@ async function recordLineageAnchors(db, urlKey) {
   if (itemIds.length === 0) return [];
   const postingRows = await db.collection('dispatch-history')
     .find({ urlKey, _id: { $in: itemIds } }, { projection: { _id: 1, rootItemId: 1 } }).toArray();
-  return [...new Set(postingRows.map(r => anchorOf(r)))];
+  return [...new Set(postingRows.map(r => stepKeyOf(r)))];
 }
 
 /**

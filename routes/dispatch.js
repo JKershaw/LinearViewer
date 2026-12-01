@@ -49,7 +49,7 @@ import { readHaltForPoll, projectHaltForPoll, POLL_HALT_READ_TIMEOUT_MS } from '
 import { ownerlessCompatEnabled } from '../lib/ownerless-token-policy.js';
 import { buildQueuedPollWarning, getConsumerLastSeenAt } from '../lib/consumer-poll-warning.js';
 import { HALT_MODES, HALT_MODE_ERROR } from '../lib/workspace-halt.js';
-import { deriveCompletedAt, deriveTerminalStatus, NEVER_RAN } from '../lib/dispatch-terminal.js';
+import { deriveTerminalStatus, NEVER_RAN } from '../lib/dispatch-terminal.js';
 import { isEndedState } from '../lib/step-state.js';
 import { renderRunStatusPill, renderRunTimesBody, runStatusMeta } from '../lib/render-run-steps.js';
 import { resolveOwnerMintRefusal } from '../lib/owner-mint-refusals.js';
@@ -818,9 +818,13 @@ export function createDispatchRoutes({ dispatchQueueStore, dispatchTokenStore, w
     // A finished run also carries how it settled, so the page settles it whole without a reload (LIN-2546: no
     // in-progress marker anywhere on a finished run): its status word and step state (Dispatch history's pill, LIN-4620:
     // the step rule) and its run-page face, drawn by the run page's own renderers (lib/render-run-steps.js) from the
-    // derivations its loop uses (the run page moves onto the rule in P3).
+    // same step view (LIN-4623: the row's step, never its own markers).
     const settledOf = (item) => {
-      const loop = { terminalStatus: deriveTerminalStatus(item.feedback), terminalCompletedAt: deriveCompletedAt(item.feedback), bookkeeping: item.bookkeeping || null, dispatchedAt: item.dispatchedAt };
+      const loop = {
+        loopId: item.id, source: 'history', historyStatus: item.status || null,
+        ...(item.step ? { stepState: item.step.stepState, stepStatus: item.step.status ?? null, stepCompletedAt: item.step.completedAt ?? null } : {}),
+        feedback: Array.isArray(item.feedback) ? item.feedback : [], bookkeeping: item.bookkeeping || null, dispatchedAt: item.dispatchedAt
+      };
       return {
         status: item.step?.status ?? null,
         stepState: item.step?.stepState ?? null,

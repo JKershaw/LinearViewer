@@ -44,6 +44,7 @@ import { stepsForAccountGroup, STEP_STATES } from '../../lib/milestone-funnel.js
 import { computeOwnershipReport } from '../../scripts/dry-run-workspace-ownership.mjs';
 import { computeUrlKeyDuplicateReport } from '../../scripts/dry-run-urlkey-duplicates.mjs';
 import { NO_REQUEST_RECORDS } from '../fixtures/request-usage-loader.js';
+import { stepValuesOf, statusWordOf } from '../../lib/step-state.js';
 
 // LIN-4178: no founder lookup: the fetched rows stand in for it (the pre-LIN-4178 behaviour).
 const NO_FOUNDERS = async () => [];
@@ -2032,8 +2033,8 @@ describe(
     function pickLoopFacingFacts(loop) {
       const { metrics, usage, ...telemetryRest } = loop.telemetry || {};
       return {
-        terminalStatus: loop.terminalStatus,
-        terminalCompletedAt: loop.terminalCompletedAt,
+        // LIN-4623: the delivery's own end, an event (`ownEnd`); the per-row terminalStatus/terminalCompletedAt are deleted.
+        ownEnd: loop.ownEnd,
         wakeMarker: loop.wakeMarker,
         waitingMessage: loop.waitingMessage,
         decision: loop.decision,
@@ -2096,11 +2097,17 @@ describe(
       const digestBacked = pickLoopFacingFacts(digestBackedLoops.find((l) => l.loopId === targetId));
 
       // Absolute anchors on BOTH sides, asserted as strings (N2) — two sides
-      // fed the same wrong input could still agree without these.
-      assert.strictEqual(baseline.terminalStatus, 'aborted', 'baseline: the later abort wins the F1 guard');
-      assert.strictEqual(baseline.terminalCompletedAt, new Date(t0 + 900).toISOString());
-      assert.strictEqual(digestBacked.terminalStatus, 'aborted', 'digest-backed: same outcome, sourced from feedbackDigest');
-      assert.strictEqual(digestBacked.terminalCompletedAt, new Date(t0 + 900).toISOString());
+      // fed the same wrong input could still agree without these. LIN-4623: the Loop no longer folds the abort row's
+      // [aborted] onto its target (the abort harvest is deleted), so each side's own end is the target's own [failed].
+      assert.deepStrictEqual(baseline.ownEnd, { status: 'failed', at: new Date(t0 + 200).toISOString() }, 'baseline: the target\'s own end');
+      assert.deepStrictEqual(digestBacked.ownEnd, { status: 'failed', at: new Date(t0 + 200).toISOString() }, 'digest-backed: the same, sourced from feedbackDigest');
+      // The F1 anchor, now the step-state rule's over the same persisted rows: the abort, 700ms after the target's own
+      // [failed], is the later event, so the target's STEP is stopped by it at the abort's time.
+      const persisted = [await historyCollection.findOne({ _id: targetId }), await historyCollection.findOne({ _id: abortId })];
+      const step = stepValuesOf(persisted).get(targetId);
+      assert.strictEqual(step.stepState, 'stopped', 'the later abort wins the F1 guard: the step is stopped');
+      assert.strictEqual(statusWordOf({ status: 'taken', stepState: step.stepState, lineageStatus: step.lineageStatus }), 'aborted');
+      assert.strictEqual(new Date(step.lineageCompletedAt).toISOString(), new Date(t0 + 900).toISOString());
 
       assert.deepStrictEqual(digestBacked, baseline,
         'no JSON normalization: a lingering Date-vs-ISO-string divergence must fail this, not be silently coerced to matching strings');

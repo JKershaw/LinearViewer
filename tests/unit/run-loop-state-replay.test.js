@@ -8,9 +8,17 @@
  * `git archive` of the base commit, outside the suite) is a one-off recorded in
  * the LIN-3717 PR: CI checks out at depth 1, so it cannot run in this file.
  *
- * Odd behaviour is pinned on purpose (e.g. `enrichLoop(null)` throws, a bookkeeping
- * stamp without `at` completes at null): the move is byte for byte, so a change
- * here is a behaviour change and needs its own ticket.
+ * Odd behaviour is pinned on purpose (e.g. a bookkeeping stamp without `at`
+ * completes at null): the move is byte for byte, so a change here is a behaviour
+ * change and needs its own ticket.
+ *
+ * LIN-4623 is that ticket for the loop rows: the per-row rule (`effectiveAgentState`,
+ * `loopIsTerminal`, `loopIsWaiting`, the constants and the Live console's per-row
+ * fallback) is deleted, and `enrichLoop` / `isTerminalLoop` read the loop's STEP. The
+ * captured rows stand as written, in the old per-row words; each is read as the loop
+ * a run read gives (tests/fixtures/legacy-loop-step.js `withStep`), and what the rows
+ * captured, the completion time and whether the loop is terminal, must come out the
+ * same. The `agentState` word itself is gone from the enriched loop.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,6 +26,7 @@ import * as dashboard from '../../routes/dashboard.js';
 import * as flightCompanion from '../../routes/flight-companion.js';
 import * as runLoopState from '../../lib/run-loop-state.js';
 import * as censusSeed from '../../lib/flight-companion-census-seed.js';
+import { withStep, withSteps } from '../fixtures/legacy-loop-step.js';
 
 // [name, input loop, expected enrichLoop(loop), expected isTerminalLoop(loop)]
 const LOOP_ROWS = [
@@ -416,52 +425,47 @@ test('route exports are the lib exports (identity, not copies)', () => {
   assert.strictEqual(flightCompanion.buildCensusSeedText, censusSeed.buildCensusSeedText);
 });
 
-test('run-loop-state exports exactly the seven moved names, plus loopIsWaiting (LIN-3977 hoist) and the per-row loop rule (LIN-4621 move)', () => {
-  // LIN-4621: `rowLoopIsRunning` and `rowLoopEnd` are lib/live-console.js's per-row rule, moved here unchanged so the
-  // Live console decides no finished-ness itself; this module already imports the row-closed predicate they read.
-  assert.deepStrictEqual(Object.keys(runLoopState).sort(), [
-    'MARKER_TO_AGENT_STATE',
-    'TERMINAL_AGENT_STATES',
-    'effectiveAgentState',
-    'enrichLoop',
-    'isTerminalLoop',
-    'loopIsTerminal',
-    'loopIsWaiting',
-    'rowLoopEnd',
-    'rowLoopIsRunning',
-    'sessionIsTerminal'
-  ]);
+test('run-loop-state exports only the three step readers (LIN-4623: the per-row rule is deleted)', () => {
+  // LIN-4623: `TERMINAL_AGENT_STATES`, `MARKER_TO_AGENT_STATE`, `effectiveAgentState`, `loopIsTerminal`, `loopIsWaiting`
+  // and the Live console's per-row fallback (`rowLoopIsRunning`, `rowLoopEnd`, LIN-4621) are deleted.
+  assert.deepStrictEqual(Object.keys(runLoopState).sort(), ['enrichLoop', 'isTerminalLoop', 'sessionIsTerminal']);
 });
 
-test('the moved constants equal their literals', () => {
-  assert.deepStrictEqual([...runLoopState.TERMINAL_AGENT_STATES], ['complete', 'error']);
-  assert.deepStrictEqual(runLoopState.MARKER_TO_AGENT_STATE, {
-    done: 'complete',
-    failed: 'error',
-    aborted: 'error',
-    skipped: 'complete'
-  });
-});
+// LIN-4623: the captured rows the step-state rule reads differently, each with the rule's answer and why. Every other
+// row must give its captured completion time and terminality unchanged.
+const AGENT_STATUS_ONLY = 'ended only by the agent-status channel (agentState complete/error, no end marker): the rule ends no step on it (LIN-4622, LIN-4623)';
+const RULE_DIFFERS = {
+  'agentState complete': { terminal: false, completedAt: null, why: AGENT_STATUS_ONLY },
+  'agentState error': { terminal: false, completedAt: null, why: AGENT_STATUS_ONLY },
+  'agentState error no resolvedAt': { terminal: false, completedAt: null, why: AGENT_STATUS_ONLY },
+  'complete with resolvedAt absent': { terminal: false, completedAt: null, why: AGENT_STATUS_ONLY },
+  'error with extra fields kept': { terminal: false, completedAt: null, why: AGENT_STATUS_ONLY },
+  'terminalStatus null': { terminal: true, completedAt: '2026-01-02T00:00:05Z', why: 'its feedback carries a [done], which the rule reads (the per-row read trusted the build-time terminalStatus: null over it, so it called the loop running yet gave it this completion time)' },
+  'terminalCompletedAt null': { terminal: false, completedAt: null, why: 'its [done] is dated before its own take (resolvedAt), and the rule reads a delivery\'s entries from its take on; the per-row read ended it on agentState complete' },
+  'terminalCompletedAt set': { terminal: false, completedAt: null, why: 'an end time with no end status and no marker: only agentState complete ended it, ' + AGENT_STATUS_ONLY },
+};
 
-test('enrichLoop / isTerminalLoop match the captured literals, row by row', async (t) => {
-  for (const [name, loop, enriched, terminal] of LOOP_ROWS) {
+test('enrichLoop / isTerminalLoop give the captured completion time and terminality, row by row, through the step', async (t) => {
+  for (const [name, legacy, enriched] of LOOP_ROWS) {
     await t.test(name, () => {
+      const loop = withStep(legacy);
       const before = structuredClone(loop);
       const out = runLoopState.enrichLoop(loop);
-      assert.deepStrictEqual(out, enriched);
+      // The captured marker-aware terminality: what the old `loopIsTerminal` (isTerminalLoop over the ENRICHED loop) said.
+      // (The raw `isTerminalLoop` column disagreed with it for a loop whose only end was a marker: the per-row
+      // disagreement LIN-4623 removes, so the rule's one answer is checked against the marker-aware one.)
+      const captured = { terminal: enriched.agentState === 'complete' || enriched.agentState === 'error' || !!enriched.bookkeeping, completedAt: enriched.completedAt };
+      const want = RULE_DIFFERS[name] ?? captured;
+      assert.strictEqual(out.completedAt, want.completedAt, RULE_DIFFERS[name]?.why ?? 'the captured completion time');
+      assert.strictEqual(runLoopState.isTerminalLoop(loop), want.terminal, RULE_DIFFERS[name]?.why ?? 'the captured terminality');
+      assert.ok(!('agentState' in out), 'no per-row agentState on the enriched loop');
       assert.notStrictEqual(out, loop, 'enrichLoop returns a copy');
       assert.deepStrictEqual(loop, before, 'the stored record is never mutated');
-      assert.strictEqual(runLoopState.isTerminalLoop(loop), terminal);
-      // The formerly private helpers, reached directly now that they are exported.
-      assert.strictEqual(runLoopState.effectiveAgentState(loop), enriched.agentState);
-      assert.strictEqual(runLoopState.loopIsTerminal(loop), runLoopState.isTerminalLoop(enriched));
     });
   }
-});
-
-test('effectiveAgentState: a missing loop is running', () => {
-  assert.strictEqual(runLoopState.effectiveAgentState(null), 'running');
-  assert.strictEqual(runLoopState.effectiveAgentState(undefined), 'running');
+  // The list names only real rows, so a renamed row cannot silently drop out of it.
+  const names = new Set(LOOP_ROWS.map(([name]) => name));
+  for (const name of Object.keys(RULE_DIFFERS)) assert.ok(names.has(name), `${name} is a captured row`);
 });
 
 test('isTerminalLoop: a missing loop is not terminal', () => {
@@ -469,17 +473,17 @@ test('isTerminalLoop: a missing loop is not terminal', () => {
   assert.strictEqual(runLoopState.isTerminalLoop(undefined), false);
 });
 
-test('enrichLoop(null) throws TypeError today (the move must not soften it)', () => {
-  assert.throws(() => runLoopState.enrichLoop(null), TypeError);
-  assert.throws(() => runLoopState.enrichLoop(undefined), TypeError);
-  assert.throws(() => dashboard.enrichLoop(null), TypeError);
+test('enrichLoop(null) is a loop that has not ended (LIN-4623: it threw on the per-row read before)', () => {
+  assert.deepStrictEqual(runLoopState.enrichLoop(null), { completedAt: null });
+  assert.deepStrictEqual(dashboard.enrichLoop(undefined), { completedAt: null });
 });
 
 test('sessionIsTerminal matches the captured literals, row by row', async (t) => {
   for (const [name, session, expected] of SESSION_ROWS) {
     await t.test(name, () => {
-      assert.strictEqual(runLoopState.sessionIsTerminal(session), expected);
-      assert.strictEqual(dashboard.sessionIsTerminal(session), expected);
+      const viewed = session && Array.isArray(session.loops) ? { ...session, loops: withSteps(session.loops) } : session;
+      assert.strictEqual(runLoopState.sessionIsTerminal(viewed), expected);
+      assert.strictEqual(dashboard.sessionIsTerminal(viewed), expected);
     });
   }
 });

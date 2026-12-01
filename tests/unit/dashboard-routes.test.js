@@ -28,6 +28,8 @@ import { createRecordWrites } from '../../lib/records/writes.js';
 import { isTerminalState } from '../../lib/providers/state-map.js';
 import { endOpenQuestionsOfTicket } from '../../lib/records/question-facts.js';
 import { REAP_INACTIVITY_MS } from '../../lib/run-liveness.js';
+import { withStepViewByRule } from '../fixtures/step-view-stub.js';
+import { withStep } from '../fixtures/legacy-loop-step.js';
 
 // A timestamp safely past the record window (SD's 7-day REAP_INACTIVITY_MS), so the fixture is `gone`.
 const PAST_REAP_WINDOW_ISO = () => new Date(Date.now() - REAP_INACTIVITY_MS - 24 * 60 * 60 * 1000).toISOString();
@@ -211,7 +213,12 @@ describe('GET /api/dashboard/loops', () => {
       dispatchQueueStore: {
         async listItems(urlKey) { if (urlKey === 'bad') throw new Error('store down'); return []; },
         // LIN-4622: the run ended as the runner ends one, with its `[done]` (the step-state rule never reads agent status).
-        async listHistory(urlKey) { if (urlKey === 'bad') throw new Error('store down'); return { items: withFreshDigests([{ ...historyItem('g', 'LIN-9'), feedback: [{ message: '[done] all done', timestamp: NOW_ISO }] }]) }; }
+        // LIN-4623: a `withLineage` read carries each row's step view, as the real store's does (derived here by the rule).
+        async listHistory(urlKey, opts) {
+          if (urlKey === 'bad') throw new Error('store down');
+          const items = withFreshDigests([{ ...historyItem('g', 'LIN-9'), feedback: [{ message: '[done] all done', timestamp: NOW_ISO }] }]);
+          return { items: opts && opts.withLineage ? withStepViewByRule(items) : items };
+        }
       },
       agentStatusStore: { async listStatus() { return { items: [agentStatusDone('g', 'LIN-9')] }; } },
       runSummaryCacheStore: new InMemoryRunSummaryCacheStore(),
@@ -2052,7 +2059,7 @@ describe('run-summary endpoint', () => {
     const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { loopId: 'a-live' } });
     await handler(req, res);
     assert.equal(res.statusCode, 409);
-    assert.equal(res.jsonBody.agentState, 'queued');
+    assert.equal(res.jsonBody.stepState, 'queued', 'LIN-4623: the step state (the per-row agentState is deleted)');
   });
 
   test('a [done]-marker run is summarisable (effective-terminal), not 409', async () => {
@@ -2223,7 +2230,8 @@ describe('session-summary endpoint', () => {
       const session = {
         sessionId: 'sess-1', seedIssue: 'LIN-100', tasksTouched: ['LIN-100', 'LIN-101'],
         dispatchedAt: NOW_ISO, completedAt: NOW_ISO,
-        loops: [{ loopId: 'sess-1', kind: 'autopilot', issueIdentifier: 'LIN-100', agentState: 'complete', terminalStatus: 'done', terminalCompletedAt: NOW_ISO }]
+        // LIN-4623: the stored loop carries its step view, as the materializer stores it.
+        loops: [withStep({ loopId: 'sess-1', kind: 'autopilot', issueIdentifier: 'LIN-100', agentState: 'complete', terminalStatus: 'done', terminalCompletedAt: NOW_ISO })]
       };
       let getCalls = 0;
       const observationSessionsStore = { async getSession() { getCalls++; return session; } };

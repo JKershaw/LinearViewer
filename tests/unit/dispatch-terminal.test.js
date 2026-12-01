@@ -10,7 +10,7 @@
  */
 import { test, describe } from 'node:test';
 import assert from 'node:assert';
-import { findTerminalFeedback, deriveTerminalStatus, deriveLifecycleStatus, deriveCompletedAt, isWakeEvent, findWakeEvent, harvestAbortedTargets, feedbackWithHarvestedAbort, mergeLineageFeedback, selectLineageMembers, isLiveParkedWaiter, derivePendingPark, reportLinesOf } from '../../lib/dispatch-terminal.js';
+import { findTerminalFeedback, deriveTerminalStatus, deriveLifecycleStatus, deriveCompletedAt, isWakeEvent, findWakeEvent, harvestAbortedTargets, feedbackWithHarvestedAbort, mergeLineageFeedback, selectLineageMembers, derivePendingPark, reportLinesOf } from '../../lib/dispatch-terminal.js';
 
 describe('deriveTerminalStatus', () => {
   test('null when feedback is missing or not an array', () => {
@@ -694,23 +694,8 @@ describe('mergeLineageFeedback — order-independent ties (LIN-1465)', () => {
   });
 });
 
-describe('isLiveParkedWaiter (LIN-3661, the sweepD2 predicate)', () => {
-  const parked = { wakeMarker: 'pending', terminalStatus: null, bookkeeping: null, historyStatus: 'taken' };
-  test('a pending, open, non-terminal loop is a live parked waiter', () => {
-    assert.equal(isLiveParkedWaiter(parked), true);
-    assert.equal(isLiveParkedWaiter({ wakeMarker: 'pending' }), true);
-  });
-  test('each exclusion', () => {
-    assert.equal(isLiveParkedWaiter(null), false);
-    assert.equal(isLiveParkedWaiter({ ...parked, wakeMarker: 'blocked' }), false);
-    assert.equal(isLiveParkedWaiter({ ...parked, wakeMarker: null }), false);
-    assert.equal(isLiveParkedWaiter({ ...parked, terminalStatus: 'aborted' }), false);
-    assert.equal(isLiveParkedWaiter({ ...parked, bookkeeping: { closedAt: 1 } }), false);
-    for (const historyStatus of ['done', 'failed', 'aborted', 'cancelled', 'expired']) {
-      assert.equal(isLiveParkedWaiter({ ...parked, historyStatus }), false, historyStatus);
-    }
-  });
-});
+// LIN-4623: `isLiveParkedWaiter` moved onto the step-state rule as `isParkedWaiter` (lib/step-state.js); its cases moved
+// with it to tests/unit/lin-4623-parked-waiter.test.js.
 
 describe('derivePendingPark (LIN-3661)', () => {
   test('returns the [pending] entry when it is the last wake event', () => {

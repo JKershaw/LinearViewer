@@ -447,8 +447,9 @@ describe('digestFeedback: loop-facing fields match _buildLoops per-row derivatio
       };
       const [expected] = _buildLoops({ historyItems: [historyItem], now: new Date(at(1000)), lean: false });
 
-      assert.deepStrictEqual(digest.terminal, expected.terminalStatus
-        ? { status: expected.terminalStatus, entry: { message: expected.feedback.find(f => f.timestamp === expected.terminalCompletedAt)?.message, timestamp: expected.terminalCompletedAt } }
+      // LIN-4623: the Loop carries the delivery's own end as `ownEnd` (`{status, at}`, an event), not `terminalStatus`.
+      assert.deepStrictEqual(digest.terminal, expected.ownEnd
+        ? { status: expected.ownEnd.status, entry: { message: expected.feedback.find(f => f.timestamp === expected.ownEnd.at)?.message, timestamp: expected.ownEnd.at } }
         : null, 'terminal must match _buildLoops (status/entry)');
       // LIN-3977: `wake.at` is the last wake event's time (any marker), surfaced as
       // `wakeAt` on the loop; lean and non-lean must agree on it.

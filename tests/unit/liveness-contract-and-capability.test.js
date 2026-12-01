@@ -51,24 +51,26 @@ describe('LIN-3258 contract pin: WAITING_WAKE_MARKERS', () => {
 });
 
 describe('LIN-3258 static-import boundary', () => {
-  test('lib/liveness-detectors.js is pure — imports only dispatch-terminal and the NOBODY_LISTENING_MS constant', () => {
+  test('lib/liveness-detectors.js is pure — imports only dispatch-terminal, the step-state rule and the NOBODY_LISTENING_MS constant', () => {
     const specifiers = importSpecifiers(readSrc('lib/liveness-detectors.js')).sort();
     // LIN-3503: the one shared stale limit lives in consumer-poll-warning.js;
     // the detector gains a numeric constant, still no store or I/O import.
-    // LIN-4621: the one 15-minute clock (RECENT_ACTIVITY_MS) replaced the detector's
-    // own copy; lib/recent-activity.js is a leaf holding only that number (no imports).
-    assert.deepEqual(specifiers, ['./consumer-poll-warning.js', './dispatch-terminal.js', './recent-activity.js']);
+    // LIN-4623: the step-state rule (lib/step-state.js: deriveStepState) decides whether a lineage has ended or is
+    // parked; it imports no store (its persistence helpers take a collection from their caller). LIN-4621: the one
+    // 15-minute clock (RECENT_ACTIVITY_MS) replaced the detector's own copy; lib/recent-activity.js is a leaf holding
+    // only that number (no imports).
+    assert.deepEqual(specifiers, ['./consumer-poll-warning.js', './dispatch-terminal.js', './recent-activity.js', './step-state.js']);
   });
 
   test('lib/liveness-alarm-sweep.js imports no dispatch-store / provider / write path', () => {
     const specifiers = importSpecifiers(readSrc('lib/liveness-alarm-sweep.js')).sort();
     assert.deepEqual(specifiers, [
       './consumer-poll-warning.js',
-      './dispatch-terminal.js', // LIN-3364: pure marker/stamp helpers (isRowClosed), no store or write path
       './liveness-alarm-store.js',
       './liveness-detectors.js',
       './pipeline-loops.js',
-      './read-horizon.js'
+      './read-horizon.js',
+      './step-state.js' // LIN-4623: the parked waiter is the step-state rule's (isParkedWaiter); it was dispatch-terminal's marker read
     ].sort());
   });
 });

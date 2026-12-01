@@ -43,10 +43,10 @@ import { prUrlOfFeedback } from '../../lib/dispatch-wake.js';
 import { hasBlockedMarker } from '../../scripts/stability-measures-seat.mjs';
 import { parseParkedWait, buildSessionTelemetry } from '../../lib/session-telemetry.js';
 import { deriveLoopFacingFacts, digestFeedback } from '../../lib/digest-feedback.js';
-import { runLoopFactsOf } from '../../lib/run-liveness.js';
+import { runStepOf } from '../../lib/run-liveness.js';
 import { recentRuns } from '../../lib/recent-runs.js';
 import { __internal as pipelineInternal } from '../../lib/pipeline-loops.js';
-import { enrichLoop, loopIsTerminal } from '../../lib/run-loop-state.js';
+import { enrichLoop, isTerminalLoop } from '../../lib/run-loop-state.js';
 import { isLoopActive, deriveLoopLanes, buildTimeline } from '../../lib/live-console.js';
 import { runSessionsOf } from '../../lib/task-page-loader.js';
 import { DispatchQueueStore } from '../../lib/dispatch-store.js';
@@ -189,11 +189,11 @@ describe('LIN-4559: a child [done] on the parent\'s row is not the run\'s termin
     assert.equal(buildSessionTelemetry({ dispatchedAt: ago(200), loops: [{ feedback }] }).completedAt ?? null, null);
   });
 
-  test('run liveness: runLoopFactsOf reads a running row; recent runs give it no outcome', () => {
+  test('run liveness: runStepOf reads a running row; recent runs give it no outcome', () => {
     const row = { _id: 'p', kind: 'implementation', status: 'taken', dispatchedAt: ago(200), bookkeeping: null, feedback };
-    const facts = runLoopFactsOf(row);
-    assert.equal(facts.terminalStatus, null);
-    assert.equal(facts.agentState, 'running');
+    const step = runStepOf(row);
+    assert.equal(step.state, 'working', 'a child\'s [done] is not the run\'s: its step works on');
+    assert.equal(step.completedAt, null);
     const [run] = recentRuns([row]);
     assert.notEqual(run?.outcome, 'done');
   });
@@ -247,8 +247,9 @@ describe('LIN-4559: Live Console and the task page read the parent as still runn
   test('the built loop has no terminal status and is not terminal', () => {
     const [loop] = loops();
     assert.ok(loop, 'the row built no loop');
-    assert.equal(loop.terminalStatus ?? null, null);
-    assert.equal(loopIsTerminal(enrichLoop(loop)), false);
+    // LIN-4623: the loop's own end (`ownEnd`, an event) and its step (`isTerminalLoop`, the rule): a child's [done] is neither.
+    assert.equal(loop.ownEnd, null);
+    assert.equal(isTerminalLoop(enrichLoop(loop)), false);
   });
 
   test('Live Console: the loop is active, keeps a lane, and its timeline bar reads working', () => {

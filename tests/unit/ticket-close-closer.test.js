@@ -80,7 +80,8 @@ describe('ticket-close-closer (LIN-3366)', () => {
       ...extra
     ]
   });
-  const loopsOf = () => getLoopsForWorkspace(URL_KEY, { lean: true, dispatchStore: store, agentStatusStore });
+  // LIN-4623: the closer reads each loop's step view (`steps`), as `closeTicketRows` reads it.
+  const loopsOf = () => getLoopsForWorkspace(URL_KEY, { lean: true, steps: true, dispatchStore: store, agentStatusStore });
   const prep = async (o = {}) => {
     const loops = o.loops || await loopsOf();
     return prepareCloserCandidates({ loops, questionStanding: o.questionStanding || new Map(), now: Date.now(), dispatchStore: store, log, ...o.extra });
@@ -92,8 +93,11 @@ describe('ticket-close-closer (LIN-3366)', () => {
   // LIN-4541: the store's withdrawal and reversal writers are gone (no code writes those kinds now). The closer still reads
   // the history rows they wrote, so the fixtures write those rows as they were stored: the entry, the version bump, and the
   // digest written back from raw feedback (what the old writers' after-write step left).
+  // LIN-4623: the entry is stamped 15 minutes ago, past the closer's 10-minute grace. The closer's quiet bound now reads
+  // the step's last activity (`stepLastActivityAt`, the step-state rule's: its latest entry or take), and an entry
+  // stamped "now" would make the row read active. No code writes these retired kinds any more (LIN-4541).
   const pushHistory = async (id, kind, body) => {
-    await history.updateOne({ _id: id }, { $push: { feedback: { kind, message: JSON.stringify(body), timestamp: new Date() } } });
+    await history.updateOne({ _id: id }, { $push: { feedback: { kind, message: JSON.stringify(body), timestamp: mins(15) } } });
     await history.updateOne({ _id: id }, { $inc: { feedbackVersion: 1 } });
     await redigestHistoryRows([id], store, { persist: true });
   };
@@ -162,12 +166,12 @@ describe('ticket-close-closer (LIN-3366)', () => {
       const c = await prep();
       assert.deepEqual(c.rows.map(r => r.loopId), ['stalled']);
     });
-    test('LIN-4621: when the step read fails, the candidate is held out (unverified), never closed on its per-row activity', async () => {
+    test('LIN-4621: when the step is not read, the candidate is held out (unverified), never closed on its per-row activity', async () => {
+      // LIN-4623: the closer reads the step from the loop itself (a `steps` read); a loop read without it (no `steps`)
+      // is the case the separate step-activity read failing used to be. The guarantee is the same.
       await seedBlocked('old');
-      const failing = Object.create(store);
-      failing.stepLastActivityOfIds = async () => { throw new Error('read refused'); };
-      const loops = await loopsOf();
-      const c = await prepareCloserCandidates({ loops, questionStanding: new Map(), now: Date.now(), dispatchStore: failing, log });
+      const loops = await getLoopsForWorkspace(URL_KEY, { lean: true, dispatchStore: store, agentStatusStore });
+      const c = await prepareCloserCandidates({ loops, questionStanding: new Map(), now: Date.now(), dispatchStore: store, log });
       assert.deepEqual(c.rows, []);
       assert.ok(c.unverified.includes('old'));
     });
@@ -315,7 +319,8 @@ describe('ticket-close-closer (LIN-3366)', () => {
       await close(); // closes both rows
       await reverse('a', 'dec-a');
       // Human re-opens the ruling: un-retire the carrier row too (as the dashboard does by deleting bookkeeping).
-      await history.updateOne({ _id: 'a' }, { $set: { bookkeeping: null } });
+      // LIN-4623: a store write moves the row's lineage inputs (`lineageBasis`), so its stored step state is re-derived.
+      await history.updateOne({ _id: 'a' }, { $set: { bookkeeping: null }, $inc: { lineageBasis: 1 } });
       const first = await close();
       const second = await close();
       assert.equal(first.closedRows, 0);
@@ -410,8 +415,12 @@ describe('ticket-close-closer (LIN-3366)', () => {
     });
     test('persist:false verifies without writing the digest back', async () => {
       await reversedRow('a');
+      // LIN-4623: the loop read itself heals the row's stored step values (the store's read-time self-heal of the
+      // step-state rule, `stepViewsOf`), as every history read with the step view does. The snapshot is taken after it,
+      // so this case still proves what it did: the closer's verify with `persist: false` writes nothing.
+      const loops = await loopsOf();
       const before = JSON.stringify(await row('a'));
-      const c = await prep({ extra: { persist: false } });
+      const c = await prep({ loops, extra: { persist: false } });
       assert.equal(JSON.stringify(await row('a')), before);
       assert.ok(c.settled.some(s => s.loopId === 'a'));
     });

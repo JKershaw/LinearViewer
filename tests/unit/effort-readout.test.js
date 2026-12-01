@@ -19,6 +19,7 @@ import {
   NOT_INSTRUMENTED_KINDS,
 } from '../../lib/effort-readout.js';
 import { computePlanReviewRoundTrips } from '../../lib/plan-review-round-trips.js';
+import { statusWordOf, stepValuesOf } from '../../lib/step-state.js';
 import { NO_REQUEST_RECORDS } from '../fixtures/request-usage-loader.js';
 // LIN-4201: these tests read snapshot-only lineages, so they pass "no request records" explicitly (plumbing only).
 // LIN-4226: the read loads its records through the source; these tests read snapshot-only lineages (no records, named).
@@ -657,26 +658,48 @@ describe('LIN-2830 — an effort-less opencode row survives, never dropped', asy
   });
 });
 
-// ── LIN-3456 (LIN-3453 C): the lineage join through `normalizeDispatchRow` ───
-// One of the four `mergeLineageFeedback` callers (the others pass the same
-// `dispatchedAt` as `since`: task-cost, dispatch-store, routes/proxy-dispatch).
-// Junk is `undefined` / 'not-a-date', never `null` (a null `since` is the one
-// deliberate change, pinned in dispatch-terminal.test.js).
-describe('normalizeDispatchRow — lineage join with a junk dispatchedAt (LIN-3456 characterization)', async () => {
-  const sibling = { feedback: [{ message: '[done] finished', timestamp: '2026-08-01T05:00:00.000Z', rootItemId: 'root-1' }] };
+// ── LIN-4623: a row's outcome is its step's, by the step-state rule ───────────
+// Until LIN-4623 `normalizeDispatchRow` re-merged a row's lineage feedback at read
+// time (`mergeLineageFeedback` with the row's `dispatchedAt` as `since`, LIN-3456),
+// so a row inherited a sibling's later terminal and a junk `dispatchedAt` inherited
+// nothing. That read-time join is deleted: a row's outcome is its step's, decided by
+// the rule over the step's deliveries (lib/step-state.js), the same answer the proxy
+// reports. The `since` rule itself still decides the per-row count, pinned with
+// `mergeLineageFeedback` in dispatch-terminal.test.js.
+describe('normalizeDispatchRow — the outcome is the step\'s (LIN-4623)', async () => {
+  const sibling = { id: 's1', rootItemId: 'root-1', kind: 'implementation', status: 'taken', dispatchedAt: '2026-08-01T00:00:00.000Z',
+    feedback: [{ message: '[done] finished', timestamp: '2026-08-01T05:00:00.000Z', rootItemId: 'root-1' }] };
   const row = (dispatchedAt) => ({ id: 'r1', rootItemId: 'root-1', kind: 'implementation', status: 'taken', dispatchedAt, feedback: [] });
+  const stepOf = (r) => {
+    const v = stepValuesOf([r, sibling]).get(r.id);
+    return { status: statusWordOf({ status: r.status, stepState: v.stepState, lineageStatus: v.lineageStatus }), completedAt: v.lineageCompletedAt };
+  };
 
-  test('control: a dated row inherits the later sibling terminal', async () => {
-    const n = normalizeDispatchRow(row('2026-08-01T00:00:00.000Z'), { isLive: false, siblingRows: [sibling] });
+  test('a row of a step that ended on a sibling delivery\'s [done] reads done, with the step\'s end', async () => {
+    const r = row('2026-08-01T00:00:00.000Z');
+    const n = normalizeDispatchRow(r, { isLive: false, step: stepOf(r) });
     assert.equal(n.lifecycleStatus, 'done');
-    assert.notEqual(n.completedAt, null);
+    assert.equal(n.completedAt, '2026-08-01T05:00:00.000Z');
   });
 
-  test('a row with a missing/unparseable dispatchedAt inherits nothing (unverifiable `since` fails closed)', async () => {
+  test('the step\'s end does not depend on the row\'s own dispatchedAt (a junk one included): every delivery reports its step', async () => {
     for (const junk of [undefined, 'not-a-date']) {
-      const n = normalizeDispatchRow(row(junk), { isLive: false, siblingRows: [sibling] });
-      assert.equal(n.completedAt, null, `dispatchedAt=${String(junk)}`);
-      assert.notEqual(n.lifecycleStatus, 'done');
+      const r = row(junk);
+      const n = normalizeDispatchRow(r, { isLive: false, step: stepOf(r) });
+      assert.equal(n.lifecycleStatus, 'done', `dispatchedAt=${String(junk)}`);
     }
+  });
+
+  test('a delivery taken after the step\'s end reads the step working again (a rework), not the old done', async () => {
+    const rework = { ...row('2026-08-01T06:00:00.000Z'), resolvedAt: '2026-08-01T06:00:00.000Z' };
+    const n = normalizeDispatchRow(rework, { isLive: false, step: stepOf(rework) });
+    assert.equal(n.lifecycleStatus, 'taken');
+    assert.equal(n.completedAt, null);
+  });
+
+  test('a row given with no step outcome is read as a step of its own by the same rule', async () => {
+    const alone = { id: 'a1', rootItemId: 'a1', kind: 'implementation', status: 'taken', dispatchedAt: '2026-08-01T00:00:00.000Z',
+      feedback: [{ message: '[failed] could not', timestamp: '2026-08-01T01:00:00.000Z' }] };
+    assert.equal(normalizeDispatchRow(alone, { isLive: false }).lifecycleStatus, 'failed');
   });
 });

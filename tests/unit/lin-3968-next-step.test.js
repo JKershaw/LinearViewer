@@ -15,6 +15,7 @@ import assert from 'node:assert/strict';
 import { nextStepOf, buildTaskStages, deriveHeader, buildRowStates, sessionSummaryOf } from '../../lib/task-page-loader.js';
 import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
 import { needsAPerson } from '../../lib/task-state.js';
+import { withStep } from '../fixtures/legacy-loop-step.js';
 
 const NOW = new Date('2026-10-25T14:00:00.000Z');
 
@@ -130,7 +131,8 @@ describe('LIN-3968 — the header says what failed, and the state block offers t
 });
 
 describe('LIN-3968 — row words: a failed stage needs you, and says which stage', () => {
-  const loop = (over = {}) => ({
+  // LIN-4623: with its step view (tests/fixtures/legacy-loop-step.js): the row reads the step, not per-row fields.
+  const loop = (over = {}) => withStep({
     loopId: 'l1', lineageId: 'l1', issueIdentifier: 'LIN-60', kind: 'review', iteration: 1,
     source: 'history', historyStatus: 'taken', agentState: 'error',
     dispatchedAt: '2026-10-25T13:00:00.000Z', takenAt: '2026-10-25T13:01:00.000Z', resolvedAt: '2026-10-25T13:01:00.000Z',

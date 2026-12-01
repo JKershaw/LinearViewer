@@ -25,7 +25,7 @@ import { RecordsStore, RECORDS_COLLECTION, REFS_COLLECTION, QUERY_LOG_COLLECTION
 import { DispatchQueueStore } from '../../lib/dispatch-store.js';
 import { createRecordWrites } from '../../lib/records/writes.js';
 import { createQuestionAnswers } from '../../lib/question-answers.js';
-import { REAP_INACTIVITY_MS as LEAF_REAP, resolveDisposition as leafDisposition, runLoopFactsOf } from '../../lib/run-liveness.js';
+import { REAP_INACTIVITY_MS as LEAF_REAP, resolveDisposition as leafDisposition, runStepOf } from '../../lib/run-liveness.js';
 import { REAP_INACTIVITY_MS, resolveDisposition } from '../../lib/run-liveness.js';
 import { questionAnsweredPrompt, questionDismissedPrompt, resumesQuestion, RESUME_ACTION } from '../../lib/prompts/question-resume.js';
 import { isTerminalState } from '../../lib/providers/state-map.js';
@@ -67,8 +67,9 @@ beforeEach(async () => {
  * for a first resume is the run's own row). `followUpTo` defaults to the run, as it does for a first follow-up.
  */
 async function writeFollowUp({ runId, prompt, id = `fu-${enqueueCalls.length}`, followUpTo = runId, status = 'queued', feedback = [], dispatchedAt = NOW }) {
-  // As the factory writes one (lib/dispatch-factory.js inherits rootItemId from the parent).
-  await dispatch.collection.insertOne({ _id: id, urlKey: URL_KEY, followUpTo, rootItemId: runId, prompt, feedback, status, dispatchedAt, target: 'cli', expiresAt: new Date('2099-01-01T00:00:00.000Z') });
+  // As the factory writes one (lib/dispatch-factory.js inherits rootItemId from the parent). LIN-4623: a follow-up that ran
+  // is seeded where it lives, the history collection (a take archives the row), so the step view reads it by the rule.
+  await (status === 'queued' ? dispatch.collection : dispatch.historyCollection).insertOne({ _id: id, urlKey: URL_KEY, followUpTo, rootItemId: runId, prompt, feedback, status, dispatchedAt, target: 'cli', expiresAt: new Date('2099-01-01T00:00:00.000Z') });
   return id;
 }
 
@@ -90,8 +91,10 @@ function makeService() {
 }
 
 /** A dispatch row for an asking run: `feedback` decides its state (blocked, done at a time, or taken with none). */
-async function askingRun(id, { feedback = [], status = 'taken', target = 'cli', extra = {} } = {}) {
-  await dispatch.collection.insertOne({
+async function askingRun(id, { feedback = [], status = 'taken', target = 'cli', extra = {}, archived = status !== 'queued' } = {}) {
+  // LIN-4623: a run that ran is seeded where such a run lives, the history collection (a take archives the row), so the
+  // store's step view reads it by the step-state rule; a queue row is a delivery not yet taken and reads queued.
+  await (archived ? dispatch.historyCollection : dispatch.collection).insertOne({
     _id: id, urlKey: URL_KEY, prompt: 'work', kind: 'implementation', promptName: null, target,
     issueIdentifier: 'LIN-9', dispatchedAt: new Date(NOW.getTime() - DAY), dispatchedBy: 'acct-owner', followUpTo: null,
     abort: false, cascade: false, sessionId: null, rootItemId: id, runRecordId: id, status, feedback,
@@ -156,7 +159,10 @@ describe('the behaviour table: resumable', () => {
   });
 
   test('a run ended inside the 7-day window is resumable, and its resume is forced', async () => {
-    const run = await askingRun('run-d', { status: 'done', feedback: doneAt(new Date(NOW.getTime() - DAY)) });
+    // LIN-4623: `force` reads the tail's step from the store's step view (the step-state rule). The run ran and ended, so
+    // it is seeded where such a run lives, archived `taken` with its [done]; it was a queue row with a stored `done`
+    // status, which the step view reads as queued (no row that ran is still in the queue).
+    const run = await askingRun('run-d', { archived: true, feedback: doneAt(new Date(NOW.getTime() - DAY)) });
     const q = await askQuestion({ run });
     const out = await service.answer({ urlKey: URL_KEY, questionId: q, option: 'left', by: PERSON, dispatchedBy: 'acct-owner' });
     assert.equal(out.status, 200, JSON.stringify(out.body));
@@ -450,13 +456,17 @@ describe('liveness lives in its own leaf', () => {
     assert.equal(REAP_INACTIVITY_MS, 7 * DAY);
   });
 
-  test('runLoopFactsOf reads a taken row as running, a blocked row as waiting, and a stamped row as closed', () => {
-    assert.equal(runLoopFactsOf({ status: 'taken', feedback: [] }).agentState, 'running');
-    assert.equal(runLoopFactsOf({ status: 'queued', feedback: [] }).agentState, null);
-    const blockedFacts = runLoopFactsOf({ status: 'taken', feedback: blocked() });
-    assert.equal(blockedFacts.wakeMarker, 'blocked');
-    assert.equal(leafDisposition(blockedFacts, { now: NOW }), 'resumable');
-    assert.equal(leafDisposition(runLoopFactsOf({ status: 'done', bookkeeping: { at: new Date(NOW.getTime() - 8 * DAY), reason: 'operator' }, feedback: [] }), { now: NOW }), 'gone');
+  // LIN-4623: `runStepOf` (was `runLoopFactsOf`) reads the row's step by the rule, not per-row facts.
+  test('runStepOf reads a taken row as a working step, a blocked row as waiting, and a stamped row as closed', () => {
+    const taken = runStepOf({ status: 'taken', feedback: [] });
+    assert.equal(taken.state, 'working');
+    assert.equal(taken.taken, true);
+    assert.equal(leafDisposition(taken, { now: NOW }), 'mid-turn');
+    assert.equal(leafDisposition(runStepOf({ status: 'queued', feedback: [] }), { now: NOW }), 'indeterminate');
+    const blockedStep = runStepOf({ status: 'taken', feedback: blocked() });
+    assert.equal(blockedStep.state, 'waiting');
+    assert.equal(leafDisposition(blockedStep, { now: NOW }), 'resumable');
+    assert.equal(leafDisposition(runStepOf({ status: 'done', bookkeeping: { at: new Date(NOW.getTime() - 8 * DAY), reason: 'operator' }, feedback: [] }), { now: NOW }), 'gone');
   });
 });
 
@@ -464,8 +474,9 @@ describe('the lineage tail decides liveness and the follow-up target (review fin
   test('a run resumed once and now mid-turn on its follow-up is 409 for a second question, and no second follow-up is made', async () => {
     const run = await askingRun('run-t1', { feedback: blocked() });
     enqueueResult = async (args) => {
-      // The first resume is taken by the runner: the tail is now running.
-      const itemId = await writeFollowUp({ runId: args.runId, followUpTo: args.followUpTo, prompt: args.prompt, status: 'taken', feedback: [] });
+      // The first resume is taken by the runner: the tail is now running. LIN-4623: dispatched (and taken) a minute after the
+      // [blocked] it answers, as a resume is; at the same instant the step-state rule lets the [blocked] decide.
+      const itemId = await writeFollowUp({ runId: args.runId, followUpTo: args.followUpTo, prompt: args.prompt, status: 'taken', feedback: [], dispatchedAt: new Date(NOW.getTime() + 60_000) });
       return { status: 200, body: { queued: true, itemId } };
     };
     const q1 = await askQuestion({ run, asks: 'First?' });

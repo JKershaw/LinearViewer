@@ -55,10 +55,11 @@ describe('LIN-4071 — deriveHeader writes the sentence and nothing a reader tak
 
 describe('LIN-4071 — a Done task with a running run is running on /state, so the poll keeps going', () => {
   test('a completed task whose own run is running answers running (not done), and the poll does not stop', async () => {
-    const running = failedStageLoop('LIN-100', { loopId: 'r1' });
+    // LIN-4623: the overrides go into the fixture, so the step view is read from them (a running step).
+    const running = failedStageLoop('LIN-100', { loopId: 'r1', agentState: 'running', terminalStatus: null, terminalCompletedAt: null, resolvedAt: null, historyStatus: 'taken' });
     const body = (await stateBodyOf({
       issues: [stateIssue('LIN-100', 'completed')],
-      loops: [{ ...running, agentState: 'running', terminalStatus: null, terminalCompletedAt: null, resolvedAt: null, historyStatus: 'taken' }],
+      loops: [running],
       identifier: 'LIN-100',
     })).body;
     assert.equal(body.taskState.state, 'running', 'the gathered state is running');
@@ -152,7 +153,7 @@ describe('LIN-4071 — the page load, not only /state, stops polling on the gath
   test('a Done task with a running run loads with the running status, so its page keeps polling', async () => {
     const html = await privatePageOf({
       issues: [stateIssue('LIN-120', 'completed')],
-      loops: [{ ...failedStageLoop('LIN-120', { loopId: 'r2' }), agentState: 'running', terminalStatus: null, terminalCompletedAt: null, resolvedAt: null, historyStatus: 'taken' }],
+      loops: [failedStageLoop('LIN-120', { loopId: 'r2', agentState: 'running', terminalStatus: null, terminalCompletedAt: null, resolvedAt: null, historyStatus: 'taken' })],
       task: 'LIN-120',
     });
     const status = String(html).match(/data-testid="task-page"[^>]*?data-status="([^"]*)"/)?.[1];

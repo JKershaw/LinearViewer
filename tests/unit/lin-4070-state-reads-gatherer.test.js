@@ -45,6 +45,7 @@ import { heldTaskFacts, heldLoaderDeps } from '../fixtures/held-task-facts.js';
 import { stateBodyOf, stateIssue } from '../fixtures/state-route.js';
 import { registerProvider } from '../../lib/providers/registry.js';
 import '../../lib/providers/linear/index.js';
+import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, '..', '..');
@@ -62,13 +63,13 @@ const issue = (identifier, type, over = {}) => ({
 const child = (identifier, parentIdentifier, type, over = {}) => issue(identifier, type, { parent: { id: `id-${parentIdentifier}` }, ...over });
 
 function loop(identifier, over = {}) {
-  return {
+  return withStep({
     loopId: `${identifier}-${over.kind || 'implementation'}-${over.n || 1}`, lineageId: `${identifier}-l`, issueIdentifier: identifier,
     kind: 'implementation', iteration: 1, source: 'history', historyStatus: 'taken', agentState: 'running',
     dispatchedAt: daysAgo(0.1), takenAt: daysAgo(0.1), resolvedAt: null, terminalStatus: null, terminalCompletedAt: null,
     wakeMarker: 'pending', waitingMessage: null, feedback: [], telemetry: { producedArtifacts: [] }, followUpTo: null, bookkeeping: null,
     ...over,
-  };
+  });
 }
 const failedLoop = (identifier, days, over = {}) => loop(identifier, {
   agentState: 'failed', terminalStatus: 'failed', terminalCompletedAt: daysAgo(days), resolvedAt: daysAgo(days),

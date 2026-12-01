@@ -13,13 +13,14 @@ import assert from 'node:assert/strict';
 import {
   buildConsoleFeed, buildConsoleEvents, buildTimeline, deriveLanes, issueFactsByTask
 } from '../../lib/live-console.js';
+import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 
 const NOW = Date.parse('2026-10-30T12:00:00.000Z');
 const at = (minAgo) => new Date(NOW - minAgo * 60_000).toISOString();
 
 // A running loop on LIN-9 by default. Override anything.
 function run(over = {}) {
-  return {
+  return withStep({
     loopId: 'L',
     issueIdentifier: 'LIN-9',
     issueTitle: null,
@@ -42,7 +43,7 @@ function run(over = {}) {
     target: 'cli',
     telemetry: { metrics: [], producedArtifacts: [] },
     ...over,
-  };
+  });
 }
 
 const feedOf = (loops, statusItems = []) => buildConsoleFeed({ statusItems, loops }, { now: NOW });

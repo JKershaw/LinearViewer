@@ -14,7 +14,9 @@
  */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { anchorOf, groupLineageMembership, isMember } from '../../lib/lineage-membership.js';
+import { groupLineageMembership } from '../../lib/lineage-membership.js';
+// LIN-4623: the lineage key and the member test are the step-state rule's (lib/step-state.js); `anchorOf` is retired.
+import { isMember, stepKeyOf as anchorOf } from '../../lib/step-state.js';
 import { groupDispatchLineages } from '../../lib/dispatch-lineage.js';
 import { lineageRecords as lineageRecords__unplumbed } from '../../lib/cost-read.js';
 import { buildTaskCost } from '../fixtures/task-cost-adapter.js';
@@ -67,9 +69,19 @@ describe('anchorOf — the lineage key (LIN-4147)', () => {
     assert.equal(anchorOf({ id: 'formatted' }), 'formatted');
   });
 
-  test('a row with no doc rootItemId anchors to its own id, never to a feedback tag (the dropped tier)', () => {
-    const legacy = { id: 'legacy', feedback: [{ rootItemId: 'tagged-root', message: '[usage] {}' }] };
-    assert.equal(anchorOf(legacy), 'legacy');
+  test('a row with no doc rootItemId anchors to its own id; a row whose step is only tagged on its entries anchors to that step (LIN-4623)', () => {
+    // LIN-4147 dropped the feedback-tag tier from the cost key (`anchorOf`: no doc rootItemId → the row's own id). LIN-4623
+    // retires that key: which step a row belongs to is the step-state rule's one answer (`membership`, rule 3: its stored
+    // step id, else the first entry carrying one, else its own id), so the cost readers and every other surface agree.
+    // Only a pre-2026-07-20 row (every row since carries a doc rootItemId) can reach the tag tier.
+    assert.equal(anchorOf({ id: 'legacy', feedback: [{ message: '[usage] {}' }] }), 'legacy');
+    const tagged = { id: 'legacy', feedback: [{ rootItemId: 'tagged-root', message: '[usage] {}' }] };
+    assert.equal(anchorOf(tagged), 'tagged-root');
+  });
+
+  test('a wake not yet stamped with its step anchors to its target\'s step (LIN-4623, the rule\'s wake clause)', () => {
+    assert.equal(anchorOf({ id: 'w1', kind: 'wake', rootItemId: 'w1', followUpTo: 'root1' }), 'root1');
+    assert.equal(anchorOf({ id: 'w2', kind: 'wake', rootItemId: 'root1', followUpTo: 'mid' }), 'root1', 'a stamped wake keeps its stamp');
   });
 
   test('a row with no id at all has no anchor', () => {

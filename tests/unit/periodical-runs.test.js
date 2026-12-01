@@ -96,15 +96,18 @@ function queueRow(over = {}) {
  * describe block below).
  */
 function historyRow(over = {}) {
+  // LIN-4623: the default [done] lands five minutes after the row's own dispatch. It was pinned to 2026-07-01, so a row
+  // dispatched later posted its end before it existed, which the step-state rule reads as the step picked up again.
+  const dispatchedAt = over.dispatchedAt ?? '2026-07-01T00:00:00.000Z';
   return {
     kind: 'custom',
     periodicalId: null,
     promptName: 'Prompt',
-    dispatchedAt: '2026-07-01T00:00:00.000Z',
+    dispatchedAt,
     status: 'taken',
     followUpTo: null,
     abort: false,
-    feedback: [{ message: '[done] Task completed', timestamp: '2026-07-01T00:05:00.000Z' }],
+    feedback: [{ message: '[done] Task completed', timestamp: Number.isFinite(Date.parse(dispatchedAt)) ? new Date(Date.parse(dispatchedAt) + 5 * 60_000).toISOString() : '2026-07-01T00:05:00.000Z' }],
     ...over
   };
 }

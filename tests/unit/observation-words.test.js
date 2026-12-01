@@ -14,19 +14,20 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSessionPayload } from '../../routes/dashboard-feed.js';
 import { stageLabel } from '../../lib/run-view.js';
+import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 
 const WS = { urlKey: 'acme', name: 'Acme' };
 const RECENT = new Date(Date.now() - 60 * 1000).toISOString();
 const EARLIER = new Date(Date.now() - 30 * 60 * 1000).toISOString();
 
 function loop(over = {}) {
-  return {
+  return withStep({
     loopId: 'w', lineageId: null, kind: 'implementation', followUpTo: null, sessionId: 'S',
     issueIdentifier: 'LIN-900', workspaceUrlKey: 'acme', dispatchedAt: RECENT, resolvedAt: null,
     decision: null, decisionCase: [], withdrawal: null,
     wakeMarker: null, waitingMessage: null,
     ...over
-  };
+  });
 }
 const anchor = (over = {}) => loop({ loopId: 'ap', lineageId: 'ap', kind: 'autopilot', sessionId: 'ap', issueIdentifier: null, ...over });
 const blocked = (over = {}) => loop({ wakeMarker: 'blocked', waitingMessage: '[blocked] which way?', ...over });

@@ -17,18 +17,19 @@ const countTexts = (...args) => buildInProgressCountParts(...args).map((p) => p.
 import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
 import { renderPage } from '../../lib/render.js';
 import { needsAPerson } from '../../lib/task-state.js';
+import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 
 const NOW = new Date('2026-10-25T10:06:00.000Z');
 
 function loop(over = {}) {
-  return {
+  return withStep({
     loopId: 'l1', lineageId: 'l1', issueIdentifier: 'LIN-50', kind: 'implementation', iteration: 1,
     source: 'history', historyStatus: 'taken', agentState: 'running',
     dispatchedAt: '2026-10-25T10:00:00.000Z', takenAt: '2026-10-25T10:01:00.000Z', resolvedAt: '2026-10-25T10:01:00.000Z',
     terminalStatus: null, terminalCompletedAt: null, wakeMarker: 'pending', waitingMessage: null,
     feedback: [], telemetry: { runtime: { ms: 1 }, metrics: [], producedArtifacts: [] }, followUpTo: null, bookkeeping: null,
     ...over
-  };
+  });
 }
 // A waiting session whose question is an open ruling (LIN-4010: a structured decision, not a bare park).
 const blocked = (over = {}) => loop({

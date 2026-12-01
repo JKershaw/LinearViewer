@@ -101,8 +101,8 @@ no recorded activity is quiet. Since LIN-4621 every "is this still going" reader
 Live console's 1h lane clock (a quiet unfinished lane now drops after 15 minutes) and the liveness detectors' own
 15-minute constant, and through them the observer sweep, the ticket closer, the chat tool's active-sessions list and the
 fossil pass moved from 1h to 15 minutes too. The ticket closer, which acts on a quiet row, judges quiet from the step's
-`lastActivityAt` (`closerView`, `lib/ticket-close-closer.js`), so a row whose step posted anything in the last 15
-minutes is left alone; the fossil pass's stamp needs 7 days of quiet, which the clock does not touch. The constant lives in the leaf `lib/recent-activity.js` (re-exported by
+`lastActivityAt` (the `stepLastActivityAt` its `steps` read carries, `lib/ticket-close-closer.js`; LIN-4623), so a row
+whose step posted anything in the last 15 minutes is left alone; the fossil pass's stamp needs 7 days of quiet, which the clock does not touch. The constant lives in the leaf `lib/recent-activity.js` (re-exported by
 `lib/step-state.js`) so modules whose import graph is pinned small can read it.
 
 ## What every row stores
@@ -207,9 +207,14 @@ no other bar.
   step's newest delivery, active within the clock, is drawn running; a quiet one reads stale. Every step of a finished
   run has ended, so it draws nothing running and no stale tail.
 
-A loop read without its step (the observer sweep, and tests that build bare loops) gets the per-row answer it always
-had, from the per-row rule kept in `lib/run-loop-state.js` (`rowLoopIsRunning`, `rowLoopEnd`) until its last reader
-moves (LIN-4623). `lib/live-console.js` itself decides no finished-ness and imports no marker parser.
+A loop read without its step view (a loop built by hand) is read by the rule's single-delivery form
+(`stepViewOfLoop`, `lib/step-state.js`: its own feedback and stamp, as `deriveStepState` reads one delivery). LIN-4623
+deleted the per-row rule that answered for such a loop before (`rowLoopIsRunning`, `rowLoopEnd`, `loopIsWaiting`,
+`effectiveAgentState`) with the Loop's own `terminalStatus`, `terminalCompletedAt` and `agentState`: no Loop carries a
+per-row finished-ness now, and every production read that asks whether work ended reads with `steps`. A delivery's own
+end marker survives only as an event, `ownEnd` (`{status, at}`), read as history: the stages a run reached, the run
+paragraph's gate and the observation store's activity time, never to decide whether a step or run has finished.
+`lib/live-console.js` itself decides no finished-ness and imports no marker parser.
 
 What the later pieces still own, each reading this rule when it lands: the observer, the ticket closer's lanes,
 liveness, `computeWait`, `isLoopTerminal`, the KPIs, the effort readout and the run records (P4); then the renames

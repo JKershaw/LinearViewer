@@ -39,6 +39,7 @@ import { FINDINGS_NONE } from '../../lib/close-out-findings.js';
 import { findRouteLayer } from './lib/route-layer.js';
 import { createPipelineMergeRecorder } from '../../lib/close-out-merges.js';
 import { CloseOutEventsStore } from '../../lib/close-out-events-store.js';
+import { stepValuesOf } from '../../lib/step-state.js';
 
 const URL_KEY = 'lin-4515-workspace';
 const TICKET = 'LIN-4515';
@@ -280,7 +281,10 @@ describe('witness 1b: a PR closed unmerged (finding-64d471fd)', () => {
 });
 
 describe('witness 3b: the backstop at the run lifecycle (finding-de843ab5)', () => {
-  const doneFeedback = (message) => [{ kind: 'system', message: `[done] ${message}` }];
+  // LIN-4623: the store stamps each entry's time, and hands the seam the step values the step-state rule derives after the
+  // write (`stepsAfterEntry`); `stepsAfter` derives them here by the same rule from the row as written.
+  const doneFeedback = (message) => [{ kind: 'system', message: `[done] ${message}`, timestamp: new Date(T0).toISOString() }];
+  const stepsAfter = (row, feedback) => stepValuesOf([{ ...row, status: 'taken', feedback }]);
   const rowOf = (over = {}) => ({ _id: RUN, urlKey: URL_KEY, kind: 'implementation', rootItemId: null, runRecordId: null, ...over });
   /** A backstop spy that records its calls and resolves, with the seam built around it. */
   async function seamWithSpy() {
@@ -295,7 +299,7 @@ describe('witness 3b: the backstop at the run lifecycle (finding-de843ab5)', () 
   async function feedbackOf(seam, row, text) {
     await seam.onTaken(row);
     const feedback = doneFeedback(text);
-    await seam.onFeedback(row, feedback[0], feedback);
+    await seam.onFeedback(row, feedback[0], feedback, stepsAfter(row, feedback));
     await drain();
     return feedback;
   }
@@ -324,8 +328,8 @@ describe('witness 3b: the backstop at the run lifecycle (finding-de843ab5)', () 
     const { seam, calls } = await seamWithSpy();
     const row = rowOf();
     await seam.onTaken(row);
-    const failed = [{ kind: 'system', message: '[failed] could not push' }];
-    await seam.onFeedback(row, failed[0], failed);
+    const failed = [{ kind: 'system', message: '[failed] could not push', timestamp: new Date(T0).toISOString() }];
+    await seam.onFeedback(row, failed[0], failed, stepsAfter(row, failed));
     await drain();
     assert.equal(calls.length, 0);
   });
@@ -338,7 +342,7 @@ describe('witness 3b: the backstop at the run lifecycle (finding-de843ab5)', () 
     await seam.onTaken(row);
     const feedback = doneFeedback(`PR ${PR_URL}`);
     const bound = new Promise((resolve) => setTimeout(() => resolve('held'), 2000));
-    const outcome = await Promise.race([seam.onFeedback(row, feedback[0], feedback).then(() => 'returned'), bound]);
+    const outcome = await Promise.race([seam.onFeedback(row, feedback[0], feedback, stepsAfter(row, feedback)).then(() => 'returned'), bound]);
     assert.equal(outcome, 'returned', 'onFeedback returns without waiting for the backstop');
   });
 
@@ -352,7 +356,7 @@ describe('witness 3b: the backstop at the run lifecycle (finding-de843ab5)', () 
     const original = console.log;
     console.log = (m) => logged.push(String(m));
     try {
-      await assert.doesNotReject(seam.onFeedback(row, feedback[0], feedback));
+      await assert.doesNotReject(seam.onFeedback(row, feedback[0], feedback, stepsAfter(row, feedback)));
       await drain();
     } finally { console.log = original; }
     assert.ok(logged.some((m) => m.includes('[change-backstop]') && m.includes('boom')), 'the fault is logged');

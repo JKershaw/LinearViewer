@@ -23,6 +23,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert';
 import { __internal } from '../../lib/pipeline-loops.js';
 import { sessionIsTerminal } from '../../routes/dashboard.js';
+import { withStepViewByRule } from '../fixtures/step-view-stub.js';
 
 const { _buildLoops, buildRuns } = __internal;
 
@@ -119,15 +120,20 @@ function abortRow(abortTo, overrides = {}) {
   };
 }
 
-function sessionFor(sessionId, { liveItems = [], historyItems = [] }) {
-  const loops = _buildLoops({ liveItems, historyItems, now: NOW });
-  const sessions = buildRuns(loops, { now: NOW });
+// LIN-4623: the loops a run read gives: every row taken (the orchestrator and worker fixtures are `taken`; LIN-4623 moved
+// them from the queue list, where a row reads queued by the rule), each with its step view by the step-state rule
+// (tests/fixtures/step-view-stub.js `withStepViewByRule`, as the store's `withLineage` read gives it). The abort and the
+// F1 guard are the rule's now (lib/step-state.js harvests aborts itself); the Loop builder folds nothing onto a target.
+function loopsFor({ historyItems = [] }) {
+  return _buildLoops({ historyItems: withStepViewByRule(historyItems, { now: NOW.getTime() }), now: NOW });
+}
+
+function sessionFor(sessionId, rows) {
+  const sessions = buildRuns(loopsFor(rows), { now: NOW });
   return { sessions, session: sessions.find(s => s.sessionId === sessionId) };
 }
 
-function loopsFor({ liveItems = [], historyItems = [] }) {
-  return _buildLoops({ liveItems, historyItems, now: NOW });
-}
+const iso = (v) => (v == null ? null : new Date(v).toISOString());
 
 // ─── F1: an earlier abort must never override a later genuine terminal ─────────
 // (LIN-1261) The abort's synthetic `[aborted]` entry is appended LAST and
@@ -143,42 +149,38 @@ describe('F1: abort vs a target that already carries its own terminal marker (LI
 
   test('earlier abort does NOT override a later [done] or rewind completedAt', () => {
     const loops = loopsFor({
-      liveItems: [orchestrator(), worker({ feedback: terminalMarker('done', DONE_TS) })],
-      historyItems: [abortRow('w1', { feedback: [{ message: '[aborted] cancelled', timestamp: EARLIER_ABORT_TS }] })]
+      historyItems: [orchestrator(), worker({ feedback: terminalMarker('done', DONE_TS) }), abortRow('w1', { feedback: [{ message: '[aborted] cancelled', timestamp: EARLIER_ABORT_TS }] })]
     });
     const workerLoop = loops.find(l => l.loopId === 'w1');
-    assert.strictEqual(workerLoop.terminalStatus, 'done', 'genuine later [done] is preserved');
-    assert.strictEqual(workerLoop.terminalCompletedAt, DONE_TS, 'completedAt is NOT rewound to the earlier abort');
+    assert.strictEqual(workerLoop.stepStatus, 'done', 'genuine later [done] is preserved');
+    assert.strictEqual(iso(workerLoop.stepCompletedAt), DONE_TS, 'completedAt is NOT rewound to the earlier abort');
   });
 
   test('earlier abort does NOT override a later [failed]', () => {
     const loops = loopsFor({
-      liveItems: [orchestrator(), worker({ feedback: terminalMarker('failed', DONE_TS) })],
-      historyItems: [abortRow('w1', { feedback: [{ message: '[aborted] cancelled', timestamp: EARLIER_ABORT_TS }] })]
+      historyItems: [orchestrator(), worker({ feedback: terminalMarker('failed', DONE_TS) }), abortRow('w1', { feedback: [{ message: '[aborted] cancelled', timestamp: EARLIER_ABORT_TS }] })]
     });
     const workerLoop = loops.find(l => l.loopId === 'w1');
-    assert.strictEqual(workerLoop.terminalStatus, 'failed');
-    assert.strictEqual(workerLoop.terminalCompletedAt, DONE_TS);
+    assert.strictEqual(workerLoop.stepStatus, 'failed');
+    assert.strictEqual(iso(workerLoop.stepCompletedAt), DONE_TS);
   });
 
   test('a genuinely LATER abort still wins (forward, not a rewind)', () => {
     const loops = loopsFor({
-      liveItems: [orchestrator(), worker({ feedback: terminalMarker('done', DONE_TS) })],
-      historyItems: [abortRow('w1', { feedback: [{ message: '[aborted] cancelled', timestamp: LATER_ABORT_TS }] })]
+      historyItems: [orchestrator(), worker({ feedback: terminalMarker('done', DONE_TS) }), abortRow('w1', { feedback: [{ message: '[aborted] cancelled', timestamp: LATER_ABORT_TS }] })]
     });
     const workerLoop = loops.find(l => l.loopId === 'w1');
-    assert.strictEqual(workerLoop.terminalStatus, 'aborted', 'the later abort is the real terminal event');
-    assert.strictEqual(workerLoop.terminalCompletedAt, LATER_ABORT_TS);
+    assert.strictEqual(workerLoop.stepStatus, 'aborted', 'the later abort is the real terminal event');
+    assert.strictEqual(iso(workerLoop.stepCompletedAt), LATER_ABORT_TS);
   });
 
   test('control: a running (non-terminal) target is still attributed aborted (A2 unchanged)', () => {
     const loops = loopsFor({
-      liveItems: [orchestrator(), worker({ feedback: heartbeat('2026-06-22T11:00:00.000Z') })],
-      historyItems: [abortRow('w1')]
+      historyItems: [orchestrator(), worker({ feedback: heartbeat('2026-06-22T11:00:00.000Z') }), abortRow('w1')]
     });
     const workerLoop = loops.find(l => l.loopId === 'w1');
-    assert.strictEqual(workerLoop.terminalStatus, 'aborted');
-    assert.strictEqual(workerLoop.terminalCompletedAt, ABORT_TS);
+    assert.strictEqual(workerLoop.stepStatus, 'aborted');
+    assert.strictEqual(iso(workerLoop.stepCompletedAt), ABORT_TS);
   });
 });
 
@@ -188,21 +190,19 @@ describe('anchor abort → session card terminal (LIN-1257)', () => {
   test('when abortTo names the anchor loop, sessionIsTerminal(session) === true', () => {
     // Anchor + one still-live worker; the abort targets the ANCHOR (ap-1).
     const { session } = sessionFor(SESSION_ID, {
-      liveItems: [orchestrator(), worker()],
-      historyItems: [abortRow(SESSION_ID)]
+      historyItems: [orchestrator(), worker(), abortRow(SESSION_ID)]
     });
     assert.ok(session, 'the autopilot session was reconstructed');
     // The anchor loop itself is now terminal (aborted)…
     const anchor = session.loops.find(l => l.loopId === SESSION_ID);
-    assert.strictEqual(anchor.terminalStatus, 'aborted');
+    assert.strictEqual(anchor.stepStatus, 'aborted');
     // …so the card follows the anchor and goes terminal — with NO roll-up code.
     assert.strictEqual(sessionIsTerminal(session), true);
   });
 
   test('control: the SAME session with no abort stays live (sessionIsTerminal === false)', () => {
     const { session } = sessionFor(SESSION_ID, {
-      liveItems: [orchestrator(), worker()],
-      historyItems: []
+      historyItems: [orchestrator(), worker(), ]
     });
     assert.ok(session);
     assert.strictEqual(sessionIsTerminal(session), false);
@@ -215,18 +215,17 @@ describe('worker abort → run row terminal, card stays live (LIN-1257)', () => 
   test('when abortTo names a worker under a live anchor, the run flips but the card does NOT', () => {
     // The abort targets the WORKER (w1); the anchor (ap-1) is untouched and live.
     const { session } = sessionFor(SESSION_ID, {
-      liveItems: [orchestrator(), worker()],
-      historyItems: [abortRow('w1')]
+      historyItems: [orchestrator(), worker(), abortRow('w1')]
     });
     assert.ok(session, 'the autopilot session was reconstructed');
 
     // The worker run row IS terminal (aborted) — the reported symptom is fixed.
     const workerLoop = session.loops.find(l => l.loopId === 'w1');
-    assert.strictEqual(workerLoop.terminalStatus, 'aborted', 'worker run row flips terminal');
+    assert.strictEqual(workerLoop.stepStatus, 'aborted', 'worker run row flips terminal');
 
     // The anchor was never aborted, so it stays non-terminal…
     const anchor = session.loops.find(l => l.loopId === SESSION_ID);
-    assert.strictEqual(anchor.terminalStatus, null, 'anchor keeps its running heartbeat');
+    assert.strictEqual(anchor.stepState, 'working', 'anchor keeps its running heartbeat');
 
     // …and the whole session card therefore stays LIVE (anchor-follow). This is the
     // guard against over-terminalizing a valid multi-worker session.
