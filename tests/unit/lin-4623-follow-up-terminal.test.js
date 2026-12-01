@@ -23,7 +23,7 @@ const at = (min) => new Date(NOW.getTime() - min * 60_000).toISOString();
 
 const row = (id, extra = {}) => ({
   id, issueIdentifier: 'LIN-1', kind: 'implementation', promptName: 'implementation', target: 'cli',
-  status: 'taken', dispatchedAt: at(120), resolvedAt: at(120), rootItemId: id, feedback: [], ...extra
+  status: 'taken', dispatchedAt: at(120), resolvedAt: at(120), stepId: id, feedback: [], ...extra
 });
 
 function loopsOf(historyItems, { agentStatusEntries = [], now = NOW } = {}) {
@@ -58,15 +58,15 @@ describe('LIN-4623: follow-up force reads the step-state rule (behaviours the ol
     assert.equal(forceOf([row('c', { feedback: [{ message: 'tool use heartbeat', timestamp: at(1) }] })], 'c'), false);
   });
   test('sibling isolation (LIN-1469 I1, LIN-1468): a sibling worker\'s [done] never forces another worker of the same run', () => {
-    const sup = row('sup', { kind: 'autopilot', sessionGroupId: 'sup', feedback: [{ message: 'tool use heartbeat', timestamp: at(1) }] });
-    const done = row('w1', { sessionId: 'sup', sessionGroupId: 'sup', feedback: [{ message: '[done] w1 finished', timestamp: at(30) }] });
-    const live = row('w2', { sessionId: 'sup', sessionGroupId: 'sup', feedback: [{ message: 'tool use heartbeat', timestamp: at(2) }] });
+    const sup = row('sup', { kind: 'autopilot', runId: 'sup', feedback: [{ message: 'tool use heartbeat', timestamp: at(1) }] });
+    const done = row('w1', { sessionId: 'sup', runId: 'sup', feedback: [{ message: '[done] w1 finished', timestamp: at(30) }] });
+    const live = row('w2', { sessionId: 'sup', runId: 'sup', feedback: [{ message: 'tool use heartbeat', timestamp: at(2) }] });
     assert.equal(forceOf([sup, done, live], 'w1'), true, 'the worker that finished forces');
     assert.equal(forceOf([sup, done, live], 'w2'), false, 'its sibling, still working, does not');
   });
   test('a rework after [done]: the tail delivery taken after the end does not force (the step is working again)', () => {
     const first = row('a', { feedback: [{ message: '[done] first pass', timestamp: at(90) }] });
-    const rework = row('a2', { rootItemId: 'a', followUpTo: 'a', kind: 'custom', dispatchedAt: at(60), resolvedAt: at(60) });
+    const rework = row('a2', { stepId: 'a', followUpTo: 'a', kind: 'custom', dispatchedAt: at(60), resolvedAt: at(60) });
     assert.equal(forceOf([first, rework], 'a2'), false);
   });
 });
@@ -88,13 +88,13 @@ describe('LIN-4623: where the step-state rule answers differently from the old i
     // Why: every delivery of a step reports the step's state (LIN-4620); a rework taken after [done] means the step is
     // working again, so following up on its first delivery must not override the live session's guard.
     const first = row('a', { feedback: [{ message: '[done] first pass', timestamp: at(90) }] });
-    const rework = row('a2', { rootItemId: 'a', followUpTo: 'a', kind: 'custom', dispatchedAt: at(60), resolvedAt: at(60) });
+    const rework = row('a2', { stepId: 'a', followUpTo: 'a', kind: 'custom', dispatchedAt: at(60), resolvedAt: at(60) });
     assert.equal(forceOf([first, rework], 'a'), false);
   });
   test('a quiet unfinished worker under an ended run forces (old: false)', () => {
     // Why: the run rule shows it stopped (a finished run never shows anything running), so its session is not live.
-    const sup = row('sup', { kind: 'autopilot', sessionGroupId: 'sup', feedback: [{ message: '[done] run finished', timestamp: at(40) }] });
-    const quiet = row('w1', { sessionId: 'sup', sessionGroupId: 'sup', feedback: [{ message: 'tool use heartbeat', timestamp: at(100) }] });
+    const sup = row('sup', { kind: 'autopilot', runId: 'sup', feedback: [{ message: '[done] run finished', timestamp: at(40) }] });
+    const quiet = row('w1', { sessionId: 'sup', runId: 'sup', feedback: [{ message: 'tool use heartbeat', timestamp: at(100) }] });
     assert.equal(forceOf([sup, quiet], 'w1'), true);
   });
 });

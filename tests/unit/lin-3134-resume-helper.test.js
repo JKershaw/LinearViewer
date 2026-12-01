@@ -267,7 +267,7 @@ describe('S3 — attach mode (full argument parity, finding 3)', () => {
   const LABEL = 'custom-attach-label';
   const mkStore = (calls) => ({ createToken: async (urlKey, opts) => { calls.push({ urlKey, opts }); return { token: 'plain-tok' }; } });
   // Today's exact plain createToken args for these cells (H9, review 1 finding 3).
-  // LIN-4492: every dispatch mint names its origin; these resumes name no run (no runRecordId key).
+  // LIN-4492: every dispatch mint names its origin; these resumes name no run (no passId key).
   const PLAIN_OPTS = { kind: 'bootstrap', scope: 'readWrite', label: LABEL, ttl: 48 * 60 * 60, createdBy: 'u1', origin: 'dispatch' };
 
   test('the providerUi fixture is capability-bearing (renders differently from null)', async () => {

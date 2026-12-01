@@ -2,7 +2,7 @@
  * LIN-4620 (P1 of LIN-4617): wakes carry their target's step id from creation, stored wakes are backfilled, and a
  * sibling's fan-out landing mid-recompute is healed by the compare-and-set.
  *
- *   - `_deliverWake` stamps a wake row's `rootItemId` with its target's step (`wakeStepIdOf`), so the indexed
+ *   - `_deliverWake` stamps a wake row's `stepId` with its target's step (`wakeStepIdOf`), so the indexed
  *     `{urlKey, stepId}` member read and the fan-out reach it from its first moment.
  *   - `backfillWakeStepIds` (the boot step in server.js) stamps wakes stored before that, by the same membership rule:
  *     a chain of wakes resolves to the first non-wake target's step, a target that is gone gives `followUpTo`.
@@ -227,7 +227,7 @@ describe('race: a sibling\'s fan-out lands mid-recompute and the compare-and-set
       history.updateOne = real;
     }
     assert.ok(raced, 'the fan-out landed mid-recompute');
-    assert.equal(writes[0], 0, 'the first write lost: the fan-out bumped lineageBasis under it');
+    assert.equal(writes[0], 0, 'the first write lost: the fan-out bumped stepBasis under it');
     assert.equal(writes[1], 1, 'the retry won');
     const row = await history.findOne({ _id: 'wake' });
     assert.equal(row.stepFeedbackCount, 1, 'holding the post-fan-out count (the sibling\'s entry, counted once)');

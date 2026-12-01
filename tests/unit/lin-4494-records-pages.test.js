@@ -501,10 +501,10 @@ describe('the session page: the run account', () => {
     assert.equal(await readRunAccount(store, readRow, URL_KEY, { loops: [] }), null);
   });
 
-  test('a follow-up row reads the run it resumes: session -> row -> run, through the row\'s runRecordId', async () => {
+  test('a follow-up row reads the run it resumes: session -> row -> run, through the row\'s passId', async () => {
     await store.openRun(URL_KEY, { id: 'row-origin', stage: 'implementation', lineage: 'row-origin', at: '2026-11-19T10:00:00.000Z' });
     await store.endRun(URL_KEY, 'row-origin', { state: 'done', account: 'The run said this.', at: '2026-11-19T10:05:00.000Z' });
-    const rows = { 'row-follow': historyRow('row-follow', { kind: 'custom', runRecordId: 'row-origin' }) };
+    const rows = { 'row-follow': historyRow('row-follow', { kind: 'custom', passId: 'row-origin' }) };
     const readRow = async (_urlKey, id) => rows[id] ?? null;
     assert.equal(await readRunAccount(store, readRow, URL_KEY, { loops: [{ loopId: 'row-follow' }] }), 'The run said this.');
   });
@@ -512,7 +512,7 @@ describe('the session page: the run account', () => {
   test('a session made only of a follow-up row shows the run account through the real session route', async () => {
     await store.openRun(URL_KEY, { id: 'row-origin', stage: 'implementation', lineage: 'row-origin', at: new Date(Date.now() - 60_000).toISOString() });
     await store.endRun(URL_KEY, 'row-origin', { state: 'done', account: 'Shipped the footer on the follow-up path.', at: new Date().toISOString() });
-    const follow = historyRow('row-follow', { kind: 'custom', sessionId: 'sess-follow', runRecordId: 'row-origin' });
+    const follow = historyRow('row-follow', { kind: 'custom', sessionId: 'sess-follow', passId: 'row-origin' });
     const origin = historyRow('row-origin', { sessionId: 'sess-origin' });
     const items = { live: [], history: [origin, follow] };
     const app = express();

@@ -107,7 +107,7 @@ const get = (id, token) => rh.get(`/api/proxy/records/${id}`, token);
 /** The stage's own change write, through the route, filed by its run. Returns the change's id. */
 async function addChange(n, sha) {
   prs.set(n, { sha, merged: false });
-  const r = await post(tokens.impl, { kind: 'change', in: taskId, ref: prUrl(n), head: sha, run: 'row-impl' });
+  const r = await post(tokens.impl, { kind: 'change', in: taskId, ref: prUrl(n), head: sha, pass: 'row-impl' });
   assert.equal(r.status, 201, `the change write was refused: ${JSON.stringify(r.body)}`);
   return r.body.id;
 }
@@ -126,12 +126,12 @@ const clock = (iso) => { store.now = () => new Date(iso); };
 
 /** A review verdict body on the changes named, with the judge's heads. */
 const reviewVerdict = (on, heads, extra = {}) => ({
-  kind: 'verdict', judgement: 'review', outcome: 'approve', reasoning: 'read at the head named', on, heads, run: 'row-review', ...extra,
+  kind: 'verdict', judgement: 'review', outcome: 'approve', reasoning: 'read at the head named', on, heads, pass: 'row-review', ...extra,
 });
 
 /** A blind read's verdict body on the changes named, with the judge's heads. */
 const blindVerdict = (on, heads) => ({
-  kind: 'verdict', judgement: 'blind-read', outcome: 'same', reasoning: 'the change reads as it did', on, heads, run: 'row-blind',
+  kind: 'verdict', judgement: 'blind-read', outcome: 'same', reasoning: 'the change reads as it did', on, heads, pass: 'row-blind',
 });
 
 /** The version numbers a record's `on` link pins to, e.g. ['ch-1@1']. */
@@ -163,7 +163,7 @@ describe('witness 1: a verdict pinned to the head its judge read stays on it aft
 });
 
 describe('witness 1 (route refresh): the route refreshes after it pins', () => {
-  test('the judge read H1, the PR is at H2 and no refresh has run: the verdict pins H1 and is stale on return', async () => {
+  test('the judge read H1, the PR is at H2 and no refresh has pass: the verdict pins H1 and is stale on return', async () => {
     const changeId = await addChange(41, 'H1');
     prs.set(41, { sha: 'H2', merged: false });
     const v = await post(tokens.review, reviewVerdict([changeId], { [changeId]: 'H1' }));
@@ -177,7 +177,7 @@ describe('witness 1 (route refresh): the route refreshes after it pins', () => {
 describe('witness 2: a verdict with no head is refused', () => {
   test('a verdict on a change with no head named in heads is refused, and the refusal names the heads field', async () => {
     const changeId = await addChange(41, 'H1');
-    const r = await post(tokens.review, { kind: 'verdict', judgement: 'review', outcome: 'approve', reasoning: 'no head given', on: [changeId], run: 'row-review' });
+    const r = await post(tokens.review, { kind: 'verdict', judgement: 'review', outcome: 'approve', reasoning: 'no head given', on: [changeId], pass: 'row-review' });
     assert.equal(r.status, 422, `a verdict with no head was accepted: ${JSON.stringify(r.body)}`);
     assert.ok(r.body.problems?.some((p) => p.field === 'heads'), `the refusal does not name heads: ${JSON.stringify(r.body)}`);
     assert.equal((await store.find(URL_KEY, { kind: 'verdict' })).length, 0, 'nothing was written');
@@ -187,17 +187,17 @@ describe('witness 2: a verdict with no head is refused', () => {
 describe('witness 2 (other write paths): a change cannot be attached to a verdict by link or revise without its head', () => {
   test('link and revise that add a change to a verdict are refused without its head, and pin it to the sha named', async () => {
     const changeId = await addChange(41, 'H1');
-    const f = await post(tokens.review, { kind: 'finding', in: taskId, to: 'review', says: 'Check the footer.', how: 'run it', run: 'row-review' });
+    const f = await post(tokens.review, { kind: 'finding', in: taskId, to: 'review', says: 'Check the footer.', how: 'run it', pass: 'row-review' });
     assert.equal(f.status, 201, JSON.stringify(f.body));
     const v = await post(tokens.review, reviewVerdict([f.body.id], {}));
     assert.equal(v.status, 201, JSON.stringify(v.body));
-    const linkBare = await rh.post(`/api/proxy/records/${v.body.id}/link`, tokens.review, { on: changeId, run: 'row-review' });
+    const linkBare = await rh.post(`/api/proxy/records/${v.body.id}/link`, tokens.review, { on: changeId, pass: 'row-review' });
     assert.equal(linkBare.status, 422, `a bare link to a change was accepted: ${JSON.stringify(linkBare.body)}`);
     assert.ok(linkBare.body.problems?.some((p) => p.field === 'heads'), JSON.stringify(linkBare.body));
-    const linkPinned = await rh.post(`/api/proxy/records/${v.body.id}/link`, tokens.review, { on: changeId, heads: { [changeId]: 'H1' }, run: 'row-review' });
+    const linkPinned = await rh.post(`/api/proxy/records/${v.body.id}/link`, tokens.review, { on: changeId, heads: { [changeId]: 'H1' }, pass: 'row-review' });
     assert.equal(linkPinned.status, 200, JSON.stringify(linkPinned.body));
     assert.ok(onOf(linkPinned.body).includes(`${changeId}@1`), `the link did not pin the change to H1: ${JSON.stringify(linkPinned.body.links)}`);
-    const reviseBare = await rh.post(`/api/proxy/records/${v.body.id}/revise`, tokens.review, { on: changeId, reason: 'add the change', run: 'row-review' });
+    const reviseBare = await rh.post(`/api/proxy/records/${v.body.id}/revise`, tokens.review, { on: changeId, reason: 'add the change', pass: 'row-review' });
     assert.equal(reviseBare.status, 422, `a bare revise adding a change was accepted: ${JSON.stringify(reviseBare.body)}`);
   });
 });
@@ -244,7 +244,7 @@ describe('witness 3: a blind read names exactly the landing (one landing functio
 describe('witness 4: conditions are written before the approval, and a run killed in between leaves close-out held', () => {
   test('an approve-with-conditions writes its finding to close-out about the change first, then the approval, which is the later record', async () => {
     const changeId = await addChange(41, 'H1');
-    const f = await post(tokens.review, { kind: 'finding', in: taskId, to: 'close-out', about: [changeId], says: 'Add the footer test.', how: 'run the footer test', run: 'row-review' });
+    const f = await post(tokens.review, { kind: 'finding', in: taskId, to: 'close-out', about: [changeId], says: 'Add the footer test.', how: 'run the footer test', pass: 'row-review' });
     assert.equal(f.status, 201, `the condition finding was refused: ${JSON.stringify(f.body)}`);
     const v = await post(tokens.review, reviewVerdict([changeId], { [changeId]: 'H1' }));
     assert.equal(v.status, 201, `the approval was refused: ${JSON.stringify(v.body)}`);
@@ -255,7 +255,7 @@ describe('witness 4: conditions are written before the approval, and a run kille
 
   test('a run killed after its condition findings and before its approval: close-out is held, and no approval exists', async () => {
     const changeId = await addChange(41, 'H1');
-    const f = await post(tokens.review, { kind: 'finding', in: taskId, to: 'close-out', about: [changeId], says: 'Add the footer test.', how: 'run the footer test', run: 'row-review' });
+    const f = await post(tokens.review, { kind: 'finding', in: taskId, to: 'close-out', about: [changeId], says: 'Add the footer test.', how: 'run the footer test', pass: 'row-review' });
     assert.equal(f.status, 201, `the condition finding was refused: ${JSON.stringify(f.body)}`);
     // The run dies here: no approval is written.
     assert.equal((await store.find(URL_KEY, { kind: 'verdict' })).length, 0, 'no approval was written');
@@ -382,7 +382,7 @@ describe('witness 4 : the conditions contract', () => {
 
   test('an approval written after its condition finding holds close-out until close-out ends the finding', async () => {
     const changeId = await addChange(41, 'H1');
-    const f = await post(tokens.review, { kind: 'finding', in: taskId, to: 'close-out', about: [changeId], says: 'Add the footer test.', how: 'run the footer test', run: 'row-review' });
+    const f = await post(tokens.review, { kind: 'finding', in: taskId, to: 'close-out', about: [changeId], says: 'Add the footer test.', how: 'run the footer test', pass: 'row-review' });
     assert.equal(f.status, 201, JSON.stringify(f.body));
     const v = await post(tokens.review, reviewVerdict([changeId], { [changeId]: 'H1' }));
     assert.equal(v.status, 201, JSON.stringify(v.body));
@@ -409,12 +409,12 @@ describe('witness 5 : the summary path', () => {
 
   test('a link to a verdict is a new version and posts its summary once more', async () => {
     const changeId = await addChange(41, 'H1');
-    const f = await post(tokens.review, { kind: 'finding', in: taskId, to: 'review', says: 'Check the footer.', how: 'run it', run: 'row-review' });
+    const f = await post(tokens.review, { kind: 'finding', in: taskId, to: 'review', says: 'Check the footer.', how: 'run it', pass: 'row-review' });
     assert.equal(f.status, 201, JSON.stringify(f.body));
     const v = await post(tokens.review, reviewVerdict([f.body.id], {}));
     assert.equal(v.status, 201, JSON.stringify(v.body));
     const before = tracker.comments.length;
-    const linked = await rh.post(`/api/proxy/records/${v.body.id}/link`, tokens.review, { on: changeId, heads: { [changeId]: 'H1' }, run: 'row-review' });
+    const linked = await rh.post(`/api/proxy/records/${v.body.id}/link`, tokens.review, { on: changeId, heads: { [changeId]: 'H1' }, pass: 'row-review' });
     assert.equal(linked.status, 200, JSON.stringify(linked.body));
     assert.equal(tracker.comments.length, before + 1, 'the new version posted exactly one summary');
     assert.ok(tracker.comments.at(-1).body.startsWith(SUMMARY_LEAD), 'the summary opens with the mark');
@@ -423,7 +423,7 @@ describe('witness 5 : the summary path', () => {
 });
 
 describe('close-out witness A: `on` under links is read as `on` beside the fields (findings 356a11ca, 369e09dc)', () => {
-  const nested = (on, heads, extra = {}) => ({ kind: 'verdict', judgement: 'review', outcome: 'approve', reasoning: 'read at the head named', links: { on }, ...(heads ? { heads } : {}), run: 'row-review', ...extra });
+  const nested = (on, heads, extra = {}) => ({ kind: 'verdict', judgement: 'review', outcome: 'approve', reasoning: 'read at the head named', links: { on }, ...(heads ? { heads } : {}), pass: 'row-review', ...extra });
 
   test('a verdict naming its change under links.on with no head is refused, naming heads, and nothing is written', async () => {
     const changeId = await addChange(41, 'H1');
@@ -455,20 +455,20 @@ describe('close-out witness A: `on` under links is read as `on` beside the field
   test('a blind read naming a subset of the landing under links.on is refused, naming on', async () => {
     const a = await addChange(41, 'HA');
     await addChange(42, 'HB');
-    const r = await post(tokens.blind, { kind: 'verdict', judgement: 'blind-read', outcome: 'same', reasoning: 'the change reads as it did', links: { on: [a] }, heads: { [a]: 'HA' }, run: 'row-blind' });
+    const r = await post(tokens.blind, { kind: 'verdict', judgement: 'blind-read', outcome: 'same', reasoning: 'the change reads as it did', links: { on: [a] }, heads: { [a]: 'HA' }, pass: 'row-blind' });
     assert.equal(r.status, 422, `a subset blind read via links.on was accepted: ${JSON.stringify(r.body)}`);
     assert.ok(r.body.problems?.some((p) => p.field === 'on'), JSON.stringify(r.body));
   });
 
   test('revise adding links.on without heads is refused; with heads it pins to the sha named', async () => {
     const changeId = await addChange(41, 'H1');
-    const f = await post(tokens.review, { kind: 'finding', in: taskId, to: 'review', says: 'Check the footer.', how: 'run it', run: 'row-review' });
+    const f = await post(tokens.review, { kind: 'finding', in: taskId, to: 'review', says: 'Check the footer.', how: 'run it', pass: 'row-review' });
     const v = await post(tokens.review, reviewVerdict([f.body.id], {}));
     assert.equal(v.status, 201, JSON.stringify(v.body));
-    const bare = await rh.post(`/api/proxy/records/${v.body.id}/revise`, tokens.review, { links: { on: [changeId] }, reason: 'add the change', run: 'row-review' });
+    const bare = await rh.post(`/api/proxy/records/${v.body.id}/revise`, tokens.review, { links: { on: [changeId] }, reason: 'add the change', pass: 'row-review' });
     assert.equal(bare.status, 422, `a links.on revise with no head was accepted: ${JSON.stringify(bare.body)}`);
     assert.ok(bare.body.problems?.some((p) => p.field === 'heads'), JSON.stringify(bare.body));
-    const pinned = await rh.post(`/api/proxy/records/${v.body.id}/revise`, tokens.review, { links: { on: [changeId] }, heads: { [changeId]: 'H1' }, reason: 'add the change', run: 'row-review' });
+    const pinned = await rh.post(`/api/proxy/records/${v.body.id}/revise`, tokens.review, { links: { on: [changeId] }, heads: { [changeId]: 'H1' }, reason: 'add the change', pass: 'row-review' });
     assert.equal(pinned.status, 200, JSON.stringify(pinned.body));
     assert.ok(onOf(pinned.body).includes(`${changeId}@1`), `not pinned to H1: ${JSON.stringify(pinned.body.links)}`);
   });
@@ -486,9 +486,9 @@ describe('close-out witness A: `on` under links is read as `on` beside the field
 describe('close-out witness B: only a verdict rests on a head (finding 804994d8)', () => {
   test('a finding on a change needs no head, and one carrying heads is refused as misplaced', async () => {
     const changeId = await addChange(41, 'H1');
-    const plain = await post(tokens.review, { kind: 'finding', in: taskId, to: 'close-out', on: [changeId], says: 'Add the footer test.', how: 'run the footer test', run: 'row-review' });
+    const plain = await post(tokens.review, { kind: 'finding', in: taskId, to: 'close-out', on: [changeId], says: 'Add the footer test.', how: 'run the footer test', pass: 'row-review' });
     assert.equal(plain.status, 201, `a finding on a change was refused for want of a head: ${JSON.stringify(plain.body)}`);
-    const withHeads = await post(tokens.review, { kind: 'finding', in: taskId, to: 'close-out', on: [changeId], heads: { [changeId]: 'H1' }, says: 'Again.', how: 'run it', run: 'row-review' });
+    const withHeads = await post(tokens.review, { kind: 'finding', in: taskId, to: 'close-out', on: [changeId], heads: { [changeId]: 'H1' }, says: 'Again.', how: 'run it', pass: 'row-review' });
     assert.equal(withHeads.status, 422, JSON.stringify(withHeads.body));
     assert.ok(withHeads.body.problems?.some((p) => p.field === 'heads' && /verdict/.test(p.message)), JSON.stringify(withHeads.body));
   });
@@ -540,7 +540,7 @@ describe('close-out witness D: a merged change that takes a later version stays 
     const r = await post(tokens.review, reviewVerdict([b], { [b]: 'HB' }));
     assert.equal(r.status, 201, JSON.stringify(r.body));
     // A is merged (ended at 11:30, before the cut at 11:50). A later link gives it a new version at 12:40, after the cut.
-    const f = await post(tokens.review, { kind: 'finding', in: taskId, to: 'project', says: 'A note about A.', how: 'none', run: 'row-review' });
+    const f = await post(tokens.review, { kind: 'finding', in: taskId, to: 'project', says: 'A note about A.', how: 'none', pass: 'row-review' });
     assert.equal(f.status, 201, JSON.stringify(f.body));
     clock('2026-11-21T12:40:00.000Z');
     const linked = await writes.link({ urlKey: URL_KEY, id: a, links: { about: [f.body.id] }, by: 'review' });

@@ -63,7 +63,7 @@ describe('the run opens when its row is taken', () => {
     const woken = await seam.onTaken(row({ _id: 'row-wake', kind: 'wake', passId: 'row-impl', stepId: 'row-wake-root' }));
     assert.equal(woken.id, 'row-impl');
     assert.equal(woken.state, 'open');
-    assert.equal(woken.step, 'row-root', 'a wake\'s own rootItemId is not its run\'s lineage (lib/run-lineage.js)');
+    assert.equal(woken.step, 'row-root', 'a wake\'s own stepId is not its run\'s lineage (lib/run-lineage.js)');
   });
 
   test('a kind-less custom resume reopens the ended run it carries, as a new version', async () => {

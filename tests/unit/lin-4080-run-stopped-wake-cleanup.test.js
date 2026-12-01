@@ -175,7 +175,7 @@ describe('LIN-4080 W6 — no over-reach', () => {
   test('a queued non-wake row of the stopped run is not touched by the cleanup', async () => {
     const { store, collection, historyCollection } = makeStore();
     const run = await autopilot(store);
-    const note = await store.addItem(URL_KEY, { prompt: 'note', kind: 'implementation', followUpTo: run._id, rootItemId: run._id });
+    const note = await store.addItem(URL_KEY, { prompt: 'note', kind: 'implementation', followUpTo: run._id, stepId: run._id });
     const abort = await store.addItem(URL_KEY, { abort: true, abortTo: run._id, target: 'cli' });
 
     await postOn(store, abort, ABORTED);

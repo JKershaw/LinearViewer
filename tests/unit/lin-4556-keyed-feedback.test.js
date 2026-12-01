@@ -235,9 +235,9 @@ describe('LIN-4556: addFeedback with a key (MangoDB)', () => {
     }
 
     const doneKey = `${KEY}:done`;
-    const first = await store.addFeedback(child._id, URL_KEY, { message: '[done] shipped', rootItemId: '22222222-2222-4222-8222-222222222222', key: doneKey }, LABEL);
+    const first = await store.addFeedback(child._id, URL_KEY, { message: '[done] shipped', stepId: '22222222-2222-4222-8222-222222222222', key: doneKey }, LABEL);
     const after1 = { ...calls };
-    const second = await store.addFeedback(child._id, URL_KEY, { message: '[done] shipped', rootItemId: '22222222-2222-4222-8222-222222222222', key: doneKey }, LABEL);
+    const second = await store.addFeedback(child._id, URL_KEY, { message: '[done] shipped', stepId: '22222222-2222-4222-8222-222222222222', key: doneKey }, LABEL);
 
     // The wake enqueue itself was already once-only per producing item (LIN-1357's CAS); what the
     // key adds is that the duplicate runs none of the post-append steps at all.

@@ -192,7 +192,7 @@ export async function getJson(app, path) {
   }
 }
 
-/** The anchors (rootItemId) of a set of rows, deduplicated. */
+/** The anchors (stepId) of a set of rows, deduplicated. */
 const anchorsOf = (rows) => [...new Set(rows.map(r => r.stepId ?? r._id ?? r.id).filter(Boolean))];
 
 /**
@@ -271,7 +271,7 @@ function sessionLoops(corpus) {
 
 /**
  * The corpus's request records as the store's loader returns them (LIN-4201): `corpus.requestRecords` maps a lineage
- * anchor (the row that posted them) to its records. Each is stamped with that anchor as `rootItemId` (the posting
+ * anchor (the row that posted them) to its records. Each is stamped with that anchor as `stepId` (the posting
  * row's CURRENT anchor, as listForAnchors relabels), the posting row as `itemId`, the workspace, and the producer's
  * harness: every corpus record is a claude-code transcript's.
  */

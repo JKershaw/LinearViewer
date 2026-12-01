@@ -175,10 +175,10 @@ function selector(reply = '## Reasoning\nThe plan is approved.\n→ **implementa
 }
 
 // Dispatch rows as the store formats them.
-const silentRow = (kind, dispatched, issueIdentifier = 'LW-1', over = {}) => ({ id: `${kind}-${dispatched}`, kind, status: 'taken', issueIdentifier, dispatchedAt: T(dispatched), rootItemId: `${kind}-${dispatched}`,
+const silentRow = (kind, dispatched, issueIdentifier = 'LW-1', over = {}) => ({ id: `${kind}-${dispatched}`, kind, status: 'taken', issueIdentifier, dispatchedAt: T(dispatched), stepId: `${kind}-${dispatched}`,
   feedback: [{ kind: 'progress', message: '[working] started', timestamp: T(dispatched) }], ...over });
 const queuedRow = (kind, dispatched, issueIdentifier = 'LW-1') => ({ id: `${kind}-${dispatched}`, kind, status: 'pending', issueIdentifier, dispatchedAt: T(dispatched) });
-const endedRow = (kind, dispatched, ended, message = '[done] finished', issueIdentifier = 'LW-1') => ({ id: `${kind}-${dispatched}`, kind, status: 'taken', issueIdentifier, dispatchedAt: T(dispatched), rootItemId: `${kind}-${dispatched}`,
+const endedRow = (kind, dispatched, ended, message = '[done] finished', issueIdentifier = 'LW-1') => ({ id: `${kind}-${dispatched}`, kind, status: 'taken', issueIdentifier, dispatchedAt: T(dispatched), stepId: `${kind}-${dispatched}`,
   feedback: [{ kind: 'progress', message: '[working] started', timestamp: T(dispatched) }, { kind: 'progress', message, timestamp: T(ended) }] });
 
 const recommendAndDispatch = (opts, body = { issueIdentifier: 'LW-1' }) => request(proxyApp(opts), '/api/proxy/recommend-and-dispatch', { method: 'POST', body });
@@ -373,7 +373,7 @@ describe('wired: the operator\'s escapes still dispatch (acceptance 2)', () => {
     const asks = selector();
     const items = [];
     const LIVE = '11111111-2222-4333-8444-555555555555';
-    const res = await recommendAndDispatch({ rows: [silentRow('plan', '10:00', 'LW-1', { id: LIVE, rootItemId: LIVE })], items }, { issueIdentifier: 'LW-1', followUpTo: LIVE });
+    const res = await recommendAndDispatch({ rows: [silentRow('plan', '10:00', 'LW-1', { id: LIVE, stepId: LIVE })], items }, { issueIdentifier: 'LW-1', followUpTo: LIVE });
     assert.notEqual(res.body?.code, STAGE_IN_FLIGHT_CODE, JSON.stringify(res.body));
     assert.equal(res.status, 201, JSON.stringify(res.body));
     assert.equal(asks.length, 1);
@@ -459,7 +459,7 @@ describe('W13: the agent instructions name the shared code, imported, and not th
 
 // ── LIN-4459: a stage parked [pending] ends with its lineage ──────────────────
 // Rows here are the real store's: a DispatchQueueStore over the Mango harness, written through
-// addItem / takeItem / addFeedback, so the rootItemId, followUpTo, heldWakeFor and entry tags are
+// addItem / takeItem / addFeedback, so the stepId, followUpTo, heldWakeFor and entry tags are
 // the ones production writes. The stage's own row reads running while parked; its follow-up
 // (a ci-wake `custom` row, or a held-wake holder) can end the lineage on a person's word.
 
@@ -485,10 +485,10 @@ describe('LIN-4459: a stage parked [pending] is not live once its lineage ends b
     if (follow) {
       const row = await store.addItem(U, {
         prompt: 'f', promptName: follow.kind, kind: follow.kind, issueIdentifier: ISSUE, dispatchedBy: 'acct', target: 'cli',
-        followUpTo: stage._id, rootItemId: stage._id, ...(follow.heldWakeFor ? { heldWakeFor: stage._id } : {})
+        followUpTo: stage._id, stepId: stage._id, ...(follow.heldWakeFor ? { heldWakeFor: stage._id } : {})
       });
       await store.takeItem(row._id, U);
-      await store.addFeedback(row._id, U, { message: follow.message, rootItemId: stage._id }, null);
+      await store.addFeedback(row._id, U, { message: follow.message, stepId: stage._id }, null);
     }
     return stage._id;
   }

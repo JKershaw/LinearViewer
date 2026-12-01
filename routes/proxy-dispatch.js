@@ -19,7 +19,6 @@ import { isEndedState } from '../lib/step-state.js';
 import { buildQueuedPollWarning, getConsumerLastSeenAt } from '../lib/consumer-poll-warning.js';
 import { redactSessionItem } from '../lib/dispatch-session-redaction.js';
 import { enterProxyDispatch, enterRecommendDispatch, enterPeriodicalMint, refuseWithoutStore, rejectAudited } from '../lib/dispatch-entrance.js';
-import { reportsToOf, stepIdOf, withOldNames } from '../lib/wire-names.js';
 
 // Dispatch input limits. The prompt/url caps for the POST /dispatch payload now
 // live in lib/dispatch-validation.js (shared with the session-auth twin via
@@ -84,9 +83,7 @@ function formatDispatchWatch(item, meta = null, wakeShadow = null, liveConsumerL
     abort: item.abort === true,
     abortTo: item.abortTo || null,
     cascade: item.cascade === true,
-    // The reports-to edge under both names until R4 (lib/wire-names.js).
-    sessionId: reportsToOf(item),
-    reportsTo: reportsToOf(item),
+    reportsTo: item.reportsTo || null,
     // Scope bound (LIN-1751): visible on the poll/watch response like every
     // other stored field, so a caller inspecting its own run can see the
     // declared budget without guessing. null ⇒ unbounded.
@@ -131,8 +128,7 @@ function formatDispatchWatch(item, meta = null, wakeShadow = null, liveConsumerL
       };
       // Additive-only (LIN-1297 idiom, matching _formatFeedbackEntries):
       // assign only when present, never emit `stepId: null` (LIN-1468).
-      // Both names until R4 (lib/wire-names.js), as _formatFeedbackEntries does.
-      if (stepIdOf(f)) Object.assign(entry, withOldNames({ stepId: stepIdOf(f) }));
+      if (f.stepId) entry.stepId = f.stepId;
       // Additive-only (LIN-1297 idiom, matching _formatFeedbackEntries):
       // assign only when present, never emit `kind: null` (LIN-1475).
       if (f.kind) entry.kind = f.kind;
@@ -423,11 +419,10 @@ export function createDispatchRoutes({
         issueUrl: i.issueUrl,
         target: i.target,
         // LIN-2975: budget/lineage fields (present on the detail/watch read
-        // above) so a list reader can confirm sessionId/maxTasks stamping
+        // above) so a list reader can confirm reportsTo/maxTasks stamping
         // without a per-row GET. Explicit allow-list keys, not a spread of
         // `i` — see the bootstrapToken caveat below.
-        sessionId: reportsToOf(i),
-        reportsTo: reportsToOf(i),
+        reportsTo: i.reportsTo || null,
         maxTasks: i.maxTasks ?? null,
         dispatchedAt: i.dispatchedAt,
         // resolvedAt = take/archive time; completedAt = real completion (null until terminal).
@@ -629,8 +624,7 @@ export function createDispatchRoutes({
         issueUrl: item.issueUrl || null,
         target: item.target,
         followUpTo: item.followUpTo || null,
-        sessionId: reportsToOf(item),
-        reportsTo: reportsToOf(item),
+        reportsTo: item.reportsTo || null,
         dispatchedAt: item.dispatchedAt
       });
     } catch (err) {

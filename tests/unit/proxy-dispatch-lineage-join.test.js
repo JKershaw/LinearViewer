@@ -7,7 +7,7 @@
  * row) used to freeze the ORIGINAL row's `feedbackCount`/`completedAt`/`status`
  * at the moment of repoint, because the list endpoint only ever read a row's
  * own stored feedback. This derives those three fields from the row's whole
- * `rootItemId` lineage instead: batch-fetch every OTHER row sharing an anchor
+ * `stepId` lineage instead: batch-fetch every OTHER row sharing an anchor
  * in one indexed query, merge (lib/dispatch-terminal.js's mergeLineageFeedback),
  * THEN apply the existing LIN-1261 abort attribution on top — ordering is
  * load-bearing (T6c).
@@ -151,7 +151,7 @@ describe('LIN-1470 — lineage join, FIX-PROVING (fail against pre-change code)'
       id: 'modern-child', stepId: 'm-root',
       feedback: [{ message: '[done] x', stepId: 'm-root', timestamp: T2 }]
     });
-    // A row with an explicit null doc-level rootItemId and no entry-level
+    // A row with an explicit null doc-level stepId and no entry-level
     // fallback either — the anchor MUST fall through to its own id. An
     // implementation reading `item.stepId` alone (no `?? item.id`
     // fallback) would put a literal `null` into the $in array here.
@@ -194,7 +194,7 @@ describe('LIN-1470 — lineage join, FIX-PROVING (fail against pre-change code)'
 
 describe('LIN-1470 — lineage join, STANDING GUARD / CHARACTERIZATION (pass before and after)', () => {
   // Review F6 (verified, not taken on restatement): T3 does NOT catch a
-  // coherent re-key of the anchor to sessionId/sessionGroupId (anchor +
+  // coherent re-key of the anchor to sessionId/runId (anchor +
   // query field + sibling grouping all switched together) — re-running that
   // exact mutation leaves T3 green, because wa/wb's feedback entries carry
   // `stepId: 'wa-root'`/`'wb-root'`, and mergeLineageFeedback's
@@ -202,13 +202,13 @@ describe('LIN-1470 — lineage join, STANDING GUARD / CHARACTERIZATION (pass bef
   // rejects them against the wrong anchor regardless of which field the
   // candidate query and grouping used. T1/T2a/T2b/T5/T6c are what actually
   // catch that mutation (their fixtures tag feedback entries with the SAME
-  // rootItemId as the row, so a wrong anchor lets the entry filter through).
+  // stepId as the row, so a wrong anchor lets the entry filter through).
   // Only disabling the entry-level filter TOO makes T3 fail — verified by
   // doing exactly that. So T3 is still real coverage (LIN-1461: shared
-  // sessionId/sessionGroupId must not collapse distinct lineages), just not
+  // sessionId/runId must not collapse distinct lineages), just not
   // for the anchor-rekey mutation class; it's two independent layers, and
   // this test pins the entry-level one when the anchor itself is correct.
-  test('T3 — sibling non-collapse (LIN-1461 standing guard): shared sessionId/sessionGroupId must NOT merge distinct rootItemIds', async () => {
+  test('T3 — sibling non-collapse (LIN-1461 standing guard): shared sessionId/runId must NOT merge distinct rootItemIds', async () => {
     const wa = row({
       id: 'wa', stepId: 'wa-root', sessionId: 'orch-1', runId: 'orch-1',
       feedback: [{ message: '[done] wa finished', stepId: 'wa-root', timestamp: T1 }]
@@ -220,7 +220,7 @@ describe('LIN-1470 — lineage join, STANDING GUARD / CHARACTERIZATION (pass bef
     const { app } = await buildApp({ history: [wa, wb] });
     const { body } = await get(app, '/api/proxy/dispatch');
     const item = body.items.find(i => i.id === 'wb');
-    assert.notEqual(item.status, 'done', 'wb must NOT inherit wa\'s terminal via the shared sessionId/sessionGroupId — that is the LIN-1461 bug');
+    assert.notEqual(item.status, 'done', 'wb must NOT inherit wa\'s terminal via the shared sessionId/runId — that is the LIN-1461 bug');
     assert.equal(item.completedAt, null);
     assert.equal(item.feedbackCount, 1, 'wb keeps only its own entry');
   });
@@ -254,7 +254,7 @@ describe('LIN-1470 — beat 4 audit finding: queued rows must not join the linea
     // The common real trigger: a human replies to a FINISHED session
     // (session.js's reply box, LIN-1004) — POSTs a new dispatch with
     // followUpTo=<finished session>, target cli/web. dispatch-factory.js
-    // inherits rootItemId onto the new item the same way sessionGroupId
+    // inherits stepId onto the new item the same way runId
     // inheritance already works. The new item sits QUEUED (not yet taken) —
     // it must read as queued/null/0 until it actually runs, not silently
     // "done" from a lineage sibling that already finished.
@@ -287,14 +287,14 @@ describe('LIN-1470 — beat 4 audit finding: queued rows must not join the linea
 });
 
 describe('LIN-1470 — beat 4 audit: abort rows × lineage merge (defense in depth)', () => {
-  test('T10 — an abort row\'s untagged [aborted] feedback is never absorbed as another row\'s lineage feedback, even under a hypothetical rootItemId collision', async () => {
+  test('T10 — an abort row\'s untagged [aborted] feedback is never absorbed as another row\'s lineage feedback, even under a hypothetical stepId collision', async () => {
     // Verified (beat 4) that this codebase never actually produces this
-    // collision: an abort row's doc-level rootItemId always defaults to its
+    // collision: an abort row's doc-level stepId always defaults to its
     // OWN freshly-minted id (lib/dispatch-store.js addItem: `item.stepId
-    // || doc._id`, and dispatch-factory.js's rootItemId inheritance is gated
+    // || doc._id`, and dispatch-factory.js's stepId inheritance is gated
     // on `followUpTo`, which routes reject alongside `abort`), and
     // simple-dispatcher's abort branch posts the `[aborted]` marker to the
-    // abort row's OWN feedback with no `rootItemId` tag at all. This test
+    // abort row's OWN feedback with no `stepId` tag at all. This test
     // pins the SECOND, independent layer of protection: even if a future
     // change broke that non-collision (an abort row ending up doc-level
     // rootItemId-tagged the SAME as a sibling it targets), the entry-level
@@ -306,12 +306,12 @@ describe('LIN-1470 — beat 4 audit: abort rows × lineage merge (defense in dep
       id: 'sibling-1', stepId: 'root-y',
       feedback: [{ message: 'own beat', stepId: 'root-y', timestamp: T1 }]
     });
-    // Hypothetical: an abort row that DOES collide on doc-level rootItemId
+    // Hypothetical: an abort row that DOES collide on doc-level stepId
     // with the sibling's anchor, but — matching real simple-dispatcher
-    // behaviour — posts its [aborted] marker WITHOUT a rootItemId tag.
+    // behaviour — posts its [aborted] marker WITHOUT a stepId tag.
     const collidingAbort = row({
       id: 'abort-collide', stepId: 'root-y', abort: true, abortTo: 'some-other-target', issueIdentifier: null,
-      feedback: [{ message: '[aborted] cancelled', timestamp: T2 }] // no rootItemId tag — matches dispatcher.js:479
+      feedback: [{ message: '[aborted] cancelled', timestamp: T2 }] // no stepId tag — matches dispatcher.js:479
     });
     const { app } = await buildApp({ history: [sibling, collidingAbort] });
     const { body } = await get(app, '/api/proxy/dispatch');
@@ -378,7 +378,7 @@ describe('LIN-1470 — review F1: archived cancelled/expired rows must NOT join 
 
 describe('LIN-1470 — review L4: cross-issue lineage under ?issueIdentifier= scoping', () => {
   // L4 (review): reviewer decision #2 accepted this as correct-by-design
-  // ("rootItemId already isolates the lineage; inheriting the issue scope
+  // ("stepId already isolates the lineage; inheriting the issue scope
   // would drop siblings") but noted it was pinned by no test. The lineage
   // batch query is deliberately NOT scoped by issueIdentifier, so a row can
   // report complete via a sibling filed under a DIFFERENT issue that never
@@ -613,7 +613,7 @@ describe('LIN-3812 — the list on persisted lineage fields (the four intended v
   });
 
   test('F2 — a stale persisted row is never served under a ?status= its healed status does not match, and total drops it', async () => {
-    // The state after a recompute lost every CAS (or threw): own [done], persisted lineageStatus null, bases apart.
+    // The state after a recompute lost every CAS (or threw): own [done], persisted stepStatus null, bases apart.
     const stale = row({
       id: 'stale-1', feedback: [{ message: '[done] finished', timestamp: T2 }],
       stepStatus: null, stepBasis: 1, stepStatusBasis: 0
@@ -640,8 +640,8 @@ describe('LIN-3812 — the list on persisted lineage fields (the four intended v
  * and these cases pin it in both directions rather than leaving it implicit.
  */
 describe('LIN-2079 — derived `blocked` on the list endpoint (FIX-PROVING)', () => {
-  const blockedEntry = (at = T2, rootItemId = 'root-b') => ({
-    message: '[blocked] needs a human decision on the schema', stepId: rootItemId, timestamp: at
+  const blockedEntry = (at = T2, stepId = 'root-b') => ({
+    message: '[blocked] needs a human decision on the schema', stepId: stepId, timestamp: at
   });
 
   test('B1 — a [blocked]-only row: absent from ?status=taken, returned by ?status=blocked, reported as blocked unfiltered', async () => {

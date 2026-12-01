@@ -43,7 +43,7 @@ import { provisionResumeCredential, isStructuralGrantRefusal } from '../lib/prox
 import { BOOTSTRAP_TOKEN_TTL_SECONDS } from '../lib/proxy-tokens.js';
 import { READ_WRITE } from '../lib/proxy-scopes.js';
 import { validateFeedbackBody } from '../lib/dispatch-feedback-validation.js';
-import { WIRE_INPUTS, acceptWireNames } from '../lib/wire-names.js';
+import { WIRE_INPUTS, retiredNameRefusal } from '../lib/retired-wire-names.js';
 import { UUID_REGEX } from '../lib/dispatch-validation.js';
 import { buildWakeCredentialProvisioner } from '../lib/wake-credential.js';
 import { readHaltForPoll, projectHaltForPoll, POLL_HALT_READ_TIMEOUT_MS } from '../lib/poll-halt.js';
@@ -1733,10 +1733,10 @@ export function createDispatchRoutes({ dispatchQueueStore, dispatchTokenStore, w
     // Shared, extracted validator (lib/dispatch-feedback-validation.js) — the
     // runner feedback route reuses these exact rules rather than forking them
     // (LIN-3035/LIN-3130). Validation order and error contracts are unchanged.
-    // LIN-4624: the wire names first (lib/wire-names.js), as the runner feedback route does.
-    const wired = acceptWireNames(WIRE_INPUTS.DISPATCH_FEEDBACK, req.body);
-    if (wired.error) return jsonError(res, 400, wired.error, { code: wired.code, names: wired.names });
-    const validation = validateFeedbackBody(wired.value);
+    // LIN-4627 (R4): a retired wire name first (lib/retired-wire-names.js), as the runner feedback route does: 422 naming `stepId`.
+    const refused = retiredNameRefusal(WIRE_INPUTS.DISPATCH_FEEDBACK, req.body);
+    if (refused) return jsonError(res, refused.status, refused.error, { code: refused.code, retired: refused.retired, use: refused.use });
+    const validation = validateFeedbackBody(req.body);
     if (validation.error) {
       // LIN-4541: a retired decision kind (a stale DECISION:/WITHDRAW: client) is a 422 naming POST /api/proxy/records.
       if (validation.status === 422) return jsonError(res, 422, validation.error, { code: validation.code });

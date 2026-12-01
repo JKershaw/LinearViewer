@@ -39,7 +39,7 @@ function queued(id, extra = {}) {
   return {
     _id: id, urlKey: URL_KEY, prompt: 'work', promptName: null, kind: 'implementation', target: 'cli', issueIdentifier: 'LIN-1',
     dispatchedAt: DISPATCHED, dispatchedBy: null, followUpTo: null, abort: false, cascade: false, sessionId: null,
-    rootItemId: id, runRecordId: id, feedback: [], expiresAt: new Date('2099-01-01T00:00:00.000Z'), ...extra
+    stepId: id, passId: id, feedback: [], expiresAt: new Date('2099-01-01T00:00:00.000Z'), ...extra
   };
 }
 async function taken(id, extra = {}) {
@@ -78,7 +78,7 @@ describe('LIN-4623: the pass record ends when its step ends (behaviours the old 
 
   test('an abort row\'s [aborted] ends the run of the row it targets, and starts none of its own', async () => {
     await taken('target');
-    await taken('abort-1', { abort: true, abortTo: 'target', runRecordId: null, rootItemId: null, kind: 'custom' });
+    await taken('abort-1', { abort: true, abortTo: 'target', passId: null, stepId: null, kind: 'custom' });
     await post('abort-1', '[aborted] Aborted by operator');
     assert.equal((await runOf('target')).state, 'aborted');
     assert.equal(await runOf('abort-1'), null);

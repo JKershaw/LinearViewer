@@ -412,7 +412,7 @@ describe('LIN-4548 — a comment sent with a person\'s own proxy token is their 
 
   test('a dispatch token posts X, then a person\'s token posts the identical X (a dedupe hit): Harbour\'s comment never becomes the person\'s finding', async () => {
     const body = 'lin4548 the same words from a run and a person';
-    const run = await postProxyComment(buildProxyApp({ provider: new FakeWriteProvider({ name: 'lin4548-x-run' }), harbourCommentsStore: makeFakeLedger(), credential: { origin: 'dispatch', runRecordId: null } }), ISSUE_ID, { body });
+    const run = await postProxyComment(buildProxyApp({ provider: new FakeWriteProvider({ name: 'lin4548-x-run' }), harbourCommentsStore: makeFakeLedger(), credential: { origin: 'dispatch', passId: null } }), ISSUE_ID, { body });
     assert.strictEqual(run.status, 201);
     const person = await postProxyComment(buildProxyApp({ provider: new FakeWriteProvider({ name: 'lin4548-x-person' }), harbourCommentsStore: makeFakeLedger(), credential: PERSON }), ISSUE_ID, { body });
     assert.strictEqual(person.status, 200);
@@ -442,8 +442,8 @@ describe('LIN-4548 — a comment sent with a person\'s own proxy token is their 
   });
 
   const NOT_A_PERSON = [
-    ['a dispatch token with no run', { origin: 'dispatch', runRecordId: null }],
-    ['a dispatch token with a run (unstamped)', { origin: 'dispatch', runRecordId: 'run-1' }],
+    ['a dispatch token with no run', { origin: 'dispatch', passId: null }],
+    ['a dispatch token with a run (unstamped)', { origin: 'dispatch', passId: 'run-1' }],
     ['a person token with no owner', { origin: 'person', createdBy: null }],
     ['an old token with no origin', {}]
   ];
@@ -461,7 +461,7 @@ describe('LIN-4548 — a comment sent with a person\'s own proxy token is their 
 
   test('a stage run\'s token is refused the comment (403), so it can never make a finding', async () => {
     const provider = new FakeWriteProvider({ name: 'lin4548-stage' });
-    const app = buildProxyApp({ provider, harbourCommentsStore: makeFakeLedger(), credential: { origin: 'dispatch', runRecordId: 'run-2', writes: 'work' } });
+    const app = buildProxyApp({ provider, harbourCommentsStore: makeFakeLedger(), credential: { origin: 'dispatch', passId: 'run-2', writes: 'work' } });
     const { status } = await postProxyComment(app, ISSUE_ID, { body: 'lin4548 a stage run tries to comment' });
     assert.strictEqual(status, 403);
     assert.strictEqual(provider.calls.createComment.length, 0);

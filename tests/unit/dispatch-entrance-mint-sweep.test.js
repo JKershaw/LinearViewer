@@ -186,7 +186,7 @@ async function makeWorld() {
   };
 }
 
-// LIN-4492: every dispatch mint names its origin. These rows start no run (no runRecordId key).
+// LIN-4492: every dispatch mint names its origin. These rows start no run (no passId key).
 const grantlessCreate = (label, createdBy) => ({
   kind: 'bootstrap', scope: 'readWrite', label, ttl: BOOTSTRAP_TOKEN_TTL_SECONDS, createdBy, origin: 'dispatch'
 });
@@ -196,7 +196,7 @@ const grantlessCreate = (label, createdBy) => ({
 const DISPATCH = '/api/proxy/dispatch';
 const RECOMMEND = '/api/proxy/recommend-and-dispatch';
 const ARMS = [
-  // `runs`: the arm's follow-up row starts a run of its own (a stage kind), so it names its own id as runRecordId.
+  // `runs`: the arm's follow-up row starts a run of its own (a stage kind), so it names its own id as passId.
   // A custom follow-up (no kind) belongs to the run it resumes; the seeded parent starts none, so it names none.
   { id: 'proxy POST /dispatch (pbt)', runs: false, run: (w, followUpTo) => w.viaProxy(DISPATCH, { prompt: 'next beat', issueIdentifier: 'TEST-1', target: 'cli', followUpTo }) },
   { id: 'proxy POST /dispatch (attach)', runs: false, run: (w, followUpTo) => w.viaProxy(DISPATCH, { prompt: 'next beat', issueIdentifier: 'TEST-1', target: 'cli', followUpTo, appendProxyContext: true, harness: 'claude-code' }) },
@@ -303,7 +303,7 @@ describe('LIN-3601 mint sweep — World R (a record present; owner and workspace
       const res = await arm.run(w, parent);
       assert.equal(res.status, 201, res.text);
       assert.deepEqual(w.plains(), [], 'a declared resume never mints plain');
-      // The row's id is the 201's `id` (proxy lanes) or `item.id` (session lane); a run-starting arm names it as runRecordId.
+      // The row's id is the 201's `id` (proxy lanes) or `item.id` (session lane); a run-starting arm names it as passId.
       const rowId = res.body.id ?? res.body.item?.id;
       assert.equal(typeof rowId, 'string');
       assert.deepEqual(w.grants(), [{

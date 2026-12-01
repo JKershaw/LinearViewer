@@ -310,7 +310,7 @@ describe('LIN-4468 — a held wake\'s release takes the RESUMED parent\'s stage 
 });
 
 describe('LIN-4492 — a wake carries the RESUMED parent\'s run (credential at the mint boundary, row through getItemStatus)', () => {
-  /** A parent stage row dispatched THROUGH THE FACTORY, so it has `runRecordId === its _id`; then taken. */
+  /** A parent stage row dispatched THROUGH THE FACTORY, so it has `passId === its _id`; then taken. */
   async function seedFactoryParent(world, { kind = 'implementation', issueIdentifier = 'LIN-9' } = {}) {
     const parent = await createDispatchItem({
       store: world.store, urlKey: URL_KEY, kind, prompt: 'parent work', applyDefaultHarness: false,

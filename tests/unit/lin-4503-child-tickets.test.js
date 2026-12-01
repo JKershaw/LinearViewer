@@ -268,22 +268,22 @@ describe('LIN-4503: child tickets and plan summaries', () => {
     const runId = 'row-impl-4503';
     await rh.store.openRun(URL_KEY, { id: runId, stage: 'design', lineage: runId, at: '2026-11-20T11:00:00.000Z' });
     const token = await rh.mintRunToken(runId);
-    const elsewhere = await rh.post('/api/proxy/records', token, { kind: 'plan', in: parent, says: 'A plan for the review.', to: 'plan-review', run: runId });
+    const elsewhere = await rh.post('/api/proxy/records', token, { kind: 'plan', in: parent, says: 'A plan for the review.', to: 'plan-review', pass: runId });
     assert.equal(elsewhere.status, 422);
     assert.match(elsewhere.body.error, /implementation \(one session builds it\) or breakdown/);
     assert.match(elsewhere.body.error, /'plan-review' is neither/);
-    const none = await rh.post('/api/proxy/records', token, { kind: 'plan', in: parent, says: 'A plan with no addressee.', run: runId });
+    const none = await rh.post('/api/proxy/records', token, { kind: 'plan', in: parent, says: 'A plan with no addressee.', pass: runId });
     assert.equal(none.status, 422);
 
-    const planned = await rh.post('/api/proxy/records', token, { kind: 'plan', in: parent, says: 'A one-session plan.', to: 'implementation', run: runId });
+    const planned = await rh.post('/api/proxy/records', token, { kind: 'plan', in: parent, says: 'A one-session plan.', to: 'implementation', pass: runId });
     assert.equal(planned.status, 201);
     assert.equal(planned.body.summary.posted, true);
     const planId = planned.body.id;
 
-    const revisedElsewhere = await rh.post(`/api/proxy/records/${planId}/revise`, token, { to: 'project', reason: 'moved', says: 'x', run: runId });
+    const revisedElsewhere = await rh.post(`/api/proxy/records/${planId}/revise`, token, { to: 'project', reason: 'moved', says: 'x', pass: runId });
     assert.equal(revisedElsewhere.status, 422);
 
-    const child = await rh.post('/api/proxy/records', token, { kind: 'task', in: parent, 'done-when': 'a child the agent made', run: runId });
+    const child = await rh.post('/api/proxy/records', token, { kind: 'task', in: parent, 'done-when': 'a child the agent made', pass: runId });
     assert.equal(child.status, 201);
     assert.equal(child.body.ticket.identifier, 'LIN-101', 'the answer names the ticket Harbour made');
     assert.equal(fake.created.length, 1);

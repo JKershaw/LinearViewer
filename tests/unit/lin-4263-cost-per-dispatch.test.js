@@ -31,12 +31,12 @@ const OPUS = 'claude-opus-5-5';
 
 /** A dispatch row of lineage `anchor`. `followUpTo` marks a follow-up. */
 const dispatch = (id, anchor, hoursAgo, extra = {}) => ({
-  _id: id, id, rootItemId: anchor, issueIdentifier: 'LIN-4263', kind: 'implementation', status: 'taken',
+  _id: id, id, stepId: anchor, issueIdentifier: 'LIN-4263', kind: 'implementation', status: 'taken',
   dispatchedAt: at(hoursAgo), feedback: [], ...extra,
 });
 /** A request record as the loader returns it: its posting row's `itemId`, and a native `costUsd` (so the price is exact). */
 const request = (anchor, itemId, requestId, hoursAgo, { model = HAIKU, costUsd, inputTokens = 1000, outputTokens = 100, cacheReadInputTokens = 0 } = {}) => ({
-  rootItemId: anchor, itemId, requestId, at: at(hoursAgo), updatedAt: at(hoursAgo),
+  stepId: anchor, itemId, requestId, at: at(hoursAgo), updatedAt: at(hoursAgo),
   harness: 'claude-code', model, effort: 'high', inputTokens, outputTokens,
   cacheCreationInputTokens: 0, cacheCreation1hInputTokens: 0, cacheReadInputTokens, costUsd,
 });
@@ -229,8 +229,8 @@ describe('LIN-4263: a dispatch with no records, and a dispatch the fetch did not
     const build = dispatch('b1', 'b1', 5);
     // The follow-up is out of the fetch but is a true member (identity), and its records are the lineage's.
     const identity = [
-      { _id: 'b1', rootItemId: 'b1', status: 'taken', kind: 'implementation', issueIdentifier: 'LIN-4263', dispatchedAt: at(5) },
-      { _id: 'f1', rootItemId: 'b1', status: 'taken', kind: 'custom', issueIdentifier: 'LIN-4263', dispatchedAt: at(2), followUpTo: 'b1' },
+      { _id: 'b1', stepId: 'b1', status: 'taken', kind: 'implementation', issueIdentifier: 'LIN-4263', dispatchedAt: at(5) },
+      { _id: 'f1', stepId: 'b1', status: 'taken', kind: 'custom', issueIdentifier: 'LIN-4263', dispatchedAt: at(2), followUpTo: 'b1' },
     ];
     const requests = [
       request('b1', 'b1', 'q1', 4, { costUsd: 0.6 }),
@@ -250,8 +250,8 @@ describe('LIN-4263: a dispatch with no records, and a dispatch the fetch did not
     // after the fetched members. The entries must still come out in dispatch order: build, then follow-up.
     const followUp = dispatch('f1', 'b1', 2, { kind: 'custom', followUpTo: 'b1' });
     const identity = [
-      { _id: 'b1', rootItemId: 'b1', status: 'taken', kind: 'implementation', issueIdentifier: 'LIN-4263', dispatchedAt: at(5) },
-      { _id: 'f1', rootItemId: 'b1', status: 'taken', kind: 'custom', issueIdentifier: 'LIN-4263', dispatchedAt: at(2), followUpTo: 'b1' },
+      { _id: 'b1', stepId: 'b1', status: 'taken', kind: 'implementation', issueIdentifier: 'LIN-4263', dispatchedAt: at(5) },
+      { _id: 'f1', stepId: 'b1', status: 'taken', kind: 'custom', issueIdentifier: 'LIN-4263', dispatchedAt: at(2), followUpTo: 'b1' },
     ];
     // Both records are posted under the follow-up; the Haiku one was made before the follow-up was dispatched.
     const requests = [
@@ -289,9 +289,9 @@ describe('LIN-4263: only the /cost read builds dispatches, and the other figures
 describe('LIN-4263: the fold gives each model its own tokens', () => {
   test('byModel tokens sum to the fold\'s tokens, per model', () => {
     const records = [
-      { rootItemId: 'x', itemId: 'x', requestId: 'a', at: at(3), updatedAt: at(3), harness: 'claude-code', model: HAIKU, effort: 'high', inputTokens: 100, outputTokens: 10, costUsd: 0.1 },
-      { rootItemId: 'x', itemId: 'x', requestId: 'b', at: at(2), updatedAt: at(2), harness: 'claude-code', model: OPUS, effort: 'high', inputTokens: 300, outputTokens: 30, costUsd: 0.3 },
-      { rootItemId: 'x', itemId: 'x', requestId: 'c', at: at(1), updatedAt: at(1), harness: 'claude-code', model: HAIKU, effort: 'high', inputTokens: 200, outputTokens: 20, costUsd: 0.2 },
+      { stepId: 'x', itemId: 'x', requestId: 'a', at: at(3), updatedAt: at(3), harness: 'claude-code', model: HAIKU, effort: 'high', inputTokens: 100, outputTokens: 10, costUsd: 0.1 },
+      { stepId: 'x', itemId: 'x', requestId: 'b', at: at(2), updatedAt: at(2), harness: 'claude-code', model: OPUS, effort: 'high', inputTokens: 300, outputTokens: 30, costUsd: 0.3 },
+      { stepId: 'x', itemId: 'x', requestId: 'c', at: at(1), updatedAt: at(1), harness: 'claude-code', model: HAIKU, effort: 'high', inputTokens: 200, outputTokens: 20, costUsd: 0.2 },
     ];
     const fold = foldRequestUsage(records);
     const haiku = fold.byModel.find(m => m.model === HAIKU);
@@ -315,7 +315,7 @@ describe('LIN-4263: the fold gives each model its own tokens', () => {
  */
 describe('LIN-4276: a loopId-only member is listed once with its itemId, and dispatches sort by the one dispatch order', () => {
   test('a member known only by loopId owns the request posted under it, is listed once, and reports that itemId', () => {
-    const loopOnly = { loopId: 'L1', rootItemId: 'b1', issueIdentifier: 'LIN-4263', kind: 'implementation', status: 'taken', dispatchedAt: at(5), feedback: [] };
+    const loopOnly = { loopId: 'L1', stepId: 'b1', issueIdentifier: 'LIN-4263', kind: 'implementation', status: 'taken', dispatchedAt: at(5), feedback: [] };
     const requests = [request('b1', 'L1', 'q1', 4, { costUsd: 0.4 })];
     const session = sessionOf(perDispatch({ fetchedRows: [loopOnly] }, requests), 'b1');
     assert.equal(session.dispatches.length, 1, 'listed once, not as a fetched member and again as missing');
@@ -328,9 +328,9 @@ describe('LIN-4276: a loopId-only member is listed once with its itemId, and dis
     // Identity order is [d3, u1, u2]; the fetched member (u1) comes first in `members`, d3 and u2 follow as `missing`.
     // Unsorted that is [u1, d3, u2]; the dispatch order puts the dated member first: [d3, u1, u2].
     const identity = [
-      { _id: 'd3', rootItemId: 'b1', status: 'taken', kind: 'custom', issueIdentifier: 'LIN-4263', dispatchedAt: at(3) },
-      { _id: 'u1', rootItemId: 'b1', status: 'taken', kind: 'custom', issueIdentifier: 'LIN-4263', dispatchedAt: null },
-      { _id: 'u2', rootItemId: 'b1', status: 'taken', kind: 'custom', issueIdentifier: 'LIN-4263', dispatchedAt: null },
+      { _id: 'd3', stepId: 'b1', status: 'taken', kind: 'custom', issueIdentifier: 'LIN-4263', dispatchedAt: at(3) },
+      { _id: 'u1', stepId: 'b1', status: 'taken', kind: 'custom', issueIdentifier: 'LIN-4263', dispatchedAt: null },
+      { _id: 'u2', stepId: 'b1', status: 'taken', kind: 'custom', issueIdentifier: 'LIN-4263', dispatchedAt: null },
     ];
     const requests = [request('b1', 'd3', 'q1', 2.5, { costUsd: 0.1 })];
     const session = sessionOf(perDispatch({ fetchedRows: [undatedFetched], identityRows: identity }, requests), 'b1');
@@ -351,7 +351,7 @@ describe('LIN-4276: a loopId-only member is listed once with its itemId, and dis
 
 describe('LIN-4276: the posting-key order is load-bearing, id before loopId (pinned, passes before and after)', () => {
   test('a row carrying both id and loopId reports its id as itemId, and a request posted under the loopId still matches it', () => {
-    const both = { id: 'A', loopId: 'L', rootItemId: 'b1', issueIdentifier: 'LIN-4263', kind: 'implementation', status: 'taken', dispatchedAt: at(5), feedback: [] };
+    const both = { id: 'A', loopId: 'L', stepId: 'b1', issueIdentifier: 'LIN-4263', kind: 'implementation', status: 'taken', dispatchedAt: at(5), feedback: [] };
     const requests = [request('b1', 'L', 'q1', 4, { costUsd: 0.4 })];
     const session = sessionOf(perDispatch({ fetchedRows: [both] }, requests), 'b1');
     assert.equal(session.dispatches.length, 1);
@@ -363,8 +363,8 @@ describe('LIN-4276: the posting-key order is load-bearing, id before loopId (pin
 describe('LIN-4276: isPostingRow reads the loopId key of the one posting-key list', () => {
   test('a record posted under a loopId finds its row, so the figure sits on that row (red if isPostingRow drops loopId)', () => {
     const rows = [
-      { loopId: 'L1', rootItemId: 'b1', dispatchedAt: at(5), feedback: [] },
-      { loopId: 'L2', rootItemId: 'b1', dispatchedAt: at(2), feedback: [] },
+      { loopId: 'L1', stepId: 'b1', dispatchedAt: at(5), feedback: [] },
+      { loopId: 'L2', stepId: 'b1', dispatchedAt: at(2), feedback: [] },
     ];
     const records = [request('b1', 'L1', 'q1', 4, { costUsd: 0.4 })];
     // The latest record was posted under L1, which is rows[0]. With loopId dropped from the match it falls back to the last row (1).

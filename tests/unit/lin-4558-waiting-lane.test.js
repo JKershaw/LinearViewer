@@ -156,7 +156,7 @@ describe('LIN-4558 which child runs share the parent\'s run page', () => {
   });
 
   test('a worker with no autopilot and the child it dispatched are two runs: only Live Console can link the child', () => {
-    const ids = buildSessionIdByLoop([row('parent-1'), row('child-1', { parentSessionId: 'parent-1', rootItemId: 'parent-1' })]);
+    const ids = buildSessionIdByLoop([row('parent-1'), row('child-1', { parentSessionId: 'parent-1', stepId: 'parent-1' })]);
     assert.notEqual(ids.get('acme::child-1'), ids.get('acme::parent-1'));
     const lane = buildConsoleFeed({ loops: [runLoop([PARK, ...waitingBeats(15, 15)])] }, { now: T0 + 20 * 60000, sessionIdByLoop: ids }).lanes[0];
     assert.equal(lane.parkedWait.childSessionId, ids.get('acme::child-1'));

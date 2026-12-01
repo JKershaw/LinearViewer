@@ -141,12 +141,12 @@ describe('fossil pass T1 — the age gate', () => {
     // clock), which an agent-status decoration is not part of; a later
     // delivery of the same step is.
     const row = historyItem({
-      id: 'h-agent-fresh', issueIdentifier: 'LIN-905', rootItemId: 'root-905',
+      id: 'h-agent-fresh', issueIdentifier: 'LIN-905', stepId: 'root-905',
       dispatchedAt: daysAgo(12), resolvedAt: daysAgo(12),
       feedback: [{ message: '[working] 2 tools/9s · alive', timestamp: daysAgo(12) }]
     });
     const later = historyItem({
-      id: 'h-agent-fresh-2', issueIdentifier: 'LIN-905', rootItemId: 'root-905',
+      id: 'h-agent-fresh-2', issueIdentifier: 'LIN-905', stepId: 'root-905',
       dispatchedAt: daysAgo(12), resolvedAt: daysAgo(12),
       feedback: [{ message: '[working] 3 tools/12s · alive', timestamp: daysAgo(1) }]
     });
@@ -220,10 +220,10 @@ describe('fossil pass T2 — census agreement is an identity, not a coincidence'
       // used to be a recent `[blocked]` line, which the old heartbeat-only
       // clock did not count; the step clock does.)
       historyItem({
-        id: 'c-f3-refused', rootItemId: 'c-f3-refused', issueIdentifier: 'LIN-1215', dispatchedAt: daysAgo(12), resolvedAt: daysAgo(12),
+        id: 'c-f3-refused', stepId: 'c-f3-refused', issueIdentifier: 'LIN-1215', dispatchedAt: daysAgo(12), resolvedAt: daysAgo(12),
         feedback: [
           { message: '[blocked] need a decision', timestamp: daysAgo(12) },
-          { message: '[working] 1 tools/2s · alive', timestamp: msAgo(2 * 60 * 60 * 1000), rootItemId: 'another-step' }
+          { message: '[working] 1 tools/2s · alive', timestamp: msAgo(2 * 60 * 60 * 1000), stepId: 'another-step' }
         ]
       })
     ];
@@ -290,18 +290,18 @@ describe('fossil pass T7 — the exact FOSSIL_AGE_MS boundary is strict >', () =
 
 describe('fossil pass T3 — a lineage-alive row is never stamped', () => {
   test('a row silent 10 days whose lineage sibling heartbeated on the lane clock\'s edge is excluded (via the lane gate — a fresh lineage reads `working`)', () => {
-    // Lineage is stitched on `rootItemId ?? loopId`
-    // (lib/pipeline-loops.js:664) — NOT sessionGroupId — and
+    // Lineage is stitched on `stepId ?? loopId`
+    // (lib/pipeline-loops.js:664) — NOT runId — and
     // lineageLastActivityMs is parsed from the SIBLING's heartbeat feedback.
     // That derivation is exactly why this goes through _buildLoops rather
     // than hand-setting the field: a literal could fake agreement.
     const fossil = historyItem({
-      id: 'h-lineage-old', issueIdentifier: 'LIN-910', rootItemId: 'root-1',
+      id: 'h-lineage-old', issueIdentifier: 'LIN-910', stepId: 'root-1',
       dispatchedAt: daysAgo(10), resolvedAt: daysAgo(10),
       feedback: [{ message: '[working] 4 tools/20s · alive', timestamp: daysAgo(10) }]
     });
     const liveSibling = historyItem({
-      id: 'h-lineage-fresh', issueIdentifier: 'LIN-911', rootItemId: 'root-1',
+      id: 'h-lineage-fresh', issueIdentifier: 'LIN-911', stepId: 'root-1',
       dispatchedAt: daysAgo(10), resolvedAt: daysAgo(10),
       // LIN-4623: five minutes ago, inside the one clock (`RECENT_ACTIVITY_MS`, 15 minutes); it was an hour, inside the
       // old 1h lane clock.
@@ -336,12 +336,12 @@ describe('fossil pass T3 — a lineage-alive row is never stamped', () => {
     // the case the plan's T3 is really about — a lineage that is quiet but
     // demonstrably not dead.
     const fossil = historyItem({
-      id: 'h-lineage-2d-old', issueIdentifier: 'LIN-915', rootItemId: 'root-3',
+      id: 'h-lineage-2d-old', issueIdentifier: 'LIN-915', stepId: 'root-3',
       dispatchedAt: daysAgo(10), resolvedAt: daysAgo(10),
       feedback: [{ message: '[working] 4 tools/20s · alive', timestamp: daysAgo(10) }]
     });
     const sibling = historyItem({
-      id: 'h-lineage-2d-fresh', issueIdentifier: 'LIN-916', rootItemId: 'root-3',
+      id: 'h-lineage-2d-fresh', issueIdentifier: 'LIN-916', stepId: 'root-3',
       dispatchedAt: daysAgo(10), resolvedAt: daysAgo(10),
       feedback: [{ message: '[working] 9 tools/44s · alive', timestamp: daysAgo(2) }]
     });
@@ -368,7 +368,7 @@ describe('fossil pass T3 — a lineage-alive row is never stamped', () => {
 
   test('control: the SAME row with no fresh lineage sibling IS selected', () => {
     const fossil = historyItem({
-      id: 'h-lineage-solo', issueIdentifier: 'LIN-912', rootItemId: 'root-2',
+      id: 'h-lineage-solo', issueIdentifier: 'LIN-912', stepId: 'root-2',
       dispatchedAt: daysAgo(10), resolvedAt: daysAgo(10),
       feedback: [{ message: '[working] 4 tools/20s · alive', timestamp: daysAgo(10) }]
     });
@@ -502,13 +502,13 @@ describe('fossil pass F3 gate — the row\'s own raw, unfiltered feedback', () =
 // ─── T4: a live queue sibling ──────────────────────────────────────────────
 
 describe('fossil pass T4 — a row with a live queue sibling is never stamped', () => {
-  test('a fossil sharing sessionGroupId with a still-QUEUED (source: live) row is excluded', () => {
+  test('a fossil sharing runId with a still-QUEUED (source: live) row is excluded', () => {
     const fossil = historyItem({
-      id: 'h-sib-fossil', issueIdentifier: 'LIN-940', sessionGroupId: 'grp-live',
+      id: 'h-sib-fossil', issueIdentifier: 'LIN-940', runId: 'grp-live',
       dispatchedAt: daysAgo(12), resolvedAt: daysAgo(12)
     });
     const queuedSibling = liveItem({
-      id: 'l-sib-queued', issueIdentifier: 'LIN-941', sessionGroupId: 'grp-live'
+      id: 'l-sib-queued', issueIdentifier: 'LIN-941', runId: 'grp-live'
     });
     const loops = build({ historyItems: [fossil], liveItems: [queuedSibling] });
 
@@ -520,7 +520,7 @@ describe('fossil pass T4 — a row with a live queue sibling is never stamped', 
 
   test('control: the same fossil with no queued sibling IS selected', () => {
     const fossil = historyItem({
-      id: 'h-sib-solo', issueIdentifier: 'LIN-942', sessionGroupId: 'grp-dead',
+      id: 'h-sib-solo', issueIdentifier: 'LIN-942', runId: 'grp-dead',
       dispatchedAt: daysAgo(12), resolvedAt: daysAgo(12)
     });
     assert.deepEqual(eligibleIds(build({ historyItems: [fossil] })), ['h-sib-solo']);
@@ -555,12 +555,12 @@ describe('fossil pass T4 — a row with a live queue sibling is never stamped', 
     assert.equal(reasonFor(loops, 'h-superseded'), 'superseded-by-follow-up');
   });
 
-  test('null sessionGroupId matches no sibling (the chosen N3 semantics), and such a row is still judged on gates 2 and 3', () => {
+  test('null runId matches no sibling (the chosen N3 semantics), and such a row is still judged on gates 2 and 3', () => {
     const legacyFossil = historyItem({
-      id: 'h-nogroup', issueIdentifier: 'LIN-945', sessionGroupId: null,
+      id: 'h-nogroup', issueIdentifier: 'LIN-945', runId: null,
       dispatchedAt: daysAgo(12), resolvedAt: daysAgo(12)
     });
-    const legacyQueued = liveItem({ id: 'l-nogroup', issueIdentifier: 'LIN-946', sessionGroupId: null });
+    const legacyQueued = liveItem({ id: 'l-nogroup', issueIdentifier: 'LIN-946', runId: null });
     const loops = build({ historyItems: [legacyFossil], liveItems: [legacyQueued] });
 
     const fossilLoop = loops.find((l) => l.loopId === 'h-nogroup');

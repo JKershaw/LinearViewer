@@ -1900,14 +1900,14 @@ describe(
 
       for (const shape of SHAPES) {
         test(`N4 shape "${shape.name}": fresh (real digestFeedback()) and legacy twins agree downstream`, async () => {
-          const rootItemId = `l1-root-${randomUUID()}`;
+          const stepId = `l1-root-${randomUUID()}`;
           const baseDoc = {
             urlKey: 'l1-workspace',
             status: 'done',
             dispatchedAt: DISPATCHED_AT,
             resolvedAt: new Date(DISPATCHED_AT.getTime() + 10 * 60 * 1000),
             kind: 'implementation',
-            stepId: rootItemId,
+            stepId: stepId,
             followUpTo: null,
             abort: false,
             abortTo: null,

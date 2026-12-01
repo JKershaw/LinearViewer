@@ -360,7 +360,7 @@ test('LIN-1341: a STAMPED followUpTo chain rooted at a standalone/manual dispatc
   const ctx = setup();
   const { historyCollection, statusCollection, dispatchStore, agentStatusStore, observationSessionsStore, materializer } = ctx;
 
-  // Same shape as the M2/F2 case above, but F3 carries a stamped sessionGroupId
+  // Same shape as the M2/F2 case above, but F3 carries a stamped runId
   // equal to M3's own dispatch id — exactly what createDispatchItem's follow-up
   // inheritance seam would stamp (LIN-1341).
   archive(historyCollection, { id: 'M3', issueIdentifier: 'LIN-505', dispatchedAtMs: min(54), resolvedAtMs: min(55) });
@@ -377,12 +377,12 @@ test('LIN-1341: a STAMPED followUpTo chain rooted at a standalone/manual dispatc
   assert.deepEqual(sessions[0], full.find(s => s.sessionId === 'M3'), 'byte-identical to the live build');
 });
 
-test('LIN-1341: a STAMPED followUpTo reply closure is discovered via the direct sessionGroupId query (byte-identical to the live build)', async () => {
+test('LIN-1341: a STAMPED followUpTo reply closure is discovered via the direct runId query (byte-identical to the live build)', async () => {
   const ctx = setup();
   seedFollowUpFixture(ctx);
   const { historyCollection, dispatchStore, agentStatusStore, observationSessionsStore, materializer } = ctx;
 
-  // Re-seed F with a stamped sessionGroupId equal to W's own sessionId (the
+  // Re-seed F with a stamped runId equal to W's own sessionId (the
   // group a reply to an autopilot worker inherits) — mirrors the fixture at
   // seedFollowUpFixture, but the row is now stamped so _collectSessionIssues's
   // new {runId} query (not just the followUpTo BFS) must gather it.
@@ -404,7 +404,7 @@ test('LIN-1341: a STAMPED followUpTo reply closure is discovered via the direct 
 // LIN-2242/LIN-2243: a "worker lane" is a plain kind:'implementation' dispatch
 // (never kind:'autopilot') that self-stamps a readable, opaque `sessionId` on
 // itself at dispatch time — not a worker spawned BY an autopilot, and not a
-// followUpTo/sessionGroupId reply. This is the shape LIN-2242's kickoff
+// followUpTo/runId reply. This is the shape LIN-2242's kickoff
 // prompt mandates lanes stamp so they stop being invisible to Observation.
 // No new discovery code is needed: `_sessionsTouchingIssue`'s existing
 // `if (row.sessionId) targets.add(row.sessionId)` branch (it does not care

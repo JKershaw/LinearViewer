@@ -1225,7 +1225,7 @@ test.describe('Follow-up thread stitching through the real reply-box path (LIN-1
 // sessionId) driven to a [working] heartbeat, then a REAL reply-box-shaped
 // POST ({prompt, followUpTo, target}) that stitches a follow-up into the same
 // session and — via dispatch-factory.js's followUpTo inheritance seam —
-// inherits the anchor's rootItemId, so this is a genuine lineage, not a
+// inherits the anchor's stepId, so this is a genuine lineage, not a
 // hand-built one. Left non-terminal (no [done]/[failed]) on both wakes, per
 // the ticket's C1 clause: a still-running multi-wake session, not a finished
 // one. C2 (advancing heartbeat) and C3 (not stale) are S2a's (LIN-1477),

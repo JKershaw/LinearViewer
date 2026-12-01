@@ -158,7 +158,7 @@ test.describe('runner kit local loop (LIN-3098 S2)', () => {
     await runner(['feedback', wake.id, 'status', '[done]']);
     const wakeWatch = await watch(request, wake.id);
     // NB1: the wake's feedback joins the parent's lineage.
-    expect(wakeWatch.feedback.every((f) => f.rootItemId === parent.id)).toBe(true);
+    expect(wakeWatch.feedback.every((f) => f.stepId === parent.id)).toBe(true);
   });
 
   test('B1: a non-owner item with the owner\'s kickoff as sessionId is left queued, never taken, and mints no wake', async ({ request, playwright }) => {

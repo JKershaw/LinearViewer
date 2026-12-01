@@ -63,14 +63,14 @@ function historyRow({ id = RUN_ID, target = 'cli', issueIdentifier = 'TEST-1', .
 
 // A second loop in the SAME lineage as RUN_ID: it carries the anchor's
 // sessionId (explicit attachment, lib/pipeline-loops.js pass 1) and the
-// anchor's rootItemId (so `lineageId` matches), and it is the more recently
+// anchor's stepId (so `lineageId` matches), and it is the more recently
 // dispatched loop — the lineage TAIL. `kind` is not 'autopilot' so it never
 // becomes a competing session anchor.
 function tailRow(overrides = {}) {
   return historyRow({
     id: TAIL_ID,
     sessionId: RUN_ID,
-    rootItemId: RUN_ID,
+    stepId: RUN_ID,
     kind: 'implementation',
     dispatchedAt: T_TAIL,
     ...overrides,

@@ -31,7 +31,6 @@ import { composeRunBrief, composeTaskBrief } from '../lib/records/run-brief.js';
 import { stageOf } from '../lib/records/brief.js';
 import { COORDINATOR_STAGE } from '../lib/records/words.js';
 import { TOKEN_ORIGIN, WRITES, proxyAskerOf } from '../lib/stage-writes.js';
-import { OLD_NAMES } from '../lib/wire-names.js';
 
 /**
  * @param {Object} deps
@@ -559,9 +558,8 @@ export function createComputeRoutes({
       // The published keys and their order are unchanged (LIN-4177), and the LIN-4263 keys (`tokens`, `byModel`,
       // `dispatches`) are additive, placed last in each row. `telemetry` and `incomplete` are internal flags; the wire
       // carries neither.
-      // LIN-4624: each session names its step under both names until R4 (`stepId`, and its old name for an agent taught that one).
-      // The old name keeps its place first in each session, as the wire had it; the new one is additive, placed last.
-      res.json({ identifier, ...result, workerSessions: result.workerSessions.map(({ telemetry, incomplete, stepId, ...session }) => ({ [OLD_NAMES.stepId]: stepId, ...session, stepId })), window });
+      // Each session names its step as `stepId`, placed last (LIN-4624 added it beside the old name, which LIN-4627 retired).
+      res.json({ identifier, ...result, workerSessions: result.workerSessions.map(({ telemetry, incomplete, stepId, ...session }) => ({ ...session, stepId })), window });
     } catch (err) {
       logEvent(req, '/api/proxy/cost', 500);
       jsonError(res, 500, 'Failed to compute task cost');

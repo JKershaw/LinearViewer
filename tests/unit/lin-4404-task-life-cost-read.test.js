@@ -30,11 +30,11 @@ const at = minutesAgo => new Date(NOW - minutesAgo * 60 * 1000).toISOString();
 const HAIKU = 'claude-haiku-5-5';
 
 const dispatch = (id, anchor, minutesAgo, extra = {}) => ({
-  _id: id, id, rootItemId: anchor, issueIdentifier: 'LIN-1', kind: 'implementation', status: 'taken',
+  _id: id, id, stepId: anchor, issueIdentifier: 'LIN-1', kind: 'implementation', status: 'taken',
   dispatchedAt: at(minutesAgo), feedback: [], ...extra,
 });
 const request = (anchor, itemId, requestId, minutesAgo, { costUsd = 0.1 } = {}) => ({
-  rootItemId: anchor, itemId, requestId, at: minutesAgo === null ? null : at(minutesAgo), updatedAt: at(0),
+  stepId: anchor, itemId, requestId, at: minutesAgo === null ? null : at(minutesAgo), updatedAt: at(0),
   harness: 'claude-code', model: HAIKU, effort: 'high', inputTokens: 1000, outputTokens: 100,
   cacheCreationInputTokens: 0, cacheCreation1hInputTokens: 0, cacheReadInputTokens: 0, costUsd,
 });
@@ -181,7 +181,7 @@ describe('LIN-4404: readTaskCost', () => {
       listHistory: async (urlKey, opts = {}) => {
         calls.push(opts);
         if (opts.stepId?.$in) {
-          const items = history.filter(r => opts.stepId.$in.includes(r.rootItemId));
+          const items = history.filter(r => opts.stepId.$in.includes(r.stepId));
           return { items: items.slice(0, opts.limit), total: total ?? items.length };
         }
         const items = history.filter(r => r.issueIdentifier === opts.issueIdentifier);

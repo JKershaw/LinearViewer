@@ -199,7 +199,7 @@ describe('LIN-4561: the runner kit posts its subagent\'s words mid-turn, keyed a
     const words = stored.filter((e) => e.kind === 'assistant-text');
     for (const e of words) {
       assert.match(e.key || '', KEY_RE, 'each word carries a key Harbour accepts');
-      assert.equal(e.stepId, itemId, 'each word carries the lineage\'s rootItemId');
+      assert.equal(e.stepId, itemId, 'each word carries the lineage\'s stepId');
     }
     assert.equal(new Set(words.map((e) => e.key)).size, words.length, 'one key per block');
     // Text only: no thinking, no tool call input, no synthetic filler.

@@ -77,10 +77,10 @@ const makeStore = () => new DispatchQueueStore({
 
 const tick = (ms = 25) => new Promise(r => setTimeout(r, ms));
 
-// Dispatch + take, emulating dispatch-factory.js's followUpTo/rootItemId
+// Dispatch + take, emulating dispatch-factory.js's followUpTo/stepId
 // inheritance seam (the store itself never performs that inheritance).
-async function dispatchTaken(store, { prompt, followUpTo, rootItemId, sessionGroupId }) {
-  const doc = await store.addItem(URLKEY, { prompt, followUpTo, rootItemId, sessionGroupId });
+async function dispatchTaken(store, { prompt, followUpTo, stepId, runId }) {
+  const doc = await store.addItem(URLKEY, { prompt, followUpTo, stepId, runId });
   await store.takeItem(doc._id, URLKEY, TOKEN);
   return doc;
 }
@@ -94,7 +94,7 @@ describe('LIN-1480 — :id watch seam lineage merge is forward-only', () => {
     // --- Predecessor A: runs and completes.
     const a = await dispatchTaken(store, { prompt: 'original task' });
     await store.addFeedback(a._id, URLKEY,
-      { message: '[done] Task completed in 45s', rootItemId: a._id }, TOKEN);
+      { message: '[done] Task completed in 45s', stepId: a._id }, TOKEN);
 
     // Backdate A's whole run by 10 minutes — the production shape (LIN-1004
     // reply box / autopilot's "follow up only after a flawless session" both
@@ -112,11 +112,11 @@ describe('LIN-1480 — :id watch seam lineage merge is forward-only', () => {
     const b = await dispatchTaken(store, {
       prompt: 'follow-up task',
       followUpTo: a._id,
-      rootItemId: a._id,
-      sessionGroupId: aRaw.sessionGroupId
+      stepId: a._id,
+      runId: aRaw.runId
     });
     await store.addFeedback(b._id, URLKEY,
-      { message: '[heartbeat] still working, 3 tools used', rootItemId: a._id }, TOKEN);
+      { message: '[heartbeat] still working, 3 tools used', stepId: a._id }, TOKEN);
 
     const bDoc = await store.historyCollection.findOne({ _id: b._id, urlKey: URLKEY });
     const res = await call(app, `/api/proxy/dispatch/${b._id}`);
@@ -135,7 +135,7 @@ describe('LIN-1480 — :id watch seam lineage merge is forward-only', () => {
 
     const a = await dispatchTaken(store, { prompt: 'original task' });
     await store.addFeedback(a._id, URLKEY,
-      { message: '[done] Task completed in 45s', rootItemId: a._id }, TOKEN);
+      { message: '[done] Task completed in 45s', stepId: a._id }, TOKEN);
     const TEN_MIN = 10 * 60 * 1000;
     const aRaw = await store.historyCollection.findOne({ _id: a._id, urlKey: URLKEY });
     for (const f of aRaw.feedback) f.timestamp = new Date(Date.parse(f.timestamp) - TEN_MIN);
@@ -146,11 +146,11 @@ describe('LIN-1480 — :id watch seam lineage merge is forward-only', () => {
     const b = await dispatchTaken(store, {
       prompt: 'follow-up task',
       followUpTo: a._id,
-      rootItemId: a._id,
-      sessionGroupId: aRaw.sessionGroupId
+      stepId: a._id,
+      runId: aRaw.runId
     });
     await store.addFeedback(b._id, URLKEY,
-      { message: '[heartbeat] still working', rootItemId: a._id }, TOKEN);
+      { message: '[heartbeat] still working', stepId: a._id }, TOKEN);
 
     const res = await call(app, `/api/proxy/dispatch/${b._id}?wait=1`);
 
@@ -173,14 +173,14 @@ describe('LIN-1480 — :id watch seam lineage merge is forward-only', () => {
     const b = await dispatchTaken(store, {
       prompt: 'follow-up task',
       followUpTo: a._id,
-      rootItemId: a._id,
-      sessionGroupId: aDoc.sessionGroupId
+      stepId: a._id,
+      runId: aDoc.runId
     });
 
     await tick(); // A's terminal lands AFTER B was dispatched
 
     await store.addFeedback(a._id, URLKEY,
-      { message: '[done] Task completed in 45s', rootItemId: a._id }, TOKEN);
+      { message: '[done] Task completed in 45s', stepId: a._id }, TOKEN);
 
     const bDoc = await store.historyCollection.findOne({ _id: b._id, urlKey: URLKEY });
     const res = await call(app, `/api/proxy/dispatch/${b._id}`);
@@ -198,14 +198,14 @@ describe('LIN-1480 — :id watch seam lineage merge is forward-only', () => {
 
     const a = await dispatchTaken(store, { prompt: 'original task' });
     await store.addFeedback(a._id, URLKEY,
-      { message: '[done] Task completed in 45s', rootItemId: a._id }, TOKEN);
+      { message: '[done] Task completed in 45s', stepId: a._id }, TOKEN);
 
     await tick();
 
     // C is its own, unrelated lineage.
     const c = await dispatchTaken(store, { prompt: 'unrelated task' });
     await store.addFeedback(c._id, URLKEY,
-      { message: '[heartbeat] still working', rootItemId: c._id }, TOKEN);
+      { message: '[heartbeat] still working', stepId: c._id }, TOKEN);
 
     const res = await call(app, `/api/proxy/dispatch/${c._id}`);
 
@@ -228,7 +228,7 @@ describe('LIN-1480 — :id watch seam lineage merge is forward-only', () => {
     // not the shape exercised here.)
     const a = await dispatchTaken(store, { prompt: 'original task' });
     await store.addFeedback(a._id, URLKEY,
-      { message: '[done] Task completed in 45s', rootItemId: a._id }, TOKEN);
+      { message: '[done] Task completed in 45s', stepId: a._id }, TOKEN);
     const aDoc = await store.historyCollection.findOne({ _id: a._id, urlKey: URLKEY });
     const aCompletedAt = aDoc.feedback.find(f => f.message.startsWith('[done]')).timestamp;
 
@@ -237,11 +237,11 @@ describe('LIN-1480 — :id watch seam lineage merge is forward-only', () => {
     const b = await dispatchTaken(store, {
       prompt: 'later sibling',
       followUpTo: a._id,
-      rootItemId: a._id,
-      sessionGroupId: aDoc.sessionGroupId
+      stepId: a._id,
+      runId: aDoc.runId
     });
     await store.addFeedback(b._id, URLKEY,
-      { message: '[heartbeat] still working', rootItemId: a._id }, TOKEN);
+      { message: '[heartbeat] still working', stepId: a._id }, TOKEN);
 
     const res = await call(app, `/api/proxy/dispatch/${a._id}`);
 
@@ -260,7 +260,7 @@ describe('LIN-1480 — :id watch seam lineage merge is forward-only', () => {
 
     const a = await dispatchTaken(store, { prompt: 'original task' });
     await store.addFeedback(a._id, URLKEY,
-      { message: '[done] Task completed', rootItemId: a._id }, TOKEN);
+      { message: '[done] Task completed', stepId: a._id }, TOKEN);
     const TEN_MIN = 10 * 60 * 1000;
     const aRaw = await store.historyCollection.findOne({ _id: a._id, urlKey: URLKEY });
     for (const f of aRaw.feedback) f.timestamp = new Date(Date.parse(f.timestamp) - TEN_MIN);
@@ -271,11 +271,11 @@ describe('LIN-1480 — :id watch seam lineage merge is forward-only', () => {
     const b = await dispatchTaken(store, {
       prompt: 'follow-up task',
       followUpTo: a._id,
-      rootItemId: a._id,
-      sessionGroupId: aRaw.sessionGroupId
+      stepId: a._id,
+      runId: aRaw.runId
     });
     await store.addFeedback(b._id, URLKEY,
-      { message: '[heartbeat] still working', rootItemId: a._id }, TOKEN);
+      { message: '[heartbeat] still working', stepId: a._id }, TOKEN);
     const bDoc = await store.historyCollection.findOne({ _id: b._id, urlKey: URLKEY });
 
     const res = await call(app, `/api/proxy/dispatch/${b._id}`);
@@ -293,7 +293,7 @@ describe('LIN-1480 — :id watch seam lineage merge is forward-only', () => {
 
     const a = await dispatchTaken(store, { prompt: 'original task' });
     await store.addFeedback(a._id, URLKEY,
-      { message: '[done] Task completed in 45s', rootItemId: a._id }, TOKEN);
+      { message: '[done] Task completed in 45s', stepId: a._id }, TOKEN);
     const TEN_MIN = 10 * 60 * 1000;
     const aRaw = await store.historyCollection.findOne({ _id: a._id, urlKey: URLKEY });
     for (const f of aRaw.feedback) f.timestamp = new Date(Date.parse(f.timestamp) - TEN_MIN);
@@ -304,11 +304,11 @@ describe('LIN-1480 — :id watch seam lineage merge is forward-only', () => {
     const b = await dispatchTaken(store, {
       prompt: 'follow-up task',
       followUpTo: a._id,
-      rootItemId: a._id,
-      sessionGroupId: aRaw.sessionGroupId
+      stepId: a._id,
+      runId: aRaw.runId
     });
     await store.addFeedback(b._id, URLKEY,
-      { message: '[heartbeat] still working', rootItemId: a._id }, TOKEN);
+      { message: '[heartbeat] still working', stepId: a._id }, TOKEN);
 
     const [listRes, idRes] = await Promise.all([
       call(app, '/api/proxy/dispatch'),
@@ -348,7 +348,7 @@ describe('LIN-2079 — derived `blocked` on the :id watch seam', () => {
 
     const a = await dispatchTaken(store, { prompt: 'needs a decision' });
     await store.addFeedback(a._id, URLKEY,
-      { message: '[blocked] needs a human decision on the schema', rootItemId: a._id }, TOKEN);
+      { message: '[blocked] needs a human decision on the schema', stepId: a._id }, TOKEN);
 
     const res = await call(app, `/api/proxy/dispatch/${a._id}`);
 
@@ -363,7 +363,7 @@ describe('LIN-2079 — derived `blocked` on the :id watch seam', () => {
 
     const a = await dispatchTaken(store, { prompt: 'needs a decision' });
     await store.addFeedback(a._id, URLKEY,
-      { message: '[blocked] waiting on John', rootItemId: a._id }, TOKEN);
+      { message: '[blocked] waiting on John', stepId: a._id }, TOKEN);
 
     const res = await call(app, `/api/proxy/dispatch/${a._id}?wait=1`);
 
@@ -381,10 +381,10 @@ describe('LIN-2079 — derived `blocked` on the :id watch seam', () => {
 
     const a = await dispatchTaken(store, { prompt: 'blocked then unblocked' });
     await store.addFeedback(a._id, URLKEY,
-      { message: '[blocked] waiting on creds', rootItemId: a._id }, TOKEN);
+      { message: '[blocked] waiting on creds', stepId: a._id }, TOKEN);
     await tick();
     await store.addFeedback(a._id, URLKEY,
-      { message: '[done] unblocked and finished', rootItemId: a._id }, TOKEN);
+      { message: '[done] unblocked and finished', stepId: a._id }, TOKEN);
 
     const doc = await store.historyCollection.findOne({ _id: a._id, urlKey: URLKEY });
     const doneAt = doc.feedback.find(f => f.message.startsWith('[done]')).timestamp;
@@ -408,7 +408,7 @@ describe('LIN-2079 — derived `blocked` on the :id watch seam', () => {
 
     const a = await dispatchTaken(store, { prompt: 'needs a decision' });
     await store.addFeedback(a._id, URLKEY,
-      { message: '[blocked] parked on a human', rootItemId: a._id }, TOKEN);
+      { message: '[blocked] parked on a human', stepId: a._id }, TOKEN);
 
     const [listRes, idRes] = await Promise.all([
       call(app, '/api/proxy/dispatch'),

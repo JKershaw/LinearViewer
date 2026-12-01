@@ -122,12 +122,12 @@ describe('LIN-3601 GET /api/proxy/dispatch/:id — the watch key set (formatDisp
     assert.equal(res.body.reason, 'terminal');
   });
 
-  test('a feedback entry carries exactly message, url, urlLabel, timestamp (rootItemId and kind only when set)', async () => {
+  test('a feedback entry carries exactly message, url, urlLabel, timestamp (stepId and kind only when set)', async () => {
     const row = { ...queuedRow(), feedback: [{ message: 'm', url: null, timestamp: '2026-10-17T00:30:00.000Z', secret: 'withheld' }] };
     const res = await request(appFor(row), 'GET', `/api/proxy/dispatch/${SAMPLE_UUID}`, { headers: HEADERS });
     assert.deepEqual(Object.keys(res.body.feedback[0]).sort(), ['message', 'timestamp', 'url', 'urlLabel']);
-    const withExtras = { ...queuedRow(), feedback: [{ message: 'm', rootItemId: 'r', kind: 'k' }] };
+    const withExtras = { ...queuedRow(), feedback: [{ message: 'm', stepId: 'r', kind: 'k' }] };
     const res2 = await request(appFor(withExtras), 'GET', `/api/proxy/dispatch/${SAMPLE_UUID}`, { headers: HEADERS });
-    assert.deepEqual(Object.keys(res2.body.feedback[0]).sort(), ['kind', 'message', 'rootItemId', 'stepId', 'timestamp', 'url', 'urlLabel']); // LIN-4624: both names until R4
+    assert.deepEqual(Object.keys(res2.body.feedback[0]).sort(), ['kind', 'message', 'stepId', 'stepId', 'timestamp', 'url', 'urlLabel']); // LIN-4624: both names until R4
   });
 });

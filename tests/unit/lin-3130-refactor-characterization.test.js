@@ -20,7 +20,7 @@ import { validateFeedbackBody as validateWiredFeedback } from '../../lib/dispatc
 import { WIRE_INPUTS, acceptWireNames } from '../../lib/wire-names.js';
 
 // LIN-4624: both feedback routes bring the body to the new wire names (lib/wire-names.js) before this validator reads
-// it, so a runner's `rootItemId` reaches it as `stepId`. The cases below send what runners send, through that step.
+// it, so a runner's `stepId` reaches it as `stepId`. The cases below send what runners send, through that step.
 const validateFeedbackBody = (body) => validateWiredFeedback(acceptWireNames(WIRE_INPUTS.RUNNER_FEEDBACK, body).value);
 import { readHaltForPoll, projectHaltForPoll, POLL_HALT_READ_TIMEOUT_MS } from '../../lib/poll-halt.js';
 import { buildWakeCredentialProvisioner } from '../../lib/wake-credential.js';
@@ -97,10 +97,10 @@ describe('LIN-3130 — validateFeedbackBody: sanitized payload', () => {
     assert.equal(value.kind, undefined);
   });
 
-  test('a valid rootItemId is kept; an invalid one is dropped', () => {
-    const kept = validateFeedbackBody({ message: 'done', rootItemId: '00000000-0000-4000-8000-000000000000' }).value;
+  test('a valid stepId is kept; an invalid one is dropped', () => {
+    const kept = validateFeedbackBody({ message: 'done', stepId: '00000000-0000-4000-8000-000000000000' }).value;
     assert.equal(kept.stepId, '00000000-0000-4000-8000-000000000000');
-    const dropped = validateFeedbackBody({ message: 'done', rootItemId: 'not-a-uuid' }).value;
+    const dropped = validateFeedbackBody({ message: 'done', stepId: 'not-a-uuid' }).value;
     assert.equal(dropped.stepId, undefined);
   });
 });

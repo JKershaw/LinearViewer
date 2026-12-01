@@ -241,7 +241,7 @@ describe('buildDoneTotal (pure)', () => {
 
 describe('through is capped at the rollup marker (LIN-3733)', () => {
   const finished = (id, day, time) => ({
-    _id: id, urlKey: A, rootItemId: id, status: 'taken',
+    _id: id, urlKey: A, stepId: id, status: 'taken',
     dispatchedAt: new Date(`${day}T${time}.000Z`),
     feedback: [{ message: '[done] finished', timestamp: `${day}T${time}.000Z` }]
   });

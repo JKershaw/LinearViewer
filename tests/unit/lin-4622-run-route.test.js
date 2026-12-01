@@ -29,14 +29,14 @@ const at = (min) => new Date(Date.now() - min * 60_000);
 
 const SUPERVISOR = {
   id: RUN_ID, status: 'taken', kind: 'autopilot', promptName: 'autopilot', issueIdentifier: 'LIN-7', issueTitle: 'A task',
-  target: 'cli', rootItemId: RUN_ID, sessionGroupId: RUN_ID, dispatchedAt: at(10), resolvedAt: at(9),
+  target: 'cli', stepId: RUN_ID, runId: RUN_ID, dispatchedAt: at(10), resolvedAt: at(9),
   feedback: [{ message: '[done] finished', timestamp: at(5) }]
 };
 
 /** A worker of the run that asked a person (`[blocked]`) `minAgo` minutes ago and has done nothing since. */
 const blockedWorker = (minAgo) => ({
   id: 'worker-1', status: 'taken', kind: 'implementation', promptName: 'implementation', issueIdentifier: 'LIN-7', issueTitle: 'Blocked worker',
-  target: 'cli', rootItemId: 'worker-1', sessionId: RUN_ID, sessionGroupId: RUN_ID, dispatchedAt: at(minAgo + 2), resolvedAt: at(minAgo + 1),
+  target: 'cli', stepId: 'worker-1', sessionId: RUN_ID, runId: RUN_ID, dispatchedAt: at(minAgo + 2), resolvedAt: at(minAgo + 1),
   feedback: [{ message: '[blocked] which auth flow?', timestamp: at(minAgo) }]
 });
 

@@ -109,7 +109,7 @@ test('LIN-3014 classifyRow: distinguishes legacy-unhealed, heal-written, healed-
   assert.strictEqual(classifyRow({ feedbackDigest: { version: 0 } }).healedLegacy, true, 'feedbackVersion absent + digest object = healed-legacy');
   assert.strictEqual(classifyRow({ feedbackVersion: 0, feedbackDigest: null }).legacyUnhealed, false, 'seeded-empty (feedbackVersion:0, digest:null) is not legacy-unhealed');
   assert.strictEqual(classifyRow({ abort: true }).abortSource, true);
-  assert.strictEqual(classifyRow({ rootItemId: 'root-1' }).lineageMember, true);
+  assert.strictEqual(classifyRow({ stepId: 'root-1' }).lineageMember, true);
   assert.strictEqual(classifyRow({ feedbackVersion: 2, feedbackDigest: { version: 2 } }).stale, false);
 });
 
@@ -118,7 +118,7 @@ test('LIN-3014 selectSample: covers each named class when present, and reports w
     { _id: 'legacy-1' }, // legacyUnhealed
     { _id: 'healed-1', feedbackDigest: { version: 0 } }, // healWritten
     { _id: 'abort-1', abort: true },
-    { _id: 'lineage-1', rootItemId: 'root-1' },
+    { _id: 'lineage-1', stepId: 'root-1' },
     { _id: 'plain-1', feedbackVersion: 3, feedbackDigest: { version: 3 } }
   ];
   const { sample, coverage, missing } = selectSample(docs, { targetSize: 20 });

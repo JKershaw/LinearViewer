@@ -43,14 +43,14 @@ function historyItem({ id, target }) {
   };
 }
 
-// A second loop in `anchorId`'s lineage: sessionId + rootItemId both point at
+// A second loop in `anchorId`'s lineage: sessionId + stepId both point at
 // the anchor, and it dispatches LATER, so it is the lineage tail. `kind` is not
 // 'autopilot' so it never becomes its own session anchor.
 function lineageTailItem(anchorId, tailId) {
   return {
     ...historyItem({ id: tailId, target: 'cli' }),
     sessionId: anchorId,
-    rootItemId: anchorId,
+    stepId: anchorId,
     kind: 'implementation',
     dispatchedAt: new Date(Date.now() - 15 * 60 * 1000).toISOString(),
     resolvedAt: new Date(Date.now() - 5 * 60 * 1000).toISOString(),

@@ -327,7 +327,7 @@ describe('the Models page is fed spend by the route (LIN-3855: jobs are ordered 
   // The same reads the page makes in production: the dispatch history and the call log, through the real router.
   // `implementation` sorts after `review` in the registry, so only the spend can put it first.
   const usageRow = (id, kind, costUsd) => ({
-    id, status: 'taken', kind, dispatchedAt: '2026-10-20T10:00:00Z', rootItemId: id,
+    id, status: 'taken', kind, dispatchedAt: '2026-10-20T10:00:00Z', stepId: id,
     feedback: [{ kind: 'usage', timestamp: '2026-10-20T10:01:00Z', message: `[usage] ${JSON.stringify({ model: 'anthropic/claude-sonnet-5', harness: 'claude-code', costUsd })}` }]
   });
   const jobIds = (html) => [...new Set([...html.matchAll(/data-testid="models-job-([a-z-]+)"/g)].map((m) => m[1]))];
@@ -363,8 +363,8 @@ describe('the Models page is fed spend by the route (LIN-3855: jobs are ordered 
   test('a straddler is spent under its true job: its founder, outside the 30-day read, names the job (LIN-4177)', async () => {
     // The in-window follow-up is a review; its founder (40 days old, outside the read) is the implementation the
     // lineage belongs to. Only the founder lookup carries the founder, so only the wired route can say so.
-    const founder = { id: 'st', status: 'taken', kind: 'implementation', dispatchedAt: '2026-09-20T10:00:00Z', rootItemId: 'st', issueIdentifier: 'LIN-42', feedback: [{ kind: 'usage', timestamp: '2026-09-20T10:01:00Z', message: `[usage] ${JSON.stringify({ model: 'anthropic/claude-sonnet-5', harness: 'claude-code', costUsd: 3 })}` }] };
-    const followUp = { id: 'st-2', status: 'taken', kind: 'review', dispatchedAt: '2026-10-30T10:00:00Z', rootItemId: 'st', issueIdentifier: 'LIN-99', feedback: [{ kind: 'usage', timestamp: '2026-10-30T10:01:00Z', message: `[usage] ${JSON.stringify({ model: 'anthropic/claude-sonnet-5', harness: 'claude-code', costUsd: 4 })}` }] };
+    const founder = { id: 'st', status: 'taken', kind: 'implementation', dispatchedAt: '2026-09-20T10:00:00Z', stepId: 'st', issueIdentifier: 'LIN-42', feedback: [{ kind: 'usage', timestamp: '2026-09-20T10:01:00Z', message: `[usage] ${JSON.stringify({ model: 'anthropic/claude-sonnet-5', harness: 'claude-code', costUsd: 3 })}` }] };
+    const followUp = { id: 'st-2', status: 'taken', kind: 'review', dispatchedAt: '2026-10-30T10:00:00Z', stepId: 'st', issueIdentifier: 'LIN-99', feedback: [{ kind: 'usage', timestamp: '2026-10-30T10:01:00Z', message: `[usage] ${JSON.stringify({ model: 'anthropic/claude-sonnet-5', harness: 'claude-code', costUsd: 4 })}` }] };
     state.history = { items: [followUp], total: 1 };
     state.identityOnly = [founder];
     const html = await models();

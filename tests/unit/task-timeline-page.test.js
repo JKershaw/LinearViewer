@@ -281,8 +281,8 @@ describe('the guest: no dollars in any of the three responses', () => {
       itemId, kind, dispatchedAt: at(start), followUpTo, byModel: [{ model: 'claude-opus-5-5', requests: 3, costUsd }],
       requests: 3, costUsd, firstRequestAt: at(first), lastRequestAt: at(last), model: 'claude-opus-5-5',
     });
-    const s = (rootItemId, kind, start, dur, dispatches, extra = {}) => ({
-      rootItemId, kind, dispatchedAt: at(start), harness: 'claude-code', model: 'claude-opus-5-5', effort: 'high',
+    const s = (stepId, kind, start, dur, dispatches, extra = {}) => ({
+      stepId, kind, dispatchedAt: at(start), harness: 'claude-code', model: 'claude-opus-5-5', effort: 'high',
       costUsd: 1, durationMs: dur * MIN, dispatches, telemetry: true, incomplete: false, ...extra,
     });
     const tl = taskTimeline({
@@ -327,9 +327,9 @@ describe('LIN-4622 — a running lane says what its step is doing, in STATE_WORD
   const MIN = 60_000;
   const T0 = Date.parse('2026-11-30T10:00:00.000Z');
   const at = (min) => new Date(T0 + min * MIN).toISOString();
-  const session = (rootItemId, kind, start) => ({
-    rootItemId, kind, dispatchedAt: at(start), harness: 'claude-code', model: 'claude-opus-5-5', effort: 'high', costUsd: 1, durationMs: 5 * MIN,
-    dispatches: [{ itemId: rootItemId, kind, dispatchedAt: at(start), byModel: [], requests: 1, costUsd: 1, firstRequestAt: at(start), lastRequestAt: at(start + 1), model: 'claude-opus-5-5' }],
+  const session = (stepId, kind, start) => ({
+    stepId, kind, dispatchedAt: at(start), harness: 'claude-code', model: 'claude-opus-5-5', effort: 'high', costUsd: 1, durationMs: 5 * MIN,
+    dispatches: [{ itemId: stepId, kind, dispatchedAt: at(start), byModel: [], requests: 1, costUsd: 1, firstRequestAt: at(start), lastRequestAt: at(start + 1), model: 'claude-opus-5-5' }],
     telemetry: true, incomplete: false,
   });
   const shown = html => html.replace(/<[^>]*>/g, m => (m.match(/\stitle="([^"]*)"/) || ['', ' '])[1] + ' ').replace(/\s+/g, ' ');

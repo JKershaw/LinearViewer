@@ -28,7 +28,7 @@ function row({
   dispatchedAt,
   feedback = []
 }) {
-  return { id, kind, status, sessionId, followUpTo, issueIdentifier, dispatchedAt, rootItemId: id, feedback };
+  return { id, kind, status, sessionId, followUpTo, issueIdentifier, dispatchedAt, stepId: id, feedback };
 }
 
 function feedback(message, iso) {

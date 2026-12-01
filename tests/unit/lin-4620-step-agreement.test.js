@@ -43,7 +43,7 @@
  *   B. A rework after `[done]`: a build posted `[done]`, then a follow-up was taken into the same step and is
  *      still working. The step is working again, on every row of it.
  *   C. A wake not yet tagged: a wake was taken into the supervisor's session but has posted nothing yet, so its
- *      doc-level `rootItemId` is still its own id (`addItem`; reconciled only by a tagged feedback write). It
+ *      doc-level `stepId` is still its own id (`addItem`; reconciled only by a tagged feedback write). It
  *      belongs to its `followUpTo` target's step all the same, and that step is working.
  *   D. Two workers under one supervisor (LIN-1469 I1 / LIN-1468: a sibling's `[done]` never ends another).
  *      D1: the supervisor ended while one worker is still active (last 15 min): the run is working.
@@ -301,7 +301,7 @@ async function readTaskPage() {
     // The timeline over one lane per step, as the cost read gives it, with the page's open sessions (LIN-4405).
     const steps = new Map();
     for (const l of loops) { const k = l.lineageId ?? l.loopId; if (!steps.has(k)) steps.set(k, []); steps.get(k).push(l); }
-    const sessions = [...steps].map(([rootItemId, ls]) => ({ stepId: rootItemId, kind: ls[0].kind, dispatches: ls.map(l => ({ itemId: l.loopId, kind: l.kind, dispatchedAt: l.dispatchedAt, requests: 0 })) }));
+    const sessions = [...steps].map(([stepId, ls]) => ({ stepId: stepId, kind: ls[0].kind, dispatches: ls.map(l => ({ itemId: l.loopId, kind: l.kind, dispatchedAt: l.dispatchedAt, requests: 0 })) }));
     const timeline = taskTimeline({ sessions, openItemIds: openItemIdsOf(model), openStates: openStatesOf(model), now: new Date(NOW) });
     const laneOf = new Map();
     for (const lane of timeline.lanes) for (const [k, ls] of steps) if (k === lane.id) for (const l of ls) laneOf.set(l.loopId, lane);

@@ -242,7 +242,7 @@ describe('the page', () => {
 describe('the page lists jobs by spend (LIN-3855 done-when)', () => {
   // A taken dispatch row of a job's kind, carrying the runner's `[usage]` entry. Omit `costUsd` for an unpriced run.
   const usageRow = (id, kind, costUsd) => ({
-    id, status: 'taken', kind, dispatchedAt: '2026-10-20T10:00:00Z', rootItemId: id,
+    id, status: 'taken', kind, dispatchedAt: '2026-10-20T10:00:00Z', stepId: id,
     feedback: [{ kind: 'usage', timestamp: '2026-10-20T10:01:00Z', message: `[usage] ${JSON.stringify({ model: 'anthropic/claude-sonnet-5', harness: 'claude-code', costUsd })}` }]
   });
   const agentJobRowIds = (html) => [...new Set([...html.matchAll(/data-testid="models-job-([a-z-]+)"/g)].map((m) => m[1]))]

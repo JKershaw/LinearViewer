@@ -1936,7 +1936,7 @@ test.describe('Consumer Feedback API', () => {
     expect(items[0].feedback[0].urlLabel).toBeNull();
   });
 
-  // LIN-1297: Harbour persists the additive feedback-entry kind/rootItemId at
+  // LIN-1297: Harbour persists the additive feedback-entry kind/stepId at
   // ingest. The `/api/dispatch/history` read path (_formatHistoryItem) is a
   // separate, out-of-scope projection that whitelists {message,url,urlLabel,
   // timestamp} regardless of this change — it's not a useful place to assert
@@ -1944,13 +1944,13 @@ test.describe('Consumer Feedback API', () => {
   // route's own HTTP boundary (the tolerate-never-reject contract). The
   // persisted-entry shape itself is covered at the store level in
   // tests/unit/dispatch-store-feedback-kind.test.js.
-  test('feedback accepts a valid kind and rootItemId alongside message', async ({ request }) => {
+  test('feedback accepts a valid kind and stepId alongside message', async ({ request }) => {
     const { token, itemId } = await setupTakenItem(request);
-    const rootItemId = '11111111-2222-3333-4444-555555555555';
+    const stepId = '11111111-2222-3333-4444-555555555555';
 
     const response = await request.post(`/api/dispatch/feedback/${itemId}`, {
       headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-      data: { message: 'Heartbeat', kind: 'heartbeat', rootItemId }
+      data: { message: 'Heartbeat', kind: 'heartbeat', stepId }
     });
     expect(response.status()).toBe(200);
     const body = await response.json();
@@ -1958,12 +1958,12 @@ test.describe('Consumer Feedback API', () => {
     expect(body.feedbackCount).toBe(1);
   });
 
-  test('feedback tolerates an invalid kind and non-UUID rootItemId without rejecting the request', async ({ request }) => {
+  test('feedback tolerates an invalid kind and non-UUID stepId without rejecting the request', async ({ request }) => {
     const { token, itemId } = await setupTakenItem(request);
 
     const response = await request.post(`/api/dispatch/feedback/${itemId}`, {
       headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-      data: { message: 'Bad values', kind: 'not-a-real-kind', rootItemId: 'not-a-uuid' }
+      data: { message: 'Bad values', kind: 'not-a-real-kind', stepId: 'not-a-uuid' }
     });
     expect(response.status()).toBe(200);
     const body = await response.json();

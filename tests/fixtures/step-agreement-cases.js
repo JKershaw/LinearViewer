@@ -63,7 +63,7 @@ export function taken(id, { kind = 'custom', dispatched, takenAt = null, feedbac
 export const supervisor = (id, opts) => taken(id, { kind: 'autopilot', stepId: id, runId: id, ...opts });
 /** A worker the supervisor dispatched: reports to it, in its run, a step of its own. */
 export const worker = (id, sup, opts) => taken(id, { kind: 'implementation', sessionId: sup, runId: sup, stepId: id, ...opts });
-/** A wake delivered into the supervisor's session. `rootItemId` is its own id until a tagged post reconciles it. */
+/** A wake delivered into the supervisor's session. `stepId` is its own id until a tagged post reconciles it. */
 export const wake = (id, sup, opts) => taken(id, { kind: 'wake', followUpTo: sup, sessionId: sup, runId: sup, stepId: id, ...opts });
 
 export const handedOn = (min) => ({ at: ago(min), by: 'closer', reason: 'handed-on' });
@@ -97,7 +97,7 @@ export const CASES = [
     row: taken('b-rework', { kind: 'custom', dispatched: ago(30), followUpTo: 'b-build', stepId: 'b-build', runId: 'b-build', feedback: [progress('b-build', 5, 'addressing review')] }) },
 
   // C. A wake not yet tagged: c-wake was taken into c-sup's session and has posted nothing, so its doc-level
-  //    rootItemId is still its own id. The closer already stamped c-sup handed-on.
+  //    stepId is still its own id. The closer already stamped c-sup handed-on.
   { scenario: 'C', run: 'c-sup', step: 'working', runState: 'working',
     row: supervisor('c-sup', { dispatched: ago(60), feedback: [progress('c-sup', 59)], bookkeeping: handedOn(19) }) },
   { scenario: 'C', run: 'c-sup', step: 'done', runState: 'working',

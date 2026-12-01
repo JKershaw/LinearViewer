@@ -1009,20 +1009,20 @@ describe('GET /api/dashboard/sessions', () => {
   // ─── Lineage identity survives into the runs[] projection (LIN-1487, T1) ─────
   // LIN-1477 pins `lineageId` DERIVATION (lib/pipeline-loops.js). This pins the
   // one novel thing S2c adds: the derived id reaches the FEED's runs[] projection
-  // so the client can fold on it. Two workers sharing a rootItemId must project
-  // the same lineageId; a worker with no rootItemId projects lineageId === its
-  // own loopId (never null), matching pipeline-loops' `rootItemId ?? loopId`.
-  test('runs[] carries lineageId — shared rootItemId folds to one id; absent → loopId (LIN-1487)', async () => {
-    // Two workers in one session sharing a lineage (same rootItemId), plus a
-    // third standalone worker with no rootItemId. All three are children of the
+  // so the client can fold on it. Two workers sharing a stepId must project
+  // the same lineageId; a worker with no stepId projects lineageId === its
+  // own loopId (never null), matching pipeline-loops' `stepId ?? loopId`.
+  test('runs[] carries lineageId — shared stepId folds to one id; absent → loopId (LIN-1487)', async () => {
+    // Two workers in one session sharing a lineage (same stepId), plus a
+    // third standalone worker with no stepId. All three are children of the
     // autopilot anchor, so all three enter runs[].
     const wA = {
-      id: 'w-a', sessionId: 'sess-fold', rootItemId: 'lineage-root', issueIdentifier: 'LIN-901',
+      id: 'w-a', sessionId: 'sess-fold', stepId: 'lineage-root', issueIdentifier: 'LIN-901',
       issueTitle: 'Wake 1', promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO,
       resolvedAt: NOW_ISO, status: 'taken', feedback: [{ message: '[done] one', timestamp: NOW_ISO }]
     };
     const wB = {
-      id: 'w-b', sessionId: 'sess-fold', rootItemId: 'lineage-root', issueIdentifier: 'LIN-901',
+      id: 'w-b', sessionId: 'sess-fold', stepId: 'lineage-root', issueIdentifier: 'LIN-901',
       issueTitle: 'Wake 2', promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO,
       resolvedAt: NOW_ISO, status: 'taken', feedback: [{ message: '[done] two', timestamp: NOW_ISO }]
     };
@@ -1054,11 +1054,11 @@ describe('GET /api/dashboard/sessions', () => {
     const byId = id => sess.runs.find(r => r.loopId === id);
     const a = byId('w-a'), b = byId('w-b'), solo = byId('w-solo');
     assert.ok(a && b && solo, 'all three runs projected');
-    // Shared rootItemId → identical lineageId (this is what the client groups on).
+    // Shared stepId → identical lineageId (this is what the client groups on).
     assert.equal(a.lineageId, 'lineage-root');
     assert.equal(b.lineageId, 'lineage-root');
     assert.equal(a.lineageId, b.lineageId, 'the two wakes share one lineage id');
-    // No rootItemId → lineageId falls back to the run's own loopId, never null.
+    // No stepId → lineageId falls back to the run's own loopId, never null.
     assert.equal(solo.lineageId, 'w-solo', 'a lineage-less run carries its own loopId as lineageId');
   });
 
@@ -1513,13 +1513,13 @@ describe('lineage-aware activity clock (LIN-1477)', () => {
     const OLD_ISO = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
     const RECENT_BEAT_TS = new Date(Date.now() - 5 * 60 * 1000).toISOString(); // 5 min ago
     const staleAnchor = { id: 'sess-lineage', kind: 'autopilot', issueIdentifier: 'LIN-720', issueTitle: 'Lineage session', promptName: 'autopilot', prompt: 'p', dispatchedAt: OLD_ISO };
-    // A dispatch sharing the SAME lineage (rootItemId points back at the
+    // A dispatch sharing the SAME lineage (stepId points back at the
     // anchor's own id) that beat recently. It is NOT itself a member of the
     // session — the lineage aggregate is built across every loop fetched, not
     // just a session's own loops (lib/pipeline-loops.js), so this alone must be
     // enough to advance the anchor's activity clock.
     const lineageSibling = {
-      id: 'sibling-1', rootItemId: 'sess-lineage', issueIdentifier: 'LIN-721', issueTitle: 'Sibling',
+      id: 'sibling-1', stepId: 'sess-lineage', issueIdentifier: 'LIN-721', issueTitle: 'Sibling',
       promptName: 'implementation', prompt: 'p', dispatchedAt: OLD_ISO, resolvedAt: OLD_ISO, status: 'taken',
       feedback: [{ message: '[working] 3 tools/30s · alive', url: null, urlLabel: null, timestamp: RECENT_BEAT_TS }]
     };
@@ -1543,7 +1543,7 @@ describe('lineage-aware activity clock (LIN-1477)', () => {
     const OLD_ISO = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
     const staleAnchor = { id: 'sess-lineage-2', kind: 'autopilot', issueIdentifier: 'LIN-722', issueTitle: 'Lineage session 2', promptName: 'autopilot', prompt: 'p', dispatchedAt: OLD_ISO };
     const staleLineageSibling = {
-      id: 'sibling-2', rootItemId: 'sess-lineage-2', issueIdentifier: 'LIN-723', issueTitle: 'Sibling 2',
+      id: 'sibling-2', stepId: 'sess-lineage-2', issueIdentifier: 'LIN-723', issueTitle: 'Sibling 2',
       promptName: 'implementation', prompt: 'p', dispatchedAt: OLD_ISO, resolvedAt: OLD_ISO, status: 'taken',
       feedback: [{ message: '[working] 3 tools/30s · alive', url: null, urlLabel: null, timestamp: OLD_ISO }]
     };
@@ -1575,7 +1575,7 @@ describe('lineage-aware activity clock (LIN-1477)', () => {
     const RECENT_TS = new Date(Date.now() - 5 * 60 * 1000).toISOString(); // 5 min ago
     const staleAnchor = { id: 'sess-lineage-3', kind: 'autopilot', issueIdentifier: 'LIN-724', issueTitle: 'Lineage session 3', promptName: 'autopilot', prompt: 'p', dispatchedAt: OLD_ISO };
     const decisionSibling = {
-      id: 'sibling-3', rootItemId: 'sess-lineage-3', issueIdentifier: 'LIN-725', issueTitle: 'Sibling 3',
+      id: 'sibling-3', stepId: 'sess-lineage-3', issueIdentifier: 'LIN-725', issueTitle: 'Sibling 3',
       promptName: 'implementation', prompt: 'p', dispatchedAt: OLD_ISO, resolvedAt: OLD_ISO, status: 'taken',
       feedback: [{
         kind: 'decision',
@@ -1600,17 +1600,17 @@ describe('lineage-aware activity clock (LIN-1477)', () => {
 
   test('followUpTo supersede/unfreeze behavior is unaffected by lineage fields (I3)', async () => {
     // Mirrors the existing LIN-1341 RC2 block-then-replied regression test, with
-    // rootItemId added to both loops, to pin that lineage aggregation composes
+    // stepId added to both loops, to pin that lineage aggregation composes
     // with — and never interferes with — the followUpTo supersede rule.
     const blockedWorker = {
       id: 'w-li-br', sessionId: 'sess-li-br', issueIdentifier: 'LIN-730', issueTitle: 'Blocked worker (lineage)',
       promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken',
-      rootItemId: 'w-li-br',
+      stepId: 'w-li-br',
       feedback: [{ message: '[blocked] need your decision on the auth flow', timestamp: NOW_ISO }]
     };
     const REPLY_TS = new Date(Date.now() + 60000).toISOString();
     const replyWorker = {
-      id: 'w-li-br-reply', followUpTo: 'w-li-br', rootItemId: 'w-li-br', target: 'cli',
+      id: 'w-li-br-reply', followUpTo: 'w-li-br', stepId: 'w-li-br', target: 'cli',
       issueIdentifier: 'LIN-730', issueTitle: 'Blocked worker (lineage)',
       promptName: 'implementation', prompt: 'reply', dispatchedAt: REPLY_TS, resolvedAt: REPLY_TS, status: 'taken',
       feedback: [{ message: '[done] resolved after your input', timestamp: REPLY_TS }]
@@ -1625,7 +1625,7 @@ describe('lineage-aware activity clock (LIN-1477)', () => {
     assert.equal(res.statusCode, 200);
     const s = findSession(res.jsonBody, 'sess-li-br');
     assert.ok(s, 'session is present');
-    assert.equal(s.waiting, false, 'the reply still clears the superseded [blocked] loop even with rootItemId present on both loops');
+    assert.equal(s.waiting, false, 'the reply still clears the superseded [blocked] loop even with stepId present on both loops');
     assert.notEqual(s.status, 'waiting');
   });
 });
@@ -1800,13 +1800,13 @@ describe('GET /api/dashboard/sessions — materialized read-model (LIN-623)', ()
     const w1 = workerHistoryItem('w1', 'LIN-901', 'ap-1');
     const T1 = new Date(Date.now() + 60000).toISOString();
     const beat2 = {
-      id: 'beat-2', followUpTo: 'w1', target: 'cli', sessionGroupId: 'ap-1', issueIdentifier: 'LIN-901', issueTitle: 'Title LIN-901',
+      id: 'beat-2', followUpTo: 'w1', target: 'cli', runId: 'ap-1', issueIdentifier: 'LIN-901', issueTitle: 'Title LIN-901',
       promptName: 'implementation', prompt: 'p', dispatchedAt: T1, resolvedAt: T1, status: 'taken',
       feedback: [{ message: '[pending] beat 2 done', timestamp: T1 }]
     };
     const T2 = new Date(Date.now() + 120000).toISOString();
     const beat3 = {
-      id: 'beat-3', followUpTo: 'beat-2', target: 'cli', sessionGroupId: 'ap-1', issueIdentifier: 'LIN-901', issueTitle: 'Title LIN-901',
+      id: 'beat-3', followUpTo: 'beat-2', target: 'cli', runId: 'ap-1', issueIdentifier: 'LIN-901', issueTitle: 'Title LIN-901',
       promptName: 'implementation', prompt: 'p', dispatchedAt: T2, resolvedAt: T2, status: 'taken',
       feedback: [{ message: '[done] all beats complete', timestamp: T2 }]
     };
@@ -2919,7 +2919,7 @@ describe('GET /observation/run/:runId — bare-BLOCKED card routing (LIN-3252 S2
 // tests below, which all assert the SAME invariant: the happy path is issue-scoped.
 function scopedStore(items) {
   const unscoped = [];
-  // LIN-3975: `sessionGroupId` is an indexed key too (`{urlKey, sessionGroupId}`, lib/db-indexes.js), so a group
+  // LIN-3975: `runId` is an indexed key too (`{urlKey, runId}`, lib/db-indexes.js), so a group
   // read is scoped the same way a session read is.
   const scope = (arr, opts, key) => {
     // LIN-4624: the store's callers name the filters in the new vocabulary (reportsTo, runId, stepId).
@@ -2927,7 +2927,7 @@ function scopedStore(items) {
     let r = arr;
     if (opts.issueIdentifier) r = r.filter(i => i.issueIdentifier === opts.issueIdentifier);
     if (opts.reportsTo) r = r.filter(i => i.sessionId === opts.reportsTo);
-    if (opts.runId) r = r.filter(i => i.sessionGroupId === opts.runId);
+    if (opts.runId) r = r.filter(i => i.runId === opts.runId);
     return r;
   };
   let getItemStatusCalls = 0;

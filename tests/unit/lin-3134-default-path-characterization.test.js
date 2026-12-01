@@ -114,7 +114,7 @@ const FORMAT_ITEM_KEYS = [
   'harness', 'id', 'issueId', 'issueIdentifier', 'issueTitle', 'issueUrl',
   'kind', 'maxTasks', 'model', 'periodicalId',
   'presetConfig', 'presetName', 'prompt', 'promptName', 'queueIfBusy', 'repo',
-  'rootItemId', 'sessionGroupId', 'sessionId', 'stopAt', 'subscription',
+  'stepId', 'runId', 'sessionId', 'stopAt', 'subscription',
   'target', 'terminal', 'trimHistory', 'variant', 'waitForFollowUps', 'workspace',
   // LIN-4624: the new names beside the old during the window (lib/wire-names.js).
   'reportsTo', 'runId', 'stepId'
@@ -126,7 +126,7 @@ const FORMAT_HISTORY_ITEM_KEYS = [
   'followUpTo', 'force', 'harness', 'id', 'issueId', 'issueIdentifier',
   'issueTitle', 'issueUrl', 'kind', 'maxTasks', 'model',
   'periodicalId', 'presetConfig', 'presetName', 'prompt', 'promptName',
-  'queueIfBusy', 'repo', 'resolvedAt', 'rootItemId', 'sessionGroupId',
+  'queueIfBusy', 'repo', 'resolvedAt', 'stepId', 'runId',
   'sessionId', 'status', 'stopAt', 'subscription', 'takenByTokenLabel', 'target',
   'terminal', 'trimHistory', 'variant', 'waitForFollowUps',
   // LIN-4624: the new names beside the old during the window (lib/wire-names.js).

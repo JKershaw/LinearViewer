@@ -33,10 +33,10 @@ const usage = ({ reported = null, costUsd, days, model = 'claude-haiku-5-5', raw
 });
 // A dispatch row of lineage `anchor`. `requested` is the REQUESTED harness and must never decide anything.
 const row = (id, anchor, requested, days, entries) => ({
-  _id: id, id, rootItemId: anchor, issueIdentifier: 'LIN-1', harness: requested, kind: 'implementation',
+  _id: id, id, stepId: anchor, issueIdentifier: 'LIN-1', harness: requested, kind: 'implementation',
   status: 'taken', dispatchedAt: daysAgo(days),
   feedback: [...entries, { message: '[done] landed it', timestamp: daysAgo(days - 0.1).toISOString() }]
-    .map(e => ({ rootItemId: anchor, ...e }))
+    .map(e => ({ stepId: anchor, ...e }))
 });
 
 // `expected` is every reader's figure, the run page's included. `null` means not reported.
@@ -99,7 +99,7 @@ describe('row usage: one answer, every reader (LIN-4134, LIN-4136)', () => {
   for (const c of CASES) {
     test(c.name, () => {
       const rows = c.rows;
-      const lineage = lineageRecordsOf(rows).find(record => record.anchor === rows[0].rootItemId);
+      const lineage = lineageRecordsOf(rows).find(record => record.anchor === rows[0].stepId);
       const reduced = lineageFigure(lineage);
       const spend = windowedSpend(lineageRecordsOf(rows), daysAgo(30).getTime(), NOW.getTime());
       const got = {
@@ -112,7 +112,7 @@ describe('row usage: one answer, every reader (LIN-4134, LIN-4136)', () => {
       assert.equal(reduced.fullyPriced, c.expected !== null, `fullyPriced: ${c.name}`);
 
       // The run page reads one loop per row, from that row's own feedback (a lean loop carries none).
-      const loops = rows.map(r => ({ loopId: r.id, lineageId: r.rootItemId, kind: 'implementation', terminalStatus: 'done',
+      const loops = rows.map(r => ({ loopId: r.id, lineageId: r.stepId, kind: 'implementation', terminalStatus: 'done',
         dispatchedAt: r.dispatchedAt.toISOString(), feedback: r.feedback }));
       const view = buildRunView({ seedIssue: 'LIN-1', loops }, { now: NOW });
       const step = view.steps[0];

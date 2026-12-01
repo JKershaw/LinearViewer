@@ -76,7 +76,7 @@ describe('LIN-4080 W2 — a dispatch into a stopped run is refused RUN_STOPPED',
     await abortRow(store, run._id);
 
     await assert.rejects(
-      () => dispatch(store, { followUpTo: run._id, rootItemId: run._id }, { kind: 'implementation' }),
+      () => dispatch(store, { followUpTo: run._id, stepId: run._id }, { kind: 'implementation' }),
       (err) => err.status === 409 && err.runStopped?.code === 'RUN_STOPPED'
     );
   });
@@ -87,7 +87,7 @@ describe('LIN-4080 W2 — a dispatch into a stopped run is refused RUN_STOPPED',
     await abortRow(store, run._id);
 
     await assert.rejects(
-      () => dispatch(store, { followUpTo: run._id, rootItemId: run._id, force: true }, { kind: 'implementation' }),
+      () => dispatch(store, { followUpTo: run._id, stepId: run._id, force: true }, { kind: 'implementation' }),
       (err) => err.status === 409 && err.runStopped?.code === 'RUN_STOPPED'
     );
     await assert.rejects(
@@ -146,7 +146,7 @@ describe('LIN-4080 W2 — what is still admitted', () => {
     const abort = await abortRow(store, run._id);
     await postOn(store, abort, '[skipped] human-continued session abc (AWAITING_FOLLOWUP).');
 
-    const item = await dispatch(store, { followUpTo: run._id, rootItemId: run._id }, { kind: 'implementation' });
+    const item = await dispatch(store, { followUpTo: run._id, stepId: run._id }, { kind: 'implementation' });
     assert.ok(item._id);
   });
 
@@ -184,7 +184,7 @@ describe('LIN-4080 W6 — no halt-wide refusal', () => {
     await postOn(store, finished, '[done] shipped');
     store.setHaltReader(() => ({ mode: 'stop' }));
 
-    const item = await dispatch(store, { followUpTo: finished._id, rootItemId: finished._id }, { kind: 'implementation' });
+    const item = await dispatch(store, { followUpTo: finished._id, stepId: finished._id }, { kind: 'implementation' });
     assert.ok(item._id, 'the sweep never touched this run, so the reply is admitted');
   });
 

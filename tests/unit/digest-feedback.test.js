@@ -104,7 +104,7 @@ function resourcesMessage(overrides = {}) {
 
 /** A raw dispatch doc, as `findOneAndUpdate`/an archived history row carries it: `Date` timestamps throughout. */
 function rawDoc({ feedback = [], dispatchedAt = T0 } = {}) {
-  return { _id: 'doc-1', urlKey: 'ws', rootItemId: 'doc-1', status: 'taken', dispatchedAt, feedback };
+  return { _id: 'doc-1', urlKey: 'ws', stepId: 'doc-1', status: 'taken', dispatchedAt, feedback };
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -116,12 +116,12 @@ describe('formatFeedbackEntries export ≡ _formatFeedbackEntries method (exactl
     [],
     [{ message: 'plain', timestamp: at(0) }],
     [{ message: 'with url', url: 'https://x.example/1', urlLabel: 'label', timestamp: at(1) }],
-    [{ message: 'with rootItemId', rootItemId: 'root-9', timestamp: at(2) }],
+    [{ message: 'with stepId', stepId: 'root-9', timestamp: at(2) }],
     [{ message: 'with kind', kind: 'heartbeat', timestamp: at(3) }],
     [
       { message: 'a', timestamp: at(0) },
       { message: 'b', kind: 'evidence', url: 'https://x.example/2', urlLabel: 'ev', timestamp: at(1) },
-      { message: 'c', rootItemId: 'root-1', kind: 'status', timestamp: at(2) },
+      { message: 'c', stepId: 'root-1', kind: 'status', timestamp: at(2) },
     ],
   ];
 

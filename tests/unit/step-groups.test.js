@@ -89,8 +89,8 @@ describe('groupDispatchLineages (LIN-1957) — the shared extraction', () => {
 
   test('issueIdentifier is captured from the earliest row', () => {
     const rows = [
-      { _id: 'orig', rootItemId: 'orig', issueIdentifier: 'LIN-1', status: 'taken', dispatchedAt: daysAgo(6), feedback: [] },
-      { _id: 'fu', rootItemId: 'orig', followUpTo: 'orig', issueIdentifier: 'LIN-2', status: 'taken', dispatchedAt: daysAgo(5), feedback: [] }
+      { _id: 'orig', stepId: 'orig', issueIdentifier: 'LIN-1', status: 'taken', dispatchedAt: daysAgo(6), feedback: [] },
+      { _id: 'fu', stepId: 'orig', followUpTo: 'orig', issueIdentifier: 'LIN-2', status: 'taken', dispatchedAt: daysAgo(5), feedback: [] }
     ];
     // LIN-4147: a lineage's issue is decided by the shared membership (groupLineageMembership), not by groupDispatchLineages.
     const lineages = groupLineageMembership(rows);
@@ -104,8 +104,8 @@ describe('groupDispatchLineages (LIN-1957) — the shared extraction', () => {
     // null-identifier earliest row must not blank out a later row's
     // identifier, whatever a row's requested harness says.
     const rows = [
-      { _id: 'orig', rootItemId: 'orig', status: 'taken', dispatchedAt: daysAgo(6), feedback: [] }, // earliest row: no issueIdentifier
-      { _id: 'fu', rootItemId: 'orig', followUpTo: 'orig', issueIdentifier: 'LIN-100', status: 'taken', dispatchedAt: daysAgo(5), feedback: [] }
+      { _id: 'orig', stepId: 'orig', status: 'taken', dispatchedAt: daysAgo(6), feedback: [] }, // earliest row: no issueIdentifier
+      { _id: 'fu', stepId: 'orig', followUpTo: 'orig', issueIdentifier: 'LIN-100', status: 'taken', dispatchedAt: daysAgo(5), feedback: [] }
     ];
     const lineages = groupLineageMembership(rows);
     assert.strictEqual(lineages.get('orig').issueIdentifier, 'LIN-100', 'plan: "issueIdentifier — set from any row carrying one"');
@@ -113,9 +113,9 @@ describe('groupDispatchLineages (LIN-1957) — the shared extraction', () => {
 
   test('rowUsage collects each contributing row\'s own usage entry, rows with none omitted', () => {
     const rows = [
-      { _id: 'orig', rootItemId: 'orig', status: 'taken', dispatchedAt: daysAgo(3), feedback: [usageMarker(1, 3)] },
-      { _id: 'mid', rootItemId: 'orig', followUpTo: 'orig', status: 'taken', dispatchedAt: daysAgo(2), feedback: [] }, // no usage entry
-      { _id: 'fu', rootItemId: 'orig', followUpTo: 'orig', status: 'taken', dispatchedAt: daysAgo(1), feedback: [usageMarker(2, 1)] }
+      { _id: 'orig', stepId: 'orig', status: 'taken', dispatchedAt: daysAgo(3), feedback: [usageMarker(1, 3)] },
+      { _id: 'mid', stepId: 'orig', followUpTo: 'orig', status: 'taken', dispatchedAt: daysAgo(2), feedback: [] }, // no usage entry
+      { _id: 'fu', stepId: 'orig', followUpTo: 'orig', status: 'taken', dispatchedAt: daysAgo(1), feedback: [usageMarker(2, 1)] }
     ];
     const rowUsage = groupLineageMembership(rows).get('orig').members.map(usageOf).filter(Boolean);
     assert.strictEqual(rowUsage.length, 2);
@@ -125,11 +125,11 @@ describe('groupDispatchLineages (LIN-1957) — the shared extraction', () => {
 
   test('LIN-2253: ticketMarkers accumulates [ticket] markers across every row in the lineage, parsed once', () => {
     const rows = [
-      { _id: 'orig', rootItemId: 'lane1', status: 'taken', dispatchedAt: daysAgo(2), feedback: [
+      { _id: 'orig', stepId: 'lane1', status: 'taken', dispatchedAt: daysAgo(2), feedback: [
         { message: '[ticket] LIN-900 started', timestamp: daysAgo(2).toISOString() },
         { message: '[ticket] LIN-900 done', timestamp: daysAgo(1.5).toISOString() }
       ] },
-      { _id: 'fu', rootItemId: 'lane1', followUpTo: 'lane1', status: 'taken', dispatchedAt: daysAgo(1), feedback: [
+      { _id: 'fu', stepId: 'lane1', followUpTo: 'lane1', status: 'taken', dispatchedAt: daysAgo(1), feedback: [
         { message: '[ticket] LIN-901 done', timestamp: daysAgo(0.9).toISOString() }
       ] }
     ];
@@ -143,10 +143,10 @@ describe('groupDispatchLineages (LIN-1957) — the shared extraction', () => {
 
   test('LIN-2253: ticketMarkers is order-independent, same as rowUsage', () => {
     const rows = [
-      { _id: 'orig', rootItemId: 'lane2', status: 'taken', dispatchedAt: daysAgo(2), feedback: [
+      { _id: 'orig', stepId: 'lane2', status: 'taken', dispatchedAt: daysAgo(2), feedback: [
         { message: '[ticket] LIN-910 done', timestamp: daysAgo(1.5).toISOString() }
       ] },
-      { _id: 'fu', rootItemId: 'lane2', followUpTo: 'lane2', status: 'taken', dispatchedAt: daysAgo(1), feedback: [
+      { _id: 'fu', stepId: 'lane2', followUpTo: 'lane2', status: 'taken', dispatchedAt: daysAgo(1), feedback: [
         { message: '[ticket] LIN-911 done', timestamp: daysAgo(0.9).toISOString() }
       ] }
     ];
@@ -164,10 +164,10 @@ describe('groupDispatchLineages (LIN-1957) — the shared extraction', () => {
     // concatenation of an unsorted aggregate and an unsorted find, same as
     // rowUsage's F3 concern) could resolve "latest state" to whichever row
     // the input array happened to visit last, not the row dispatched last.
-    const earlyRow = { _id: 'early', rootItemId: 'lane5', status: 'taken', dispatchedAt: daysAgo(5), feedback: [
+    const earlyRow = { _id: 'early', stepId: 'lane5', status: 'taken', dispatchedAt: daysAgo(5), feedback: [
       { message: '[ticket] LIN-920 started', timestamp: daysAgo(5).toISOString() }
     ] };
-    const lateRow = { _id: 'late', rootItemId: 'lane5', followUpTo: 'lane5', status: 'taken', dispatchedAt: daysAgo(1), feedback: [
+    const lateRow = { _id: 'late', stepId: 'lane5', followUpTo: 'lane5', status: 'taken', dispatchedAt: daysAgo(1), feedback: [
       { message: '[ticket] LIN-920 done', timestamp: daysAgo(1).toISOString() }
     ] };
     // Pass the chronologically-LATER row FIRST in the input array — if the
@@ -181,7 +181,7 @@ describe('groupDispatchLineages (LIN-1957) — the shared extraction', () => {
   });
 
   test('a lineage with no [ticket] markers gets an empty ticketMarkers array, never undefined', () => {
-    const rows = [{ _id: 'orig', rootItemId: 'plain', status: 'taken', dispatchedAt: daysAgo(1), feedback: [{ message: '[done] landed it', timestamp: daysAgo(1).toISOString() }] }];
+    const rows = [{ _id: 'orig', stepId: 'plain', status: 'taken', dispatchedAt: daysAgo(1), feedback: [{ message: '[done] landed it', timestamp: daysAgo(1).toISOString() }] }];
     const lineages = groupDispatchLineages(rows);
     assert.deepStrictEqual(lineages.get('plain').ticketMarkers, []);
   });
@@ -190,8 +190,8 @@ describe('groupDispatchLineages (LIN-1957) — the shared extraction', () => {
   // (it was null before: no marker, no outcome). A step moved on to a later delivery (`handed-on`) is not an ending.
   test('LIN-4623: a taken step with no end marker and the closer\'s stamp reads aborted; the same step handed on reads null', () => {
     const quietRow = (bookkeeping) => ({
-      _id: 'closed-step', rootItemId: 'closed-step', status: 'taken', dispatchedAt: daysAgo(3), bookkeeping,
-      feedback: [{ message: 'still working', kind: 'progress', rootItemId: 'closed-step', timestamp: daysAgo(3).toISOString() }]
+      _id: 'closed-step', stepId: 'closed-step', status: 'taken', dispatchedAt: daysAgo(3), bookkeeping,
+      feedback: [{ message: 'still working', kind: 'progress', stepId: 'closed-step', timestamp: daysAgo(3).toISOString() }]
     });
     const closed = groupDispatchLineages([quietRow({ at: daysAgo(2).toISOString(), by: 'harbour', reason: 'ticket-closed' })]);
     assert.strictEqual(closed.get('closed-step').status, 'aborted', 'a closed step is stopped, which the KPIs word aborted');
@@ -205,7 +205,7 @@ describe('groupDispatchLineages (LIN-1957) — the shared extraction', () => {
   //
   // LIN-2121 stamped `issueIdentifier` onto wake rows. `groupDispatchLineages`
   // captures a lineage's identifier from the earliest row carrying one, keyed on
-  // `rootItemId ?? _id`; LIN-1468's self-heal can reconcile a wake row onto an
+  // `stepId ?? _id`; LIN-1468's self-heal can reconcile a wake row onto an
   // identifier-LESS parent lineage (an autopilot or general run whose root has
   // no issue). Without the wake exclusion that wake's identifier would found the
   // whole lineage's attribution on /kpis, moving its cost from the overhead
@@ -218,7 +218,7 @@ describe('groupDispatchLineages (LIN-1957) — the shared extraction', () => {
       // usage entry (a costUsd-only payload with no token/harness field parses
       // to null — see USAGE_NUMBER_FIELDS in session-telemetry.js).
       {
-        _id: 'root', rootItemId: 'root', kind: 'autopilot', harness: 'claude-code',
+        _id: 'root', stepId: 'root', kind: 'autopilot', harness: 'claude-code',
         status: 'taken', dispatchedAt: daysAgo(3),
         feedback: [
           { kind: 'usage', message: '[usage] {"harness":"claude-code","costUsd":30}', timestamp: daysAgo(3).toISOString() },
@@ -228,7 +228,7 @@ describe('groupDispatchLineages (LIN-1957) — the shared extraction', () => {
       // A wake row self-healed onto the root's lineage, now stamped with an
       // issue identifier (LIN-2121). It must not become the lineage's anchor.
       {
-        _id: 'wake', rootItemId: 'root', followUpTo: 'root', kind: 'wake',
+        _id: 'wake', stepId: 'root', followUpTo: 'root', kind: 'wake',
         issueIdentifier: 'LIN-9999', harness: 'claude-code', status: 'taken', dispatchedAt: daysAgo(2),
         feedback: [{ message: '[done] parent reacted', timestamp: daysAgo(1.9).toISOString() }]
       }

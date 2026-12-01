@@ -391,10 +391,10 @@ describe('createDispatchItem — followUpTo issue inheritance (LIN-1292)', () =>
   });
 });
 
-describe('createDispatchItem — sessionGroupId inheritance (LIN-1341)', () => {
-  test('a follow-up inherits its anchor\'s own sessionGroupId', async () => {
+describe('createDispatchItem — runId inheritance (LIN-1341)', () => {
+  test('a follow-up inherits its anchor\'s own runId', async () => {
     const store = capturingStoreWithItems({
-      'anchor-1': { id: 'anchor-1', issueIdentifier: 'LIN-1', sessionGroupId: 'grp-root' }
+      'anchor-1': { id: 'anchor-1', issueIdentifier: 'LIN-1', runId: 'grp-root' }
     });
     await createDispatchItem({
       store, urlKey: 'acme', prompt: 'one more thing', fields: { followUpTo: 'anchor-1', target: 'cli' }
@@ -404,10 +404,10 @@ describe('createDispatchItem — sessionGroupId inheritance (LIN-1341)', () => {
 
   test('a follow-up to an autopilot worker inherits the worker\'s sessionId as the group (composes with sessionId grouping)', async () => {
     // The worker itself predates a followUpTo of its own, so it carries no
-    // sessionGroupId yet — the anchor's own sessionId is the next fallback,
+    // runId yet — the anchor's own sessionId is the next fallback,
     // which equals the orchestrator's session id.
     const store = capturingStoreWithItems({
-      'w1': { id: 'w1', issueIdentifier: 'LIN-1', sessionId: 'ap-1', sessionGroupId: null }
+      'w1': { id: 'w1', issueIdentifier: 'LIN-1', sessionId: 'ap-1', runId: null }
     });
     await createDispatchItem({
       store, urlKey: 'acme', prompt: 'reply', fields: { followUpTo: 'w1', target: 'cli' }
@@ -417,7 +417,7 @@ describe('createDispatchItem — sessionGroupId inheritance (LIN-1341)', () => {
 
   test('a follow-up to a pre-field (un-stamped) anchor self-heals onto the anchor\'s own dispatch id', async () => {
     const store = capturingStoreWithItems({
-      'orig': { id: 'orig', issueIdentifier: 'LIN-1' } // no sessionGroupId, no sessionId — legacy row
+      'orig': { id: 'orig', issueIdentifier: 'LIN-1' } // no runId, no sessionId — legacy row
     });
     await createDispatchItem({
       store, urlKey: 'acme', prompt: 'reply', fields: { followUpTo: 'orig', target: 'cli' }
@@ -427,7 +427,7 @@ describe('createDispatchItem — sessionGroupId inheritance (LIN-1341)', () => {
 
   test('session-group inheritance still runs even when the caller supplies its own issueIdentifier', async () => {
     const store = capturingStoreWithItems({
-      'anchor-1': { id: 'anchor-1', issueIdentifier: 'LIN-1292', sessionGroupId: 'grp-root' }
+      'anchor-1': { id: 'anchor-1', issueIdentifier: 'LIN-1292', runId: 'grp-root' }
     });
     await createDispatchItem({
       store, urlKey: 'acme', prompt: 'x',
@@ -453,16 +453,16 @@ describe('createDispatchItem — sessionGroupId inheritance (LIN-1341)', () => {
   });
 
   test('no followUpTo: no group id is inherited (the store mints its own root)', async () => {
-    const store = capturingStoreWithItems({ 'anchor-1': { issueIdentifier: 'LIN-1', sessionGroupId: 'grp-root' } });
+    const store = capturingStoreWithItems({ 'anchor-1': { issueIdentifier: 'LIN-1', runId: 'grp-root' } });
     await createDispatchItem({ store, urlKey: 'acme', prompt: 'x', fields: { target: 'cli' } });
     assert.strictEqual(store.captured.item.runId, undefined);
   });
 });
 
-describe('createDispatchItem — rootItemId inheritance (LIN-1468)', () => {
-  test('a follow-up inherits its anchor\'s own rootItemId', async () => {
+describe('createDispatchItem — stepId inheritance (LIN-1468)', () => {
+  test('a follow-up inherits its anchor\'s own stepId', async () => {
     const store = capturingStoreWithItems({
-      'anchor-1': { id: 'anchor-1', issueIdentifier: 'LIN-1', rootItemId: 'root-1' }
+      'anchor-1': { id: 'anchor-1', issueIdentifier: 'LIN-1', stepId: 'root-1' }
     });
     await createDispatchItem({
       store, urlKey: 'acme', prompt: 'one more thing', fields: { followUpTo: 'anchor-1', target: 'cli' }
@@ -471,13 +471,13 @@ describe('createDispatchItem — rootItemId inheritance (LIN-1468)', () => {
   });
 
   // The regression test for the single most likely implementation error: a
-  // rootItemId tier on `anchor.sessionId` would collapse every sibling worker
+  // stepId tier on `anchor.sessionId` would collapse every sibling worker
   // an autopilot spawns onto one anchor (LIN-1461's sibling-collapse bug,
-  // reinstated in a new field). Unlike sessionGroupId inheritance immediately
+  // reinstated in a new field). Unlike runId inheritance immediately
   // above, this must NOT fall back to the anchor's sessionId.
-  test('a follow-up to an autopilot worker does NOT inherit rootItemId from the worker\'s sessionId', async () => {
+  test('a follow-up to an autopilot worker does NOT inherit stepId from the worker\'s sessionId', async () => {
     const store = capturingStoreWithItems({
-      'w1': { id: 'w1', issueIdentifier: 'LIN-1', sessionId: 'ap-1', rootItemId: null }
+      'w1': { id: 'w1', issueIdentifier: 'LIN-1', sessionId: 'ap-1', stepId: null }
     });
     await createDispatchItem({
       store, urlKey: 'acme', prompt: 'reply', fields: { followUpTo: 'w1', target: 'cli' }
@@ -488,7 +488,7 @@ describe('createDispatchItem — rootItemId inheritance (LIN-1468)', () => {
 
   test('a follow-up to a pre-field (un-stamped) anchor self-heals onto the anchor\'s own dispatch id', async () => {
     const store = capturingStoreWithItems({
-      'orig': { id: 'orig', issueIdentifier: 'LIN-1' } // no rootItemId — legacy row
+      'orig': { id: 'orig', issueIdentifier: 'LIN-1' } // no stepId — legacy row
     });
     await createDispatchItem({
       store, urlKey: 'acme', prompt: 'reply', fields: { followUpTo: 'orig', target: 'cli' }
@@ -513,7 +513,7 @@ describe('createDispatchItem — rootItemId inheritance (LIN-1468)', () => {
   });
 
   test('no followUpTo: no anchor is inherited (the store mints its own root)', async () => {
-    const store = capturingStoreWithItems({ 'anchor-1': { issueIdentifier: 'LIN-1', rootItemId: 'root-1' } });
+    const store = capturingStoreWithItems({ 'anchor-1': { issueIdentifier: 'LIN-1', stepId: 'root-1' } });
     await createDispatchItem({ store, urlKey: 'acme', prompt: 'x', fields: { target: 'cli' } });
     assert.strictEqual(store.captured.item.stepId, undefined);
   });

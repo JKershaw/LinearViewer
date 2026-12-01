@@ -13,7 +13,7 @@ function fakeStore() {
     calls,
     listForAnchors: async (urlKey, anchors) => {
       calls.push({ urlKey, anchors: [...anchors] });
-      return anchors.map(anchor => ({ rootItemId: anchor, requestId: `${urlKey}:${anchor}` }));
+      return anchors.map(anchor => ({ stepId: anchor, requestId: `${urlKey}:${anchor}` }));
     },
   };
 }
@@ -53,10 +53,10 @@ describe('requestUsageLoader.forRows', () => {
   test('groups the rows\' anchors by each row\'s own urlKey (the instance-wide /kpis read)', async () => {
     const store = fakeStore();
     await requestUsageLoader(store).forRows([
-      { urlKey: 'acme', rootItemId: 'r1' },
-      { urlKey: 'acme', rootItemId: 'r1' },
+      { urlKey: 'acme', stepId: 'r1' },
+      { urlKey: 'acme', stepId: 'r1' },
       { urlKey: 'beta', _id: 'b1' },
-      { urlKey: 'acme', id: 'r2', rootItemId: null },
+      { urlKey: 'acme', id: 'r2', stepId: null },
     ]);
     assert.deepEqual(store.calls, [{ urlKey: 'acme', anchors: ['r1', 'r2'] }, { urlKey: 'beta', anchors: ['b1'] }]);
   });
@@ -64,8 +64,8 @@ describe('requestUsageLoader.forRows', () => {
   test('a row with no urlKey takes the given one; with neither it is skipped', async () => {
     const store = fakeStore();
     const loader = requestUsageLoader(store);
-    await loader.forRows([{ rootItemId: 'r1' }], { urlKey: 'acme' });
-    await loader.forRows([{ rootItemId: 'r2' }]);
+    await loader.forRows([{ stepId: 'r1' }], { urlKey: 'acme' });
+    await loader.forRows([{ stepId: 'r2' }]);
     assert.deepEqual(store.calls, [{ urlKey: 'acme', anchors: ['r1'] }]);
   });
 });
@@ -86,10 +86,10 @@ describe('the loader is required', () => {
 
 describe('volume (LIN-4201 beat 3: found by the steady-state timing run)', () => {
   test('a quarter of a million records come back without overflowing the call stack', async () => {
-    const big = Array.from({ length: 250_000 }, (_, i) => ({ rootItemId: 'r1', requestId: `m${i}` }));
+    const big = Array.from({ length: 250_000 }, (_, i) => ({ stepId: 'r1', requestId: `m${i}` }));
     const store = { listForAnchors: async () => big };
     const loader = requestUsageLoader(store);
     assert.equal((await loader.forAnchors('acme', ['r1'])).length, big.length);
-    assert.equal((await loader.forRows([{ urlKey: 'acme', rootItemId: 'r1' }])).length, big.length);
+    assert.equal((await loader.forRows([{ urlKey: 'acme', stepId: 'r1' }])).length, big.length);
   });
 });

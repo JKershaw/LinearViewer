@@ -72,7 +72,7 @@ export function createMockCollection() {
       }
     }
     // `null` matches a null OR ABSENT field, as in Mongo/MangoDB (LIN-3812: the
-    // lineage fields' "not yet derived" marker and `rootItemId: null` filters).
+    // lineage fields' "not yet derived" marker and `stepId: null` filters).
     if (condition === null) return value === null || value === undefined;
     return value === condition;
   };

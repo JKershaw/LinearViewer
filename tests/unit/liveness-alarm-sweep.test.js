@@ -31,7 +31,7 @@ function lineageResolver(rows) {
   const lineageOf = (row) => {
     if (memo.has(row.id)) return memo.get(row.id);
     let result;
-    if (!row.followUpTo || !byId.has(row.followUpTo)) result = row.rootItemId || row.id;
+    if (!row.followUpTo || !byId.has(row.followUpTo)) result = row.stepId || row.id;
     else result = lineageOf(byId.get(row.followUpTo));
     memo.set(row.id, result);
     return result;

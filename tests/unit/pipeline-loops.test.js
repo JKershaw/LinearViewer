@@ -430,7 +430,7 @@ describe('_buildLoops', () => {
   //
   // Once a wake row carries an `issueIdentifier`, the identifier-less skip no
   // longer applies and the row is built as an ordinary loop (attached to its
-  // parent chain via `followUpTo`/`sessionGroupId`). Pinned here so the
+  // parent chain via `followUpTo`/`runId`). Pinned here so the
   // consequence of LIN-2121 is a witnessed behaviour, not a silent change.
   test('LIN-2121: a wake row WITH issueIdentifier is built as a loop, not skipped as identifier-less', () => {
     const wake = historyItem({ id: 'wake-lin2121', kind: 'wake', issueIdentifier: ISSUE_A, followUpTo: 'root-1' });

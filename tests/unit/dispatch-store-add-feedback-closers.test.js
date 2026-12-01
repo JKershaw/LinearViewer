@@ -49,7 +49,7 @@ describe('addFeedback lineage closers (real MangoDB tmpdir, LIN-3365)', () => {
     });
   }
   const stamp = async (id) => (await history.findOne({ _id: id })).bookkeeping ?? null;
-  const post = (id, message, rootItemId = 'root-1') => store.addFeedback(id, URL_KEY, { message, stepId: rootItemId }, TOKEN);
+  const post = (id, message, stepId = 'root-1') => store.addFeedback(id, URL_KEY, { message, stepId: stepId }, TOKEN);
 
   describe('isLineageClosingTerminal', () => {
     test('done|complete|failed|aborted only', () => {
@@ -82,7 +82,7 @@ describe('addFeedback lineage closers (real MangoDB tmpdir, LIN-3365)', () => {
       assert.equal(await stamp('other'), null);
     });
 
-    test('a terminal with no rootItemId on the doc closes nothing', async () => {
+    test('a terminal with no stepId on the doc closes nothing', async () => {
       await seed('poster', { kind: 'implementation', stepId: undefined });
       await seed('other');
       await store.addFeedback('poster', URL_KEY, { message: '[done] x' }, TOKEN);
@@ -91,7 +91,7 @@ describe('addFeedback lineage closers (real MangoDB tmpdir, LIN-3365)', () => {
   });
 
   describe('(a) handed-on', () => {
-    test('closes only earlier kind:wake rows of the same rootItemId, and fires on the first tagged post only', async () => {
+    test('closes only earlier kind:wake rows of the same stepId, and fires on the first tagged post only', async () => {
       await seed('old-wake', { dispatchedAt: T(1) });
       await seed('newer-wake', { dispatchedAt: T(10), resolvedAt: T(11) });
       await seed('other-lineage-wake', { stepId: 'root-2' });
@@ -101,7 +101,7 @@ describe('addFeedback lineage closers (real MangoDB tmpdir, LIN-3365)', () => {
       assert.equal((await stamp('old-wake')).reason, 'handed-on');
       assert.equal(await stamp('newer-wake'), null, 'the poster itself stays open');
       assert.equal(await stamp('other-lineage-wake'), null);
-      assert.equal(await stamp('same-session-sibling'), null, 'keyed on rootItemId, never sessionId');
+      assert.equal(await stamp('same-session-sibling'), null, 'keyed on stepId, never sessionId');
 
       // Second tagged post: no closer call at all.
       let calls = 0;

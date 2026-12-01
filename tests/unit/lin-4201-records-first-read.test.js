@@ -27,12 +27,12 @@ const snapshot = (hoursAgo, { harness = 'claude-code', model = 'claude-opus-5-5'
 });
 /** A taken dispatch row of lineage `anchor`. */
 const row = (id, anchor, hoursAgo, entries = [], extra = {}) => ({
-  _id: id, id, rootItemId: anchor, issueIdentifier: 'LIN-1', kind: 'implementation', status: 'taken',
-  dispatchedAt: at(hoursAgo), feedback: entries.map(entry => ({ rootItemId: anchor, ...entry })), ...extra,
+  _id: id, id, stepId: anchor, issueIdentifier: 'LIN-1', kind: 'implementation', status: 'taken',
+  dispatchedAt: at(hoursAgo), feedback: entries.map(entry => ({ stepId: anchor, ...entry })), ...extra,
 });
 /** A request record as the loader returns it (relabelled to its posting row's current anchor). */
 const rec = (anchor, requestId, hoursAgo, fields = {}) => ({
-  rootItemId: anchor, itemId: anchor, requestId, at: at(hoursAgo), updatedAt: at(hoursAgo),
+  stepId: anchor, itemId: anchor, requestId, at: at(hoursAgo), updatedAt: at(hoursAgo),
   harness: 'claude-code', model: 'claude-opus-5-5', effort: 'high',
   inputTokens: 1000, outputTokens: 10, ...fields,
 });
@@ -136,7 +136,7 @@ describe('per-harness scoping (review note 9)', () => {
 
 describe('review note 3: a record lineage is never incomplete', () => {
   // `identityRows` names a true member the fetch did not return (a capped or windowed read).
-  const missingMember = { _id: 'r0', rootItemId: 'r1', status: 'taken', kind: 'implementation', issueIdentifier: 'LIN-1', dispatchedAt: at(30) };
+  const missingMember = { _id: 'r0', stepId: 'r1', status: 'taken', kind: 'implementation', issueIdentifier: 'LIN-1', dispatchedAt: at(30) };
 
   test('a missing member does not withhold a record figure', () => {
     const rows = [row('r1', 'r1', 5, [snapshot(5, { costUsd: 1 })])];

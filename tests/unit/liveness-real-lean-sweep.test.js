@@ -94,7 +94,7 @@ describe('liveness-alarm-sweep: real getLoopsForWorkspace(lean) over a real Disp
     await dispatchStore.takeItem(wake._id, URL_KEY);
     await new Promise((resolve) => setTimeout(resolve, 5));
     await dispatchStore.addFeedback(wake._id, URL_KEY, {
-      message: `[pending] still waiting on the close-out session (dispatch ${child._id}) to land`, rootItemId: parent._id
+      message: `[pending] still waiting on the close-out session (dispatch ${child._id}) to land`, stepId: parent._id
     }, null);
     // Same-ticket extra lineage: a stale heartbeat then a terminal. It must not
     // cover the cycle and must not join the record.
@@ -307,7 +307,7 @@ describe('liveness-alarm-sweep: real getLoopsForWorkspace(lean) over a real Disp
     });
     const mid = await dispatchStore.addItem(URL_KEY, {
       prompt: 'm', promptName: 'implementation', kind: 'implementation', issueIdentifier: 'LIN-8888',
-      followUpTo: root._id, rootItemId: root._id
+      followUpTo: root._id, stepId: root._id
     });
     await dispatchStore.takeItem(waiter._id, URL_KEY);
     await dispatchStore.takeItem(root._id, URL_KEY);

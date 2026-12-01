@@ -794,7 +794,7 @@ describe('render-session: blocked/pending transcript marker (LIN-1163 item 6)', 
 });
 
 describe('render-session: lineage-continuous rendering (LIN-1478 S-C fold)', () => {
-  // Two loops sharing a lineageId (the second's `item.rootItemId ?? loop.loopId`
+  // Two loops sharing a lineageId (the second's `item.stepId ?? loop.loopId`
   // resolves to the first's id, mirroring lib/pipeline-loops.js's derivation).
   // wake-1 has 1 heartbeat, wake-2 has 3 — distinct `metrics.length`s so the
   // per-run chip test below can tell "own count" from "bled-in lineage total".

@@ -3,7 +3,7 @@
  *
  * The task page links each attempt to the session the session ledger assigns it (`sessionIdOf`). That id is
  * only useful if `readSessionById` resolves it to a session that contains the attempt. A wake row on issue B
- * that continues a run on issue A carries A's `sessionGroupId` but no `sessionId` stamp, so the point read
+ * that continues a run on issue A carries A's `runId` but no `sessionId` stamp, so the point read
  * (which scopes by the root's issue and `sessionId` stamps) never reads issue B, and the wake is dropped.
  *
  * Run with: node --test tests/unit/lin-3975-run-link-resolve.test.js
@@ -44,7 +44,7 @@ describe('LIN-3975 — readSessionById resolves a run link to a session that sho
       kind: 'wake',
       issueIdentifier: 'LIN-B',
       followUpTo: anchor._id,
-      sessionGroupId: anchor._id,
+      runId: anchor._id,
     });
 
     const session = await readSessionById(URL_KEY, anchor._id, deps);
@@ -94,14 +94,14 @@ describe('LIN-3975 — every link resolves on the run page to a run that shows i
   test('a same-issue follow-up chain', async () => {
     const { store, deps } = world();
     const root = await taken(store, { kind: 'implementation', issueIdentifier: 'LIN-5' });
-    await taken(store, { issueIdentifier: 'LIN-5', followUpTo: root._id, sessionGroupId: root._id });
+    await taken(store, { issueIdentifier: 'LIN-5', followUpTo: root._id, runId: root._id });
     await assertLinksResolve(deps, 'LIN-5', new Date());
   });
 
   test('a two-issue run: a wake on LIN-B continues LIN-A, and each issue links to the run both show', async () => {
     const { store, deps } = world();
     const anchor = await taken(store, { kind: 'implementation', issueIdentifier: 'LIN-A' });
-    await taken(store, { kind: 'wake', issueIdentifier: 'LIN-B', followUpTo: anchor._id, sessionGroupId: anchor._id });
+    await taken(store, { kind: 'wake', issueIdentifier: 'LIN-B', followUpTo: anchor._id, runId: anchor._id });
     await assertLinksResolve(deps, 'LIN-A', new Date());
     await assertLinksResolve(deps, 'LIN-B', new Date());
   });
@@ -110,7 +110,7 @@ describe('LIN-3975 — every link resolves on the run page to a run that shows i
     const { store, queue, history, deps } = world();
     const root = await taken(store, { kind: 'implementation', issueIdentifier: 'LIN-7' });
     const reply = await taken(store, { issueIdentifier: 'LIN-7', followUpTo: root._id });
-    for (const c of [queue, history]) await c.updateOne({ _id: reply._id }, { $set: { sessionGroupId: null } });
+    for (const c of [queue, history]) await c.updateOne({ _id: reply._id }, { $set: { runId: null } });
     await assertLinksResolve(deps, 'LIN-7', new Date());
   });
 });
@@ -128,7 +128,7 @@ describe('LIN-3975 — a chain that straddles the read window: the in-window att
     const now = new Date();
     const { store, queue, history, deps } = world();
     const root = await taken(store, { kind: 'implementation', issueIdentifier: 'LIN-5' });
-    const child = await taken(store, { issueIdentifier: childIssue, followUpTo: root._id, sessionGroupId: root._id });
+    const child = await taken(store, { issueIdentifier: childIssue, followUpTo: root._id, runId: root._id });
     await setDispatchedAt([queue, history], root._id, new Date(now.getTime() - 40 * DAY_MS));
     await setDispatchedAt([queue, history], child._id, new Date(now.getTime() - DAY_MS));
     return { now, store, deps, root, child };

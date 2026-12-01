@@ -1,7 +1,7 @@
 /**
  * Unit tests for the durable session-group id plumbing (LIN-1341).
  *
- * `sessionGroupId` is the id readers group follow-ups by, O(1), instead of
+ * `runId` is the id readers group follow-ups by, O(1), instead of
  * walking the followUpTo chain. The store mints it at `addItem` per the
  * precedence rule: an inherited parent group (passed in by the caller, e.g.
  * `createDispatchItem`'s follow-up inheritance seam) ?? this item's own
@@ -22,25 +22,25 @@ function makeStore() {
   });
 }
 
-test('a fresh root dispatch (no followUpTo, no sessionId) mints sessionGroupId as its own doc id', async () => {
+test('a fresh root dispatch (no followUpTo, no sessionId) mints runId as its own doc id', async () => {
   const store = makeStore();
   const doc = await store.addItem('acme', { prompt: 'do the thing' });
   assert.equal(doc.runId, doc._id);
 });
 
-test('an autopilot worker (sessionId set, no explicit sessionGroupId) uses its sessionId as the group', async () => {
+test('an autopilot worker (sessionId set, no explicit runId) uses its sessionId as the group', async () => {
   const store = makeStore();
   const doc = await store.addItem('acme', { prompt: 'work', sessionId: 'ap-1' });
   assert.equal(doc.runId, 'ap-1');
 });
 
-test('an explicit sessionGroupId (as a follow-up inheritance seam would pass) wins over sessionId and own id', async () => {
+test('an explicit runId (as a follow-up inheritance seam would pass) wins over sessionId and own id', async () => {
   const store = makeStore();
   const doc = await store.addItem('acme', { prompt: 'reply', sessionId: 'ap-1', runId: 'inherited-group' });
   assert.equal(doc.runId, 'inherited-group');
 });
 
-test('sessionGroupId is carried into history on archive (takeItem)', async () => {
+test('runId is carried into history on archive (takeItem)', async () => {
   const store = makeStore();
   const created = await store.addItem('acme', { prompt: 'do the thing' });
 
@@ -51,7 +51,7 @@ test('sessionGroupId is carried into history on archive (takeItem)', async () =>
   assert.equal(status.runId, created.runId);
 });
 
-test('the _formatItem seam (poll/listItems) exposes sessionGroupId to the consumer', async () => {
+test('the _formatItem seam (poll/listItems) exposes runId to the consumer', async () => {
   const store = makeStore();
   const created = await store.addItem('acme', { prompt: 'do the thing', sessionId: 'ap-2' });
 
@@ -83,7 +83,7 @@ test('listHistory({ runId }) restricts to one durable group', async () => {
   assert.equal(items[0].runId, 'grp-1');
 });
 
-test('a pre-field row (sessionGroupId absent) round-trips as null everywhere, never throws', async () => {
+test('a pre-field row (runId absent) round-trips as null everywhere, never throws', async () => {
   // Simulates a doc written before LIN-1341 by inserting directly, bypassing
   // addItem's minting.
   const store = makeStore();
@@ -102,7 +102,7 @@ test('a pre-field row (sessionGroupId absent) round-trips as null everywhere, ne
 
 // LIN-1118 — a composite/opaque sessionId now reaches the store, so the two
 // downstream ID behaviours it feeds must be ASSERTED, not left to luck.
-test('a composite sessionId is stored verbatim and becomes the durable sessionGroupId', async () => {
+test('a composite sessionId is stored verbatim and becomes the durable runId', async () => {
   const store = makeStore();
   const composite = 'LIN-1117-autopilot-standalone-2026-07-07';
   const doc = await store.addItem('acme', { prompt: 'work', sessionId: composite });
@@ -115,10 +115,10 @@ test('a composite sessionId is stored verbatim and becomes the durable sessionGr
   assert.equal(status.runId, composite);
 });
 
-test('rootItemId does NOT inherit a composite sessionId (guards the LIN-1461 sibling collapse)', async () => {
-  // rootItemId keeps exactly two tiers — inherited anchor ?? own _id. A sessionId
+test('stepId does NOT inherit a composite sessionId (guards the LIN-1461 sibling collapse)', async () => {
+  // stepId keeps exactly two tiers — inherited anchor ?? own _id. A sessionId
   // tier would give every sibling worker an autopilot fans out one identical
-  // rootItemId. Widening sessionId's shape must not tempt a later refactor into
+  // stepId. Widening sessionId's shape must not tempt a later refactor into
   // adding that tier.
   const store = makeStore();
   const composite = 'LIN-1117-autopilot-standalone-2026-07-07';

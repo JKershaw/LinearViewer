@@ -7,15 +7,15 @@ import assert from 'node:assert/strict';
 import { writerOf, WRITER_REFUSAL, lineageOfRun, personOfCredential } from '../../lib/run-lineage.js';
 
 // A build's stage row is its own root; its leftover inherits the build's root (lib/dispatch-factory.js anchor).
-const BUILD = { id: 'build-1', kind: 'implementation', open: true, rootItemId: 'build-1' };
-const LEFTOVER = { id: 'left-1', kind: 'leftover', open: true, rootItemId: 'build-1' };
-const REVIEW_ELSEWHERE = { id: 'review-9', kind: 'review', open: true, rootItemId: 'review-9' };
+const BUILD = { id: 'build-1', kind: 'implementation', open: true, stepId: 'build-1' };
+const LEFTOVER = { id: 'left-1', kind: 'leftover', open: true, stepId: 'build-1' };
+const REVIEW_ELSEWHERE = { id: 'review-9', kind: 'review', open: true, stepId: 'review-9' };
 const ENDED_BUILD = { ...BUILD, open: false };
-const BUILD_CREDENTIAL = { origin: 'dispatch', runRecordId: 'build-1', createdBy: 'acct-owner' };
+const BUILD_CREDENTIAL = { origin: 'dispatch', passId: 'build-1', createdBy: 'acct-owner' };
 
 describe('LIN-4492: the three outcomes of a records write', () => {
   test('(i) a person credential is filed as the person, and no run is needed', () => {
-    const r = writerOf({ credential: { origin: 'person', createdBy: 'acct-owner', runRecordId: null } });
+    const r = writerOf({ credential: { origin: 'person', createdBy: 'acct-owner', passId: null } });
     assert.deepEqual(r, { ok: true, as: 'person', by: 'person:acct-owner' });
   });
 
@@ -50,7 +50,7 @@ describe('LIN-4492: every refusal names its cause, and none is filed as a person
   });
 
   test('a dispatch credential with no run is refused, even when the write names one', () => {
-    const r = writerOf({ credential: { origin: 'dispatch', runRecordId: null, createdBy: 'acct-owner' }, tokenRun: null, namedRun: BUILD, namedRunGiven: true });
+    const r = writerOf({ credential: { origin: 'dispatch', passId: null, createdBy: 'acct-owner' }, tokenRun: null, namedRun: BUILD, namedRunGiven: true });
     assert.deepEqual(r, { ok: false, reason: WRITER_REFUSAL.NO_RUN });
   });
 
@@ -92,9 +92,9 @@ describe('LIN-4492: every refusal names its cause, and none is filed as a person
     assert.deepEqual(r, { ok: false, reason: WRITER_REFUSAL.OTHER_LINEAGE });
   });
 
-  test('a wake row\'s own rootItemId is not its run: lineage is read through the run row', () => {
+  test('a wake row\'s own stepId is not its run: lineage is read through the run row', () => {
     // A wake row of the build would carry the build's sessionId, not its own run; the run row is the build.
-    const wakeRowRoot = { id: 'wake-7', kind: 'implementation', open: true, rootItemId: 'review-9' };
+    const wakeRowRoot = { id: 'wake-7', kind: 'implementation', open: true, stepId: 'review-9' };
     assert.equal(lineageOfRun(wakeRowRoot), 'review-9');
     const r = writerOf({ credential: BUILD_CREDENTIAL, tokenRun: BUILD, namedRun: wakeRowRoot, namedRunGiven: true });
     assert.equal(r.reason, WRITER_REFUSAL.OTHER_LINEAGE);
@@ -108,9 +108,9 @@ describe('LIN-4492: exactly the three outcomes, over every combination', () => {
     { origin: null, createdBy: 'acct-owner' },
     { origin: 'person', createdBy: 'acct-owner' },
     { origin: 'person', createdBy: null },
-    { origin: 'dispatch', runRecordId: null, createdBy: 'acct-owner' },
-    { origin: 'dispatch', runRecordId: 'build-1', createdBy: 'acct-owner' },
-    { origin: 'robot', runRecordId: 'build-1', createdBy: 'acct-owner' }
+    { origin: 'dispatch', passId: null, createdBy: 'acct-owner' },
+    { origin: 'dispatch', passId: 'build-1', createdBy: 'acct-owner' },
+    { origin: 'robot', passId: 'build-1', createdBy: 'acct-owner' }
   ];
   const tokenRuns = [null, BUILD, REVIEW_ELSEWHERE];
   const named = [
@@ -138,7 +138,7 @@ describe('LIN-4492: exactly the three outcomes, over every combination', () => {
             } else {
               assert.equal(r.as, 'dispatch');
               assert.equal(credential?.origin, 'dispatch', 'a dispatch write needs a dispatch credential');
-              assert.ok(credential.runRecordId, 'with a run');
+              assert.ok(credential.passId, 'with a run');
               assert.ok(!r.by.startsWith('person:'), 'and is never filed as a person');
               assert.equal(r.by, n.namedRun.kind);
             }
@@ -155,12 +155,12 @@ describe('LIN-4492: exactly the three outcomes, over every combination', () => {
 // LIN-4548: the comment seam asks "is this a person" by personOfCredential, so it must be writerOf's person branch exactly.
 describe('LIN-4548: personOfCredential is writerOf\'s person test, and nothing else', () => {
   const SHAPES = [
-    ['a person with an owner', { origin: 'person', createdBy: 'acct-john', runRecordId: null }, 'person:acct-john'],
-    ['a person with no owner', { origin: 'person', createdBy: null, runRecordId: null }, null],
-    ['a dispatch credential with a run', { origin: 'dispatch', createdBy: 'acct-owner', runRecordId: 'build-1' }, null],
-    ['a dispatch credential with no run', { origin: 'dispatch', createdBy: 'acct-owner', runRecordId: null }, null],
-    ['no origin (predates run identity)', { origin: null, createdBy: 'acct-owner', runRecordId: null }, null],
-    ['an unknown origin', { origin: 'custom', createdBy: 'acct-owner', runRecordId: null }, null],
+    ['a person with an owner', { origin: 'person', createdBy: 'acct-john', passId: null }, 'person:acct-john'],
+    ['a person with no owner', { origin: 'person', createdBy: null, passId: null }, null],
+    ['a dispatch credential with a run', { origin: 'dispatch', createdBy: 'acct-owner', passId: 'build-1' }, null],
+    ['a dispatch credential with no run', { origin: 'dispatch', createdBy: 'acct-owner', passId: null }, null],
+    ['no origin (predates run identity)', { origin: null, createdBy: 'acct-owner', passId: null }, null],
+    ['an unknown origin', { origin: 'custom', createdBy: 'acct-owner', passId: null }, null],
     ['no credential', null, null]
   ];
   for (const [name, credential, expected] of SHAPES) {

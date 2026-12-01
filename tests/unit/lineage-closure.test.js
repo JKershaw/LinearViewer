@@ -27,7 +27,7 @@ const row = (id, o = {}) => ({
   _id: id, stepId: id, kind: 'wake', status: 'taken', dispatchedAt: at(1), resolvedAt: at(2),
   followUpTo: null, bookkeeping: null, feedback: [], ...o
 });
-const fb = (m, message, rootItemId) => ({ message, timestamp: at(m), ...(rootItemId ? { stepId: rootItemId } : {}) });
+const fb = (m, message, stepId) => ({ message, timestamp: at(m), ...(stepId ? { stepId: stepId } : {}) });
 const ids = (sel) => sel.closes.map(c => c.id).sort();
 
 describe('selectLineageCloses (pure)', () => {

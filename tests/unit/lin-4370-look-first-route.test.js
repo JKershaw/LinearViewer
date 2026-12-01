@@ -488,7 +488,7 @@ const streamedPrompt = (text) => text.split('\n\n').filter(Boolean).map(block =>
 }).filter(d => d?.section === 'prompt').map(d => d.content).join('');
 
 const doneRow = (kind, dispatched, ended, message = '[done] finished', over = {}) => ({
-  id: `${kind}-${dispatched}`, kind, status: 'taken', issueIdentifier: 'LF-1', dispatchedAt: T(dispatched), rootItemId: `${kind}-${dispatched}`,
+  id: `${kind}-${dispatched}`, kind, status: 'taken', issueIdentifier: 'LF-1', dispatchedAt: T(dispatched), stepId: `${kind}-${dispatched}`,
   feedback: [{ kind: 'progress', message: '[working] started', timestamp: T(dispatched) }, { kind: 'progress', message, timestamp: T(ended) }], ...over
 });
 
@@ -533,7 +533,7 @@ describe('wired: recommend-and-dispatch dispatches the code-routed step, the UI 
     const items = [];
     await request(proxyApp({ items }), '/api/proxy/recommend-and-dispatch', { method: 'POST', body: { issueIdentifier: 'LF-1' } });
     const [dispatched] = items;
-    const ran = { ...dispatched, status: 'taken', rootItemId: dispatched.id, dispatchedAt: new Date(Date.now() - 3600000).toISOString(),
+    const ran = { ...dispatched, status: 'taken', stepId: dispatched.id, dispatchedAt: new Date(Date.now() - 3600000).toISOString(),
       feedback: [{ kind: 'usage', timestamp: new Date(Date.now() - 1800000).toISOString(), message: '[usage] {"model":"anthropic/claude-sonnet-5","costUsd":0.8}' }] };
     const { status, body } = await request(proxyApp({ rows: [ran] }), '/api/proxy/issues/LF-1/cost');
     assert.equal(status, 200, JSON.stringify(body));
@@ -543,7 +543,7 @@ describe('wired: recommend-and-dispatch dispatches the code-routed step, the UI 
 
 describe('wired: while a look-first step is live, recommend-and-dispatch sends nothing (close-out ledger item 2)', () => {
   const noModel = () => setFetchImpl(async () => { throw new Error('neither the model nor the selector may be asked while a look-first step is live'); });
-  const silentRow = (kind, dispatched) => ({ id: `${kind}-${dispatched}`, kind, status: 'taken', issueIdentifier: 'LF-1', dispatchedAt: T(dispatched), rootItemId: `${kind}-${dispatched}`,
+  const silentRow = (kind, dispatched) => ({ id: `${kind}-${dispatched}`, kind, status: 'taken', issueIdentifier: 'LF-1', dispatchedAt: T(dispatched), stepId: `${kind}-${dispatched}`,
     feedback: [{ kind: 'progress', message: '[working] started', timestamp: T(dispatched) }] });
   const queuedRow = (kind, dispatched) => ({ id: `${kind}-${dispatched}`, kind, issueIdentifier: 'LF-1', dispatchedAt: T(dispatched) });
   const recommendAndDispatch = (opts, body = { issueIdentifier: 'LF-1' }) => request(proxyApp(opts), '/api/proxy/recommend-and-dispatch', { method: 'POST', body });
@@ -614,7 +614,7 @@ describe('wired: while a look-first step is live, recommend-and-dispatch sends n
 
 describe('wired: the read surfaces carry the wait too (review fix 1: the proxy GET, the buffered GET, a parent\'s stream)', () => {
   const noModel = () => setFetchImpl(async () => { throw new Error('the model must not be asked on a live-stage wait'); });
-  const silentRow = (kind, dispatched) => ({ id: `${kind}-${dispatched}`, kind, status: 'taken', issueIdentifier: 'LF-1', dispatchedAt: T(dispatched), rootItemId: `${kind}-${dispatched}`,
+  const silentRow = (kind, dispatched) => ({ id: `${kind}-${dispatched}`, kind, status: 'taken', issueIdentifier: 'LF-1', dispatchedAt: T(dispatched), stepId: `${kind}-${dispatched}`,
     feedback: [{ kind: 'progress', message: '[working] started', timestamp: T(dispatched) }] });
   const queuedRow = (kind, dispatched) => ({ id: `${kind}-${dispatched}`, kind, issueIdentifier: 'LF-1', dispatchedAt: T(dispatched) });
   // Close-out shape (a): survey-task taken and silent, survey-place queued.

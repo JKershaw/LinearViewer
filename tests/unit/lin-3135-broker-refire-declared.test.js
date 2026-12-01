@@ -70,7 +70,7 @@ const TOKENS = {
 
 // Exactly today's inline mint options (routes/dispatch.js broker route).
 // LIN-4492: every dispatch mint names its origin. The refire rows here start no run (autopilot kickoffs,
-// or no row at all), so the mint carries no runRecordId key.
+// or no row at all), so the mint carries no passId key.
 const grantlessOpts = (createdBy) => ({
   kind: 'bootstrap',
   scope: 'readWrite',
@@ -885,10 +885,10 @@ describe('LIN-4468 — refire witness: a restricted row\'s re-minted token canno
 //
 // Every case above refires a run-less row (an autopilot kickoff), so a broker that dropped the run
 // (`passId: null`, or `stampFromRow` returning no run) stayed green. These rows HAVE a run: a stage
-// row dispatched through the factory carries its own id as `runRecordId`.
+// row dispatched through the factory carries its own id as `passId`.
 
 describe('LIN-4492 — the refire broker mint carries the refired row\'s run', () => {
-  /** A stage row dispatched through the factory (so it has `runRecordId === its _id`), then taken. */
+  /** A stage row dispatched through the factory (so it has `passId === its _id`), then taken. */
   async function seedStageRow(world) {
     const item = await createDispatchItem({
       store: world.store, urlKey: URL_KEY, kind: 'implementation', prompt: 'build it', applyDefaultHarness: false,

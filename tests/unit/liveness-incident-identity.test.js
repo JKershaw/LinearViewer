@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { detectStoppedOrCircularWait } from '../../lib/liveness-detectors.js';
 
 function row({ id, kind = 'custom', status = 'taken', sessionId = null, followUpTo = null, issueIdentifier = null, dispatchedAt, feedback = [] }) {
-  return { id, kind, status, sessionId, followUpTo, issueIdentifier, dispatchedAt, rootItemId: id, feedback };
+  return { id, kind, status, sessionId, followUpTo, issueIdentifier, dispatchedAt, stepId: id, feedback };
 }
 const fb = (message, timestamp) => ({ message, timestamp });
 const mapOf = (entries) => new Map(entries);

@@ -81,7 +81,7 @@ beforeEach(async () => {
   const app = express();
   app.use(express.json());
   app.use(createProxyRoutes({
-    proxyTokenStore: { validateToken: async () => ({ tokenId: 't1', urlKey: LOCAL_URL_KEY, label: 'test', scope: 'readWrite', createdBy: 'acc-john', origin: 'person', writes: null, runRecordId: null }) },
+    proxyTokenStore: { validateToken: async () => ({ tokenId: 't1', urlKey: LOCAL_URL_KEY, label: 'test', scope: 'readWrite', createdBy: 'acc-john', origin: 'person', writes: null, passId: null }) },
     proxyEventStore: { recordEvent: async () => {} },
     resolveWorkspaceAccess: async () => ({ token: null, reason: 'not_connected' }),
     getWorkspaceAccessToken: async () => null,

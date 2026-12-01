@@ -296,7 +296,7 @@ describe('routingWords: every value the panel prints is said in words (LIN-3987)
 describe('decisionSuggestions: what a suggested row says, from the job\'s own runs', () => {
   const rows = (...r) => typicalByModel(r, { job: 'implementation' });
   const taken = (model, costUsd) => ({
-    id: `${model}-${costUsd}`, status: 'taken', kind: 'implementation', dispatchedAt: '2026-10-20T10:00:00Z', rootItemId: undefined,
+    id: `${model}-${costUsd}`, status: 'taken', kind: 'implementation', dispatchedAt: '2026-10-20T10:00:00Z', stepId: undefined,
     feedback: [{ kind: 'usage', timestamp: '2026-10-20T10:01:00Z', message: `[usage] ${JSON.stringify(costUsd === undefined ? { model } : { model, costUsd })}` }]
   });
 

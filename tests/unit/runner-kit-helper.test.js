@@ -14,7 +14,7 @@
  *   - haltAction / haltSweep, resolveFollowUp (N4 stop parity), abortAction
  *     (B5), recoverAction (B4, plus NB3's re-login), watchdogAction and
  *     isHeartbeatStale (N1) and subagentModelFor (NB5),
- *     and feedbackBody (NB1: every post carries the lineage's rootItemId).
+ *     and feedbackBody (NB1: every post carries the lineage's stepId).
  *
  * Every marker is checked against the real parsers (lib/dispatch-terminal.js,
  * lib/session-telemetry.js, lib/task-cost.js), never against a copy of their
@@ -417,7 +417,7 @@ describe('credentialInProseRefusal and preConfirmDecision (LIN-3211: no credenti
 });
 
 describe('haltAction and haltSweep (Simple Dispatcher\'s halt meaning)', () => {
-  const live = ledgerWith([{ itemId: K, agentId: 'agent-k', rootItemId: K, state: 'running' }]);
+  const live = ledgerWith([{ itemId: K, agentId: 'agent-k', stepId: K, state: 'running' }]);
 
   // LIN-3650: an unknown mode leaves an abort (`halt:<mode>`), a known one lets it flow,
   // so a mode added to HALT_MODES fails here until haltAction has a branch for it.
@@ -450,8 +450,8 @@ describe('haltAction and haltSweep (Simple Dispatcher\'s halt meaning)', () => {
     assert.deepEqual(haltAction({ mode: 'stop' }, item({ followUpTo: W2 }), live), { decision: 'take', reason: 'halt:stop:follow-up-rejects' });
     assert.equal(haltAction({ mode: 'stop' }, item({ followUpTo: X }), live).decision, 'take');
     const resumable = ledgerWith([
-      { itemId: W1, agentId: 'agent-w', rootItemId: W1, state: 'done' },
-      { itemId: F1, agentId: 'agent-f', rootItemId: F1, state: 'stopped' }
+      { itemId: W1, agentId: 'agent-w', stepId: W1, state: 'done' },
+      { itemId: F1, agentId: 'agent-f', stepId: F1, state: 'stopped' }
     ]);
     assert.equal(haltAction({ mode: 'stop' }, item({ followUpTo: K }), live).decision, 'leave');
     assert.equal(haltAction({ mode: 'stop' }, item({ followUpTo: W1 }), resumable).decision, 'leave');
@@ -470,9 +470,9 @@ describe('haltAction and haltSweep (Simple Dispatcher\'s halt meaning)', () => {
 
   test('stop sweeps every running subagent with Simple Dispatcher\'s [aborted] line and keeps it in the ledger as stopped (N4)', () => {
     const ledger = ledgerWith([
-      { itemId: K, agentId: 'agent-k', rootItemId: K, state: 'running' },
-      { itemId: W1, agentId: 'agent-w', rootItemId: W1, state: 'done' },
-      { itemId: F1, agentId: 'agent-f', rootItemId: F1, state: 'stopped' }
+      { itemId: K, agentId: 'agent-k', stepId: K, state: 'running' },
+      { itemId: W1, agentId: 'agent-w', stepId: W1, state: 'done' },
+      { itemId: F1, agentId: 'agent-f', stepId: F1, state: 'stopped' }
     ]);
     const sweep = haltSweep({ mode: 'stop' }, ledger);
     assert.equal(sweep.posts.length, 1);
@@ -499,8 +499,8 @@ describe('F2: rows taken under an earlier runner token are never posted to', () 
 
   test('haltSweep: an old-token row is stopped and kept, but listed as unposted, not posted', () => {
     const ledger = ledgerWith([
-      { itemId: K, agentId: 'agent-old', rootItemId: K, state: 'running', tokenId: OLD },
-      { itemId: W1, agentId: 'agent-cur', rootItemId: W1, state: 'running', tokenId: CUR }
+      { itemId: K, agentId: 'agent-old', stepId: K, state: 'running', tokenId: OLD },
+      { itemId: W1, agentId: 'agent-cur', stepId: W1, state: 'running', tokenId: CUR }
     ]);
     const sweep = haltSweep({ mode: 'stop' }, ledger, { currentTokenId: CUR });
     assert.deepEqual(sweep.posts.map((p) => p.itemId), [W1]);
@@ -510,7 +510,7 @@ describe('F2: rows taken under an earlier runner token are never posted to', () 
   });
 
   test('abortAction: an old-token target is stopped and acked, but its child post is listed, not made', () => {
-    const ledger = ledgerWith([{ itemId: K, agentId: 'agent-old', rootItemId: K, state: 'running', tokenId: OLD }]);
+    const ledger = ledgerWith([{ itemId: K, agentId: 'agent-old', stepId: K, state: 'running', tokenId: OLD }]);
     const r = abortAction(item({ id: X, abort: true, abortTo: K, prompt: null }), ledger, { currentTokenId: CUR });
     assert.equal(r.ack, `[aborted] Cancelled running session ${K.slice(0, 8)} (running).`);
     assert.equal(r.childPost, null);
@@ -522,8 +522,8 @@ describe('F2: rows taken under an earlier runner token are never posted to', () 
   test('watchdogSweep: an old-token stall is recorded locally with post:false', () => {
     const now = NOW;
     const ledger = ledgerWith([
-      { itemId: K, agentId: 'agent-old', rootItemId: K, state: 'running', tokenId: OLD, takenAt: new Date(now - 30 * 60_000).toISOString() },
-      { itemId: W1, agentId: 'agent-cur', rootItemId: W1, state: 'running', tokenId: CUR, takenAt: new Date(now - 30 * 60_000).toISOString() }
+      { itemId: K, agentId: 'agent-old', stepId: K, state: 'running', tokenId: OLD, takenAt: new Date(now - 30 * 60_000).toISOString() },
+      { itemId: W1, agentId: 'agent-cur', stepId: W1, state: 'running', tokenId: CUR, takenAt: new Date(now - 30 * 60_000).toISOString() }
     ]);
     const r = watchdogSweep(ledger, now, { currentTokenId: CUR, transcriptMtimeFor: () => null });
     const by = Object.fromEntries(r.actions.map((a) => [a.itemId, a]));
@@ -536,10 +536,10 @@ describe('F2: rows taken under an earlier runner token are never posted to', () 
 
 describe('resolveFollowUp', () => {
   const ledger = ledgerWith([
-    { itemId: K, agentId: 'agent-k', rootItemId: K, state: 'done' },
-    { itemId: W1, agentId: 'agent-k', rootItemId: K, state: 'running' },
-    { itemId: F1, agentId: 'agent-f', rootItemId: F1, state: 'stopped' },
-    { itemId: W2, agentId: 'agent-l', rootItemId: W2, state: 'lost' }
+    { itemId: K, agentId: 'agent-k', stepId: K, state: 'done' },
+    { itemId: W1, agentId: 'agent-k', stepId: K, state: 'running' },
+    { itemId: F1, agentId: 'agent-f', stepId: F1, state: 'stopped' },
+    { itemId: W2, agentId: 'agent-l', stepId: W2, state: 'lost' }
   ]);
 
   test('no followUpTo starts a new subagent', () => {
@@ -577,7 +577,7 @@ describe('abortAction (B5)', () => {
   const abortRow = (to) => item({ id: ABORT, abort: true, abortTo: to, prompt: null });
 
   test('target running: ack plus the same line on the target row, subagent stopped, kept as stopped', () => {
-    const ledger = ledgerWith([{ itemId: K, agentId: 'agent-k', rootItemId: K, state: 'running' }]);
+    const ledger = ledgerWith([{ itemId: K, agentId: 'agent-k', stepId: K, state: 'running' }]);
     const r = abortAction(abortRow(K), ledger);
     const line = `[aborted] Cancelled running session ${K.slice(0, 8)} (running).`;
     assert.equal(r.ack, line);
@@ -589,8 +589,8 @@ describe('abortAction (B5)', () => {
 
   test('a running follow-up row in the lineage is the one aborted', () => {
     const ledger = ledgerWith([
-      { itemId: K, agentId: 'agent-k', rootItemId: K, state: 'done' },
-      { itemId: W1, agentId: 'agent-k', rootItemId: K, state: 'running' }
+      { itemId: K, agentId: 'agent-k', stepId: K, state: 'done' },
+      { itemId: W1, agentId: 'agent-k', stepId: K, state: 'running' }
     ]);
     const r = abortAction(abortRow(K), ledger);
     assert.equal(r.childPost.itemId, W1);
@@ -598,7 +598,7 @@ describe('abortAction (B5)', () => {
   });
 
   test('target already terminal: only the ack, which never overwrites a real completion', () => {
-    const ledger = ledgerWith([{ itemId: K, agentId: 'agent-k', rootItemId: K, state: 'done' }]);
+    const ledger = ledgerWith([{ itemId: K, agentId: 'agent-k', stepId: K, state: 'done' }]);
     const r = abortAction(abortRow(K), ledger);
     assert.equal(r.ack, `[aborted] Closed finished session ${K.slice(0, 8)} (done).`);
     assert.equal(r.childPost, null);
@@ -616,10 +616,10 @@ describe('abortAction (B5)', () => {
 
 describe('recoverAction (B4, NB3)', () => {
   const ledger = ledgerWith([
-    { itemId: K, agentId: 'a1', rootItemId: K, state: 'running', tokenId: 'tok-A', session: 's-old' },
-    { itemId: W1, agentId: 'a2', rootItemId: W1, state: 'stopped', tokenId: 'tok-A', session: 's-old' },
-    { itemId: W2, agentId: 'a3', rootItemId: W2, state: 'running', tokenId: 'tok-OLD', session: 's-old' },
-    { itemId: F1, agentId: 'a4', rootItemId: F1, state: 'done', tokenId: 'tok-A', session: 's-old' }
+    { itemId: K, agentId: 'a1', stepId: K, state: 'running', tokenId: 'tok-A', session: 's-old' },
+    { itemId: W1, agentId: 'a2', stepId: W1, state: 'stopped', tokenId: 'tok-A', session: 's-old' },
+    { itemId: W2, agentId: 'a3', stepId: W2, state: 'running', tokenId: 'tok-OLD', session: 's-old' },
+    { itemId: F1, agentId: 'a4', stepId: F1, state: 'done', tokenId: 'tok-A', session: 's-old' }
   ]);
 
   test('a restart: same-token running/stopped rows fail, other-token rows are orphans, finished ones are lost', () => {
@@ -707,8 +707,8 @@ describe('watchdogAction', () => {
   });
   test('F3: watchdogSweep covers rows with no agentId and clears blockedAt on activity', () => {
     const ledger = ledgerWith([
-      { itemId: K, agentId: null, rootItemId: K, state: 'running', tokenId: 't', takenAt: new Date(NOW - 30 * 60_000).toISOString() },
-      { itemId: W1, agentId: 'agent-w', rootItemId: W1, state: 'running', tokenId: 't', takenAt: new Date(NOW - 90 * 60_000).toISOString(), blockedAt: new Date(NOW - 30 * 60_000).toISOString() }
+      { itemId: K, agentId: null, stepId: K, state: 'running', tokenId: 't', takenAt: new Date(NOW - 30 * 60_000).toISOString() },
+      { itemId: W1, agentId: 'agent-w', stepId: W1, state: 'running', tokenId: 't', takenAt: new Date(NOW - 90 * 60_000).toISOString(), blockedAt: new Date(NOW - 30 * 60_000).toISOString() }
     ]);
     const r = watchdogSweep(ledger, NOW, { currentTokenId: 't', transcriptMtimeFor: (row) => (row.agentId === 'agent-w' ? NOW - 60_000 : null) });
     const by = Object.fromEntries(r.actions.map((a) => [a.itemId, a]));
@@ -782,8 +782,8 @@ describe('watchdogAction with dispatch evidence (LIN-3669)', () => {
   });
   test('watchdogSweep: settle marks the row done without posting; defer leaves the ledger alone', () => {
     const ledger = ledgerWith([
-      { itemId: K, agentId: 'agent-k', rootItemId: K, state: 'running', tokenId: 't', takenAt: new Date(NOW - 90 * 60_000).toISOString() },
-      { itemId: W1, agentId: 'agent-w', rootItemId: W1, state: 'running', tokenId: 't', takenAt: new Date(NOW - 90 * 60_000).toISOString() }
+      { itemId: K, agentId: 'agent-k', stepId: K, state: 'running', tokenId: 't', takenAt: new Date(NOW - 90 * 60_000).toISOString() },
+      { itemId: W1, agentId: 'agent-w', stepId: W1, state: 'running', tokenId: 't', takenAt: new Date(NOW - 90 * 60_000).toISOString() }
     ]);
     const r = watchdogSweep(ledger, NOW, {
       currentTokenId: 't', transcriptMtimeFor: () => null,
@@ -798,7 +798,7 @@ describe('watchdogAction with dispatch evidence (LIN-3669)', () => {
     assert.deepEqual(r.ledger.items[W1], ledger.items[W1]);
   });
   test('watchdogSweep: a finished block sets blockedAt and carries finished', () => {
-    const ledger = ledgerWith([{ itemId: K, agentId: 'agent-k', rootItemId: K, state: 'running', tokenId: 't', takenAt: new Date(NOW - 90 * 60_000).toISOString() }]);
+    const ledger = ledgerWith([{ itemId: K, agentId: 'agent-k', stepId: K, state: 'running', tokenId: 't', takenAt: new Date(NOW - 90 * 60_000).toISOString() }]);
     const r = watchdogSweep(ledger, NOW, { currentTokenId: 't', transcriptMtimeFor: () => null, evidenceFor: () => ({ dispatch: 'open', finished: true }) });
     assert.equal(r.actions[0].action, 'block');
     assert.equal(r.actions[0].finished, true);
@@ -808,9 +808,9 @@ describe('watchdogAction with dispatch evidence (LIN-3669)', () => {
   });
   test('stallCandidates: only running rows past a threshold', () => {
     const ledger = ledgerWith([
-      { itemId: K, agentId: 'agent-k', rootItemId: K, state: 'running', tokenId: 't', takenAt: new Date(NOW - 90 * 60_000).toISOString() },
-      { itemId: W1, agentId: 'agent-w', rootItemId: W1, state: 'running', tokenId: 't', takenAt: new Date(NOW - 90 * 60_000).toISOString() },
-      { itemId: 'dddddddd', agentId: 'agent-d', rootItemId: 'dddddddd', state: 'done', tokenId: 't', takenAt: new Date(NOW - 90 * 60_000).toISOString() }
+      { itemId: K, agentId: 'agent-k', stepId: K, state: 'running', tokenId: 't', takenAt: new Date(NOW - 90 * 60_000).toISOString() },
+      { itemId: W1, agentId: 'agent-w', stepId: W1, state: 'running', tokenId: 't', takenAt: new Date(NOW - 90 * 60_000).toISOString() },
+      { itemId: 'dddddddd', agentId: 'agent-d', stepId: 'dddddddd', state: 'done', tokenId: 't', takenAt: new Date(NOW - 90 * 60_000).toISOString() }
     ]);
     const rows = stallCandidates(ledger, NOW, { transcriptMtimeFor: (row) => (row.itemId === W1 ? NOW - 60_000 : null) });
     assert.deepEqual(rows.map((r) => r.itemId), [K]);
@@ -923,11 +923,11 @@ describe('markers', () => {
   });
 });
 
-describe('feedbackBody (NB1: every post carries the lineage rootItemId)', () => {
-  test('a wake continuing the orchestrator posts with the kickoff as rootItemId', () => {
+describe('feedbackBody (NB1: every post carries the lineage stepId)', () => {
+  test('a wake continuing the orchestrator posts with the kickoff as stepId', () => {
     const ledger = ledgerWith([
-      { itemId: K, agentId: 'orch', rootItemId: K, state: 'done' },
-      { itemId: W1, agentId: 'orch', rootItemId: K, state: 'running' }
+      { itemId: K, agentId: 'orch', stepId: K, state: 'done' },
+      { itemId: W1, agentId: 'orch', stepId: K, state: 'running' }
     ]);
     assert.deepEqual(feedbackBody(ledger, W1, 'usage', '[usage] {}'), { message: '[usage] {}', kind: 'usage', stepId: K });
   });
@@ -968,7 +968,7 @@ describe('NB1 against the real store and buildTaskCost: kickoff + two wakes coun
     let ledger = { items: {} };
     for (const [i, id] of ids.entries()) {
       await store.takeItem(id, urlKey, 'runner', tokenId);
-      ledger.items[id] = { itemId: id, agentId: 'orch', rootItemId: kick._id, state: 'running' };
+      ledger.items[id] = { itemId: id, agentId: 'orch', stepId: kick._id, state: 'running' };
       // A priced model, so "counts once" compares real dollar figures
       // (claude-opus-5-5 stays unpriced until LIN-3094).
       const usage = { harness: 'claude-code', model: PRICED_MODEL, ...snapshots[i] };
@@ -1174,7 +1174,7 @@ async function fakeHarbour() {
 }
 
 describe('openItems (LIN-3213)', () => {
-  const row = (state, over = {}) => ({ itemId: `${state}-1`, rootItemId: `${state}-1`, state, ...over });
+  const row = (state, over = {}) => ({ itemId: `${state}-1`, stepId: `${state}-1`, state, ...over });
   const ledger = (...rs) => ({ items: Object.fromEntries(rs.map((r) => [r.itemId, r])) });
   const cases = [
     { name: 'a running row is listed', ledger: ledger(row('running')), ids: ['running-1'] },
@@ -1298,7 +1298,7 @@ describe('commands (against a fake Harbour)', () => {
     assert.equal(res, 200);
   });
 
-  test('handoff records the subagent and posts the [handoff] marker with rootItemId', TIMEOUT, async () => {
+  test('handoff records the subagent and posts the [handoff] marker with stepId', TIMEOUT, async () => {
     const itemId = harbour.state.takes.at(-1);
     await run(['handoff', itemId, 'agent-1']);
     const post = harbour.state.feedback.at(-1);
@@ -1346,7 +1346,7 @@ describe('commands (against a fake Harbour)', () => {
       }
     }
   });
-  test('feedback [done] posts with rootItemId, marks the row done and stops its broker', TIMEOUT, async () => {
+  test('feedback [done] posts with stepId, marks the row done and stops its broker', TIMEOUT, async () => {
     const itemId = harbour.state.takes.at(-1);
     const socket = JSON.parse(readFileSync(join(home, 'acme', 'ledger.json'), 'utf8')).items[itemId].socket;
     await run(['feedback', itemId, 'status', '[done]']);
@@ -1617,7 +1617,7 @@ describe('commands (against a fake Harbour)', () => {
     const ledger = JSON.parse(readFileSync(file, 'utf8'));
     const id = randomUUID();
     ledger.items[id] = {
-      itemId: id, agentId: `agent-old-${id.slice(0, 4)}`, rootItemId: id, state: 'running',
+      itemId: id, agentId: `agent-old-${id.slice(0, 4)}`, stepId: id, state: 'running',
       tokenId: 'sha256:0000000000000000', session: null, takenAt: new Date().toISOString(), socket: null, ...over
     };
     writeFileSync(file, JSON.stringify(ledger));
@@ -1766,7 +1766,7 @@ describe('commands (against a fake Harbour)', () => {
   });
 
   test('LIN-3675: haltSweep lists a terminal-evidence row as settled, not posted', () => {
-    const ledger = { items: { [K]: { itemId: K, agentId: 'agent-k', rootItemId: K, state: 'running' } } };
+    const ledger = { items: { [K]: { itemId: K, agentId: 'agent-k', stepId: K, state: 'running' } } };
     const sweep = haltSweep({ mode: 'stop' }, ledger, { evidenceFor: () => 'terminal' });
     assert.deepEqual(sweep.posts, []);
     assert.deepEqual(sweep.settled, [{ itemId: K }]);
@@ -1912,15 +1912,15 @@ describe('commands (against a fake Harbour)', () => {
   describe('open (LIN-3213)', () => {
     const ledgerFile = () => join(home, 'acme', 'ledger.json');
     const rows = {
-      aaaaaaaa: { itemId: 'aaaaaaaa', rootItemId: 'aaaaaaaa', agentId: 'ag-1', state: 'running' },
-      bbbbbbbb: { itemId: 'bbbbbbbb', rootItemId: 'bbbbbbbb', agentId: 'ag-2', state: 'done' }
+      aaaaaaaa: { itemId: 'aaaaaaaa', stepId: 'aaaaaaaa', agentId: 'ag-1', state: 'running' },
+      bbbbbbbb: { itemId: 'bbbbbbbb', stepId: 'bbbbbbbb', agentId: 'ag-2', state: 'done' }
     };
     let saved;
     before(() => { saved = readFileSync(ledgerFile(), 'utf8'); });
     after(() => { writeFileSync(ledgerFile(), saved); });
 
     test('prints each open id and the options text exactly once', TIMEOUT, async () => {
-      writeFileSync(ledgerFile(), JSON.stringify({ items: { ...rows, cccccccc: { itemId: 'cccccccc', rootItemId: 'cccccccc', state: 'running' } } }));
+      writeFileSync(ledgerFile(), JSON.stringify({ items: { ...rows, cccccccc: { itemId: 'cccccccc', stepId: 'cccccccc', state: 'running' } } }));
       const r = await run(['open']);
       assert.deepEqual(r.open.map((x) => x.itemId).sort(), ['aaaaaaaa', 'cccccccc']);
       assert.equal(r.options.split(runnerKit.OPEN_OPTIONS_COPY).length - 1, 1);

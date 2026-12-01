@@ -457,9 +457,9 @@ describe('follow-up thread stitching by followUpTo (LIN-1292)', () => {
 
 // ─── Durable session-group stitch (LIN-1341) ───────────────────────────────────
 
-describe('the run id (runId, sessionGroupId before LIN-4624) on the Loop record', () => {
-  test('_buildLoops carries the run id through from the dispatch item (a row stored with sessionGroupId)', () => {
-    const [loop] = loopsFrom([worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { sessionGroupId: 'grp-1' })]);
+describe('the run id (runId, runId before LIN-4624) on the Loop record', () => {
+  test('_buildLoops carries the run id through from the dispatch item (a row stored with runId)', () => {
+    const [loop] = loopsFrom([worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { runId: 'grp-1' })]);
     assert.strictEqual(loop.runId, 'grp-1');
   });
 
@@ -469,11 +469,11 @@ describe('the run id (runId, sessionGroupId before LIN-4624) on the Loop record'
   });
 });
 
-describe('durable-group follow-up stitch by sessionGroupId (LIN-1341)', () => {
+describe('durable-group follow-up stitch by runId (LIN-1341)', () => {
   test('a stamped follow-up stitches into its anchor session by group id, O(1)', () => {
     const loops = loopsFrom([
       worker('orig', UNRELATED, '2026-06-22T11:00:00.000Z'),
-      worker('reply1', UNRELATED, '2026-06-22T11:30:00.000Z', { followUpTo: 'orig', sessionGroupId: 'orig' })
+      worker('reply1', UNRELATED, '2026-06-22T11:30:00.000Z', { followUpTo: 'orig', runId: 'orig' })
     ]);
     const sessions = buildRuns(loops, { now: NOW });
 
@@ -486,8 +486,8 @@ describe('durable-group follow-up stitch by sessionGroupId (LIN-1341)', () => {
   test('a chained, stepper/drip-fed thread (A <- B <- C), all stamped with the root\'s group id, stitches to the root', () => {
     const loops = loopsFrom([
       worker('a', UNRELATED, '2026-06-22T10:00:00.000Z'),
-      worker('b', UNRELATED, '2026-06-22T10:30:00.000Z', { followUpTo: 'a', sessionGroupId: 'a' }),
-      worker('c', UNRELATED, '2026-06-22T11:00:00.000Z', { followUpTo: 'b', sessionGroupId: 'a' })
+      worker('b', UNRELATED, '2026-06-22T10:30:00.000Z', { followUpTo: 'a', runId: 'a' }),
+      worker('c', UNRELATED, '2026-06-22T11:00:00.000Z', { followUpTo: 'b', runId: 'a' })
     ]);
     const sessions = buildRuns(loops, { now: NOW });
 
@@ -501,13 +501,13 @@ describe('durable-group follow-up stitch by sessionGroupId (LIN-1341)', () => {
     // LIN-1461: a consumer reading only the root dispatch's OWN record sees it
     // "done" at 10:05 and never learns the session kept going through two more
     // follow-ups. Observation grouping already resolves the full session via
-    // sessionGroupId (no simple-dispatcher rootItemId needed) — this pins that
+    // runId (no simple-dispatcher stepId needed) — this pins that
     // its derived completedAt tracks the true latest activity, so the session
     // never reads as frozen at the root's own stale completion.
     const loops = loopsFrom([
       worker('a', UNRELATED, '2026-06-22T10:00:00.000Z', { feedback: done('2026-06-22T10:05:00.000Z') }),
-      worker('b', UNRELATED, '2026-06-22T10:30:00.000Z', { followUpTo: 'a', sessionGroupId: 'a', feedback: done('2026-06-22T10:45:00.000Z') }),
-      worker('c', UNRELATED, '2026-06-22T11:00:00.000Z', { followUpTo: 'b', sessionGroupId: 'a', feedback: done('2026-06-22T11:20:00.000Z') })
+      worker('b', UNRELATED, '2026-06-22T10:30:00.000Z', { followUpTo: 'a', runId: 'a', feedback: done('2026-06-22T10:45:00.000Z') }),
+      worker('c', UNRELATED, '2026-06-22T11:00:00.000Z', { followUpTo: 'b', runId: 'a', feedback: done('2026-06-22T11:20:00.000Z') })
     ]);
     const sessions = buildRuns(loops, { now: NOW });
 
@@ -525,7 +525,7 @@ describe('durable-group follow-up stitch by sessionGroupId (LIN-1341)', () => {
       // The worker's own group id is its sessionId (dispatch-store.js addItem
       // precedence); the reply inherits it, so it lands in the SAME autopilot
       // session without any special-casing in the stitch pass.
-      worker('reply1', CHILD, '2026-06-22T11:00:00.000Z', { followUpTo: 'w1', sessionGroupId: SESSION_ID })
+      worker('reply1', CHILD, '2026-06-22T11:00:00.000Z', { followUpTo: 'w1', runId: SESSION_ID })
     ]);
     const sessions = buildRuns(loops, { now: NOW });
 
@@ -539,8 +539,8 @@ describe('durable-group follow-up stitch by sessionGroupId (LIN-1341)', () => {
     // window), but both replies still carry its id as their durable group —
     // the group outlives the window even though the root loop no longer does.
     const loops = loopsFrom([
-      worker('reply1', UNRELATED, '2026-06-22T11:30:00.000Z', { followUpTo: 'ghost-original', sessionGroupId: 'ghost-original' }),
-      worker('reply2', UNRELATED, '2026-06-22T12:00:00.000Z', { followUpTo: 'ghost-original', sessionGroupId: 'ghost-original' })
+      worker('reply1', UNRELATED, '2026-06-22T11:30:00.000Z', { followUpTo: 'ghost-original', runId: 'ghost-original' }),
+      worker('reply2', UNRELATED, '2026-06-22T12:00:00.000Z', { followUpTo: 'ghost-original', runId: 'ghost-original' })
     ]);
     const sessions = buildRuns(loops, { now: NOW });
 
@@ -551,7 +551,7 @@ describe('durable-group follow-up stitch by sessionGroupId (LIN-1341)', () => {
   });
 
   test('a lone follow-up whose UNSTAMPED anchor aged out still falls back to its own standalone session (fallback unchanged)', () => {
-    // Same shape as the stamped test above, but with no sessionGroupId — pins
+    // Same shape as the stamped test above, but with no runId — pins
     // that the legacy fallback (today's behavior) is untouched for pre-field rows.
     const loops = loopsFrom([
       worker('reply1', UNRELATED, '2026-06-22T11:30:00.000Z', { followUpTo: 'ghost-original' })
@@ -566,7 +566,7 @@ describe('durable-group follow-up stitch by sessionGroupId (LIN-1341)', () => {
   test('stamped-vs-fallback parity: a stamped row and an equivalent un-stamped row group identically', () => {
     const stamped = buildRuns(loopsFrom([
       worker('orig', UNRELATED, '2026-06-22T11:00:00.000Z'),
-      worker('reply1', UNRELATED, '2026-06-22T11:30:00.000Z', { followUpTo: 'orig', sessionGroupId: 'orig' })
+      worker('reply1', UNRELATED, '2026-06-22T11:30:00.000Z', { followUpTo: 'orig', runId: 'orig' })
     ]), { now: NOW });
     const unstamped = buildRuns(loopsFrom([
       worker('orig', UNRELATED, '2026-06-22T11:00:00.000Z'),
@@ -589,7 +589,7 @@ describe('deploy-boundary straddle merge (LIN-1393)', () => {
     const loops = loopsFrom([
       worker('a', UNRELATED, '2026-06-22T10:00:00.000Z'),
       worker('b', UNRELATED, '2026-06-22T10:30:00.000Z', { followUpTo: 'a' }),
-      worker('c', UNRELATED, '2026-06-22T11:00:00.000Z', { followUpTo: 'b', sessionGroupId: 'b' })
+      worker('c', UNRELATED, '2026-06-22T11:00:00.000Z', { followUpTo: 'b', runId: 'b' })
     ]);
     const sessions = buildRuns(loops, { now: NOW });
 
@@ -603,7 +603,7 @@ describe('deploy-boundary straddle merge (LIN-1393)', () => {
       worker('a', UNRELATED, '2026-06-22T10:00:00.000Z'),
       worker('b', UNRELATED, '2026-06-22T10:20:00.000Z', { followUpTo: 'a' }),
       worker('b2', UNRELATED, '2026-06-22T10:40:00.000Z', { followUpTo: 'b' }),
-      worker('d', UNRELATED, '2026-06-22T11:00:00.000Z', { followUpTo: 'b2', sessionGroupId: 'b2' })
+      worker('d', UNRELATED, '2026-06-22T11:00:00.000Z', { followUpTo: 'b2', runId: 'b2' })
     ]);
     const sessions = buildRuns(loops, { now: NOW });
 
@@ -620,7 +620,7 @@ describe('deploy-boundary straddle merge (LIN-1393)', () => {
       orchestrator(),
       worker('a', CHILD, '2026-06-22T10:30:00.000Z', { sessionId: SESSION_ID }),
       worker('b', UNRELATED, '2026-06-22T11:00:00.000Z', { followUpTo: 'a' }),
-      worker('c', UNRELATED, '2026-06-22T11:30:00.000Z', { followUpTo: 'b', sessionGroupId: 'b' })
+      worker('c', UNRELATED, '2026-06-22T11:30:00.000Z', { followUpTo: 'b', runId: 'b' })
     ]);
     const sessions = buildRuns(loops, { now: NOW });
 
@@ -686,10 +686,10 @@ function heartbeat(timestamp, message = '[working] 3 tools/30s · alive') {
 }
 
 describe('lineage-aware instruments (LIN-1477)', () => {
-  test('lineageId derives from rootItemId when present', () => {
+  test('lineageId derives from stepId when present', () => {
     const loops = loopsFrom([
       worker('root-1', CHILD, '2026-06-22T10:00:00.000Z'),
-      worker('follow-1', CHILD, '2026-06-22T10:30:00.000Z', { rootItemId: 'root-1' })
+      worker('follow-1', CHILD, '2026-06-22T10:30:00.000Z', { stepId: 'root-1' })
     ]);
     const root = loops.find(l => l.loopId === 'root-1');
     const follow = loops.find(l => l.loopId === 'follow-1');
@@ -697,7 +697,7 @@ describe('lineage-aware instruments (LIN-1477)', () => {
     assert.strictEqual(root.lineageId, 'root-1');
   });
 
-  test("lineageId falls back to the loop's own id when rootItemId is absent (I2)", () => {
+  test("lineageId falls back to the loop's own id when stepId is absent (I2)", () => {
     const [loop] = loopsFrom([worker('solo-1', CHILD, '2026-06-22T10:00:00.000Z')]);
     assert.strictEqual(loop.lineageId, loop.loopId);
     assert.strictEqual(loop.loopId, 'solo-1', 'loop identity itself must stay untouched');
@@ -709,7 +709,7 @@ describe('lineage-aware instruments (LIN-1477)', () => {
         feedback: [heartbeat('2026-06-22T10:05:00.000Z', '[working] 3 tools/30s · alive')]
       }),
       worker('follow-2', CHILD, '2026-06-22T11:00:00.000Z', {
-        rootItemId: 'root-2',
+        stepId: 'root-2',
         feedback: [heartbeat('2026-06-22T11:10:00.000Z', '[working] 5 tools/45s · alive')]
       })
     ]);
@@ -741,7 +741,7 @@ describe('lineage-aware instruments (LIN-1477)', () => {
         feedback: done('2026-06-22T10:30:00.000Z')
       }),
       worker('follow-3', CHILD, '2026-06-22T11:00:00.000Z', {
-        rootItemId: 'root-3',
+        stepId: 'root-3',
         feedback: [heartbeat('2026-06-22T11:05:00.000Z', '[working] 2 tools/10s · alive')]
       })
     ]);
@@ -757,7 +757,7 @@ describe('lineage-aware instruments (LIN-1477)', () => {
     // step is working again (the latest event decides), on every delivery of it. The [done] marks nothing terminal.
     const viewed = loopsFrom(withStepViewByRule([
       worker('root-3', CHILD, '2026-06-22T10:00:00.000Z', { feedback: done('2026-06-22T10:30:00.000Z') }),
-      worker('follow-3', CHILD, '2026-06-22T11:00:00.000Z', { rootItemId: 'root-3', feedback: [heartbeat('2026-06-22T11:05:00.000Z', '[working] 2 tools/10s · alive')] })
+      worker('follow-3', CHILD, '2026-06-22T11:00:00.000Z', { stepId: 'root-3', feedback: [heartbeat('2026-06-22T11:05:00.000Z', '[working] 2 tools/10s · alive')] })
     ], { now: NOW.getTime() }));
     assert.strictEqual(viewed.find(l => l.loopId === 'follow-3').stepState, 'working');
     assert.strictEqual(viewed.find(l => l.loopId === 'root-3').stepState, 'working', 'one step: the [done] is not its end any more');
@@ -773,9 +773,9 @@ describe('lineage-aware instruments (LIN-1477)', () => {
   // row's own step id, never the run or reports-to id), so its [done] ends only its own step.
   test("I1: a sibling WORKER's [done] ends only its own step; the other worker under the same supervisor stays working", () => {
     const rows = [
-      { ...worker('sup-4', EPIC, '2026-06-22T10:00:00.000Z', { kind: 'autopilot', promptName: 'autopilot', sessionGroupId: 'sup-4' }), rootItemId: 'sup-4' },
-      worker('w-a', CHILD, '2026-06-22T10:05:00.000Z', { sessionId: 'sup-4', sessionGroupId: 'sup-4', rootItemId: 'w-a', feedback: done('2026-06-22T10:30:00.000Z') }),
-      worker('w-b', CHILD, '2026-06-22T10:06:00.000Z', { sessionId: 'sup-4', sessionGroupId: 'sup-4', rootItemId: 'w-b', feedback: [heartbeat('2026-06-22T10:40:00.000Z', '[working] 3 tools/20s · alive')] })
+      { ...worker('sup-4', EPIC, '2026-06-22T10:00:00.000Z', { kind: 'autopilot', promptName: 'autopilot', runId: 'sup-4' }), stepId: 'sup-4' },
+      worker('w-a', CHILD, '2026-06-22T10:05:00.000Z', { sessionId: 'sup-4', runId: 'sup-4', stepId: 'w-a', feedback: done('2026-06-22T10:30:00.000Z') }),
+      worker('w-b', CHILD, '2026-06-22T10:06:00.000Z', { sessionId: 'sup-4', runId: 'sup-4', stepId: 'w-b', feedback: [heartbeat('2026-06-22T10:40:00.000Z', '[working] 3 tools/20s · alive')] })
     ];
     const loops = loopsFrom(withStepViewByRule(rows, { now: Date.parse('2026-06-22T10:45:00.000Z') }));
     const a = loops.find(l => l.loopId === 'w-a');

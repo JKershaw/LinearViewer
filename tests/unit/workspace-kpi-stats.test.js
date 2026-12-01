@@ -229,7 +229,7 @@ const at = (n, hour = 9) => daysAgo(n, hour).toISOString();
 const usage = costUsd => ({ kind: 'usage', message: `[usage] ${JSON.stringify({ harness: 'claude-code', costUsd })}`, timestamp: at(0) });
 const lineageRow = (urlKey, id, { kind = 'implementation', started, done = null, skipped = false, cost = null }) => ({
   _id: id,
-  rootItemId: id,
+  stepId: id,
   urlKey,
   kind,
   harness: 'claude-code',

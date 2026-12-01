@@ -1,6 +1,6 @@
 /**
  * LIN-3812 — write-time persistence of the lineage list fields
- * (`lineageStatus` / `lineageCompletedAt` / `lineageFeedbackCount`, lib/step-state.js).
+ * (`stepStatus` / `stepCompletedAt` / `stepFeedbackCount`, lib/step-state.js).
  *
  * Real MangoDB tmpdir, not the mock: the fan-out is `updateMany` with `$lte`/`$ne`/`null`
  * filters, the closers use `$nin`, and the races are about real compare-and-set semantics.
@@ -94,7 +94,7 @@ describe('lineage list fields persisted at write time (real MangoDB tmpdir, LIN-
     await store.takeItem(doc._id, URL_KEY, TOKEN);
     return doc._id;
   }
-  const post = (id, message, rootItemId) => store.addFeedback(id, URL_KEY, { message, ...(rootItemId ? { stepId: rootItemId } : {}) }, TOKEN);
+  const post = (id, message, stepId) => store.addFeedback(id, URL_KEY, { message, ...(stepId ? { stepId: stepId } : {}) }, TOKEN);
 
   /** The oracle over the whole workspace, as the old list read it (queued first, then history newest first). */
   async function oracle() {
@@ -109,7 +109,7 @@ describe('lineage list fields persisted at write time (real MangoDB tmpdir, LIN-
   /**
    * Every history row's PERSISTED fields (no read-time heal) equal the oracle, and are fresh.
    * `fresh: false` for a row that has received a sibling's fan-out or a closer: those bump
-   * `lineageBasis` by design (so a racing recompute loses its CAS), leave the row's values
+   * `stepBasis` by design (so a racing recompute loses its CAS), leave the row's values
    * correct, and mark it for one cheap re-derive on its next read.
    */
   async function assertPersistedMatchesOracle(label = '', { except = [], fresh = true } = {}) {
@@ -143,7 +143,7 @@ describe('lineage list fields persisted at write time (real MangoDB tmpdir, LIN-
       assert.equal((await persisted(root)).stepFeedbackCount, 3);
     });
 
-    test('modern root (rootItemId === _id) + follow-up heartbeats: the root moves by exactly 1 per entry (R1)', async () => {
+    test('modern root (stepId === _id) + follow-up heartbeats: the root moves by exactly 1 per entry (R1)', async () => {
       const root = await run();
       assert.equal((await persisted(root)).stepId, root, 'precondition: a modern root carries its own id');
       await tick();
@@ -162,7 +162,7 @@ describe('lineage list fields persisted at write time (real MangoDB tmpdir, LIN-
       await assertPersistedMatchesOracle('modern-root-healed');
     });
 
-    test('legacy root (no doc-level rootItemId, anchor = own id) is reached by the second fan-out statement', async () => {
+    test('legacy root (no doc-level stepId, anchor = own id) is reached by the second fan-out statement', async () => {
       const t0 = new Date('2026-08-01T00:00:00.000Z');
       await history.insertOne({ _id: 'legacy-root', urlKey: URL_KEY, status: 'taken', issueIdentifier: 'LIN-1', dispatchedAt: t0, resolvedAt: t0, feedback: [], bookkeeping: null, takenByTokenLabel: TOKEN, takenByTokenId: null });
       await history.insertOne({ _id: 'kid', urlKey: URL_KEY, status: 'taken', issueIdentifier: 'LIN-1', stepId: 'legacy-root', dispatchedAt: new Date(t0.getTime() + 1000), resolvedAt: new Date(t0.getTime() + 1000), feedback: [], bookkeeping: null, takenByTokenLabel: TOKEN, takenByTokenId: null });
@@ -384,7 +384,7 @@ describe('lineage list fields persisted at write time (real MangoDB tmpdir, LIN-
       history.updateMany = realUpdateMany;
       const row = await persisted(root);
       assert.equal(row.stepFeedbackCount, 2, 'the entry was counted by the recompute AND by the fan-out');
-      assert.ok(!isLineageFresh(row), 'detectable: the fan-out bumped lineageBasis after the recompute wrote its status basis');
+      assert.ok(!isLineageFresh(row), 'detectable: the fan-out bumped stepBasis after the recompute wrote its status basis');
       const page = await store.listHistoryLineageRows(URL_KEY, { limit: 10 });
       assert.equal(page.items.find(i => i.id === root).lineage.feedbackCount, 1, 'served healed');
       assert.equal((await persisted(root)).stepFeedbackCount, 1, 'and written back');
@@ -436,7 +436,7 @@ describe('lineage list fields persisted at write time (real MangoDB tmpdir, LIN-
       } finally {
         history.updateOne = realUpdateOne;
       }
-      assert.equal(writes[0], 0, 'the first write lost its compare-and-set: the fan-out bumped lineageBasis under it');
+      assert.equal(writes[0], 0, 'the first write lost its compare-and-set: the fan-out bumped stepBasis under it');
       assert.equal(writes[1], 1, 'the retry won');
       const row = await persisted(root);
       assert.ok(isLineageFresh(row), `fresh after the retry (basis ${row.stepBasis} vs status basis ${row.stepStatusBasis})`);
@@ -538,7 +538,7 @@ describe('lineage list fields persisted at write time (real MangoDB tmpdir, LIN-
       assert.ok(isLineageFresh(await persisted('l-root')));
     });
 
-    test('the DB-side ?status= predicate: taken = running (lineageStatus null), done/closed = the persisted value, exact total', async () => {
+    test('the DB-side ?status= predicate: taken = running (stepStatus null), done/closed = the persisted value, exact total', async () => {
       await seedLegacy();
       await store.ensureLineageStatus(URL_KEY);
       const done = await store.listHistoryLineageRows(URL_KEY, { status: 'done', limit: 10 });

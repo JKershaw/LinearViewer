@@ -39,8 +39,8 @@ const d = (itemId, kind, startMin, firstMin, lastMin, { followUpTo = null, costU
   model: firstMin === null ? null : model,
 });
 /** A `workerSessions` row. */
-const s = (rootItemId, kind, startMin, durationMin, dispatches, extra = {}) => ({
-  rootItemId, kind, dispatchedAt: atMin(startMin), harness: 'claude-code', model: 'claude-opus-5-5', effort: 'high',
+const s = (stepId, kind, startMin, durationMin, dispatches, extra = {}) => ({
+  stepId, kind, dispatchedAt: atMin(startMin), harness: 'claude-code', model: 'claude-opus-5-5', effort: 'high',
   costUsd: 1, durationMs: durationMin === null ? null : durationMin * MIN, dispatches, telemetry: true, incomplete: false, ...extra,
 });
 const lin4393 = (extra = {}) => taskTimeline({
@@ -258,8 +258,8 @@ describe('LIN-4405 cases', () => {
 
   test('late-posted records: a record made before its posting row existed counts toward the earlier dispatch', () => {
     // Split rule C (part 1): every record is posted under f1; the two made before f1 was dispatched move back to b1.
-    const row = (id, minute, extra = {}) => ({ _id: id, id, rootItemId: 'b1', issueIdentifier: 'LIN-1', kind: 'implementation', status: 'taken', dispatchedAt: atMin(minute), feedback: [], ...extra });
-    const rec = (requestId, minute) => ({ rootItemId: 'b1', itemId: 'f1', requestId, at: atMin(minute), updatedAt: atMin(100), harness: 'claude-code', model: 'claude-haiku-5-5', effort: 'high', inputTokens: 10, outputTokens: 1, cacheCreationInputTokens: 0, cacheCreation1hInputTokens: 0, cacheReadInputTokens: 0, costUsd: 0.1 });
+    const row = (id, minute, extra = {}) => ({ _id: id, id, stepId: 'b1', issueIdentifier: 'LIN-1', kind: 'implementation', status: 'taken', dispatchedAt: atMin(minute), feedback: [], ...extra });
+    const rec = (requestId, minute) => ({ stepId: 'b1', itemId: 'f1', requestId, at: atMin(minute), updatedAt: atMin(100), harness: 'claude-code', model: 'claude-haiku-5-5', effort: 'high', inputTokens: 10, outputTokens: 1, cacheCreationInputTokens: 0, cacheCreation1hInputTokens: 0, cacheReadInputTokens: 0, costUsd: 0.1 });
     const read = readCostOverRecords({ fetchedRows: [row('b1', 0), row('f1', 40, { followUpTo: 'b1', kind: 'leftover' })], perDispatch: true }, [rec('q1', 5), rec('q2', 30), rec('o1', 50)]);
     const tl = taskTimeline({ sessions: read.workerSessions, now: atMin(60) });
     const [only] = tl.lanes;

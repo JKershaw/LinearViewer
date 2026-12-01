@@ -83,7 +83,7 @@ function goldenHistoryItem() {
     feedback: goldenFeedback(),
     kind: 'implementation',
     sessionId: null,
-    sessionGroupId: null,
+    runId: null,
     followUpTo: null,
     promptName: 'implementation',
     prompt: 'do the thing',
@@ -94,7 +94,7 @@ function goldenHistoryItem() {
     target: 'cli',
     repo: 'LinearViewer',
     bookkeeping: null,
-    rootItemId: null,
+    stepId: null,
     abort: false,
     abortTo: null
   };
@@ -112,7 +112,7 @@ const EXPECTED_GOLDEN_LOOP = {
   kind: 'implementation',
   sessionId: null,
   // LIN-4624: the reports-to edge under its new name beside the old (pages and feeds read loops), and the loop's run id,
-  // renamed from sessionGroupId (renamed keys; the input row keeps the old shape).
+  // renamed from runId (renamed keys; the input row keeps the old shape).
   reportsTo: null,
   runId: null,
   followUpTo: null,

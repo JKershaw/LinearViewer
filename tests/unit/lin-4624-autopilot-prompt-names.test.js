@@ -48,7 +48,7 @@ function renderedPrompts() {
 }
 
 /** An R1 retired name in a prompt: `sessionId` as anything but a route's path parameter, or any other retired wire name. */
-const OLD_NAME = /(?<!:)\bsessionId\b|\b(?:rootItemId|runRecordId|sessionGroupId)\b/;
+const OLD_NAME = /(?<!:)\bsessionId\b|\b(?:stepId|passId|runId)\b/;
 
 export function oldNameLines() {
   const hits = [];
@@ -80,7 +80,7 @@ test('LIN-4624: the queued kickoff block keeps its heading (the kickoff prose lo
 test('LIN-4624: the census catches a planted old-name instruction', () => {
   assert.ok(OLD_NAME.test('Pass it as `sessionId` on every worker dispatch'));
   assert.ok(OLD_NAME.test('{ issueIdentifier, target, sessionId }'));
-  assert.ok(OLD_NAME.test('Every post carries the lineage\'s first item as `rootItemId`'));
-  assert.ok(OLD_NAME.test('the `runRecordId` and `sessionGroupId` of the row'));
+  assert.ok(OLD_NAME.test('Every post carries the lineage\'s first item as `stepId`'));
+  assert.ok(OLD_NAME.test('the `passId` and `runId` of the row'));
   assert.ok(!OLD_NAME.test('PATCH /api/dispatch/:sessionId/trim'), 'a route path parameter is not the field');
 });

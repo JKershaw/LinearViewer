@@ -73,7 +73,7 @@ function world({ ownerCheck, session } = {}) {
     workspaceOwnerCheck: async () => ({ status: 'owner' }),
     dispatchQueueStore: {
       // LIN-4492: the real store takes its `_id` from the factory's trusted id (lib/dispatch-store.js
-      // trustedIdOf), so a run-starting row's runRecordId is its own `_id`.
+      // trustedIdOf), so a run-starting row's passId is its own `_id`.
       addItem: async (urlKey, item, trusted = null) => {
         items.push(item);
         return { _id: trusted?.id ?? `disp-${items.length}`, dispatchedAt: '2026-10-01T00:00:00.000Z', ...item };
@@ -114,7 +114,7 @@ const proseToken = (prompt) => (prompt.match(/Authorization: Bearer (\S+)" /) ||
 const AUTOPILOT = { prompt: 'Run the autopilot on LIN-1.', promptName: 'Autopilot', kind: 'autopilot', issueId: '11111111-2222-3333-4444-555555555555', issueIdentifier: 'LIN-1', attachProxy: true, target: 'cli' };
 
 // LIN-4492: every dispatch mint names its origin. `runs`: the launched row starts a run (the periodical
-// "+ Autopilot" row, a periodical run), so it names its own id as runRecordId, read from the 201's item.
+// "+ Autopilot" row, a periodical run), so it names its own id as passId, read from the 201's item.
 // LIN-4531: a plain autopilot kickoff starts its run too.
 async function assertDeclared(w, res, { prose, runs = false }) {
   assert.equal(res.status, 201, JSON.stringify(res.body));
@@ -123,9 +123,9 @@ async function assertDeclared(w, res, { prose, runs = false }) {
   const rowId = res.body.item?.id ?? res.body.id;
   assert.equal(typeof rowId, 'string');
   // LIN-4531: a run-starting launch (a fresh autopilot kickoff, a periodical "+ Autopilot") names its own run; the id is the factory's.
-  const { passId: runRecordId, ...mint } = w.spy.grant[0];
-  if (runs) assert.equal(typeof runRecordId, 'string', 'the launched row names its run');
-  else assert.equal(runRecordId, undefined, 'a run-less launch carries no run');
+  const { passId: passId, ...mint } = w.spy.grant[0];
+  if (runs) assert.equal(typeof passId, 'string', 'the launched row names its run');
+  else assert.equal(passId, undefined, 'a run-less launch carries no run');
   assert.deepEqual(mint, {
     urlKey: 'acme', workspaceId: WS, ownerAccountId: OWNER, grants: ['dispatch'], label: 'dispatch-bootstrap', profile: 'worker', origin: 'dispatch'
   });

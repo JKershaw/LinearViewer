@@ -58,8 +58,8 @@ beforeEach(async () => {
 });
 
 const docsOf = async (filter = {}) => raw.find(filter).toArray();
-const one = async (requestId, urlKey = 'ws-a', rootItemId = 'root-1') =>
-  raw.findOne({ urlKey, stepId: rootItemId, requestId });
+const one = async (requestId, urlKey = 'ws-a', stepId = 'root-1') =>
+  raw.findOne({ urlKey, stepId: stepId, requestId });
 
 describe('RequestUsageStore.upsertRecords — the upsert contract', () => {
   test('a record posted twice leaves one document', async () => {
@@ -124,7 +124,7 @@ describe('RequestUsageStore.upsertRecords — the upsert contract', () => {
     assert.equal(doc.inputTokens, 2, 'the usage still grows');
   });
 
-  test('rootItemId and urlKey are part of the identity: the same requestId under another anchor is another document', async () => {
+  test('stepId and urlKey are part of the identity: the same requestId under another anchor is another document', async () => {
     const r = record('msg_1', { inputTokens: 1 });
     await store.upsertRecords({ urlKey: 'ws-a', stepId: 'root-1', itemId: 'i', records: [r], now: NOW });
     await store.upsertRecords({ urlKey: 'ws-a', stepId: 'root-2', itemId: 'i', records: [r], now: NOW });
@@ -256,7 +256,7 @@ describe('listForAnchors — the one loader', () => {
     assert.equal('issueIdentifier' in row, false);
     assert.equal('_id' in row, false);
     assert.equal('urlKey' in row, false, 'urlKey is the query key, not returned');
-    for (const f of ['rootItemId', 'requestId', 'itemId', 'updatedAt', 'harness', 'model', 'effort', 'lane', 'agent', 'at', ...USAGE_TOKEN_FIELDS]) {
+    for (const f of ['stepId', 'requestId', 'itemId', 'updatedAt', 'harness', 'model', 'effort', 'lane', 'agent', 'at', ...USAGE_TOKEN_FIELDS]) {
       assert.ok(f in row, `${f} is needed by the read`);
     }
   });

@@ -24,7 +24,7 @@ const TOKEN = 'consumer-1';
 const T0 = Date.parse('2026-11-30T10:00:00.000Z');
 const at = (min) => new Date(T0 + min * 60_000);
 
-const entry = (message, min, rootItemId) => ({ message, timestamp: at(min), ...(rootItemId ? { stepId: rootItemId } : {}) });
+const entry = (message, min, stepId) => ({ message, timestamp: at(min), ...(stepId ? { stepId: stepId } : {}) });
 /** A taken history row. `min` is its dispatch (and take) time in minutes after T0. */
 function taken(id, min, extra = {}) {
   return { _id: id, urlKey: URL_KEY, status: 'taken', issueIdentifier: 'LIN-4620', dispatchedAt: at(min), resolvedAt: at(min), feedback: [], bookkeeping: null, takenByTokenLabel: TOKEN, takenByTokenId: null, stepId: id, ...extra };
@@ -145,7 +145,7 @@ describe('stepIdOf and membership', () => {
   const { membership, stepIdOf } = stepState;
   const lookupOf = (...rows) => (id) => rows.find(r => r._id === id);
 
-  test('stepIdOf reads the stored step id (rootItemId until R3), null when absent', () => {
+  test('stepIdOf reads the stored step id (stepId until R3), null when absent', () => {
     assert.equal(stepIdOf({ stepId: 'r' }), 'r');
     assert.equal(stepIdOf({}), null);
   });
@@ -154,7 +154,7 @@ describe('stepIdOf and membership', () => {
     assert.equal(membership({ _id: 'x', abort: true, abortTo: 't', stepId: 'x' }), null);
   });
 
-  test('a row: its step id, else its first tagged feedback entry, else its own id; never sessionId/sessionGroupId', () => {
+  test('a row: its step id, else its first tagged feedback entry, else its own id; never sessionId/runId', () => {
     assert.equal(membership({ _id: 'x', stepId: 'r', sessionId: 's', runId: 'g' }), 'r');
     assert.equal(membership({ _id: 'x', feedback: [{ message: 'a' }, { message: 'b', stepId: 'f' }], sessionId: 's' }), 'f');
     assert.equal(membership({ id: 'x', sessionId: 's', runId: 'g' }), 'x');

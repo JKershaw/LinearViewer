@@ -74,7 +74,7 @@ import { createDashboardDrilldownRoutes } from './dashboard-drilldown.js';
 import { deriveSessionWaiting, settleWithConcurrency, isStandaloneSession, deriveSessionStatus } from './dashboard-session-state.js';
 import { openQuestionsForRun, titlesFromIssues } from '../lib/open-questions.js';
 import { personAccountIdOf } from './task-records.js';
-import { isPassKind, passIdOf } from '../lib/wire-names.js';
+import { isPassKind } from '../lib/records/pass-kind.js';
 export { settleWithConcurrency, isStandaloneSession, deriveSessionStatus, deriveSessionWaiting, buildTestSummary, buildTestSessionSummary };
 
 
@@ -214,7 +214,7 @@ export async function readRunAccount(recordsStore, readRow, urlKey, session) {
   const loopIds = [...new Set((Array.isArray(session?.loops) ? session.loops : []).map((l) => l?.loopId).filter(Boolean))];
   if (!loopIds.length) return null;
   const rows = await Promise.all(loopIds.map((id) => readRow(urlKey, id).catch(() => null)));
-  const runIds = [...new Set(rows.filter(Boolean).map((row) => passIdFor({ kind: row.kind ?? null, id: String(row._id), resumedPassId: passIdOf(row), followUpTo: row.followUpTo ?? null })).filter(Boolean))];
+  const runIds = [...new Set(rows.filter(Boolean).map((row) => passIdFor({ kind: row.kind ?? null, id: String(row._id), resumedPassId: (row?.passId || null), followUpTo: row.followUpTo ?? null })).filter(Boolean))];
   if (!runIds.length) return null;
   const versions = await recordsStore.versionsOf(urlKey, runIds);
   const latest = versions

@@ -376,7 +376,7 @@ describe('deriveLifecycleStatus (LIN-2079)', () => {
   // PR #1199 already had — and its regex still passed every one of them
   // while being a production no-op, because none of them exercised the
   // REAL production composition: the ORIGINAL (non-followUpTo) dispatch's
-  // own feedback merged, via mergeLineageFeedback + rootItemId, with the
+  // own feedback merged, via mergeLineageFeedback + stepId, with the
   // follow-up dispatch row that actually carries the resume. This block
   // drives deriveLifecycleStatus from THAT composition — routes/proxy.js's
   // own read path — so a marker that looks right in isolation but never
@@ -386,36 +386,36 @@ describe('deriveLifecycleStatus (LIN-2079)', () => {
     const SINCE = '2026-08-20T00:00:00.000Z';
     const ANCHOR = 'root-1';
 
-    test('hook.js\'s resume marker, posted with rootItemId threaded (its real production shape), clears [blocked] on the anchor row', () => {
+    test('hook.js\'s resume marker, posted with stepId threaded (its real production shape), clears [blocked] on the anchor row', () => {
       // The ORIGINAL item — dispatched without followUpTo — parked [blocked].
       const anchorOwnFeedback = [
-        { message: '[blocked] needs a human decision', timestamp: '2026-08-20T01:00:00.000Z', rootItemId: ANCHOR }
+        { message: '[blocked] needs a human decision', timestamp: '2026-08-20T01:00:00.000Z', stepId: ANCHOR }
       ];
       // A follow-up dispatch (item.followUpTo = ANCHOR) resumed the session.
-      // hook.js's Stop-hook choke point threads rootItemId = session.rootItemId
+      // hook.js's Stop-hook choke point threads stepId = session.stepId
       // unconditionally (see RESUME_MARKER_REGEX's docstring) — this is that
       // real shape, not a hand-picked convenience.
       const followUpRow = {
         feedback: [
-          { message: '[working] Session resumed. Executing follow-up...', timestamp: '2026-08-20T02:00:00.000Z', rootItemId: ANCHOR }
+          { message: '[working] Session resumed. Executing follow-up...', timestamp: '2026-08-20T02:00:00.000Z', stepId: ANCHOR }
         ]
       };
       const merged = mergeLineageFeedback(anchorOwnFeedback, [followUpRow], ANCHOR, SINCE);
       assert.equal(deriveLifecycleStatus(merged), null, 'the anchor row must stop reporting blocked once the resume merges in');
     });
 
-    test('regression pin: dispatcher.js\'s own router-level resume post — real production shape, rootItemId omitted — never reaches the anchor row and leaves it stuck [blocked]', () => {
+    test('regression pin: dispatcher.js\'s own router-level resume post — real production shape, stepId omitted — never reaches the anchor row and leaves it stuck [blocked]', () => {
       // This is dispatcher.js's ACTUAL post at its follow-up-resume site
-      // (`feedback(item.id, config.token, { message: ... })`, no rootItemId) —
+      // (`feedback(item.id, config.token, { message: ... })`, no stepId) —
       // the exact defect LIN-2268 found. It is filtered out by
-      // mergeLineageFeedback's `entry.rootItemId === anchor` guard, same as
+      // mergeLineageFeedback's `entry.stepId === anchor` guard, same as
       // in real production, so the anchor row stays stuck on [blocked].
       const anchorOwnFeedback = [
-        { message: '[blocked] needs a human decision', timestamp: '2026-08-20T01:00:00.000Z', rootItemId: ANCHOR }
+        { message: '[blocked] needs a human decision', timestamp: '2026-08-20T01:00:00.000Z', stepId: ANCHOR }
       ];
       const followUpRow = {
         feedback: [
-          { message: '[working] Resumed session abc12345 (window: w1)', timestamp: '2026-08-20T02:00:00.000Z' /* no rootItemId — the bug */ }
+          { message: '[working] Resumed session abc12345 (window: w1)', timestamp: '2026-08-20T02:00:00.000Z' /* no stepId — the bug */ }
         ]
       };
       const merged = mergeLineageFeedback(anchorOwnFeedback, [followUpRow], ANCHOR, SINCE);
@@ -424,31 +424,31 @@ describe('deriveLifecycleStatus (LIN-2079)', () => {
   });
 
   // LIN-2333: dispatcher.js's three resume-FAILURE markers (no-transcript, unmappable-model,
-  // resume-launch-failed) omitted rootItemId identically to LIN-2268's [working] resume post —
+  // resume-launch-failed) omitted stepId identically to LIN-2268's [working] resume post —
   // same defect class, on the failure paths instead of the success path. The fix threads
-  // rootItemId when the target's pre-attempt phase was parked (BLOCKED/AWAITING_EXTERNAL). This
+  // stepId when the target's pre-attempt phase was parked (BLOCKED/AWAITING_EXTERNAL). This
   // is the mandatory consumer pin (plan-review F1): it drives deriveLifecycleStatus from the REAL
   // mergeLineageFeedback/deriveLifecycleStatus exports over the real production message shapes,
   // not the SD-side mirror, so a drift in this file's regex/derivation/merge logic fails here
   // independently of the SD-side tests.
-  describe('resume-failure markers threaded with rootItemId on a parked anchor (LIN-2333)', () => {
+  describe('resume-failure markers threaded with stepId on a parked anchor (LIN-2333)', () => {
     const SINCE = '2026-08-20T00:00:00.000Z';
     const ANCHOR = 'root-1';
 
     function anchorParkedFeedback() {
       return [
-        { message: '[blocked] needs a human decision', timestamp: '2026-08-20T01:00:00.000Z', rootItemId: ANCHOR }
+        { message: '[blocked] needs a human decision', timestamp: '2026-08-20T01:00:00.000Z', stepId: ANCHOR }
       ];
     }
 
-    test('no-transcript [failed] (dispatcher.js:667), rootItemId threaded on a parked target, derives failed on the anchor', () => {
+    test('no-transcript [failed] (dispatcher.js:667), stepId threaded on a parked target, derives failed on the anchor', () => {
       const followUpRow = {
         feedback: [
           {
             message: '[failed] Cannot resume session sess1234: its transcript was never flushed to disk, so there is no conversation to resume.',
             timestamp: '2026-08-20T02:00:00.000Z',
             kind: 'status',
-            rootItemId: ANCHOR
+            stepId: ANCHOR
           }
         ]
       };
@@ -456,14 +456,14 @@ describe('deriveLifecycleStatus (LIN-2079)', () => {
       assert.equal(deriveLifecycleStatus(merged), 'failed');
     });
 
-    test('unmappable-model [failed] (dispatcher.js:687), rootItemId threaded on a parked target, derives failed on the anchor', () => {
+    test('unmappable-model [failed] (dispatcher.js:687), stepId threaded on a parked target, derives failed on the anchor', () => {
       const followUpRow = {
         feedback: [
           {
             message: '[failed] Cannot resume session sess1234: opencode cannot run claude-3-x. Fix the workspace/dispatch routing so the model matches the harness — SD will not silently substitute one.',
             timestamp: '2026-08-20T02:00:00.000Z',
             kind: 'status',
-            rootItemId: ANCHOR
+            stepId: ANCHOR
           }
         ]
       };
@@ -471,14 +471,14 @@ describe('deriveLifecycleStatus (LIN-2079)', () => {
       assert.equal(deriveLifecycleStatus(merged), 'failed');
     });
 
-    test('resume-launch-failed [failed] (dispatcher.js:855), rootItemId threaded on a parked target, derives failed on the anchor', () => {
+    test('resume-launch-failed [failed] (dispatcher.js:855), stepId threaded on a parked target, derives failed on the anchor', () => {
       const followUpRow = {
         feedback: [
           {
             message: '[failed] Failed to resume iTerm session: boom',
             timestamp: '2026-08-20T02:00:00.000Z',
             kind: 'status',
-            rootItemId: ANCHOR
+            stepId: ANCHOR
           }
         ]
       };
@@ -489,7 +489,7 @@ describe('deriveLifecycleStatus (LIN-2079)', () => {
     test('negative control: the SAME resume-launch-failed marker, unanchored (as dispatcher.js posts when the target was already terminal — non-parked, non-forced; an unconditional post here would falsely flip an honest terminal, LIN-2366), never joins the anchor lineage', () => {
       const followUpRow = {
         feedback: [
-          { message: '[failed] Failed to resume iTerm session: boom', timestamp: '2026-08-20T02:00:00.000Z', kind: 'status' /* no rootItemId — already-terminal target. LIN-2366: a FORCED (active) target now threads rootItemId too, since the kill-first has already killed its reporter — this negative control now covers only the terminal population. */ }
+          { message: '[failed] Failed to resume iTerm session: boom', timestamp: '2026-08-20T02:00:00.000Z', kind: 'status' /* no stepId — already-terminal target. LIN-2366: a FORCED (active) target now threads stepId too, since the kill-first has already killed its reporter — this negative control now covers only the terminal population. */ }
         ]
       };
       const merged = mergeLineageFeedback(anchorParkedFeedback(), [followUpRow], ANCHOR, SINCE);
@@ -525,8 +525,8 @@ describe('mergeLineageFeedback — junk timestamps (LIN-3456 characterization)',
   test('a sibling entry with a junk timestamp is excluded (cannot be verified), a dated one is kept', () => {
     for (const junk of JUNK) {
       const siblings = [{ feedback: [
-        entry('sib-junk', junk, { rootItemId: ANCHOR }),
-        entry('sib-ok', '2026-08-20T02:00:00.000Z', { rootItemId: ANCHOR }),
+        entry('sib-junk', junk, { stepId: ANCHOR }),
+        entry('sib-ok', '2026-08-20T02:00:00.000Z', { stepId: ANCHOR }),
       ] }];
       const merged = mergeLineageFeedback([entry('own', '2026-08-20T01:00:00.000Z')], siblings, ANCHOR, SINCE);
       assert.deepEqual(merged.map(e => e.message), ['own', 'sib-ok'], `timestamp=${String(junk)}`);
@@ -534,7 +534,7 @@ describe('mergeLineageFeedback — junk timestamps (LIN-3456 characterization)',
   });
 
   test('a missing/unparseable `since` merges no siblings (fails closed)', () => {
-    const siblings = [{ feedback: [entry('sib', '2026-08-20T02:00:00.000Z', { rootItemId: ANCHOR })] }];
+    const siblings = [{ feedback: [entry('sib', '2026-08-20T02:00:00.000Z', { stepId: ANCHOR })] }];
     for (const junk of JUNK) {
       const merged = mergeLineageFeedback([entry('own', '2026-08-20T01:00:00.000Z')], siblings, ANCHOR, junk);
       assert.deepEqual(merged.map(e => e.message), ['own'], `since=${String(junk)}`);
@@ -543,8 +543,8 @@ describe('mergeLineageFeedback — junk timestamps (LIN-3456 characterization)',
 
   test('a sibling entry before `since` is still excluded; one at `since` is kept (forward-only boundary)', () => {
     const siblings = [{ feedback: [
-      entry('before', '2026-08-19T23:59:59.999Z', { rootItemId: ANCHOR }),
-      entry('at', SINCE, { rootItemId: ANCHOR }),
+      entry('before', '2026-08-19T23:59:59.999Z', { stepId: ANCHOR }),
+      entry('at', SINCE, { stepId: ANCHOR }),
     ] }];
     const merged = mergeLineageFeedback([], siblings, ANCHOR, SINCE);
     assert.deepEqual(merged.map(e => e.message), ['at']);
@@ -568,8 +568,8 @@ describe('mergeLineageFeedback — null is missing, not epoch 0 (LIN-3453)', () 
 
   test('null is missing, not epoch 0 (LIN-3453): a null `since` merges no siblings', () => {
     const siblings = [{ feedback: [
-      entry('sib-1', '2026-08-20T02:00:00.000Z', { rootItemId: ANCHOR }),
-      entry('sib-2', '2026-08-21T02:00:00.000Z', { rootItemId: ANCHOR }),
+      entry('sib-1', '2026-08-20T02:00:00.000Z', { stepId: ANCHOR }),
+      entry('sib-2', '2026-08-21T02:00:00.000Z', { stepId: ANCHOR }),
     ] }];
     const merged = mergeLineageFeedback([entry('own', '2026-08-20T01:00:00.000Z')], siblings, ANCHOR, null);
     assert.deepEqual(merged.map(e => e.message), ['own']);
@@ -582,8 +582,8 @@ describe('mergeLineageFeedback — null is missing, not epoch 0 (LIN-3453)', () 
       entry('early', '2026-08-20T01:00:00.000Z'),
     ];
     const siblings = [{ feedback: [
-      entry('sib-null', null, { rootItemId: ANCHOR }),
-      entry('sib-ok', '2026-08-20T02:00:00.000Z', { rootItemId: ANCHOR }),
+      entry('sib-null', null, { stepId: ANCHOR }),
+      entry('sib-ok', '2026-08-20T02:00:00.000Z', { stepId: ANCHOR }),
     ] }];
     const merged = mergeLineageFeedback(own, siblings, ANCHOR, SINCE);
     assert.deepEqual(merged.map(e => e.message), ['early', 'sib-ok', 'late', 'null-ts']);
@@ -598,7 +598,7 @@ describe('mergeLineageFeedback — characterization (green before and after LIN-
   const ANCHOR = 'root-1';
   const SINCE = '2026-08-20T00:00:00.000Z';
   const T = '2026-08-20T02:00:00.000Z';
-  const entry = (message, timestamp, extra = {}) => ({ message, timestamp, rootItemId: ANCHOR, ...extra });
+  const entry = (message, timestamp, extra = {}) => ({ message, timestamp, stepId: ANCHOR, ...extra });
 
   test('own feedback precedes a sibling entry at the same timestamp', () => {
     const own = [entry('own', T)];
@@ -615,8 +615,8 @@ describe('mergeLineageFeedback — characterization (green before and after LIN-
     );
   });
 
-  test('sibling entries carrying another (or no) rootItemId are dropped', () => {
-    const siblings = [{ _id: 'a', feedback: [entry('mine', T), entry('other', T, { rootItemId: 'root-2' }), { message: 'untagged', timestamp: T }] }];
+  test('sibling entries carrying another (or no) stepId are dropped', () => {
+    const siblings = [{ _id: 'a', feedback: [entry('mine', T), entry('other', T, { stepId: 'root-2' }), { message: 'untagged', timestamp: T }] }];
     assert.deepEqual(mergeLineageFeedback([], siblings, ANCHOR, SINCE).map(e => e.message), ['mine']);
   });
 
@@ -652,7 +652,7 @@ describe('mergeLineageFeedback — order-independent ties (LIN-1465)', () => {
   const ANCHOR = 'root-1';
   const SINCE = '2026-08-20T00:00:00.000Z';
   const T = '2026-08-20T02:00:00.000Z';
-  const entry = (message, timestamp) => ({ message, timestamp, rootItemId: ANCHOR });
+  const entry = (message, timestamp) => ({ message, timestamp, stepId: ANCHOR });
   // Missing-timestamp sibling entries are excluded by the forward-only filter, so
   // the "both invalid" tie is exercised through OWN feedback (below); sibling ties
   // are equal valid timestamps.
@@ -723,7 +723,7 @@ describe('selectLineageMembers (LIN-4137)', () => {
   const ANCHOR = 'root-1';
   const SINCE = '2026-08-20T00:00:00.000Z';
   const T = '2026-08-20T02:00:00.000Z';
-  const entry = (message, timestamp, extra = {}) => ({ message, timestamp, rootItemId: ANCHOR, ...extra });
+  const entry = (message, timestamp, extra = {}) => ({ message, timestamp, stepId: ANCHOR, ...extra });
   const flattenSorted = (own, siblings, since) => {
     // The same stable timestamp sort mergeLineageFeedback applies.
     const ms = v => { const n = v == null ? NaN : new Date(v).getTime(); return Number.isFinite(n) ? n : null; };
@@ -740,7 +740,7 @@ describe('selectLineageMembers (LIN-4137)', () => {
   const CASES = {
     'own only': [[entry('o2', '2026-08-20T03:00:00.000Z'), entry('o1', T)], []],
     'sibling before and at `since`': [[], [{ _id: 'a', feedback: [entry('before', '2026-08-19T23:59:59.999Z'), entry('at', SINCE)] }]],
-    'wrong or missing anchor': [[], [{ _id: 'a', feedback: [entry('mine', T), entry('other', T, { rootItemId: 'root-2' }), { message: 'untagged', timestamp: T }] }]],
+    'wrong or missing anchor': [[], [{ _id: 'a', feedback: [entry('mine', T), entry('other', T, { stepId: 'root-2' }), { message: 'untagged', timestamp: T }] }]],
     'unparseable timestamps (own and sibling)': [[entry('own-junk', 'not-a-date'), entry('own', T)], [{ _id: 'a', feedback: [entry('sib-junk', undefined), entry('sib-ok', T)] }]],
     'key-order ties across input orders': [[entry('own', T)], [
       { _id: 'row-c', feedback: [entry('c1', T)] },

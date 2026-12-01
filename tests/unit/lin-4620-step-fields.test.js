@@ -28,7 +28,7 @@ const NOW = Date.now();
 const ago = (min) => new Date(NOW - min * 60_000);
 const silent = () => {};
 
-const entry = (message, min, rootItemId) => ({ message, timestamp: ago(min), ...(rootItemId ? { stepId: rootItemId } : {}) });
+const entry = (message, min, stepId) => ({ message, timestamp: ago(min), ...(stepId ? { stepId: stepId } : {}) });
 function row(id, min, extra = {}) {
   return {
     _id: id, urlKey: URL_KEY, status: 'taken', issueIdentifier: 'LIN-4620', promptName: 'p', kind: 'implementation', target: 'cli', prompt: 'p',

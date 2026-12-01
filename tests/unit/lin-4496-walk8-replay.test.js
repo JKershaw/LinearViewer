@@ -231,7 +231,7 @@ async function verdictLinks(rh, links) {
 
 /** One historical op, as the agent-facing call: flat bodies, the run named, the writer filled from the credential. */
 async function applyOverRoutes(rh, map, real, linksOf, op, who) {
-  const run = who.runId ? { run: who.runId } : {};
+  const run = who.runId ? { pass: who.runId } : {};
   const token = who.token;
   if (op.op === 'add') {
     const verdict = op.kind === 'verdict' ? await verdictLinks(rh, op.links && linksOf(op.links)) : { links: op.links && linksOf(op.links) };

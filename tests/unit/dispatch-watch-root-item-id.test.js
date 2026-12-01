@@ -1,6 +1,6 @@
 /**
  * LIN-1468 — GET /api/proxy/dispatch/:id (formatDispatchWatch) exposes a
- * feedback entry's rootItemId conditionally, matching _formatFeedbackEntries'
+ * feedback entry's stepId conditionally, matching _formatFeedbackEntries'
  * exact shape (LIN-1297 additive idiom: present when tagged, no `null` key
  * when absent). The two formatters are independent code paths on the same
  * contract, so this pins the watch route's own copy of that shape rather than
@@ -52,8 +52,8 @@ async function call(app, method, path) {
   }
 }
 
-describe('LIN-1468 — watch endpoint rootItemId exposure', () => {
-  test('feedback.rootItemId is present when tagged, absent (no null) when not, matching _formatFeedbackEntries', async () => {
+describe('LIN-1468 — watch endpoint stepId exposure', () => {
+  test('feedback.stepId is present when tagged, absent (no null) when not, matching _formatFeedbackEntries', async () => {
     const dispatchQueueStore = new DispatchQueueStore({
       collection: createMockCollection(),
       historyCollection: createMockCollection()
@@ -62,15 +62,15 @@ describe('LIN-1468 — watch endpoint rootItemId exposure', () => {
 
     const created = await dispatchQueueStore.addItem('acme', { prompt: 'do the thing' });
     await dispatchQueueStore.takeItem(created._id, 'acme');
-    await dispatchQueueStore.addFeedback(created._id, 'acme', { message: 'tagged', rootItemId: created._id }, null);
+    await dispatchQueueStore.addFeedback(created._id, 'acme', { message: 'tagged', stepId: created._id }, null);
     await dispatchQueueStore.addFeedback(created._id, 'acme', { message: 'untagged' }, null);
 
     const watchRes = await call(app, 'get', `/api/proxy/dispatch/${created._id}`);
     assert.equal(watchRes.status, 200, JSON.stringify(watchRes.body));
 
     const [tagged, untagged] = watchRes.body.feedback;
-    assert.equal(tagged.rootItemId, created._id);
-    assert.equal('rootItemId' in untagged, false, 'an untagged entry must not serialise a null rootItemId key');
+    assert.equal(tagged.stepId, created._id);
+    assert.equal('stepId' in untagged, false, 'an untagged entry must not serialise a null stepId key');
     assert.deepEqual(Object.keys(untagged).sort(), ['message', 'timestamp', 'url', 'urlLabel'].sort());
   });
 });

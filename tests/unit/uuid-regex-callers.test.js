@@ -18,7 +18,7 @@ import express from 'express';
 import { validateFeedbackBody as validateWiredFeedback } from '../../lib/dispatch-feedback-validation.js';
 import { WIRE_INPUTS, acceptWireNames } from '../../lib/wire-names.js';
 
-// LIN-4624: the feedback routes bring `rootItemId` to `stepId` (lib/wire-names.js) before the validator reads it.
+// LIN-4624: the feedback routes bring `stepId` to `stepId` (lib/wire-names.js) before the validator reads it.
 const validateFeedbackBody = (body) => validateWiredFeedback(acceptWireNames(WIRE_INPUTS.RUNNER_FEEDBACK, body).value);
 import { abortToError, followUpToError } from '../../lib/dispatch-validation.js';
 import { createDispatchRoutes } from '../../routes/dispatch.js';
@@ -43,10 +43,10 @@ const TABLE = [
   ['empty string', '', false],
 ];
 
-describe('LIN-3718 — dispatch-id pattern, validateFeedbackBody rootItemId', () => {
+describe('LIN-3718 — dispatch-id pattern, validateFeedbackBody stepId', () => {
   for (const [name, input, accepted] of TABLE) {
     test(`${name} -> ${accepted ? 'kept' : 'dropped'}`, () => {
-      const result = validateFeedbackBody({ message: 'hello', rootItemId: input });
+      const result = validateFeedbackBody({ message: 'hello', stepId: input });
       assert.equal(result.error, undefined);
       assert.equal(result.value.stepId, accepted ? input : undefined);
     });

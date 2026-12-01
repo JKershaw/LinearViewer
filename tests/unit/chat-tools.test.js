@@ -632,9 +632,9 @@ function twoSessionHistory() {
 }
 
 // LIN-1486 fixture: a multi-wake lineage — an autopilot anchor ('sess-multi'),
-// a follow-up wake attached via `followUpTo`/`rootItemId` (the lineage TAIL,
+// a follow-up wake attached via `followUpTo`/`stepId` (the lineage TAIL,
 // 'wake-1'), and an unrelated sibling worker ('w-side') attached the ordinary
-// explicit-`sessionId` way (no `rootItemId`, so it is its OWN lineage — the
+// explicit-`sessionId` way (no `stepId`, so it is its OWN lineage — the
 // autopilot-anchor-plus-workers case is not one lineage). `w-side` is
 // dispatched AFTER the tail so a naive "last loop in the session" pick would
 // wrongly choose it over the true lineage tail.
@@ -660,7 +660,7 @@ function multiWakeHistory({
     }),
     sessionHistoryItem({
       id: 'wake-1', issueIdentifier: 'LIN-600', target: 'cli',
-      followUpTo: 'sess-multi', rootItemId: 'sess-multi',
+      followUpTo: 'sess-multi', stepId: 'sess-multi',
       dispatchedAt: T_MULTI_WAKE_DISPATCHED, resolvedAt: tailResolvedAt, status: tailStatus,
       feedback: tailFeedback,
     }),
@@ -676,7 +676,7 @@ function multiWakeHistory({
 // explicit `sessionId` ('sess-orphan') whose orchestrator never dispatched (no
 // kind:'autopilot' loop with that loopId exists), so `buildRuns`' "orphan
 // explicit-sessionId group" pass builds it with `anchorLoop: null`. Neither
-// worker carries `rootItemId`, so each is its OWN lineage — `w1` is dispatched
+// worker carries `stepId`, so each is its OWN lineage — `w1` is dispatched
 // first and finishes; `w2` is dispatched later and is still running. This
 // exercises `findAnchorLoop(session) || session.loops[0]` picking `w1` (the
 // first-dispatched loop, per `_assembleSession`'s dispatchedAt-ascending
@@ -1133,7 +1133,7 @@ describe('LIN-1486: send_follow_up targets the lineage tail, not the session roo
   });
 
   test('sibling-lineage isolation — a worker dispatched AFTER the tail must not be chosen over it', async () => {
-    // w-side (a sibling lineage — no rootItemId) is dispatched later than wake-1.
+    // w-side (a sibling lineage — no stepId) is dispatched later than wake-1.
     // A naive "last loop in session.loops" implementation would pick w-side.
     const { executeTool, dispatchQueueStore } = makeCatalog(multiWakeHistory());
     await executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-multi', prompt: 'continue' } });
@@ -1917,7 +1917,7 @@ function supersededBlockedHistory() {
     }),
     sessionHistoryItem({
       id: 'answer-1', sessionId: 'sess-answered', issueIdentifier: 'LIN-730', target: 'cli',
-      followUpTo: 'sess-answered', rootItemId: 'sess-answered',
+      followUpTo: 'sess-answered', stepId: 'sess-answered',
       dispatchedAt: T_FLEET_MID, resolvedAt: null, status: 'taken',
       feedback: [{ message: '[working] taking option b', timestamp: T_FLEET_MID }],
     }),
@@ -2310,7 +2310,7 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
         feedback: [answerEntry('dec-l2', T_FLEET_MID)],
       }),
       sessionHistoryItem({
-        id: 'l2-tail', sessionId: 'sess-l2', rootItemId: 'sess-l2', issueIdentifier: 'LIN-743', target: 'cli',
+        id: 'l2-tail', sessionId: 'sess-l2', stepId: 'sess-l2', issueIdentifier: 'LIN-743', target: 'cli',
         dispatchedAt: T_FLEET_FRESH, resolvedAt: null, status: 'taken',
         feedback: [
           { message: '[blocked] which option?', timestamp: T_FLEET_FRESH },

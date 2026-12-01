@@ -153,7 +153,7 @@ describe('LIN-4492: a follow-up belongs to the run it resumes, or to its own', (
 });
 
 describe('LIN-4492: the run is never read from a body, and survives the queue', () => {
-  test('a body-supplied runRecordId and _id are ignored', async () => {
+  test('a body-supplied passId and _id are ignored', async () => {
     const store = makeStore();
     const { item, ids } = await dispatch(store, {
       kind: 'implementation',
@@ -169,7 +169,7 @@ describe('LIN-4492: the run is never read from a body, and survives the queue', 
     const store = makeStore();
     const { item } = await dispatch(store, { kind: 'custom', fields: { passId: 'forged-run' } });
 
-    assert.equal('runRecordId' in item, false);
+    assert.equal('passId' in item, false);
   });
 
   test('the run is readable from the status read, and is kept when the row is taken', async () => {

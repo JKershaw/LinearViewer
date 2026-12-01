@@ -116,7 +116,7 @@ test('a loop read with steps carries the step\'s times as ISO strings; a sub-sec
   const { deriveSessionWaiting } = await import('../../routes/dashboard-session-state.js');
   const t0 = Date.now() - 60_000;
   const dispatchStore = await seededStore({ urlKey: 'ws', history: [{
-    id: 'plan-1', status: 'taken', kind: 'plan', promptName: 'plan', issueIdentifier: 'LIN-1', target: 'cli', rootItemId: 'plan-1',
+    id: 'plan-1', status: 'taken', kind: 'plan', promptName: 'plan', issueIdentifier: 'LIN-1', target: 'cli', stepId: 'plan-1',
     dispatchedAt: new Date(t0), resolvedAt: new Date(t0 + 10), feedback: [{ message: '[done] planned', timestamp: new Date(t0 + 400) }],
   }] });
   const loops = await getLoopsForIssue('ws', 'LIN-1', { dispatchStore, agentStatusStore: { listStatus: async () => ({ items: [] }) }, horizon: 'all', noPrompt: true, steps: true });
