@@ -33,7 +33,9 @@ const QUEUE_KEYS_GOLDEN = [
   'presetName', 'producingItemAttempt', 'producingItemId', 'prompt', 'promptName',
   'queueIfBusy', 'repo', 'rootItemId', 'sessionGroupId', 'sessionId', 'stopAt',
   'subscription', 'target', 'terminal', 'urlKey', 'variant', 'waitForFollowUps',
-];
+  // LIN-4624: every row is written under the new names beside the old during the window (lib/wire-names.js).
+  'reportsTo', 'runId', 'stepId',
+].sort();
 
 const HISTORY_KEYS_GOLDEN = [
   '_id', 'abort', 'abortTo', 'cascade', 'consumerLastSeenAt', 'dispatchedAt',
@@ -48,7 +50,9 @@ const HISTORY_KEYS_GOLDEN = [
   'stepLastActivityAt', 'stepRuleVersion', 'stepState', 'stopAt', 'subscription',
   'takenByTokenId', 'takenByTokenLabel', 'target', 'terminal', 'trimHistory',
   'urlKey', 'variant', 'waitForFollowUps',
-];
+  // LIN-4624: the new names beside the old during the window (lib/wire-names.js).
+  'reportsTo', 'runId', 'stepId', 'stepBasis', 'stepCompletedAt', 'stepFeedbackCount', 'stepStatus', 'stepStatusBasis',
+].sort();
 
 function makeStore() {
   return new DispatchQueueStore({

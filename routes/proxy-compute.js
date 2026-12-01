@@ -31,6 +31,7 @@ import { composeRunBrief, composeTaskBrief } from '../lib/records/run-brief.js';
 import { stageOf } from '../lib/records/brief.js';
 import { COORDINATOR_STAGE } from '../lib/records/words.js';
 import { TOKEN_ORIGIN, WRITES, proxyAskerOf } from '../lib/stage-writes.js';
+import { STORED_KEYS } from '../lib/wire-names.js';
 
 /**
  * @param {Object} deps
@@ -489,7 +490,7 @@ export function createComputeRoutes({
    *
    * Own rows come from BOTH the live queue and history, scoped by
    * `issueIdentifier` at the store (indexed). Lineage siblings — other rows
-   * sharing a `rootItemId` anchor with one of the own rows — are
+   * sharing a `stepId` anchor with one of the own rows — are
    * batch-fetched from history UNSCOPED by issueIdentifier, mirroring the
    * `/dispatch` list route: a cross-issue follow-up's usage must still merge
    * into the anchor's single cumulative total, or that lineage would be
@@ -558,7 +559,9 @@ export function createComputeRoutes({
       // The published keys and their order are unchanged (LIN-4177), and the LIN-4263 keys (`tokens`, `byModel`,
       // `dispatches`) are additive, placed last in each row. `telemetry` and `incomplete` are internal flags; the wire
       // carries neither.
-      res.json({ identifier, ...result, workerSessions: result.workerSessions.map(({ telemetry, incomplete, ...session }) => session), window });
+      // LIN-4624: each session names its step under both names until R4 (`stepId`, and its old name for an agent taught that one).
+      // The old name keeps its place first in each session, as the wire had it; the new one is additive, placed last.
+      res.json({ identifier, ...result, workerSessions: result.workerSessions.map(({ telemetry, incomplete, stepId, ...session }) => ({ [STORED_KEYS.stepId]: stepId, ...session, stepId })), window });
     } catch (err) {
       logEvent(req, '/api/proxy/cost', 500);
       jsonError(res, 500, 'Failed to compute task cost');
@@ -935,7 +938,7 @@ export function createComputeRoutes({
         logEvent(req, endpoint, 403);
         return jsonError(res, 403, 'this credential predates run identity; mint a new one');
       }
-      const ownRunId = req.proxyOrigin === TOKEN_ORIGIN.DISPATCH ? req.proxyRunRecordId || null : null;
+      const ownRunId = req.proxyOrigin === TOKEN_ORIGIN.DISPATCH ? req.proxyPassId || null : null;
 
       // The identifier a person types may carry a leading '#' or be lowercase (isValidIssueId accepts both); a task is
       // claimed by the exact identifier, so find it under the written form, then without '#', then upper-cased.

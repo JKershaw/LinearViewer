@@ -105,8 +105,8 @@ function makeRes() {
   };
 }
 
-const RUN_TOKEN = (runId) => ({ proxyOrigin: TOKEN_ORIGIN.DISPATCH, proxyRunRecordId: runId, proxyCreatedBy: 'owner-1' });
-const PERSON_TOKEN = { proxyOrigin: TOKEN_ORIGIN.PERSON, proxyRunRecordId: null, proxyCreatedBy: 'person-1' };
+const RUN_TOKEN = (runId) => ({ proxyOrigin: TOKEN_ORIGIN.DISPATCH, proxyPassId: runId, proxyCreatedBy: 'owner-1' });
+const PERSON_TOKEN = { proxyOrigin: TOKEN_ORIGIN.PERSON, proxyPassId: null, proxyCreatedBy: 'person-1' };
 
 // One GET through the real handler. `as` sets the credential the limiter and token check would have stamped.
 async function getBrief({ recordsStore = store, identifier = TICKET, query = {}, as = PERSON_TOKEN } = {}) {
@@ -220,14 +220,14 @@ describe('GET /api/proxy/brief/:identifier is the records brief for the credenti
 
   test('a dispatch credential with no run reads as the coordinator', async () => {
     await seed();
-    const res = await getBrief({ as: { proxyOrigin: TOKEN_ORIGIN.DISPATCH, proxyRunRecordId: null, proxyCreatedBy: 'owner-1' } });
+    const res = await getBrief({ as: { proxyOrigin: TOKEN_ORIGIN.DISPATCH, proxyPassId: null, proxyCreatedBy: 'owner-1' } });
     assert.equal(res.statusCode, 200, JSON.stringify(res.jsonBody));
     assert.equal(res.jsonBody.reader, 'autopilot');
   });
 
   test('a credential minted before run identity is refused, as the records routes refuse it, and reads nothing', async () => {
     await seed();
-    const res = await getBrief({ as: { proxyOrigin: null, proxyRunRecordId: null, proxyCreatedBy: 'owner-1' } });
+    const res = await getBrief({ as: { proxyOrigin: null, proxyPassId: null, proxyCreatedBy: 'owner-1' } });
     assert.equal(res.statusCode, 403);
     assert.match(res.jsonBody.error, /predates run identity/);
   });

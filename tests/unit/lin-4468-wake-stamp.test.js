@@ -342,7 +342,7 @@ describe('LIN-4492 — a wake carries the RESUMED parent\'s run (credential at t
 
     assert.equal(minted.length, 1, 'exactly one wake credential was minted');
     assert.equal(minted[0].origin, 'dispatch');
-    assert.equal(minted[0].runRecordId, parentId, 'the wake credential names the run it resumes');
+    assert.equal(minted[0].passId, parentId, 'the wake credential names the run it resumes');
 
     const wake = wakeFor(world, parentId);
     const status = await world.store.getItemStatus(URL_KEY, wake._id);

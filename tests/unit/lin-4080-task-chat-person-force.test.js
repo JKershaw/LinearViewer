@@ -95,7 +95,7 @@ describe('LIN-4080 ruling — a person-started Task Chat turn may force a stoppe
   test('with the indication, a forced resume into a stopped run is admitted and stamped personOriginated: true', async () => {
     const { executeTool, dispatchQueueStore } = catalog({ stopped: true, personTurn: true });
 
-    const result = await executeTool({ name: 'send_follow_up', arguments: { sessionId: 'sess-done', prompt: 'ship it' } });
+    const result = await executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-done', prompt: 'ship it' } });
 
     assert.equal(result.queued, true);
     assert.equal(result.force, true, 'the terminal tail derives force:true');
@@ -106,7 +106,7 @@ describe('LIN-4080 ruling — a person-started Task Chat turn may force a stoppe
   test('with the indication, a resume into a run that is NOT stopped is enqueued without the stamp', async () => {
     const { executeTool, dispatchQueueStore } = catalog({ stopped: false, personTurn: true });
 
-    await executeTool({ name: 'send_follow_up', arguments: { sessionId: 'sess-done', prompt: 'ship it' } });
+    await executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-done', prompt: 'ship it' } });
 
     assert.equal(dispatchQueueStore.calls.length, 1);
     assert.equal('personOriginated' in dispatchQueueStore.calls[0].item, false, 'the stamp marks the exception only');
@@ -118,7 +118,7 @@ describe('LIN-4080 ruling — without the indication (a model-initiated turn), a
     const { executeTool, dispatchQueueStore } = catalog({ stopped: true });
 
     await assert.rejects(
-      () => executeTool({ name: 'send_follow_up', arguments: { sessionId: 'sess-done', prompt: 'ship it' } }),
+      () => executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-done', prompt: 'ship it' } }),
       RUN_STOPPED
     );
     assert.equal(dispatchQueueStore.calls.length, 0);
@@ -130,7 +130,7 @@ describe('LIN-4080 ruling — without the indication (a model-initiated turn), a
     await assert.rejects(
       () => executeTool({
         name: 'send_follow_up',
-        arguments: { sessionId: 'sess-done', prompt: 'ship it', personOriginated: true, personTurn: true, force: true },
+        arguments: { runId: 'sess-done', prompt: 'ship it', personOriginated: true, personTurn: true, force: true },
       }),
       RUN_STOPPED
     );
@@ -143,7 +143,7 @@ describe('LIN-4080 ruling — without the indication (a model-initiated turn), a
     const { executeTool, dispatchQueueStore } = catalog({ stopped: true, personTurn: false });
 
     await assert.rejects(
-      () => executeTool({ name: 'send_follow_up', arguments: { sessionId: 'sess-done', prompt: 'ship it' } }),
+      () => executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-done', prompt: 'ship it' } }),
       RUN_STOPPED
     );
     assert.equal(dispatchQueueStore.calls.length, 0);

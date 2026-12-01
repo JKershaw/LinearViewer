@@ -48,7 +48,7 @@ describe('LIN-3718 — dispatch-id pattern, validateFeedbackBody rootItemId', ()
     test(`${name} -> ${accepted ? 'kept' : 'dropped'}`, () => {
       const result = validateFeedbackBody({ message: 'hello', rootItemId: input });
       assert.equal(result.error, undefined);
-      assert.equal(result.value.rootItemId, accepted ? input : undefined);
+      assert.equal(result.value.stepId, accepted ? input : undefined);
     });
   }
 });

@@ -220,8 +220,8 @@ test('buildTimeline does not truncate when at or under the cap', () => {
 
 // ─── groupKey precedence ──────────────────────────────────────────────────────
 
-test('groupKey precedence: sessionGroupId > sessionId > lineageId > loopId (singleton)', () => {
-  const a = loop({ loopId: 'a', sessionGroupId: 'sg', sessionId: 'sess', lineageId: 'lin' });
+test('groupKey precedence: runId > sessionId > lineageId > loopId (singleton)', () => {
+  const a = loop({ loopId: 'a', runId: 'sg', sessionId: 'sess', lineageId: 'lin' });
   const b = loop({ loopId: 'b', sessionId: 'sess', lineageId: 'lin' });
   const c = loop({ loopId: 'c', lineageId: 'lin' });
   const d = loop({ loopId: 'd' });

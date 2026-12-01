@@ -28,7 +28,8 @@ import { createMockCollection } from '../fixtures/mock-collection.js';
 const FIELD_NAMES = [
   'kind', 'target', 'repo', 'model', 'harness', 'terminal', 'effort',
   'presetConfig', 'presetName', 'followUpTo', 'force', 'abort', 'abortTo',
-  'cascade', 'sessionId', 'periodicalId', 'maxTasks', 'stopAt', 'variant',
+  // LIN-4624: the reports-to edge is written under both names during the window, side by side (lib/wire-names.js).
+  'cascade', 'sessionId', 'reportsTo', 'periodicalId', 'maxTasks', 'stopAt', 'variant',
   'waitForFollowUps', 'queueIfBusy', 'subscription', 'consumerLastSeenAt',
 ];
 
@@ -36,18 +37,18 @@ const DEFAULTS = {
   kind: 'custom', target: 'cli', repo: null, model: null, harness: null,
   terminal: null, effort: null, presetConfig: null, presetName: null,
   followUpTo: null, force: false, abort: false, abortTo: null, cascade: false,
-  sessionId: null, periodicalId: null, maxTasks: null, stopAt: null,
+  sessionId: null, reportsTo: null, periodicalId: null, maxTasks: null, stopAt: null,
   variant: null, waitForFollowUps: false, queueIfBusy: false,
   subscription: 'terminal-only', consumerLastSeenAt: null,
 };
 
 describe('RUN_FIELDS', () => {
-  test('declares exactly the 23 fields, in hop order, frozen', () => {
+  test('declares exactly the 24 fields (23, plus the second name of the reports-to edge, LIN-4624), in hop order, frozen', () => {
     assert.deepEqual(Object.keys(RUN_FIELDS), FIELD_NAMES);
     assert.equal(Object.isFrozen(RUN_FIELDS), true);
   });
 
-  test('normalizeRunFields({}) yields the 23 defaults', () => {
+  test('normalizeRunFields({}) yields the 24 defaults', () => {
     assert.deepEqual(normalizeRunFields({}), DEFAULTS);
     assert.deepEqual(Object.keys(normalizeRunFields({})), FIELD_NAMES);
   });
@@ -207,23 +208,25 @@ describe('DispatchQueueStore.resolveFollowUpRoot (only pin; shares the kind / se
     const { store, historyCollection } = makeStore();
     await historyCollection.insertOne({ _id: 'root-1', urlKey: 'acme' });
     assert.deepEqual(await store.resolveFollowUpRoot('acme', 'root-1'), {
-      id: 'root-1', kind: 'custom', sessionId: null,
+      id: 'root-1', kind: 'custom', reportsTo: null,
     });
   });
 
-  test('a root row carrying both returns them unchanged', async () => {
+  test('a root row carrying both returns them unchanged; a row stored before LIN-4624 (only `sessionId`) reads as reportsTo', async () => {
     const { store, historyCollection } = makeStore();
     await historyCollection.insertOne({ _id: 'root-2', urlKey: 'acme', kind: 'autopilot', sessionId: 'sess-9' });
     assert.deepEqual(await store.resolveFollowUpRoot('acme', 'root-2'), {
-      id: 'root-2', kind: 'autopilot', sessionId: 'sess-9',
+      id: 'root-2', kind: 'autopilot', reportsTo: 'sess-9',
     });
+    await historyCollection.insertOne({ _id: 'root-3', urlKey: 'acme', kind: 'autopilot', reportsTo: 'sess-8', sessionId: 'sess-8' });
+    assert.deepEqual(await store.resolveFollowUpRoot('acme', 'root-3'), { id: 'root-3', kind: 'autopilot', reportsTo: 'sess-8' });
   });
 
   test('walks followUpTo to the root, and returns null for a missing start / startId', async () => {
     const { store, historyCollection } = makeStore();
     await historyCollection.insertOne({ _id: 'r', urlKey: 'acme', kind: 'autopilot' });
     await historyCollection.insertOne({ _id: 'c', urlKey: 'acme', followUpTo: 'r' });
-    assert.deepEqual(await store.resolveFollowUpRoot('acme', 'c'), { id: 'r', kind: 'autopilot', sessionId: null });
+    assert.deepEqual(await store.resolveFollowUpRoot('acme', 'c'), { id: 'r', kind: 'autopilot', reportsTo: null });
     assert.equal(await store.resolveFollowUpRoot('acme', 'missing'), null);
     assert.equal(await store.resolveFollowUpRoot('acme', ''), null);
   });

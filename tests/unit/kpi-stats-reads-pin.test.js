@@ -162,6 +162,8 @@ const AGGREGATE_SNAPSHOT = [
             dispatchedAt: 1,
             resolvedAt: 1,
             kind: 1,
+            // LIN-4624: both names during the window (lib/wire-names.js).
+            stepId: 1,
             rootItemId: 1,
             followUpTo: 1,
             abort: 1,
@@ -169,9 +171,13 @@ const AGGREGATE_SNAPSHOT = [
             issueIdentifier: 1,
             // LIN-4623: the step values the step-state rule stores on each row, which a lineage's outcome reads.
             stepState: 1,
+            stepRuleVersion: 1,
+            stepStatus: 1,
+            stepCompletedAt: 1,
+            stepBasis: 1,
+            stepStatusBasis: 1,
             lineageStatus: 1,
             lineageCompletedAt: 1,
-            stepRuleVersion: 1,
             lineageBasis: 1,
             lineageStatusBasis: 1,
             bookkeeping: 1,

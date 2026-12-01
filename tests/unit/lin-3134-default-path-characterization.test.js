@@ -85,8 +85,10 @@ const ADD_ITEM_DOC_KEYS = [
   'maxTasks', 'model', 'periodicalId', 'presetConfig',
   'presetName', 'producingItemAttempt', 'producingItemId', 'prompt', 'promptName',
   'queueIfBusy', 'repo', 'rootItemId', 'sessionGroupId', 'sessionId',
-  'stopAt', 'subscription', 'target', 'terminal', 'urlKey', 'variant', 'waitForFollowUps'
-];
+  'stopAt', 'subscription', 'target', 'terminal', 'urlKey', 'variant', 'waitForFollowUps',
+  // LIN-4624: the new names beside the old during the window (lib/wire-names.js).
+  'reportsTo', 'runId', 'stepId'
+].sort();
 
 const ARCHIVE_HISTORY_DOC_KEYS = [
   '_id', 'abort', 'abortTo', 'cascade', 'consumerLastSeenAt', 'dispatchedAt',
@@ -101,8 +103,10 @@ const ARCHIVE_HISTORY_DOC_KEYS = [
   'stepLastActivityAt', 'stepRuleVersion', 'stepState', 'stopAt',
   'subscription',
   'takenByTokenId', 'takenByTokenLabel', 'target', 'terminal', 'trimHistory',
-  'urlKey', 'variant', 'waitForFollowUps'
-];
+  'urlKey', 'variant', 'waitForFollowUps',
+  // LIN-4624: the new names beside the old during the window (lib/wire-names.js).
+  'reportsTo', 'runId', 'stepId', 'stepBasis', 'stepCompletedAt', 'stepFeedbackCount', 'stepStatus', 'stepStatusBasis'
+].sort();
 
 const FORMAT_ITEM_KEYS = [
   'abort', 'abortTo', 'bootstrapToken', 'cascade', 'consumerLastSeenAt',
@@ -111,8 +115,10 @@ const FORMAT_ITEM_KEYS = [
   'kind', 'maxTasks', 'model', 'periodicalId',
   'presetConfig', 'presetName', 'prompt', 'promptName', 'queueIfBusy', 'repo',
   'rootItemId', 'sessionGroupId', 'sessionId', 'stopAt', 'subscription',
-  'target', 'terminal', 'trimHistory', 'variant', 'waitForFollowUps', 'workspace'
-];
+  'target', 'terminal', 'trimHistory', 'variant', 'waitForFollowUps', 'workspace',
+  // LIN-4624: the new names beside the old during the window (lib/wire-names.js).
+  'reportsTo', 'runId', 'stepId'
+].sort();
 
 const FORMAT_HISTORY_ITEM_KEYS = [
   'abort', 'abortTo', 'bookkeeping', 'cascade', 'consumerLastSeenAt',
@@ -122,8 +128,10 @@ const FORMAT_HISTORY_ITEM_KEYS = [
   'periodicalId', 'presetConfig', 'presetName', 'prompt', 'promptName',
   'queueIfBusy', 'repo', 'resolvedAt', 'rootItemId', 'sessionGroupId',
   'sessionId', 'status', 'stopAt', 'subscription', 'takenByTokenLabel', 'target',
-  'terminal', 'trimHistory', 'variant', 'waitForFollowUps'
-];
+  'terminal', 'trimHistory', 'variant', 'waitForFollowUps',
+  // LIN-4624: the new names beside the old during the window (lib/wire-names.js).
+  'reportsTo', 'runId', 'stepId'
+].sort();
 
 const DECLARED_ROW_FIELDS = ['grantDeclaration', 'grantRefusal'];
 
@@ -648,14 +656,14 @@ describe('S0 — projection source bodies are spread-free and token-free', () =>
 const PROXY_MARKER = '## Workspace API access (auto-appended)';
 const BRANCH_FOLLOW_UP = '11111111-2222-4333-8444-555555555555';
 
-// LIN-4492: every dispatch mint names its origin. `runRecordId` is passed only by a branch whose row starts a
+// LIN-4492: every dispatch mint names its origin. `passId` is passed only by a branch whose row starts a
 // run (the recommend-and-dispatch stage arms); it is that row's own id, read from the 201, never a literal.
-// Every other branch passes none, and the mint carries no runRecordId key.
-function assertGoldenMint(calls, { createdBy, label = 'dispatch-bootstrap', runRecordId } = {}) {
+// Every other branch passes none, and the mint carries no passId key.
+function assertGoldenMint(calls, { createdBy, label = 'dispatch-bootstrap', passId } = {}) {
   assert.equal(calls.length, 1, 'exactly one createToken call on this branch');
   assert.deepEqual(calls[0].opts, {
     kind: 'bootstrap', scope: 'readWrite', label, ttl: BOOTSTRAP_TOKEN_TTL_SECONDS, createdBy, origin: 'dispatch',
-    ...(runRecordId === undefined ? {} : { runRecordId })
+    ...(passId === undefined ? {} : { passId })
   });
 }
 
@@ -733,7 +741,7 @@ describe('S0 — proxy-dispatch branches: createToken args + finalizePrompt resu
     const { app, captured } = proxyApp();
     const res = await callRoute(app, 'post', RECOMMEND, { issueIdentifier: 'TEST-1', kind: 'implementation', followUpTo: BRANCH_FOLLOW_UP });
     assert.equal(res.status, 201, JSON.stringify(res.body));
-    assertGoldenMint(captured.mintCalls, { createdBy: 'u1', runRecordId: res.body.id });
+    assertGoldenMint(captured.mintCalls, { createdBy: 'u1', passId: res.body.id });
     assert.equal(captured.items[0].bootstrapToken, MINTED);
     assert.ok(!captured.items[0].prompt.includes(PROXY_MARKER), 'pbt does not append the block');
   });
@@ -743,7 +751,7 @@ describe('S0 — proxy-dispatch branches: createToken args + finalizePrompt resu
     const { app, captured } = proxyApp();
     const res = await callRoute(app, 'post', RECOMMEND, { issueIdentifier: 'TEST-1', kind: 'implementation', followUpTo: BRANCH_FOLLOW_UP, appendProxyContext: true, harness: 'claude-code' });
     assert.equal(res.status, 201, JSON.stringify(res.body));
-    assertGoldenMint(captured.mintCalls, { createdBy: 'u1', runRecordId: res.body.id });
+    assertGoldenMint(captured.mintCalls, { createdBy: 'u1', passId: res.body.id });
     assert.ok(captured.items[0].prompt.includes(PROXY_MARKER));
     assert.equal(captured.items[0].bootstrapToken, MINTED);
   });
@@ -752,7 +760,7 @@ describe('S0 — proxy-dispatch branches: createToken args + finalizePrompt resu
     const { app, captured } = proxyApp();
     const res = await callRoute(app, 'post', RECOMMEND, { issueIdentifier: 'TEST-1', kind: 'implementation', followUpTo: BRANCH_FOLLOW_UP, appendProxyContext: true, harness: 'opencode' });
     assert.equal(res.status, 201, JSON.stringify(res.body));
-    assertGoldenMint(captured.mintCalls, { createdBy: 'u1', runRecordId: res.body.id });
+    assertGoldenMint(captured.mintCalls, { createdBy: 'u1', passId: res.body.id });
     assert.ok(captured.items[0].prompt.includes(PROXY_MARKER));
     assert.ok(captured.items[0].prompt.includes(MINTED));
     assert.strictEqual(captured.items[0].bootstrapToken, null);
@@ -763,7 +771,7 @@ describe('S0 — proxy-dispatch branches: createToken args + finalizePrompt resu
     const { app, captured } = proxyApp();
     const res = await callRoute(app, 'post', RECOMMEND, { issueIdentifier: 'TEST-1', followUpTo: BRANCH_FOLLOW_UP });
     assert.equal(res.status, 201, JSON.stringify(res.body));
-    assertGoldenMint(captured.mintCalls, { createdBy: 'u1', runRecordId: res.body.id });
+    assertGoldenMint(captured.mintCalls, { createdBy: 'u1', passId: res.body.id });
     assert.equal(captured.items[0].bootstrapToken, MINTED);
     assert.ok(!captured.items[0].prompt.includes(PROXY_MARKER));
   });
@@ -773,7 +781,7 @@ describe('S0 — proxy-dispatch branches: createToken args + finalizePrompt resu
     const { app, captured } = proxyApp();
     const res = await callRoute(app, 'post', RECOMMEND, { issueIdentifier: 'TEST-1', followUpTo: BRANCH_FOLLOW_UP, appendProxyContext: true, harness: 'claude-code' });
     assert.equal(res.status, 201, JSON.stringify(res.body));
-    assertGoldenMint(captured.mintCalls, { createdBy: 'u1', runRecordId: res.body.id });
+    assertGoldenMint(captured.mintCalls, { createdBy: 'u1', passId: res.body.id });
     assert.ok(captured.items[0].prompt.includes(PROXY_MARKER));
     assert.equal(captured.items[0].bootstrapToken, MINTED);
   });
@@ -782,7 +790,7 @@ describe('S0 — proxy-dispatch branches: createToken args + finalizePrompt resu
     const { app, captured } = proxyApp();
     const res = await callRoute(app, 'post', RECOMMEND, { issueIdentifier: 'TEST-1', followUpTo: BRANCH_FOLLOW_UP, appendProxyContext: true, harness: 'opencode' });
     assert.equal(res.status, 201, JSON.stringify(res.body));
-    assertGoldenMint(captured.mintCalls, { createdBy: 'u1', runRecordId: res.body.id });
+    assertGoldenMint(captured.mintCalls, { createdBy: 'u1', passId: res.body.id });
     assert.ok(captured.items[0].prompt.includes(PROXY_MARKER));
     assert.ok(captured.items[0].prompt.includes(MINTED));
     assert.strictEqual(captured.items[0].bootstrapToken, null);
@@ -1006,7 +1014,7 @@ describe('S0 — chat-tools send_follow_up branch (pbt)', () => {
     const mintCalls = [];
     const proxyTokenStore = { createToken: async (urlKey, opts) => { mintCalls.push({ urlKey, opts }); return { token: MINTED }; } };
     const { executeTool, captured } = chatCatalog({ anchorHarness: 'claude-code', proxyTokenStore });
-    const result = await executeTool({ name: 'send_follow_up', arguments: { sessionId: 'sess-done', prompt: 'ship it' } });
+    const result = await executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-done', prompt: 'ship it' } });
     assert.equal(result.queued, true);
     assertGoldenMint(mintCalls, { createdBy: 'user-42' });
     assert.equal(captured.items[0].prompt, 'ship it');
@@ -1016,7 +1024,7 @@ describe('S0 — chat-tools send_follow_up branch (pbt)', () => {
   test('blank anchor: no mint; token stays null', async () => {
     const mintCalls = [];
     const { executeTool, captured } = chatCatalog({ anchorHarness: null, proxyTokenStore: { createToken: async (urlKey, opts) => { mintCalls.push({ urlKey, opts }); return { token: MINTED }; } } });
-    const result = await executeTool({ name: 'send_follow_up', arguments: { sessionId: 'sess-done', prompt: 'ship it' } });
+    const result = await executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-done', prompt: 'ship it' } });
     assert.equal(result.queued, true);
     assert.equal(mintCalls.length, 0);
     assert.strictEqual(captured.items[0].bootstrapToken, null);

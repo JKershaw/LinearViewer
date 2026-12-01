@@ -75,8 +75,8 @@ describe('LIN-4495 rendering witness: every stage kind, fresh and in a fix round
 });
 
 describe('LIN-4495 rendering witness: the preamble carries the hand-off protocol, and its mandates allow the writes', () => {
-  const build = (writes, runRecordId) => buildProxyContextPreamble({
-    baseUrl: 'https://host', token: 'TOK123', issueIdentifier: 'LIN-42', providerDisplayName: 'Linear', writes, runRecordId,
+  const build = (writes, passId) => buildProxyContextPreamble({
+    baseUrl: 'https://host', token: 'TOK123', issueIdentifier: 'LIN-42', providerDisplayName: 'Linear', writes, passId,
   });
 
   for (const writes of WRITES_VALUES) {

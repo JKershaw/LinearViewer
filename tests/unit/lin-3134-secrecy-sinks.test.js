@@ -276,7 +276,7 @@ describe('F2 (7) create-path sinks — follow-ups to a declared parent', () => {
       sessionIsTerminal: (session) => (session.loops || []).some((l) => l.terminalStatus === 'done'),
       followUpEnabled: true, enqueueGuard: async () => null, dispatchedBy: POSTER, proxyTokenStore: world.tokenStore, baseUrl: 'https://harbour.test'
     });
-    const result = await executeTool({ name: 'send_follow_up', arguments: { sessionId: world.parentId, prompt: 'next beat' } });
+    const result = await executeTool({ name: 'send_follow_up', arguments: { runId: world.parentId, prompt: 'next beat' } });
     assert.equal(result.queued, true);
     assert.deepEqual(rawDoc(result.itemId).grantDeclaration, RESUMABLE_RECORD);
     assertClean('send_follow_up result', result);

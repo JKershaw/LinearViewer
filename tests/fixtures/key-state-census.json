@@ -65,11 +65,11 @@
   },
   "lib/key-state.js::exceptions": {
     "disposition": "not-state",
-    "why": "The registry’s own table of exception names."
+    "why": "The registry\u2019s own table of exception names."
   },
   "lib/key-state.js::holders": {
     "disposition": "not-state",
-    "why": "The registry’s own table of holder names."
+    "why": "The registry\u2019s own table of holder names."
   },
   "lib/library.js::cache": {
     "disposition": "global-only",
@@ -214,6 +214,10 @@
   "lib/unpriced-models.js::seen": {
     "disposition": "global-only",
     "exception": "process-lifetime-memos"
+  },
+  "lib/wire-names.js::uses": {
+    "disposition": "global-only",
+    "exception": "wire-name-uses"
   },
   "lib/workspace-halt.js::_lastKnownHalt": {
     "disposition": "database-backed",

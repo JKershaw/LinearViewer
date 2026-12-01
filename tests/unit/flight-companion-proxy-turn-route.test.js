@@ -197,7 +197,7 @@ describe('LIN-2620: POST /api/proxy/flight-companion/turn — SSE frames match t
 describe('LIN-2620: a proxy turn never reaches createDispatchItem', () => {
   test('a real send_follow_up tool call, through the REAL createChatToolCatalog, proposes rather than executes', async () => {
     const dispatchQueueStore = makeDispatchQueueStore();
-    const toolCall = { id: 'c1', name: 'send_follow_up', arguments: { sessionId: 'hist-1', prompt: 'ship it' } };
+    const toolCall = { id: 'c1', name: 'send_follow_up', arguments: { runId: 'hist-1', prompt: 'ship it' } };
     const { status, body } = await postTurn(
       { dispatchQueueStore, flightCompanionChatClient: makeChatClient({ toolCall }) },
       { message: 'please follow up' }
@@ -206,7 +206,7 @@ describe('LIN-2620: a proxy turn never reaches createDispatchItem', () => {
     assert.equal(dispatchQueueStore.calls.length, 0, 'createDispatchItem (behind addItem) must never run for a proxy turn');
     assert.equal(body.tools.length, 1);
     assert.equal(body.tools[0].phase, 'proposed');
-    assert.deepEqual(body.proposals, [{ proposed: true, sessionId: 'hist-1', prompt: 'ship it' }]);
+    assert.deepEqual(body.proposals, [{ proposed: true, runId: 'hist-1', sessionId: 'hist-1', prompt: 'ship it' }]); // LIN-4624: both names until R4
   });
 });
 
@@ -315,7 +315,7 @@ describe('LIN-3362: the proxy /turn keeps today\'s call shape', () => {
 describe('LIN-2620: no response ever carries a token', () => {
   test('the bearer token and the resolved OpenRouter key never appear in a JSON response', async () => {
     const dispatchQueueStore = makeDispatchQueueStore();
-    const toolCall = { id: 'c1', name: 'send_follow_up', arguments: { sessionId: 'hist-1', prompt: 'ship it' } };
+    const toolCall = { id: 'c1', name: 'send_follow_up', arguments: { runId: 'hist-1', prompt: 'ship it' } };
     const { body } = await postTurn(
       { dispatchQueueStore, flightCompanionChatClient: makeChatClient({ toolCall }) },
       { message: 'hi' }

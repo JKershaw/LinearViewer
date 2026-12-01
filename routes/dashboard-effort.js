@@ -45,7 +45,7 @@ async function computeWorkspaceEffortReadout(workspace, { now }, { dispatchQueue
   // Two reads, two DIFFERENT bounds (see the constants above). `listItems`
   // is given no `limit` because it accepts none; `listHistory` carries the
   // real one. Projection excludes only `prompt` — `status`, `feedback` and
-  // `rootItemId` are all load-bearing for the adapter and both joins.
+  // `stepId` are all load-bearing for the adapter and both joins.
   const [liveRows, history] = await Promise.all([
     dispatchQueueStore.listItems(urlKey, { projection: { prompt: 0 } }),
     // LIN-4623: `withLineage` adds each row's step outcome (the store's step view), which the read-out reads.

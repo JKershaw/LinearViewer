@@ -47,7 +47,7 @@ const snapshot = (hoursAgo, { harness = 'claude-code', model = OPUS, costUsd, in
 });
 
 const close = (actual, expected, message = '') => assert.ok(Math.abs(actual - expected) < 1e-9, `${message} ${actual} != ${expected}`);
-const sessionOf = (result, anchor) => result.workerSessions.find(s => s.rootItemId === anchor);
+const sessionOf = (result, anchor) => result.workerSessions.find(s => s.stepId === anchor);
 const perDispatch = (params, records) => readCostOverRecords({ perDispatch: true, ...params }, records);
 
 /**
@@ -281,7 +281,7 @@ describe('LIN-4263: only the /cost read builds dispatches, and the other figures
     const { rows, requests } = buildAndFollowUp();
     const keys = Object.keys(sessionOf(perDispatch({ fetchedRows: rows }, requests), 'b1'));
     const at2 = keys.indexOf('durationMs');
-    assert.deepEqual(keys.slice(0, at2 + 1), ['rootItemId', 'kind', 'dispatchedAt', 'harness', 'model', 'effort', 'costUsd', 'durationMs']);
+    assert.deepEqual(keys.slice(0, at2 + 1), ['stepId', 'kind', 'dispatchedAt', 'harness', 'model', 'effort', 'costUsd', 'durationMs']);
     assert.deepEqual(keys.slice(at2 + 1, at2 + 4), ['tokens', 'byModel', 'dispatches']);
   });
 });

@@ -222,11 +222,11 @@ export function ownRawLastActivityMs(loop) {
  * @returns {boolean}
  */
 export function hasLiveSessionGroupSibling(loop, loops) {
-  const groupId = loop && loop.sessionGroupId;
+  const groupId = loop && loop.runId;
   if (!groupId) return false;
   for (const other of loops || []) {
     if (!other || other.loopId === loop.loopId) continue;
-    if (other.sessionGroupId === groupId && other.source === 'live') return true;
+    if (other.runId === groupId && other.source === 'live') return true;
   }
   return false;
 }

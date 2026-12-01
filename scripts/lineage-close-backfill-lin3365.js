@@ -88,7 +88,7 @@ export async function selectForWorkspace({ dispatchStore, urlKey, now }) {
     if (!bandIds.has(c.id)) { outsideHorizon += 1; continue; }
     // closeLineageRows re-asserts rootItemId at write time, so the write key is the
     // row's CURRENT root, not the event root the selector matched it under (N1).
-    writable.push({ ...c, currentRoot: byId.get(c.id)?.rootItemId ?? c.rootItemId });
+    writable.push({ ...c, currentRoot: byId.get(c.id)?.rootItemId ?? c.stepId });
   }
   const heldOpen = {};
   for (const b of SKIP_BUCKETS) heldOpen[b] = sel.skippedIds[b].filter(id => bandIds.has(id)).length;

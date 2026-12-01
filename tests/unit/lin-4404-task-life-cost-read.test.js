@@ -38,7 +38,7 @@ const request = (anchor, itemId, requestId, minutesAgo, { costUsd = 0.1 } = {}) 
   harness: 'claude-code', model: HAIKU, effort: 'high', inputTokens: 1000, outputTokens: 100,
   cacheCreationInputTokens: 0, cacheCreation1hInputTokens: 0, cacheReadInputTokens: 0, costUsd,
 });
-const sessionOf = (result, anchor) => result.workerSessions.find(s => s.rootItemId === anchor);
+const sessionOf = (result, anchor) => result.workerSessions.find(s => s.stepId === anchor);
 
 describe('LIN-4404: per-dispatch working spans follow split rule C', () => {
   test('each dispatch reads the min and max `at` of the records it owns', () => {
@@ -132,13 +132,13 @@ describe('LIN-4404: the foundedElsewhere opt-in', () => {
 
   test('the foreign lineage is reported with countedUnder and the itemIds tagged with this issue, and is not in pricedUsd', () => {
     const result = read({ foundedElsewhere: true });
-    assert.deepEqual(result.workerSessions.map(s => s.rootItemId), ['own']);
+    assert.deepEqual(result.workerSessions.map(s => s.stepId), ['own']);
     assert.equal(result.pricedUsd, 2);
     assert.equal(result.totalUsd, 2);
 
     assert.equal(result.foundedElsewhere.length, 1, 'Q has no LIN-1 member and is not reported');
     const [lane] = result.foundedElsewhere;
-    assert.equal(lane.rootItemId, 'P');
+    assert.equal(lane.stepId, 'P');
     assert.equal(lane.kind, 'autopilot');
     assert.equal(lane.countedUnder, 'LIN-9');
     assert.deepEqual(lane.taggedItemIds, ['W1', 'W2']);
@@ -180,8 +180,8 @@ describe('LIN-4404: readTaskCost', () => {
       listItems: async () => [],
       listHistory: async (urlKey, opts = {}) => {
         calls.push(opts);
-        if (opts.rootItemId?.$in) {
-          const items = history.filter(r => opts.rootItemId.$in.includes(r.rootItemId));
+        if (opts.stepId?.$in) {
+          const items = history.filter(r => opts.stepId.$in.includes(r.rootItemId));
           return { items: items.slice(0, opts.limit), total: total ?? items.length };
         }
         const items = history.filter(r => r.issueIdentifier === opts.issueIdentifier);
@@ -227,13 +227,13 @@ describe('LIN-4404: readTaskCost', () => {
     const history = [dispatch('P', 'P', 300, { issueIdentifier: 'LIN-9', kind: 'autopilot' }), dispatch('W1', 'P', 100, { kind: 'wake' })];
     const result = await readTaskCost({ dispatchQueueStore: store({ history }), requestUsageLoader: NO_REQUEST_RECORDS, lineageLimit: LIMIT }, { urlKey: 'acme', identifier: 'LIN-1', foundedElsewhere: true });
     assert.equal(result.noLineage, true);
-    assert.deepEqual(result.foundedElsewhere.map(l => [l.rootItemId, l.countedUnder, l.taggedItemIds]), [['P', 'LIN-9', ['W1']]]);
+    assert.deepEqual(result.foundedElsewhere.map(l => [l.stepId, l.countedUnder, l.taggedItemIds]), [['P', 'LIN-9', ['W1']]]);
   });
 
   test('the cap defaults to LINEAGE_QUERY_LIMIT, the cap this read owns', async () => {
     const s = store({ history: [dispatch('b1', 'b1', 60)] });
     await readTaskCost({ dispatchQueueStore: s, requestUsageLoader: NO_REQUEST_RECORDS }, { urlKey: 'acme', identifier: 'LIN-1' });
-    assert.equal(s.calls.find(c => c.rootItemId).limit, LINEAGE_QUERY_LIMIT);
+    assert.equal(s.calls.find(c => c.stepId).limit, LINEAGE_QUERY_LIMIT);
     assert.equal(LINEAGE_QUERY_LIMIT, ROUTE_LINEAGE_QUERY_LIMIT, 'routes/proxy.js re-exports the same cap');
   });
 

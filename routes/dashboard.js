@@ -60,7 +60,7 @@ export { isTerminalLoop, sessionIsTerminal, enrichLoop };
 import { createSessionsFeedCache } from '../lib/sessions-feed-cache.js';
 import { createTaskDoneCache } from '../lib/task-done-cache.js';
 import { requestFeatureFlags } from '../lib/run-controls.js';
-import { runRecordIdFor } from '../lib/run-identity.js';
+import { passIdFor } from '../lib/run-identity.js';
 import { collectAgentTokenIds, foldCredentialIndex } from '../lib/credential-state.js';
 import { findAnchorLoop } from '../lib/session-summary.js';
 import { NON_SESSION_TARGETS } from '../lib/dispatch-targets.js';
@@ -74,6 +74,7 @@ import { createDashboardDrilldownRoutes } from './dashboard-drilldown.js';
 import { deriveSessionWaiting, settleWithConcurrency, isStandaloneSession, deriveSessionStatus } from './dashboard-session-state.js';
 import { openQuestionsForRun, titlesFromIssues } from '../lib/open-questions.js';
 import { personAccountIdOf } from './task-records.js';
+import { passIdOf } from '../lib/wire-names.js';
 export { settleWithConcurrency, isStandaloneSession, deriveSessionStatus, deriveSessionWaiting, buildTestSummary, buildTestSessionSummary };
 
 
@@ -200,12 +201,12 @@ function resolveDeps(deps) {
 
 /**
  * LIN-4494: the account of the session's latest ended run, from the records store. Mapped session -> row -> run: each
- * loop's id is its dispatch row's id, and the row names its run (lib/run-identity.js `runRecordIdFor`): a row that starts
- * a run is its own run, and a follow-up or wake row belongs to the run it resumes (its `runRecordId`). A session made only
+ * loop's id is its dispatch row's id, and the row names its run (lib/run-identity.js `passIdFor`): a row that starts
+ * a run is its own run, and a follow-up or wake row belongs to the run it resumes (its `passId`). A session made only
  * of follow-up rows therefore reads the run those rows carry on, not nothing.
  * @param {object} recordsStore
  * @param {(urlKey: string, id: string) => Promise<object|null>} readRow - the dispatch history row by id (its `_id`, `kind`
- *   and `runRecordId`), as lib/dispatch-store.js `rowForRunRecords` reads it
+ *   and `passId`), as lib/dispatch-store.js `rowForRunRecords` reads it
  * @returns {Promise<string|null>}
  */
 export async function readRunAccount(recordsStore, readRow, urlKey, session) {
@@ -213,7 +214,7 @@ export async function readRunAccount(recordsStore, readRow, urlKey, session) {
   const loopIds = [...new Set((Array.isArray(session?.loops) ? session.loops : []).map((l) => l?.loopId).filter(Boolean))];
   if (!loopIds.length) return null;
   const rows = await Promise.all(loopIds.map((id) => readRow(urlKey, id).catch(() => null)));
-  const runIds = [...new Set(rows.filter(Boolean).map((row) => runRecordIdFor({ kind: row.kind ?? null, id: String(row._id), resumedRunRecordId: row.runRecordId ?? null, followUpTo: row.followUpTo ?? null })).filter(Boolean))];
+  const runIds = [...new Set(rows.filter(Boolean).map((row) => passIdFor({ kind: row.kind ?? null, id: String(row._id), resumedPassId: passIdOf(row), followUpTo: row.followUpTo ?? null })).filter(Boolean))];
   if (!runIds.length) return null;
   const versions = await recordsStore.versionsOf(urlKey, runIds);
   const latest = versions
@@ -451,7 +452,7 @@ export function createDashboardRoutes(deps) {
       } : null;
 
       // LIN-4494: the run's account (its final assistant text, lib/run-records.js), read from the run records of this
-      // session's own rows. A follow-up or wake row reads the run it resumes (`readRunAccount`, via `runRecordIdFor`).
+      // session's own rows. A follow-up or wake row reads the run it resumes (`readRunAccount`, via `passIdFor`).
       const runAccount = recordsStore ? await readRunAccount(recordsStore, (urlKey, id) => dispatchQueueStore.rowForRunRecords(urlKey, id), workspace.urlKey, session) : null;
       const html = renderSessionPage(
         { session, sessionId, waiting, waitingMessage, producerLoopId, decision, decisionCase, questionRecords, producer, urlKey: workspace.urlKey, canReply, sessionTerminal, credentialByToken, anchorIssueTitle, runView, proposals, runEvidence, runParagraph, runAccount },

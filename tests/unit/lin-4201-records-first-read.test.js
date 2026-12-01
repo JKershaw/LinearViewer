@@ -37,7 +37,7 @@ const rec = (anchor, requestId, hoursAgo, fields = {}) => ({
   inputTokens: 1000, outputTokens: 10, ...fields,
 });
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} != ${expected}`);
-const sessionOf = (result, anchor) => result.workerSessions.find(s => s.rootItemId === anchor);
+const sessionOf = (result, anchor) => result.workerSessions.find(s => s.stepId === anchor);
 
 describe('the decision: a lineage with records reads its records', () => {
   test('case (f), resumed across the deploy: an old snapshot plus the full record set reads the records, counted once', () => {

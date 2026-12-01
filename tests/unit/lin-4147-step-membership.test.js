@@ -301,7 +301,7 @@ describe('one answer across the readers (LIN-4147)', () => {
       const own = rows.filter(r => r.issueIdentifier === issue);
       const { workerSessions } = buildTaskCost({ ownRows: own, siblingRowsByAnchor: new Map([['all', rows]]), issueIdentifier: issue });
       for (const session of workerSessions) {
-        underIssue.set(session.rootItemId, [...(underIssue.get(session.rootItemId) || []), issue]);
+        underIssue.set(session.stepId, [...(underIssue.get(session.stepId) || []), issue]);
       }
     }
     for (const [anchor, reportedUnder] of underIssue) {

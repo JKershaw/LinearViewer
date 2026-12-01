@@ -808,7 +808,7 @@ function runsByTask(s) {
 // folds into one visual unit at RENDER time, mirroring the session page's
 // `groupLoopsByLineage` (S2b). The key is `r.lineageId ?? r.loopId` — NEVER raw
 // `r.lineageId`: a null/undefined lineage (stale docs materialized before the
-// field existed; pre-LIN-1468 dispatch rows that never carried a rootItemId)
+// field existed; pre-LIN-1468 dispatch rows that never carried a stepId)
 // would otherwise collapse every unrelated null-lineage run under one
 // `undefined` key into a bogus mega-group. The fallback degrades those to a
 // lineage-of-one, which renders exactly as today. Order is preserved and a

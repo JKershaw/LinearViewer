@@ -102,7 +102,7 @@ describe('CHAT_TOOL_SCHEMAS', () => {
     assert.deepStrictEqual(byName.get_history.parameters.required, ['issueId']);
     // LIN-1073: session reads over a different substrate (the sessions read-model).
     assert.deepStrictEqual(byName.list_task_sessions.parameters.required, ['issueId']);
-    assert.deepStrictEqual(byName.get_session.parameters.required, ['sessionId']);
+    assert.deepStrictEqual(byName.get_session.parameters.required, ['runId']);
   });
 });
 
@@ -718,7 +718,7 @@ describe('pass-3 session reads — list_task_sessions / get_session (LIN-1073)',
     const result = await executeTool({ name: 'list_task_sessions', arguments: { issueId: 'LIN-500' } });
     assert.strictEqual(result.issueId, 'LIN-500');
     assert.strictEqual(result.count, 1);
-    assert.strictEqual(result.sessions[0].sessionId, 'sess-done');
+    assert.strictEqual(result.sessions[0].runId, 'sess-done');
     assert.strictEqual(result.sessions[0].terminal, true);
     assert.strictEqual(result.sessions[0].runCount, 2);
   });
@@ -745,8 +745,8 @@ describe('pass-3 session reads — list_task_sessions / get_session (LIN-1073)',
 
   test('get_session returns status/telemetry/transcript for the named session, from the WHOLE workspace', async () => {
     const executeTool = makeCatalog(twoSessionHistory());
-    const result = await executeTool({ name: 'get_session', arguments: { sessionId: 'sess-done' } });
-    assert.strictEqual(result.sessionId, 'sess-done');
+    const result = await executeTool({ name: 'get_session', arguments: { runId: 'sess-done' } });
+    assert.strictEqual(result.runId, 'sess-done');
     assert.strictEqual(result.terminal, true);
     assert.ok(result.telemetry);
     assert.strictEqual(result.runs.length, 2);
@@ -766,7 +766,7 @@ describe('pass-3 session reads — list_task_sessions / get_session (LIN-1073)',
       { message: '[resources] {"peakRssBytes":536870912,"cpuCount":4}', kind: 'resources', timestamp: T_DONE },
     ];
     const executeTool = makeCatalog(history);
-    const result = await executeTool({ name: 'get_session', arguments: { sessionId: 'sess-done' } });
+    const result = await executeTool({ name: 'get_session', arguments: { runId: 'sess-done' } });
     assert.deepStrictEqual(result.telemetry.resources, { peakRssBytes: 536870912, cpuCount: 4 });
     const workerRun = result.runs.find(r => r.kind !== 'autopilot' && r.terminalStatus === 'done');
     assert.deepStrictEqual(workerRun.telemetry.resources, { peakRssBytes: 536870912, cpuCount: 4 });
@@ -785,7 +785,7 @@ describe('pass-3 session reads — list_task_sessions / get_session (LIN-1073)',
       { kind: 'decision-answer', message: JSON.stringify({ decision_id: 'd-1' }), timestamp: T_DONE },
     ];
     const executeTool = makeCatalog(history);
-    const result = await executeTool({ name: 'get_session', arguments: { sessionId: 'sess-done' } });
+    const result = await executeTool({ name: 'get_session', arguments: { runId: 'sess-done' } });
     const workerRun = result.runs.find(r => r.kind !== 'autopilot' && r.terminalStatus === 'done');
     assert.ok(workerRun, 'expected the worker run');
     // The two real entries survive; the stamp does not appear as a third.
@@ -805,7 +805,7 @@ describe('pass-3 session reads — list_task_sessions / get_session (LIN-1073)',
       { kind: 'decision-withdrawn', message: JSON.stringify({ decision_id: 'd-1', reason: 'scheduled wakeup, re-raise later' }), timestamp: T_DONE },
     ];
     const executeTool = makeCatalog(history);
-    const result = await executeTool({ name: 'get_session', arguments: { sessionId: 'sess-done' } });
+    const result = await executeTool({ name: 'get_session', arguments: { runId: 'sess-done' } });
     const workerRun = result.runs.find(r => r.kind !== 'autopilot' && r.terminalStatus === 'done');
     assert.ok(workerRun, 'expected the worker run');
     assert.strictEqual(workerRun.transcript.length, 2);
@@ -821,7 +821,7 @@ describe('pass-3 session reads — list_task_sessions / get_session (LIN-1073)',
       { kind: 'decision-withdrawal-reversed', message: JSON.stringify({ decision_id: 'd-1' }), timestamp: T_DONE },
     ];
     const executeTool = makeCatalog(history);
-    const result = await executeTool({ name: 'get_session', arguments: { sessionId: 'sess-done' } });
+    const result = await executeTool({ name: 'get_session', arguments: { runId: 'sess-done' } });
     const workerRun = result.runs.find(r => r.kind !== 'autopilot' && r.terminalStatus === 'done');
     assert.ok(workerRun, 'expected the worker run');
     assert.strictEqual(workerRun.transcript.length, 2);
@@ -838,17 +838,17 @@ describe('pass-3 session reads — list_task_sessions / get_session (LIN-1073)',
     ];
     const executeTool = makeCatalog(history);
     const result = await executeTool({ name: 'list_task_sessions', arguments: { issueId: 'LIN-500' } });
-    assert.deepStrictEqual(Object.keys(result.sessions[0]).sort(), ['completedAt', 'dispatchedAt', 'runCount', 'sessionId', 'seedIssue', 'terminal', 'runtime'].sort());
+    assert.deepStrictEqual(Object.keys(result.sessions[0]).sort(), ['completedAt', 'dispatchedAt', 'runCount', 'runId', 'seedIssue', 'terminal', 'runtime'].sort());
   });
 
   test('get_session rejects a missing sessionId and an unknown session', async () => {
     const executeTool = makeCatalog(twoSessionHistory());
     await assert.rejects(
       () => executeTool({ name: 'get_session', arguments: {} }),
-      /non-empty "sessionId"/,
+      /non-empty "runId"/,
     );
     await assert.rejects(
-      () => executeTool({ name: 'get_session', arguments: { sessionId: 'no-such-session' } }),
+      () => executeTool({ name: 'get_session', arguments: { runId: 'no-such-session' } }),
       /Session no-such-session not found/,
     );
   });
@@ -860,7 +860,7 @@ describe('pass-3 session reads — list_task_sessions / get_session (LIN-1073)',
       provider, scope: SCOPE, urlKey: URL_KEY,
       dispatchQueueStore: stores.dispatchQueueStore, agentStatusStore: stores.agentStatusStore,
     });
-    const result = await executeTool({ name: 'get_session', arguments: { sessionId: 'sess-done' } });
+    const result = await executeTool({ name: 'get_session', arguments: { runId: 'sess-done' } });
     assert.strictEqual(result.terminal, null);
   });
 });
@@ -923,15 +923,15 @@ describe('pass-3 write tool — send_follow_up (LIN-1073)', () => {
   test('refuses to run when followUpEnabled is false, even if invoked directly', async () => {
     const { executeTool } = makeCatalog({ history: twoSessionHistory(), followUpEnabled: false });
     await assert.rejects(
-      () => executeTool({ name: 'send_follow_up', arguments: { sessionId: 'sess-run', prompt: 'keep going' } }),
+      () => executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-run', prompt: 'keep going' } }),
       /not enabled/,
     );
   });
 
   test('a terminal session gets force:true and the anchor\'s cli target', async () => {
     const { executeTool, dispatchQueueStore } = makeCatalog({ history: twoSessionHistory(), dispatchedBy: 'user-42' });
-    const result = await executeTool({ name: 'send_follow_up', arguments: { sessionId: 'sess-done', prompt: 'ship it' } });
-    assert.deepStrictEqual(result, { queued: true, itemId: 'queued-item-1', sessionId: 'sess-done', target: 'cli', force: true });
+    const result = await executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-done', prompt: 'ship it' } });
+    assert.deepStrictEqual(result, { queued: true, itemId: 'queued-item-1', runId: 'sess-done', sessionId: 'sess-done', target: 'cli', force: true });
     assert.strictEqual(dispatchQueueStore.calls.length, 1);
     // LIN-1139: send_follow_up now creates the item through the shared dispatch
     // factory, so the item also carries the resolved kind/model/harness/
@@ -956,9 +956,9 @@ describe('pass-3 write tool — send_follow_up (LIN-1073)', () => {
     const result = await executeTool({
       name: 'send_follow_up',
       // A confused/malicious model tries to smuggle force/target — ignored.
-      arguments: { sessionId: 'sess-run', prompt: 'what are you doing?', force: true, target: 'dash' },
+      arguments: { runId: 'sess-run', prompt: 'what are you doing?', force: true, target: 'dash' },
     });
-    assert.deepStrictEqual(result, { queued: true, itemId: 'queued-item-1', sessionId: 'sess-run', target: 'web', force: false });
+    assert.deepStrictEqual(result, { queued: true, itemId: 'queued-item-1', runId: 'sess-run', sessionId: 'sess-run', target: 'web', force: false });
     assert.strictEqual(dispatchQueueStore.calls[0].item.target, 'web');
     assert.strictEqual(dispatchQueueStore.calls[0].item.force, false);
   });
@@ -973,7 +973,7 @@ describe('pass-3 write tool — send_follow_up (LIN-1073)', () => {
     ];
     const { executeTool } = makeCatalog({ history });
     await assert.rejects(
-      () => executeTool({ name: 'send_follow_up', arguments: { sessionId: 'sess-dash', prompt: 'hi' } }),
+      () => executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-dash', prompt: 'hi' } }),
       /only cli and web sessions can be followed up/,
     );
   });
@@ -988,7 +988,7 @@ describe('pass-3 write tool — send_follow_up (LIN-1073)', () => {
     ];
     const { executeTool, dispatchQueueStore } = makeCatalog({ history });
     await assert.rejects(
-      () => executeTool({ name: 'send_follow_up', arguments: { sessionId: 'sess-pigeon', prompt: 'hi' } }),
+      () => executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-pigeon', prompt: 'hi' } }),
       /only cli and web sessions can be followed up/,
     );
     assert.strictEqual(dispatchQueueStore.calls.length, 0);
@@ -997,15 +997,15 @@ describe('pass-3 write tool — send_follow_up (LIN-1073)', () => {
   test('rejects an unknown session and empty sessionId/prompt before touching the store', async () => {
     const { executeTool, dispatchQueueStore } = makeCatalog({ history: twoSessionHistory() });
     await assert.rejects(
-      () => executeTool({ name: 'send_follow_up', arguments: { sessionId: 'no-such', prompt: 'hi' } }),
+      () => executeTool({ name: 'send_follow_up', arguments: { runId: 'no-such', prompt: 'hi' } }),
       /Session no-such not found/,
     );
     await assert.rejects(
-      () => executeTool({ name: 'send_follow_up', arguments: { sessionId: '', prompt: 'hi' } }),
-      /non-empty "sessionId"/,
+      () => executeTool({ name: 'send_follow_up', arguments: { runId: '', prompt: 'hi' } }),
+      /non-empty "runId"/,
     );
     await assert.rejects(
-      () => executeTool({ name: 'send_follow_up', arguments: { sessionId: 'sess-run', prompt: '  ' } }),
+      () => executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-run', prompt: '  ' } }),
       /non-empty "prompt"/,
     );
     assert.strictEqual(dispatchQueueStore.calls.length, 0);
@@ -1027,7 +1027,7 @@ describe('pass-3 write tool — send_follow_up (LIN-1073)', () => {
     const { executeTool, dispatchQueueStore } = makeCatalog({
       history: twoSessionHistory(), anchorHarness: 'claude-code', proxyTokenStore: workingTokenStore,
     });
-    await executeTool({ name: 'send_follow_up', arguments: { sessionId: 'sess-done', prompt: 'ship it' } });
+    await executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-done', prompt: 'ship it' } });
 
     assert.ok(dispatchQueueStore.getItemStatusCalls > 0,
       'the anchor must actually be consulted — otherwise this passes for the wrong reason');
@@ -1043,7 +1043,7 @@ describe('pass-3 write tool — send_follow_up (LIN-1073)', () => {
     const { executeTool, dispatchQueueStore } = makeCatalog({
       history: twoSessionHistory(), anchorHarness: null, proxyTokenStore: workingTokenStore,
     });
-    await executeTool({ name: 'send_follow_up', arguments: { sessionId: 'sess-done', prompt: 'ship it' } });
+    await executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-done', prompt: 'ship it' } });
 
     assert.ok(dispatchQueueStore.getItemStatusCalls > 0, 'the anchor was consulted');
     assert.strictEqual(dispatchQueueStore.calls[0].item.harness, null,
@@ -1061,7 +1061,7 @@ describe('pass-3 write tool — send_follow_up (LIN-1073)', () => {
     // The tool surfaces the throw rather than resuming credential-less: the
     // factory propagates before addItem (LIN-1175).
     await assert.rejects(
-      () => executeTool({ name: 'send_follow_up', arguments: { sessionId: 'sess-done', prompt: 'ship it' } }),
+      () => executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-done', prompt: 'ship it' } }),
       /credential-less|token mint failed|cannot attach/i,
     );
     assert.strictEqual(dispatchQueueStore.calls.length, 0, 'no item was ever enqueued');
@@ -1107,14 +1107,14 @@ describe('LIN-1486: send_follow_up targets the lineage tail, not the session roo
 
   test('targets the lineage tail (the wake), not the session root', async () => {
     const { executeTool, dispatchQueueStore } = makeCatalog(multiWakeHistory());
-    await executeTool({ name: 'send_follow_up', arguments: { sessionId: 'sess-multi', prompt: 'continue' } });
+    await executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-multi', prompt: 'continue' } });
     assert.strictEqual(dispatchQueueStore.calls[0].item.followUpTo, 'wake-1',
       'must resume the live tail, not the long-finished root anchor');
   });
 
   test('force is the TAIL\'s own terminality — a running tail behind a done anchor is force:false', async () => {
     const { executeTool, dispatchQueueStore } = makeCatalog(multiWakeHistory());
-    await executeTool({ name: 'send_follow_up', arguments: { sessionId: 'sess-multi', prompt: 'continue' } });
+    await executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-multi', prompt: 'continue' } });
     assert.strictEqual(dispatchQueueStore.calls[0].item.force, false,
       'the tail is still running — force:true here would kill-first a live run (the LIN-1252 collision)');
   });
@@ -1127,7 +1127,7 @@ describe('LIN-1486: send_follow_up targets the lineage tail, not the session roo
       tailResolvedAt: T_MULTI_WAKE_DONE,
     });
     const { executeTool, dispatchQueueStore } = makeCatalog(history);
-    await executeTool({ name: 'send_follow_up', arguments: { sessionId: 'sess-multi', prompt: 'continue' } });
+    await executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-multi', prompt: 'continue' } });
     assert.strictEqual(dispatchQueueStore.calls[0].item.force, true,
       'anchor-first (the old rule) would read the still-running anchor and wrongly return false');
   });
@@ -1136,7 +1136,7 @@ describe('LIN-1486: send_follow_up targets the lineage tail, not the session roo
     // w-side (a sibling lineage — no rootItemId) is dispatched later than wake-1.
     // A naive "last loop in session.loops" implementation would pick w-side.
     const { executeTool, dispatchQueueStore } = makeCatalog(multiWakeHistory());
-    await executeTool({ name: 'send_follow_up', arguments: { sessionId: 'sess-multi', prompt: 'continue' } });
+    await executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-multi', prompt: 'continue' } });
     assert.strictEqual(dispatchQueueStore.calls[0].item.followUpTo, 'wake-1',
       'the sibling worker w-side must never be targeted for the anchor\'s own follow-up');
   });
@@ -1155,7 +1155,7 @@ describe('LIN-1486: send_follow_up targets the lineage tail, not the session roo
       }),
     ];
     const { executeTool, dispatchQueueStore } = makeCatalog(history);
-    await executeTool({ name: 'send_follow_up', arguments: { sessionId: 'sess-abort', prompt: 'continue' } });
+    await executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-abort', prompt: 'continue' } });
     assert.strictEqual(dispatchQueueStore.calls[0].item.force, true,
       'terminalStatus:"aborted" must force even when historyStatus/agentStatus alone derive a non-terminal agentState');
   });
@@ -1172,7 +1172,7 @@ describe('LIN-1486: send_follow_up targets the lineage tail, not the session roo
       }),
     ];
     const { executeTool, dispatchQueueStore } = makeCatalog(history);
-    await executeTool({ name: 'send_follow_up', arguments: { sessionId: 'sess-expired', prompt: 'continue' } });
+    await executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-expired', prompt: 'continue' } });
     assert.strictEqual(dispatchQueueStore.calls[0].item.force, true,
       'an expired loop is terminal via agentState alone — no marker is ever posted for it');
   });
@@ -1190,7 +1190,7 @@ describe('LIN-1486: send_follow_up targets the lineage tail, not the session roo
       }),
     ];
     const { executeTool, dispatchQueueStore } = makeCatalog(history);
-    await executeTool({ name: 'send_follow_up', arguments: { sessionId: 'sess-skipped', prompt: 'continue' } });
+    await executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-skipped', prompt: 'continue' } });
     assert.strictEqual(dispatchQueueStore.calls[0].item.force, true,
       'terminalStatus:"skipped" must force even when historyStatus/agentStatus alone derive a non-terminal agentState');
   });
@@ -1208,7 +1208,7 @@ describe('LIN-1486: send_follow_up targets the lineage tail, not the session roo
       }),
     ];
     const { executeTool, dispatchQueueStore } = makeCatalog(history);
-    await executeTool({ name: 'send_follow_up', arguments: { sessionId: 'sess-cancelled', prompt: 'continue' } });
+    await executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-cancelled', prompt: 'continue' } });
     assert.strictEqual(dispatchQueueStore.calls[0].item.force, true,
       'a cancelled loop is terminal via agentState alone — no marker is ever posted for it');
   });
@@ -1222,7 +1222,7 @@ describe('LIN-1486: send_follow_up targets the lineage tail, not the session roo
     // still running — proving this is a genuine behaviour change on an
     // anchorless session, not a no-op re-derivation of the prior answer.
     const { executeTool, dispatchQueueStore } = makeCatalog(orphanMultiLoopHistory());
-    await executeTool({ name: 'send_follow_up', arguments: { sessionId: 'sess-orphan', prompt: 'continue' } });
+    await executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-orphan', prompt: 'continue' } });
     assert.strictEqual(dispatchQueueStore.calls[0].item.followUpTo, 'w1',
       'targets the fallback anchor (session.loops[0]) itself, its own lineage tail');
     assert.strictEqual(dispatchQueueStore.calls[0].item.force, true,
@@ -1353,39 +1353,39 @@ describe('LIN-2432 §A.4: send_follow_up followUpMode (execute/propose)', () => 
 
   test('defaults to execute — omitting followUpMode entirely is byte-identical to today', async () => {
     const { executeTool, dispatchQueueStore } = makeCatalog({ history: twoSessionHistory() });
-    const result = await executeTool({ name: 'send_follow_up', arguments: { sessionId: 'sess-done', prompt: 'ship it' } });
-    assert.deepStrictEqual(result, { queued: true, itemId: 'queued-item-1', sessionId: 'sess-done', target: 'cli', force: true });
+    const result = await executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-done', prompt: 'ship it' } });
+    assert.deepStrictEqual(result, { queued: true, itemId: 'queued-item-1', runId: 'sess-done', sessionId: 'sess-done', target: 'cli', force: true });
     assert.strictEqual(dispatchQueueStore.calls.length, 1, 'createDispatchItem ran exactly as it does today');
   });
 
   test('followUpMode: "execute" explicitly behaves the same as the default', async () => {
     const { executeTool, dispatchQueueStore } = makeCatalog({ history: twoSessionHistory(), followUpMode: 'execute' });
-    const result = await executeTool({ name: 'send_follow_up', arguments: { sessionId: 'sess-done', prompt: 'ship it' } });
-    assert.deepStrictEqual(result, { queued: true, itemId: 'queued-item-1', sessionId: 'sess-done', target: 'cli', force: true });
+    const result = await executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-done', prompt: 'ship it' } });
+    assert.deepStrictEqual(result, { queued: true, itemId: 'queued-item-1', runId: 'sess-done', sessionId: 'sess-done', target: 'cli', force: true });
     assert.strictEqual(dispatchQueueStore.calls.length, 1);
   });
 
   test('followUpMode: "propose" never calls createDispatchItem (asserted on the store spy, not just the return value)', async () => {
     const { executeTool, dispatchQueueStore } = makeCatalog({ history: twoSessionHistory(), followUpMode: 'propose' });
-    await executeTool({ name: 'send_follow_up', arguments: { sessionId: 'sess-done', prompt: 'ship it' } });
+    await executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-done', prompt: 'ship it' } });
     assert.strictEqual(dispatchQueueStore.calls.length, 0, 'addItem (behind createDispatchItem) was never invoked');
   });
 
-  test('followUpMode: "propose" returns exactly { proposed, sessionId, prompt } — no derived force/target/followUpTo', async () => {
+  test('followUpMode: "propose" returns exactly { proposed, runId, sessionId, prompt } — no derived force/target/followUpTo', async () => {
     const { executeTool } = makeCatalog({ history: twoSessionHistory(), followUpMode: 'propose' });
-    const result = await executeTool({ name: 'send_follow_up', arguments: { sessionId: 'sess-done', prompt: 'ship it' } });
-    assert.deepStrictEqual(result, { proposed: true, sessionId: 'sess-done', prompt: 'ship it' });
-    assert.deepStrictEqual(Object.keys(result).sort(), ['prompt', 'proposed', 'sessionId']);
+    const result = await executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-done', prompt: 'ship it' } });
+    assert.deepStrictEqual(result, { proposed: true, runId: 'sess-done', sessionId: 'sess-done', prompt: 'ship it' });
+    assert.deepStrictEqual(Object.keys(result).sort(), ['prompt', 'proposed', 'runId', 'sessionId']); // LIN-4624: the run under both names, no derived field
   });
 
   test('followUpMode: "propose" still validates and still 404s an unknown session, before proposing anything', async () => {
     const { executeTool, dispatchQueueStore } = makeCatalog({ history: twoSessionHistory(), followUpMode: 'propose' });
     await assert.rejects(
-      () => executeTool({ name: 'send_follow_up', arguments: { sessionId: 'no-such', prompt: 'hi' } }),
+      () => executeTool({ name: 'send_follow_up', arguments: { runId: 'no-such', prompt: 'hi' } }),
       /Session no-such not found/,
     );
     await assert.rejects(
-      () => executeTool({ name: 'send_follow_up', arguments: { sessionId: 'sess-done', prompt: '  ' } }),
+      () => executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-done', prompt: '  ' } }),
       /non-empty "prompt"/,
     );
     assert.strictEqual(dispatchQueueStore.calls.length, 0);
@@ -1400,8 +1400,8 @@ describe('LIN-2432 §A.4: send_follow_up followUpMode (execute/propose)', () => 
       }),
     ];
     const { executeTool } = makeCatalog({ history, followUpMode: 'propose' });
-    const result = await executeTool({ name: 'send_follow_up', arguments: { sessionId: 'sess-dash', prompt: 'hi' } });
-    assert.deepStrictEqual(result, { proposed: true, sessionId: 'sess-dash', prompt: 'hi' });
+    const result = await executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-dash', prompt: 'hi' } });
+    assert.deepStrictEqual(result, { proposed: true, runId: 'sess-dash', sessionId: 'sess-dash', prompt: 'hi' });
   });
 
   // LIN-2439: the boundary must FAIL CLOSED. A second producer (a proxy
@@ -1413,8 +1413,8 @@ describe('LIN-2432 §A.4: send_follow_up followUpMode (execute/propose)', () => 
   for (const garbage of ['Propose', 'propse', 'PROPOSE', 'true', '', 'exec', null, 42, {}]) {
     test(`followUpMode: ${JSON.stringify(garbage)} (unrecognised) fails CLOSED to propose, never executes`, async () => {
       const { executeTool, dispatchQueueStore } = makeCatalog({ history: twoSessionHistory(), followUpMode: garbage });
-      const result = await executeTool({ name: 'send_follow_up', arguments: { sessionId: 'sess-done', prompt: 'ship it' } });
-      assert.deepStrictEqual(result, { proposed: true, sessionId: 'sess-done', prompt: 'ship it' });
+      const result = await executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-done', prompt: 'ship it' } });
+      assert.deepStrictEqual(result, { proposed: true, runId: 'sess-done', sessionId: 'sess-done', prompt: 'ship it' });
       assert.strictEqual(dispatchQueueStore.calls.length, 0, 'createDispatchItem must never run for an unrecognised followUpMode');
     });
   }

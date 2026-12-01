@@ -555,7 +555,7 @@ describe('LIN-4624: the records routes take `"run"` and `"pass"` as one field', 
     if (!t) return res.status(401).json({ error: 'no' });
     req.proxyUrlKey = RK;
     req.proxyOrigin = t.origin ?? null;
-    req.proxyRunRecordId = t.runRecordId ?? null;
+    req.proxyPassId = t.runRecordId ?? null;
     req.proxyCreatedBy = t.createdBy ?? null;
     req.proxyWrites = t.writes ?? null;
     req.proxyTokenScope = READ_WRITE;

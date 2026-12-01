@@ -65,7 +65,7 @@ function appFor(row) {
 }
 
 const LIST_ITEM_KEYS = [
-  'id', 'status', 'promptName', 'kind', 'issueIdentifier', 'issueUrl', 'target', 'sessionId', 'maxTasks',
+  'id', 'status', 'promptName', 'kind', 'issueIdentifier', 'issueUrl', 'target', 'sessionId', 'reportsTo', 'maxTasks',
   'dispatchedAt', 'resolvedAt', 'completedAt', 'closedAt', 'closedReason', 'feedbackCount',
   'consumerLastSeenAt', 'consumerPollWarning',
   // LIN-4620: the step-state rule's fields.
@@ -73,7 +73,7 @@ const LIST_ITEM_KEYS = [
 ];
 const WATCH_KEYS = [
   'id', 'status', 'promptName', 'kind', 'issueIdentifier', 'issueUrl', 'target', 'model', 'harness', 'terminal',
-  'effort', 'presetName', 'followUpTo', 'force', 'abort', 'abortTo', 'cascade', 'sessionId', 'maxTasks', 'repo',
+  'effort', 'presetName', 'followUpTo', 'force', 'abort', 'abortTo', 'cascade', 'sessionId', 'reportsTo', 'maxTasks', 'repo',
   'dispatchedAt', 'dispatchedBy', 'resolvedAt', 'completedAt', 'closedAt', 'closedReason', 'consumerLastSeenAt',
   'consumerPollWarning', 'feedback', 'wakeShadow',
   // LIN-4620: the step-state rule's fields.
@@ -128,6 +128,6 @@ describe('LIN-3601 GET /api/proxy/dispatch/:id — the watch key set (formatDisp
     assert.deepEqual(Object.keys(res.body.feedback[0]).sort(), ['message', 'timestamp', 'url', 'urlLabel']);
     const withExtras = { ...queuedRow(), feedback: [{ message: 'm', rootItemId: 'r', kind: 'k' }] };
     const res2 = await request(appFor(withExtras), 'GET', `/api/proxy/dispatch/${SAMPLE_UUID}`, { headers: HEADERS });
-    assert.deepEqual(Object.keys(res2.body.feedback[0]).sort(), ['kind', 'message', 'rootItemId', 'timestamp', 'url', 'urlLabel']);
+    assert.deepEqual(Object.keys(res2.body.feedback[0]).sort(), ['kind', 'message', 'rootItemId', 'stepId', 'timestamp', 'url', 'urlLabel']); // LIN-4624: both names until R4
   });
 });

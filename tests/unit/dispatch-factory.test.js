@@ -399,7 +399,7 @@ describe('createDispatchItem — sessionGroupId inheritance (LIN-1341)', () => {
     await createDispatchItem({
       store, urlKey: 'acme', prompt: 'one more thing', fields: { followUpTo: 'anchor-1', target: 'cli' }
     });
-    assert.equal(store.captured.item.sessionGroupId, 'grp-root');
+    assert.equal(store.captured.item.runId, 'grp-root');
   });
 
   test('a follow-up to an autopilot worker inherits the worker\'s sessionId as the group (composes with sessionId grouping)', async () => {
@@ -412,7 +412,7 @@ describe('createDispatchItem — sessionGroupId inheritance (LIN-1341)', () => {
     await createDispatchItem({
       store, urlKey: 'acme', prompt: 'reply', fields: { followUpTo: 'w1', target: 'cli' }
     });
-    assert.equal(store.captured.item.sessionGroupId, 'ap-1');
+    assert.equal(store.captured.item.runId, 'ap-1');
   });
 
   test('a follow-up to a pre-field (un-stamped) anchor self-heals onto the anchor\'s own dispatch id', async () => {
@@ -422,7 +422,7 @@ describe('createDispatchItem — sessionGroupId inheritance (LIN-1341)', () => {
     await createDispatchItem({
       store, urlKey: 'acme', prompt: 'reply', fields: { followUpTo: 'orig', target: 'cli' }
     });
-    assert.equal(store.captured.item.sessionGroupId, 'orig');
+    assert.equal(store.captured.item.runId, 'orig');
   });
 
   test('session-group inheritance still runs even when the caller supplies its own issueIdentifier', async () => {
@@ -433,7 +433,7 @@ describe('createDispatchItem — sessionGroupId inheritance (LIN-1341)', () => {
       store, urlKey: 'acme', prompt: 'x',
       fields: { followUpTo: 'anchor-1', issueIdentifier: 'LIN-9999', target: 'cli' }
     });
-    assert.equal(store.captured.item.sessionGroupId, 'grp-root');
+    assert.equal(store.captured.item.runId, 'grp-root');
   });
 
   test('a follow-up whose anchor is unresolvable (aged out) inherits no group — the store mints its own root', async () => {
@@ -441,7 +441,7 @@ describe('createDispatchItem — sessionGroupId inheritance (LIN-1341)', () => {
     await createDispatchItem({
       store, urlKey: 'acme', prompt: 'x', fields: { followUpTo: 'ghost', target: 'cli' }
     });
-    assert.strictEqual(store.captured.item.sessionGroupId, undefined);
+    assert.strictEqual(store.captured.item.runId, undefined);
   });
 
   test('a store without getItemStatus (test fakes) is a no-op, never throws', async () => {
@@ -449,13 +449,13 @@ describe('createDispatchItem — sessionGroupId inheritance (LIN-1341)', () => {
     await createDispatchItem({
       store, urlKey: 'acme', prompt: 'x', fields: { followUpTo: 'anchor-1', target: 'cli' }
     });
-    assert.strictEqual(store.captured.item.sessionGroupId, undefined);
+    assert.strictEqual(store.captured.item.runId, undefined);
   });
 
   test('no followUpTo: no group id is inherited (the store mints its own root)', async () => {
     const store = capturingStoreWithItems({ 'anchor-1': { issueIdentifier: 'LIN-1', sessionGroupId: 'grp-root' } });
     await createDispatchItem({ store, urlKey: 'acme', prompt: 'x', fields: { target: 'cli' } });
-    assert.strictEqual(store.captured.item.sessionGroupId, undefined);
+    assert.strictEqual(store.captured.item.runId, undefined);
   });
 });
 
@@ -467,7 +467,7 @@ describe('createDispatchItem — rootItemId inheritance (LIN-1468)', () => {
     await createDispatchItem({
       store, urlKey: 'acme', prompt: 'one more thing', fields: { followUpTo: 'anchor-1', target: 'cli' }
     });
-    assert.equal(store.captured.item.rootItemId, 'root-1');
+    assert.equal(store.captured.item.stepId, 'root-1');
   });
 
   // The regression test for the single most likely implementation error: a
@@ -482,8 +482,8 @@ describe('createDispatchItem — rootItemId inheritance (LIN-1468)', () => {
     await createDispatchItem({
       store, urlKey: 'acme', prompt: 'reply', fields: { followUpTo: 'w1', target: 'cli' }
     });
-    assert.notEqual(store.captured.item.rootItemId, 'ap-1');
-    assert.equal(store.captured.item.rootItemId, 'w1', 'falls through to the anchor\'s own dispatch id, not its sessionId');
+    assert.notEqual(store.captured.item.stepId, 'ap-1');
+    assert.equal(store.captured.item.stepId, 'w1', 'falls through to the anchor\'s own dispatch id, not its sessionId');
   });
 
   test('a follow-up to a pre-field (un-stamped) anchor self-heals onto the anchor\'s own dispatch id', async () => {
@@ -493,7 +493,7 @@ describe('createDispatchItem — rootItemId inheritance (LIN-1468)', () => {
     await createDispatchItem({
       store, urlKey: 'acme', prompt: 'reply', fields: { followUpTo: 'orig', target: 'cli' }
     });
-    assert.equal(store.captured.item.rootItemId, 'orig');
+    assert.equal(store.captured.item.stepId, 'orig');
   });
 
   test('a follow-up whose anchor is unresolvable (aged out) inherits no anchor — the store mints its own root', async () => {
@@ -501,7 +501,7 @@ describe('createDispatchItem — rootItemId inheritance (LIN-1468)', () => {
     await createDispatchItem({
       store, urlKey: 'acme', prompt: 'x', fields: { followUpTo: 'ghost', target: 'cli' }
     });
-    assert.strictEqual(store.captured.item.rootItemId, undefined);
+    assert.strictEqual(store.captured.item.stepId, undefined);
   });
 
   test('a store without getItemStatus (test fakes) is a no-op, never throws', async () => {
@@ -509,13 +509,13 @@ describe('createDispatchItem — rootItemId inheritance (LIN-1468)', () => {
     await createDispatchItem({
       store, urlKey: 'acme', prompt: 'x', fields: { followUpTo: 'anchor-1', target: 'cli' }
     });
-    assert.strictEqual(store.captured.item.rootItemId, undefined);
+    assert.strictEqual(store.captured.item.stepId, undefined);
   });
 
   test('no followUpTo: no anchor is inherited (the store mints its own root)', async () => {
     const store = capturingStoreWithItems({ 'anchor-1': { issueIdentifier: 'LIN-1', rootItemId: 'root-1' } });
     await createDispatchItem({ store, urlKey: 'acme', prompt: 'x', fields: { target: 'cli' } });
-    assert.strictEqual(store.captured.item.rootItemId, undefined);
+    assert.strictEqual(store.captured.item.stepId, undefined);
   });
 });
 

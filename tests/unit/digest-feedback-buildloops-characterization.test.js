@@ -111,7 +111,8 @@ const EXPECTED_GOLDEN_LOOP = {
   iteration: 1,
   kind: 'implementation',
   sessionId: null,
-  sessionGroupId: null,
+  // LIN-4624: the loop's run id, renamed from sessionGroupId (a renamed key; the input row keeps the old shape).
+  runId: null,
   followUpTo: null,
   // LIN-2934: budget bounds carried through per-loop, null on a non-autopilot
   // worker row (as here).

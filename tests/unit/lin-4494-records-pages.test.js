@@ -521,7 +521,7 @@ describe('the session page: the run account', () => {
       dispatchQueueStore: {
         async getItemStatus(_urlKey, id) { return items.history.find((i) => i.id === id) || null; },
         async listItems() { return []; },
-        async listHistory(_urlKey, opts = {}) { return { items: items.history.filter((i) => !opts.sessionId || i.sessionId === opts.sessionId) }; },
+        async listHistory(_urlKey, opts = {}) { return { items: items.history.filter((i) => !opts.reportsTo || i.sessionId === opts.reportsTo) }; },
         async rowForRunRecords(_urlKey, id) { return items.history.find((i) => i._id === id) || null; },
       },
       agentStatusStore: { async listStatus() { return { items: [] }; } },

@@ -11,7 +11,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { startsRunRow, runRecordIdFor } from '../../lib/run-identity.js';
+import { startsRunRow, passIdFor } from '../../lib/run-identity.js';
 
 const DESIGN = fileURLToPath(new URL('../../docs/plans/survey/integration/design.md', import.meta.url));
 
@@ -55,18 +55,18 @@ describe('every census kind that asks has a run rule', () => {
   test('a wake row and a custom follow-up continue the run they resume, and start none', () => {
     for (const kind of ['wake', 'custom']) {
       assert.equal(startsRunRow({ kind, followUpTo: 'some-row' }), false, `${kind} follow-up starts no run`);
-      assert.equal(runRecordIdFor({ kind, id: 'row-x', resumedRunRecordId: RUN, followUpTo: 'some-row' }), RUN, `${kind} follow-up inherits the run`);
+      assert.equal(passIdFor({ kind, id: 'row-x', resumedPassId: RUN, followUpTo: 'some-row' }), RUN, `${kind} follow-up inherits the run`);
     }
   });
 
   test('a question resume (a custom follow-up with no kind) continues the asking run, so the answer lands on the run that asked', () => {
-    assert.equal(runRecordIdFor({ kind: 'custom', id: 'fu-0', resumedRunRecordId: RUN, followUpTo: 'run-tail' }), RUN);
+    assert.equal(passIdFor({ kind: 'custom', id: 'fu-0', resumedPassId: RUN, followUpTo: 'run-tail' }), RUN);
   });
 
   test('a kind listed as having no run is refused a run when fresh, and has a §11 line in the design', () => {
     for (const [kind, anchor] of Object.entries(NO_RUN_JUSTIFIED)) {
       assert.equal(startsRunRow({ kind, followUpTo: null }), false, `${kind} fresh starts no run`);
-      assert.equal(runRecordIdFor({ kind, id: 'row-fresh', resumedRunRecordId: null, followUpTo: null }), null, `${kind} fresh belongs to no run`);
+      assert.equal(passIdFor({ kind, id: 'row-fresh', resumedPassId: null, followUpTo: null }), null, `${kind} fresh belongs to no run`);
       const design = readFileSync(DESIGN, 'utf8');
       const section = design.slice(design.indexOf('## 11. For John'));
       assert.match(section, /^11\. /m, `${anchor} must exist in design §11`);

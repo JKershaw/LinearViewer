@@ -101,6 +101,7 @@ import { PartialWriteError, partialWriteEnvelope } from '../lib/partial-write-er
 import { tokenValidationOptions } from '../lib/consumer-heartbeat-ingest.js';
 import { badRequest, jsonError, keepaliveError, notFound, workspaceUnavailableEnvelope, classifyUpstreamError, isRateLimited, isEntityNotFoundError } from '../lib/errors.js';
 import { publicOrigin } from '../lib/public-origin.js';
+import { passIdOf } from '../lib/wire-names.js';
 
 // LIN-1458: which OpenRouter credential source served a request whose token
 // creator's OWN account-keyed read (getWorkspaceOpenRouterKey) came back empty.
@@ -581,7 +582,7 @@ export function createProxyRoutes({ proxyTokenStore, proxyEventStore, agentStatu
       req.proxyWritesTarget = result.writesTarget ?? null;
       // LIN-4492/LIN-4493: who minted the credential and the run it carries (copied once at the exchange).
       req.proxyOrigin = result.origin ?? null;
-      req.proxyRunRecordId = result.runRecordId ?? null;
+      req.proxyPassId = passIdOf(result);
       next();
     } catch (err) {
       // LIN-3699: reachable now that the store rethrows a failure instead of

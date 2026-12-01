@@ -1,7 +1,7 @@
 /**
  * LIN-4493 (piece 2): the records routes over HTTP, in process. The router (routes/proxy-records.js) is mounted by
  * tests/helpers/records-route-harness.js, behind a stand-in credential middleware that sets the same request fields
- * authenticateProxyToken sets (proxyOrigin, proxyRunRecordId, proxyCreatedBy, proxyWrites, proxyTokenScope) from the
+ * authenticateProxyToken sets (proxyOrigin, proxyPassId, proxyCreatedBy, proxyWrites, proxyTokenScope) from the
  * bearer token's name. The stage write gate
  * (lib/stage-write-gate.js) is the real one, and the store is the real store on a MangoDB engine.
  *
@@ -42,7 +42,7 @@ function credential(req, res, next) {
   if (!t) return res.status(401).json({ error: 'Invalid, expired, or consumed token' });
   req.proxyUrlKey = URL_KEY;
   req.proxyOrigin = t.origin === undefined ? null : t.origin;
-  req.proxyRunRecordId = t.runRecordId ?? null;
+  req.proxyPassId = t.runRecordId ?? null;
   req.proxyCreatedBy = t.createdBy ?? null;
   req.proxyWrites = t.writes ?? null;
   req.proxyTokenScope = t.scope ?? READ_WRITE;

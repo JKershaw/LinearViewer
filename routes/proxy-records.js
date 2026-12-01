@@ -57,7 +57,7 @@ import { createRecordWrites } from '../lib/records/writes.js';
 import { pinVerdictToHeads, refreshTaskChanges, blindReadSetProblems, versionChangeWrite } from '../lib/change-records.js';
 import { BLIND_READ_KIND } from '../lib/prompts/blind-read-words.js';
 import { isTerminalState } from '../lib/providers/state-map.js';
-import { WIRE_INPUTS, acceptWireNames } from '../lib/wire-names.js';
+import { acceptWireNames, recordStepOf, WIRE_INPUTS } from '../lib/wire-names.js';
 
 const LINK_TYPES = Object.keys(KINDS.links);
 
@@ -128,10 +128,10 @@ export function createProxyRecordsRoutes({ recordsStore, proxyLimiter, authentic
   // A router with no store (a test or a partial wiring) makes no writes; a write then answers 500, as a store-less route always did.
   const writes = recordsStore ? createRecordWrites({ recordsStore, isTerminalState, readTicket, askedText, stageKinds, listPeople, tracker }) : null;
 
-  /** The run a credential or a body names, as writerOf reads it: {id, kind (its stage), open, rootItemId}. */
+  /** The run a credential or a body names, as writerOf reads it: {id, kind (its stage), open, stepId}. */
   async function runRow(urlKey, id) {
     const run = await recordsStore.run(urlKey, id);
-    return run ? { id: run.id, kind: run.by, open: run.state === 'open', rootItemId: run.lineage } : null;
+    return run ? { id: run.id, kind: run.by, open: run.state === 'open', stepId: recordStepOf(run) } : null;
   }
 
   /**
@@ -150,8 +150,8 @@ export function createProxyRecordsRoutes({ recordsStore, proxyLimiter, authentic
   /** Who a write is filed as, or the refusal. Dispatch credentials are read through their run; never a body field. */
   async function writerFor(req, body) {
     const urlKey = req.proxyUrlKey;
-    const credential = { origin: req.proxyOrigin ?? null, runRecordId: req.proxyRunRecordId ?? null, createdBy: req.proxyCreatedBy ?? null };
-    const tokenRun = credential.origin === TOKEN_ORIGIN.DISPATCH && credential.runRecordId ? await runRow(urlKey, credential.runRecordId) : null;
+    const credential = { origin: req.proxyOrigin ?? null, passId: req.proxyPassId ?? null, createdBy: req.proxyCreatedBy ?? null };
+    const tokenRun = credential.origin === TOKEN_ORIGIN.DISPATCH && credential.passId ? await runRow(urlKey, credential.passId) : null;
     const namedRunGiven = body.pass !== undefined;
     const namedRun = namedRunGiven && typeof body.pass === 'string' && body.pass ? await runRow(urlKey, body.pass) : null;
     return writerOf({ credential, tokenRun, namedRun, namedRunGiven });

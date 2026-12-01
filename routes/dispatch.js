@@ -1605,7 +1605,7 @@ export function createDispatchRoutes({ dispatchQueueStore, dispatchTokenStore, w
             writes: stamp.writes,
             writesTarget: stamp.writesTarget,
             // LIN-4492: the refired row's own run (or the run it resumes), the same stamp as its stage.
-            runRecordId: stamp.runRecordId
+            passId: stamp.passId
           });
         } catch (err) {
           if (isStructuralGrantRefusal(err)) {
@@ -1634,7 +1634,7 @@ export function createDispatchRoutes({ dispatchQueueStore, dispatchTokenStore, w
     // stage-less and mints as before. A read fault is a 503: nothing is minted unstamped.
     let minted;
     try {
-      const stamp = itemId !== undefined ? await stampForItem(dispatchQueueStore, req.dispatchUrlKey, itemId) : { writes: null, writesTarget: null, runRecordId: null };
+      const stamp = itemId !== undefined ? await stampForItem(dispatchQueueStore, req.dispatchUrlKey, itemId) : { writes: null, writesTarget: null, passId: null };
       minted = await proxyTokenStore.createToken(req.dispatchUrlKey, {
         kind: 'bootstrap',
         scope: READ_WRITE,
@@ -1643,7 +1643,7 @@ export function createDispatchRoutes({ dispatchQueueStore, dispatchTokenStore, w
         createdBy: req.dispatchTokenOwner,
         // LIN-4492: a runner's broker token is a dispatch credential; it names the refired row's run (none for an
         // itemId-less refire, which `writerOf` will refuse once the records routes wire it: LIN-4493).
-        ...dispatchMintOptions({ writes: stamp.writes, writesTarget: stamp.writesTarget, runRecordId: stamp.runRecordId })
+        ...dispatchMintOptions({ writes: stamp.writes, writesTarget: stamp.writesTarget, passId: stamp.passId })
       });
     } catch (err) {
       console.error('Broker-token mint failed:', err.message);
@@ -1747,7 +1747,7 @@ export function createDispatchRoutes({ dispatchQueueStore, dispatchTokenStore, w
       url,
       urlLabel,
       kind: sanitizedKind,
-      rootItemId: sanitizedRootItemId,
+      stepId,
       key,
       agent
     } = validation.value;
@@ -1758,7 +1758,7 @@ export function createDispatchRoutes({ dispatchQueueStore, dispatchTokenStore, w
         req.dispatchUrlKey,
         // LIN-4556: the idempotency key rides along only when the post carried one (sparse).
         // LIN-4559: and the agent an agent-text post names (sparse; the validator sets it only on that kind).
-        { message, url: url || null, urlLabel: urlLabel || null, kind: sanitizedKind, rootItemId: sanitizedRootItemId, ...(key ? { key } : {}), ...(agent ? { agent } : {}) },
+        { message, url: url || null, urlLabel: urlLabel || null, kind: sanitizedKind, stepId, ...(key ? { key } : {}), ...(agent ? { agent } : {}) },
         req.dispatchTokenLabel,
         provisionWakeCredential,
         // LIN-4373: the leftover step, the same one the runner feedback route uses. This

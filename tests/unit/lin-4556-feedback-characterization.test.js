@@ -83,7 +83,7 @@ describe('LIN-4556 characterization: the stored un-keyed entry', () => {
 
     const row = storedRow(store, item._id);
     const [entry] = row.feedback;
-    assert.deepEqual(Object.keys(entry), ['message', 'url', 'urlLabel', 'timestamp', 'kind', 'rootItemId']);
+    assert.deepEqual(Object.keys(entry), ['message', 'url', 'urlLabel', 'timestamp', 'kind', 'stepId', 'rootItemId']); // LIN-4624: the step tag stored under both names
     assert.equal(entry.url, 'https://github.com/o/r/pull/1');
     assert.equal(entry.urlLabel, 'PR #1');
     assert.equal(entry.kind, 'status');
@@ -230,8 +230,8 @@ describe('LIN-4556 characterization: validateFeedbackBody for an un-keyed post',
   test('the payload is exactly {message, url, urlLabel, kind, rootItemId}, absent ones null/undefined', () => {
     const { value, error } = validateFeedbackBody({ message: 'm' });
     assert.equal(error, undefined);
-    assert.deepEqual(Object.keys(value), ['message', 'url', 'urlLabel', 'kind', 'rootItemId']);
-    assert.deepEqual(value, { message: 'm', url: null, urlLabel: null, kind: undefined, rootItemId: undefined });
+    assert.deepEqual(Object.keys(value), ['message', 'url', 'urlLabel', 'kind', 'stepId']);
+    assert.deepEqual(value, { message: 'm', url: null, urlLabel: null, kind: undefined, stepId: undefined });
   });
 
   // Beat 3 (LIN-4556) made `key` a known field (validated, passed through); this pinned "a key is dropped today"
@@ -340,7 +340,7 @@ describe('LIN-4556 characterization: POST /api/proxy/runner/feedback/:id (runner
     assert.equal(res.status, 200);
     assert.deepEqual(res.body, { success: true, feedbackCount: 3 });
     assert.equal(calls.length, 1);
-    assert.deepEqual(calls[0].feedback, { message: 'm', url: null, urlLabel: null, kind: 'assistant-text', rootItemId: undefined });
+    assert.deepEqual(calls[0].feedback, { message: 'm', url: null, urlLabel: null, kind: 'assistant-text', stepId: undefined });
     assert.equal(calls[0].ownership.takenByTokenId, 't1');
   });
 

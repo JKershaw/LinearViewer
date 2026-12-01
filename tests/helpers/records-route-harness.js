@@ -9,7 +9,7 @@
  * What is stood in: the credential middleware. routes/proxy.js builds authenticateProxyToken inside a factory that
  * needs the whole proxy wiring, so this harness uses `authenticateProxyToken` below: it asks the real token store to
  * validate the bearer token and copies the same request fields routes/proxy.js copies (proxyUrlKey, proxyOrigin,
- * proxyRunRecordId, proxyCreatedBy, proxyWrites, proxyWritesTarget, proxyTokenScope). A caller that needs a different
+ * proxyPassId, proxyCreatedBy, proxyWrites, proxyWritesTarget, proxyTokenScope). A caller that needs a different
  * credential (the piece-2 test's stand-in) passes its own `authenticate`.
  *
  * The tracker is stood in by `tickets` (a Map of ticket id to the ticket's read shape), read through `readTicket`, and
@@ -44,7 +44,7 @@ export function tokenAuthenticator(tokenStore) {
     req.proxyWrites = result.writes ?? null;
     req.proxyWritesTarget = result.writesTarget ?? null;
     req.proxyOrigin = result.origin ?? null;
-    req.proxyRunRecordId = result.runRecordId ?? null;
+    req.proxyPassId = result.runRecordId ?? null;
     next();
   };
 }

@@ -89,7 +89,7 @@ describe('LIN-3130 — validateFeedbackBody: validation order', () => {
 describe('LIN-3130 — validateFeedbackBody: sanitized payload', () => {
   test('a valid body normalizes absent url/urlLabel to null and keeps a known kind', () => {
     const { value } = validateFeedbackBody({ message: 'done', kind: 'heartbeat' });
-    assert.deepEqual(value, { message: 'done', url: null, urlLabel: null, kind: 'heartbeat', rootItemId: undefined });
+    assert.deepEqual(value, { message: 'done', url: null, urlLabel: null, kind: 'heartbeat', stepId: undefined });
   });
 
   test('an unrecognized kind is silently dropped, never rejected', () => {
@@ -99,9 +99,9 @@ describe('LIN-3130 — validateFeedbackBody: sanitized payload', () => {
 
   test('a valid rootItemId is kept; an invalid one is dropped', () => {
     const kept = validateFeedbackBody({ message: 'done', rootItemId: '00000000-0000-4000-8000-000000000000' }).value;
-    assert.equal(kept.rootItemId, '00000000-0000-4000-8000-000000000000');
+    assert.equal(kept.stepId, '00000000-0000-4000-8000-000000000000');
     const dropped = validateFeedbackBody({ message: 'done', rootItemId: 'not-a-uuid' }).value;
-    assert.equal(dropped.rootItemId, undefined);
+    assert.equal(dropped.stepId, undefined);
   });
 });
 

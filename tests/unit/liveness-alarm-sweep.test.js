@@ -64,13 +64,14 @@ function makeDispatchStore(rows, nowRef) {
   return {
     async listObservedWorkspaceKeys() { return [URL_KEY]; },
     // LIN-3812: the sweep reads the named full-body methods (it scans raw feedback).
-    async listItemsWithPrompt(_urlKey, { rootItemId } = {}) {
+    // LIN-4624: the store's callers name the filters in the new vocabulary (reportsTo, runId, stepId).
+    async listItemsWithPrompt(_urlKey, { stepId } = {}) {
       const now = nowRef.value;
-      return withLineage.filter((r) => r.lineageId === rootItemId && Date.parse(r.dispatchedAt) <= now);
+      return withLineage.filter((r) => r.lineageId === stepId && Date.parse(r.dispatchedAt) <= now);
     },
-    async listHistoryWithBodies(_urlKey, { rootItemId, since } = {}) {
+    async listHistoryWithBodies(_urlKey, { stepId, since } = {}) {
       const now = nowRef.value;
-      const items = withLineage.filter((r) => r.lineageId === rootItemId
+      const items = withLineage.filter((r) => r.lineageId === stepId
         && Date.parse(r.dispatchedAt) <= now
         && (!since || Date.parse(r.dispatchedAt) >= Date.parse(since)));
       return { items, total: items.length };
