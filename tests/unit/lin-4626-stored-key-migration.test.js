@@ -291,8 +291,22 @@ describe('LIN-4626: the indexes (step b, and the drops in step e)', () => {
   });
 
   test('indexes refuses while anything is missing a new key', async () => {
-    await assert.rejects(run(db, 'indexes', 'old'), /run "backfill" first.*dispatch-history 3/);
+    await assert.rejects(run(db, 'indexes', 'old'), /run "backfill" first.*dispatch-history 2/);
     assert.ok((await indexState(db)).new.every((i) => !i.present), 'nothing built');
+  });
+
+  test('a new key present but different from the old one does not block the build; an absent one does', async () => {
+    // Production, 1 Dec: live rows post while R1 runs, and R1 bumps lineageFeedbackCount on the old key alone, so a
+    // both-names row that is posting lags (lineageFeedbackCount 15, stepFeedbackCount 13). That is no null in an index.
+    await run(db, 'backfill', 'old');
+    await db.collection('dispatch-history').updateOne({ _id: 'row-old' }, { $inc: { lineageFeedbackCount: 2 } });
+    const dry = byName(await run(db, 'dry-run', 'old'));
+    assert.equal(dry['dispatch-history'].missingNew, 1, 'the lagging row still counts as missing (backfill would rewrite it)');
+    assert.equal(dry['dispatch-history'].absentNew, 0);
+    const built = await run(db, 'indexes', 'old');
+    assert.equal(built.indexes.built.length, 8);
+    await db.collection('request-usage').updateOne({ itemId: 'row-old' }, { $unset: { stepId: '' } });
+    await assert.rejects(run(db, 'indexes', 'old'), /no document lacks a new key.*request-usage 1/);
   });
 
   test('after backfill, indexes builds every new index; a second run is a no-op', async () => {
