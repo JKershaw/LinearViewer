@@ -48,44 +48,75 @@ const OWNERS = Object.freeze({
 });
 
 /**
- * Today's other importers (HEAD a5f7b7944), each with exactly the governed names it imports. P2 to P4 shrink this.
- * LIN-4623 (P4) removed: lib/follow-up-dispatch.js (`force` reads the step state), lib/observer-sweep.js (`classifyLoop`
- * reads the step state and the one clock), scripts/fossil-pass-lin2633.js (its terminal gate reads the stored step state),
- * lib/dispatch-lineage.js (a lineage's KPI outcome is its step's), lib/effort-readout.js (no read-time re-merge),
- * lib/run-records.js (a pass ends when its step ends), lib/liveness-alarm-sweep.js (the parked waiter is the step's), and
- * ci-wake-sweep's `isLiveParkedWaiter` (retired; `isParkedWaiter`, lib/step-state.js), and run-liveness's own reading of
- * a row's markers (`runLoopFactsOf` reads the step).
+ * LIN-4623 (P4) closes the census to two kinds of entry, each with its recorded reason (the third test below fails on an
+ * entry with neither). Moved onto the rule by P4, so no longer here: lib/follow-up-dispatch.js, lib/observer-sweep.js,
+ * scripts/fossil-pass-lin2633.js, lib/dispatch-lineage.js, lib/effort-readout.js, lib/run-records.js,
+ * lib/liveness-alarm-sweep.js, lib/account-erasure.js, lib/periodical-runs.js, ci-wake-sweep's `isLiveParkedWaiter`,
+ * run-liveness's three marker reads, and routes/proxy.js (its imports were dead).
+ *
+ * EVENT_OWNERS: modules that read a status marker as an EVENT (the entry just posted, a wait's text, the end of a written
+ * record) or as a MEASUREMENT of the raw evidence, never to decide whether a step or run has finished. Deciding that is
+ * the rule's; reading the marker that triggers a write, or measuring what was posted, is not.
  */
-const TODAY = Object.freeze({
-  'lib/account-erasure.js': ['harvestAbortedTargets', 'noOwnTerminalMarkerFilter'],
-  'lib/ci-wake-sweep.js': ['derivePendingPark', 'mergeLineageFeedback'],
-  'lib/cost-read.js': ['deriveCompletedAt', 'mergeLineageFeedback'],
-  'lib/digest-feedback.js': ['findTerminalFeedback', 'findWakeEvent', 'isWaitingWakeMarker'],
-  'lib/dispatch-leftover-hook.js': ['deriveTerminalStatus', 'findWakeEvent'],
-  'lib/dispatch-leftover.js': ['deriveTerminalStatus'],
-  'lib/dispatch-store.js': ['deriveTerminalStatus', 'findWakeEvent', 'hasTerminalMarker', 'isLineageClosingTerminal', 'mergeLineageFeedback', 'noOwnTerminalMarkerFilter'],
-  'lib/dispatch-wake.js': ['findTerminalFeedback', 'findWakeEvent', 'isWaitingWakeMarker'],
-  'lib/kpi-stats.js': ['__internal'],
-  'lib/lineage-closure.js': ['isLineageClosingTerminal', 'isOwnTerminalEntry'],
-  'lib/live-console.js': ['isRowClosed'],
-  'lib/liveness-detectors.js': ['findWakeEvent', 'isWakeEvent', 'wakeMarkerOf'],
-  'lib/observer-efficacy-signal.js': ['deriveLifecycleStatus', 'isWaitingWakeMarker', 'wakeMarkerOf'],
-  'lib/periodical-runs.js': ['deriveTerminalStatus'],
-  'lib/pipeline-churn.js': ['wakeMarkerOf'],
-  'lib/pipeline-loops.js': ['deriveCompletedAt', 'feedbackWithHarvestedAbort', 'harvestAbortedTargets'],
-  'lib/recent-runs.js': ['deriveCompletedAt', 'derivePendingPark', 'deriveWireStatus', 'feedbackWithHarvestedAbort', 'harvestAbortedTargets'],
-  'lib/run-liveness.js': ['isRowClosed', 'isWaitingWakeMarker'],
-  'lib/run-loop-state.js': ['deriveCompletedAt', 'deriveTerminalStatus', 'findWakeEvent', 'isRowClosed', 'isWaitingWakeMarker'],
-  'lib/run-view.js': ['findWakeEvent', 'isRowClosed', 'isWaitingWakeMarker', 'wakeMarkerOf'],
-  'lib/session-telemetry.js': ['deriveCompletedAt', 'findTerminalFeedback'],
-  'lib/task-page-loader.js': ['WAKE_FEEDBACK_REGEX', 'derivePendingPark', 'findWakeEvent', 'isRowClosed', 'isWaitingWakeMarker'],
-  'lib/wall-clock-summary.js': ['deriveCompletedAt'],
-  'routes/dispatch.js': ['deriveCompletedAt', 'deriveTerminalStatus'],
-  'routes/proxy.js': ['deriveCompletedAt', 'deriveLifecycleStatus', 'deriveTerminalStatus', 'feedbackWithHarvestedAbort', 'harvestAbortedTargets', 'mergeLineageFeedback'],
-  'scripts/false-live-rows.js': ['isLineageClosingTerminal'],
-  'scripts/lin3014/lib/equivalence-core.mjs': ['feedbackWithHarvestedAbort', 'findTerminalFeedback'],
-  'scripts/stability-measures-seat.mjs': ['isWaitingWakeMarker', 'wakeMarkerOf']
+const EVENT_OWNERS = Object.freeze({
+  'lib/dispatch-store.js': { names: ['deriveTerminalStatus', 'findWakeEvent', 'hasTerminalMarker', 'isLineageClosingTerminal', 'mergeLineageFeedback', 'noOwnTerminalMarkerFilter'],
+    why: 'the write path: the wake decision, the closers and the duplicate guard react to the entry just posted, and the per-row feedback count (mergeLineageFeedback) is the stored count the rule keeps' },
+  'lib/dispatch-wake.js': { names: ['findTerminalFeedback', 'findWakeEvent', 'isWaitingWakeMarker'],
+    why: 'the wake pair (_planWake/_deliverWake, LIN-4373): decides whether the entry just posted wakes a parent, an event, not a state' },
+  'lib/lineage-closure.js': { names: ['isLineageClosingTerminal', 'isOwnTerminalEntry'],
+    why: 'the lineage closers: a closing [done] just posted closes the rows it hands on; reacts to the event, writes the stamp the rule then reads' },
+  'lib/dispatch-leftover.js': { names: ['deriveTerminalStatus'],
+    why: 'the leftover decision on a build\'s [done] just posted (LIN-4383): an event trigger' },
+  'lib/dispatch-leftover-hook.js': { names: ['deriveTerminalStatus', 'findWakeEvent'],
+    why: 'the leftover wake hook: rewords the wake for the entry just posted and quotes the build\'s own outcome line; an event' },
+  'lib/digest-feedback.js': { names: ['findTerminalFeedback', 'findWakeEvent', 'isWaitingWakeMarker'],
+    why: 'the digest writer: stores each row\'s own facts (feedbackDigest) for the lean reads and the KPI projection; per-row facts, not the step\'s state' },
+  'lib/session-telemetry.js': { names: ['deriveCompletedAt', 'findTerminalFeedback'],
+    why: 'the telemetry builder behind the digest: a row\'s runtime (dispatch to its own end entry) is a measurement of the row' },
+  'lib/kpi-stats.js': { names: ['__internal'],
+    why: 'the KPI aggregation projects the terminal entry with the shared regex (a query cannot call JS), the input the rule\'s stale-row fallback reads (lib/dispatch-lineage.js)' },
+  'lib/cost-read.js': { names: ['deriveCompletedAt', 'mergeLineageFeedback'],
+    why: 'measurement: a lineage\'s duration ends at its end entry\'s time, frozen in the cost-replay goldens (LIN-4519, LIN-4404); the outcome itself is the rule\'s (outcomes from groupDispatchLineages)' },
+  'lib/wall-clock-summary.js': { names: ['deriveCompletedAt'],
+    why: 'measurement: a step\'s wall-clock span falls back to its end entry\'s time when no completedAt was carried; it times, it does not decide' },
+  'lib/ci-wake-sweep.js': { names: ['derivePendingPark', 'mergeLineageFeedback'],
+    why: 'reads the TEXT of the [pending] wait (the PR a worker parked on); whether it is parked is the rule\'s (isParkedWaiter)' },
+  'lib/liveness-detectors.js': { names: ['findWakeEvent', 'isWakeEvent', 'wakeMarkerOf'],
+    why: 'the wait-for graph: a wait\'s text, its start and the activity around it; whether a lineage ended or is parked is the rule\'s (stepAt)' },
+  'lib/run-liveness.js': { names: ['isRowClosed', 'isWaitingWakeMarker'],
+    why: 'resolveDisposition reads fact fields the rule sets (runLoopFactsOf); the two are the shared field predicates (a stamp, the waiting word), not a feedback read' },
+  'lib/observer-efficacy-signal.js': { names: ['deriveLifecycleStatus', 'isWaitingWakeMarker', 'wakeMarkerOf'],
+    why: 'measurement: the time a person took to answer a [blocked] wake, deliberately not stamp-aware (a close is not an answer, LIN-3364)' },
+  'lib/pipeline-churn.js': { names: ['wakeMarkerOf'],
+    why: 'measurement: counts ruling and wait events in a lineage\'s feedback (scripts/pipeline-churn.mjs)' },
+  'routes/dispatch.js': { names: ['deriveCompletedAt', 'deriveTerminalStatus'],
+    why: 'the credential re-mint gate (LIN-3364): refused once this row posted its own end, an event on the row; the transcript watch\'s run-page face also reads these until P3 (LIN-4622) moves the run page' },
+  'scripts/false-live-rows.js': { names: ['isLineageClosingTerminal'],
+    why: 'an audit instrument: measures posts after a row\'s own end and checks closer stamps against the evidence they cite' },
+  'scripts/lin3014/lib/equivalence-core.mjs': { names: ['feedbackWithHarvestedAbort', 'findTerminalFeedback'],
+    why: 'a research replay (LIN-3014) of the lean and non-lean derivations, run by hand; it compares, it decides nothing shown' },
+  'scripts/stability-measures-seat.mjs': { names: ['isWaitingWakeMarker', 'wakeMarkerOf'],
+    why: 'measurement: the stability readings count waits posted (docs/reviews/stability-measures/README.md)' }
 });
+
+/**
+ * WAITING: modules of the surfaces the sibling pieces own, still reading markers until those pieces land (LIN-4617's P2,
+ * LIN-4621: the Live console; P3, LIN-4622: the run page, task page, Home and the Runs page). P4 does not edit them. The
+ * task closes when they are gone. lib/pipeline-loops.js is P4's own: its per-row classification is deleted once no
+ * P2/P3 reader is left (it feeds them today).
+ */
+const WAITING = Object.freeze({
+  'lib/live-console.js': { names: ['isRowClosed'], on: 'P2 (LIN-4621)' },
+  'lib/run-view.js': { names: ['findWakeEvent', 'isRowClosed', 'isWaitingWakeMarker', 'wakeMarkerOf'], on: 'P3 (LIN-4622)' },
+  'lib/task-page-loader.js': { names: ['WAKE_FEEDBACK_REGEX', 'derivePendingPark', 'findWakeEvent', 'isRowClosed', 'isWaitingWakeMarker'], on: 'P3 (LIN-4622)' },
+  'lib/run-loop-state.js': { names: ['deriveCompletedAt', 'deriveTerminalStatus', 'findWakeEvent', 'isRowClosed', 'isWaitingWakeMarker'], on: 'P3 (LIN-4622)' },
+  // The recommendation's read of a ticket's runs (lib/recommendation-input.js); P4's beat-1 census put it with P3's surfaces,
+  // which P3's plan text does not name: recorded for the parent to place.
+  'lib/recent-runs.js': { names: ['deriveCompletedAt', 'derivePendingPark', 'deriveWireStatus', 'feedbackWithHarvestedAbort', 'harvestAbortedTargets'], on: 'P3 (LIN-4622), or a follow-up' },
+  'lib/pipeline-loops.js': { names: ['deriveCompletedAt', 'feedbackWithHarvestedAbort', 'harvestAbortedTargets'], on: 'P2 (LIN-4621) and P3 (LIN-4622): their surfaces read the Loop\'s per-row terminalStatus/agentState' }
+});
+
+const TODAY = Object.freeze(Object.fromEntries([...Object.entries(EVENT_OWNERS), ...Object.entries(WAITING)].map(([f, e]) => [f, e.names])));
 
 const ALLOWLIST = { ...OWNERS, ...TODAY };
 const MARKER_PARSERS = new Set(Object.keys(terminal).filter(name => !(name in NOT_MARKER_PARSERS)));
@@ -156,6 +187,12 @@ test('the allowlist is exact: every entry still imports every name it lists (it 
     if (gone.length) stale.push(`${file}: ${gone.join(', ')}`);
   }
   assert.deepEqual(stale, [], 'remove these from the allowlist: the module no longer imports them');
+});
+
+test('LIN-4623: every allowlisted module outside the rule\'s owner has a recorded reason, or names the piece it waits on', () => {
+  for (const [file, e] of Object.entries(EVENT_OWNERS)) assert.ok(typeof e.why === 'string' && e.why.length > 20, `${file}: an owner needs its reason`);
+  for (const [file, e] of Object.entries(WAITING)) assert.match(e.on, /LIN-462[12]/, `${file}: names the sibling piece it waits on`);
+  for (const file of Object.keys(EVENT_OWNERS)) assert.ok(!(file in WAITING), `${file} is either an owner or waiting, never both`);
 });
 
 test('the scanner sees every import form (multi-line, aliased, re-export, namespace, export *, dynamic)', () => {
