@@ -1,7 +1,7 @@
 /**
  * LIN-4080 (beat 3) — admission refuses work into a stopped run (W2, W6).
  *
- * `createDispatchItem` refuses a NON-abort dispatch whose `sessionId` or
+ * `createDispatchItem` refuses a NON-abort dispatch whose `reportsTo` or
  * `followUpTo` names a stopped run, with a tagged 409 `RUN_STOPPED`. It is
  * decided from recorded aborts only (`isRunStopped`), never the workspace halt:
  * a halt-wide refusal would reject a reply to a finished run the sweep never
@@ -50,14 +50,14 @@ function dispatch(store, fields, { kind = 'research', prompt = 'do the next step
 }
 
 describe('LIN-4080 W2 — a dispatch into a stopped run is refused RUN_STOPPED', () => {
-  test('a fresh worker whose sessionId names a stopped run is refused 409 RUN_STOPPED', async () => {
+  test('a fresh worker whose reportsTo names a stopped run is refused 409 RUN_STOPPED', async () => {
     const store = makeStore();
     const run = await autopilot(store);
     await abortRow(store, run._id);
     const before = allRows(store).length;
 
     await assert.rejects(
-      () => dispatch(store, { sessionId: run._id }),
+      () => dispatch(store, { reportsTo: run._id }),
       (err) => {
         assert.equal(err.status, 409);
         assert.equal(err.runStopped?.code, 'RUN_STOPPED');
@@ -91,7 +91,7 @@ describe('LIN-4080 W2 — a dispatch into a stopped run is refused RUN_STOPPED',
       (err) => err.status === 409 && err.runStopped?.code === 'RUN_STOPPED'
     );
     await assert.rejects(
-      () => dispatch(store, { sessionId: run._id, force: true }),
+      () => dispatch(store, { reportsTo: run._id, force: true }),
       (err) => err.status === 409 && err.runStopped?.code === 'RUN_STOPPED'
     );
   });
@@ -102,7 +102,7 @@ describe('LIN-4080 W2 — a dispatch into a stopped run is refused RUN_STOPPED',
     await postOn(store, run, '[aborted] Cancelled running session (stopped by operator).');
 
     await assert.rejects(
-      () => dispatch(store, { sessionId: run._id }),
+      () => dispatch(store, { reportsTo: run._id }),
       (err) => err.status === 409 && err.runStopped?.code === 'RUN_STOPPED'
     );
   });
@@ -125,7 +125,7 @@ describe('LIN-4080 W2 — what is still admitted', () => {
     assert.equal(item.abortTo, run._id);
   });
 
-  test('a fresh dispatch carrying neither sessionId nor followUpTo is admitted while a run is stopped', async () => {
+  test('a fresh dispatch carrying neither reportsTo nor followUpTo is admitted while a run is stopped', async () => {
     const store = makeStore();
     const run = await autopilot(store);
     await abortRow(store, run._id);
@@ -154,7 +154,7 @@ describe('LIN-4080 W2 — what is still admitted', () => {
     const store = makeStore();
     const run = await autopilot(store);
 
-    const item = await dispatch(store, { sessionId: run._id });
+    const item = await dispatch(store, { reportsTo: run._id });
     assert.ok(item._id);
   });
 
@@ -163,7 +163,7 @@ describe('LIN-4080 W2 — what is still admitted', () => {
     const run = await autopilot(store);
     await store.addItem('other', { abort: true, abortTo: run._id, target: 'cli' });
 
-    const item = await dispatch(store, { sessionId: run._id });
+    const item = await dispatch(store, { reportsTo: run._id });
     assert.ok(item._id);
   });
 
@@ -172,7 +172,7 @@ describe('LIN-4080 W2 — what is still admitted', () => {
     const run = await autopilot(store);
     store.isRunStopped = async () => { throw new Error('store read failed'); };
 
-    const item = await dispatch(store, { sessionId: run._id });
+    const item = await dispatch(store, { reportsTo: run._id });
     assert.ok(item._id, 'a read fault never turns into a refusal');
   });
 });

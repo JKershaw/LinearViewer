@@ -10,8 +10,8 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { detectStoppedOrCircularWait } from '../../lib/liveness-detectors.js';
 
-function row({ id, kind = 'custom', status = 'taken', sessionId = null, followUpTo = null, issueIdentifier = null, dispatchedAt, feedback = [] }) {
-  return { id, kind, status, sessionId, followUpTo, issueIdentifier, dispatchedAt, stepId: id, feedback };
+function row({ id, kind = 'custom', status = 'taken', reportsTo = null, followUpTo = null, issueIdentifier = null, dispatchedAt, feedback = [] }) {
+  return { id, kind, status, reportsTo, followUpTo, issueIdentifier, dispatchedAt, stepId: id, feedback };
 }
 const fb = (message, timestamp) => ({ message, timestamp });
 const mapOf = (entries) => new Map(entries);
@@ -23,7 +23,7 @@ function stoppedLeaf(id, { issueIdentifier = null, lastActivity = '2026-10-02T09
 }
 
 function parkedWaiter(id, targetText, timestamp, extra = {}) {
-  return row({ id, dispatchedAt: extra.dispatchedAt || '2026-10-02T09:00:00.000Z', issueIdentifier: extra.issueIdentifier || null, sessionId: extra.sessionId || null, feedback: [fb(`[pending] waiting on ${targetText}`, timestamp)] });
+  return row({ id, dispatchedAt: extra.dispatchedAt || '2026-10-02T09:00:00.000Z', issueIdentifier: extra.issueIdentifier || null, reportsTo: extra.reportsTo || null, feedback: [fb(`[pending] waiting on ${targetText}`, timestamp)] });
 }
 
 function permutations(items) {
@@ -116,7 +116,7 @@ describe('D2 incident identity: order independence (N13)', () => {
     const rowsByLineage = mapOf([
       [f, [parkedWaiter(f, `worker dispatch ${p}`, '2026-10-02T10:25:00.000Z')]],
       [p, [row({ id: p, dispatchedAt: '2026-10-02T10:00:00.000Z', feedback: [fb(`[pending] waiting on worker dispatch ${c}`, '2026-10-02T10:05:00.000Z')] })]],
-      [c, [row({ id: c, sessionId: p, dispatchedAt: '2026-10-02T10:00:00.000Z', feedback: [fb('[pending] waiting on the orchestrator to dispatch a beat', '2026-10-02T10:06:00.000Z')] })]]
+      [c, [row({ id: c, reportsTo: p, dispatchedAt: '2026-10-02T10:00:00.000Z', feedback: [fb('[pending] waiting on the orchestrator to dispatch a beat', '2026-10-02T10:06:00.000Z')] })]]
     ]);
     const now = Date.parse('2026-10-02T10:40:00.000Z');
     const baseline = detectStoppedOrCircularWait({ now, waiters: waiterList([p, c, f]), rowsByLineage }).chains;
@@ -179,7 +179,7 @@ describe('D2 incident identity: cause shapes', () => {
     const rowsByLineage = mapOf([
       [a, [row({ id: a, dispatchedAt: '2026-10-02T10:00:00.000Z', feedback: [fb(`[pending] waiting on worker dispatch ${p} and the dead worker ${d}`, '2026-10-02T10:10:00.000Z')] })]],
       [p, [row({ id: p, dispatchedAt: '2026-10-02T10:00:00.000Z', feedback: [fb(`[pending] waiting on worker dispatch ${c}`, '2026-10-02T10:05:00.000Z')] })]],
-      [c, [row({ id: c, sessionId: p, dispatchedAt: '2026-10-02T10:00:00.000Z', feedback: [fb('[pending] waiting on the orchestrator to dispatch a beat', '2026-10-02T10:06:00.000Z')] })]],
+      [c, [row({ id: c, reportsTo: p, dispatchedAt: '2026-10-02T10:00:00.000Z', feedback: [fb('[pending] waiting on the orchestrator to dispatch a beat', '2026-10-02T10:06:00.000Z')] })]],
       [d, [stoppedLeaf(d)]]
     ]);
     const now = Date.parse('2026-10-02T10:40:00.000Z');
@@ -220,7 +220,7 @@ describe('D2 incident identity: cause shapes', () => {
     const rowsByLineage = mapOf([
       [f, [parkedWaiter(f, `worker dispatch ${p}`, '2026-10-02T10:25:00.000Z')]],
       [p, [row({ id: p, dispatchedAt: '2026-10-02T10:00:00.000Z', feedback: [fb(`[pending] waiting on worker dispatch ${c}`, '2026-10-02T10:05:00.000Z')] })]],
-      [c, [row({ id: c, sessionId: p, dispatchedAt: '2026-10-02T10:00:00.000Z', feedback: [fb('[pending] waiting on the orchestrator to dispatch a beat', '2026-10-02T10:06:00.000Z')] })]]
+      [c, [row({ id: c, reportsTo: p, dispatchedAt: '2026-10-02T10:00:00.000Z', feedback: [fb('[pending] waiting on the orchestrator to dispatch a beat', '2026-10-02T10:06:00.000Z')] })]]
     ]);
     const now = Date.parse('2026-10-02T10:40:00.000Z');
     // Feeder not yet a waiter (its wait is future): key/onset must match once it joins.

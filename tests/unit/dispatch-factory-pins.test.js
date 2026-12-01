@@ -43,7 +43,7 @@ function dispatch(store, extra = {}) {
     urlKey: 'acme',
     now: () => NOW,
     finalizePrompt: async () => { finalized += 1; return { prompt: 'P', bootstrapToken: 'tok' }; },
-    fields: { issueIdentifier: 'LIN-1', sessionId: 'run-1' },
+    fields: { issueIdentifier: 'LIN-1', reportsTo: 'run-1' },
     ...extra
   });
   return { promise, finalizedCount: () => finalized };

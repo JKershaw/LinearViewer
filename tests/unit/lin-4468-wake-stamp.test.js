@@ -53,7 +53,7 @@ async function seedParent(world, { kind, issueIdentifier }) {
 /** A child reporting to `parentId`, taken by the consumer token (dispatch route) or the runner (runner route). */
 async function seedChild(world, parentId, { kind, route }) {
   const child = await world.store.addItem(URL_KEY, {
-    prompt: 'child work', kind, issueIdentifier: 'LIN-42', subscription: 'terminal-only', sessionId: parentId
+    prompt: 'child work', kind, issueIdentifier: 'LIN-42', subscription: 'terminal-only', reportsTo: parentId
   });
   if (route === 'dispatch') await world.store.takeItem(child._id, URL_KEY, 'consumer');
   else await world.store.takeItem(child._id, URL_KEY, 'runner', RUNNER_TOKEN_ID);
@@ -245,7 +245,7 @@ describe('LIN-4468 — a held wake\'s release takes the RESUMED parent\'s stage 
     await world.store.takeItem(parent._id, URL_KEY, 'orchestrator');
     const build = await world.store.addItem(URL_KEY, {
       prompt: 'build it', kind: 'implementation', promptName: 'implementation', issueIdentifier: 'LIN-7',
-      target: 'cli', dispatchedBy: OWNER, subscription: 'terminal-only', sessionId: parent._id
+      target: 'cli', dispatchedBy: OWNER, subscription: 'terminal-only', reportsTo: parent._id
     });
     await world.store.takeItem(build._id, URL_KEY, TOKEN);
     await world.store.addFeedback(build._id, URL_KEY, { message: DONE }, TOKEN, undefined, { wakeHook: world.hook });

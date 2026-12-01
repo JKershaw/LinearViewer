@@ -89,8 +89,8 @@ async function main() {
       console.log(`  risk row _id=${row._id}: feedback.timestamp is not non-decreasing — needs explicit side-by-side check, not an equality assumption`);
     }
 
-    const lineageMembers = rows.filter((r) => r?.rootItemId != null);
-    const lineageCount = new Set(lineageMembers.map((r) => String(r.rootItemId))).size;
+    const lineageMembers = rows.filter((r) => r?.stepId != null);
+    const lineageCount = new Set(lineageMembers.map((r) => String(r.stepId))).size;
     console.log(`lineage population: ${lineageMembers.length} members / ${lineageCount} distinct lineages`);
 
     // V2 abort-harvest population: every source/target in this window, plus

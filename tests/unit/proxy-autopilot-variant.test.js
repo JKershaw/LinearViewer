@@ -172,7 +172,7 @@ test('POST kickoff: sessionId + subscription are threaded onto the dispatched ch
   // subscription:'everything' so the child's PENDING/terminal reports wake it.
   const { status } = await request(app, '/api/proxy/autopilot/kickoff', {
     method: 'POST',
-    body: { sessionId: headId, subscription: 'everything' },
+    body: { reportsTo: headId, subscription: 'everything' },
   });
   assert.equal(status, 201);
   assert.equal(added.length, 1);
@@ -198,10 +198,10 @@ test('POST kickoff: an invalid sessionId is a 400; an invalid subscription is a 
   // value that would collide with the observation backfill marker.
   const bad = buildApp();
   const r1 = await request(bad.app, '/api/proxy/autopilot/kickoff', {
-    method: 'POST', body: { sessionId: '__meta__' },
+    method: 'POST', body: { reportsTo: '__meta__' },
   });
   assert.equal(r1.status, 400);
-  assert.match(r1.body.error, /sessionId/);
+  assert.match(r1.body.error, /sessionId/); // the text still names the field as it did (lib/dispatch-validation.js validateSessionId)
   assert.equal(bad.added.length, 0);
 
   const bad2 = buildApp();
@@ -217,7 +217,7 @@ test('POST kickoff: a composite sessionId is accepted and stored verbatim (LIN-1
   const { app, added } = buildApp();
   const composite = 'LIN-1117-autopilot-standalone-2026-07-07';
   const { status } = await request(app, '/api/proxy/autopilot/kickoff', {
-    method: 'POST', body: { sessionId: composite, subscription: 'everything' },
+    method: 'POST', body: { reportsTo: composite, subscription: 'everything' },
   });
   assert.equal(status, 201);
   assert.equal(added.length, 1);

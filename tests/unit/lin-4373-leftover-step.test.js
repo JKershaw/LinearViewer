@@ -75,7 +75,7 @@ async function build(world, runId, extra = {}) {
   const row = await world.store.addItem(URL_KEY, {
     prompt: 'build it', kind: 'implementation', promptName: 'implementation', issueIdentifier: 'LIN-7',
     target: 'cli', dispatchedBy: OWNER, subscription: 'terminal-only',
-    ...(runId ? { sessionId: runId } : {}), ...extra
+    ...(runId ? { reportsTo: runId } : {}), ...extra
   });
   await world.store.takeItem(row._id, URL_KEY, TOKEN);
   return row;
@@ -404,7 +404,7 @@ describe('LIN-4373 — a leftover step that parks on CI and ends on its ci-wake 
     await post(world, l, `[done] ${LEFTOVERS_HEADING}: nothing. ${PR}`);
     const fix = await world.store.addItem(URL_KEY, {
       prompt: 'fix', kind: 'implementation', promptName: 'implementation', issueIdentifier: 'LIN-7',
-      target: 'cli', dispatchedBy: OWNER, followUpTo: l._id, subscription: 'terminal-only', sessionId: a._id
+      target: 'cli', dispatchedBy: OWNER, followUpTo: l._id, subscription: 'terminal-only', reportsTo: a._id
     });
     await world.store.takeItem(fix._id, URL_KEY, TOKEN);
     await post(world, fix, `[pending] waiting on CI ${PR}`);
@@ -579,7 +579,7 @@ describe('LIN-4373 — eligibility, store-level', () => {
 
 describe('LIN-4373 — eligibility, the pure decision', () => {
   const done = { message: DONE };
-  const root = { _id: 'b', kind: 'implementation', promptName: 'implementation', target: 'cli', issueIdentifier: 'LIN-7', sessionId: 'a', feedback: [done] };
+  const root = { _id: 'b', kind: 'implementation', promptName: 'implementation', target: 'cli', issueIdentifier: 'LIN-7', reportsTo: 'a', feedback: [done] };
   const decide = (over = {}) => decideLeftover({ doc: root, entry: done, chain: [root], leftoverRows: [], ...over });
 
   test('queues an eligible stage build, naming the PR', () => {
@@ -659,7 +659,7 @@ describe('LIN-4373 — route-level: a build [done] through each entrance queues 
       log: (line) => world.logs.push(line)
     });
     const a = await run(world);
-    const b = await world.store.addItem(URL_KEY, { prompt: 'build', kind: 'implementation', promptName: 'implementation', issueIdentifier: 'LIN-7', sessionId: a._id, dispatchedBy: OWNER });
+    const b = await world.store.addItem(URL_KEY, { prompt: 'build', kind: 'implementation', promptName: 'implementation', issueIdentifier: 'LIN-7', reportsTo: a._id, dispatchedBy: OWNER });
     await world.store.takeItem(b._id, URL_KEY, 'harbour');
     const app = express();
     app.use(express.json());
@@ -689,7 +689,7 @@ describe('LIN-4373 — route-level: a build [done] through each entrance queues 
       log: (line) => world.logs.push(line)
     });
     const a = await run(world);
-    const b = await world.store.addItem(URL_KEY, { prompt: 'build', kind: 'implementation', promptName: 'implementation', issueIdentifier: 'LIN-7', sessionId: a._id, dispatchedBy: OWNER });
+    const b = await world.store.addItem(URL_KEY, { prompt: 'build', kind: 'implementation', promptName: 'implementation', issueIdentifier: 'LIN-7', reportsTo: a._id, dispatchedBy: OWNER });
     await world.store.takeItem(b._id, URL_KEY, 'runner', 'runner-token-1');
     const app = express();
     app.use(express.json());

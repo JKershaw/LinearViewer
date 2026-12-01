@@ -83,10 +83,10 @@ describe('LIN-2934 R3 — recommend-and-dispatch 201s echo the declared bounds a
 
     const run = await call(app, 'post', DISPATCH, { prompt: 'launch the runner', target: 'cli', maxTasks: 2 });
     assert.equal(run.status, 201, JSON.stringify(run.body));
-    const sessionId = run.body.id;
+    const reportsTo = run.body.id;
 
     const t1 = await call(app, 'post', RECOMMEND_DISPATCH, {
-      issueIdentifier: 'TEST-1', kind: 'implementation', sessionId
+      issueIdentifier: 'TEST-1', kind: 'implementation', reportsTo
     });
     assert.equal(t1.status, 201, JSON.stringify(t1.body));
     assert.equal(t1.body.override, true, 'sanity: this is the verb-override arm');
@@ -100,13 +100,13 @@ describe('LIN-2934 R3 — recommend-and-dispatch 201s echo the declared bounds a
     const app = buildApp({ dispatchQueueStore: store, recordedEvents });
 
     const run = await call(app, 'post', DISPATCH, { prompt: 'launch the runner', target: 'cli', maxTasks: 1 });
-    const sessionId = run.body.id;
+    const reportsTo = run.body.id;
 
-    const t1 = await call(app, 'post', RECOMMEND_DISPATCH, { issueIdentifier: 'TEST-1', kind: 'implementation', sessionId });
+    const t1 = await call(app, 'post', RECOMMEND_DISPATCH, { issueIdentifier: 'TEST-1', kind: 'implementation', reportsTo });
     assert.equal(t1.status, 201, JSON.stringify(t1.body));
 
     // A DIFFERENT task, past the one-task budget.
-    const t2 = await call(app, 'post', RECOMMEND_DISPATCH, { issueIdentifier: 'TEST-2', kind: 'implementation', sessionId });
+    const t2 = await call(app, 'post', RECOMMEND_DISPATCH, { issueIdentifier: 'TEST-2', kind: 'implementation', reportsTo });
     assert.equal(t2.status, 409, JSON.stringify(t2.body));
     assert.equal(t2.body.code, 'BUDGET_EXHAUSTED');
     assert.equal(t2.body.bound, 'tasks');
@@ -118,12 +118,12 @@ describe('LIN-2934 R3 — recommend-and-dispatch 201s echo the declared bounds a
 
     const run = await call(app, 'post', DISPATCH, { prompt: 'launch the runner', target: 'cli', maxTasks: 2 });
     assert.equal(run.status, 201, JSON.stringify(run.body));
-    const sessionId = run.body.id;
+    const reportsTo = run.body.id;
 
     // No `kind`: the test-token descent resolves TEST-14 to an `implement`
     // action deterministically (no live OpenRouter call), landing on the
     // keepalive-armed recommendation-derived creation seam.
-    const t1 = await call(app, 'post', RECOMMEND_DISPATCH, { issueIdentifier: 'TEST-14', sessionId });
+    const t1 = await call(app, 'post', RECOMMEND_DISPATCH, { issueIdentifier: 'TEST-14', reportsTo });
     assert.equal(t1.status, 201, JSON.stringify(t1.body));
     assert.equal(t1.body.override, undefined, 'sanity: this is the LLM-derived arm, not the override arm');
     // LIN-2934 (S3): the declared bound itself, not just budgetPosition, must

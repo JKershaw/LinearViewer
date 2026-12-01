@@ -31,12 +31,12 @@ test('collectCascadeTargets walks the whole subtree, root first, across live + h
   // root autopilot — its own _id is the session id.
   const root = await store.addItem('acme', { prompt: 'root', kind: 'autopilot' });
   // direct workers of root (one live, one archived to history).
-  const wLive = await store.addItem('acme', { prompt: 'w-live', sessionId: root._id });
-  const wHist = await store.addItem('acme', { prompt: 'w-hist', sessionId: root._id });
+  const wLive = await store.addItem('acme', { prompt: 'w-live', reportsTo: root._id });
+  const wHist = await store.addItem('acme', { prompt: 'w-hist', reportsTo: root._id });
   await store.takeItem(wHist._id, 'acme'); // move wHist to history
   // a child autopilot of root — stamps ITS workers with its OWN id.
-  const child = await store.addItem('acme', { prompt: 'child', kind: 'autopilot', sessionId: root._id });
-  const grand = await store.addItem('acme', { prompt: 'grand', sessionId: child._id });
+  const child = await store.addItem('acme', { prompt: 'child', kind: 'autopilot', reportsTo: root._id });
+  const grand = await store.addItem('acme', { prompt: 'grand', reportsTo: child._id });
 
   const targets = await store.collectCascadeTargets('acme', root._id);
 
@@ -75,7 +75,7 @@ test('collectCascadeTargets is cycle-safe (mutual + self reference terminate)', 
 
   // Self reference: an autopilot whose own worker points back at itself.
   store.collection._docs.push(
-    { _id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', urlKey: 'acme', kind: 'autopilot', sessionId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', expiresAt: future }
+    { _id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', urlKey: 'acme', kind: 'autopilot', reportsTo: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', expiresAt: future }
   );
   const selfCycle = await store.collectCascadeTargets('acme', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc');
   assert.deepEqual(selfCycle, ['cccccccc-cccc-4ccc-8ccc-cccccccccccc']);
@@ -84,7 +84,7 @@ test('collectCascadeTargets is cycle-safe (mutual + self reference terminate)', 
 test('expandCascadeAborts emits one plain abort per session, no sessionId (Observation-safe)', async () => {
   const store = makeStore();
   const root = await store.addItem('acme', { prompt: 'root', kind: 'autopilot' });
-  const worker = await store.addItem('acme', { prompt: 'w', sessionId: root._id });
+  const worker = await store.addItem('acme', { prompt: 'w', reportsTo: root._id });
 
   const result = await store.expandCascadeAborts('acme', root._id, { target: 'cli' });
 
@@ -104,7 +104,8 @@ test('expandCascadeAborts emits one plain abort per session, no sessionId (Obser
     assert.equal(abortItem.abort, true);
     assert.ok(abortItem.abortTo, 'carries an abortTo');
     assert.equal(abortItem.target, 'cli', 'inherits the cascade target');
-    assert.equal(abortItem.sessionId, null, 'no sessionId → never enters the Observation feed');
+    assert.equal(abortItem.reportsTo, null, 'no reportsTo → never enters the Observation feed');
+    assert.ok(!('sessionId' in abortItem), 'the retired sessionId is not answered (LIN-4627)');
     assert.notEqual(abortItem.kind, 'autopilot', 'not an autopilot kind → feed-notify gate stays shut');
     assert.equal(abortItem.cascade, false, 'emitted aborts are plain — the runner never sees cascade');
     assert.equal(abortItem.prompt, null, 'an abort carries no prompt');

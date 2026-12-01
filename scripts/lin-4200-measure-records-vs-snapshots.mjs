@@ -292,8 +292,8 @@ export function parseFlushes(oplogLines) {
  * each session's first stop flush, by reason, and the late posts that no flush accounts for.
  */
 export function oplogCrossCheck({ lineages, oplogLines, anchorOfSession, toleranceMs = 5000 }) {
-  // The oplog names the RUNNER session only. Its anchor comes from the runner's session state (rootItemId),
-  // passed as `anchorOfSession` (session id -> rootItemId). The Harbour row sessionId is a different identifier
+  // The oplog names the RUNNER session only. Its anchor comes from the runner's session state (stepId),
+  // passed as `anchorOfSession` (session id -> stepId). The Harbour row sessionId is a different identifier
   // and is not used: the join through it found no sessions at all.
   const flushes = parseFlushes(oplogLines);
   const byAnchor = new Map();
@@ -363,7 +363,7 @@ export function oplogCrossCheck({ lineages, oplogLines, anchorOfSession, toleran
  *                         wake. Informational: nothing reads by the stamp, and the loader relabels it.
  *   split requests        raw documents of one request that resolve to the same current lineage (a re-post
  *                         split, one document per stamp). Reported raw, before the read.
- *   duplicate after read  loader records that repeat a (rootItemId, requestId). Must be 0.
+ *   duplicate after read  loader records that repeat a (stepId, requestId). Must be 0.
  *   phantom lineages      lineages whose only members are wake rows (a wake that never latched).
  *
  * `folded` is the loader's output (`listForAnchors`), `lineages` the lineageRecords output.
@@ -379,13 +379,13 @@ export function requestRecordAudit({ usageDocs, postingRows, folded, lineages })
     const posting = itemId === null ? undefined : postingOf.get(itemId);
     if (!posting) {
       orphanRecords += 1;
-      const entry = orphanByItem.get(itemId) || { itemId, stamp: doc.rootItemId ?? null, records: 0 };
+      const entry = orphanByItem.get(itemId) || { itemId, stamp: doc.stepId ?? null, records: 0 };
       entry.records += 1;
       orphanByItem.set(itemId, entry);
       continue;
     }
-    if (posting.kind === 'wake' && String(doc.rootItemId) === String(posting._id)) stampedAtWakeId += 1;
-    const key = `${posting.rootItemId}\u0000${doc.requestId}`;
+    if (posting.kind === 'wake' && String(doc.stepId) === String(posting._id)) stampedAtWakeId += 1;
+    const key = `${posting.stepId}\u0000${doc.requestId}`;
     perRequest.set(key, (perRequest.get(key) || 0) + 1);
   }
   let splitRequests = 0;
@@ -396,7 +396,7 @@ export function requestRecordAudit({ usageDocs, postingRows, folded, lineages })
   const seen = new Set();
   let duplicateAfterRead = 0;
   for (const record of folded) {
-    const key = `${record.rootItemId}\u0000${record.requestId}`;
+    const key = `${record.stepId}\u0000${record.requestId}`;
     if (seen.has(key)) duplicateAfterRead += 1;
     seen.add(key);
   }
@@ -508,19 +508,19 @@ export async function readWorkspace(db, urlKey, windowStart) {
   // The posting rows of the stored records, from dispatch-history alone (the loader's member source).
   const itemIds = [...new Set(usageDocs.filter(d => d.itemId !== null && d.itemId !== undefined).map(d => String(d.itemId)))];
   const postingRows = itemIds.length === 0 ? [] : await db.collection('dispatch-history')
-    .find({ urlKey, _id: { $in: itemIds } }, { projection: { _id: 1, rootItemId: 1, kind: 1 } }).toArray();
+    .find({ urlKey, _id: { $in: itemIds } }, { projection: { _id: 1, stepId: 1, kind: 1 } }).toArray();
   const windowFilter = { urlKey, dispatchedAt: { $gte: windowStart }, status: 'taken' };
   const windowRows = [
-    ...await db.collection('dispatch-queue').find(windowFilter, { projection: { _id: 1, rootItemId: 1 } }).toArray(),
-    ...await db.collection('dispatch-history').find(windowFilter, { projection: { _id: 1, rootItemId: 1 } }).toArray()
+    ...await db.collection('dispatch-queue').find(windowFilter, { projection: { _id: 1, stepId: 1 } }).toArray(),
+    ...await db.collection('dispatch-history').find(windowFilter, { projection: { _id: 1, stepId: 1 } }).toArray()
   ];
   // Lineage anchors are the CURRENT anchors of the window's rows and of the posting rows (never the stored stamp).
   const anchors = new Set([
-    ...windowRows.map(r => String(r.rootItemId || r._id)),
-    ...postingRows.map(r => String(r.rootItemId || r._id))
+    ...windowRows.map(r => String(r.stepId || r._id)),
+    ...postingRows.map(r => String(r.stepId || r._id))
   ]);
   const anchorList = [...anchors];
-  const anchorQuery = { urlKey, $or: [{ rootItemId: { $in: anchorList } }, { _id: { $in: anchorList } }] };
+  const anchorQuery = { urlKey, $or: [{ stepId: { $in: anchorList } }, { _id: { $in: anchorList } }] };
   const rows = [
     ...await db.collection('dispatch-queue').find(anchorQuery).toArray(),
     ...await db.collection('dispatch-history').find(anchorQuery).toArray()
@@ -561,9 +561,9 @@ async function main(argv) {
       const lineages = await lineageRecords({ fetchedRows: rows, identityRows: rows, requestSource: NO_REQUEST_RECORDS, urlKey });
       const byAnchor = new Map();
       for (const record of records) {
-        const list = byAnchor.get(record.rootItemId) || [];
+        const list = byAnchor.get(record.stepId) || [];
         list.push(record);
-        byAnchor.set(record.rootItemId, list);
+        byAnchor.set(record.stepId, list);
       }
       const results = lineages.map(lineage => classifyLineage({ lineage, records: byAnchor.get(lineage.anchor) || [] }));
       const requestRecords = requestRecordAudit({ usageDocs, postingRows, folded: records, lineages });
@@ -618,8 +618,8 @@ async function main(argv) {
     }
     const oplogLines = readFileSync(oplogPath, 'utf8').split('\n');
     const runnerState = JSON.parse(readFileSync(runnerStatePath, 'utf8')).sessions || {};
-    const anchorOfSession = Object.fromEntries(Object.entries(runnerState).filter(([, v]) => v && v.rootItemId)
-      .map(([id, v]) => [id, String(v.rootItemId)]));
+    const anchorOfSession = Object.fromEntries(Object.entries(runnerState).filter(([, v]) => v && v.stepId)
+      .map(([id, v]) => [id, String(v.stepId)]));
     for (const w of Object.values(perWorkspace)) {
       const cross = oplogCrossCheck({ lineages: w.lineages, oplogLines, anchorOfSession });
       w.oplogCrossCheck = cross;

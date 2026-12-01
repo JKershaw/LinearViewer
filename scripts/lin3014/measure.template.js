@@ -65,7 +65,7 @@ out({ population: 'heal-written (feedbackDigest.version 0), in window', n: H.cou
 out({ population: 'heal-written legacy (feedbackVersion absent + feedbackDigest object), in window', n: H.countDocuments({ ...Q, feedbackVersion: { $exists: false }, feedbackDigest: { $type: 'object' } }) });
 out({ population: 'legacy, unhealed, ALL urlKeys, outside window', byUrlKey: H.aggregate([{ $match: { dispatchedAt: { $lt: since }, feedbackVersion: { $exists: false }, feedbackDigest: { $exists: false } } }, { $group: { _id: '$urlKey', n: { $sum: 1 } } }, { $sort: { n: -1 } }]).toArray() });
 out({ population: 'abort rows (abort-harvest sources), in window', n: H.countDocuments({ ...Q, abort: true }), withDigestTerminalAborted: H.countDocuments({ ...Q, abort: true, 'feedbackDigest.terminal.status': 'aborted' }) });
-out({ population: 'lineage members (rootItemId set), in window', n: H.countDocuments({ ...Q, rootItemId: { $ne: null } }), lineages: H.distinct('rootItemId', { ...Q, rootItemId: { $ne: null } }).length });
+out({ population: 'lineage members (stepId set), in window', n: H.countDocuments({ ...Q, stepId: { $ne: null } }), lineages: H.distinct('stepId', { ...Q, stepId: { $ne: null } }).length });
 out({ population: 'rows whose feedback timestamps are NOT non-decreasing (lineageLastActivityMs risk), in window',
   n: H.aggregate([{ $match: Q }, { $project: { ok: { $reduce: { input: { $ifNull: ['$feedback.timestamp', []] }, initialValue: { prev: null, ok: true },
     in: { prev: '$$this', ok: { $and: ['$$value.ok', { $or: [{ $eq: ['$$value.prev', null] }, { $gte: ['$$this', '$$value.prev'] }] }] } } } } } }, { $match: { 'ok.ok': false } }, { $count: 'n' }]).toArray()[0]?.n ?? 0 });

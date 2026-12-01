@@ -122,7 +122,7 @@ describe('LIN-3254 — run-scoped propose mode at the turn core', () => {
 
     assert.strictEqual(proposals.length, 1, 'exactly one proposal persisted');
     assert.strictEqual(proposals[0].proposed, true);
-    assert.strictEqual(proposals[0].sessionId, 'sess-run');
+    assert.strictEqual(proposals[0].runId, 'sess-run');
     assert.strictEqual(proposals[0].prompt, 'do the next thing');
     assert.strictEqual(stores.addItemCalls.length, 0, 'propose mode dispatches nothing');
 

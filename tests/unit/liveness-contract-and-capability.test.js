@@ -59,8 +59,8 @@ describe('LIN-3258 static-import boundary', () => {
     // parked; it imports no store (its persistence helpers take a collection from their caller). LIN-4621: the one
     // 15-minute clock (RECENT_ACTIVITY_MS) replaced the detector's own copy; lib/recent-activity.js is a leaf holding
     // only that number (no imports).
-    // LIN-4624: lib/wire-names.js (the stored-name alias helpers) is pure and imports nothing.
-    assert.deepEqual(specifiers, ['./consumer-poll-warning.js', './dispatch-terminal.js', './recent-activity.js', './step-state.js', './wire-names.js']);
+    // LIN-4624 added lib/wire-names.js (the stored-name alias helpers); LIN-4627 deleted it, and the edge is read as `reportsTo`.
+    assert.deepEqual(specifiers, ['./consumer-poll-warning.js', './dispatch-terminal.js', './recent-activity.js', './step-state.js']);
   });
 
   test('lib/liveness-alarm-sweep.js imports no dispatch-store / provider / write path', () => {
@@ -71,8 +71,7 @@ describe('LIN-3258 static-import boundary', () => {
       './liveness-detectors.js',
       './pipeline-loops.js',
       './read-horizon.js',
-      './step-state.js', // LIN-4623: the parked waiter is the step-state rule's (isParkedWaiter); it was dispatch-terminal's marker read
-      './wire-names.js' // LIN-4624: the reports-to edge read through reportsToOf; pure, imports nothing
+      './step-state.js' // LIN-4623: the parked waiter is the step-state rule's (isParkedWaiter); it was dispatch-terminal's marker read
     ].sort());
   });
 });

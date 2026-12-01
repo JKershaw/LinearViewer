@@ -53,7 +53,7 @@ console.error(`population: ${rows.length} merged tickets, ${done.length} Done; s
 // 3. Per ticket: cost lineages and every lineage root's feedback (dispatch counts come from the runner's logs instead).
 for (const [n, t] of sample.entries()) {
   const cost = await get(`/issues/${t.id}/cost`);
-  for (const s of cost.workerSessions || []) await get(`/dispatch/${s.rootItemId}`);
+  for (const s of cost.workerSessions || []) await get(`/dispatch/${s.stepId}`);
   console.error(`${n + 1}/${sample.length} ${t.id} lineages=${(cost.workerSessions || []).length} calls=${calls}`);
 }
 writeFileSync(join(cache, '..', 'sample.json'), JSON.stringify({ population: rows.length, done: done.length, doneByMonth: Object.fromEntries(months.map((m) => [m, done.filter((r) => r.month === m).length])), sample: sample.map((s) => s.id), doneIds: done.map((r) => r.id) }));

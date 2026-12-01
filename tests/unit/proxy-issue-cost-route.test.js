@@ -368,7 +368,7 @@ describe('GET /api/proxy/issues/:identifier/cost — task-life read (LIN-4404, w
     const { app } = buildApp({ history: [row()] });
     const { body } = await get(app, '/api/proxy/issues/LIN-42/cost');
     assert.deepEqual(Object.keys(body), ['identifier', 'pricedUsd', 'totalUsd', 'unpriced', 'noTelemetryCount', 'unreadableCount', 'noLineage', 'workerSessions', 'appCalls', 'window']);
-    assert.deepEqual(Object.keys(body.workerSessions[0]), ['stepId', 'kind', 'dispatchedAt', 'harness', 'model', 'effort', 'costUsd', 'durationMs', 'tokens', 'byModel', 'dispatches', 'stepId']); // LIN-4624: the new name, additive and last
+    assert.deepEqual(Object.keys(body.workerSessions[0]), ['kind', 'dispatchedAt', 'harness', 'model', 'effort', 'costUsd', 'durationMs', 'tokens', 'byModel', 'dispatches', 'stepId']); // LIN-4627: the old step-id name is gone; the new name stays last
   });
 
   test('both listHistory calls carry no `since` (identity-bounded), and listInHorizon gets the explicit task-life Date', async () => {

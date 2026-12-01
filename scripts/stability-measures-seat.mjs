@@ -49,7 +49,7 @@ export function hasBlockedMarker(feedback) {
 
 /**
  * The dispatches to read for one finished task, from its /cost body (membership is /cost's: lib/step-membership.js
- * server side; the proxy's rows carry no rootItemId to group by here). Each lineage's `dispatches[].itemId`, or its
+ * server side; the proxy's rows carry no stepId to group by here). Each lineage's `dispatches[].itemId`, or its
  * root alone when /cost could not split it (`dispatches` null: no request records), counted as `rootOnly`.
  * → { memberIds, rootOnly } or { reason }.
  */
@@ -61,8 +61,8 @@ export function membersOf(cost) {
   let rootOnly = 0;
   for (const s of body.workerSessions) {
     if (Array.isArray(s.dispatches) && s.dispatches.length) { ids.push(...s.dispatches.map((d) => d.itemId)); continue; }
-    if (!s.rootItemId) return { reason: 'a lineage has neither dispatches nor a root id' };
-    ids.push(s.rootItemId);
+    if (!s.stepId) return { reason: 'a lineage has neither dispatches nor a root id' };
+    ids.push(s.stepId);
     rootOnly++;
   }
   if (ids.some((id) => !id)) return { reason: 'a dispatch has no item id' };

@@ -47,8 +47,11 @@ function renderedPrompts() {
   return out;
 }
 
-/** An R1 retired name in a prompt: `sessionId` as anything but a route's path parameter, or any other retired wire name. */
-const OLD_NAME = /(?<!:)\bsessionId\b|\b(?:stepId|passId|runId)\b/;
+/**
+ * A retired wire name in a prompt: `sessionId` as anything but a route's path parameter, any other retired field name,
+ * or (LIN-4627, the area lesson: R4 widens this to each name it retires) the records layer's old `"run"` field and kind.
+ */
+const OLD_NAME = /(?<!:)\bsessionId\b|\b(?:rootItemId|runRecordId|sessionGroupId)\b|"run"\s*:|\bkind=run\b|`"run"`/;
 
 export function oldNameLines() {
   const hits = [];
@@ -80,7 +83,10 @@ test('LIN-4624: the queued kickoff block keeps its heading (the kickoff prose lo
 test('LIN-4624: the census catches a planted old-name instruction', () => {
   assert.ok(OLD_NAME.test('Pass it as `sessionId` on every worker dispatch'));
   assert.ok(OLD_NAME.test('{ issueIdentifier, target, sessionId }'));
-  assert.ok(OLD_NAME.test('Every post carries the lineage\'s first item as `stepId`'));
-  assert.ok(OLD_NAME.test('the `passId` and `runId` of the row'));
+  assert.ok(OLD_NAME.test('Every post carries the lineage\'s first item as `rootItemId`'));
+  assert.ok(OLD_NAME.test('the `runRecordId` and `sessionGroupId` of the row'));
+  assert.ok(OLD_NAME.test('POST /api/proxy/records { "kind": "finding", "run": "<id>" }'));
+  assert.ok(OLD_NAME.test('GET /api/proxy/records?kind=run'));
+  assert.ok(!OLD_NAME.test('Every post carries the lineage\'s first item as `stepId`, filed under its `"pass"`'), 'the new names pass');
   assert.ok(!OLD_NAME.test('PATCH /api/dispatch/:sessionId/trim'), 'a route path parameter is not the field');
 });

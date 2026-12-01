@@ -101,18 +101,18 @@ test('the appended id reaches the consumer through the poll/take seam', async ()
   assert.ok(taken.prompt.includes(created._id));
 });
 
-test('a worker dispatch carrying the forwarded sessionId is stored untouched', async () => {
+test('a worker dispatch carrying the forwarded reportsTo is stored untouched', async () => {
   const store = makeStore();
   const autopilot = await dispatchKickoff(store, 'kickoff', {});
 
-  // The autopilot now spawns a worker, stamping its own id as sessionId. That
+  // The autopilot now spawns a worker, stamping its own id as reportsTo. That
   // worker is an ordinary (non-autopilot) dispatch — its prompt is not amended,
   // and the explicit link is preserved verbatim.
   const workerPrompt = 'Plan LIN-600.';
   const worker = await store.addItem('acme', {
     prompt: workerPrompt,
     kind: 'planning',
-    sessionId: autopilot._id
+    reportsTo: autopilot._id
   });
 
   assert.equal(worker.prompt, workerPrompt);
@@ -151,7 +151,7 @@ test('LIN-4025: a note to a running autopilot wakes its later workers back to th
   assert.equal(autopilotId, kickoff._id);
 
   // Its next worker is stamped with that id, and that worker's wake reaches it.
-  const worker = { _id: 'worker-1', sessionId: autopilotId, kind: 'planning', issueIdentifier: 'LIN-4024' };
+  const worker = { _id: 'worker-1', reportsTo: autopilotId, kind: 'planning', issueIdentifier: 'LIN-4024' };
   const wake = buildWakeFollowUp(worker, [{ message: '[done] plan written' }]);
   assert.equal(wake.followUpTo, kickoff._id);
 });
@@ -181,8 +181,8 @@ test('LIN-4025: a fresh autopilot kickoff still gets its own id block, including
   const plain = await dispatchKickoff(store, 'kickoff', {});
   assert.deepEqual(blockIds(plain.prompt), [plain._id]);
 
-  // A child run carries its parent's sessionId but no followUpTo: still a run root.
-  const child = await dispatchKickoff(store, 'child kickoff', { sessionId: 'parent-run-1' });
+  // A child run carries its parent's reportsTo but no followUpTo: still a run root.
+  const child = await dispatchKickoff(store, 'child kickoff', { reportsTo: 'parent-run-1' });
   assert.deepEqual(blockIds(child.prompt), [child._id]);
 });
 

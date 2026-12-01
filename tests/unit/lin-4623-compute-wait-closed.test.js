@@ -24,12 +24,12 @@ const NOW = Date.parse('2026-10-02T15:20:00.000Z');
 function rowsByLineage({ childStamp = null } = {}) {
   return new Map([
     [PARENT, [{
-      id: PARENT, kind: 'custom', status: 'taken', sessionId: null, followUpTo: null, issueIdentifier: 'LIN-3238',
+      id: PARENT, kind: 'custom', status: 'taken', reportsTo: null, followUpTo: null, issueIdentifier: 'LIN-3238',
       stepId: PARENT, dispatchedAt: '2026-10-02T14:14:00.000Z', resolvedAt: '2026-10-02T14:14:00.000Z', bookkeeping: null,
       feedback: [{ message: `[pending] waiting on the close-out session (dispatch ${CHILD}) to merge`, timestamp: '2026-10-02T15:04:38.966Z' }]
     }]],
     [CHILD, [{
-      id: CHILD, kind: 'close-out', status: 'taken', sessionId: PARENT, followUpTo: null, issueIdentifier: 'LIN-3238',
+      id: CHILD, kind: 'close-out', status: 'taken', reportsTo: PARENT, followUpTo: null, issueIdentifier: 'LIN-3238',
       stepId: CHILD, dispatchedAt: '2026-10-02T15:04:00.000Z', resolvedAt: '2026-10-02T15:04:00.000Z', bookkeeping: childStamp,
       feedback: [{ message: '[pending] I am waiting on the orchestrator to dispatch an implementation beat', timestamp: '2026-10-02T15:12:57.700Z' }]
     }]]

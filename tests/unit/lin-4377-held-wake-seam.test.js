@@ -64,7 +64,7 @@ async function run(world) {
 async function build(world, runId) {
   const row = await world.store.addItem(URL_KEY, {
     prompt: 'build it', kind: 'implementation', promptName: 'implementation', issueIdentifier: 'LIN-7',
-    target: 'cli', dispatchedBy: OWNER, subscription: 'terminal-only', ...(runId ? { sessionId: runId } : {})
+    target: 'cli', dispatchedBy: OWNER, subscription: 'terminal-only', ...(runId ? { reportsTo: runId } : {})
   });
   await world.store.takeItem(row._id, URL_KEY, TOKEN);
   return row;
@@ -201,7 +201,7 @@ describe('A4 — a rewrite never creates a wake the plan did not owe', () => {
       const calls = [];
       // Shaped like a real descriptor (`buildWakeFollowUp`), so a store that took it would mint it.
       const invented = {
-        followUpTo: 'someone', prompt: 'invented wake', queueIfBusy: true, sessionId: 'someone',
+        followUpTo: 'someone', prompt: 'invented wake', queueIfBusy: true, reportsTo: 'someone',
         subscription: 'terminal-only', kind: 'wake', issueIdentifier: 'LIN-7'
       };
       const stub = async (args) => {

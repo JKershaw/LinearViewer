@@ -64,7 +64,7 @@ describe('_deliverWake stamps a new wake with its target\'s step id', () => {
     // the stamp must come from the membership rule, not from `followUpTo`.
     const { store, queue } = await storeWith([
       historyRow('sup', 0, { kind: 'autopilot', stepId: 'step-x', runId: 'sup' }),
-      historyRow('worker', 1, { kind: 'implementation', sessionId: 'sup', runId: 'sup' })
+      historyRow('worker', 1, { kind: 'implementation', reportsTo: 'sup', runId: 'sup' })
     ]);
     await store.addFeedback('worker', URL_KEY, { message: '[done] built', stepId: 'worker' }, TOKEN);
     const wakes = (await queue.find({ urlKey: URL_KEY, kind: 'wake' }).toArray());
@@ -77,7 +77,7 @@ describe('_deliverWake stamps a new wake with its target\'s step id', () => {
   test('a [pending] wake (the unguarded enqueue) is stamped too', async () => {
     const { store, queue } = await storeWith([
       historyRow('sup', 0, { kind: 'autopilot', runId: 'sup' }),
-      historyRow('worker', 1, { kind: 'implementation', sessionId: 'sup', runId: 'sup' })
+      historyRow('worker', 1, { kind: 'implementation', reportsTo: 'sup', runId: 'sup' })
     ]);
     await store.addFeedback('worker', URL_KEY, { message: '[pending] waiting on CI', stepId: 'worker' }, TOKEN);
     const [wake] = await queue.find({ urlKey: URL_KEY, kind: 'wake' }).toArray();
@@ -88,7 +88,7 @@ describe('_deliverWake stamps a new wake with its target\'s step id', () => {
   test('a stamped wake is reached by the indexed member read once taken: the supervisor\'s step reads its [done]', async () => {
     const { store, history, queue } = await storeWith([
       historyRow('sup', 0, { kind: 'autopilot', runId: 'sup', bookkeeping: { at: at(2), by: 'closer', reason: 'handed-on' } }),
-      historyRow('worker', 1, { kind: 'implementation', sessionId: 'sup', runId: 'sup' })
+      historyRow('worker', 1, { kind: 'implementation', reportsTo: 'sup', runId: 'sup' })
     ]);
     await store.addFeedback('worker', URL_KEY, { message: '[done] built', stepId: 'worker' }, TOKEN);
     const [wake] = await queue.find({ urlKey: URL_KEY, kind: 'wake' }).toArray();

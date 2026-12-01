@@ -182,7 +182,7 @@ describe('a release from an unbound store says the holder did not run', () => {
     await store.takeItem(runRow._id, URL_KEY, 'orchestrator');
     const buildRow = await store.addItem(URL_KEY, {
       prompt: 'build it', kind: 'implementation', promptName: 'implementation', issueIdentifier: 'LIN-7',
-      target: 'cli', dispatchedBy: 'owner', subscription: 'terminal-only', sessionId: runRow._id
+      target: 'cli', dispatchedBy: 'owner', subscription: 'terminal-only', reportsTo: runRow._id
     });
     await store.takeItem(buildRow._id, URL_KEY, 'token-a');
     const archived = historyCollection._docs.find((d) => d._id === buildRow._id);
@@ -217,7 +217,7 @@ describe('a release from an unbound store says the holder did not run', () => {
 describe('every HALT_MODES entry stops a leftover', () => {
   const PR = 'https://github.com/o/r/pull/12';
   const done = { message: `[done] Built LIN-7. PR ${PR} is green.` };
-  const root = { _id: 'b', kind: 'implementation', promptName: 'implementation', target: 'cli', issueIdentifier: 'LIN-7', sessionId: 'a', feedback: [done] };
+  const root = { _id: 'b', kind: 'implementation', promptName: 'implementation', target: 'cli', issueIdentifier: 'LIN-7', reportsTo: 'a', feedback: [done] };
   const decide = (over = {}) => decideLeftover({ doc: root, entry: done, chain: [root], leftoverRows: [], ...over });
 
   test('the unhalted control queues', () => {

@@ -11,7 +11,7 @@ const buildRunView = buildRunViewOf;
 // LIN-3250 (S1 of LIN-2948) — the pure run view model: runId/title/steps/progress/
 // next/tierOf (beat 1) plus honest cost, time and waiting clocks (beat 2).
 
-// A worker loop in the reconstructed-session shape. `sessionId` is set by
+// A worker loop in the reconstructed-session shape. `reportsTo` is set by
 // default so the session is NOT standalone; override it (or omit it) to build
 // a standalone single-step session.
 function loop(overrides = {}) {
@@ -25,7 +25,7 @@ function loop(overrides = {}) {
     issueId: 'uuid-1',
     issueTitle: 'Task title',
     iteration: 1,
-    sessionId: 'sess-1',
+    reportsTo: 'sess-1',
     dispatchedAt: '2026-07-20T10:00:00.000Z',
     telemetry: { runtime: { ms: 1000 }, metrics: [], producedArtifacts: [] },
     feedback: [],
@@ -240,7 +240,7 @@ describe('run-view: progress over the fixed spine', () => {
 describe('run-view: the number is withheld, never guessed, for non-task runs', () => {
   test('a standalone single-step session shows "the step\'s own state" and no next', () => {
     const view = buildRunView(session([
-      loop({ loopId: 'solo', kind: 'research', sessionId: undefined, lineageId: 'solo' }),
+      loop({ loopId: 'solo', kind: 'research', reportsTo: undefined, lineageId: 'solo' }),
     ]));
     assert.equal(view.progress.mode, 'state');
     assert.equal(view.progress.reached, null);
@@ -515,7 +515,7 @@ describe('LIN-4621: a loop with no step view counts only the session\'s activity
   const at = (minAgo) => new Date(NOW - minAgo * 60_000).toISOString();
   const loop = (over) => ({ source: 'history', historyStatus: 'taken', agentState: 'running', kind: 'implementation',
     dispatchedAt: at(120), takenAt: at(119), resolvedAt: at(119), ...over });
-  const root = loop({ loopId: 's1', sessionId: 's1', kind: 'autopilot', terminalStatus: 'done', wakeMarker: null, feedback: [{ kind: 'assistant-text', message: '[done]', timestamp: at(60) }] });
+  const root = loop({ loopId: 's1', reportsTo: 's1', kind: 'autopilot', terminalStatus: 'done', wakeMarker: null, feedback: [{ kind: 'assistant-text', message: '[done]', timestamp: at(60) }] });
 
   test('a quiet worker posting only [stalled?] does not keep an ended run working', () => {
     const worker = loop({ loopId: 'w1', terminalStatus: null, wakeMarker: null, feedback: [

@@ -91,7 +91,7 @@ Response:
 
 **Stage write allowance (LIN-4468).** A token minted for a dispatched stage carries that stage's `writes` (`lib/stage-writes.js`) and the one ticket the stage works on. The proxy refuses any write the allowance does not list, with `403` and a message naming the allowance (`This stage's write allowance (none) does not permit createComment.`). A `one-comment` token may comment on its own ticket only, and a `ticket-fields` token may set only a ticket's state, project and priority, and its labels and comments, on its own ticket. A token with no stamp, or a `work` stamp, is unrestricted, as before.
 
-**Origin and run (LIN-4492).** Every proxy token records who minted it: `origin` is `dispatch` (Harbour minted it for a dispatched session) or `person` (a person holds it: the tokens page, the `+proxy` toggle, an owner-issued runner or agent copy, which acts as its owner, so a record written with it is filed as `person:<owner>` by design). A dispatch token also names the run it writes for (`runRecordId`): a stage, leftover or Periodical row names its own id, and a custom resume names the run it resumes. A token with no `origin` predates run identity. `writerOf` (`lib/run-lineage.js`) is the pure check that will refuse its records writes, with the reason, and never file it as a person; no records route calls it yet, so nothing is enforced until the records routes arrive (LIN-4493). Nothing in a request body sets these.
+**Origin and run (LIN-4492).** Every proxy token records who minted it: `origin` is `dispatch` (Harbour minted it for a dispatched session) or `person` (a person holds it: the tokens page, the `+proxy` toggle, an owner-issued runner or agent copy, which acts as its owner, so a record written with it is filed as `person:<owner>` by design). A dispatch token also names the pass it writes for (`passId`): a stage, leftover or Periodical row names its own id, and a custom resume names the run it resumes. A token with no `origin` predates run identity. `writerOf` (`lib/run-lineage.js`) is the pure check that will refuse its records writes, with the reason, and never file it as a person; no records route calls it yet, so nothing is enforced until the records routes arrive (LIN-4493). Nothing in a request body sets these.
 
 ### Scopes vs grants (LIN-3059)
 
@@ -660,7 +660,7 @@ GET /api/proxy/heartbeats
 - `runnerContractVersion` is the top-level `"version"` of the runner contract the consumer is pinned to
   (`lib/runner-kit/contract.json`), not the consumer's own `version`. `oldStepKeySessionCount` and
   `oldStepKeyOutboxCount` count its stored session records and outbox entries that still carry only the old
-  step key (`rootItemId`, no `stepId`); `0` is a reading (LIN-4632).
+  step key (its name before LIN-4624, with no `stepId`); `0` is a reading (LIN-4632).
 - `stale` is `true` when `ageMs` is greater than 3 x `fields.intervalMs`. `ageMs` uses Harbour's `receivedAt`;
   `clockSkewMs` is `receivedAt - sentAt`, reported and never corrected.
 - An entry disappears 15 minutes after its last beat. At most 20 instances are kept per workspace.
@@ -668,36 +668,6 @@ GET /api/proxy/heartbeats
 - Consumers send beats with `POST /api/dispatch/heartbeat` (dispatch token; see `docs/dispatch-integration.md`)
   or `POST /api/proxy/runner/heartbeat` (the runner `take` grant). Both answer `204`, or `400` for an
   invalid or over-4 KB body.
-
-#### Old Wire-Name Counts (LIN-4624)
-
-How often each Harbour input has heard an old wire name since the renames (R1 of LIN-4617), counted in the
-database across deploys and instances (`lib/wire-name-uses-store.js`). Read-only, no grant. The counts are
-instance-wide, not this workspace's: the old names retire for every workspace at once (R4, LIN-4627).
-
-```
-GET /api/proxy/wire-names
-```
-
-```json
-{
-  "countingSince": "2026-12-01T10:00:00.000Z",
-  "inputs": [
-    { "input": "proxy-dispatch", "oldName": "sessionId", "newName": "reportsTo",
-      "count": 0, "firstAt": null, "lastAt": null, "quietSince": "2026-12-01T10:00:00.000Z" }
-  ],
-  "values": [
-    { "input": "records-find", "field": "kind", "oldValue": "run", "newValue": "pass",
-      "count": 0, "firstAt": null, "lastAt": null, "quietSince": "2026-12-01T10:00:00.000Z" }
-  ]
-}
-```
-
-- Every row of the inbound-names table (`INBOUND_NAMES`, `INBOUND_VALUES` in `lib/wire-names.js`) is listed, zero
-  when unused.
-- `quietSince` is the date since which the row has read zero: its `lastAt`, else `countingSince`. R4's gate is every
-  row's `quietSince` at least 7 days old. `countingSince` is `null` until a build that counts has started.
-- It holds counts and Harbour's own input and field names only, never a body, a value, a workspace or a person.
 
 #### List Teams
 
@@ -1128,7 +1098,7 @@ completes:
   "spent": true,
   "text": "...",
   "tools": [{ "name": "get_comments", "arguments": {}, "phase": "result", "result": "..." }],
-  "proposals": [{ "proposed": true, "sessionId": "...", "prompt": "..." }],
+  "proposals": [{ "proposed": true, "runId": "...", "prompt": "..." }],
   "usage": { "prompt_tokens": 147, "completion_tokens": 33, "total_tokens": 180, "cost": 0.0004 },
   "model": "openai/gpt-5.4-mini"
 }
@@ -1177,7 +1147,7 @@ matching zero rows and returning an authoritative-looking `$0.00`.
   "pricedUsd": 22.78,
   "totalUsd": 22.83,
   "workerSessions": [
-    { "rootItemId": "…", "kind": "implementation", "dispatchedAt": "2026-08-01T10:00:00Z",
+    { "stepId": "…", "kind": "implementation", "dispatchedAt": "2026-08-01T10:00:00Z",
       "model": "claude-sonnet-5", "costUsd": 4.90, "durationMs": 154000,
       "tokens": { "inputTokens": "…", "outputTokens": "…", "cacheCreationInputTokens": "…",
                   "cacheCreation1hInputTokens": "…", "cacheReadInputTokens": "…" },
@@ -1215,7 +1185,7 @@ matching zero rows and returning an authoritative-looking `$0.00`.
   so its usage belongs to the lineage its build started, and a task with a follow-up
   chain is counted **once per lineage**, never once per dispatch row — summing rows
   directly would count that work once per dispatch. `workerSessions` reports one entry
-  per lineage (keyed by `rootItemId`), not per dispatch row.
+  per lineage (keyed by `stepId`), not per dispatch row.
 - **Per-dispatch detail (LIN-4263)**: each lineage row also carries `tokens` (the
   lineage's token sum) and `byModel` (requests, tokens and USD per model; records
   lineages only), and `dispatches`, one entry per dispatch in the lineage, in dispatch
@@ -1827,7 +1797,7 @@ When `maxTasks` is set, every worker dispatch stamped with this run's `sessionId
 {
   "success": true,
   "id": "9a3f...",
-  "sessionId": "9a3f...",
+  "runId": "9a3f...",
   "status": "queued",
   "kind": "autopilot",
   "promptName": "Autopilot (stack walk)",
@@ -2317,7 +2287,7 @@ The runner reports progress back as **free-form feedback entries** (it owns the 
 POST /api/proxy/dispatch
 Content-Type: application/json
 
-{ "prompt": "...", "promptName": "...", "kind": "implementation", "issueId": "...", "issueIdentifier": "LIN-42", "issueTitle": "...", "issueUrl": "...", "target": "cli", "repo": "...", "followUpTo": "...", "force": false, "sessionId": "...", "maxTasks": 50, "appendProxyContext": true }
+{ "prompt": "...", "promptName": "...", "kind": "implementation", "issueId": "...", "issueIdentifier": "LIN-42", "issueTitle": "...", "issueUrl": "...", "target": "cli", "repo": "...", "followUpTo": "...", "force": false, "reportsTo": "...", "maxTasks": 50, "appendProxyContext": true }
 ```
 
 | Field | Type | Required | Description |
@@ -2339,7 +2309,7 @@ Content-Type: application/json
 
 Returns `201`:
 ```json
-{ "id": "uuid", "status": "queued", "promptName": "...", "kind": "implementation", "issueIdentifier": "LIN-42", "target": "cli", "sessionId": null, "maxTasks": null, "dispatchedAt": "2026-06-06T11:32:25.111Z", "consumerLastSeenAt": "2026-06-06T09:10:00.000Z" }
+{ "id": "uuid", "status": "queued", "promptName": "...", "kind": "implementation", "issueIdentifier": "LIN-42", "target": "cli", "reportsTo": null, "maxTasks": null, "dispatchedAt": "2026-06-06T11:32:25.111Z", "consumerLastSeenAt": "2026-06-06T09:10:00.000Z" }
 ```
 
 **Consumer poll-recency warning (LIN-2885).** `consumerLastSeenAt` is the most recent `lastUsedAt` across the workspace's non-revoked consumer tokens, stamped once at enqueue time — `null` means no consumer token has ever polled/taken in this workspace ("never", not merely "not recently"). When that stamp is `null` or older than 20 minutes, the response also carries a top-level `warning` string naming the last poll time or "never":
@@ -2389,7 +2359,7 @@ Returns `409` — **task budget exhausted** (LIN-1751). A dispatch stamped with 
   "bound": "tasks",
   "count": 50,
   "maxTasks": 50,
-  "sessionId": "the-run's-own-dispatch-id"
+  "reportsTo": "the-run's-own-dispatch-id"
 }
 ```
 
@@ -2408,7 +2378,7 @@ Branch on `code`, not on the status: `409` is also used by the trashed-issue ref
 POST /api/proxy/recommend-and-dispatch
 Content-Type: application/json
 
-{ "issueIdentifier": "LIN-42", "target": "cli", "repo": "...", "sessionId": "...", "appendProxyContext": true }
+{ "issueIdentifier": "LIN-42", "target": "cli", "repo": "...", "reportsTo": "...", "appendProxyContext": true }
 ```
 
 Runs `/recommend` and forwards the recommended prompt straight into a dispatch — **server-side, in one call**. The prompt body never returns to you: you receive only the task header. This keeps the recommended prompt out of the orchestrator's context (autopilot invariant 4 — see `docs/autopilot.md` §8) and lets you read the task's `kind` without ever reading the prompt to classify it. Requires `readWrite`.
@@ -2451,14 +2421,14 @@ through the verb.
 
 Returns `201`:
 ```json
-{ "id": "uuid", "status": "queued", "kind": "plan", "promptName": "plan", "issueIdentifier": "LIN-42", "target": "cli", "sessionId": null, "dispatchedAt": "2026-06-06T11:32:25.111Z", "consumerLastSeenAt": "2026-06-06T09:10:00.000Z" }
+{ "id": "uuid", "status": "queued", "kind": "plan", "promptName": "plan", "issueIdentifier": "LIN-42", "target": "cli", "reportsTo": null, "dispatchedAt": "2026-06-06T11:32:25.111Z", "consumerLastSeenAt": "2026-06-06T09:10:00.000Z" }
 ```
 
 Carries the same `consumerLastSeenAt` stamp and, when stale/never, the same top-level `warning` as `POST /api/proxy/dispatch` above (LIN-2885) — it does not refuse the dispatch.
 
 With a `kind` override the response also carries `"override": true` and omits the descent fields (`deferredVia`/`descent`), since the override does not descend:
 ```json
-{ "id": "uuid", "status": "queued", "kind": "review", "promptName": "code review", "issueIdentifier": "LIN-42", "target": "cli", "sessionId": null, "dispatchedAt": "2026-06-06T11:32:25.111Z", "override": true }
+{ "id": "uuid", "status": "queued", "kind": "review", "promptName": "code review", "issueIdentifier": "LIN-42", "target": "cli", "reportsTo": null, "dispatchedAt": "2026-06-06T11:32:25.111Z", "override": true }
 ```
 
 `/recommend` can be slow (provider fetch + OpenRouter); the same whitespace-keepalive behaviour as `GET /recommend` applies, so don't set a client timeout below ~60s. Watch the returned `id` with `GET /api/proxy/dispatch/{id}` exactly as for a plain dispatch.
@@ -2511,7 +2481,7 @@ Notes:
   "target": "cli",
   "followUpTo": null,
   "force": false,
-  "sessionId": null,
+  "reportsTo": null,
   "maxTasks": null,
   "repo": null,
   "dispatchedAt": "...",
@@ -2566,7 +2536,7 @@ Returns only **this** item's prompt. For a session resumed via follow-ups, walk 
   "issueUrl": "...",
   "target": "cli",
   "followUpTo": null,
-  "sessionId": null,
+  "reportsTo": null,
   "dispatchedAt": "..."
 }
 ```
@@ -2584,7 +2554,7 @@ All query params optional. Merges the live queue and recent history, newest firs
 **Filter semantics (LIN-2079):** the filter runs on the **derived** status, so `status=taken` no longer returns rows that derive to `blocked` — query `status=blocked` for those. `total` follows the same filter. This is deliberate: it is what separates rows still being worked from rows parked waiting on a human. An unfiltered list returns the same rows as before; only the reported `status` string changes for the affected rows.
 
 ```json
-{ "items": [ { "id": "uuid", "status": "done", "promptName": "...", "issueIdentifier": "LIN-42", "issueUrl": "...", "target": "cli", "sessionId": null, "maxTasks": null, "dispatchedAt": "...", "resolvedAt": "...", "completedAt": "...", "closedAt": null, "closedReason": null, "feedbackCount": 10, "stepState": "done", "runState": "done", "stepLastActivityAt": "...", "consumerLastSeenAt": "2026-06-06T09:10:00.000Z", "consumerPollWarning": null } ], "total": 1, "truncated": false }
+{ "items": [ { "id": "uuid", "status": "done", "promptName": "...", "issueIdentifier": "LIN-42", "issueUrl": "...", "target": "cli", "reportsTo": null, "maxTasks": null, "dispatchedAt": "...", "resolvedAt": "...", "completedAt": "...", "closedAt": null, "closedReason": null, "feedbackCount": 10, "stepState": "done", "runState": "done", "stepLastActivityAt": "...", "consumerLastSeenAt": "2026-06-06T09:10:00.000Z", "consumerPollWarning": null } ], "total": 1, "truncated": false }
 ```
 
 **`consumerLastSeenAt` / `consumerPollWarning` (LIN-2885)** — same fields, same meaning as on `GET /api/proxy/dispatch/{id}` above: the enqueue-time poll-recency stamp, and a warning derived from the live poll recency on every read, only for `queued` rows (`null` for every other status; LIN-3367). Lets you spot a stale queued row directly from the list, without a per-item watch call.
@@ -2726,7 +2696,7 @@ tasks, each addressed (`to`) and each with a state that someone ends. Routes liv
 - `GET /api/proxy/records/:id[@v]`, `GET /api/proxy/records?…` (find, with `count`), `GET /api/proxy/tasks/:id/records` (show).
 
 Who a write is filed as is never read from the body (`by`). It comes from the credential: a person's credential
-files as `person:<accountId>`; a dispatch credential files as the stage of the run it names (`"run": "<id>"`), and
+files as `person:<accountId>`; a dispatch credential files as the stage of the pass it names (`"pass": "<id>"`), and
 is refused with a reason when it names no run, a run that ended, or a run in another dispatch lineage
 (lib/run-lineage.js `writerOf`). A credential minted before run identity (no `origin`) is refused.
 

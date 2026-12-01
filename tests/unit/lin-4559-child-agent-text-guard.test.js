@@ -238,7 +238,7 @@ describe('LIN-4559: a child [done] on the parent\'s row is not the run\'s termin
 describe('LIN-4559: Live Console and the task page read the parent as still running', () => {
   const liveRow = () => ({
     id: 'parent-1', _id: 'parent-1', issueIdentifier: 'LIN-9001', dispatchedAt: ago(200), resolvedAt: ago(195), status: 'taken',
-    feedback: liveParentFeedback(), kind: 'implementation', sessionId: null, runId: null, followUpTo: null,
+    feedback: liveParentFeedback(), kind: 'implementation', reportsTo: null, runId: null, followUpTo: null,
     promptName: 'implementation', prompt: 'do it', issueId: 'issue-1', issueTitle: 'A task', issueUrl: null,
     dispatchedBy: 'tester', target: 'cli', repo: 'LinearViewer', bookkeeping: null, stepId: 'parent-1', abort: false, abortTo: null
   });
@@ -290,7 +290,7 @@ describe('LIN-4559: a child [done] posted on the parent\'s row through the store
 
   const queued = (id, extra = {}) => ({
     _id: id, urlKey: URL_KEY, prompt: 'work', promptName: null, kind: 'implementation', target: 'cli', issueIdentifier: 'LIN-1',
-    dispatchedAt: new Date(NOW - 600000), dispatchedBy: null, followUpTo: null, abort: false, cascade: false, sessionId: null,
+    dispatchedAt: new Date(NOW - 600000), dispatchedBy: null, followUpTo: null, abort: false, cascade: false, reportsTo: null,
     stepId: id, passId: id, feedback: [], expiresAt: new Date('2099-01-01T00:00:00.000Z'), ...extra
   });
   const post = (id, message, kind, extra = {}) => dispatch.addFeedback(id, URL_KEY, { message, ...(kind ? { kind } : {}), ...extra }, null, null);
@@ -354,7 +354,7 @@ describe('LIN-4559: a child [done] on a subscribed row wakes no parent', () => {
     const wakesTo = (parentId) => [...collection._docs, ...historyCollection._docs].filter((d) => d.kind === 'wake' && d.followUpTo === parentId);
 
     const orchestrator = await store.addItem('acme', { prompt: 'run', kind: 'autopilot', issueIdentifier: 'LIN-42' });
-    const worker = await store.addItem('acme', { prompt: 'build', kind: 'implementation', issueIdentifier: 'LIN-42', sessionId: orchestrator._id, subscription: 'terminal-only' });
+    const worker = await store.addItem('acme', { prompt: 'build', kind: 'implementation', issueIdentifier: 'LIN-42', reportsTo: orchestrator._id, subscription: 'terminal-only' });
     await store.takeItem(worker._id, 'acme', 'tok');
 
     await store.addFeedback(worker._id, 'acme', { message: CHILD_DONE, kind: 'agent-text', agent: AGENT }, 'tok');

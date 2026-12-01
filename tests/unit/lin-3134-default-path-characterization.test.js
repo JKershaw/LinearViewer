@@ -114,9 +114,9 @@ const FORMAT_ITEM_KEYS = [
   'harness', 'id', 'issueId', 'issueIdentifier', 'issueTitle', 'issueUrl',
   'kind', 'maxTasks', 'model', 'periodicalId',
   'presetConfig', 'presetName', 'prompt', 'promptName', 'queueIfBusy', 'repo',
-  'stepId', 'runId', 'sessionId', 'stopAt', 'subscription',
+  'stopAt', 'subscription',
   'target', 'terminal', 'trimHistory', 'variant', 'waitForFollowUps', 'workspace',
-  // LIN-4624: the new names beside the old during the window (lib/wire-names.js).
+  // LIN-4627 (R4): the new names only.
   'reportsTo', 'runId', 'stepId'
 ].sort();
 
@@ -126,10 +126,10 @@ const FORMAT_HISTORY_ITEM_KEYS = [
   'followUpTo', 'force', 'harness', 'id', 'issueId', 'issueIdentifier',
   'issueTitle', 'issueUrl', 'kind', 'maxTasks', 'model',
   'periodicalId', 'presetConfig', 'presetName', 'prompt', 'promptName',
-  'queueIfBusy', 'repo', 'resolvedAt', 'stepId', 'runId',
-  'sessionId', 'status', 'stopAt', 'subscription', 'takenByTokenLabel', 'target',
+  'queueIfBusy', 'repo', 'resolvedAt',
+  'status', 'stopAt', 'subscription', 'takenByTokenLabel', 'target',
   'terminal', 'trimHistory', 'variant', 'waitForFollowUps',
-  // LIN-4624: the new names beside the old during the window (lib/wire-names.js).
+  // LIN-4627 (R4): the new names only.
   'reportsTo', 'runId', 'stepId'
 ].sort();
 
@@ -278,7 +278,7 @@ describe('S0 — addItem / archive document key sets (undeclared item)', () => {
   test('an undeclared wake row keeps the same key set (producingItem* present)', async () => {
     const { store } = makeStore();
     const doc = await store.addItem('acme', {
-      prompt: 'wake', kind: 'wake', sessionId: 'sess-1', producingItemId: 'prod-1', producingItemAttempt: 0
+      prompt: 'wake', kind: 'wake', reportsTo: 'sess-1', producingItemId: 'prod-1', producingItemAttempt: 0
     });
     assert.deepEqual(sortedKeys(doc), ADD_ITEM_DOC_KEYS);
     assertNoDeclaredFields(doc, 'wake row');
@@ -950,7 +950,7 @@ describe('S0 — flight-companion approve-follow-up branch (pbt)', () => {
   // B5 — lib/follow-up-dispatch.js dispatchSessionFollowUp (pbt), reached via approve-follow-up
   test('B5 MCP anchor: golden mint; prompt verbatim; token as field', async () => {
     const { app, captured } = fcApp({ anchorStatus: { harness: 'claude-code' } });
-    const res = await callRoute(app, 'post', FC_PATH, { sessionId: 'sess-done', prompt: 'next beat' });
+    const res = await callRoute(app, 'post', FC_PATH, { runId: 'sess-done', prompt: 'next beat' });
     assert.equal(res.status, 200, JSON.stringify(res.body));
     assertGoldenMint(captured.mintCalls, { createdBy: 'u1' });
     assert.equal(captured.items[0].prompt, 'next beat');
@@ -959,7 +959,7 @@ describe('S0 — flight-companion approve-follow-up branch (pbt)', () => {
 
   test('blank anchor: no mint; token stays null', async () => {
     const { app, captured } = fcApp({ anchorStatus: null });
-    const res = await callRoute(app, 'post', FC_PATH, { sessionId: 'sess-done', prompt: 'next beat' });
+    const res = await callRoute(app, 'post', FC_PATH, { runId: 'sess-done', prompt: 'next beat' });
     assert.equal(res.status, 200, JSON.stringify(res.body));
     assert.equal(captured.mintCalls.length, 0);
     assert.strictEqual(captured.items[0].bootstrapToken, null);

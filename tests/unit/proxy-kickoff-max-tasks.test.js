@@ -120,11 +120,11 @@ describe('LIN-1751 — end-to-end budget enforcement at the dispatch seam', () =
 
     const kickoff = await call(app, 'post', KICKOFF, { goal: 'stack walk', target: 'cli', maxTasks: 2 });
     assert.equal(kickoff.status, 201, JSON.stringify(kickoff.body));
-    const sessionId = kickoff.body.id;
+    const reportsTo = kickoff.body.id;
 
     // Task 1 — admitted (count 0 -> 1).
     const t1 = await call(app, 'post', DISPATCH, {
-      prompt: 'work on it', promptName: 'implementation', issueIdentifier: 'LIN-1', target: 'cli', sessionId
+      prompt: 'work on it', promptName: 'implementation', issueIdentifier: 'LIN-1', target: 'cli', reportsTo
     });
     assert.equal(t1.status, 201, JSON.stringify(t1.body));
 
@@ -132,7 +132,7 @@ describe('LIN-1751 — end-to-end budget enforcement at the dispatch seam', () =
     // once the budget is technically full (admitted below at count == budget).
     // Task 2 — admitted (count 1 -> 2, at budget).
     const t2 = await call(app, 'post', DISPATCH, {
-      prompt: 'work on it', promptName: 'implementation', issueIdentifier: 'LIN-2', target: 'cli', sessionId
+      prompt: 'work on it', promptName: 'implementation', issueIdentifier: 'LIN-2', target: 'cli', reportsTo
     });
     assert.equal(t2.status, 201, JSON.stringify(t2.body));
 
@@ -141,20 +141,21 @@ describe('LIN-1751 — end-to-end budget enforcement at the dispatch seam', () =
     // POST /dispatch, which carries the caller's prompt, so the next stage here
     // is a non-judging one.)
     const t1Review = await call(app, 'post', DISPATCH, {
-      prompt: 'close it out', promptName: 'close-out', issueIdentifier: 'LIN-1', target: 'cli', sessionId
+      prompt: 'close it out', promptName: 'close-out', issueIdentifier: 'LIN-1', target: 'cli', reportsTo
     });
     assert.equal(t1Review.status, 201, JSON.stringify(t1Review.body),
       'a dispatch continuing an already-counted task must never be refused');
 
     // Task 3 — a genuinely NEW distinct task past the budget: refused.
     const t3 = await call(app, 'post', DISPATCH, {
-      prompt: 'work on it', promptName: 'implementation', issueIdentifier: 'LIN-3', target: 'cli', sessionId
+      prompt: 'work on it', promptName: 'implementation', issueIdentifier: 'LIN-3', target: 'cli', reportsTo
     });
     assert.equal(t3.status, 409, JSON.stringify(t3.body));
     assert.equal(t3.body.code, 'BUDGET_EXHAUSTED');
     assert.equal(t3.body.maxTasks, 2);
     assert.equal(t3.body.count, 2);
-    assert.equal(t3.body.sessionId, sessionId);
+    assert.equal(t3.body.reportsTo, reportsTo);
+    assert.ok(!('sessionId' in t3.body), 'the retired sessionId is not answered (LIN-4627)');
   });
 
   test('wakes/beats/aborts under the same sessionId are never counted or refused', async () => {
@@ -162,23 +163,23 @@ describe('LIN-1751 — end-to-end budget enforcement at the dispatch seam', () =
     const app = buildApp({ dispatchQueueStore: store });
 
     const kickoff = await call(app, 'post', KICKOFF, { goal: 'stack walk', target: 'cli', maxTasks: 1 });
-    const sessionId = kickoff.body.id;
+    const reportsTo = kickoff.body.id;
 
     const t1 = await call(app, 'post', DISPATCH, {
-      prompt: 'work on it', promptName: 'implementation', issueIdentifier: 'LIN-1', target: 'cli', sessionId
+      prompt: 'work on it', promptName: 'implementation', issueIdentifier: 'LIN-1', target: 'cli', reportsTo
     });
     assert.equal(t1.status, 201, JSON.stringify(t1.body));
 
     // Budget is now full (1/1). A follow-up beat on task 1's own dispatch is
     // never refused — followUpTo dispatches are structurally excluded.
     const beat = await call(app, 'post', DISPATCH, {
-      prompt: 'one more thing', followUpTo: t1.body.id, sessionId
+      prompt: 'one more thing', followUpTo: t1.body.id, reportsTo
     });
     assert.equal(beat.status, 201, JSON.stringify(beat.body));
 
     // An abort under the same sessionId is never refused either.
     const abort = await call(app, 'post', DISPATCH, {
-      abort: true, abortTo: t1.body.id, sessionId
+      abort: true, abortTo: t1.body.id, reportsTo
     });
     assert.equal(abort.status, 201, JSON.stringify(abort.body));
   });
@@ -188,9 +189,9 @@ describe('LIN-1751 — end-to-end budget enforcement at the dispatch seam', () =
     const app = buildApp({ dispatchQueueStore: store });
 
     const kickoff = await call(app, 'post', KICKOFF, { goal: 'stack walk', target: 'cli', maxTasks: 1 });
-    const sessionId = kickoff.body.id;
+    const reportsTo = kickoff.body.id;
     await call(app, 'post', DISPATCH, {
-      prompt: 'work on it', promptName: 'implementation', issueIdentifier: 'LIN-1', target: 'cli', sessionId
+      prompt: 'work on it', promptName: 'implementation', issueIdentifier: 'LIN-1', target: 'cli', reportsTo
     });
 
     // No sessionId at all — can't be tied to the budgeted run, so it is admitted.
@@ -205,11 +206,11 @@ describe('LIN-1751 — end-to-end budget enforcement at the dispatch seam', () =
     const app = buildApp({ dispatchQueueStore: store });
 
     const kickoff = await call(app, 'post', KICKOFF, { goal: 'stack walk', target: 'cli' });
-    const sessionId = kickoff.body.id;
+    const reportsTo = kickoff.body.id;
 
     for (const id of ['LIN-1', 'LIN-2', 'LIN-3', 'LIN-4']) {
       const res = await call(app, 'post', DISPATCH, {
-        prompt: 'work on it', promptName: 'implementation', issueIdentifier: id, target: 'cli', sessionId
+        prompt: 'work on it', promptName: 'implementation', issueIdentifier: id, target: 'cli', reportsTo
       });
       assert.equal(res.status, 201, `${id}: ${JSON.stringify(res.body)}`);
     }
@@ -238,7 +239,7 @@ describe('LIN-2934 R4 (M9) — a CHILD kickoff dispatched under a budgeted coord
     // TEST-1 (not LIN-1): an issue-scoped kickoff resolves the real issue for
     // its prompt, so it must be a real identifier from the hermetic fixture.
     const child = await call(app, 'post', KICKOFF, {
-      goal: 'ship TEST-1', issueIdentifier: 'TEST-1', target: 'cli', sessionId: parentSessionId
+      goal: 'ship TEST-1', issueIdentifier: 'TEST-1', target: 'cli', reportsTo: parentSessionId
     });
     assert.equal(child.status, 201, JSON.stringify(child.body));
     assert.deepEqual(child.body.budgetPosition.tasks, { count: 1, maxTasks: 1 });
@@ -249,7 +250,7 @@ describe('LIN-2934 R4 (M9) — a CHILD kickoff dispatched under a budgeted coord
     // DUPLICATE_DISPATCH cooldown first, which would prove nothing about the
     // budget bound specifically.)
     const worker = await call(app, 'post', DISPATCH, {
-      prompt: 'work on it', promptName: 'implementation', issueIdentifier: 'TEST-2', target: 'cli', sessionId: parentSessionId
+      prompt: 'work on it', promptName: 'implementation', issueIdentifier: 'TEST-2', target: 'cli', reportsTo: parentSessionId
     });
     assert.equal(worker.status, 409, JSON.stringify(worker.body));
     assert.equal(worker.body.code, 'BUDGET_EXHAUSTED');

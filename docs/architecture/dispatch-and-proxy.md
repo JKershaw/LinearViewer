@@ -66,11 +66,11 @@ Items expire after 24 hours. Tokens are workspace-scoped. New dispatch tokens ex
 Feedback is append-only, **retained for the life of the project**, and requires strict token ownership.
 
 **Per-request usage (LIN-4198, piece 1 of LIN-4195).** A model request is one record in the
-`request-usage` collection (`lib/request-usage-store.js`), upserted on `{urlKey, rootItemId, requestId}`
+`request-usage` collection (`lib/request-usage-store.js`), upserted on `{urlKey, stepId, requestId}`
 (unique; the stamp is part of the upsert key, so a request posted under two anchors is two documents until the
 read folds them). Intake is
 `lib/request-usage-intake.js`, shared by `POST /api/dispatch/usage/:itemId` and `POST /api/proxy/runner/usage/:id`.
-- **Identity and metadata**: `rootItemId` is the posting row's anchor at post time (through `anchorOf`), stored as
+- **Identity and metadata**: `stepId` is the posting row's anchor at post time (through `anchorOf`), stored as
   an **informational stamp**: nothing reads by it (LIN-4212). It is never read from the body. `itemId` and
   `issueIdentifier` are stored from that row. Metadata (`harness`, `model`, `effort`, `lane`, `agent`, `at`) is set
   once, on insert.
@@ -88,7 +88,7 @@ read folds them). Intake is
 - **Lineage read (LIN-4212).** A record belongs to the lineage its posting row **currently** belongs to. A wake row
   is minted with its own id as anchor and re-pointed to its lineage root at its first tagged feedback, so a stamp
   taken before that latch names an anchor no row carries any more. `listForAnchors(urlKey, anchors)` therefore
-  resolves the member rows itself, from `dispatch-history` (`rootItemId` in `anchors`, no status or `isMember`
+  resolves the member rows itself, from `dispatch-history` (`stepId` in `anchors`, no status or `isMember`
   filter, so a posting row always counts); reads the records by `{urlKey, itemId}` (index in `lib/db-indexes.js`);
   relabels each record to its row's current anchor; drops a record whose `itemId` has no member row (no fallback
   to the stamp: that could double count a re-pointed row); and folds to one record per `requestId` (earliest

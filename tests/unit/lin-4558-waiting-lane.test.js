@@ -146,12 +146,12 @@ describe('LIN-4558 the waiting check recognises each runner wait line', () => {
 describe('LIN-4558 which child runs share the parent\'s run page', () => {
   const row = (loopId, over = {}) => ({
     loopId, workspaceUrlKey: 'acme', kind: 'worker', target: 'cli', issueIdentifier: `LIN-${loopId.length}`,
-    dispatchedAt: at(0), sessionId: null, followUpTo: null, ...over,
+    dispatchedAt: at(0), reportsTo: null, followUpTo: null, ...over,
   });
 
   test('under an autopilot window a parent and its child are one run page: the run page can link the child in page', () => {
-    const ap = { loopId: 'ap-1', workspaceUrlKey: 'acme', kind: 'autopilot', issueIdentifier: 'LIN-1', dispatchedAt: at(-1), sessionId: null, followUpTo: null };
-    const ids = buildSessionIdByLoop([ap, row('parent-1', { sessionId: 'ap-1' }), row('child-1', { sessionId: 'ap-1', parentSessionId: 'parent-1' })]);
+    const ap = { loopId: 'ap-1', workspaceUrlKey: 'acme', kind: 'autopilot', issueIdentifier: 'LIN-1', dispatchedAt: at(-1), reportsTo: null, followUpTo: null };
+    const ids = buildSessionIdByLoop([ap, row('parent-1', { reportsTo: 'ap-1' }), row('child-1', { reportsTo: 'ap-1', parentSessionId: 'parent-1' })]);
     assert.equal(ids.get('acme::child-1'), ids.get('acme::parent-1'));
   });
 

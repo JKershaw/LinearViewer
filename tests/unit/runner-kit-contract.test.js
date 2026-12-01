@@ -457,7 +457,7 @@ describe('contract table shape', () => {
   });
 
   test('is versioned and every row has the declared fields', () => {
-    assert.equal(TABLE.version, 2); // LIN-4624: bumped from 1 with the rename
+    assert.equal(TABLE.version, 3); // LIN-4624: bumped from 1 with the rename; LIN-4627: to 3, the old names refused
     for (const r of TABLE.rows) assert.deepEqual(checkRowShape(r), [], `${r.area}: ${r.case}`);
   });
 
@@ -820,18 +820,20 @@ describe('take posts what it dropped to the item (LIN-3857)', () => {
     const b = bodies.find((x) => x.message.startsWith('[subagent]'));
     assert.equal(b.kind, 'status');
     assert.equal(b.stepId, ITEM_ID);
-    assert.equal('stepId' in b, false, 'the kit sends the new name only (Harbour accepts both until R4)');
+    // LIN-4627: Harbour refuses the old step name 422, so the kit sends the step under its one name and no other.
+    assert.deepEqual(Object.keys(b).filter((k) => /step|root/i.test(k)), ['stepId'], 'the kit sends the step as `stepId` only');
   });
 
-  // LIN-4624: a kit upgraded while its sessions run reads ledger rows its earlier version wrote, which name the step by
-  // the old name. A follow-up to such a row continues the ORIGINAL step, never the follow-up row's own id.
-  test('a ledger row an earlier kit wrote (old step name, itemId repointed at a follow-up) still resolves to its step', () => {
+  // LIN-4624: a ledger row whose itemId was repointed at a follow-up names its ORIGINAL step: a follow-up to such a row
+  // continues that step, never the follow-up row's own id. (LIN-4627 retired the earlier kit's old step name; the row
+  // carries `stepId`.)
+  test('a ledger row whose itemId is a follow-up resolves to its original step', () => {
     const old = { items: { 'fu-2': { itemId: 'fu-2', agentId: 'agent-x', stepId: 'orig-1', state: 'done', takenAt: '2026-11-30T10:00:00.000Z' } } };
     const viaFollowUpRow = resolveFollowUp({ followUpTo: 'fu-2' }, old);
     assert.equal(viaFollowUpRow.action, 'continue');
     assert.equal(viaFollowUpRow.stepId, 'orig-1', 'the original step, not the follow-up row');
     const viaStep = resolveFollowUp({ followUpTo: 'orig-1' }, old);
-    assert.equal(viaStep.action, 'continue', 'a follow-up addressed to the original id finds the old-shape row');
+    assert.equal(viaStep.action, 'continue', 'a follow-up addressed to the original id finds the row');
     assert.equal(viaStep.stepId, 'orig-1');
   });
 

@@ -286,7 +286,7 @@ Content-Type: application/json
   the whole field), `runnerContractVersion` (positive integer: the top-level `"version"` of the runner
   contract the consumer is pinned to, `lib/runner-kit/contract.json`; not the consumer's own `version`),
   `oldStepKeySessionCount` and `oldStepKeyOutboxCount` (non-negative integers: how many stored session
-  records and outbox entries still carry only the old step key, `rootItemId` with no `stepId`; `0` is a
+  records and outbox entries still carry only the old step key (its name before LIN-4624) with no `stepId`; `0` is a
   reading, and a consumer that cannot count leaves the field out, which reads as unknown) (LIN-4632; each
   integer at most `Number.MAX_SAFE_INTEGER`). Send only what you actually measure; never a guess or a
   placeholder `0`.

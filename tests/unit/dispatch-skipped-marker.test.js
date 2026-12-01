@@ -115,7 +115,7 @@ test('dashboard: a run carrying only a [skipped] marker reads as ended (terminal
 test('cascade expansion still emits ordinary UNFORCED aborts for ordinary sessions', async () => {
   const store = makeStore();
   const root = await store.addItem('acme', { prompt: 'root', kind: 'autopilot' });
-  const worker = await store.addItem('acme', { prompt: 'w', sessionId: root._id });
+  const worker = await store.addItem('acme', { prompt: 'w', reportsTo: root._id });
 
   const { closed, count } = await store.expandCascadeAborts('acme', root._id, { target: 'cli' });
   assert.equal(count, 2);

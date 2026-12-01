@@ -86,7 +86,7 @@ export async function selectForWorkspace({ dispatchStore, urlKey, now }) {
   for (const c of sel.closes) {
     if (c.ownTerminalNow) { ownTerminalNow += 1; continue; } // closeLineageRows would not write it either
     if (!bandIds.has(c.id)) { outsideHorizon += 1; continue; }
-    // closeLineageRows re-asserts rootItemId at write time, so the write key is the
+    // closeLineageRows re-asserts stepId at write time, so the write key is the
     // row's CURRENT root, not the event root the selector matched it under (N1).
     writable.push({ ...c, currentRoot: ((byId.get(c.id))?.stepId || null) ?? c.stepId });
   }
@@ -205,7 +205,7 @@ export function buildReport({ perWorkspace, now, headSha, execute, stamped, rema
   L.push(`  not-member-at-event         ${String(sum(w => w.heldOpen['not-member-at-event'])).padStart(5)}   not yet in the lineage when the event happened`);
   L.push(`  membership-unresolved       ${String(sum(w => w.heldOpen['membership-unresolved'])).padStart(5)}   anchor unreadable: left open, never closed`);
   L.push(`  own-terminal-now            ${String(sum(w => w.ownTerminalNow)).padStart(5)}   closed live, then posted its own terminal: reads terminal already`);
-  L.push(`  no-rootItemId               ${String(sum(w => w.noRoot)).padStart(5)}   pre-LIN-1468 rows: no lineage to close in`);
+  L.push(`  no-stepId                   ${String(sum(w => w.noRoot)).padStart(5)}   pre-LIN-1468 rows: no lineage to close in`);
   L.push(`  older rows in touched lineages ${String(sum(w => w.outsideHorizon)).padStart(2)}   outside the 30d horizon: counted, NOT stamped (only lineages that share a row with the band are read, so this is not every older eligible row)`);
 
   if (execute) {

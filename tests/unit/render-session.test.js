@@ -1305,8 +1305,8 @@ describe('render-session: run-page header money (LIN-3250)', () => {
       sessionId: 'goal',
       seedIssue: null,
       loops: [
-        { loopId: 'g1', lineageId: 'g1', sessionId: 'goal', issueIdentifier: 'LIN-1', issueId: 'u1', issueTitle: 'Task one', iteration: 1, kind: 'implementation', dispatchedAt: '2026-07-04T10:00:00.000Z', terminalStatus: 'done', telemetry: { runtime: { ms: 1000 }, metrics: [], producedArtifacts: [] } },
-        { loopId: 'g2', lineageId: 'g2', sessionId: 'goal', issueIdentifier: 'LIN-2', issueId: 'u2', issueTitle: 'Task two', iteration: 1, kind: 'review', dispatchedAt: '2026-07-04T10:01:00.000Z', terminalStatus: 'done', telemetry: { runtime: { ms: 1000 }, metrics: [], producedArtifacts: [] } }
+        { loopId: 'g1', lineageId: 'g1', reportsTo: 'goal', issueIdentifier: 'LIN-1', issueId: 'u1', issueTitle: 'Task one', iteration: 1, kind: 'implementation', dispatchedAt: '2026-07-04T10:00:00.000Z', terminalStatus: 'done', telemetry: { runtime: { ms: 1000 }, metrics: [], producedArtifacts: [] } },
+        { loopId: 'g2', lineageId: 'g2', reportsTo: 'goal', issueIdentifier: 'LIN-2', issueId: 'u2', issueTitle: 'Task two', iteration: 1, kind: 'review', dispatchedAt: '2026-07-04T10:01:00.000Z', terminalStatus: 'done', telemetry: { runtime: { ms: 1000 }, metrics: [], producedArtifacts: [] } }
       ]
     });
     const goalHtml = renderSessionPage({ session: goalOnly, urlKey: 'ws-a' });
@@ -1328,7 +1328,7 @@ function costLoop(overrides = {}) {
     issueId: 'uuid-900',
     issueTitle: 'Task title',
     iteration: overrides.iteration ?? 1,
-    sessionId: 'sess-abc',
+    reportsTo: 'sess-abc',
     dispatchedAt: '2026-07-04T10:00:00.000Z',
     terminalStatus: 'done',
     feedback: [],

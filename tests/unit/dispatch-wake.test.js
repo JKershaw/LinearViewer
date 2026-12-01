@@ -31,7 +31,7 @@ import { createMockCollection } from '../fixtures/mock-collection.js';
 function makeChild(overrides = {}) {
   return {
     id: 'child-1',
-    sessionId: 'parent-S1',
+    reportsTo: 'parent-S1',
     subscription: 'terminal-only',
     kind: 'implementation',
     followUpTo: null,
@@ -50,7 +50,7 @@ describe('buildWakeFollowUp — descriptor shape', () => {
     const wake = buildWakeFollowUp(makeChild(), doneFeedback);
     assert.ok(wake, 'expected a descriptor');
     assert.equal(wake.followUpTo, 'parent-S1', 'addressed to the parent via the sessionId edge');
-    assert.equal(wake.sessionId, 'parent-S1', 'stays in the same session');
+    assert.equal(wake.reportsTo, 'parent-S1', 'stays in the same session');
     assert.equal(wake.queueIfBusy, true, 'waits rather than fails if the parent is mid-judgment');
     assert.equal(wake.subscription, 'terminal-only', 'the emitted wake carries a schema-valid enum');
     assert.equal(wake.kind, 'wake', 'kind:wake is the structural loop guard');
@@ -68,7 +68,7 @@ describe('buildWakeFollowUp — descriptor shape', () => {
     const wake = buildWakeFollowUp(makeChild(), doneFeedback);
     assert.deepEqual(
       Object.keys(wake).sort(),
-      ['followUpTo', 'issueIdentifier', 'kind', 'prompt', 'queueIfBusy', 'sessionId', 'subscription'].sort()
+      ['followUpTo', 'issueIdentifier', 'kind', 'prompt', 'queueIfBusy', 'reportsTo', 'subscription'].sort()
     );
     assert.ok(!('bootstrapToken' in wake), 'the builder never sets bootstrapToken');
     assert.equal(wake.issueIdentifier, 'LIN-42', 'the builder stamps the issue-scoping field (LIN-2121)');
@@ -143,7 +143,7 @@ describe('buildWakeFollowUp — the §5 bubbling matrix', () => {
     // The push-rails stepper resumes its warm worker with followUpTo: ROOT and
     // declares the up-chain edge with subscription: 'everything'. That beat MUST
     // wake the orchestrator on every boundary, incl. [pending], not just the first.
-    const beat = makeChild({ id: 'beat-2', subscription: 'everything', followUpTo: 'ROOT', sessionId: 'orchestrator-S1' });
+    const beat = makeChild({ id: 'beat-2', subscription: 'everything', followUpTo: 'ROOT', reportsTo: 'orchestrator-S1' });
     const wake = buildWakeFollowUp(beat, [{ message: '[pending] beat 2 done' }]);
     assert.ok(wake, 'a subscribed follow-up beat wakes its orchestrator');
     assert.equal(wake.followUpTo, 'orchestrator-S1', 'addressed to the orchestrator via sessionId, not ROOT');
@@ -161,28 +161,28 @@ describe('buildWakeFollowUp — loop-guard / null cases', () => {
     // because under §5 terminals always bubble, the old subscribe:false off-state
     // no longer exists. A wake follow-up is emitted kind:'wake', so feeding ITS
     // terminal event back through never produces another wake.
-    const wakeItem = { id: 'wake-1', sessionId: 'parent-S1', subscription: 'terminal-only', followUpTo: 'parent-S1', kind: 'wake' };
+    const wakeItem = { id: 'wake-1', reportsTo: 'parent-S1', subscription: 'terminal-only', followUpTo: 'parent-S1', kind: 'wake' };
     assert.equal(buildWakeFollowUp(wakeItem, doneFeedback), null);
     // The guard holds even for an `everything` wake and even on a [pending] marker.
-    const everythingWake = { id: 'wake-2', sessionId: 'parent-S1', subscription: 'everything', kind: 'wake' };
+    const everythingWake = { id: 'wake-2', reportsTo: 'parent-S1', subscription: 'everything', kind: 'wake' };
     assert.equal(buildWakeFollowUp(everythingWake, [{ message: '[pending] x' }]), null);
   });
 
   test('no sessionId → null (no parent edge to wake)', () => {
-    assert.equal(buildWakeFollowUp(makeChild({ sessionId: null }), doneFeedback), null);
+    assert.equal(buildWakeFollowUp(makeChild({ reportsTo: null }), doneFeedback), null);
   });
 
   test('self (id === sessionId) → null — the run owner must not wake itself', () => {
     assert.equal(buildWakeFollowUp(makeChild({ id: 'parent-S1' }), doneFeedback), null);
     // also via _id (the history-doc id field)
-    assert.equal(buildWakeFollowUp({ _id: 'parent-S1', sessionId: 'parent-S1', subscription: 'terminal-only', kind: 'implementation' }, doneFeedback), null);
+    assert.equal(buildWakeFollowUp({ _id: 'parent-S1', reportsTo: 'parent-S1', subscription: 'terminal-only', kind: 'implementation' }, doneFeedback), null);
   });
 
   test('a CHILD autopilot (distinct parent sessionId) DOES wake its coordinator (LIN-813)', () => {
     // An autopilot acting as a coordinator dispatches one task-altitude child
     // autopilot per task with sessionId = the coordinator's id; the child MUST wake
     // the coordinator up-chain when it finishes. Terminals bubble on any edge.
-    const childAp = makeChild({ id: 'child-ap', kind: 'autopilot', sessionId: 'head-S1' });
+    const childAp = makeChild({ id: 'child-ap', kind: 'autopilot', reportsTo: 'head-S1' });
     const wake = buildWakeFollowUp(childAp, doneFeedback);
     assert.ok(wake, 'a child autopilot wakes its dispatching coordinator');
     assert.equal(wake.followUpTo, 'head-S1', 'addressed to the coordinator via the sessionId edge');
@@ -191,9 +191,9 @@ describe('buildWakeFollowUp — loop-guard / null cases', () => {
 
   test("a coordinator's OWN kickoff never falls through — no sessionId, or sessionId === own id (LIN-813)", () => {
     // A top-level kickoff carries no parent edge → excluded by the sessionId guard.
-    assert.equal(buildWakeFollowUp(makeChild({ kind: 'autopilot', sessionId: null }), doneFeedback), null);
+    assert.equal(buildWakeFollowUp(makeChild({ kind: 'autopilot', reportsTo: null }), doneFeedback), null);
     // A run owner that stamped sessionId === its own id → excluded by the self-skip.
-    assert.equal(buildWakeFollowUp(makeChild({ id: 'head-S1', kind: 'autopilot', sessionId: 'head-S1' }), doneFeedback), null);
+    assert.equal(buildWakeFollowUp(makeChild({ id: 'head-S1', kind: 'autopilot', reportsTo: 'head-S1' }), doneFeedback), null);
   });
 
   test('non-terminal feedback → null', () => {
@@ -249,7 +249,7 @@ async function takenChild(store, overrides = {}) {
     prompt: 'do the thing',
     kind: 'implementation',
     issueIdentifier: 'LIN-42',
-    sessionId: 'parent-S1',
+    reportsTo: 'parent-S1',
     subscription: 'everything',
     ...overrides
   });
@@ -377,7 +377,7 @@ describe('addFeedback wake enqueue (effect + once-only)', () => {
     // terminates it must wake the coordinator up-chain.
     const childAp = await store.addItem(URL_KEY, {
       prompt: 'drive LIN-2', kind: 'autopilot', issueIdentifier: 'LIN-2',
-      sessionId: 'head-S1', subscription: 'everything'
+      reportsTo: 'head-S1', subscription: 'everything'
     });
     await store.takeItem(childAp._id, URL_KEY, 'token-a');
 
@@ -457,7 +457,7 @@ describe('addFeedback wake — edge ownership across a follow-up repoint (LIN-10
     const GRANDPARENT = 'grandparent-S1';
     const root = await store.addItem(URL_KEY, {
       prompt: 'stepper for LIN-1046', kind: 'autopilot', issueIdentifier: 'LIN-1046',
-      sessionId: GRANDPARENT, subscription: rootSub
+      reportsTo: GRANDPARENT, subscription: rootSub
     });
     await store.takeItem(root._id, URL_KEY, 'token-a');
 
@@ -465,7 +465,7 @@ describe('addFeedback wake — edge ownership across a follow-up repoint (LIN-10
     // which the runner uses to resume the stepper — the repoint target.
     const repoint = await store.addItem(URL_KEY, {
       prompt: 'grandchild wake', kind: 'wake', issueIdentifier: 'LIN-1046',
-      followUpTo: root._id, sessionId: root._id, subscription: 'terminal-only'
+      followUpTo: root._id, reportsTo: root._id, subscription: 'terminal-only'
     });
     await store.takeItem(repoint._id, URL_KEY, 'token-b');
 
@@ -566,7 +566,7 @@ describe('addFeedback wake — LIN-1165 self-loop guard', () => {
   // The exact LIN-1165 self-loop topology. A received wake item W (the doc that
   // RECEIVES the terminal feedback) whose followUpTo resolves to a REAL root R —
   // so `_resolveEdgeDoc` walks PAST W (the bug: the kind:'wake' guard is defeated)
-  // — and R's own edge points back at W (`R.sessionId === W._id`). Under the old
+  // — and R's own edge points back at W (`R.reportsTo === W._id`). Under the old
   // `buildWakeFollowUp(edgeDoc, …)` seam this minted a wake addressed to W: a
   // self-loop back into the producing item. Returns { wakeId, rootId }.
   async function seedSelfLoopTopology(store) {
@@ -576,7 +576,7 @@ describe('addFeedback wake — LIN-1165 self-loop guard', () => {
     await store.takeItem(root._id, URL_KEY, 'token-r');
     const wake = await store.addItem(URL_KEY, {
       prompt: 'received wake, now finishing', kind: 'wake', issueIdentifier: 'LIN-1165',
-      followUpTo: root._id, sessionId: root._id, subscription: 'terminal-only'
+      followUpTo: root._id, reportsTo: root._id, subscription: 'terminal-only'
     });
     await store.takeItem(wake._id, URL_KEY, 'token-w');
     // Close the loop on the resolved edge: R's own session points back at W, so the
@@ -646,12 +646,12 @@ describe('addFeedback wake — LIN-1165 self-loop guard', () => {
     const GP = 'grandparent-S1';
     const root = await store.addItem(URL_KEY, {
       prompt: 'stepper for LIN-1046', kind: 'autopilot', issueIdentifier: 'LIN-1046',
-      sessionId: GP, subscription: 'everything'
+      reportsTo: GP, subscription: 'everything'
     });
     await store.takeItem(root._id, URL_KEY, 'token-a');
     const repoint = await store.addItem(URL_KEY, {
       prompt: 'grandchild wake (resume target)', kind: 'wake', issueIdentifier: 'LIN-1046',
-      followUpTo: root._id, sessionId: root._id, subscription: 'terminal-only'
+      followUpTo: root._id, reportsTo: root._id, subscription: 'terminal-only'
     });
     await store.takeItem(repoint._id, URL_KEY, 'token-b');
 
@@ -694,19 +694,19 @@ describe('addFeedback wake — LIN-1357 per-(edge, producing item) terminal witn
     const PARENT = 'parent-S1';
     const beat1 = await store.addItem(URL_KEY, {
       prompt: 'stepper beat 1', kind: 'research', issueIdentifier: 'LIN-1357',
-      sessionId: PARENT, subscription
+      reportsTo: PARENT, subscription
     });
     await store.takeItem(beat1._id, URL_KEY, 'token-1');
 
     const beat2 = await store.addItem(URL_KEY, {
       prompt: 'stepper beat 2', kind: 'research', issueIdentifier: 'LIN-1357',
-      followUpTo: beat1._id, sessionId: PARENT, subscription, force: true
+      followUpTo: beat1._id, reportsTo: PARENT, subscription, force: true
     });
     await store.takeItem(beat2._id, URL_KEY, 'token-2');
 
     const beat3 = await store.addItem(URL_KEY, {
       prompt: 'stepper beat 3', kind: 'research', issueIdentifier: 'LIN-1357',
-      followUpTo: beat1._id, sessionId: PARENT, subscription, force: true
+      followUpTo: beat1._id, reportsTo: PARENT, subscription, force: true
     });
     await store.takeItem(beat3._id, URL_KEY, 'token-3');
 
@@ -816,13 +816,13 @@ describe('addFeedback wake — LIN-2078 abort-row exclusion', () => {
     // The item being aborted — the LIN-1471 child row.
     const child = await store.addItem(URL_KEY, {
       prompt: 'do the thing', kind: 'implementation', issueIdentifier: 'LIN-42',
-      sessionId: PARENT, subscription: 'everything'
+      reportsTo: PARENT, subscription: 'everything'
     });
     await store.takeItem(child._id, URL_KEY, 'token-child');
 
     // The abort item itself, sessioned to the same parent.
     const abortItem = await store.addItem(URL_KEY, {
-      abort: true, abortTo: child._id, sessionId: PARENT, subscription: 'everything', target: 'cli'
+      abort: true, abortTo: child._id, reportsTo: PARENT, subscription: 'everything', target: 'cli'
     });
     await store.takeItem(abortItem._id, URL_KEY, 'token-abort');
 
@@ -846,12 +846,12 @@ describe('addFeedback wake — LIN-2078 abort-row exclusion', () => {
 
     const child = await store.addItem(URL_KEY, {
       prompt: 'do the thing', kind: 'implementation', issueIdentifier: 'LIN-42',
-      sessionId: PARENT, subscription: 'everything'
+      reportsTo: PARENT, subscription: 'everything'
     });
     await store.takeItem(child._id, URL_KEY, 'token-child');
 
     const abortItem = await store.addItem(URL_KEY, {
-      abort: true, abortTo: child._id, sessionId: PARENT, subscription: 'everything', target: 'cli'
+      abort: true, abortTo: child._id, reportsTo: PARENT, subscription: 'everything', target: 'cli'
     });
     await store.takeItem(abortItem._id, URL_KEY, 'token-abort');
 
@@ -871,7 +871,7 @@ describe('addFeedback wake — LIN-2078 abort-row exclusion', () => {
     // No child row exists here — the target is already gone, which is exactly
     // why the runner rejects the abort with [failed] instead of [aborted].
     const abortItem = await store.addItem(URL_KEY, {
-      abort: true, abortTo: 'some-vanished-id', sessionId: PARENT, subscription: 'everything', target: 'cli'
+      abort: true, abortTo: 'some-vanished-id', reportsTo: PARENT, subscription: 'everything', target: 'cli'
     });
     await store.takeItem(abortItem._id, URL_KEY, 'token-abort');
 
@@ -966,7 +966,7 @@ describe('addFeedback wake — LIN-2297 class-aware once-only guard', () => {
     // (excluded, LIN-2078), and the aborted child's OWN row also posts
     // [aborted] (the LIN-1471 mirror) — the sole surviving channel.
     const abortItem = await store.addItem(URL_KEY, {
-      abort: true, abortTo: child._id, sessionId: PARENT, subscription: 'everything', target: 'cli'
+      abort: true, abortTo: child._id, reportsTo: PARENT, subscription: 'everything', target: 'cli'
     });
     await store.takeItem(abortItem._id, URL_KEY, 'token-abort');
 
@@ -1079,7 +1079,7 @@ describe('addFeedback wake — LIN-2331 regression: two-row production topology'
 
     const r1 = await store.addItem(URL_KEY, {
       prompt: 'do the thing', kind: 'implementation', issueIdentifier: 'LIN-42',
-      sessionId: PARENT, subscription: 'everything'
+      reportsTo: PARENT, subscription: 'everything'
     });
     await store.takeItem(r1._id, URL_KEY, 'token-r1');
 
@@ -1092,7 +1092,7 @@ describe('addFeedback wake — LIN-2331 regression: two-row production topology'
     // on R1 — this is what the single-row probe missed.
     const r2 = await store.addItem(URL_KEY, {
       prompt: 'resume after unblock', kind: 'implementation', issueIdentifier: 'LIN-42',
-      followUpTo: r1._id, sessionId: PARENT, subscription: 'everything'
+      followUpTo: r1._id, reportsTo: PARENT, subscription: 'everything'
     });
     await store.takeItem(r2._id, URL_KEY, 'token-r2');
 
@@ -1119,7 +1119,7 @@ describe('addFeedback wake — LIN-2331 regression: two-row production topology'
 
     const r1 = await store.addItem(URL_KEY, {
       prompt: 'do the thing', kind: 'implementation', issueIdentifier: 'LIN-42',
-      sessionId: PARENT, subscription: 'everything'
+      reportsTo: PARENT, subscription: 'everything'
     });
     await store.takeItem(r1._id, URL_KEY, 'token-r1');
     await store.addFeedback(r1._id, URL_KEY, { message: '[blocked] need a human' }, 'token-r1');
@@ -1127,7 +1127,7 @@ describe('addFeedback wake — LIN-2331 regression: two-row production topology'
 
     const r2 = await store.addItem(URL_KEY, {
       prompt: 'resume after unblock', kind: 'implementation', issueIdentifier: 'LIN-42',
-      followUpTo: r1._id, sessionId: PARENT, subscription: 'everything'
+      followUpTo: r1._id, reportsTo: PARENT, subscription: 'everything'
     });
     await store.takeItem(r2._id, URL_KEY, 'token-r2');
     await store.addFeedback(r2._id, URL_KEY, { message: '[blocked] blocked on something NEW' }, 'token-r2');
@@ -1135,7 +1135,7 @@ describe('addFeedback wake — LIN-2331 regression: two-row production topology'
 
     const r3 = await store.addItem(URL_KEY, {
       prompt: 'resume after second unblock', kind: 'implementation', issueIdentifier: 'LIN-42',
-      followUpTo: r2._id, sessionId: PARENT, subscription: 'everything'
+      followUpTo: r2._id, reportsTo: PARENT, subscription: 'everything'
     });
     await store.takeItem(r3._id, URL_KEY, 'token-r3');
     await store.addFeedback(r3._id, URL_KEY, { message: '[blocked] blocked on something ELSE AGAIN' }, 'token-r3');
@@ -1175,7 +1175,7 @@ describe('addFeedback wake — LIN-2331 regression: lineage-sibling done->failed
 
     const r1 = await store.addItem(URL_KEY, {
       prompt: 'do the thing', kind: 'implementation', issueIdentifier: 'LIN-42',
-      sessionId: PARENT, subscription: 'everything'
+      reportsTo: PARENT, subscription: 'everything'
     });
     await store.takeItem(r1._id, URL_KEY, 'token-r1');
 
@@ -1185,7 +1185,7 @@ describe('addFeedback wake — LIN-2331 regression: lineage-sibling done->failed
 
     const r2 = await store.addItem(URL_KEY, {
       prompt: 'follow-up after done', kind: 'implementation', issueIdentifier: 'LIN-42',
-      followUpTo: r1._id, sessionId: PARENT, subscription: 'everything'
+      followUpTo: r1._id, reportsTo: PARENT, subscription: 'everything'
     });
     await store.takeItem(r2._id, URL_KEY, 'token-r2');
 
@@ -1212,7 +1212,7 @@ describe('addFeedback wake — LIN-2331 regression: lineage-sibling done->failed
 
     const r1 = await store.addItem(URL_KEY, {
       prompt: 'do the thing', kind: 'implementation', issueIdentifier: 'LIN-42',
-      sessionId: PARENT, subscription: 'everything'
+      reportsTo: PARENT, subscription: 'everything'
     });
     await store.takeItem(r1._id, URL_KEY, 'token-r1');
     await store.addFeedback(r1._id, URL_KEY, { message: '[done] shipped' }, 'token-r1');
@@ -1220,7 +1220,7 @@ describe('addFeedback wake — LIN-2331 regression: lineage-sibling done->failed
 
     const r2 = await store.addItem(URL_KEY, {
       prompt: 'follow-up after done', kind: 'implementation', issueIdentifier: 'LIN-42',
-      followUpTo: r1._id, sessionId: PARENT, subscription: 'everything'
+      followUpTo: r1._id, reportsTo: PARENT, subscription: 'everything'
     });
     await store.takeItem(r2._id, URL_KEY, 'token-r2');
     await store.addFeedback(r2._id, URL_KEY, { message: '[failed] the follow-up failed' }, 'token-r2');
@@ -1228,7 +1228,7 @@ describe('addFeedback wake — LIN-2331 regression: lineage-sibling done->failed
 
     const r3 = await store.addItem(URL_KEY, {
       prompt: 'follow-up after failed', kind: 'implementation', issueIdentifier: 'LIN-42',
-      followUpTo: r2._id, sessionId: PARENT, subscription: 'everything'
+      followUpTo: r2._id, reportsTo: PARENT, subscription: 'everything'
     });
     await store.takeItem(r3._id, URL_KEY, 'token-r3');
     await store.addFeedback(r3._id, URL_KEY, { message: '[done] the retry shipped' }, 'token-r3');
@@ -1251,7 +1251,7 @@ describe('addFeedback wake — LIN-2331 regression: lineage-sibling done->failed
   test('negative control (unchanged): a genuine same-row re-report stays suppressed — [done] -> [done] on ONE row mints only one wake', async () => {
     const { store, collection, historyCollection } = makeStore();
     const PARENT = 'parent-S1';
-    const child = await takenChild(store, { sessionId: PARENT });
+    const child = await takenChild(store, { reportsTo: PARENT });
 
     await store.addFeedback(child._id, URL_KEY, { message: '[done] shipped' }, 'token-a');
     await store.addFeedback(child._id, URL_KEY, { message: '[done] shipped (re-reported)' }, 'token-a');
@@ -1264,7 +1264,7 @@ describe('addFeedback wake — LIN-2331 regression: lineage-sibling done->failed
   test('negative control (unchanged): [pending] -> [pending] on one row stays deliberately unguarded — mints two wakes', async () => {
     const { store, collection, historyCollection } = makeStore();
     const PARENT = 'parent-S1';
-    const child = await takenChild(store, { sessionId: PARENT });
+    const child = await takenChild(store, { reportsTo: PARENT });
 
     await store.addFeedback(child._id, URL_KEY, { message: '[pending] beat 1 done' }, 'token-a');
     await store.addFeedback(child._id, URL_KEY, { message: '[pending] beat 2 done' }, 'token-a');

@@ -118,7 +118,7 @@ test.afterEach(async () => {
 test.describe('runner kit local loop (LIN-3098 S2)', () => {
   test('poll → take (confirmed) → handoff → [done]; a subscribed child\'s [done] wake passes', async ({ request }) => {
     const parent = await enqueue(request, { prompt: 'parent step' });
-    const child = await enqueue(request, { prompt: 'child step', sessionId: parent.id, subscription: 'terminal-only' });
+    const child = await enqueue(request, { prompt: 'child step', reportsTo: parent.id, subscription: 'terminal-only' });
 
     const polled = await runner(['poll']);
     const by = Object.fromEntries(polled.decisions.map((d) => [d.id, d]));
@@ -182,7 +182,7 @@ test.describe('runner kit local loop (LIN-3098 S2)', () => {
       expect(strangerId).not.toBe(ownerAccountId);
       const res = await other.post(`/workspace/${urlKey}/api/dispatch`, {
         headers: { 'Content-Type': 'application/json' },
-        data: { prompt: 'stranger work', promptName: 'Stranger', harness: 'claude-code', target: 'cli', sessionId: kickoff.id, subscription: 'terminal-only' }
+        data: { prompt: 'stranger work', promptName: 'Stranger', harness: 'claude-code', target: 'cli', reportsTo: kickoff.id, subscription: 'terminal-only' }
       });
       expect(res.status(), await res.text()).toBe(201);
       foreign = (await res.json()).item;

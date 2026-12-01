@@ -321,7 +321,7 @@ async function viaSession(world, body) {
   return { ok: res.status === 201, status: res.status, body: res.body, itemId: res.body?.item?.id ?? null };
 }
 async function viaFc(world, parentId) {
-  const res = await callRoute(fcApp(world), 'post', FC_PATH, { sessionId: parentId, prompt: 'next beat' });
+  const res = await callRoute(fcApp(world), 'post', FC_PATH, { runId: parentId, prompt: 'next beat' });
   return { ok: res.status === 200, status: res.status, body: res.body, itemId: res.body?.itemId ?? null };
 }
 async function viaChat(world, parentId) {

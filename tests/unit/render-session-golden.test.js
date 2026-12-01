@@ -112,7 +112,7 @@ function costLoop(overrides = {}) {
     issueId: 'uuid-900',
     issueTitle: 'Task title',
     iteration: overrides.iteration ?? 1,
-    sessionId: 'sess-abc',
+    reportsTo: 'sess-abc',
     dispatchedAt: '2026-07-04T10:00:00.000Z',
     terminalStatus: 'done',
     feedback: [],

@@ -212,12 +212,13 @@ describe('DispatchQueueStore.resolveFollowUpRoot (only pin; shares the kind / se
     });
   });
 
-  test('a root row carrying both returns them unchanged; a row stored before LIN-4624 (only `sessionId`) reads as reportsTo', async () => {
+  test('a root row carrying both returns them unchanged', async () => {
     const { store, historyCollection } = makeStore();
-    await historyCollection.insertOne({ _id: 'root-2', urlKey: 'acme', kind: 'autopilot', sessionId: 'sess-9' });
+    await historyCollection.insertOne({ _id: 'root-2', urlKey: 'acme', kind: 'autopilot', reportsTo: 'sess-9' });
     assert.deepEqual(await store.resolveFollowUpRoot('acme', 'root-2'), {
       id: 'root-2', kind: 'autopilot', reportsTo: 'sess-9',
     });
+    // A stray stored `sessionId` beside reportsTo is not answered (LIN-4627 retired the old name).
     await historyCollection.insertOne({ _id: 'root-3', urlKey: 'acme', kind: 'autopilot', reportsTo: 'sess-8', sessionId: 'sess-8' });
     assert.deepEqual(await store.resolveFollowUpRoot('acme', 'root-3'), { id: 'root-3', kind: 'autopilot', reportsTo: 'sess-8' });
   });

@@ -6,7 +6,7 @@ Area notes for `runs-and-dispatch` in the registry. Format and rules: README.md.
 
 - A run-row field that is always present with a default is one entry in `RUN_FIELDS`
   (`lib/dispatch-fields.js`). A sparse field stays a conditional spread in `addItem`, `_archiveItem` and both
-  projections (`_formatItem`, `_formatHistoryItem`, as `runRecordId` is, LIN-4492), so other rows keep their key sets byte-identical.
+  projections (`_formatItem`, `_formatHistoryItem`, as `passId` is, LIN-4492), so other rows keep their key sets byte-identical.
 - Every exit from the queue but a take archives through `_archiveItem` (`lib/dispatch-store.js`), a new one too.
 - The wake path is `_planWake` (decide) then `_deliverWake` (deliver) in `lib/dispatch-store.js`,
   shared by `addFeedback` and the held-wake release (LIN-4373). Its guards (LIN-1059, 1165, 1357,

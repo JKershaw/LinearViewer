@@ -257,7 +257,7 @@ test.describe('Autopilot Observation page (first-class)', () => {
       expect(anchor.status()).toBe(201);
       const anchorId = (await anchor.json()).item.id;
       const worker = await page.request.post(`/workspace/${URL_KEY}/api/dispatch`, {
-        data: { prompt: 'implement', promptName: 'implementation', kind: 'implementation', issueIdentifier: 'LIN-911', issueTitle: 'Worker child', target: 'cli', sessionId: anchorId }
+        data: { prompt: 'implement', promptName: 'implementation', kind: 'implementation', issueIdentifier: 'LIN-911', issueTitle: 'Worker child', target: 'cli', reportsTo: anchorId }
       });
       expect(worker.status(), `worker seed failed: ${await worker.text()}`).toBe(201);
     }
@@ -359,7 +359,7 @@ test.describe('Autopilot Observation page (first-class)', () => {
       expect(anchor.status()).toBe(201);
       const anchorId = (await anchor.json()).item.id;
       const worker = await page.request.post(`/workspace/${URL_KEY}/api/dispatch`, {
-        data: { prompt: 'implement', promptName: 'implementation', kind: 'implementation', issueIdentifier: 'LIN-934', issueTitle: 'Running worker', target: 'cli', sessionId: anchorId }
+        data: { prompt: 'implement', promptName: 'implementation', kind: 'implementation', issueIdentifier: 'LIN-934', issueTitle: 'Running worker', target: 'cli', reportsTo: anchorId }
       });
       expect(worker.status(), `worker seed failed: ${await worker.text()}`).toBe(201);
       const workerId = (await worker.json()).item.id;

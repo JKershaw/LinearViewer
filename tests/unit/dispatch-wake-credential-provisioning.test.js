@@ -111,7 +111,7 @@ describe('LIN-1430 S2 — the honest witness: real mint -> exchange -> validate 
     // mint on. The child's own harness is irrelevant to the donor decision
     // (pinned separately in the donor-rule describe block below).
     const parent = await dispatchQueueStore.addItem(URL_KEY, { prompt: 'parent work', kind: 'implementation', harness: 'claude-code' });
-    const child = await takenChild(dispatchQueueStore, { sessionId: parent._id }, 'consumer');
+    const child = await takenChild(dispatchQueueStore, { reportsTo: parent._id }, 'consumer');
 
     const app = buildApp({ dispatchQueueStore, dispatchTokenStore, proxyTokenStore });
     const res = await call(app, 'post', `/api/dispatch/feedback/${child._id}`, { message: '[done] shipped' }, consumerToken);
@@ -150,7 +150,7 @@ describe('LIN-1430 S2 — the honest witness: real mint -> exchange -> validate 
     };
 
     const parent = await dispatchQueueStore.addItem(URL_KEY, { prompt: 'parent work', kind: 'implementation', harness: 'claude-code' });
-    const child = await takenChild(dispatchQueueStore, { sessionId: parent._id }, 'harbour');
+    const child = await takenChild(dispatchQueueStore, { reportsTo: parent._id }, 'harbour');
 
     const app = express();
     app.use(express.json());
@@ -187,7 +187,7 @@ describe('LIN-1430 S2 — the honest witness: real mint -> exchange -> validate 
     const { token: consumerToken } = await dispatchTokenStore.createToken(URL_KEY, 'consumer', 'account-A');
 
     const parent = await dispatchQueueStore.addItem(URL_KEY, { prompt: 'parent work', kind: 'implementation', harness: 'claude-code' });
-    const child = await takenChild(dispatchQueueStore, { sessionId: parent._id }, 'consumer');
+    const child = await takenChild(dispatchQueueStore, { reportsTo: parent._id }, 'consumer');
 
     // proxyTokenStore null — the workspace has no proxy configured at all.
     const app = buildApp({ dispatchQueueStore, dispatchTokenStore, proxyTokenStore: null });
@@ -220,7 +220,7 @@ describe('LIN-1430 S2 — donor rule: parent stored harness decides, never the c
   test('parent claude-code + child opencode -> token required (mismatched pair pins the donor)', async () => {
     const { store, collection, historyCollection } = makeStore();
     const parent = await store.addItem(URL_KEY, { prompt: 'parent work', kind: 'implementation', harness: 'claude-code' });
-    const child = await takenChild(store, { sessionId: parent._id, harness: 'opencode' });
+    const child = await takenChild(store, { reportsTo: parent._id, harness: 'opencode' });
     const { calls, fn } = makeCallback();
 
     await store.addFeedback(child._id, URL_KEY, { message: '[done] shipped' }, 'token-a', fn);
@@ -234,7 +234,7 @@ describe('LIN-1430 S2 — donor rule: parent stored harness decides, never the c
   test('parent opencode + child claude-code -> token forbidden, wake still enqueues (matched-pair confusion pinned)', async () => {
     const { store, collection, historyCollection } = makeStore();
     const parent = await store.addItem(URL_KEY, { prompt: 'parent work', kind: 'implementation', harness: 'opencode' });
-    const child = await takenChild(store, { sessionId: parent._id, harness: 'claude-code' });
+    const child = await takenChild(store, { reportsTo: parent._id, harness: 'claude-code' });
     const { calls, fn } = makeCallback();
 
     const res = await store.addFeedback(child._id, URL_KEY, { message: '[done] shipped' }, 'token-a', fn);
@@ -249,7 +249,7 @@ describe('LIN-1430 S2 — donor rule: parent stored harness decides, never the c
   test('explicit opencode parent, no child harness override -> no token', async () => {
     const { store, collection, historyCollection } = makeStore();
     const parent = await store.addItem(URL_KEY, { prompt: 'parent work', kind: 'implementation', harness: 'opencode' });
-    const child = await takenChild(store, { sessionId: parent._id });
+    const child = await takenChild(store, { reportsTo: parent._id });
     const { fn } = makeCallback();
 
     await store.addFeedback(child._id, URL_KEY, { message: '[done] shipped' }, 'token-a', fn);
@@ -266,9 +266,9 @@ describe('LIN-1430 S2 — donor rule: parent stored harness decides, never the c
   // would silently reproduce the LIN-1428 stall.
   test('DELIBERATE: null stored parent harness -> token REQUIRED (fail toward provisioning)', async () => {
     const { store, collection, historyCollection } = makeStore();
-    // No parent seeded at all -> getItemStatus(urlKey, sessionId) resolves
+    // No parent seeded at all -> getItemStatus(urlKey, reportsTo) resolves
     // null, identically to a stored-but-null harness (parentStatus?.harness ?? null).
-    const child = await takenChild(store, { sessionId: 'unseeded-parent-S1' });
+    const child = await takenChild(store, { reportsTo: 'unseeded-parent-S1' });
     const { calls, fn } = makeCallback();
 
     const res = await store.addFeedback(child._id, URL_KEY, { message: '[done] shipped' }, 'token-a', fn);
@@ -283,7 +283,7 @@ describe('LIN-1430 S2 — donor rule: parent stored harness decides, never the c
   test('no callback provided (existing callers) -> byte-identical to pre-S2: no donor lookup side effect on bootstrapToken', async () => {
     const { store, collection, historyCollection } = makeStore();
     const parent = await store.addItem(URL_KEY, { prompt: 'parent work', kind: 'implementation', harness: 'claude-code' });
-    const child = await takenChild(store, { sessionId: parent._id });
+    const child = await takenChild(store, { reportsTo: parent._id });
 
     const res = await store.addFeedback(child._id, URL_KEY, { message: '[done] shipped' }, 'token-a');
 
@@ -301,7 +301,7 @@ describe('LIN-1430 S2 — provisioning failure is retryable, never loses feedbac
     const logMock = t.mock.method(console, 'log', () => {});
     const { store, collection, historyCollection } = makeStore();
     const parent = await store.addItem(URL_KEY, { prompt: 'parent work', kind: 'implementation', harness: 'claude-code' });
-    const child = await takenChild(store, { sessionId: parent._id });
+    const child = await takenChild(store, { reportsTo: parent._id });
 
     // A genuine TRANSIENT failure — the mint was reachable, attempted, and threw.
     // Only this class withdraws the wake. A STRUCTURAL miss (ownerless caller, no
@@ -346,7 +346,7 @@ describe('LIN-1430 S2 — provisioning failure is retryable, never loses feedbac
     const logMock = t.mock.method(console, 'log', () => {});
     const { store, collection, historyCollection } = makeStore();
     const parent = await store.addItem(URL_KEY, { prompt: 'parent work', kind: 'implementation', harness: 'claude-code' });
-    const child = await takenChild(store, { sessionId: parent._id });
+    const child = await takenChild(store, { reportsTo: parent._id });
 
     const degradingCallback = async () => ({ token: null, reason: null, degraded: 'no-token-owner' });
     const res = await store.addFeedback(child._id, URL_KEY, { message: '[done] shipped' }, 'token-a', degradingCallback);
@@ -381,7 +381,7 @@ describe('LIN-1430 S2 — provisioning failure is retryable, never loses feedbac
   test('already-woke-for-this-item still suppresses correctly with a provisioning callback present (LIN-1357 coverage preserved)', async () => {
     const { store, historyCollection } = makeStore();
     const parent = await store.addItem(URL_KEY, { prompt: 'parent work', kind: 'implementation', harness: 'opencode' });
-    const child = await takenChild(store, { sessionId: parent._id });
+    const child = await takenChild(store, { reportsTo: parent._id });
 
     // Simulate a concurrent duplicate terminal having already won the CAS by
     // pre-setting the witness directly on the archived doc.

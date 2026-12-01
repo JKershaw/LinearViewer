@@ -126,7 +126,7 @@ describe('LIN-4080 ruling — every other path into a stopped run stays refused,
     const run = await stoppedRun(store);
 
     await assert.rejects(
-      () => dispatch(store, { sessionId: run._id, force: true }, { kind: 'research', personOriginated: true }),
+      () => dispatch(store, { reportsTo: run._id, force: true }, { kind: 'research', personOriginated: true }),
       (err) => err.status === 409 && err.runStopped?.code === 'RUN_STOPPED'
     );
   });
@@ -136,7 +136,7 @@ describe('LIN-4080 ruling — every other path into a stopped run stays refused,
     const run = await stoppedRun(store);
 
     await assert.rejects(
-      () => dispatch(store, { followUpTo: run._id, sessionId: run._id, stepId: run._id, force: true }, { personOriginated: true }),
+      () => dispatch(store, { followUpTo: run._id, reportsTo: run._id, stepId: run._id, force: true }, { personOriginated: true }),
       (err) => err.status === 409 && err.runStopped?.code === 'RUN_STOPPED'
     );
   });
@@ -166,7 +166,7 @@ describe('LIN-4080 ruling — every other path into a stopped run stays refused,
     const run = await stoppedRun(store);
 
     await assert.rejects(
-      () => dispatch(store, { sessionId: run._id, force: true }, { kind: 'research' }),
+      () => dispatch(store, { reportsTo: run._id, force: true }, { kind: 'research' }),
       (err) => err.status === 409 && err.runStopped?.code === 'RUN_STOPPED'
     );
   });

@@ -1194,7 +1194,7 @@ test.describe('LIN-2716: reload persists and resumes the session', () => {
 // events and were never persisted — a proposal on screen when the page
 // reloaded rendered as NOTHING after it (not an interactive card, not a
 // read-only one, not a note that one existed). These tests pin the corrected
-// behaviour: a proposal's {sessionId, prompt} round-trips through the same
+// behaviour: a proposal's {runId, prompt} round-trips through the same
 // sessionStorage persistence LIN-2716 built, and on reload re-renders as a
 // READ-ONLY card. The live proposal id is gone after a reload (the SSE
 // stream and its correlation state do not survive one), so the approve path
@@ -1208,7 +1208,7 @@ test.describe('LIN-2772: a restored proposal re-renders read-only after reload',
   });
 
   test('a proposal visible before reload re-renders after it, read-only, with no reachable approve control', async ({ page }) => {
-    const proposal = { proposed: true, sessionId: 'sess-2772', prompt: 'Approve dispatching a follow-up run to close LIN-2772?' };
+    const proposal = { proposed: true, runId: 'sess-2772', prompt: 'Approve dispatching a follow-up run to close LIN-2772?' };
     const proposalFrame = ['tool', { phase: 'proposed', id: 't1', name: 'send_follow_up', result: JSON.stringify(proposal) }];
     await mockTurn(page, { toolFrames: [proposalFrame], token: 'ack' });
 
@@ -1565,7 +1565,7 @@ test.describe('LIN-3361: expandable grouped tool rows, folded decisions and read
       toolFrames: [
         toolCall('a', 'get_stack', {}), toolCall('b', 'list_active_sessions', {}), toolCall('c', 'get_session', { sessionId: 's1' }),
         toolResult('a', 'get_stack', {}), toolResult('b', 'list_active_sessions', []), toolResult('c', 'get_session', {}),
-        ['tool', { phase: 'proposed', id: 'p', name: 'send_follow_up', result: JSON.stringify({ proposed: true, sessionId: 'sess-1', prompt: 'go' }) }],
+        ['tool', { phase: 'proposed', id: 'p', name: 'send_follow_up', result: JSON.stringify({ proposed: true, runId: 'sess-1', prompt: 'go' }) }],
         toolCall('d', 'get_stack', {}), toolResult('d', 'get_stack', {}),
       ],
     });

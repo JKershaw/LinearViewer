@@ -10,7 +10,7 @@
  *   - PLACEMENT: the run gate refuses before `finalizePrompt` (step 7), so no
  *     bootstrap credential is minted and nothing is enqueued.
  *   - `force: true` does NOT bypass it.
- *   - the Q1 entry gate: a follow-up / sessionId worker / abort / cascade / wake
+ *   - the Q1 entry gate: a follow-up / reportsTo worker / abort / cascade / wake
  *     row never runs the gate (those are continuations, not runs).
  *   - the refusal contract: 429 + RUN_LIMIT_REACHED, `freeTier.used === true`,
  *     numeric `runsUsed`, a `Retry-After` consistent with `resetsAt`; and 503 +
@@ -108,7 +108,7 @@ describe('createDispatchItem — run-limit guard, placement and order (LIN-3238)
 
   for (const [name, fields] of [
     ['follow-up', { followUpTo: 'prior' }],
-    ['session worker', { sessionId: 'run-1' }],
+    ['session worker', { reportsTo: 'run-1' }],
     ['abort', { abort: true, abortTo: 'some-session' }],
     ['cascade', { cascade: true, abort: true, abortTo: 'some-session' }]
   ]) {

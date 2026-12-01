@@ -38,13 +38,13 @@ function autopilot(store, urlKey = URL_KEY) {
   return store.addItem(urlKey, { prompt: 'run', kind: 'autopilot', issueIdentifier: 'LIN-42' });
 }
 
-/** A worker the run dispatched: its `sessionId` names the run. */
+/** A worker the run dispatched: its `reportsTo` names the run. */
 function worker(store, runId, overrides = {}) {
   return store.addItem(URL_KEY, {
     prompt: 'research',
     kind: 'research',
     issueIdentifier: 'LIN-42',
-    sessionId: runId,
+    reportsTo: runId,
     subscription: 'terminal-only',
     ...overrides
   });

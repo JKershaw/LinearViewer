@@ -43,13 +43,13 @@ function historyItem({ id, target }) {
   };
 }
 
-// A second loop in `anchorId`'s lineage: sessionId + stepId both point at
+// A second loop in `anchorId`'s lineage: reportsTo + stepId both point at
 // the anchor, and it dispatches LATER, so it is the lineage tail. `kind` is not
 // 'autopilot' so it never becomes its own session anchor.
 function lineageTailItem(anchorId, tailId) {
   return {
     ...historyItem({ id: tailId, target: 'cli' }),
-    sessionId: anchorId,
+    reportsTo: anchorId,
     stepId: anchorId,
     kind: 'implementation',
     dispatchedAt: new Date(Date.now() - 15 * 60 * 1000).toISOString(),
@@ -239,17 +239,17 @@ describe('approve-follow-up behaves identically through the extraction', () => {
     {
       name: 'success (terminal cli anchor)',
       stores: () => makeStores({ history: [historyItem({ id: 'sess-done', target: 'cli' })] }),
-      body: { sessionId: 'sess-done', prompt: 'next beat' },
+      body: { runId: 'sess-done', prompt: 'next beat' },
     },
     {
       name: 'unknown session (404)',
       stores: () => makeStores({ history: [] }),
-      body: { sessionId: 'sess-done', prompt: 'next beat' },
+      body: { runId: 'sess-done', prompt: 'next beat' },
     },
     {
       name: 'dash anchor (422)',
       stores: () => makeStores({ history: [historyItem({ id: 'sess-done', target: 'dash' })] }),
-      body: { sessionId: 'sess-done', prompt: 'next beat' },
+      body: { runId: 'sess-done', prompt: 'next beat' },
     },
     {
       name: 'transient declaration fault (503)',
@@ -258,7 +258,7 @@ describe('approve-follow-up behaves identically through the extraction', () => {
         anchorStatus: { harness: 'claude-code' },
         grantDeclaration: async () => { throw new Error('store read fault'); },
       }),
-      body: { sessionId: 'sess-done', prompt: 'next beat' },
+      body: { runId: 'sess-done', prompt: 'next beat' },
     },
     {
       name: 'structural grant refusal (422)',
@@ -270,7 +270,7 @@ describe('approve-follow-up behaves identically through the extraction', () => {
           record: { grants: [], workspaceId: 'ws-acme', site: 'acme', ownerAccountId: 'owner-1' },
         }),
       }),
-      body: { sessionId: 'sess-done', prompt: 'next beat' },
+      body: { runId: 'sess-done', prompt: 'next beat' },
     },
   ];
 
@@ -281,7 +281,7 @@ describe('approve-follow-up behaves identically through the extraction', () => {
 
       const http = await post(mountRoute(routeStores), c.body);
       const outcome = await dispatchSessionFollowUp(helperOptions(helperStores, {
-        sessionId: c.body.sessionId,
+        sessionId: c.body.runId,
         prompt: c.body.prompt,
       }));
 
@@ -345,13 +345,13 @@ describe('LIN-3383 — dispatchSessionFollowUp is owner-only', () => {
 
   test('FC approve-follow-up: a non-owner gets 422 (not the flag-off 403), nothing enqueued; the owner still enqueues', async () => {
     const refused = makeStores({ history: anchorHistory() });
-    const r = await post(mountRoute(refused, { ownerCheck: async () => ({ status: 'not-owner' }) }), { sessionId: 'sess-done', prompt: 'next beat' });
+    const r = await post(mountRoute(refused, { ownerCheck: async () => ({ status: 'not-owner' }) }), { runId: 'sess-done', prompt: 'next beat' });
     assert.strictEqual(r.status, 422);
     assert.strictEqual(r.body.code, 'RUNNER_OWNER_ONLY');
     assert.strictEqual(refused.addItemCalls.length, 0);
 
     const allowed = makeStores({ history: anchorHistory() });
-    const o = await post(mountRoute(allowed), { sessionId: 'sess-done', prompt: 'next beat' });
+    const o = await post(mountRoute(allowed), { runId: 'sess-done', prompt: 'next beat' });
     assert.strictEqual(o.status, 200);
     assert.strictEqual(allowed.addItemCalls.length, 1);
   });

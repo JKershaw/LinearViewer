@@ -58,7 +58,7 @@ function orchestrator(overrides = {}) {
     status: 'taken',
     resolvedAt: '2026-06-22T10:01:00.000Z', // take-time — NOT completion
     kind: 'autopilot',
-    sessionId: null,
+    reportsTo: null,
     feedback: done(AP_DONE),
     ...overrides
   };
@@ -78,7 +78,7 @@ function worker(id, issueIdentifier, dispatchedAt, overrides = {}) {
     status: 'taken',
     resolvedAt: dispatchedAt, // take-time lands right after dispatch
     kind: 'implementation',
-    sessionId: null,
+    reportsTo: null,
     feedback: done(new Date(new Date(dispatchedAt).getTime() + 30 * 60000).toISOString()),
     ...overrides
   };
@@ -91,14 +91,15 @@ function loopsFrom(historyItems) {
 // ─── sessionId pass-through ───────────────────────────────────────────────────
 
 describe('sessionId on the Loop record', () => {
-  test('_buildLoops carries sessionId through from the dispatch item', () => {
-    const [loop] = loopsFrom([worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { sessionId: SESSION_ID })]);
-    assert.strictEqual(loop.sessionId, SESSION_ID);
+  test('_buildLoops carries reportsTo through from the dispatch item', () => {
+    const [loop] = loopsFrom([worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { reportsTo: SESSION_ID })]);
+    assert.strictEqual(loop.reportsTo, SESSION_ID);
+    assert.ok(!('sessionId' in loop), 'the loop no longer carries the retired sessionId (LIN-4627)');
   });
 
-  test('sessionId defaults to null when absent', () => {
+  test('reportsTo defaults to null when absent', () => {
     const [loop] = loopsFrom([worker('w1', CHILD, '2026-06-22T10:30:00.000Z')]);
-    assert.strictEqual(loop.sessionId, null);
+    assert.strictEqual(loop.reportsTo, null);
   });
 });
 
@@ -108,10 +109,10 @@ describe('explicit sessionId grouping (multi-task / spin-off)', () => {
   test('an epic descent that spawns a subtask reconstructs as ONE session', () => {
     const loops = loopsFrom([
       orchestrator(),
-      worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { sessionId: SESSION_ID }),
-      worker('w2', CHILD, '2026-06-22T11:30:00.000Z', { sessionId: SESSION_ID, promptName: 'breakdown', kind: 'breakdown' }),
+      worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { reportsTo: SESSION_ID }),
+      worker('w2', CHILD, '2026-06-22T11:30:00.000Z', { reportsTo: SESSION_ID, promptName: 'breakdown', kind: 'breakdown' }),
       // The breakdown spawned LIN-595; a later worker targets that brand-new issue.
-      worker('w3', SPAWNED, '2026-06-22T12:00:00.000Z', { sessionId: SESSION_ID })
+      worker('w3', SPAWNED, '2026-06-22T12:00:00.000Z', { reportsTo: SESSION_ID })
     ]);
     // No issue graph needed: explicit sessionId groups across identifiers.
     const sessions = buildRuns(loops, { now: NOW });
@@ -129,7 +130,7 @@ describe('explicit sessionId grouping (multi-task / spin-off)', () => {
   test('completedAt is the latest terminal feedback time, not take-time resolvedAt', () => {
     const loops = loopsFrom([
       orchestrator(),
-      worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { sessionId: SESSION_ID })
+      worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { reportsTo: SESSION_ID })
     ]);
     const [s] = buildRuns(loops, { now: NOW });
     // Orchestrator's [done] at 13:00 is the latest; resolvedAt values are far earlier.
@@ -140,8 +141,8 @@ describe('explicit sessionId grouping (multi-task / spin-off)', () => {
     const loops = loopsFrom([
       orchestrator(),
       // w1 finished, but w2 has NO terminal feedback marker — still running.
-      worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { sessionId: SESSION_ID }),
-      worker('w2', SPAWNED, '2026-06-22T11:30:00.000Z', { sessionId: SESSION_ID, feedback: [] })
+      worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { reportsTo: SESSION_ID }),
+      worker('w2', SPAWNED, '2026-06-22T11:30:00.000Z', { reportsTo: SESSION_ID, feedback: [] })
     ]);
     const [s] = buildRuns(loops, { now: NOW });
     // One subtask terminal + others still in progress must NOT report done.
@@ -151,8 +152,8 @@ describe('explicit sessionId grouping (multi-task / spin-off)', () => {
   test('completedAt is the latest terminal time once every loop is terminal (LIN-637)', () => {
     const loops = loopsFrom([
       orchestrator(),
-      worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { sessionId: SESSION_ID }),
-      worker('w2', SPAWNED, '2026-06-22T11:30:00.000Z', { sessionId: SESSION_ID })
+      worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { reportsTo: SESSION_ID }),
+      worker('w2', SPAWNED, '2026-06-22T11:30:00.000Z', { reportsTo: SESSION_ID })
     ]);
     const [s] = buildRuns(loops, { now: NOW });
     // All loops terminal → latest marker is the orchestrator's [done] at 13:00.
@@ -208,7 +209,7 @@ describe('inference fallback over an injected issue graph', () => {
   test('a worker stamped for another session is never stolen by inference', () => {
     const loops = loopsFrom([
       orchestrator(),
-      worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { sessionId: 'other-session' })
+      worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { reportsTo: 'other-session' })
     ]);
     const sessions = buildRuns(loops, { issueGraph: ISSUE_GRAPH, now: NOW });
     // w1 is a descendant in window, but explicitly owned by 'other-session', so
@@ -232,11 +233,11 @@ describe('taskPosition (LIN-2934)', () => {
   test('taskPosition excludes rows carrying followUpTo, even when explicitly stamped with the run\'s own sessionId (N1/T4, M08)', () => {
     const loops = loopsFrom([
       orchestrator({ maxTasks: 5 }),
-      worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { sessionId: SESSION_ID }),
+      worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { reportsTo: SESSION_ID }),
       // A wake/liveness nudge on another task: carries the run's own
       // sessionId (so it's in the session's wider loop set) AND followUpTo
       // (so the seam itself never counted it as a fresh task dispatch).
-      worker('w2', SPAWNED, '2026-06-22T11:00:00.000Z', { sessionId: SESSION_ID, followUpTo: 'w1' })
+      worker('w2', SPAWNED, '2026-06-22T11:00:00.000Z', { reportsTo: SESSION_ID, followUpTo: 'w1' })
     ]);
     const [s] = buildRuns(loops, { now: NOW });
 
@@ -254,8 +255,8 @@ describe('taskPosition (LIN-2934)', () => {
     const localGraph = { parentOf: { [SPAWNED]: EPIC, [GRANDCHILD]: EPIC } };
     const loops = loopsFrom([
       orchestrator({ maxTasks: 5 }),
-      worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { sessionId: SESSION_ID }),
-      worker('w2', SPAWNED, '2026-06-22T11:00:00.000Z', { sessionId: SESSION_ID }),
+      worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { reportsTo: SESSION_ID }),
+      worker('w2', SPAWNED, '2026-06-22T11:00:00.000Z', { reportsTo: SESSION_ID }),
       // Inference-attached (no sessionId) — a THIRD, otherwise-uncounted
       // task. Must not inflate the distinct-task count the seam never saw.
       worker('w3', GRANDCHILD, '2026-06-22T11:30:00.000Z')
@@ -269,7 +270,7 @@ describe('taskPosition (LIN-2934)', () => {
   test('taskPosition is null when no bound is declared', () => {
     const loops = loopsFrom([
       orchestrator(),
-      worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { sessionId: SESSION_ID })
+      worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { reportsTo: SESSION_ID })
     ]);
     const [s] = buildRuns(loops, { now: NOW });
     assert.strictEqual(s.taskPosition, null);
@@ -277,7 +278,7 @@ describe('taskPosition (LIN-2934)', () => {
 
   test('an anchorless (orphan) session reports taskPosition as null — there is no run row to read a bound from', () => {
     const loops = loopsFrom([
-      worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { sessionId: 'orphaned-session' })
+      worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { reportsTo: 'orphaned-session' })
     ]);
     const sessions = buildRuns(loops, { now: NOW });
     const s = sessions.find(x => x.sessionId === 'orphaned-session');
@@ -290,8 +291,8 @@ describe('taskPosition (LIN-2934)', () => {
 describe('orphan sessionId group (orchestrator absent)', () => {
   test('workers referencing an aged-out orchestrator form an anchorless session', () => {
     const loops = loopsFrom([
-      worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { sessionId: 'ghost' }),
-      worker('w2', SPAWNED, '2026-06-22T11:00:00.000Z', { sessionId: 'ghost' })
+      worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { reportsTo: 'ghost' }),
+      worker('w2', SPAWNED, '2026-06-22T11:00:00.000Z', { reportsTo: 'ghost' })
     ]);
     const sessions = buildRuns(loops, { now: NOW });
 
@@ -338,7 +339,7 @@ describe('standalone single-loop sessions (LIN-1194)', () => {
   test('a loop already claimed by an autopilot session is never double-emitted as standalone', () => {
     const loops = loopsFrom([
       orchestrator(),
-      worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { sessionId: SESSION_ID })
+      worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { reportsTo: SESSION_ID })
     ]);
     const sessions = buildRuns(loops, { now: NOW });
     // Exactly one session (the autopilot one); w1 is claimed, not standalone.
@@ -350,7 +351,7 @@ describe('standalone single-loop sessions (LIN-1194)', () => {
   test('an explicit-sessionId worker is grouped, not made standalone', () => {
     // Orchestrator absent → orphan group path (pass 2), still NOT a standalone.
     const loops = loopsFrom([
-      worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { sessionId: 'ghost' })
+      worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { reportsTo: 'ghost' })
     ]);
     const sessions = buildRuns(loops, { now: NOW });
     assert.strictEqual(sessions.length, 1);
@@ -423,7 +424,7 @@ describe('follow-up thread stitching by followUpTo (LIN-1292)', () => {
   test('a follow-up on an autopilot worker stitches into the existing autopilot session', () => {
     const loops = loopsFrom([
       orchestrator(),
-      worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { sessionId: SESSION_ID }),
+      worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { reportsTo: SESSION_ID }),
       // A human follow-up reply to w1's dispatch: no sessionId of its own, so
       // without the stitch it would fall to pass 3 as a standalone session.
       worker('reply1', CHILD, '2026-06-22T11:00:00.000Z', { followUpTo: 'w1' })
@@ -521,7 +522,7 @@ describe('durable-group follow-up stitch by runId (LIN-1341)', () => {
   test('a stamped follow-up on an autopilot worker composes with sessionId grouping (group id == the autopilot session id)', () => {
     const loops = loopsFrom([
       orchestrator(),
-      worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { sessionId: SESSION_ID }),
+      worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { reportsTo: SESSION_ID }),
       // The worker's own group id is its sessionId (dispatch-store.js addItem
       // precedence); the reply inherits it, so it lands in the SAME autopilot
       // session without any special-casing in the stitch pass.
@@ -618,7 +619,7 @@ describe('deploy-boundary straddle merge (LIN-1393)', () => {
     // is already truthy by the time 2.5a resolves group 'b' to its root.
     const loops = loopsFrom([
       orchestrator(),
-      worker('a', CHILD, '2026-06-22T10:30:00.000Z', { sessionId: SESSION_ID }),
+      worker('a', CHILD, '2026-06-22T10:30:00.000Z', { reportsTo: SESSION_ID }),
       worker('b', UNRELATED, '2026-06-22T11:00:00.000Z', { followUpTo: 'a' }),
       worker('c', UNRELATED, '2026-06-22T11:30:00.000Z', { followUpTo: 'b', runId: 'b' })
     ]);
@@ -647,8 +648,8 @@ describe('getRunsForWorkspace', () => {
     const iso = (offsetMin) => new Date(base + offsetMin * 60000).toISOString();
     const history = [
       orchestrator({ dispatchedAt: iso(0), resolvedAt: iso(1), feedback: done(iso(180)) }),
-      worker('w1', CHILD, iso(30), { sessionId: SESSION_ID }),
-      worker('w2', SPAWNED, iso(120), { sessionId: SESSION_ID })
+      worker('w1', CHILD, iso(30), { reportsTo: SESSION_ID }),
+      worker('w2', SPAWNED, iso(120), { reportsTo: SESSION_ID })
     ];
     // The mocks HONOUR the `since` predicate the store read pushes down, rather
     // than ignoring their options argument — same `$gte` semantics as the real
@@ -774,8 +775,8 @@ describe('lineage-aware instruments (LIN-1477)', () => {
   test("I1: a sibling WORKER's [done] ends only its own step; the other worker under the same supervisor stays working", () => {
     const rows = [
       { ...worker('sup-4', EPIC, '2026-06-22T10:00:00.000Z', { kind: 'autopilot', promptName: 'autopilot', runId: 'sup-4' }), stepId: 'sup-4' },
-      worker('w-a', CHILD, '2026-06-22T10:05:00.000Z', { sessionId: 'sup-4', runId: 'sup-4', stepId: 'w-a', feedback: done('2026-06-22T10:30:00.000Z') }),
-      worker('w-b', CHILD, '2026-06-22T10:06:00.000Z', { sessionId: 'sup-4', runId: 'sup-4', stepId: 'w-b', feedback: [heartbeat('2026-06-22T10:40:00.000Z', '[working] 3 tools/20s · alive')] })
+      worker('w-a', CHILD, '2026-06-22T10:05:00.000Z', { reportsTo: 'sup-4', runId: 'sup-4', stepId: 'w-a', feedback: done('2026-06-22T10:30:00.000Z') }),
+      worker('w-b', CHILD, '2026-06-22T10:06:00.000Z', { reportsTo: 'sup-4', runId: 'sup-4', stepId: 'w-b', feedback: [heartbeat('2026-06-22T10:40:00.000Z', '[working] 3 tools/20s · alive')] })
     ];
     const loops = loopsFrom(withStepViewByRule(rows, { now: Date.parse('2026-06-22T10:45:00.000Z') }));
     const a = loops.find(l => l.loopId === 'w-a');

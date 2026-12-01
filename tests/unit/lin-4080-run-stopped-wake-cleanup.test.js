@@ -35,7 +35,7 @@ function autopilot(store) {
 
 function worker(store, runId) {
   return store.addItem(URL_KEY, {
-    prompt: 'research', kind: 'research', issueIdentifier: 'LIN-42', sessionId: runId, subscription: 'terminal-only'
+    prompt: 'research', kind: 'research', issueIdentifier: 'LIN-42', reportsTo: runId, subscription: 'terminal-only'
   });
 }
 

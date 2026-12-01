@@ -95,13 +95,13 @@ describe('addFeedback lineage closers (real MangoDB tmpdir, LIN-3365)', () => {
       await seed('old-wake', { dispatchedAt: T(1) });
       await seed('newer-wake', { dispatchedAt: T(10), resolvedAt: T(11) });
       await seed('other-lineage-wake', { stepId: 'root-2' });
-      await seed('same-session-sibling', { stepId: 'root-3', sessionId: 'S' });
+      await seed('same-session-sibling', { stepId: 'root-3', reportsTo: 'S' });
 
       await post('newer-wake', 'first tagged heartbeat');
       assert.equal((await stamp('old-wake')).reason, 'handed-on');
       assert.equal(await stamp('newer-wake'), null, 'the poster itself stays open');
       assert.equal(await stamp('other-lineage-wake'), null);
-      assert.equal(await stamp('same-session-sibling'), null, 'keyed on stepId, never sessionId');
+      assert.equal(await stamp('same-session-sibling'), null, 'keyed on stepId, never reportsTo');
 
       // Second tagged post: no closer call at all.
       let calls = 0;
@@ -162,7 +162,7 @@ describe('addFeedback lineage closers (real MangoDB tmpdir, LIN-3365)', () => {
       s.addItem = async (...a) => { order.push('addItem'); return realAdd(...a); };
       const realClose = s.closeLineageRows.bind(s);
       s.closeLineageRows = async (...a) => { order.push('close'); return closersOn ? realClose(...a) : { ok: true, closedIds: [] }; };
-      const child = await s.addItem(URL_KEY, { prompt: 'p', kind: 'implementation', issueIdentifier: 'LIN-42', sessionId: 'parent-S1', subscription: 'everything' });
+      const child = await s.addItem(URL_KEY, { prompt: 'p', kind: 'implementation', issueIdentifier: 'LIN-42', reportsTo: 'parent-S1', subscription: 'everything' });
       order.length = 0;
       await s.takeItem(child._id, URL_KEY, TOKEN);
       const result = await s.addFeedback(child._id, URL_KEY, { message: '[done] shipped', stepId: child._id }, TOKEN);
@@ -186,7 +186,7 @@ describe('addFeedback lineage closers (real MangoDB tmpdir, LIN-3365)', () => {
       const db = client.db(`closers_${counter++}`);
       const s = new DispatchQueueStore({ collection: db.collection('dispatch-queue'), historyCollection: db.collection('dispatch-history') });
       s._notifyWriteForDoc = () => {};
-      const child = await s.addItem(URL_KEY, { prompt: 'p', kind: 'implementation', issueIdentifier: 'LIN-42', sessionId: 'parent-S1', subscription: 'everything' });
+      const child = await s.addItem(URL_KEY, { prompt: 'p', kind: 'implementation', issueIdentifier: 'LIN-42', reportsTo: 'parent-S1', subscription: 'everything' });
       await s.takeItem(child._id, URL_KEY, TOKEN);
       await s.addFeedback(child._id, URL_KEY, { message: '[done] x', stepId: child._id }, TOKEN);
       const wakes = await s.collection.find({ urlKey: URL_KEY, kind: 'wake' }).toArray();

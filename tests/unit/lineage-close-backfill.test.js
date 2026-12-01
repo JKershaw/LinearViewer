@@ -59,7 +59,7 @@ describe('lineage-close backfill (LIN-3365)', () => {
     assert.match(r.report, /Would stamp: 1\b/);
     assert.match(r.report, /taken-after-event\s+1\b/);
     assert.match(r.report, /older rows in touched lineages\s+1\b/);
-    assert.match(r.report, /no-rootItemId\s+1\b/);
+    assert.match(r.report, /no-stepId\s+1\b/);
     assert.match(r.report, /HEAD:/);
   });
 

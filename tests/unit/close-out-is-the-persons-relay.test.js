@@ -129,7 +129,7 @@ function makeRefusingStore() {
   const { store, getInsertCount } = makeSpiedStore();
   store.addItem = async () => {
     const err = new Error('This run stops at its PR — close-out is the person\'s to send');
-    err.closeOutRefusal = { code: 'CLOSE_OUT_IS_THE_PERSONS', sessionId: 'run-1' };
+    err.closeOutRefusal = { code: 'CLOSE_OUT_IS_THE_PERSONS', reportsTo: 'run-1' };
     err.status = 409;
     throw err;
   };
@@ -140,23 +140,23 @@ describe('LIN-3245 — run-boundary refusal relay', () => {
   test('1. plain /api/proxy/dispatch relays the refusal', async () => {
     const { store, getInsertCount } = makeSpiedStore();
     const app = buildProxyApp({ dispatchQueueStore: store });
-    const sessionId = await seedStopAtRun(store);
+    const reportsTo = await seedStopAtRun(store);
     const before = getInsertCount();
 
-    const res = await call(app, 'post', DISPATCH, { prompt: 'close it out', kind: 'close-out', issueIdentifier: 'LIN-1', sessionId });
+    const res = await call(app, 'post', DISPATCH, { prompt: 'close it out', kind: 'close-out', issueIdentifier: 'LIN-1', reportsTo });
     assert.equal(res.status, 409, JSON.stringify(res.body));
     assert.equal(res.body.code, 'CLOSE_OUT_IS_THE_PERSONS');
-    assert.equal(res.body.sessionId, sessionId);
+    assert.equal(res.body.reportsTo, reportsTo);
     assert.equal(getInsertCount(), before, 'no row is created on refusal');
   });
 
   test('2. /api/proxy/recommend-and-dispatch verb-override (non-keepalive) relays the refusal', async () => {
     const { store, getInsertCount } = makeSpiedStore();
     const app = buildProxyApp({ dispatchQueueStore: store });
-    const sessionId = await seedStopAtRun(store);
+    const reportsTo = await seedStopAtRun(store);
     const before = getInsertCount();
 
-    const res = await call(app, 'post', RECOMMEND_DISPATCH, { kind: 'close-out', issueIdentifier: 'TEST-1', sessionId });
+    const res = await call(app, 'post', RECOMMEND_DISPATCH, { kind: 'close-out', issueIdentifier: 'TEST-1', reportsTo });
     assert.equal(res.status, 409, JSON.stringify(res.body));
     assert.equal(res.body.code, 'CLOSE_OUT_IS_THE_PERSONS');
     assert.equal(getInsertCount(), before, 'no row is created on refusal');
@@ -193,13 +193,13 @@ describe('LIN-3245 — run-boundary refusal relay', () => {
     // `stopAt` intake (beat 2), then its close-out is refused.
     const run = await call(app, 'post', SESSION_PATH, { prompt: 'run me', kind: 'autopilot', issueIdentifier: 'LIN-1', stopAt: 'pr' }, false);
     assert.equal(run.status, 201, JSON.stringify(run.body));
-    const sessionId = run.body.item.id;
+    const reportsTo = run.body.item.id;
     const before = getInsertCount();
 
-    const res = await call(app, 'post', SESSION_PATH, { prompt: 'close it out', kind: 'close-out', issueIdentifier: 'LIN-1', sessionId }, false);
+    const res = await call(app, 'post', SESSION_PATH, { prompt: 'close it out', kind: 'close-out', issueIdentifier: 'LIN-1', reportsTo }, false);
     assert.equal(res.status, 409, JSON.stringify(res.body));
     assert.equal(res.body.code, 'CLOSE_OUT_IS_THE_PERSONS');
-    assert.equal(res.body.sessionId, sessionId);
+    assert.equal(res.body.reportsTo, reportsTo);
     assert.equal(getInsertCount(), before, 'no row is created on refusal');
   });
 });

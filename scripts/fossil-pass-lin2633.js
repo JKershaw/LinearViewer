@@ -66,7 +66,7 @@
  *      Reading with `lean: false` is what makes raw `feedback[]` available;
  *      the 60s sweep cannot afford that, an infrequent operator pass can.
  *   6. No live (`source: 'live'`, i.e. still-queued) sibling shares its
- *      `sessionGroupId` — belt-and-suspenders over the same already-fetched
+ *      `runId` — belt-and-suspenders over the same already-fetched
  *      array, for the historical paths that do not set `followUpTo` reliably.
  *
  * `lineageLastActivityMs === null` (a lineage that never parsed a heartbeat) is
@@ -88,7 +88,7 @@
  * which on a failed read degrades to "stamp everything".
  *
  * Named residual, not hidden: a sibling that is itself actively RUNNING but
- * has atypically posted no heartbeat AND has no `sessionGroupId`-linked queue
+ * has atypically posted no heartbeat AND has no `runId`-linked queue
  * entry is not independently guarded beyond gates 3 and 6. This is the same
  * shape of over-selection `lib/dispatch-store.js:971-976` already accepts as
  * harmless-by-construction for a read, and is strictly less likely here than
@@ -205,11 +205,11 @@ export function ownRawLastActivityMs(loop) {
 
 /**
  * GATE 6: does any OTHER loop in this same already-fetched read share this
- * row's `sessionGroupId` and is still live (queued)? Scans the array the
+ * row's `runId` and is still live (queued)? Scans the array the
  * report was built from — never a second store query.
  *
  * NULL SEMANTICS (N3), stated rather than left implicit: a row whose own
- * `sessionGroupId` is null (every pre-LIN-1341 dispatch) matches NO sibling
+ * `runId` is null (every pre-LIN-1341 dispatch) matches NO sibling
  * here — nullness is not treated as a wildcard that could pair it with every
  * other unstamped legacy row. Both directions are safe, and this one is
  * chosen because the opposite reading would make a single legacy queued row
@@ -461,7 +461,7 @@ export function buildFossilReport({ perWorkspace, now, headSha = null, execute =
   lines.push(`A \`taken\`, unstamped, non-terminal history row whose \`classifyLoop\` lane is \`silent\` or \`blocked\`, AND`);
   lines.push(`  (a) \`now - stepLastActivityAt > FOSSIL_AGE_MS\`  (${thresholdDays}d, strict \`>\`, the identical test buildSweepPayload runs), AND`);
   lines.push(`  (b) \`now - ownRawLastActivityMs(loop) > FOSSIL_AGE_MS\`  (the row's own raw feedback[], any kind, unfiltered), AND`);
-  lines.push(`  (c) no live (queued) sibling shares its sessionGroupId.`);
+  lines.push(`  (c) no live (queued) sibling shares its runId.`);
   lines.push('An inconclusive row (activity that cannot be established as a finite instant) is treated as LIVE and left alone.');
   lines.push('');
   lines.push(`## Would stamp: ${eligibleTotal}`);
@@ -491,7 +491,7 @@ export function buildFossilReport({ perWorkspace, now, headSha = null, execute =
   lines.push('  superseded-by-follow-up     another loop names it via followUpTo — its successor owns it now');
   lines.push('  lineage-alive               its own signals are old but a lineage sibling heartbeated inside the threshold');
   lines.push('  own-row-recent-activity     recent activity on its own raw feedback[] — the F3 gate ([blocked]/decision/[evidence])');
-  lines.push('  live-session-group-sibling  a still-queued sibling shares its sessionGroupId');
+  lines.push('  live-session-group-sibling  a still-queued sibling shares its runId');
   lines.push('  inconclusive-activity       activity could not be established as a finite instant — treated as LIVE, left alone');
 
   if (execute) {

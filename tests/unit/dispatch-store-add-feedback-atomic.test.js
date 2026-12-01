@@ -325,7 +325,7 @@ describe('addFeedback concurrency (real MangoDB tmpdir, LIN-1343)', () => {
       prompt: 'do the thing',
       kind: 'implementation',
       issueIdentifier: 'LIN-42',
-      sessionId: 'parent-S1',
+      reportsTo: 'parent-S1',
       subscription: 'everything'
     });
     await store.takeItem(child._id, URL_KEY, 'token-a');
@@ -353,12 +353,12 @@ describe('addFeedback concurrency (real MangoDB tmpdir, LIN-1343)', () => {
     const store = freshStore();
     const beat1 = await store.addItem(URL_KEY, {
       prompt: 'stepper beat 1', kind: 'research', issueIdentifier: 'LIN-1357',
-      sessionId: 'parent-S1', subscription: 'everything'
+      reportsTo: 'parent-S1', subscription: 'everything'
     });
     await store.takeItem(beat1._id, URL_KEY, 'token-1');
     const beat2 = await store.addItem(URL_KEY, {
       prompt: 'stepper beat 2', kind: 'research', issueIdentifier: 'LIN-1357',
-      followUpTo: beat1._id, sessionId: 'parent-S1', subscription: 'everything', force: true
+      followUpTo: beat1._id, reportsTo: 'parent-S1', subscription: 'everything', force: true
     });
     await store.takeItem(beat2._id, URL_KEY, 'token-2');
 
@@ -483,7 +483,7 @@ describe('addFeedback: feedbackDigest is best-effort — injected failures never
       onWrite: () => { notified = true; }
     });
     const item = await store.addItem(URL_KEY, {
-      prompt: 'do the thing', kind: 'implementation', issueIdentifier: 'LIN-42', sessionId: 'S1'
+      prompt: 'do the thing', kind: 'implementation', issueIdentifier: 'LIN-42', reportsTo: 'S1'
     });
     await store.takeItem(item._id, URL_KEY, 'token-a');
 
@@ -522,7 +522,7 @@ describe('addFeedback: feedbackDigest is best-effort — injected failures never
       onWrite: () => { order.push('notify-fired'); }
     });
     const item = await store.addItem(URL_KEY, {
-      prompt: 'do the thing', kind: 'implementation', issueIdentifier: 'LIN-42', sessionId: 'S1'
+      prompt: 'do the thing', kind: 'implementation', issueIdentifier: 'LIN-42', reportsTo: 'S1'
     });
     await store.takeItem(item._id, URL_KEY, 'token-a');
     // addItem/takeItem themselves fire their own notify(s) — let those settle

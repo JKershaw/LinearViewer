@@ -392,7 +392,7 @@ export async function withoutTicketClosedStamp(loops, { history = null, urlKey =
     if (!isStamped(l)) return l;
     const v = restated.get(l.loopId);
     if (!v) return { ...l, bookkeeping: null };
-    return { ...l, bookkeeping: null, stepState: v.stepState, storedStepState: v.stepState, stepStatus: statusWordOf({ status: 'taken', stepState: v.stepState, lineageStatus: v.lineageStatus }) };
+    return { ...l, bookkeeping: null, stepState: v.stepState, storedStepState: v.stepState, stepStatus: statusWordOf({ status: 'taken', stepState: v.stepState, stepStatus: v.stepStatus }) };
   });
 }
 

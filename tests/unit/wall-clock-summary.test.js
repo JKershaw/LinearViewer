@@ -161,11 +161,11 @@ test('summarizeSteps aggregates phase buckets and effort across steps', () => {
   assert.equal(s.workerDecomposed, 1);
 });
 
-test('groupBySession groups by sessionId and isolates solo dispatches', () => {
+test('groupBySession groups by reportsTo and isolates solo dispatches', () => {
   const items = [
-    { id: 'a', sessionId: 'S1', kind: 'implementation', issueIdentifier: 'LIN-1',
+    { id: 'a', reportsTo: 'S1', kind: 'implementation', issueIdentifier: 'LIN-1',
       dispatchedAt: '2026-07-04T07:00:00.000Z', completedAt: '2026-07-04T07:05:00.000Z', feedback: [] },
-    { id: 'b', sessionId: 'S1', kind: 'review', issueIdentifier: 'LIN-1',
+    { id: 'b', reportsTo: 'S1', kind: 'review', issueIdentifier: 'LIN-1',
       dispatchedAt: '2026-07-04T07:05:00.000Z', completedAt: '2026-07-04T07:08:00.000Z', feedback: [] },
     { id: 'c', kind: 'custom', issueIdentifier: 'LIN-2',
       dispatchedAt: '2026-07-04T07:10:00.000Z', completedAt: '2026-07-04T07:11:00.000Z', feedback: [] },

@@ -3,7 +3,7 @@
  *
  * `findRecentFreshDispatch` feeds `guardDuplicate`: a fresh dispatch for the
  * same issue and kind inside 5 minutes is refused 409 DUPLICATE_DISPATCH and
- * handed the existing row's id to adopt. A row whose orchestrator (`sessionId`)
+ * handed the existing row's id to adopt. A row whose orchestrator (`reportsTo`)
  * is a stopped run must not be handed out: the new autopilot would adopt a child
  * whose wakes can never reach it (the LIN-4077 incident). `[skipped]` is not a
  * stop, so its row is still adopted.
@@ -28,13 +28,13 @@ function autopilot(store) {
   return store.addItem(URL_KEY, { prompt: 'run', kind: 'autopilot', issueIdentifier: 'LIN-42' });
 }
 
-/** A research step an orchestrator dispatched: fresh, sessionId names its run. */
+/** A research step an orchestrator dispatched: fresh, reportsTo names its run. */
 function research(store, runId) {
   return store.addItem(URL_KEY, {
     prompt: 'research',
     kind: 'research',
     issueIdentifier: 'LIN-42',
-    sessionId: runId
+    reportsTo: runId
   });
 }
 
@@ -45,7 +45,7 @@ function newResearch(store, runId) {
     urlKey: URL_KEY,
     kind: 'research',
     prompt: 'research again',
-    fields: { issueIdentifier: 'LIN-42', sessionId: runId }
+    fields: { issueIdentifier: 'LIN-42', reportsTo: runId }
   });
 }
 
@@ -99,7 +99,7 @@ describe('LIN-4080 W3 — a new autopilot is not handed a stopped run\'s researc
 describe('LIN-4080 W3 — findRecentFreshDispatch selects only a live run\'s row', () => {
   const since = () => new Date(Date.now() - 5 * 60 * 1000);
 
-  test('a candidate whose sessionId run is stopped is not returned', async () => {
+  test('a candidate whose reportsTo run is stopped is not returned', async () => {
     const store = makeStore();
     const a = await autopilot(store);
     await research(store, a._id);

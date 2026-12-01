@@ -12,9 +12,9 @@
  * under the new ids for another 80+ minutes (the LIN-1461 incident).
  *
  * REWORK (request-changes review on PR #969): merging on `runId`
- * ALONE is not safe. `runId` falls back to `doc.sessionId`
+ * ALONE is not safe. `runId` falls back to `doc.reportsTo`
  * (dispatch-store.js's `addItem`), and every WORKER an autopilot orchestrator
- * spawns carries `sessionId` == the orchestrator's own id — so ALL sibling
+ * spawns carries `reportsTo` == the orchestrator's own id — so ALL sibling
  * workers in one autopilot run share ONE runId, with no `followUpTo`
  * between them. Merging on runId alone therefore pulls a sibling's
  * feedback — including a `[done]` terminal marker — into an unrelated,
@@ -169,9 +169,9 @@ describe('getItemStatus merges feedback across a session-group, scoped to stepId
     const urlKey = 'acme';
     const orchestratorSessionId = 'orchestrator-1';
 
-    const workerA = await store.addItem(urlKey, { prompt: 'worker A: long task', sessionId: orchestratorSessionId });
+    const workerA = await store.addItem(urlKey, { prompt: 'worker A: long task', reportsTo: orchestratorSessionId });
     await store.takeItem(workerA._id, urlKey, TOKEN);
-    const workerB = await store.addItem(urlKey, { prompt: 'worker B: short task', sessionId: orchestratorSessionId });
+    const workerB = await store.addItem(urlKey, { prompt: 'worker B: short task', reportsTo: orchestratorSessionId });
     await store.takeItem(workerB._id, urlKey, TOKEN);
 
     // Sanity: both really do land in the same session-group (the shape that
@@ -374,8 +374,8 @@ describe('stepId as a first-class item field (LIN-1468, full-A)', () => {
     // in a new field).
     const store = makeStore();
     const orchestratorSessionId = 'orchestrator-1';
-    const workerA = await store.addItem('acme', { prompt: 'worker A', sessionId: orchestratorSessionId });
-    const workerB = await store.addItem('acme', { prompt: 'worker B', sessionId: orchestratorSessionId });
+    const workerA = await store.addItem('acme', { prompt: 'worker A', reportsTo: orchestratorSessionId });
+    const workerB = await store.addItem('acme', { prompt: 'worker B', reportsTo: orchestratorSessionId });
 
     assert.notEqual(workerA.stepId, orchestratorSessionId);
     assert.notEqual(workerB.stepId, orchestratorSessionId);

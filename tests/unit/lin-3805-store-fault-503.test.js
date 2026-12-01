@@ -313,7 +313,7 @@ describe('addFeedback: fault vs absence, and the write-landed flag', () => {
     const { store, queue, history } = makeStore();
     const parent = await store.addItem(URL_KEY, { prompt: 'parent', kind: 'implementation' });
     await store.takeItem(parent._id, URL_KEY, TOKEN);
-    const child = await store.addItem(URL_KEY, { prompt: 'child', sessionId: parent._id, subscription: 'terminal-only' });
+    const child = await store.addItem(URL_KEY, { prompt: 'child', reportsTo: parent._id, subscription: 'terminal-only' });
     await store.takeItem(child._id, URL_KEY, TOKEN);
     const realStatus = store.getItemStatus.bind(store);
     store.getItemStatus = async (...args) => {

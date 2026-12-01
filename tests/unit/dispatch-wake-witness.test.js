@@ -59,7 +59,7 @@ describe('LIN-1698 Phase 1 — wakeWitnessMeta seeded atomically with the termin
   test('a successful mint seeds {feedbackIndex, attempt: 0, mintedWakeId, lastAttemptAt} in the same write as the CAS', async () => {
     const { store, collection, historyCollection } = makeStore();
     const parent = await store.addItem(URL_KEY, { prompt: 'parent work', kind: 'implementation' });
-    const child = await takenChild(store, { sessionId: parent._id });
+    const child = await takenChild(store, { reportsTo: parent._id });
 
     const res = await store.addFeedback(child._id, URL_KEY, { message: '[done] shipped' }, 'token-a');
     assert.ok(res && res.success);
@@ -84,7 +84,7 @@ describe('LIN-1698 Phase 1 — wakeWitnessMeta seeded atomically with the termin
   test('feedbackIndex reflects the witnessed entry\'s position when it is not the first feedback entry', async () => {
     const { store, historyCollection } = makeStore();
     const parent = await store.addItem(URL_KEY, { prompt: 'parent work', kind: 'implementation' });
-    const child = await takenChild(store, { sessionId: parent._id });
+    const child = await takenChild(store, { reportsTo: parent._id });
 
     await store.addFeedback(child._id, URL_KEY, { message: 'heartbeat 1' }, 'token-a');
     await store.addFeedback(child._id, URL_KEY, { message: 'heartbeat 2' }, 'token-a');
@@ -111,7 +111,7 @@ describe('LIN-1698 Phase 1 — failed-but-present: an addItem throw during mint 
     const errMock = t.mock.method(console, 'error', () => {});
     const { store, historyCollection } = makeStore();
     const parent = await store.addItem(URL_KEY, { prompt: 'parent work', kind: 'implementation' });
-    const child = await takenChild(store, { sessionId: parent._id });
+    const child = await takenChild(store, { reportsTo: parent._id });
 
     // Force the enqueue step inside _mintWake to throw, without touching the
     // parent/child setup above (which also goes through store.addItem).
@@ -147,7 +147,7 @@ describe('LIN-1698 Phase 1 — failed-but-present: an addItem throw during mint 
     t.mock.method(console, 'error', () => {});
     const { store, collection, historyCollection } = makeStore();
     const parent = await store.addItem(URL_KEY, { prompt: 'parent work', kind: 'implementation' });
-    const child = await takenChild(store, { sessionId: parent._id });
+    const child = await takenChild(store, { reportsTo: parent._id });
 
     const originalAddItem = store.addItem.bind(store);
     store.addItem = async (urlKey, item) => {
@@ -175,7 +175,7 @@ describe('LIN-1698 Phase 1 — producingItemId/producingItemAttempt survive queu
   test('present on the live dispatch-queue row before claim, and on the dispatch-history row after archival', async () => {
     const { store, collection, historyCollection } = makeStore();
     const parent = await store.addItem(URL_KEY, { prompt: 'parent work', kind: 'implementation' });
-    const child = await takenChild(store, { sessionId: parent._id });
+    const child = await takenChild(store, { reportsTo: parent._id });
 
     await store.addFeedback(child._id, URL_KEY, { message: '[done] shipped' }, 'token-a');
 
@@ -204,7 +204,7 @@ describe('LIN-1698 Phase 1 — structural pin: the CAS and the witness seed are 
   test('the terminalWakeItems CAS call carries $addToSet AND the wakeWitnessMeta $set in the same update object', async (t) => {
     const { store, historyCollection } = makeStore();
     const parent = await store.addItem(URL_KEY, { prompt: 'parent work', kind: 'implementation' });
-    const child = await takenChild(store, { sessionId: parent._id });
+    const child = await takenChild(store, { reportsTo: parent._id });
 
     const updateSpy = t.mock.method(historyCollection, 'updateOne');
 

@@ -26,7 +26,14 @@ export const RETIRED = [
   'rootItemId', 'sessionGroupId', 'runRecordId',
   'lineageStatus', 'lineageCompletedAt', 'lineageFeedbackCount', 'lineageBasis', 'lineageStatusBasis',
   'deriveLineageFields', '_buildSessions', 'getSessionsForWorkspace', 'getSessionsForIssue', 'getSessionsFor',
-  'lineage-membership', 'dispatch-lineage-status', 'dispatch-lineage'
+  'lineage-membership', 'dispatch-lineage-status', 'dispatch-lineage',
+  // LIN-4627 (R4): the window's exports, deleted with lib/wire-names.js and its count store (the area lesson: a census
+  // holds only the words each piece remembers to add, so the deleted exports join it).
+  'wire-names', 'wire-name-uses-store', 'acceptWireNames', 'acceptWireValue', 'WIRE_NAME_CONFLICT', 'wireNameConflictMessage',
+  'INBOUND_NAMES', 'INBOUND_VALUES', 'setOldNameRecorder', 'oldNameUseKey', 'createWireNameUsesStore',
+  'stepIdOf', 'reportsToOf', 'runIdOf', 'passIdOf', 'stepValueOf', 'recordStepOf', 'recordPassOf', 'stepIdOfRow',
+  'withOldNames', 'withNewNames', 'withBothNames', 'withOldRecordNames', 'withBothRecordNames',
+  'STORED_KEYS', 'STORED_KINDS', 'PASS_KINDS', 'OLD_NAMES', 'OLD_RECORD_NAMES', 'RECORD_KEYS', 'storedKindOf'
 ];
 
 /** Files allowed to spell an old name, each with its reason. */

@@ -223,7 +223,7 @@ describe('isFreshRun — the single LIN-2955 Q1 predicate (LIN-2952 consumes it)
   test('a plain row is fresh; every continuation shape is not', () => {
     assert.equal(isFreshRun({ dispatchedAt: new Date() }), true, 'a bare fresh dispatch is a Go');
     assert.equal(isFreshRun({ followUpTo: 'parent-1' }), false, 'a follow-up continues a run');
-    assert.equal(isFreshRun({ sessionId: 'run-1' }), false, 'a worker continues its orchestrator run');
+    assert.equal(isFreshRun({ reportsTo: 'run-1' }), false, 'a worker continues its orchestrator run');
     assert.equal(isFreshRun({ cascade: true }), false, 'a cascade emits aborts, not runs');
     assert.equal(isFreshRun({ kind: 'wake' }), false, 'a wake continues a run');
     assert.equal(isFreshRun({ abort: true }), false, 'an abort closes a session');

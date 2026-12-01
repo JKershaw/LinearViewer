@@ -87,7 +87,7 @@ function markerDoneItem(id, identifier) {
 // ─── Session fixtures (drive lib/pipeline-loops.getRunsForWorkspace) ─────────
 // An autopilot orchestrator dispatch (kind:'autopilot') anchors a session; its
 // session id is the orchestrator's own dispatch id. Workers carry that id as
-// `sessionId`. Terminality is folded in via agentStatus 'completed' / [done].
+// `reportsTo`. Terminality is folded in via agentStatus 'completed' / [done].
 function autopilotHistoryItem(id, identifier, ts = NOW_ISO) {
   return { id, kind: 'autopilot', issueIdentifier: identifier, issueTitle: `Title ${identifier}`, promptName: 'autopilot', prompt: 'p', dispatchedAt: ts, resolvedAt: ts, status: 'taken' };
 }
@@ -95,21 +95,21 @@ function autopilotLiveItem(id, identifier, ts = NOW_ISO) {
   return { id, kind: 'autopilot', issueIdentifier: identifier, issueTitle: `Title ${identifier}`, promptName: 'autopilot', prompt: 'p', dispatchedAt: ts };
 }
 function workerHistoryItem(id, identifier, sessionId, ts = NOW_ISO) {
-  return { id, sessionId, issueIdentifier: identifier, issueTitle: `Title ${identifier}`, promptName: 'implementation', prompt: 'p', dispatchedAt: ts, resolvedAt: ts, status: 'taken', feedback: [{ message: 'pr opened' }] };
+  return { id, reportsTo: sessionId, issueIdentifier: identifier, issueTitle: `Title ${identifier}`, promptName: 'implementation', prompt: 'p', dispatchedAt: ts, resolvedAt: ts, status: 'taken', feedback: [{ message: 'pr opened' }] };
 }
 function workerLiveItem(id, identifier, sessionId, ts = NOW_ISO) {
-  return { id, sessionId, issueIdentifier: identifier, issueTitle: `Title ${identifier}`, promptName: 'implementation', prompt: 'p', dispatchedAt: ts };
+  return { id, reportsTo: sessionId, issueIdentifier: identifier, issueTitle: `Title ${identifier}`, promptName: 'implementation', prompt: 'p', dispatchedAt: ts };
 }
 // A child autopilot fanned out FROM another session (`parentSessionId` — LIN-1314):
 // it is a `kind:'autopilot'` member of its parent's loop set (so it stamps
-// `sessionId: parentSessionId`), but its own `id` also anchors its OWN separate
+// `reportsTo: parentSessionId`), but its own `id` also anchors its OWN separate
 // session (`buildRuns` pass 1) — so its own workers ("grandchildren" of the
 // parent) never land in the parent's own-group `sessionActivityMs`.
 function childAutopilotLiveItem(id, identifier, parentSessionId, ts = NOW_ISO) {
-  return { id, kind: 'autopilot', sessionId: parentSessionId, issueIdentifier: identifier, issueTitle: `Title ${identifier}`, promptName: 'autopilot', prompt: 'p', dispatchedAt: ts };
+  return { id, kind: 'autopilot', reportsTo: parentSessionId, issueIdentifier: identifier, issueTitle: `Title ${identifier}`, promptName: 'autopilot', prompt: 'p', dispatchedAt: ts };
 }
 function childAutopilotHistoryItem(id, identifier, parentSessionId, ts = NOW_ISO) {
-  return { id, kind: 'autopilot', sessionId: parentSessionId, issueIdentifier: identifier, issueTitle: `Title ${identifier}`, promptName: 'autopilot', prompt: 'p', dispatchedAt: ts, resolvedAt: ts, status: 'taken' };
+  return { id, kind: 'autopilot', reportsTo: parentSessionId, issueIdentifier: identifier, issueTitle: `Title ${identifier}`, promptName: 'autopilot', prompt: 'p', dispatchedAt: ts, resolvedAt: ts, status: 'taken' };
 }
 
 /**
@@ -633,7 +633,7 @@ describe('GET /api/dashboard/sessions', () => {
     // A worker whose feedback carries a heartbeat (metrics) and an [evidence]
     // marker (produced artifact) — the read-only telemetry the drill-down renders.
     const richWorker = {
-      id: 'w-rich', sessionId: 'sess-r', issueIdentifier: 'LIN-501', issueTitle: 'Rich worker',
+      id: 'w-rich', reportsTo: 'sess-r', issueIdentifier: 'LIN-501', issueTitle: 'Rich worker',
       promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken',
       feedback: [
         { message: '[working] 6 tools/32s · alive', timestamp: NOW_ISO },
@@ -682,7 +682,7 @@ describe('GET /api/dashboard/sessions', () => {
       cpuCount: 4,
     };
     const resourcefulWorker = {
-      id: 'w-res', sessionId: 'sess-res', issueIdentifier: 'LIN-1789', issueTitle: 'Resources worker',
+      id: 'w-res', reportsTo: 'sess-res', issueIdentifier: 'LIN-1789', issueTitle: 'Resources worker',
       promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken',
       feedback: [
         // `model=` makes the session-level assertion below meaningful: model is a
@@ -758,7 +758,7 @@ describe('GET /api/dashboard/sessions', () => {
   // lean feed for the identical pre-existing reason resources/model are.
   test('a worker carrying [ticket] markers projects a ticketWalk on its run; session-level stays inert on the lean feed', async () => {
     const laneWorker = {
-      id: 'w-lane', sessionId: 'sess-lane', issueIdentifier: 'LIN-2242', issueTitle: 'Lane worker',
+      id: 'w-lane', reportsTo: 'sess-lane', issueIdentifier: 'LIN-2242', issueTitle: 'Lane worker',
       promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken',
       feedback: [
         { message: '[ticket] LIN-2242 started', timestamp: NOW_ISO },
@@ -793,7 +793,7 @@ describe('GET /api/dashboard/sessions', () => {
   // ─── parkedWait reaches the runs[] projection (LIN-2244) ────────────────────
   test('a worker currently parked on a scheduled-wakeup wait projects parkedWait on its run', async () => {
     const parkedWorker = {
-      id: 'w-parked', sessionId: 'sess-parked', issueIdentifier: 'LIN-2244', issueTitle: 'Parked worker',
+      id: 'w-parked', reportsTo: 'sess-parked', issueIdentifier: 'LIN-2244', issueTitle: 'Parked worker',
       promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, status: 'taken',
       feedback: [
         { message: '[working] 6 tools/32s · alive', timestamp: NOW_ISO },
@@ -890,7 +890,7 @@ describe('GET /api/dashboard/sessions', () => {
     // (queued) autopilot anchor — i.e. a non-terminal session. The feed must
     // surface that summary as `statusLine` so the client renders it directly
     // instead of polling /session-summary every 5s (the OOM path).
-    const runningWorker = { id: 'w-run', sessionId: 'sess-live', issueIdentifier: 'LIN-811', issueTitle: 'Worker', promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO };
+    const runningWorker = { id: 'w-run', reportsTo: 'sess-live', issueIdentifier: 'LIN-811', issueTitle: 'Worker', promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO };
     const runningStatus = { dispatchId: 'w-run', taskIdentifier: 'LIN-811', action: 'implementation', status: 'working', summary: 'wiring the new route', timestamp: NOW_ISO };
     const perWorkspace = {
       'ws-a': {
@@ -937,7 +937,7 @@ describe('GET /api/dashboard/sessions', () => {
     const beats = [];
     for (let i = 1; i <= 10; i++) beats.push({ message: `[working] ${i} tools/${i}s · alive`, timestamp: NOW_ISO });
     const longWorker = {
-      id: 'w-long', sessionId: 'sess-long', issueIdentifier: 'LIN-831', issueTitle: 'Long worker',
+      id: 'w-long', reportsTo: 'sess-long', issueIdentifier: 'LIN-831', issueTitle: 'Long worker',
       promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken',
       feedback: [...beats, { message: '[done] shipped it', timestamp: NOW_ISO }]
     };
@@ -979,7 +979,7 @@ describe('GET /api/dashboard/sessions', () => {
       recentBeats.push({ message: `[working] ${i} tools/${i}s · alive`, timestamp: new Date(Date.now() - i * 1000).toISOString() });
     }
     const trimmedWorker = {
-      id: 'w-trimmed', sessionId: 'sess-trimmed', issueIdentifier: 'LIN-832', issueTitle: 'Trimmed worker',
+      id: 'w-trimmed', reportsTo: 'sess-trimmed', issueIdentifier: 'LIN-832', issueTitle: 'Trimmed worker',
       promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken',
       feedback: [oldPeakBeat, ...recentBeats, { message: '[done] shipped it', timestamp: NOW_ISO }]
     };
@@ -1017,17 +1017,17 @@ describe('GET /api/dashboard/sessions', () => {
     // third standalone worker with no stepId. All three are children of the
     // autopilot anchor, so all three enter runs[].
     const wA = {
-      id: 'w-a', sessionId: 'sess-fold', stepId: 'lineage-root', issueIdentifier: 'LIN-901',
+      id: 'w-a', reportsTo: 'sess-fold', stepId: 'lineage-root', issueIdentifier: 'LIN-901',
       issueTitle: 'Wake 1', promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO,
       resolvedAt: NOW_ISO, status: 'taken', feedback: [{ message: '[done] one', timestamp: NOW_ISO }]
     };
     const wB = {
-      id: 'w-b', sessionId: 'sess-fold', stepId: 'lineage-root', issueIdentifier: 'LIN-901',
+      id: 'w-b', reportsTo: 'sess-fold', stepId: 'lineage-root', issueIdentifier: 'LIN-901',
       issueTitle: 'Wake 2', promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO,
       resolvedAt: NOW_ISO, status: 'taken', feedback: [{ message: '[done] two', timestamp: NOW_ISO }]
     };
     const wSolo = {
-      id: 'w-solo', sessionId: 'sess-fold', issueIdentifier: 'LIN-902',
+      id: 'w-solo', reportsTo: 'sess-fold', issueIdentifier: 'LIN-902',
       issueTitle: 'Solo', promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO,
       resolvedAt: NOW_ISO, status: 'taken', feedback: [{ message: '[done] solo', timestamp: NOW_ISO }]
     };
@@ -1063,7 +1063,7 @@ describe('GET /api/dashboard/sessions', () => {
   });
 
   test('a [failed] worker yields an error-status session', async () => {
-    const failWorker = { id: 'wf', sessionId: 'sess-9', issueIdentifier: 'LIN-301', issueTitle: 'T', promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken', feedback: [{ message: '[failed] broke', timestamp: NOW_ISO }] };
+    const failWorker = { id: 'wf', reportsTo: 'sess-9', issueIdentifier: 'LIN-301', issueTitle: 'T', promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken', feedback: [{ message: '[failed] broke', timestamp: NOW_ISO }] };
     const perWorkspace = {
       'ws-a': {
         live: [],
@@ -1088,7 +1088,7 @@ describe('GET /api/dashboard/sessions', () => {
     // [blocked] feedback marker but no agent-status blocked entry — the
     // feedback-only channel the fold otherwise misses.
     const blockedWorker = {
-      id: 'w-b', sessionId: 'sess-b', issueIdentifier: 'LIN-401', issueTitle: 'Blocked worker',
+      id: 'w-b', reportsTo: 'sess-b', issueIdentifier: 'LIN-401', issueTitle: 'Blocked worker',
       promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken',
       feedback: [{ message: '[blocked] need your decision on the auth flow', timestamp: NOW_ISO }]
     };
@@ -1116,7 +1116,7 @@ describe('GET /api/dashboard/sessions', () => {
     const blockedStatus = { dispatchId: 'w-ab', taskIdentifier: 'LIN-411', action: 'implementation', status: 'blocked', summary: 'awaiting verification runs before close', timestamp: NOW_ISO };
     const read = async (feedback) => {
       const blockedWorker = {
-        id: 'w-ab', sessionId: 'sess-ab', issueIdentifier: 'LIN-411', issueTitle: 'Worker',
+        id: 'w-ab', reportsTo: 'sess-ab', issueIdentifier: 'LIN-411', issueTitle: 'Worker',
         promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken', feedback
       };
       const router = makeRouter({ 'ws-a': { live: [autopilotLiveItem('sess-ab', 'LIN-410')], history: [blockedWorker], agentStatus: [blockedStatus] } });
@@ -1141,7 +1141,7 @@ describe('GET /api/dashboard/sessions', () => {
     // though it is a non-terminal wake marker (which still wakes the orchestrator via
     // the separate WAKE_FEEDBACK_REGEX). Mirrors the [blocked] positive case above.
     const pendingWorker = {
-      id: 'w-p', sessionId: 'sess-p', issueIdentifier: 'LIN-441', issueTitle: 'Stepper worker',
+      id: 'w-p', reportsTo: 'sess-p', issueIdentifier: 'LIN-441', issueTitle: 'Stepper worker',
       promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken',
       feedback: [{ message: '[pending] my beat is done, the task is not', timestamp: NOW_ISO }]
     };
@@ -1164,7 +1164,7 @@ describe('GET /api/dashboard/sessions', () => {
     // [blocked] is a pause signal, not terminal — but a later [done] wins. The
     // session must report done with no lingering waiting flag.
     const worker = {
-      id: 'w-bd', sessionId: 'sess-bd', issueIdentifier: 'LIN-421', issueTitle: 'Worker',
+      id: 'w-bd', reportsTo: 'sess-bd', issueIdentifier: 'LIN-421', issueTitle: 'Worker',
       promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken',
       feedback: [
         { message: '[blocked] waiting on you', timestamp: NOW_ISO },
@@ -1198,7 +1198,7 @@ describe('GET /api/dashboard/sessions', () => {
     // keeps the run working and waiting: tests/unit/lin-4622-run-route.test.js.)
     const anHourAgo = new Date(Date.parse(NOW_ISO) - 60 * 60 * 1000).toISOString();
     const blockedWorker = {
-      id: 'w-tw', sessionId: 'sess-tw', issueIdentifier: 'LIN-431', issueTitle: 'Worker',
+      id: 'w-tw', reportsTo: 'sess-tw', issueIdentifier: 'LIN-431', issueTitle: 'Worker',
       promptName: 'implementation', prompt: 'p', dispatchedAt: anHourAgo, resolvedAt: anHourAgo, status: 'taken',
       feedback: [{ message: '[blocked] need your decision on the auth flow', timestamp: anHourAgo }]
     };
@@ -1220,11 +1220,11 @@ describe('GET /api/dashboard/sessions', () => {
 
   test('a reply after a [blocked] worker clears the session-level waiting state (LIN-1341 RC2)', async () => {
     // The block-then-replied bug: a worker posts [blocked], then a human follow-up
-    // reply (no sessionId of its own, only followUpTo) resumes and completes
+    // reply (no reportsTo of its own, only followUpTo) resumes and completes
     // cleanly. Before RC2, deriveSessionWaiting unioned across ALL loops, so the
     // superseded [blocked] loop kept the whole session waiting forever.
     const blockedWorker = {
-      id: 'w-br', sessionId: 'sess-br', issueIdentifier: 'LIN-451', issueTitle: 'Blocked worker',
+      id: 'w-br', reportsTo: 'sess-br', issueIdentifier: 'LIN-451', issueTitle: 'Blocked worker',
       promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken',
       feedback: [{ message: '[blocked] need your decision on the auth flow', timestamp: NOW_ISO }]
     };
@@ -1251,7 +1251,7 @@ describe('GET /api/dashboard/sessions', () => {
   // ── LIN-2184 (H5, beat 2): decision/decisionCase projection widenings ────────
   test('LIN-2184: the per-run runs[] entry surfaces decision/decisionCase (H3 loop-level fields, widened through)', async () => {
     const decisionWorker = {
-      id: 'w-dec', sessionId: 'sess-dec', issueIdentifier: 'LIN-461', issueTitle: 'Decision worker',
+      id: 'w-dec', reportsTo: 'sess-dec', issueIdentifier: 'LIN-461', issueTitle: 'Decision worker',
       promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken',
       feedback: [
         { kind: 'assistant-text', message: 'Considered the schema diff.', timestamp: NOW_ISO },
@@ -1277,7 +1277,7 @@ describe('GET /api/dashboard/sessions', () => {
 
   test('LIN-2184: the session-level payload surfaces producerLoopId/decision/decisionCase from the rollup', async () => {
     const decisionWorker = {
-      id: 'w-dec2', sessionId: 'sess-dec2', issueIdentifier: 'LIN-471', issueTitle: 'Decision worker',
+      id: 'w-dec2', reportsTo: 'sess-dec2', issueIdentifier: 'LIN-471', issueTitle: 'Decision worker',
       promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken',
       feedback: [
         { kind: 'assistant-text', message: 'Considered the rollback plan.', timestamp: NOW_ISO },
@@ -1309,7 +1309,7 @@ describe('GET /api/dashboard/sessions', () => {
     // LIN-4622: a lingering worker is one quiet for longer than 15 minutes (see the fixture above).
     const anHourAgo = new Date(Date.parse(NOW_ISO) - 60 * 60 * 1000).toISOString();
     const decisionWorker = {
-      id: 'w-dec3', sessionId: 'sess-dec3', issueIdentifier: 'LIN-481', issueTitle: 'Worker',
+      id: 'w-dec3', reportsTo: 'sess-dec3', issueIdentifier: 'LIN-481', issueTitle: 'Worker',
       promptName: 'implementation', prompt: 'p', dispatchedAt: anHourAgo, resolvedAt: anHourAgo, status: 'taken',
       feedback: [
         { kind: 'assistant-text', message: 'Case for the lingering worker.', timestamp: anHourAgo },
@@ -1357,7 +1357,7 @@ describe('GET /api/dashboard/sessions', () => {
     const OLD_ISO = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
     const oldAnchor = { id: 'sess-fresh', kind: 'autopilot', issueIdentifier: 'LIN-710', issueTitle: 'Fresh session', promptName: 'autopilot', prompt: 'p', dispatchedAt: OLD_ISO };
     // A worker dispatched just now → recent activity advances the session's clock.
-    const liveWorker = { id: 'w-fresh', sessionId: 'sess-fresh', issueIdentifier: 'LIN-711', issueTitle: 'Worker', promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO };
+    const liveWorker = { id: 'w-fresh', reportsTo: 'sess-fresh', issueIdentifier: 'LIN-711', issueTitle: 'Worker', promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO };
     const router = makeRouter({ 'ws-a': { live: [oldAnchor, liveWorker], history: [], agentStatus: [] } });
     const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/sessions');
     const session = { ...ENABLED, workspaces: [{ urlKey: 'ws-a', name: 'Alpha' }] };
@@ -1396,8 +1396,8 @@ describe('GET /api/dashboard/sessions', () => {
 
   test('recentKind surfaces the most-recently-active run kind (LIN-631)', async () => {
     // Two live workers with different kinds; the one with later activity wins.
-    const wEarly = { id: 'w-e', sessionId: 'sess-k', kind: 'research', issueIdentifier: 'LIN-601', issueTitle: 'E', promptName: 'research', prompt: 'p', dispatchedAt: OLD_ISO };
-    const wLate = { id: 'w-l', sessionId: 'sess-k', kind: 'plan', issueIdentifier: 'LIN-602', issueTitle: 'L', promptName: 'plan', prompt: 'p', dispatchedAt: NOW_ISO };
+    const wEarly = { id: 'w-e', reportsTo: 'sess-k', kind: 'research', issueIdentifier: 'LIN-601', issueTitle: 'E', promptName: 'research', prompt: 'p', dispatchedAt: OLD_ISO };
+    const wLate = { id: 'w-l', reportsTo: 'sess-k', kind: 'plan', issueIdentifier: 'LIN-602', issueTitle: 'L', promptName: 'plan', prompt: 'p', dispatchedAt: NOW_ISO };
     const router = makeRouter({ 'ws-a': { live: [autopilotLiveItem('sess-k', 'LIN-600'), wEarly, wLate], history: [], agentStatus: [] } });
     const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/sessions');
     const session = { ...ENABLED, workspaces: [{ urlKey: 'ws-a', name: 'Alpha' }] };
@@ -1603,7 +1603,7 @@ describe('lineage-aware activity clock (LIN-1477)', () => {
     // stepId added to both loops, to pin that lineage aggregation composes
     // with — and never interferes with — the followUpTo supersede rule.
     const blockedWorker = {
-      id: 'w-li-br', sessionId: 'sess-li-br', issueIdentifier: 'LIN-730', issueTitle: 'Blocked worker (lineage)',
+      id: 'w-li-br', reportsTo: 'sess-li-br', issueIdentifier: 'LIN-730', issueTitle: 'Blocked worker (lineage)',
       promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken',
       stepId: 'w-li-br',
       feedback: [{ message: '[blocked] need your decision on the auth flow', timestamp: NOW_ISO }]
@@ -1795,7 +1795,7 @@ describe('GET /api/dashboard/sessions — materialized read-model (LIN-623)', ()
   test('LIN-1341: a stamped, drip-fed (stepper) follow-up thread renders as ONE continuation on the default Autopilot feed, not N cards', async () => {
     // Autopilot orchestrator + worker, then two drip-fed follow-up beats resuming
     // the worker in turn — each stamped with the group id a real dispatch would
-    // inherit (the worker's own sessionId, i.e. the orchestrator's id).
+    // inherit (the worker's own reportsTo, i.e. the orchestrator's id).
     const orchestrator = autopilotHistoryItem('ap-1', 'LIN-900');
     const w1 = workerHistoryItem('w1', 'LIN-901', 'ap-1');
     const T1 = new Date(Date.now() + 60000).toISOString();
@@ -1896,7 +1896,7 @@ describe('GET /api/dashboard/sessions — materialized read-model (LIN-623)', ()
 //   - view=sessions: standalone user-dispatched cli/web sessions INCLUDED, split
 //     running-only (taken ∧ non-terminal) Active vs terminal Archive.
 
-// A standalone (non-autopilot, no sessionId) cli dispatch — the case the current
+// A standalone (non-autopilot, no reportsTo) cli dispatch — the case the current
 // feed drops. `target: 'cli'` is required for pass 3 to synthesize a session.
 function standaloneRunning(id, identifier) {
   return { id, issueIdentifier: identifier, issueTitle: `Title ${identifier}`, promptName: 'implementation', prompt: 'p', target: 'cli', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken', feedback: [{ message: 'working…' }] };
@@ -2441,7 +2441,7 @@ describe('session-context endpoint', () => {
   // sees the anchor loop, so it reads the worker's own (earlier) completion.
   //
   // Uses `scopedStore` (defined below), whose listItems/listHistory actually
-  // FILTER by `issueIdentifier`/`sessionId` like the real store — the generic
+  // FILTER by `issueIdentifier`/`reportsTo` like the real store — the generic
   // `makeRouter`/`makeStores` mock returns every row regardless of query
   // options, which would let the anchor leak in even without `extraItems` and
   // mask exactly the bug this test exists to catch.
@@ -2459,7 +2459,7 @@ describe('session-context endpoint', () => {
           status: 'taken', feedback: [{ message: '[done] wound down', timestamp: anchorResolve }]
         },
         {
-          id: 'w-g6', sessionId: 'sess-g6', issueIdentifier: 'LIN-600', issueTitle: 'Title LIN-600',
+          id: 'w-g6', reportsTo: 'sess-g6', issueIdentifier: 'LIN-600', issueTitle: 'Title LIN-600',
           promptName: 'implementation', prompt: 'p', dispatchedAt: workerDispatch, resolvedAt: workerResolve,
           status: 'taken', feedback: [{ message: '[done] shipped', timestamp: workerResolve }]
         }
@@ -2660,7 +2660,7 @@ describe('GET /observation/run/:runId — the page through the route (LIN-1003)'
   // A worker carrying the issue UUID (pipeline-loops copies item.issueId →
   // loop.issueId, pipeline-loops.js:324) + a [done] marker → terminal session.
   function workerWithUuid(id, identifier, sessionId, issueId) {
-    return { id, sessionId, issueId, issueIdentifier: identifier, issueTitle: `Title ${identifier}`, promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken', feedback: [{ message: '[done] shipped it', timestamp: NOW_ISO }] };
+    return { id, reportsTo: sessionId, issueId, issueIdentifier: identifier, issueTitle: `Title ${identifier}`, promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken', feedback: [{ message: '[done] shipped it', timestamp: NOW_ISO }] };
   }
 
   function makeSessionRouter() {
@@ -2833,7 +2833,7 @@ describe('GET /observation/run/:runId — waiting banner clears after a reply (L
     // page instead — `deriveSessionWaiting` is the single shared truth for both
     // surfaces (routes/dashboard.js), so this pins that the fix composes there too.
     const blockedWorker = {
-      id: 'w-sp', sessionId: 'sess-sp', issueIdentifier: 'LIN-461', issueTitle: 'Blocked worker',
+      id: 'w-sp', reportsTo: 'sess-sp', issueIdentifier: 'LIN-461', issueTitle: 'Blocked worker',
       promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken',
       feedback: [{ message: '[blocked] need your decision', timestamp: NOW_ISO }]
     };
@@ -2873,7 +2873,7 @@ describe('GET /observation/run/:runId — waiting banner clears after a reply (L
 describe('GET /observation/run/:runId — bare-BLOCKED card routing (LIN-3252 S2.7)', () => {
   test('threads the producer loop\'s target/issue and latest assistant text into the card', async () => {
     const blockedWorker = {
-      id: 'w-bare', sessionId: 'sess-bare', target: 'web', issueIdentifier: 'LIN-461', issueId: 'uuid-461',
+      id: 'w-bare', reportsTo: 'sess-bare', target: 'web', issueIdentifier: 'LIN-461', issueId: 'uuid-461',
       issueTitle: 'Blocked worker', promptName: 'implementation', prompt: 'p',
       dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken',
       feedback: [
@@ -2910,11 +2910,11 @@ describe('GET /observation/run/:runId — bare-BLOCKED card routing (LIN-3252 S2
 //
 // The H12 fix. A well-formed sessionId-first session must render its non-lean
 // transcript WITHOUT the route ever issuing an unscoped (no issueIdentifier / no
-// sessionId) history/queue read — that unscoped read transferred the whole 30-day
+// reportsTo) history/queue read — that unscoped read transferred the whole 30-day
 // workspace's feedback and tripped Heroku's H12. This store fails loud on any such
 // read, so a regression back to getRunsForWorkspace on the happy path breaks it.
 // A store that fails LOUD (records into `unscoped`) on any read lacking an
-// issueIdentifier / sessionId / taskIdentifier — i.e. a whole-workspace scan.
+// issueIdentifier / reportsTo / taskIdentifier — i.e. a whole-workspace scan.
 // Shared by the LIN-1021 per-session-page test and the LIN-1022 sibling-handler
 // tests below, which all assert the SAME invariant: the happy path is issue-scoped.
 function scopedStore(items) {
@@ -2926,7 +2926,7 @@ function scopedStore(items) {
     if (!opts.issueIdentifier && !opts.reportsTo && !opts.runId) unscoped.push(key);
     let r = arr;
     if (opts.issueIdentifier) r = r.filter(i => i.issueIdentifier === opts.issueIdentifier);
-    if (opts.reportsTo) r = r.filter(i => i.sessionId === opts.reportsTo);
+    if (opts.reportsTo) r = r.filter(i => i.reportsTo === opts.reportsTo);
     if (opts.runId) r = r.filter(i => i.runId === opts.runId);
     return r;
   };
@@ -2948,8 +2948,8 @@ function scopedStore(items) {
 
 describe('GET /observation/run/:runId — issue-scoped read, no whole-workspace scan (LIN-1021)', () => {
   test('renders the transcript via issue-scoped reads only (no unscoped whole-workspace read)', async () => {
-    // Root autopilot (LIN-900, no sessionId — only reachable by id) + a worker
-    // stamped sessionId, carrying the [done] transcript.
+    // Root autopilot (LIN-900, no reportsTo — only reachable by id) + a worker
+    // stamped reportsTo, carrying the [done] transcript.
     const stores = scopedStore({
       live: [],
       history: [autopilotHistoryItem('sess-ctx', 'LIN-900'), workerHistoryItem('w-ctx', 'LIN-901', 'sess-ctx')],
@@ -3035,7 +3035,7 @@ describe('GET /observation/run/:runId — cross-session live anchor (LIN-3260)',
   // `gone` row whose answer would start a fresh run.
   function goneDecisionWorker({ id, identifier, sessionId, decisionId, ts = OLD_ISO }) {
     return {
-      id, sessionId, issueIdentifier: identifier, issueTitle: `Title ${identifier}`,
+      id, reportsTo: sessionId, issueIdentifier: identifier, issueTitle: `Title ${identifier}`,
       promptName: 'implementation', prompt: 'p', dispatchedAt: ts, resolvedAt: ts, status: 'taken',
       feedback: [
         { kind: 'decision', message: JSON.stringify({ decision_id: decisionId, question: 'Proceed?' }), timestamp: ts },
@@ -3104,7 +3104,7 @@ describe('GET /observation/run/:runId — cross-session live anchor (LIN-3260)',
 // regression back to the old reconstruct-by-id breaks these.
 describe('sibling :id-keyed handlers are issue-scoped, no whole-workspace scan (LIN-1022)', () => {
   // Terminal session sess-ss (root LIN-950, only reachable by id) + a worker stamped
-  // sessionId carrying LIN-951; both terminal via agentStatusDone.
+  // reportsTo carrying LIN-951; both terminal via agentStatusDone.
   // LIN-4622: both runs ended as the runner ends one, with its `[done]` (the step-state rule never reads agent status).
   const ended = (item) => ({ ...item, feedback: [...(item.feedback || []), { message: '[done] all done', timestamp: NOW_ISO }] });
   function terminalSessionItems() {
@@ -3244,7 +3244,7 @@ describe('bounded feed hydration (LIN-1258)', () => {
   // A worker run whose [failed] marker makes its session terminal + error — the
   // sole eligibility class for a done-with-warning upgrade.
   function failWorker(id, identifier, sessionId) {
-    return { id, sessionId, issueIdentifier: identifier, issueTitle: `T ${identifier}`, promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken', feedback: [{ message: '[failed] broke', timestamp: NOW_ISO }] };
+    return { id, reportsTo: sessionId, issueIdentifier: identifier, issueTitle: `T ${identifier}`, promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken', feedback: [{ message: '[failed] broke', timestamp: NOW_ISO }] };
   }
   // Autopilot anchor (agentStatus completed → session terminal) + a failed worker
   // ⇒ a terminal, errored session seeded on `seedIdent`.
@@ -3973,7 +3973,7 @@ describe('GET /api/run/:runId/pr-state (LIN-3251, C1)', () => {
 });
 
 // LIN-3722: the run page's `stopAt` fact is the shared `stopAtFromRows` rule over
-// the seed issue's own rows. LIN-3725: it now also follows the sessionId hop and
+// the seed issue's own rows. LIN-3725: it now also follows the reportsTo hop and
 // skips a missing store method, via `readTaskRunFacts`. The row table below was
 // captured on the base commit (before the extraction); only the missing-method
 // row changed (defaults -> skipped).
@@ -4066,18 +4066,18 @@ describe('GET /observation/run/:runId — run-facts stopAt (LIN-3722)', () => {
     });
   }
 
-  // LIN-3725: the run page follows the sessionId hop, as the task page does. The
+  // LIN-3725: the run page follows the reportsTo hop, as the task page does. The
   // worker row names the parent run row, which carries `stopAt: 'pr'`.
-  test('sessionId hop: worker rows alone lift the run page to pr via the parent run row', async () => {
+  test('reportsTo hop: worker rows alone lift the run page to pr via the parent run row', async () => {
     assert.equal(await stopAtSeen({
-      live: [{ sessionId: 'sess-rf', kind: 'implementation' }],
+      live: [{ reportsTo: 'sess-rf', kind: 'implementation' }],
       hops: { 'sess-rf': { kind: 'autopilot', stopAt: 'pr' } },
     }), 'pr');
   });
 
-  test('sessionId hop: a parent without stopAt pr leaves the run page null', async () => {
+  test('reportsTo hop: a parent without stopAt pr leaves the run page null', async () => {
     assert.equal(await stopAtSeen({
-      live: [{ sessionId: 'sess-rf', kind: 'implementation' }],
+      live: [{ reportsTo: 'sess-rf', kind: 'implementation' }],
       hops: { 'sess-rf': { kind: 'autopilot', stopAt: 'merge' } },
     }), null);
   });
@@ -4085,9 +4085,9 @@ describe('GET /observation/run/:runId — run-facts stopAt (LIN-3722)', () => {
   // LIN-3725: the hop lifts `stopAt` only. `variant` stays the seed issue's own
   // kickoff row, so a parent that says `standard` must not leak onto the run page
   // (the call site passes `hopVariant: false`).
-  test('sessionId hop: lifts stopAt but variant stays unknown', async () => {
+  test('reportsTo hop: lifts stopAt but variant stays unknown', async () => {
     const facts = await factsSeen({
-      live: [{ sessionId: 'sess-rf', kind: 'implementation' }],
+      live: [{ reportsTo: 'sess-rf', kind: 'implementation' }],
       hops: { 'sess-rf': { kind: 'autopilot', stopAt: 'pr', variant: 'standard' } },
     });
     assert.equal(facts.stopAt, 'pr');

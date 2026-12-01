@@ -413,15 +413,15 @@ describe('LIN-4627: Flight Companion approve-follow-up refuses `sessionId` and t
   }
   const PATH = '/workspace/acme/api/flight-companion/approve-follow-up';
 
-  test('`sessionId`: 422 naming `runId`, nothing enqueued; `runId`: the follow-up, answered under `runId`', async () => {
+  test('`sessionId`: 422 naming `runId`, nothing enqueued; `runId`: the follow-up is queued on that run', async () => {
     const addItemCalls = [];
     await serve(fcApp(addItemCalls), async (call) => {
       assertRetired(await call('POST', PATH, { sessionId: 'sess-done', prompt: 'please continue' }), 'sessionId', 'runId');
       assert.equal(addItemCalls.length, 0);
       const res = await call('POST', PATH, { runId: 'sess-done', prompt: 'please continue' });
       assert.equal(res.status, 200, JSON.stringify(res.body));
-      assert.equal(res.body.runId, 'sess-done');
-      assert.ok(!('sessionId' in res.body), 'the answer no longer carries the old name');
+      assert.equal(res.body.queued, true);
+      assert.equal(res.body.itemId, 'disp-1');
     });
     assert.equal(addItemCalls[0].followUpTo, 'sess-done');
   });

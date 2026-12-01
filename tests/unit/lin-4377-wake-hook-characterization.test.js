@@ -71,7 +71,7 @@ async function heldBuild(world) {
   await world.store.takeItem(a._id, URL_KEY, 'orchestrator');
   const b = await world.store.addItem(URL_KEY, {
     prompt: 'build it', kind: 'implementation', promptName: 'implementation', issueIdentifier: 'LIN-7',
-    target: 'cli', dispatchedBy: OWNER, subscription: 'terminal-only', sessionId: a._id
+    target: 'cli', dispatchedBy: OWNER, subscription: 'terminal-only', reportsTo: a._id
   });
   await world.store.takeItem(b._id, URL_KEY, TOKEN);
   const { lines } = await captureLogs(() => post(world, b, DONE));
@@ -144,7 +144,7 @@ describe('C3 — a feedback entry that is not a wake event never consults the ho
     await world.store.takeItem(a._id, URL_KEY, 'orchestrator');
     const b = await world.store.addItem(URL_KEY, {
       prompt: 'build it', kind: 'implementation', promptName: 'implementation', issueIdentifier: 'LIN-7',
-      target: 'cli', dispatchedBy: OWNER, subscription: 'terminal-only', sessionId: a._id
+      target: 'cli', dispatchedBy: OWNER, subscription: 'terminal-only', reportsTo: a._id
     });
     await world.store.takeItem(b._id, URL_KEY, TOKEN);
     let calls = 0;

@@ -14,14 +14,14 @@ const r4 = (x) => (x == null ? null : Math.round(x * 10000) / 10000);
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b); const h = s.length >> 1; return s.length ? (s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2) : null; };
 
 // ---- 1. October: who did the work, and what each stage cost (API-equivalent USD, Harbour's own pricing).
-// A lineage reported under two tickets (the /cost endpoint's documented limitation) is counted once, by rootItemId.
+// A lineage reported under two tickets (the /cost endpoint's documented limitation) is counted once, by stepId.
 const cost = read(join(IN, 'cost.json'));
 const seen = new Set();
 const sessions = [];
 for (const [ticket, v] of Object.entries(cost)) {
   for (const s of v.workerSessions || []) {
-    if (seen.has(s.rootItemId)) continue;
-    seen.add(s.rootItemId);
+    if (seen.has(s.stepId)) continue;
+    seen.add(s.stepId);
     sessions.push({ ticket, kind: s.kind, model: s.model || 'not stated', usd: s.costUsd || 0, at: s.dispatchedAt });
   }
 }

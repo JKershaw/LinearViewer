@@ -157,7 +157,7 @@ describe('LIN-4528 — no per-task session cap, relayed by the session dispatch 
     assert.equal(kickoff.status, 201, JSON.stringify(kickoff.body));
     const sessionId = kickoff.body.item.id;
     for (let i = 0; i < 30; i++) {
-      await store.addItem('acme', { prompt: `worker ${i}`, kind: 'implementation', issueIdentifier: 'LIN-1', sessionId });
+      await store.addItem('acme', { prompt: `worker ${i}`, kind: 'implementation', issueIdentifier: 'LIN-1', reportsTo: sessionId });
     }
     // Age the prior sessions past the five-minute duplicate window, so the 31st is
     // decided by the budget guards alone (no force needed).
@@ -172,7 +172,7 @@ describe('LIN-4528 — no per-task session cap, relayed by the session dispatch 
     const { app, sessionId } = await seedRun();
 
     const thirtyFirst = await call(app, 'post', PATH, {
-      prompt: 'one more', kind: 'implementation', issueIdentifier: 'LIN-1', target: 'cli', sessionId
+      prompt: 'one more', kind: 'implementation', issueIdentifier: 'LIN-1', target: 'cli', reportsTo: sessionId
     });
     assert.equal(thirtyFirst.status, 201, JSON.stringify(thirtyFirst.body));
     assert.equal(thirtyFirst.body.code, undefined, 'no refusal code on an admitted dispatch');
@@ -183,7 +183,7 @@ describe('LIN-4528 — no per-task session cap, relayed by the session dispatch 
     const { app, sessionId } = await seedRun();
 
     const other = await call(app, 'post', PATH, {
-      prompt: 'other task', kind: 'implementation', issueIdentifier: 'LIN-2', target: 'cli', sessionId
+      prompt: 'other task', kind: 'implementation', issueIdentifier: 'LIN-2', target: 'cli', reportsTo: sessionId
     });
     assert.equal(other.status, 201, JSON.stringify(other.body));
     assert.ok(!('budgetPosition' in other.body.item));

@@ -21,7 +21,11 @@ const TICK = 10 * 60 * 1000;
 const URL_KEY = 'acme';
 
 function loadFixture() {
-  return JSON.parse(readFileSync(fileURLToPath(new URL('../fixtures/liveness/lin-3238-cycle.json', import.meta.url)), 'utf8'));
+  const fixture = JSON.parse(readFileSync(fileURLToPath(new URL('../fixtures/liveness/lin-3238-cycle.json', import.meta.url)), 'utf8'));
+  // The capture predates LIN-4626/LIN-4627: its rows name the reports-to edge `sessionId`. Read them as the R3 migration
+  // stores them (`reportsTo`), the only name production reads now.
+  fixture.rows = fixture.rows.map(({ sessionId, ...row }) => (sessionId === undefined ? row : { ...row, reportsTo: sessionId }));
+  return fixture;
 }
 
 /** Lineage of a fixture row: follow the followUpTo chain to a known root. */
@@ -112,7 +116,7 @@ function makeGetLoops(rows, nowRef) {
         return {
           loopId: r.id,
           lineageId: lineageOf(r),
-          sessionId: r.sessionId || null,
+          reportsTo: r.reportsTo || null,
           issueIdentifier: r.issueIdentifier || null,
           dispatchedAt: r.dispatchedAt,
           wakeMarker: wake ? wake.marker : null,
@@ -195,7 +199,7 @@ describe('liveness-alarm-sweep: tick simulator', () => {
         id: 'term-lin-3238',
         kind: 'implementation',
         status: 'done',
-        sessionId: null,
+        reportsTo: null,
         followUpTo: null,
         issueIdentifier: 'LIN-3238',
         dispatchedAt: '2026-10-02T11:00:00.000Z',
@@ -205,7 +209,7 @@ describe('liveness-alarm-sweep: tick simulator', () => {
         id: 'live-lin-3238',
         kind: 'implementation',
         status: 'taken',
-        sessionId: null,
+        reportsTo: null,
         followUpTo: null,
         issueIdentifier: 'LIN-3238',
         dispatchedAt: '2026-10-02T11:00:00.000Z',
@@ -245,17 +249,17 @@ describe('liveness-alarm-sweep: tick simulator', () => {
     const answer = '33333333-3333-3333-3333-333333333333';
     const rows = [
       {
-        id: parent, kind: 'autopilot', status: 'taken', sessionId: null, followUpTo: null, issueIdentifier: 'LIN-1',
+        id: parent, kind: 'autopilot', status: 'taken', reportsTo: null, followUpTo: null, issueIdentifier: 'LIN-1',
         dispatchedAt: '2026-10-02T10:00:00.000Z',
         feedback: [{ message: `[pending] waiting on worker dispatch ${child}`, timestamp: '2026-10-02T10:05:00.000Z' }]
       },
       {
-        id: child, kind: 'close-out', status: 'taken', sessionId: parent, followUpTo: null, issueIdentifier: 'LIN-1',
+        id: child, kind: 'close-out', status: 'taken', reportsTo: parent, followUpTo: null, issueIdentifier: 'LIN-1',
         dispatchedAt: '2026-10-02T10:00:00.000Z',
         feedback: [{ message: '[pending] I am waiting on the orchestrator to dispatch a beat', timestamp: '2026-10-02T10:06:00.000Z' }]
       },
       {
-        id: answer, kind: 'wake', status: 'done', sessionId: null, followUpTo: parent, issueIdentifier: 'LIN-1',
+        id: answer, kind: 'wake', status: 'done', reportsTo: null, followUpTo: parent, issueIdentifier: 'LIN-1',
         dispatchedAt: '2026-10-02T10:45:00.000Z',
         // Rule (b): this must WAKE the parent's lineage (an answered wait is no
         // longer a wait). A `[done]` follow-up on the CHILD would instead read
@@ -295,12 +299,12 @@ describe('liveness-alarm-sweep: tick simulator', () => {
     const child = '55555555-5555-5555-5555-555555555555';
     const rows = [
       {
-        id: parent, kind: 'autopilot', status: 'taken', sessionId: null, followUpTo: null, issueIdentifier: 'LIN-2',
+        id: parent, kind: 'autopilot', status: 'taken', reportsTo: null, followUpTo: null, issueIdentifier: 'LIN-2',
         dispatchedAt: '2026-10-02T10:00:00.000Z',
         feedback: [{ message: `[pending] waiting on worker dispatch ${child}`, timestamp: '2026-10-02T10:35:00.000Z' }]
       },
       {
-        id: child, kind: 'close-out', status: 'taken', sessionId: parent, followUpTo: null, issueIdentifier: 'LIN-2',
+        id: child, kind: 'close-out', status: 'taken', reportsTo: parent, followUpTo: null, issueIdentifier: 'LIN-2',
         dispatchedAt: '2026-10-02T10:00:00.000Z',
         feedback: [{ message: '[pending] I am waiting on the orchestrator to dispatch a beat', timestamp: '2026-10-02T10:36:00.000Z' }]
       }
@@ -331,7 +335,7 @@ describe('liveness-alarm-sweep: tick simulator', () => {
       id: 'queued-1',
       kind: 'implementation',
       status: 'queued',
-      sessionId: null,
+      reportsTo: null,
       followUpTo: null,
       issueIdentifier: 'LIN-1',
       dispatchedAt: '2026-10-02T17:00:00.000Z',
@@ -346,7 +350,7 @@ describe('liveness-alarm-sweep: tick simulator', () => {
     // No D2 waiter: the queued row's own feedback has no pending wake, so the
     // all-null loop is not a waiter. Override getLoops to return it as live.
     deps.getLoops = async () => rows.map((r) => ({
-      loopId: r.id, lineageId: r.id, sessionId: null, issueIdentifier: r.issueIdentifier,
+      loopId: r.id, lineageId: r.id, reportsTo: null, issueIdentifier: r.issueIdentifier,
       dispatchedAt: r.dispatchedAt, wakeMarker: null, terminalStatus: null, historyStatus: null, source: 'live', lineageLastActivityMs: null
     }));
 
@@ -398,7 +402,7 @@ describe('liveness-alarm-sweep: tick simulator', () => {
     const now = Date.parse(nowIso);
     const rows = [
       {
-        id: parent, kind: 'autopilot', status: 'taken', sessionId: null, followUpTo: null, issueIdentifier: 'LIN-10',
+        id: parent, kind: 'autopilot', status: 'taken', reportsTo: null, followUpTo: null, issueIdentifier: 'LIN-10',
         dispatchedAt: '2026-10-02T09:00:00.000Z',
         feedback: [
           { message: '[pending] waiting on the child', timestamp: '2026-10-02T09:50:00.000Z' },
@@ -406,7 +410,7 @@ describe('liveness-alarm-sweep: tick simulator', () => {
         ]
       },
       {
-        id: child, kind: 'close-out', status: 'taken', sessionId: parent, followUpTo: null, issueIdentifier: 'LIN-10',
+        id: child, kind: 'close-out', status: 'taken', reportsTo: parent, followUpTo: null, issueIdentifier: 'LIN-10',
         dispatchedAt: '2026-10-02T09:00:00.000Z',
         feedback: [{ message: '[pending] waiting on the orchestrator to dispatch the next beat', timestamp: '2026-10-02T09:55:00.000Z' }]
       }
@@ -467,18 +471,18 @@ describe('liveness-alarm-sweep: tick simulator', () => {
     // cycle members once it becomes a waiter — the mutation witness.
     const rows = [
       {
-        id: feeder, kind: 'implementation', status: 'taken', sessionId: null, followUpTo: null, issueIdentifier: 'LIN-9',
+        id: feeder, kind: 'implementation', status: 'taken', reportsTo: null, followUpTo: null, issueIdentifier: 'LIN-9',
         dispatchedAt: '2026-10-02T10:00:00.000Z',
         // Not visible at 10:20 (future timestamp); a waiter only from 10:30.
         feedback: [{ message: `[pending] waiting on worker dispatch ${parent}`, timestamp: '2026-10-02T10:25:00.000Z' }]
       },
       {
-        id: parent, kind: 'autopilot', status: 'taken', sessionId: null, followUpTo: null, issueIdentifier: 'LIN-9',
+        id: parent, kind: 'autopilot', status: 'taken', reportsTo: null, followUpTo: null, issueIdentifier: 'LIN-9',
         dispatchedAt: '2026-10-02T10:00:00.000Z',
         feedback: [{ message: `[pending] waiting on worker dispatch ${child}`, timestamp: '2026-10-02T10:05:00.000Z' }]
       },
       {
-        id: child, kind: 'close-out', status: 'taken', sessionId: parent, followUpTo: null, issueIdentifier: 'LIN-9',
+        id: child, kind: 'close-out', status: 'taken', reportsTo: parent, followUpTo: null, issueIdentifier: 'LIN-9',
         dispatchedAt: '2026-10-02T10:00:00.000Z',
         feedback: [{ message: '[pending] I am waiting on the orchestrator to dispatch a beat', timestamp: '2026-10-02T10:06:00.000Z' }]
       }
@@ -513,21 +517,21 @@ describe('liveness-alarm-sweep: tick simulator', () => {
     const child = '22222222-0000-0000-0000-000000000013';
     const rows = [
       {
-        id: feeder, kind: 'implementation', status: 'taken', sessionId: null, followUpTo: null, issueIdentifier: 'LIN-9',
+        id: feeder, kind: 'implementation', status: 'taken', reportsTo: null, followUpTo: null, issueIdentifier: 'LIN-9',
         dispatchedAt: '2026-10-02T10:00:00.000Z',
         feedback: [{ message: `[pending] waiting on worker dispatch ${parent}`, timestamp: '2026-10-02T10:04:00.000Z' }]
       },
       {
-        id: feederWake, kind: 'wake', status: 'done', sessionId: null, followUpTo: feeder, issueIdentifier: 'LIN-9',
+        id: feederWake, kind: 'wake', status: 'done', reportsTo: null, followUpTo: feeder, issueIdentifier: 'LIN-9',
         dispatchedAt: '2026-10-02T10:25:00.000Z', feedback: []
       },
       {
-        id: parent, kind: 'autopilot', status: 'taken', sessionId: null, followUpTo: null, issueIdentifier: 'LIN-9',
+        id: parent, kind: 'autopilot', status: 'taken', reportsTo: null, followUpTo: null, issueIdentifier: 'LIN-9',
         dispatchedAt: '2026-10-02T10:00:00.000Z',
         feedback: [{ message: `[pending] waiting on worker dispatch ${child}`, timestamp: '2026-10-02T10:05:00.000Z' }]
       },
       {
-        id: child, kind: 'close-out', status: 'taken', sessionId: parent, followUpTo: null, issueIdentifier: 'LIN-9',
+        id: child, kind: 'close-out', status: 'taken', reportsTo: parent, followUpTo: null, issueIdentifier: 'LIN-9',
         dispatchedAt: '2026-10-02T10:00:00.000Z',
         feedback: [{ message: '[pending] I am waiting on the orchestrator to dispatch a beat', timestamp: '2026-10-02T10:06:00.000Z' }]
       }
@@ -561,18 +565,18 @@ describe('liveness-alarm-sweep: tick simulator', () => {
     const c = 'cccccccc-0000-0000-0000-000000000103';
     const rows = [
       {
-        id: a, kind: 'implementation', status: 'taken', sessionId: null, followUpTo: null, issueIdentifier: 'LIN-11',
+        id: a, kind: 'implementation', status: 'taken', reportsTo: null, followUpTo: null, issueIdentifier: 'LIN-11',
         dispatchedAt: '2026-10-02T09:00:00.000Z',
         feedback: [{ message: `[pending] waiting on the dead worker dispatch ${c}`, timestamp: '2026-10-02T10:05:00.000Z' }]
       },
       {
-        id: b, kind: 'implementation', status: 'taken', sessionId: null, followUpTo: null, issueIdentifier: 'LIN-11',
+        id: b, kind: 'implementation', status: 'taken', reportsTo: null, followUpTo: null, issueIdentifier: 'LIN-11',
         dispatchedAt: '2026-10-02T09:00:00.000Z',
         // Not visible at the first tick (10:30): B becomes a waiter at 10:40.
         feedback: [{ message: `[pending] waiting on the dead worker dispatch ${c}`, timestamp: '2026-10-02T10:32:00.000Z' }]
       },
       {
-        id: c, kind: 'implementation', status: 'taken', sessionId: null, followUpTo: null, issueIdentifier: 'LIN-12',
+        id: c, kind: 'implementation', status: 'taken', reportsTo: null, followUpTo: null, issueIdentifier: 'LIN-12',
         dispatchedAt: '2026-10-02T09:00:00.000Z',
         feedback: [{ message: '[working] last moved long ago', timestamp: '2026-10-02T09:10:00.000Z' }]
       }
@@ -604,22 +608,22 @@ describe('liveness-alarm-sweep: tick simulator', () => {
     const c = 'cccccccc-0000-0000-0000-000000000114';
     const rows = [
       {
-        id: f, kind: 'implementation', status: 'taken', sessionId: null, followUpTo: null, issueIdentifier: 'LIN-13',
+        id: f, kind: 'implementation', status: 'taken', reportsTo: null, followUpTo: null, issueIdentifier: 'LIN-13',
         dispatchedAt: '2026-10-02T09:00:00.000Z',
         feedback: [{ message: `[pending] waiting on worker dispatch ${a}`, timestamp: '2026-10-02T10:38:00.000Z' }]
       },
       {
-        id: a, kind: 'implementation', status: 'taken', sessionId: null, followUpTo: null, issueIdentifier: 'LIN-13',
+        id: a, kind: 'implementation', status: 'taken', reportsTo: null, followUpTo: null, issueIdentifier: 'LIN-13',
         dispatchedAt: '2026-10-02T09:00:00.000Z',
         feedback: [{ message: `[pending] waiting on worker dispatch ${b}`, timestamp: '2026-10-02T10:05:00.000Z' }]
       },
       {
-        id: b, kind: 'implementation', status: 'taken', sessionId: null, followUpTo: null, issueIdentifier: 'LIN-13',
+        id: b, kind: 'implementation', status: 'taken', reportsTo: null, followUpTo: null, issueIdentifier: 'LIN-13',
         dispatchedAt: '2026-10-02T09:00:00.000Z',
         feedback: [{ message: `[pending] waiting on the dead worker dispatch ${c}`, timestamp: '2026-10-02T09:55:00.000Z' }]
       },
       {
-        id: c, kind: 'implementation', status: 'taken', sessionId: null, followUpTo: null, issueIdentifier: 'LIN-14',
+        id: c, kind: 'implementation', status: 'taken', reportsTo: null, followUpTo: null, issueIdentifier: 'LIN-14',
         dispatchedAt: '2026-10-02T09:00:00.000Z',
         feedback: [{ message: '[working] last moved long ago', timestamp: '2026-10-02T09:10:00.000Z' }]
       }
@@ -649,12 +653,12 @@ describe('liveness-alarm-sweep: tick simulator', () => {
     const c = 'cccccccc-0000-0000-0000-000000000123';
     const rows = [
       {
-        id: a, kind: 'implementation', status: 'taken', sessionId: null, followUpTo: null, issueIdentifier: 'LIN-15',
+        id: a, kind: 'implementation', status: 'taken', reportsTo: null, followUpTo: null, issueIdentifier: 'LIN-15',
         dispatchedAt: '2026-10-02T09:00:00.000Z',
         feedback: [{ message: `[pending] waiting on the dead worker dispatch ${c}`, timestamp: '2026-10-02T09:55:00.000Z' }]
       },
       {
-        id: c, kind: 'implementation', status: 'taken', sessionId: null, followUpTo: null, issueIdentifier: 'LIN-16',
+        id: c, kind: 'implementation', status: 'taken', reportsTo: null, followUpTo: null, issueIdentifier: 'LIN-16',
         dispatchedAt: '2026-10-02T09:00:00.000Z',
         feedback: [
           { message: '[working] last moved long ago', timestamp: '2026-10-02T09:10:00.000Z' },
@@ -701,12 +705,12 @@ describe('liveness-alarm-sweep: tick simulator', () => {
     const revive = 'cccccccc-0000-0000-0000-000000000154';
     const rows = [
       {
-        id: a, kind: 'implementation', status: 'taken', sessionId: null, followUpTo: null, issueIdentifier: 'LIN-21',
+        id: a, kind: 'implementation', status: 'taken', reportsTo: null, followUpTo: null, issueIdentifier: 'LIN-21',
         dispatchedAt: '2026-10-02T09:00:00.000Z',
         feedback: [{ message: `[pending] waiting on the dead worker dispatch ${c}`, timestamp: '2026-10-02T09:55:00.000Z' }]
       },
       {
-        id: c, kind: 'implementation', status: 'taken', sessionId: null, followUpTo: null, issueIdentifier: 'LIN-22',
+        id: c, kind: 'implementation', status: 'taken', reportsTo: null, followUpTo: null, issueIdentifier: 'LIN-22',
         dispatchedAt: '2026-10-02T09:00:00.000Z',
         feedback: [{ message: '[working] last moved long ago', timestamp: '2026-10-02T09:10:00.000Z' }]
       },
@@ -715,7 +719,7 @@ describe('liveness-alarm-sweep: tick simulator', () => {
         // a fresh heartbeat, so the leaf reads active: the incident is no longer
         // detected, and the revived leaf clears it immediately rather than
         // accruing a miss. Removing the leaf-revived clear leaves missCount 1.
-        id: revive, kind: 'implementation', status: 'taken', sessionId: null, followUpTo: c, issueIdentifier: 'LIN-22',
+        id: revive, kind: 'implementation', status: 'taken', reportsTo: null, followUpTo: c, issueIdentifier: 'LIN-22',
         dispatchedAt: '2026-10-02T10:35:00.000Z',
         feedback: [{ message: '[working] revived heartbeat', timestamp: '2026-10-02T10:35:00.000Z' }]
       }
@@ -745,16 +749,16 @@ describe('liveness-alarm-sweep: tick simulator', () => {
     const c = 'cccccccc-0000-0000-0000-000000000133';
     const rows = [
       {
-        id: a, kind: 'implementation', status: 'taken', sessionId: null, followUpTo: null, issueIdentifier: 'LIN-17',
+        id: a, kind: 'implementation', status: 'taken', reportsTo: null, followUpTo: null, issueIdentifier: 'LIN-17',
         dispatchedAt: '2026-10-02T09:00:00.000Z',
         feedback: [{ message: `[pending] waiting on the dead worker dispatch ${c}`, timestamp: '2026-10-02T09:55:00.000Z' }]
       },
       {
-        id: answer, kind: 'implementation', status: 'done', sessionId: null, followUpTo: a, issueIdentifier: 'LIN-17',
+        id: answer, kind: 'implementation', status: 'done', reportsTo: null, followUpTo: a, issueIdentifier: 'LIN-17',
         dispatchedAt: '2026-10-02T10:20:00.000Z', feedback: []
       },
       {
-        id: c, kind: 'implementation', status: 'taken', sessionId: null, followUpTo: null, issueIdentifier: 'LIN-18',
+        id: c, kind: 'implementation', status: 'taken', reportsTo: null, followUpTo: null, issueIdentifier: 'LIN-18',
         dispatchedAt: '2026-10-02T09:00:00.000Z',
         feedback: [{ message: '[working] last moved long ago', timestamp: '2026-10-02T09:10:00.000Z' }]
       }
@@ -782,12 +786,12 @@ describe('liveness-alarm-sweep: tick simulator', () => {
     const c = 'cccccccc-0000-0000-0000-000000000143';
     const rows = [
       {
-        id: a, kind: 'implementation', status: 'taken', sessionId: null, followUpTo: null, issueIdentifier: 'LIN-19',
+        id: a, kind: 'implementation', status: 'taken', reportsTo: null, followUpTo: null, issueIdentifier: 'LIN-19',
         dispatchedAt: '2026-10-02T09:00:00.000Z',
         feedback: [{ message: `[pending] waiting on the dead worker dispatch ${c}`, timestamp: '2026-10-02T09:55:00.000Z' }]
       },
       {
-        id: c, kind: 'implementation', status: 'taken', sessionId: null, followUpTo: null, issueIdentifier: 'LIN-20',
+        id: c, kind: 'implementation', status: 'taken', reportsTo: null, followUpTo: null, issueIdentifier: 'LIN-20',
         dispatchedAt: '2026-10-02T09:00:00.000Z',
         feedback: [{ message: '[working] last moved long ago', timestamp: '2026-10-02T09:10:00.000Z' }]
       }

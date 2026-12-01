@@ -259,7 +259,7 @@ describe('W6: a caller makes exactly one request-records load (witness 4, per ca
     const history = [
       { id: 'sess-run', kind: 'autopilot', issueIdentifier: 'LIN-4226', issueTitle: 'Title', promptName: 'autopilot', prompt: 'p', dispatchedAt: nowIso, resolvedAt: nowIso, status: 'taken' },
       {
-        id: 'w-run', sessionId: 'sess-run', issueIdentifier: 'LIN-4227', issueTitle: 'Title', promptName: 'implementation', prompt: 'p',
+        id: 'w-run', reportsTo: 'sess-run', issueIdentifier: 'LIN-4227', issueTitle: 'Title', promptName: 'implementation', prompt: 'p',
         dispatchedAt: nowIso, resolvedAt: nowIso, status: 'taken',
         feedback: [
           { kind: 'usage', timestamp: nowIso, message: `[usage] ${JSON.stringify({ harness: 'claude-code', model: 'claude-opus-5-5', inputTokens: 10, costUsd: 4.9 })}` },

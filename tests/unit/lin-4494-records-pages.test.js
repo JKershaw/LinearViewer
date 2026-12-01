@@ -486,7 +486,7 @@ describe("Home's Waiting on you: the person's open records, owner only", () => {
 });
 
 /** A dispatch history row as the session route reads it: its id, its kind, and the run it resumes (if a follow-up). */
-const historyRow = (id, extra = {}) => ({ _id: id, id, sessionId: null, kind: 'implementation', issueIdentifier: TICKET, issueTitle: 'Footer', prompt: 'p', dispatchedAt: new Date().toISOString(), resolvedAt: new Date().toISOString(), status: 'taken', feedback: [], ...extra });
+const historyRow = (id, extra = {}) => ({ _id: id, id, reportsTo: null, kind: 'implementation', issueIdentifier: TICKET, issueTitle: 'Footer', prompt: 'p', dispatchedAt: new Date().toISOString(), resolvedAt: new Date().toISOString(), status: 'taken', feedback: [], ...extra });
 
 describe('the session page: the run account', () => {
   test('the account is the latest ended run record of the session loops, and draws as plain text', async () => {
@@ -512,8 +512,8 @@ describe('the session page: the run account', () => {
   test('a session made only of a follow-up row shows the run account through the real session route', async () => {
     await store.openRun(URL_KEY, { id: 'row-origin', stage: 'implementation', lineage: 'row-origin', at: new Date(Date.now() - 60_000).toISOString() });
     await store.endRun(URL_KEY, 'row-origin', { state: 'done', account: 'Shipped the footer on the follow-up path.', at: new Date().toISOString() });
-    const follow = historyRow('row-follow', { kind: 'custom', sessionId: 'sess-follow', passId: 'row-origin' });
-    const origin = historyRow('row-origin', { sessionId: 'sess-origin' });
+    const follow = historyRow('row-follow', { kind: 'custom', reportsTo: 'sess-follow', passId: 'row-origin' });
+    const origin = historyRow('row-origin', { reportsTo: 'sess-origin' });
     const items = { live: [], history: [origin, follow] };
     const app = express();
     app.use(createDashboardRoutesUnplumbed_withDefaults({
@@ -521,7 +521,7 @@ describe('the session page: the run account', () => {
       dispatchQueueStore: {
         async getItemStatus(_urlKey, id) { return items.history.find((i) => i.id === id) || null; },
         async listItems() { return []; },
-        async listHistory(_urlKey, opts = {}) { return { items: items.history.filter((i) => !opts.reportsTo || i.sessionId === opts.reportsTo) }; },
+        async listHistory(_urlKey, opts = {}) { return { items: items.history.filter((i) => !opts.reportsTo || i.reportsTo === opts.reportsTo) }; },
         async rowForRunRecords(_urlKey, id) { return items.history.find((i) => i._id === id) || null; },
       },
       agentStatusStore: { async listStatus() { return { items: [] }; } },

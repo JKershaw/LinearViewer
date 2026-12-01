@@ -36,7 +36,7 @@ function worker(store, runId, overrides = {}) {
     prompt: 'research',
     kind: 'research',
     issueIdentifier: 'LIN-42',
-    sessionId: runId,
+    reportsTo: runId,
     subscription: 'terminal-only',
     ...overrides
   });

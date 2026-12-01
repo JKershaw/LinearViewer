@@ -2226,7 +2226,7 @@ test.describe('Proxy API - Autopilot kickoff (fused launch verb, LIN-569)', () =
     expect(resp.status()).toBe(400);
   });
 
-  test('general run: launches, returns id===sessionId, kind autopilot, NO prompt body, and is watchable', async ({ request }) => {
+  test('general run: launches, returns id===runId, kind autopilot, NO prompt body, and is watchable', async ({ request }) => {
     const resp = await request.post('/api/proxy/autopilot/kickoff', {
       headers: { Authorization: `Bearer ${writeToken}`, 'Content-Type': 'application/json' },
       data: { goal: 'clear the bug backlog', target: 'cli' }
@@ -2235,7 +2235,8 @@ test.describe('Proxy API - Autopilot kickoff (fused launch verb, LIN-569)', () =
     const created = await resp.json();
 
     expect(created.id).toBeTruthy();
-    expect(created.sessionId).toBe(created.id);   // the dispatch id IS the session id
+    expect(created.runId).toBe(created.id);   // the dispatch id IS the run id (`sessionId` until LIN-4627)
+    expect(created.sessionId).toBeUndefined();
     expect(created.status).toBe('queued');
     expect(created.kind).toBe('autopilot');
     expect(created.mode).toBe('write');

@@ -65,13 +65,13 @@ function orchestrator(overrides = {}) {
     status: 'taken',
     resolvedAt: '2026-06-22T10:01:00.000Z',
     kind: 'autopilot',
-    sessionId: null,
+    reportsTo: null,
     feedback: heartbeat('2026-06-22T11:00:00.000Z'),
     ...overrides
   };
 }
 
-// A worker under the session: carries the explicit sessionId (so it groups under
+// A worker under the session: carries the explicit reportsTo (so it groups under
 // the anchor) and an issueIdentifier (so it survives reconstruction). Still
 // `taken` + running.
 function worker(overrides = {}) {
@@ -89,7 +89,7 @@ function worker(overrides = {}) {
     status: 'taken',
     resolvedAt: '2026-06-22T10:31:00.000Z',
     kind: 'implementation',
-    sessionId: SESSION_ID,
+    reportsTo: SESSION_ID,
     feedback: heartbeat('2026-06-22T11:00:00.000Z'),
     ...overrides
   };
@@ -114,7 +114,7 @@ function abortRow(abortTo, overrides = {}) {
     kind: 'custom',
     abort: true,
     abortTo,
-    sessionId: SESSION_ID,
+    reportsTo: SESSION_ID,
     feedback: [{ message: `[aborted] Cancelled running session 3e626118 (EXECUTING).`, timestamp: ABORT_TS }],
     ...overrides
   };

@@ -30,7 +30,7 @@ function world() {
 async function autopilotSession(store) {
   const anchor = await store.addItem(URL_KEY, { prompt: 'anchor', kind: 'autopilot', issueIdentifier: 'LIN-1' });
   await store.takeItem(anchor._id, URL_KEY, 't');
-  const worker = await store.addItem(URL_KEY, { prompt: 'worker', issueIdentifier: 'LIN-2', sessionId: anchor._id });
+  const worker = await store.addItem(URL_KEY, { prompt: 'worker', issueIdentifier: 'LIN-2', reportsTo: anchor._id });
   await store.takeItem(worker._id, URL_KEY, 't');
   return anchor._id;
 }

@@ -218,14 +218,14 @@ before(async () => {
   const factoryRow = await createDispatchItem({
     store: world.store, urlKey: URL_KEY, kind: 'implementation', applyDefaultHarness: false,
     finalizePrompt: async () => ({ prompt: 'factory beat', bootstrapToken: null, grantDeclaration: FACTORY_RECORD }),
-    fields: { promptName: 'Factory', issueIdentifier: 'TEST-9', target: 'cli', sessionId: parent._id }
+    fields: { promptName: 'Factory', issueIdentifier: 'TEST-9', target: 'cli', reportsTo: parent._id }
   });
   world.factoryId = factoryRow._id;
   world.factoryReturn = factoryRow;
 
   // A refusal row, written by the store's own addItem (the wake's writer).
   const refusalRow = await world.store.addItem(URL_KEY, {
-    prompt: 'wake beat', kind: 'wake', followUpTo: parent._id, sessionId: parent._id,
+    prompt: 'wake beat', kind: 'wake', followUpTo: parent._id, reportsTo: parent._id,
     grantDeclaration: FACTORY_RECORD, grantRefusal: REFUSAL
   });
   world.refusalId = refusalRow._id;
@@ -261,7 +261,7 @@ describe('F2 (7) create-path sinks — follow-ups to a declared parent', () => {
   });
 
   test('flight-companion approve-follow-up 200', async () => {
-    const res = await callApp(fcApp(), 'post', '/workspace/acme/api/flight-companion/approve-follow-up', { sessionId: world.parentId, prompt: 'next beat' });
+    const res = await callApp(fcApp(), 'post', '/workspace/acme/api/flight-companion/approve-follow-up', { runId: world.parentId, prompt: 'next beat' });
     assert.equal(res.status, 200, JSON.stringify(res.body));
     assert.deepEqual(rawDoc(res.body.itemId).grantDeclaration, RESUMABLE_RECORD);
     assertClean('approve-follow-up 200', res.body);

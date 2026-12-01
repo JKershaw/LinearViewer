@@ -42,14 +42,14 @@ describe('mapDispatchRefusal', () => {
   });
 
   test('budget: 409, no Retry-After, note carries bound and session', () => {
-    const refusal = { code: 'BUDGET_EXHAUSTED', count: 5, maxTasks: 5, bound: 'tasks', sessionId: 's-1' };
+    const refusal = { code: 'BUDGET_EXHAUSTED', count: 5, maxTasks: 5, bound: 'tasks', reportsTo: 's-1' };
     assert.deepEqual(mapDispatchRefusal(tagged('budgetExhausted', refusal, 'budget')), {
       status: 409, message: 'budget', body: refusal, retryAfter: null, note: 'BUDGET_EXHAUSTED tasks s-1'
     });
   });
 
   test('close-out: 409, no Retry-After, note carries session', () => {
-    const refusal = { code: 'CLOSE_OUT_IS_THE_PERSONS', sessionId: 's-2' };
+    const refusal = { code: 'CLOSE_OUT_IS_THE_PERSONS', reportsTo: 's-2' };
     assert.deepEqual(mapDispatchRefusal(tagged('closeOutRefusal', refusal, 'closeout')), {
       status: 409, message: 'closeout', body: refusal, retryAfter: null, note: 'CLOSE_OUT_IS_THE_PERSONS s-2'
     });

@@ -36,7 +36,7 @@ const SUPERVISOR = {
 /** A worker of the run that asked a person (`[blocked]`) `minAgo` minutes ago and has done nothing since. */
 const blockedWorker = (minAgo) => ({
   id: 'worker-1', status: 'taken', kind: 'implementation', promptName: 'implementation', issueIdentifier: 'LIN-7', issueTitle: 'Blocked worker',
-  target: 'cli', stepId: 'worker-1', sessionId: RUN_ID, runId: RUN_ID, dispatchedAt: at(minAgo + 2), resolvedAt: at(minAgo + 1),
+  target: 'cli', stepId: 'worker-1', reportsTo: RUN_ID, runId: RUN_ID, dispatchedAt: at(minAgo + 2), resolvedAt: at(minAgo + 1),
   feedback: [{ message: '[blocked] which auth flow?', timestamp: at(minAgo) }]
 });
 

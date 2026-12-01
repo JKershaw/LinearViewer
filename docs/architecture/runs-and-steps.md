@@ -29,7 +29,7 @@ not call a step or a run a session.
 
 ## Which step a delivery belongs to
 
-One function, `membership` in `lib/step-state.js`, read through one accessor, `stepIdOf(row)`:
+One function, `membership` in `lib/step-state.js`, reading a row's stored `stepId`:
 
 1. An abort row (Home's Stop, `abort: true`) is never a member of any step. Its `[aborted]` is attributed to
    the delivery it targets (LIN-1261 F2).
@@ -113,11 +113,11 @@ Every delivery stores its step's values, so a reader of any subset of a step's r
 | Field | What it holds |
 |---|---|
 | `stepState` | the step's state (the table above) |
-| `lineageStatus`, `lineageCompletedAt` | the step's status word on the wire and when it ended |
-| `lineageFeedbackCount` | the row's own count (LIN-1470) |
+| `stepStatus`, `stepCompletedAt` | the step's status word on the wire and when it ended |
+| `stepFeedbackCount` | the row's own count (LIN-1470) |
 | `stepLastActivityAt` | the step's latest entry or take, for the run rule's 15-minute clock |
 | `stepRuleVersion` | the `STEP_RULE_VERSION` the values were derived under |
-| `lineageBasis`, `lineageStatusBasis` | the input counter and the counter the values were derived from (the compare-and-set) |
+| `stepBasis`, `stepStatusBasis` | the input counter and the counter the values were derived from (the compare-and-set) |
 
 A row is fresh only when both its basis and its rule version are current. A row stored under an older rule (or none)
 is never served as stored: the read-time self-heal re-derives it, and `backfillStepRuleVersion` re-derives every such
@@ -225,8 +225,10 @@ liveness, `computeWait`, `isLoopTerminal`, the KPIs, the effort readout and the 
 Behaviour lands first under today's stored names (P1 to P4), read through one accessor per field; the stored
 names change in the renames (R1 to R4). **Since R3 (LIN-4626) the stored names are the new ones**: its migration
 (`lib/stored-key-migration.js`, run by `scripts/migrate-stored-keys-lin4626.mjs`) set every new key from the old one and
-built the new indexes, `STORED_KEYS` in `lib/wire-names.js` then flipped, and the migration drops the old indexes and keys.
-Answers carry both names until R4.
+built the new indexes, the code's table of stored keys then flipped, and the migration dropped the old indexes and keys.
+**Since R4 (LIN-4627) the old names are retired**: answers carry only the new names, and an input that still sends an old
+name is refused 422 `RETIRED_WIRE_NAME`, naming the new one (`lib/retired-wire-names.js`, the one table of them; the
+alias helpers and `lib/wire-names.js` are gone).
 
 | Old | New |
 |---|---|

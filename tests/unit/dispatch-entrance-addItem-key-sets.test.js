@@ -74,20 +74,20 @@ const post = (app, path, body, headers = { Authorization: 'Bearer anything' }) =
 const SESSION_BODY = {
   prompt: 'do the thing', promptName: 'Named', kind: 'custom', issueId: 'id-1', issueIdentifier: 'TEST-1', issueTitle: 'T',
   issueUrl: 'https://example.test/TEST-1', issueSource: 'linear', target: 'cli', repo: 'some-repo', model: 'm', harness: 'claude-code',
-  effort: 'high', force: true, sessionId: 'sess-1', waitForFollowUps: true, queueIfBusy: true, subscription: 'everything', maxTasks: 3
+  effort: 'high', force: true, reportsTo: 'sess-1', waitForFollowUps: true, queueIfBusy: true, subscription: 'everything', maxTasks: 3
 };
 const PROXY_BODY = { ...SESSION_BODY, kind: 'custom' };
 const RECOMMEND_BODY = {
   issueIdentifier: 'TEST-1', issueSource: 'linear', target: 'cli', repo: 'some-repo', model: 'm', harness: 'claude-code', effort: 'high',
-  force: true, sessionId: 'sess-1', waitForFollowUps: true, queueIfBusy: true, subscription: 'everything'
+  force: true, reportsTo: 'sess-1', waitForFollowUps: true, queueIfBusy: true, subscription: 'everything'
 };
 const KICKOFF_BODY = {
   goal: 'walk the stack', mode: 'write', variant: 'standard', issueIdentifier: 'TEST-1', issueSource: 'linear', target: 'cli', repo: 'some-repo',
-  sessionId: 'sess-1', subscription: 'everything', model: 'm', harness: 'claude-code', effort: 'high', maxTasks: 3
+  reportsTo: 'sess-1', subscription: 'everything', model: 'm', harness: 'claude-code', effort: 'high', maxTasks: 3
 };
 
 // The `addItem` argument's key set per lane: the lane's row keys plus what the factory adds. The reports-to edge's row
-// key is `reportsTo` since LIN-4626 (R3 flipped the stored name; the inputs above still send the old name `sessionId`).
+// key is `reportsTo` since LIN-4626 (R3 flipped the stored name).
 const EXPECTED = {
   'S session dispatch': [
     'abort', 'abortTo', 'bootstrapToken', 'cascade', 'consumerLastSeenAt', 'dispatchedBy', 'effort', 'followUpTo',

@@ -15,7 +15,7 @@ const drain = () => new Promise(resolve => setImmediate(resolve));
 
 test('DispatchQueueStore default: no onWrite, writes succeed unchanged', async () => {
   const store = new DispatchQueueStore({ collection: createMockCollection(), historyCollection: createMockCollection() });
-  const doc = await store.addItem(URL_KEY, { prompt: 'hi', issueIdentifier: 'LIN-1', sessionId: 'S1' });
+  const doc = await store.addItem(URL_KEY, { prompt: 'hi', issueIdentifier: 'LIN-1', reportsTo: 'S1' });
   await drain();
   assert.ok(doc._id, 'addItem still returns the created doc with no hook wired');
 });
@@ -29,10 +29,10 @@ test('addItem fires onWrite for an autopilot kickoff with sessionId = its own id
   assert.deepEqual(calls[0], { urlKey: URL_KEY, sessionId: doc._id, issueIdentifier: 'LIN-1' });
 });
 
-test('addItem fires onWrite for a worker with its forwarded sessionId', async () => {
+test('addItem fires onWrite for a worker with its forwarded reportsTo', async () => {
   const calls = [];
   const store = new DispatchQueueStore({ collection: createMockCollection(), historyCollection: createMockCollection(), onWrite: p => calls.push(p) });
-  await store.addItem(URL_KEY, { prompt: 'work', kind: 'implementation', issueIdentifier: 'LIN-2', sessionId: 'S1' });
+  await store.addItem(URL_KEY, { prompt: 'work', kind: 'implementation', issueIdentifier: 'LIN-2', reportsTo: 'S1' });
   await drain();
   assert.deepEqual(calls, [{ urlKey: URL_KEY, sessionId: 'S1', issueIdentifier: 'LIN-2' }]);
 });
@@ -48,7 +48,7 @@ test('addItem does NOT fire for a sessionless manual dispatch (not in the feed)'
 test('_archiveItem (via takeItem) fires onWrite for a sessioned dispatch', async () => {
   const calls = [];
   const store = new DispatchQueueStore({ collection: createMockCollection(), historyCollection: createMockCollection(), onWrite: p => calls.push(p) });
-  const doc = await store.addItem(URL_KEY, { prompt: 'work', kind: 'implementation', issueIdentifier: 'LIN-2', sessionId: 'S1' });
+  const doc = await store.addItem(URL_KEY, { prompt: 'work', kind: 'implementation', issueIdentifier: 'LIN-2', reportsTo: 'S1' });
   calls.length = 0; // ignore the addItem fire
   await store.takeItem(doc._id, URL_KEY, 'token-a');
   await drain();
@@ -58,7 +58,7 @@ test('_archiveItem (via takeItem) fires onWrite for a sessioned dispatch', async
 test('addFeedback fires onWrite for the fed-back session', async () => {
   const calls = [];
   const store = new DispatchQueueStore({ collection: createMockCollection(), historyCollection: createMockCollection(), onWrite: p => calls.push(p) });
-  const doc = await store.addItem(URL_KEY, { prompt: 'work', kind: 'implementation', issueIdentifier: 'LIN-2', sessionId: 'S1' });
+  const doc = await store.addItem(URL_KEY, { prompt: 'work', kind: 'implementation', issueIdentifier: 'LIN-2', reportsTo: 'S1' });
   await store.takeItem(doc._id, URL_KEY, 'token-a');
   calls.length = 0;
   const res = await store.addFeedback(doc._id, URL_KEY, { message: 'heartbeat' }, 'token-a');
@@ -67,7 +67,7 @@ test('addFeedback fires onWrite for the fed-back session', async () => {
   assert.deepEqual(calls, [{ urlKey: URL_KEY, sessionId: 'S1', issueIdentifier: 'LIN-2' }]);
 });
 
-// LIN-1307: a followUpTo-only write (the reply box — no sessionId, kind !==
+// LIN-1307: a followUpTo-only write (the reply box — no reportsTo, kind !==
 // 'autopilot') used to be silently skipped by the feed-relevance gate, so a
 // follow-up's own addItem/take/addFeedback never recomputed its session's
 // materialized doc. `_notifyWriteForDoc` now resolves the chain root and fires
@@ -77,8 +77,8 @@ test('addItem with followUpTo pointing at a stamped worker fires onWrite for the
   const calls = [];
   const historyCollection = createMockCollection();
   // Seed the finalized worker row this follow-up resumes (kind !== 'autopilot',
-  // carries its spawning session's sessionId).
-  historyCollection._docs.push({ _id: 'W1', urlKey: URL_KEY, kind: 'implementation', sessionId: 'S1', followUpTo: null });
+  // carries its spawning session's reportsTo).
+  historyCollection._docs.push({ _id: 'W1', urlKey: URL_KEY, kind: 'implementation', reportsTo: 'S1', followUpTo: null });
   const store = new DispatchQueueStore({ collection: createMockCollection(), historyCollection, onWrite: p => calls.push(p) });
 
   await store.addItem(URL_KEY, { prompt: 'reply', followUpTo: 'W1', issueIdentifier: 'LIN-9' });
@@ -90,7 +90,7 @@ test('addItem with followUpTo pointing at a stamped worker fires onWrite for the
 test('addItem with followUpTo pointing at an autopilot anchor fires onWrite with the anchor\'s own id (LIN-1307)', async () => {
   const calls = [];
   const historyCollection = createMockCollection();
-  historyCollection._docs.push({ _id: 'S1', urlKey: URL_KEY, kind: 'autopilot', sessionId: null, followUpTo: null });
+  historyCollection._docs.push({ _id: 'S1', urlKey: URL_KEY, kind: 'autopilot', reportsTo: null, followUpTo: null });
   const store = new DispatchQueueStore({ collection: createMockCollection(), historyCollection, onWrite: p => calls.push(p) });
 
   await store.addItem(URL_KEY, { prompt: 'reply', followUpTo: 'S1', issueIdentifier: 'LIN-9' });
@@ -102,8 +102,8 @@ test('addItem with followUpTo pointing at an autopilot anchor fires onWrite with
 test('addItem with followUpTo resolving to a standalone/manual root does NOT fire onWrite (stays live-only, LIN-1307)', async () => {
   const calls = [];
   const historyCollection = createMockCollection();
-  // A standalone dispatch: not autopilot, no sessionId — the M1 case.
-  historyCollection._docs.push({ _id: 'M1', urlKey: URL_KEY, kind: 'implementation', sessionId: null, followUpTo: null });
+  // A standalone dispatch: not autopilot, no reportsTo — the M1 case.
+  historyCollection._docs.push({ _id: 'M1', urlKey: URL_KEY, kind: 'implementation', reportsTo: null, followUpTo: null });
   const store = new DispatchQueueStore({ collection: createMockCollection(), historyCollection, onWrite: p => calls.push(p) });
 
   await store.addItem(URL_KEY, { prompt: 'reply', followUpTo: 'M1', issueIdentifier: 'LIN-9' });
@@ -115,9 +115,9 @@ test('addItem with followUpTo resolving to a standalone/manual root does NOT fir
 test('addItem with a CHAINED followUpTo resolves through intermediate follow-ups to the ultimate root session (LIN-1307)', async () => {
   const calls = [];
   const historyCollection = createMockCollection();
-  historyCollection._docs.push({ _id: 'W1', urlKey: URL_KEY, kind: 'implementation', sessionId: 'S1', followUpTo: null });
+  historyCollection._docs.push({ _id: 'W1', urlKey: URL_KEY, kind: 'implementation', reportsTo: 'S1', followUpTo: null });
   // F1 is itself a follow-up of W1, already archived (a prior reply-box round).
-  historyCollection._docs.push({ _id: 'F1', urlKey: URL_KEY, kind: 'implementation', sessionId: null, followUpTo: 'W1' });
+  historyCollection._docs.push({ _id: 'F1', urlKey: URL_KEY, kind: 'implementation', reportsTo: null, followUpTo: 'W1' });
   const store = new DispatchQueueStore({ collection: createMockCollection(), historyCollection, onWrite: p => calls.push(p) });
 
   // A second follow-up, resuming F1 (not W1 directly) — the chained case.
@@ -130,7 +130,7 @@ test('addItem with a CHAINED followUpTo resolves through intermediate follow-ups
 test('followUpTo-only writes fire the same way through _archiveItem/takeItem and addFeedback (LIN-1307)', async () => {
   const calls = [];
   const historyCollection = createMockCollection();
-  historyCollection._docs.push({ _id: 'W1', urlKey: URL_KEY, kind: 'implementation', sessionId: 'S1', followUpTo: null });
+  historyCollection._docs.push({ _id: 'W1', urlKey: URL_KEY, kind: 'implementation', reportsTo: 'S1', followUpTo: null });
   const store = new DispatchQueueStore({ collection: createMockCollection(), historyCollection, onWrite: p => calls.push(p) });
 
   const doc = await store.addItem(URL_KEY, { prompt: 'reply', followUpTo: 'W1', issueIdentifier: 'LIN-9' });

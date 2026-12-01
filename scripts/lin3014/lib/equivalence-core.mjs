@@ -131,7 +131,7 @@ export function classifyRow(doc) {
     // one.
     healedLegacy: !hasVersion && digestIsObject,
     abortSource: doc?.abort === true,
-    lineageMember: doc?.rootItemId != null,
+    lineageMember: doc?.stepId != null,
     stale: !isFreshDigest(doc)
   };
 }
