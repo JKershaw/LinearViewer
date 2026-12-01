@@ -1563,7 +1563,7 @@ test.describe('LIN-3361: expandable grouped tool rows, folded decisions and read
     await openPage(page);
     await mockTurn(page, {
       toolFrames: [
-        toolCall('a', 'get_stack', {}), toolCall('b', 'list_active_sessions', {}), toolCall('c', 'get_session', { sessionId: 's1' }),
+        toolCall('a', 'get_stack', {}), toolCall('b', 'list_active_sessions', {}), toolCall('c', 'get_session', { runId: 's1' }),
         toolResult('a', 'get_stack', {}), toolResult('b', 'list_active_sessions', []), toolResult('c', 'get_session', {}),
         ['tool', { phase: 'proposed', id: 'p', name: 'send_follow_up', result: JSON.stringify({ proposed: true, runId: 'sess-1', prompt: 'go' }) }],
         toolCall('d', 'get_stack', {}), toolResult('d', 'get_stack', {}),

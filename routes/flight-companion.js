@@ -866,7 +866,7 @@ export function createFlightCompanionRoutes({
         workspacePreferencesStore,
         proxyTokenStore,
         urlKey: workspace.urlKey,
-        sessionId: runId,
+        runId,
         prompt,
         baseUrl,
         dispatchedBy,

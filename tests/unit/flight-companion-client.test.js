@@ -1997,7 +1997,7 @@ describe('flight-companion.js — tool-wire phases (F5) + the proposal control',
   test('"error" marks the matching "call" breadcrumb failed, recomputed from the error event', async () => {
     const { exports: m, chatUICalls, thread } = await loadClient({
       fetchImpl: () => sseResponse([
-        sseFrame('tool', { phase: 'call', id: '2', name: 'get_session', arguments: { sessionId: 'abc' } }),
+        sseFrame('tool', { phase: 'call', id: '2', name: 'get_session', arguments: { runId: 'abc' } }),
         sseFrame('tool', { phase: 'error', id: '2', name: 'get_session', error: 'boom' }),
         sseFrame('done', { surface: true }),
       ]),
@@ -2026,7 +2026,7 @@ describe('flight-companion.js — tool-wire phases (F5) + the proposal control',
     const { chatUICalls, thread, exports: m } = await loadClient({
       fetchImpl: () => sseResponse([
         sseFrame('tool', { phase: 'call', id: 'a', name: 'get_stack', arguments: {} }),
-        sseFrame('tool', { phase: 'call', id: 'b', name: 'get_session', arguments: { sessionId: 'xyz' } }),
+        sseFrame('tool', { phase: 'call', id: 'b', name: 'get_session', arguments: { runId: 'xyz' } }),
         sseFrame('tool', { phase: 'result', id: 'a', name: 'get_stack', result: '{}' }),
         sseFrame('tool', { phase: 'error', id: 'b', name: 'get_session', error: 'timeout' }),
         sseFrame('done', { surface: true }),
@@ -2545,15 +2545,28 @@ describe('window.ChatUI.toolBreadcrumbLabel (LIN-2632) — lifted from task-chat
     );
   });
 
-  test('get_session: names the session when a sessionId was requested', () => {
+  test('get_session: names the session when a runId was requested', () => {
     const ChatUI = loadChatUI();
     assert.equal(
-      ChatUI.toolBreadcrumbLabel({ phase: 'call', name: 'get_session', arguments: { sessionId: 'abc-123' } }),
+      ChatUI.toolBreadcrumbLabel({ phase: 'call', name: 'get_session', arguments: { runId: 'abc-123' } }),
       'checked session abc-123'
     );
   });
 
-  test('get_session: falls back to a plain description with no sessionId', () => {
+  // LIN-4627: the old argument name is retired with the rest; a call naming only it reads as naming no run.
+  test('get_session and send_follow_up: a call naming only the retired sessionId argument names no run', () => {
+    const ChatUI = loadChatUI();
+    assert.equal(
+      ChatUI.toolBreadcrumbLabel({ phase: 'call', name: 'get_session', arguments: { sessionId: 'abc-123' } }),
+      'checked a session'
+    );
+    assert.equal(
+      ChatUI.toolBreadcrumbLabel({ phase: 'call', name: 'send_follow_up', arguments: { sessionId: 'sess-1', prompt: 'keep going' } }),
+      'send_follow_up'
+    );
+  });
+
+  test('get_session: falls back to a plain description with no runId', () => {
     const ChatUI = loadChatUI();
     assert.equal(
       ChatUI.toolBreadcrumbLabel({ phase: 'call', name: 'get_session', arguments: {} }),
@@ -2618,7 +2631,7 @@ describe('window.ChatUI.toolBreadcrumbLabel (LIN-2632) — lifted from task-chat
   test('send_follow_up: the call frame is NEUTRAL and names the write-tool snippet (LIN-3254)', () => {
     const ChatUI = loadChatUI();
     const call = ChatUI.toolBreadcrumbLabel({
-      phase: 'call', name: 'send_follow_up', arguments: { sessionId: 'sess-1', prompt: 'keep going' }
+      phase: 'call', name: 'send_follow_up', arguments: { runId: 'sess-1', prompt: 'keep going' }
     });
     assert.equal(call, 'follow-up to session sess-1: "keep going"');
     // RC1: the call frame must not claim the follow-up was SENT — a run-scoped

@@ -124,7 +124,7 @@ function helperOptions(stores, overrides = {}) {
     workspacePreferencesStore: null,
     proxyTokenStore: stores.proxyTokenStore,
     urlKey: URL_KEY,
-    sessionId: 'sess-done',
+    runId: 'sess-done',
     prompt: 'next beat',
     baseUrl: 'http://127.0.0.1',
     dispatchedBy: 'u1',
@@ -144,7 +144,7 @@ describe('dispatchSessionFollowUp — the extracted composition', () => {
 
     assert.deepEqual(outcome, {
       status: 200,
-      body: { queued: true, itemId: 'disp-new-1', sessionId: 'sess-done', target: 'cli', force: true },
+      body: { queued: true, itemId: 'disp-new-1', runId: 'sess-done', target: 'cli', force: true },
     });
     assert.strictEqual(stores.addItemCalls.length, 1);
     const { item } = stores.addItemCalls[0];
@@ -174,7 +174,7 @@ describe('dispatchSessionFollowUp — the extracted composition', () => {
   test('an unknown sessionId is a 404 envelope, nothing enqueued', async () => {
     const stores = makeStores({ history: [] });
 
-    const outcome = await dispatchSessionFollowUp(helperOptions(stores, { sessionId: 'nope' }));
+    const outcome = await dispatchSessionFollowUp(helperOptions(stores, { runId: 'nope' }));
 
     assert.strictEqual(outcome.status, 404);
     assert.match(outcome.body.error, /nope/);
@@ -281,7 +281,7 @@ describe('approve-follow-up behaves identically through the extraction', () => {
 
       const http = await post(mountRoute(routeStores), c.body);
       const outcome = await dispatchSessionFollowUp(helperOptions(helperStores, {
-        sessionId: c.body.runId,
+        runId: c.body.runId,
         prompt: c.body.prompt,
       }));
 

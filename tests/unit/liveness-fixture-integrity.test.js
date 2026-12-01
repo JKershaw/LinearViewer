@@ -6,7 +6,7 @@
  * while production misses the cycle:
  *   - the close-out's `[pending]` texts must contain NO full UUID, and no
  *     8-hex token that resolves to a dispatch row (RC4's restated tripwire);
- *   - the close-out's `sessionId` must name the stepper (the parent edge);
+ *   - the close-out's `reportsTo` (`sessionId` when captured; renamed in place by LIN-4627) must name the stepper (the parent edge);
  *   - the header must record the lineage-merged provenance of the capture.
  */
 import { test, describe } from 'node:test';
@@ -54,8 +54,8 @@ describe('LIN-3238 fixture integrity (LIN-3258)', () => {
     }
   });
 
-  test('the close-out sessionId names the stepper (the parent edge)', () => {
-    assert.equal(rowById.get(CLOSE_OUT).sessionId, STEPPER);
+  test('the close-out reportsTo names the stepper (the parent edge)', () => {
+    assert.equal(rowById.get(CLOSE_OUT).reportsTo, STEPPER);
   });
 
   test('the stepper wait names the close-out by full UUID (the text edge)', () => {

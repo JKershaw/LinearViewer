@@ -22,9 +22,6 @@ const URL_KEY = 'acme';
 
 function loadFixture() {
   const fixture = JSON.parse(readFileSync(fileURLToPath(new URL('../fixtures/liveness/lin-3238-cycle.json', import.meta.url)), 'utf8'));
-  // The capture predates LIN-4626/LIN-4627: its rows name the reports-to edge `sessionId`. Read them as the R3 migration
-  // stores them (`reportsTo`), the only name production reads now.
-  fixture.rows = fixture.rows.map(({ sessionId, ...row }) => (sessionId === undefined ? row : { ...row, reportsTo: sessionId }));
   return fixture;
 }
 

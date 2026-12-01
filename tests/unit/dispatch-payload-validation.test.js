@@ -26,8 +26,8 @@ import {
 import { DISPATCH_TARGETS, POLLED_TARGETS } from '../../lib/dispatch-targets.js';
 
 // LIN-4627: the reports-to edge is `reportsTo` (a `sessionId` is refused 422 before this validator, by
-// lib/retired-wire-names.js; tests/unit/lin-4627-retired-wire-names.test.js). The cases below send `reportsTo`; the
-// validator's error text still names the field as it did before the rename.
+// lib/retired-wire-names.js; tests/unit/lin-4627-retired-wire-names.test.js). The cases below send `reportsTo`, and
+// the validator's error text names it.
 const validateDispatchPayload = validateWiredPayload;
 import { DISPATCH_KINDS } from '../../lib/prompt-templates.js';
 import { getPeriodicals } from '../../lib/periodicals.js';
@@ -273,43 +273,43 @@ describe('validateDispatchPayload — id / combination rules', () => {
       }),
       { error: 'force and cascade are mutually exclusive' });
   });
-  // sessionId is an OPAQUE grouping key, not a UUID (LIN-1118). These replace the
+  // reportsTo (`sessionId` until LIN-4624) is an OPAQUE grouping key, not a UUID (LIN-1118). These replace the
   // old 'malformed sessionId' test, whose subject ('nope') is now legitimately
   // valid — the relaxation is the point of the ticket.
-  test('an existing UUID sessionId still passes (pure relaxation)', () => {
+  test('an existing UUID reportsTo still passes (pure relaxation)', () => {
     assert.strictEqual(validateDispatchPayload({ prompt: 'x', reportsTo: UUID }), null);
   });
-  test('a composite/deterministic sessionId passes', () => {
+  test('a composite/deterministic reportsTo passes', () => {
     assert.strictEqual(
       validateDispatchPayload({ prompt: 'x', reportsTo: 'LIN-1117-autopilot-standalone-2026-07-07' }), null);
     // A colon is deliberately allowed: urlKey is [a-z0-9-]{1,50} and cannot
-    // contain one, so the `${urlKey}:${sessionId}` doc-key prefix stays unambiguous.
+    // contain one, so the `${urlKey}:${reportsTo}` doc-key prefix stays unambiguous.
     assert.strictEqual(validateDispatchPayload({ prompt: 'x', reportsTo: 'run:1' }), null);
   });
-  test('a non-string sessionId is still rejected', () => {
+  test('a non-string reportsTo is still rejected', () => {
     assert.deepEqual(validateDispatchPayload({ prompt: 'x', reportsTo: 42 }),
-      { error: 'sessionId must be a string' });
+      { error: 'reportsTo must be a string' });
   });
-  test('sessionId is capped at 128 chars, not the 1000-char default', () => {
+  test('reportsTo is capped at 128 chars, not the 1000-char default', () => {
     assert.strictEqual(validateDispatchPayload({ prompt: 'x', reportsTo: 'a'.repeat(128) }), null);
     assert.deepEqual(validateDispatchPayload({ prompt: 'x', reportsTo: 'a'.repeat(129) }),
-      { error: 'sessionId exceeds maximum length of 128' });
+      { error: 'reportsTo exceeds maximum length of 128' });
   });
-  test('an empty sessionId is rejected (would be silently coerced to null at the store)', () => {
+  test('an empty reportsTo is rejected (would be silently coerced to null at the store)', () => {
     assert.deepEqual(validateDispatchPayload({ prompt: 'x', reportsTo: '' }),
-      { error: 'sessionId must not be empty' });
+      { error: 'reportsTo must not be empty' });
   });
   test('control characters are rejected — including \\t \\n \\r, which the prompt rule allows', () => {
     assert.deepEqual(validateDispatchPayload({ prompt: 'x', reportsTo: 'a\x00b' }),
-      { error: 'sessionId contains invalid characters' });
+      { error: 'reportsTo contains invalid characters' });
     for (const ws of ['a\nb', 'a\tb', 'a\rb']) {
       assert.deepEqual(validateDispatchPayload({ prompt: 'x', reportsTo: ws }),
-        { error: 'sessionId contains invalid characters' });
+        { error: 'reportsTo contains invalid characters' });
     }
   });
   test("the reserved value '__meta__' is rejected (observation backfill-marker collision)", () => {
     assert.deepEqual(validateDispatchPayload({ prompt: 'x', reportsTo: '__meta__' }),
-      { error: 'sessionId must not be a reserved value' });
+      { error: 'reportsTo must not be a reserved value' });
   });
 });
 
@@ -324,9 +324,9 @@ describe('validateDispatchPayload — check ORDER (first error is load-bearing)'
     const r = validateDispatchPayload({ prompt: 'bad\x00', model: 0 });
     assert.deepEqual(r, { error: 'model must be a string' });
   });
-  test('sessionId keeps its LAST position — an earlier violation still wins', () => {
+  test('reportsTo keeps its LAST position — an earlier violation still wins', () => {
     // LIN-1118 swapped the rule, not its slot. A payload violating both issueId
-    // and sessionId must still surface the issueId error first.
+    // and reportsTo must still surface the issueId error first.
     const r = validateDispatchPayload({ prompt: 'x', issueId: 'no pe!', reportsTo: '__meta__' });
     assert.deepEqual(r, { error: 'Invalid issueId format' });
   });

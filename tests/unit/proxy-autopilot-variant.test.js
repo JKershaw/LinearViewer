@@ -201,7 +201,7 @@ test('POST kickoff: an invalid sessionId is a 400; an invalid subscription is a 
     method: 'POST', body: { reportsTo: '__meta__' },
   });
   assert.equal(r1.status, 400);
-  assert.match(r1.body.error, /sessionId/); // the text still names the field as it did (lib/dispatch-validation.js validateSessionId)
+  assert.equal(r1.body.error, 'reportsTo must not be a reserved value'); // LIN-4627: the text names the field the caller sent
   assert.equal(bad.added.length, 0);
 
   const bad2 = buildApp();

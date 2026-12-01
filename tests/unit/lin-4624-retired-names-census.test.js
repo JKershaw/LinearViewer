@@ -33,7 +33,10 @@ export const RETIRED = [
   'INBOUND_NAMES', 'INBOUND_VALUES', 'setOldNameRecorder', 'oldNameUseKey', 'createWireNameUsesStore',
   'stepIdOf', 'reportsToOf', 'runIdOf', 'passIdOf', 'stepValueOf', 'recordStepOf', 'recordPassOf', 'stepIdOfRow',
   'withOldNames', 'withNewNames', 'withBothNames', 'withOldRecordNames', 'withBothRecordNames',
-  'STORED_KEYS', 'STORED_KINDS', 'PASS_KINDS', 'OLD_NAMES', 'OLD_RECORD_NAMES', 'RECORD_KEYS', 'storedKindOf'
+  'STORED_KEYS', 'STORED_KINDS', 'PASS_KINDS', 'OLD_NAMES', 'OLD_RECORD_NAMES', 'RECORD_KEYS', 'storedKindOf',
+  // LIN-4627 (finding-74c5a69c): the reports-to validator and its limits under their old names (now validateReportsTo,
+  // MAX_REPORTS_TO_LENGTH, RESERVED_REPORTS_TO).
+  'validateSessionId', 'MAX_SESSION_ID_LENGTH', 'RESERVED_SESSION_ID'
 ];
 
 /** Files allowed to spell an old name, each with its reason. */

@@ -190,7 +190,7 @@ describe('LIN-4468 review F2 — enqueueFollowUp: a restricted kind takes its ow
       followUpTo: parentId,
       target: 'cli',
       force: true,
-      sessionId: parentId,
+      runId: parentId,
       kind
     });
   }

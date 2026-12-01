@@ -63,7 +63,7 @@ export function createQuestionAnswerRoutes({ workspaceFromUrl, recordsStore, dis
         followUpTo,
         target,
         force,
-        sessionId: runId,
+        runId,
       }),
       // The refusal enqueueFollowUp makes (LIN-3383), read before any write.
       refuseResume: async ({ target, dispatchedBy }) => {

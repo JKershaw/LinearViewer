@@ -573,7 +573,7 @@ export function createDashboardRoutes(deps) {
           workspacePreferencesStore,
           proxyTokenStore,
           urlKey: workspace.urlKey,
-          sessionId: runId,
+          runId,
           prompt: proposal.prompt,
           baseUrl: publicOrigin(req),
           dispatchedBy,

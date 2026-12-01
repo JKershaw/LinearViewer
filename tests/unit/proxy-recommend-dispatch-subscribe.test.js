@@ -185,11 +185,11 @@ describe('LIN-901 — recommend-and-dispatch subscription is declared, not recon
 
   test('rejects a malformed reportsTo with 400 (LIN-1118)', async () => {
     for (const [reportsTo, pattern] of [
-      ['', /sessionId must not be empty/],
-      ['a'.repeat(129), /sessionId exceeds maximum length of 128/],
-      ['a\nb', /sessionId contains invalid characters/],
-      ['__meta__', /sessionId must not be a reserved value/],
-      [42, /sessionId must be a string/]
+      ['', /^reportsTo must not be empty/],
+      ['a'.repeat(129), /^reportsTo exceeds maximum length of 128/],
+      ['a\nb', /^reportsTo contains invalid characters/],
+      ['__meta__', /^reportsTo must not be a reserved value/],
+      [42, /^reportsTo must be a string/]
     ]) {
       const captured = {};
       const app = buildApp(captured);

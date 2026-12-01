@@ -45,7 +45,7 @@ import { STAGE_KINDS } from '../lib/prompts/stage-kinds.js';
 import { requireGrant } from '../lib/require-grant.js';
 import { graphqlErrorExtra, graphqlErrorDetail, declaredProviderDisplayName, upstreamErrorStatus } from '../lib/proxy-graphql-errors.js';
 import { isValidSubscription, DEFAULT_SUBSCRIPTION, SUBSCRIPTION_LEVELS } from '../lib/dispatch-wake.js';
-import { validateOpaqueDispatchField, validateSessionId, validateDispatchPayload } from '../lib/dispatch-validation.js';
+import { validateOpaqueDispatchField, validateDispatchPayload } from '../lib/dispatch-validation.js';
 // LIN-1552: the issue-write validation rules (length caps, control-char guard,
 // priority range) now live in one shared module so the session-auth workspace
 // API write routes (Session B) consume the same definition and cannot drift.

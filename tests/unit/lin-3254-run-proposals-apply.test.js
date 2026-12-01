@@ -69,7 +69,7 @@ function historyRow({ id = RUN_ID, target = 'cli', issueIdentifier = 'TEST-1', .
 function tailRow(overrides = {}) {
   return historyRow({
     id: TAIL_ID,
-    sessionId: RUN_ID,
+    reportsTo: RUN_ID,
     stepId: RUN_ID,
     kind: 'implementation',
     dispatchedAt: T_TAIL,

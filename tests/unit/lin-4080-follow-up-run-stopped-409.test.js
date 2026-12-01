@@ -61,7 +61,7 @@ describe('LIN-4080 — follow-up into a stopped run maps to 409 RUN_STOPPED', ()
       followUpTo: run._id,
       target: 'cli',
       force: true,
-      sessionId: run._id
+      runId: run._id
     });
 
     assert.equal(outcome.status, 409);
@@ -81,7 +81,7 @@ describe('LIN-4080 — follow-up into a stopped run maps to 409 RUN_STOPPED', ()
       ...common,
       dispatchQueueStore: store,
       agentStatusStore: { async listStatus() { return { items: [], total: 0 }; } },
-      sessionId: run._id
+      runId: run._id
     });
 
     assert.equal(outcome.status, 409);
@@ -99,7 +99,7 @@ describe('LIN-4080 — follow-up into a stopped run maps to 409 RUN_STOPPED', ()
       followUpTo: live._id,
       target: 'cli',
       force: true,
-      sessionId: live._id
+      runId: live._id
     });
 
     assert.equal(outcome.status, 200);
