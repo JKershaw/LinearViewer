@@ -328,6 +328,15 @@ body.frame-body {
   display: none;
 }
 
+/* `header:not(.page-header)` in public/style.css (from before the frame) matches the band's <header>: its margin-bottom
+   opened a 2rem gap under the band (the rest of LIN-4631) and its text-align centred the page name. Both are opted out
+   here: `header.frame-band` matches that rule's specificity (a bare `.frame-band` loses to it) and this sheet loads
+   after style.css. The page name's centring is its own rule (.frame-band__name, below). */
+header.frame-band {
+  margin: 0;
+  text-align: left;
+}
+
 .frame--public {
   grid-template-columns: minmax(0, 1fr);
   /* The band keeps its own height and the page takes the rest, so a short page's spare height does not
@@ -335,6 +344,8 @@ body.frame-body {
   grid-template-rows: auto 1fr;
 }
 
+/* Still matched by `header:not(.page-header)` in public/style.css: its text-align: center and margin-bottom apply here,
+   as LIN-4567 measured this band. The phone band opts out (`header.frame-band` above, LIN-4631). */
 .frame-public {
   display: flex;
   flex-wrap: wrap;
@@ -384,8 +395,13 @@ body.frame-body {
     --nav-bar-h: var(--frame-band-h);
   }
 
+  /* One column: the band, then the page (the rail is a fixed drawer and the scrim is fixed or hidden, so neither takes a
+     row). The band's row keeps the band's height and the page's row takes the rest: with implicit auto rows, a short
+     page's spare height split between them and the page sat half way down the screen (LIN-4631, as the public frame's
+     LIN-4567). Phone only: on desktop the rail and the page share one row. */
   .frame {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
   }
 
   .frame-band {
@@ -417,6 +433,7 @@ body.frame-body {
   .frame-band__name {
     flex: 1;
     min-width: 0;
+    text-align: center;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

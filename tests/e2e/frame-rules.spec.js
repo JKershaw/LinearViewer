@@ -107,7 +107,13 @@ async function readFrame(page) {
     const h1 = h1s[0];
     const rect = h1 ? h1.getBoundingClientRect() : null;
     const marked = [...document.querySelectorAll('[data-testid="frame-rail"] .frame-rail__item[aria-current]')];
+    const main = document.querySelector('[data-testid="frame-main"]');
+    const band = document.querySelector('[data-testid="frame-band"]');
     return {
+      // Page coordinates, so a page that scrolled a field into view on load reads the same: the band is the first thing on
+      // the page (0 tall where it is not drawn), and <main> starts where it ends.
+      mainTop: main ? Math.round(main.getBoundingClientRect().top + window.scrollY) : null,
+      bandHeight: band ? Math.round(band.getBoundingClientRect().height) : null,
       h1Count: h1s.length,
       h1Text: h1 ? h1.textContent.trim() : null,
       h1Left: rect ? Math.round(rect.left) : null,
@@ -177,6 +183,9 @@ for (const viewer of VIEWERS) {
           expect(f.marked, `${entry.key}: one marked item`).toEqual([litPlaceFor(entry.key, { flags: viewer.flags }).key]);
           expect(f.items, `${entry.key}: the rail is what lib/places.js admits for ${viewer.name}`).toEqual(expectedItems);
           expect(f.scrollWidth, `${entry.key}: no sideways scroll`).toBeLessThanOrEqual(f.innerWidth);
+          // LIN-4631: the page starts directly under the band, however short it is. On a phone, a short page's spare height
+          // went half to the band's row, and the page sat in the middle of the screen (~250px down at 390x900).
+          expect(Math.abs(f.mainTop - f.bandHeight), `${entry.key}: <main> starts at ${f.mainTop}px, under the ${f.bandHeight}px band`).toBeLessThanOrEqual(1);
           footers.add(f.footer);
           edges.add(f.h1Left);
           sizes.add(f.h1Size);
