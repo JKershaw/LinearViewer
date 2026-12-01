@@ -50,32 +50,32 @@ const OWNERS = Object.freeze({
 /**
  * Today's other importers (HEAD a5f7b7944), each with exactly the governed names it imports. P2 to P4 shrink this.
  * LIN-4623 (P4) removed: lib/follow-up-dispatch.js (`force` reads the step state), lib/observer-sweep.js (`classifyLoop`
- * reads the step state and the one clock), scripts/fossil-pass-lin2633.js (its terminal gate reads the stored step state).
+ * reads the step state and the one clock), scripts/fossil-pass-lin2633.js (its terminal gate reads the stored step state),
+ * lib/dispatch-lineage.js (a lineage's KPI outcome is its step's), lib/effort-readout.js (no read-time re-merge),
+ * lib/run-records.js (a pass ends when its step ends), lib/liveness-alarm-sweep.js (the parked waiter is the step's), and
+ * ci-wake-sweep's `isLiveParkedWaiter` (retired; `isParkedWaiter`, lib/step-state.js), and run-liveness's own reading of
+ * a row's markers (`runLoopFactsOf` reads the step).
  */
 const TODAY = Object.freeze({
   'lib/account-erasure.js': ['harvestAbortedTargets', 'noOwnTerminalMarkerFilter'],
-  'lib/ci-wake-sweep.js': ['derivePendingPark', 'isLiveParkedWaiter', 'mergeLineageFeedback'],
+  'lib/ci-wake-sweep.js': ['derivePendingPark', 'mergeLineageFeedback'],
   'lib/cost-read.js': ['deriveCompletedAt', 'mergeLineageFeedback'],
   'lib/digest-feedback.js': ['findTerminalFeedback', 'findWakeEvent', 'isWaitingWakeMarker'],
   'lib/dispatch-leftover-hook.js': ['deriveTerminalStatus', 'findWakeEvent'],
   'lib/dispatch-leftover.js': ['deriveTerminalStatus'],
-  'lib/dispatch-lineage.js': ['feedbackWithHarvestedAbort', 'findTerminalFeedback', 'harvestAbortedTargets'],
   'lib/dispatch-store.js': ['deriveTerminalStatus', 'findWakeEvent', 'hasTerminalMarker', 'isLineageClosingTerminal', 'mergeLineageFeedback', 'noOwnTerminalMarkerFilter'],
   'lib/dispatch-wake.js': ['findTerminalFeedback', 'findWakeEvent', 'isWaitingWakeMarker'],
-  'lib/effort-readout.js': ['deriveCompletedAt', 'deriveWireStatus', 'feedbackWithHarvestedAbort', 'harvestAbortedTargets', 'mergeLineageFeedback'],
   'lib/kpi-stats.js': ['__internal'],
   'lib/lineage-closure.js': ['isLineageClosingTerminal', 'isOwnTerminalEntry'],
   'lib/live-console.js': ['isRowClosed'],
-  'lib/liveness-alarm-sweep.js': ['isLiveParkedWaiter'],
   'lib/liveness-detectors.js': ['findWakeEvent', 'isWakeEvent', 'wakeMarkerOf'],
   'lib/observer-efficacy-signal.js': ['deriveLifecycleStatus', 'isWaitingWakeMarker', 'wakeMarkerOf'],
   'lib/periodical-runs.js': ['deriveTerminalStatus'],
   'lib/pipeline-churn.js': ['wakeMarkerOf'],
   'lib/pipeline-loops.js': ['deriveCompletedAt', 'feedbackWithHarvestedAbort', 'harvestAbortedTargets'],
   'lib/recent-runs.js': ['deriveCompletedAt', 'derivePendingPark', 'deriveWireStatus', 'feedbackWithHarvestedAbort', 'harvestAbortedTargets'],
-  'lib/run-liveness.js': ['deriveBlockedStatus', 'deriveCompletedAt', 'deriveTerminalStatus', 'isRowClosed', 'isWaitingWakeMarker'],
+  'lib/run-liveness.js': ['isRowClosed', 'isWaitingWakeMarker'],
   'lib/run-loop-state.js': ['deriveCompletedAt', 'deriveTerminalStatus', 'findWakeEvent', 'isRowClosed', 'isWaitingWakeMarker'],
-  'lib/run-records.js': ['deriveTerminalStatus'],
   'lib/run-view.js': ['findWakeEvent', 'isRowClosed', 'isWaitingWakeMarker', 'wakeMarkerOf'],
   'lib/session-telemetry.js': ['deriveCompletedAt', 'findTerminalFeedback'],
   'lib/task-page-loader.js': ['WAKE_FEEDBACK_REGEX', 'derivePendingPark', 'findWakeEvent', 'isRowClosed', 'isWaitingWakeMarker'],

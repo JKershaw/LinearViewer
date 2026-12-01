@@ -11,6 +11,7 @@ import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
 import { RecordsStore, RECORDS_COLLECTION, REFS_COLLECTION, QUERY_LOG_COLLECTION } from '../../lib/records-store.js';
 import { createRunRecords } from '../../lib/run-records.js';
 import { DispatchQueueStore } from '../../lib/dispatch-store.js';
+import { stepValuesOf } from '../../lib/step-state.js';
 
 const URL_KEY = 'run-records-workspace';
 const harness = createMangoTmpdir('lin-4493-runs-');
@@ -76,12 +77,19 @@ describe('the run opens when its row is taken', () => {
   });
 });
 
+// LIN-4623: the store hands `onFeedback` the step values the step-state rule derives after the write
+// (`stepsAfterEntry`, lib/step-state.js); here the same rule derives them from the rows as written. The store always
+// stamps an entry's time, so the entries below carry one (the rule reads the step's end by it).
+const AT = '2026-11-19T12:00:00.000Z';
+const stepsAfter = (...rows) => stepValuesOf(rows.map((r) => ({ ...r, status: 'taken', abort: r.abort === true })));
+
 describe('the run ends on its terminal marker', () => {
   test('[done] ends it with the final assistant text, and that text is kept', async () => {
     await seam.onTaken(row({ _id: 'row-impl', kind: 'implementation' }));
     const feedback = [entry('started', 'system'), { kind: 'assistant-text', message: 'Looked at the footer.' }, { kind: 'assistant-text', message: 'Built it.' }];
-    const done = { kind: 'done', message: '[done] Task completed' };
-    const run = await seam.onFeedback(row({ _id: 'row-impl', kind: 'implementation' }), done, [...feedback, done]);
+    const done = { kind: 'done', message: '[done] Task completed', timestamp: AT };
+    const impl = row({ _id: 'row-impl', kind: 'implementation' });
+    const run = await seam.onFeedback(impl, done, [...feedback, done], stepsAfter({ ...impl, feedback: [...feedback, done] }));
     assert.equal(run.state, 'done');
     assert.equal(run.fields.account, 'Looked at the footer.\nBuilt it.');
   });
@@ -90,20 +98,23 @@ describe('the run ends on its terminal marker', () => {
     await seam.onTaken(row({ _id: 'row-a', kind: 'review' }));
     await seam.onTaken(row({ _id: 'row-b', kind: 'review' }));
     await seam.onTaken(row({ _id: 'row-c', kind: 'review' }));
-    const failed = { kind: 'failed', message: '[failed] remote never connected' };
-    assert.equal((await seam.onFeedback(row({ _id: 'row-a', kind: 'review' }), failed, [failed])).state, 'failed');
-    const aborted = { kind: 'aborted', message: '[aborted] stopped' };
-    assert.equal((await seam.onFeedback(row({ _id: 'row-b', kind: 'review' }), aborted, [aborted])).state, 'aborted');
-    const skipped = { kind: 'skipped', message: '[skipped] human-continued session' };
-    assert.equal(await seam.onFeedback(row({ _id: 'row-c', kind: 'review' }), skipped, [skipped]), null);
+    const on = (r, e) => seam.onFeedback(r, e, [e], stepsAfter({ ...r, feedback: [e] }));
+    const failed = { kind: 'failed', message: '[failed] remote never connected', timestamp: AT };
+    assert.equal((await on(row({ _id: 'row-a', kind: 'review' }), failed)).state, 'failed');
+    const aborted = { kind: 'aborted', message: '[aborted] stopped', timestamp: AT };
+    assert.equal((await on(row({ _id: 'row-b', kind: 'review' }), aborted)).state, 'aborted');
+    const skipped = { kind: 'skipped', message: '[skipped] human-continued session', timestamp: AT };
+    assert.equal(await on(row({ _id: 'row-c', kind: 'review' }), skipped), null);
     assert.equal((await store.run(URL_KEY, 'row-c')).state, 'open');
-    const plain = { kind: 'agent', message: 'still working' };
-    assert.equal(await seam.onFeedback(row({ _id: 'row-c', kind: 'review' }), plain, [plain]), null);
+    const plain = { kind: 'agent', message: 'still working', timestamp: AT };
+    // A post that states no status: the store hands the seam no steps at all.
+    assert.equal(await seam.onFeedback(row({ _id: 'row-c', kind: 'review' }), plain, [plain], null), null);
   });
 
   test('a row with no run ends nothing', async () => {
-    const done = { kind: 'done', message: '[done] finished' };
-    assert.equal(await seam.onFeedback(row({ _id: 'row-kick', kind: 'autopilot' }), done, [done]), null);
+    const done = { kind: 'done', message: '[done] finished', timestamp: AT };
+    const kick = row({ _id: 'row-kick', kind: 'autopilot' });
+    assert.equal(await seam.onFeedback(kick, done, [done], stepsAfter({ ...kick, feedback: [done] })), null);
   });
 });
 
@@ -145,16 +156,17 @@ describe('an abort row\'s [aborted] ends the run of the row it targets', () => {
     const targets = { 'row-impl': row({ _id: 'row-impl', kind: 'implementation', runRecordId: 'row-impl', feedback: [{ kind: 'assistant-text', message: 'Stopped midway.' }] }) };
     const withReader = createRunRecords({ recordsStore: store, readRow: async (_u, id) => targets[id] ?? null, now: () => new Date('2026-11-19T12:00:00.000Z') });
     const abortRow = { _id: 'abort-1', urlKey: URL_KEY, abort: true, abortTo: 'row-impl', kind: undefined };
-    const aborted = { kind: 'aborted', message: '[aborted] stopped by Stop' };
-    const ended = await withReader.onFeedback(abortRow, aborted, [aborted]);
+    const aborted = { kind: 'aborted', message: '[aborted] stopped by Stop', timestamp: AT };
+    const ended = await withReader.onFeedback(abortRow, aborted, [aborted], stepsAfter({ ...abortRow, feedback: [aborted] }, targets['row-impl']));
     assert.equal(ended.state, 'aborted');
     assert.equal(ended.fields.account, 'Stopped midway.');
     assert.equal(await store.run(URL_KEY, 'abort-1'), null);
   });
 
   test('without a reader for the target, an abort row ends nothing', async () => {
-    const aborted = { kind: 'aborted', message: '[aborted] stopped' };
-    assert.equal(await seam.onFeedback({ _id: 'abort-2', urlKey: URL_KEY, abort: true, abortTo: 'row-impl' }, aborted, [aborted]), null);
+    const aborted = { kind: 'aborted', message: '[aborted] stopped', timestamp: AT };
+    const abortRow = { _id: 'abort-2', urlKey: URL_KEY, abort: true, abortTo: 'row-impl' };
+    assert.equal(await seam.onFeedback(abortRow, aborted, [aborted], stepsAfter({ ...abortRow, feedback: [aborted] }, row({ _id: 'row-impl', kind: 'implementation' }))), null);
   });
 });
 

@@ -331,14 +331,17 @@ describe('ci-wake-sweep: over a real DispatchQueueStore', () => {
     assert.equal(written.length, 2);
   });
 
+  // LIN-4623: the parked test reads the step-state rule's stored state (`isParkedWaiter`). The three raw writes below stand
+  // in for a store write (a closer's stamp, an archive), which moves the row's lineage inputs (`lineageBasis`) so its
+  // stored step is re-derived on the next read, as every store write does.
   describe('not parked', () => {
     for (const [label, mutate] of [
       ['resumed on the same row', async (w) => store.addFeedback(w._id, URL_KEY, { message: '[working] Session resumed.' }, null)],
       ['blocked', async (w) => store.addFeedback(w._id, URL_KEY, { message: '[blocked] need a human' }, null)],
       ['done', async (w) => store.addFeedback(w._id, URL_KEY, { message: '[done] finished' }, null)],
-      ['closed stamp', async (w) => store.historyCollection.updateOne({ _id: w._id }, { $set: { bookkeeping: { closedAt: new Date(), reason: 'x' } } })],
-      ['history status cancelled', async (w) => store.historyCollection.updateOne({ _id: w._id }, { $set: { status: 'cancelled' } })],
-      ['history status expired', async (w) => store.historyCollection.updateOne({ _id: w._id }, { $set: { status: 'expired' } })],
+      ['closed stamp', async (w) => store.historyCollection.updateOne({ _id: w._id }, { $set: { bookkeeping: { closedAt: new Date(), reason: 'x' } }, $inc: { lineageBasis: 1 } })],
+      ['history status cancelled', async (w) => store.historyCollection.updateOne({ _id: w._id }, { $set: { status: 'cancelled' }, $inc: { lineageBasis: 1 } })],
+      ['history status expired', async (w) => store.historyCollection.updateOne({ _id: w._id }, { $set: { status: 'expired' }, $inc: { lineageBasis: 1 } })],
       ['follow-up already queued after the park', async (w) => store.addItem(URL_KEY, { prompt: 'f', promptName: 'follow-up', kind: 'custom', issueIdentifier: 'LIN-3647', followUpTo: w._id, rootItemId: w._id })]
     ]) {
       test(label, async () => {

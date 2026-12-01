@@ -48,7 +48,8 @@ async function computeWorkspaceEffortReadout(workspace, { now }, { dispatchQueue
   // `rootItemId` are all load-bearing for the adapter and both joins.
   const [liveRows, history] = await Promise.all([
     dispatchQueueStore.listItems(urlKey, { projection: { prompt: 0 } }),
-    dispatchQueueStore.listHistory(urlKey, { limit: EFFORT_READOUT_HISTORY_LIMIT, projection: { prompt: 0 } }),
+    // LIN-4623: `withLineage` adds each row's step outcome (the store's step view), which the read-out reads.
+    dispatchQueueStore.listHistory(urlKey, { limit: EFFORT_READOUT_HISTORY_LIMIT, projection: { prompt: 0 }, withLineage: true }),
   ]);
   const historyRows = history.items || [];
   // LIN-4177: the founder lookup for every lineage these rows belong to (scalar, uncapped), so the cost read

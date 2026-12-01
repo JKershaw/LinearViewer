@@ -95,11 +95,15 @@ describe('LIN-3364 helpers', () => {
   });
 
   test('effort-readout: a closed row is lifecycleStatus closed and a no-attempt status', () => {
-    const row = { id: 'r1', kind: 'implementation', status: 'taken', dispatchedAt: '2026-08-01T00:00:00.000Z', feedback: fb('[pending] x'), bookkeeping: STAMP };
+    // LIN-4623: the read-out reads the step-state rule, as the proxy does since LIN-4620: a closer's stamp (any reason but
+    // handed-on) closes the step, so its row is `closed`; a `handed-on` stamp (this file's STAMP) is not an ending, so a
+    // row stamped only handed-on reads its step's word (`taken`, still in flight), as the proxy reports it.
+    const row = { id: 'r1', kind: 'implementation', status: 'taken', dispatchedAt: '2026-08-01T00:00:00.000Z', feedback: fb('[pending] x'), bookkeeping: { ...STAMP, reason: 'ticket-closed' } };
     const n = normalizeDispatchRow(row, { isLive: false });
     assert.equal(n.lifecycleStatus, 'closed');
     assert.equal(n.completedAt, null);
     assert.ok(NO_ATTEMPT_STATUSES.has('closed'));
+    assert.equal(normalizeDispatchRow({ ...row, bookkeeping: STAMP }, { isLive: false }).lifecycleStatus, 'taken', 'handed-on is not an ending');
   });
 });
 

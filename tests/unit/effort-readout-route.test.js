@@ -174,7 +174,9 @@ describe('the happy path reads both survival rows from verdict records', () => {
       doneRow({ id: 'r1', issueIdentifier: 'LIN-1', kind: 'plan', dispatchedAt: '2026-09-01T00:00:00.000Z', completedAt: '2026-09-01T00:30:00.000Z' }),
       {
         id: 'r2', issueId: 'uuid-LIN-2', issueIdentifier: 'LIN-2', kind: 'implementation', status: 'taken',
-        dispatchedAt: '2026-09-02T00:00:00.000Z', resolvedAt: '2026-09-02T00:40:00.000Z',
+        // LIN-4623: taken (`resolvedAt`, LIN-245) before its [done] at 00:30; it read taken at 00:40, after its own end,
+        // which the step-state rule reads as the step picked up again.
+        dispatchedAt: '2026-09-02T00:00:00.000Z', resolvedAt: '2026-09-02T00:05:00.000Z',
         feedback: [
           { kind: 'usage', message: `[usage] ${JSON.stringify({ schema: 1, harness: 'opencode', model: 'z-ai/glm-5.3', inputTokens: 100, outputTokens: 50, costUsd: 0.42, lane: 'openrouter' })}` },
           { message: '[done] complete', timestamp: '2026-09-02T00:30:00.000Z' },
@@ -232,6 +234,7 @@ describe('H1 — the two reads carry their two REAL bounds', () => {
     assert.equal(store.calls.listHistory.length, 1);
     assert.equal(store.calls.listHistory[0].opts.limit, 200);
     assert.deepEqual(store.calls.listHistory[0].opts.projection, { prompt: 0 });
+    assert.equal(store.calls.listHistory[0].opts.withLineage, true, 'LIN-4623: the history read carries each row\'s step view');
     assert.equal(json.population.historyCount, 200);
     assert.equal(json.population.historyTotal, 250);
     assert.equal(json.population.historyTruncated, true);
@@ -241,7 +244,9 @@ describe('H1 — the two reads carry their two REAL bounds', () => {
     // Row A resolved most recently but was dispatched FIRST; row B is the opposite. Both fit inside the 200 bound, so both
     // issues are scored; the point pinned is that the STORE was asked to sort by resolvedAt.
     const historyRows = [
-      doneRow({ id: 'A', issueIdentifier: 'LIN-A', kind: 'plan', dispatchedAt: '2026-01-01T00:00:00.000Z', completedAt: '2026-01-01T01:00:00.000Z', resolvedAt: '2026-06-01T00:00:00.000Z' }),
+      // LIN-4623: A posts its [done] after it is taken (`resolvedAt` is the take, LIN-245); it posted on 1 January and read
+      // as taken on 1 June, which the step-state rule reads as the step picked up again after its end.
+      doneRow({ id: 'A', issueIdentifier: 'LIN-A', kind: 'plan', dispatchedAt: '2026-01-01T00:00:00.000Z', completedAt: '2026-06-01T01:00:00.000Z', resolvedAt: '2026-06-01T00:00:00.000Z' }),
       doneRow({ id: 'B', issueIdentifier: 'LIN-B', kind: 'plan', dispatchedAt: '2026-05-01T00:00:00.000Z', completedAt: '2026-05-01T01:00:00.000Z', resolvedAt: '2026-02-01T00:00:00.000Z' }),
     ];
     const store = fakeStore({ historyRows });

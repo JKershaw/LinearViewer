@@ -11,7 +11,9 @@
  * (`closerCandidates`, lib/ticket-close-closer.js), read from the same store. They answer in their own words (a census
  * lane; a row to close or not), so they are judged on what those words claim: the observer says a delivery's work has
  * ended (`terminal`, `resolved`) exactly when the rule says its step has, and a finished run shows no lane as working or
- * waiting; the closer never selects a delivery whose step, by its own stored state, has ended.
+ * waiting; the closer never selects a delivery whose step, by its own stored state, has ended. It also adds the KPIs
+ * (`groupDispatchLineages`: a lineage's outcome is its step's stored outcome in the KPI words) and the pass records (the
+ * run-records seam ends a run exactly when the post is its step's end).
  *
  * Each surface reports, per delivery (row), `stepState` and `runState`, words from the vocabulary:
  * queued, working, waiting, parked, done, failed, stopped. Before the rule landed the surfaces reported only
@@ -47,6 +49,9 @@ import { getLoopsForWorkspace } from '../../lib/pipeline-loops.js';
 import { classifyLoop } from '../../lib/observer-sweep.js';
 import { computeSupersededLoopIds } from '../../lib/loop-supersede.js';
 import { closerCandidates } from '../../lib/ticket-close-closer.js';
+import { groupDispatchLineages } from '../../lib/dispatch-lineage.js';
+import { createRunRecords } from '../../lib/run-records.js';
+import { stepKeyOf, stepsAfterEntry } from '../../lib/step-state.js';
 
 const URL_KEY = 'acme';
 const NOW = Date.now();
@@ -395,5 +400,63 @@ describe('LIN-4623: the ticket closer reads the rule (closerCandidates over the 
     const loops = await readLoops();
     const { rows } = closerCandidates({ loops: [...loops.values()], now: NOW });
     assert.ok(rows.some(r => r.loopId === 'e-worker-2'), 'e-worker-2 (stored working, shown stopped, quiet 90 minutes) is closed');
+  });
+});
+
+// ─── LIN-4623 (P4): the KPIs and the pass records, over the same fixture ──────────────────────────────────────
+
+/** The KPI word (`groupDispatchLineages`, lib/dispatch-lineage.js) a step's stored status word stands for. */
+const KPI_WORD_OF_STATUS = Object.freeze({ done: 'done', skipped: 'skipped', failed: 'failed', aborted: 'aborted', closed: 'aborted' });
+
+describe('LIN-4623: the KPIs read the rule (groupDispatchLineages over the fixture rows)', () => {
+  test('each lineage\'s KPI outcome is its step\'s stored outcome, in the KPI words (null for a step that has not ended)', async () => {
+    const read = await readSurfaces();
+    const lineages = groupDispatchLineages(CASES.map(c => ({ ...structuredClone(c.row), _id: c.row.id })));
+    const got = {};
+    const want = {};
+    for (const c of CASES) {
+      const key = String(stepKeyOf(c.row));
+      got[c.row.id] = lineages.get(key)?.status ?? null;
+      // The proxy's status word is the step's STORED state's word (statusWordOf): the rule's answer for the row.
+      want[c.row.id] = KPI_WORD_OF_STATUS[read.proxy.get(c.row.id).status] ?? null;
+    }
+    assert.deepEqual(got, want);
+  });
+
+  test('a rework after [done] counts as not ended, and the kick-off whose step ended on a wake counts as done', () => {
+    const lineages = groupDispatchLineages(CASES.map(c => ({ ...structuredClone(c.row), _id: c.row.id })));
+    assert.equal(lineages.get('b-build').status, null, 'B: the step is working again, so it is not a done lineage');
+    assert.equal(lineages.get('a-sup').status, 'done', 'A: the kick-off\'s step ended on its last wake\'s [done]');
+    assert.equal(lineages.get('d-sup').status, 'done', 'D1: the supervisor\'s step ended on its wake, not on its own row');
+  });
+});
+
+/** The pass-record end each fixture row's last entry makes, when that entry is an end marker: the rule's answer. */
+const RUN_END = Object.freeze({
+  'a-survey': 'done', 'a-plan': 'done', 'a-wake-2': 'done',
+  // B: the build's [done] is not its step's end any more: a rework was taken after it, so the step is working.
+  'b-build': null,
+  'c-worker': 'done', 'd-worker-1': 'done', 'd-wake': 'done', 'e-sup': 'done', 'e-worker-1': 'done'
+});
+
+describe('LIN-4623: the pass records read the rule (the run-records seam over the fixture rows)', () => {
+  test('a row\'s run ends on its last end marker exactly when that marker is its step\'s end', async () => {
+    const store = await seededStore({ history: structuredClone(CASES.map(c => c.row)), urlKey: URL_KEY });
+    const ended = new Map();
+    const recordsStore = {
+      endRun: async (_u, runId, { state }) => { ended.set(runId, state); return { id: runId, state }; },
+      carriedOfRun: async () => new Set()
+    };
+    const seam = createRunRecords({ recordsStore, readRow: async () => null });
+    const got = {};
+    for (const id of Object.keys(RUN_END)) {
+      const doc = await store.historyCollection.findOne({ _id: id, urlKey: URL_KEY });
+      const entry = doc.feedback[doc.feedback.length - 1];
+      const steps = await stepsAfterEntry([store.collection, store.historyCollection], doc, entry);
+      // Each row is read as a stage run of its own (its own run id), so the end the seam makes is visible.
+      await seam.onFeedback({ ...doc, kind: 'review', runRecordId: id }, entry, doc.feedback, steps);
+      got[id] = ended.get(id) ?? null;
+    }
+    assert.deepEqual(got, RUN_END);
   });
 });

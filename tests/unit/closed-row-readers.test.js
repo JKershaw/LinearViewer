@@ -62,8 +62,10 @@ describe('LIN-3364 readers honour the stamp', () => {
       });
       return read;
     }
-    assert.deepEqual([...new Set(await waitersRead(loop()))], ['l1'], 'unstamped [pending] is a waiter (read set includes it)');
-    assert.deepEqual(await waitersRead(closed()), [], 'stamped lineage is skipped');
+    // LIN-4623: the waiter test reads the step-state rule's stored state on the Loop (`isParkedWaiter`). A closer's stamp
+    // stops the step; a `handed-on` stamp (this file's default STAMP) is not an ending, so the stamped case uses a closer's.
+    assert.deepEqual([...new Set(await waitersRead(loop({ storedStepState: 'parked' })))], ['l1'], 'unstamped [pending] is a waiter (read set includes it)');
+    assert.deepEqual(await waitersRead(closed({ bookkeeping: { ...STAMP, reason: 'ticket-closed' }, storedStepState: 'stopped' })), [], 'stamped lineage is skipped');
   });
 
   test('task-page: a closed session reads `closed` (not running/waiting) and the stage bar is neutral, not error', () => {

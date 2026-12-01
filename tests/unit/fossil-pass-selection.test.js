@@ -153,7 +153,7 @@ describe('fossil pass T1 — the age gate', () => {
       NOW_MS - Date.parse(loop.stepLastActivityAt) < FOSSIL_AGE_MS,
       'sanity: but gate 2 sees its step\'s recent activity'
     );
-    assert.ok(!eligibleIds(loops).includes('h-agent-fresh'), 'the age gate must refuse it on its own');
+    assert.deepEqual(eligibleIds(loops), [], 'the age gate must refuse it on its own');
     assert.equal(reasonFor(loops, 'h-agent-fresh'), 'lineage-alive', 'and says another delivery of the step holds it');
   });
 

@@ -167,6 +167,14 @@ const AGGREGATE_SNAPSHOT = [
             abort: 1,
             abortTo: 1,
             issueIdentifier: 1,
+            // LIN-4623: the step values the step-state rule stores on each row, which a lineage's outcome reads.
+            stepState: 1,
+            lineageStatus: 1,
+            lineageCompletedAt: 1,
+            stepRuleVersion: 1,
+            lineageBasis: 1,
+            lineageStatusBasis: 1,
+            bookkeeping: 1,
             feedbackCount: {
               $cond: [
                 {

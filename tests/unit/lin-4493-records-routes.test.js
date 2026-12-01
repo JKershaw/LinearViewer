@@ -20,6 +20,7 @@ import { createRecordsRouteHarness } from '../helpers/records-route-harness.js';
 import { RECORDS_COLLECTION, QUERY_LOG_COLLECTION } from '../../lib/records-store.js';
 import { READ_WRITE } from '../../lib/proxy-scopes.js';
 import { createRunRecords } from '../../lib/run-records.js';
+import { stepValuesOf } from '../../lib/step-state.js';
 
 const URL_KEY = 'routes-test-workspace';
 const harness = createMangoTmpdir('lin-4493-routes-');
@@ -328,7 +329,10 @@ describe('reads: find, show, get and the query log', () => {
 
 describe('wakes and follow-ups are filed under the run they resume (decision 2c; LIN-4493 gap 3)', () => {
   const at = '2026-11-19T10:10:00.000Z';
-  const doneEntry = { kind: 'done', message: '[done] Task completed' };
+  // LIN-4623: the store stamps each entry's time and hands the seam the step values the step-state rule derives after the
+  // write (`stepsAfterEntry`); here the same rule derives them from the row as written.
+  const doneEntry = { kind: 'done', message: '[done] Task completed', timestamp: '2026-11-19T10:20:00.000Z' };
+  const stepsAfter = (row, feedback) => stepValuesOf([{ ...row, status: 'taken', feedback }]);
 
   test('a wake writes under the run it wakes: refused while that run has ended, and taking the wake reopens it', async () => {
     await store.endRun(URL_KEY, 'row-impl', { state: 'done', at });
@@ -342,7 +346,7 @@ describe('wakes and follow-ups are filed under the run they resume (decision 2c;
     assert.equal(ok.status, 201, JSON.stringify(ok.body));
     assert.equal(ok.body.by, 'implementation');
     assert.equal(ok.body.run, 'row-impl');
-    await seam.onFeedback(wake, doneEntry, [doneEntry]);
+    await seam.onFeedback(wake, doneEntry, [doneEntry], stepsAfter(wake, [doneEntry]));
     const after = await post('/api/proxy/records', 'impl', { kind: 'finding', to: 'review', says: 'x', run: 'row-impl' });
     assert.equal(after.status, 403);
     assert.equal(after.body.reason, 'run-ended', 'the wake\'s own terminal ends the run again');

@@ -83,7 +83,9 @@ const blocked = (t = new Date()) => [{ message: '[blocked] waiting on the person
 
 /** A stage run, as the dispatch factory files one, with its state set by the caller. */
 async function askingRun(id, { feedback = [], status = 'taken' } = {}) {
-  await dispatch.collection.insertOne({
+  // LIN-4623: a run that ran is seeded where such a run lives, the history collection (a take archives the row), so the
+  // store's step view reads it by the step-state rule; a queue row is a delivery not yet taken and reads queued.
+  await (status === 'queued' ? dispatch.collection : dispatch.historyCollection).insertOne({
     _id: id, urlKey: URL_KEY, prompt: 'work', kind: 'implementation', promptName: null, target: 'cli',
     issueIdentifier: 'LIN-9', dispatchedAt: new Date(Date.now() - DAY), dispatchedBy: OWNER, followUpTo: null,
     abort: false, cascade: false, sessionId: null, rootItemId: id, runRecordId: id, status, feedback,
@@ -186,8 +188,10 @@ describe('the kickoff witness: a fresh autopilot kickoff asks, is answered, and 
     const stored = await dispatch.collection.findOne({ _id: kickoff._id });
     assert.equal(stored.runRecordId, kickoff._id);
 
-    // The coordinator is running, then parks on a question filed under its run.
-    await dispatch.collection.updateOne({ _id: kickoff._id }, { $set: { status: 'taken', feedback: blocked() } });
+    // The coordinator is running, then parks on a question filed under its run. LIN-4623: through the store's own take and
+    // feedback write (a take archives the row; the step view reads it by the step-state rule), not a raw flip of the queue row.
+    await dispatch.takeItem(kickoff._id, URL_KEY);
+    await dispatch.addFeedback(kickoff._id, URL_KEY, { message: blocked()[0].message }, null, null);
     const q = await askQuestion({ run: kickoff._id, asks: 'Split the epic now?', options: ['split', 'keep'] });
 
     const out = await post(`/questions/${q}/answer`, { option: 'keep', words: 'Keep it whole; the parts share one schema.' });
@@ -207,7 +211,8 @@ describe('the kickoff witness: a fresh autopilot kickoff asks, is answered, and 
       store: dispatch, urlKey: URL_KEY, kind: 'autopilot', prompt: 'Coordinate.', applyDefaultHarness: false,
       fields: { promptName: 'autopilot', issueIdentifier: 'LIN-9', target: 'cli' }, finalizePrompt: async () => ({ prompt: 'Coordinate.' }),
     });
-    await dispatch.collection.updateOne({ _id: kickoff._id }, { $set: { status: 'taken', feedback: blocked() } });
+    await dispatch.takeItem(kickoff._id, URL_KEY);
+    await dispatch.addFeedback(kickoff._id, URL_KEY, { message: blocked()[0].message }, null, null);
     const q = await askQuestion({ run: kickoff._id });
     assert.equal((await post(`/questions/${q}/answer`, { words: 'carry on' })).status, 200);
     const [follow] = await followUpsOf(kickoff._id);

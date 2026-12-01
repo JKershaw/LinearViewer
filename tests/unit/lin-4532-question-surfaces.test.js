@@ -50,7 +50,9 @@ const blocked = (t = new Date()) => [{ message: '[blocked] waiting on the person
 
 /** A parked asking run (its tail is `[blocked]`, so the question is answerable), on the task LIN-9. */
 async function askingRun(id) {
-  await dispatch.collection.insertOne({
+  // LIN-4623: a run that ran is seeded where such a run lives, the history collection (a take archives the row), so the
+  // store's step view reads it by the step-state rule; a queue row is a delivery not yet taken and reads queued.
+  await dispatch.historyCollection.insertOne({
     _id: id, urlKey: URL_KEY, prompt: 'work', kind: 'implementation', promptName: null, target: 'cli',
     issueIdentifier: 'LIN-9', dispatchedAt: new Date(Date.now() - DAY), dispatchedBy: OWNER, followUpTo: null,
     abort: false, cascade: false, sessionId: null, rootItemId: id, runRecordId: id, status: 'taken', feedback: blocked(),

@@ -67,8 +67,9 @@ beforeEach(async () => {
  * for a first resume is the run's own row). `followUpTo` defaults to the run, as it does for a first follow-up.
  */
 async function writeFollowUp({ runId, prompt, id = `fu-${enqueueCalls.length}`, followUpTo = runId, status = 'queued', feedback = [], dispatchedAt = NOW }) {
-  // As the factory writes one (lib/dispatch-factory.js inherits rootItemId from the parent).
-  await dispatch.collection.insertOne({ _id: id, urlKey: URL_KEY, followUpTo, rootItemId: runId, prompt, feedback, status, dispatchedAt, target: 'cli', expiresAt: new Date('2099-01-01T00:00:00.000Z') });
+  // As the factory writes one (lib/dispatch-factory.js inherits rootItemId from the parent). LIN-4623: a follow-up that ran
+  // is seeded where it lives, the history collection (a take archives the row), so the step view reads it by the rule.
+  await (status === 'queued' ? dispatch.collection : dispatch.historyCollection).insertOne({ _id: id, urlKey: URL_KEY, followUpTo, rootItemId: runId, prompt, feedback, status, dispatchedAt, target: 'cli', expiresAt: new Date('2099-01-01T00:00:00.000Z') });
   return id;
 }
 
@@ -90,8 +91,9 @@ function makeService() {
 }
 
 /** A dispatch row for an asking run: `feedback` decides its state (blocked, done at a time, or taken with none). */
-async function askingRun(id, { feedback = [], status = 'taken', target = 'cli', extra = {}, archived = false } = {}) {
-  // LIN-4623: `archived` seeds the run where a run that ran and ended lives, the history collection, as `taken`.
+async function askingRun(id, { feedback = [], status = 'taken', target = 'cli', extra = {}, archived = status !== 'queued' } = {}) {
+  // LIN-4623: a run that ran is seeded where such a run lives, the history collection (a take archives the row), so the
+  // store's step view reads it by the step-state rule; a queue row is a delivery not yet taken and reads queued.
   await (archived ? dispatch.historyCollection : dispatch.collection).insertOne({
     _id: id, urlKey: URL_KEY, prompt: 'work', kind: 'implementation', promptName: null, target,
     issueIdentifier: 'LIN-9', dispatchedAt: new Date(NOW.getTime() - DAY), dispatchedBy: 'acct-owner', followUpTo: null,
@@ -468,8 +470,9 @@ describe('the lineage tail decides liveness and the follow-up target (review fin
   test('a run resumed once and now mid-turn on its follow-up is 409 for a second question, and no second follow-up is made', async () => {
     const run = await askingRun('run-t1', { feedback: blocked() });
     enqueueResult = async (args) => {
-      // The first resume is taken by the runner: the tail is now running.
-      const itemId = await writeFollowUp({ runId: args.runId, followUpTo: args.followUpTo, prompt: args.prompt, status: 'taken', feedback: [] });
+      // The first resume is taken by the runner: the tail is now running. LIN-4623: dispatched (and taken) a minute after the
+      // [blocked] it answers, as a resume is; at the same instant the step-state rule lets the [blocked] decide.
+      const itemId = await writeFollowUp({ runId: args.runId, followUpTo: args.followUpTo, prompt: args.prompt, status: 'taken', feedback: [], dispatchedAt: new Date(NOW.getTime() + 60_000) });
       return { status: 200, body: { queued: true, itemId } };
     };
     const q1 = await askQuestion({ run, asks: 'First?' });
