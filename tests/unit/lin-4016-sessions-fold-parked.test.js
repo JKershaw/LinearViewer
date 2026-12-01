@@ -244,3 +244,44 @@ describe('LIN-4560 — the Sessions fold masks a row stored before intake maskin
     assert.ok(container.innerHTML.includes(MASK) && !container.innerHTML.includes(FIXTURE_SECRETS.githubPat));
   });
 });
+
+// ─── LIN-4622 (finding-342e6d4b): the Dispatched Sessions glyph on Home and Swipe reads the rule's state ──────────
+
+/**
+ * The list over the real route on the step-agreement fixture (tests/fixtures/step-agreement-cases.js, the runs every P3
+ * surface is checked against in tests/unit/lin-4620-step-agreement.test.js): each row's glyph and `data-agent-state` say
+ * the rule's state for that run (`state`), never the agent's own per-row report (`agentState`), so a finished run never
+ * shows the running glyph beside a finished word. Kept here, not in the agreement suite, because this suite already
+ * loads the browser list as a classic script and the classic-loader census may only fall.
+ */
+async function readSessionsList(identifier, { home }) {
+  const { seededStore } = await import('../fixtures/dispatch-list-store.js');
+  const { URL_KEY, rowsOnScenarioTasks } = await import('../fixtures/step-agreement-cases.js');
+  const dispatchQueueStore = await seededStore({ history: rowsOnScenarioTasks(), urlKey: URL_KEY });
+  const router = createWorkspaceApiRoutes({ workspaceFromUrl: (req, res, next) => next(), dispatchQueueStore, agentStatusStore: { listStatus: async () => ({ items: [] }) } });
+  const res = { statusCode: 200, body: null, status(c) { this.statusCode = c; return this; }, json(b) { this.body = b; return this; } };
+  await getHandler(router, 'get', PATH)({ workspace: { urlKey: URL_KEY }, params: { urlKey: URL_KEY, identifier }, query: {} }, res, (err) => { if (err) throw err; });
+  assert.equal(res.statusCode, 200);
+  const world = loadWorld({ window: { escapeHtml, relativeTime: () => '', runPageHref: () => null, taskPageHref: () => '#', api: async () => res.body }, scripts: ['sessions.js'] });
+  const container = world.makeContainer();
+  world.window.SessionsSection.init(container, { urlKey: URL_KEY, identifier, home, stageWords: {} });
+  for (let i = 0; i < 4; i++) await flush();
+  // One entry per session, in the order the route sends them.
+  const entries = [...container.innerHTML.matchAll(/<div class="session-entry" data-agent-state="([^"]*)">\s*<div class="session-header">\s*<span class="session-state ([^"]*)">/g)]
+    .map(m => ({ attr: m[1], css: m[2] }));
+  assert.equal(entries.length, res.body.sessions.length, 'one entry per session');
+  return res.body.sessions.map((s, i) => ({ loopId: s.loopId, state: s.state, ...entries[i] }));
+}
+
+describe('LIN-4622 — the Dispatched Sessions glyph says the rule\'s state (finding-342e6d4b)', () => {
+  for (const home of [true, false]) {
+    test(`on ${home ? 'Home' : 'Swipe'}: no running glyph on a session the rule does not call running`, async () => {
+      const { SCENARIO_TASKS } = await import('../fixtures/step-agreement-cases.js');
+      const rows = [...await readSessionsList(SCENARIO_TASKS.A, { home }), ...await readSessionsList(SCENARIO_TASKS.D2, { home })];
+      for (const id of ['a-survey', 'a-plan', 'e-worker-1', 'e-worker-2']) assert.ok(rows.some(r => r.loopId === id), `${id} is listed`);
+      const mismatches = rows.filter(r => r.state !== 'running' && (r.css === 'state-running' || r.attr === 'running'));
+      assert.deepEqual(mismatches, [], 'no row the rule does not call running carries the running glyph');
+      for (const r of rows.filter(r => r.state === 'running')) assert.equal(r.css, 'state-running', `${r.loopId}: a running session shows the running glyph`);
+    });
+  }
+});

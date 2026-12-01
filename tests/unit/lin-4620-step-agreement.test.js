@@ -410,41 +410,6 @@ test('the stored Runs card says what the live one says 30 minutes after it was w
   assert.deepEqual(read(fromPoint), want, 'the stored run (getSession, the summary gate) 30 minutes on');
 });
 
-// ─── P3 (LIN-4622, finding-342e6d4b): the Dispatched Sessions glyph on Home and Swipe ──────────────────────────────
-
-/**
- * The Dispatched Sessions list (public/sessions.js, on Home and Swipe) over the real route
- * (`GET /workspace/:urlKey/api/sessions/:identifier`, routes/workspace-api-run-evidence.js) on this fixture: each row's
- * glyph and `data-agent-state` say the rule's state for that run (`state`), never the agent's own per-row report
- * (`agentState`), so a finished run never shows the running glyph beside a finished word.
- */
-async function readSessionsList(identifier, { home }) {
-  const { createWorkspaceApiRoutes } = await import('../../routes/workspace-api.js');
-  const { findRouteLayer } = await import('./lib/route-layer.js');
-  const { escapeHtml } = await import('../../lib/utils/html.js');
-  const { loadWorld } = await import('./helpers/client-world.js');
-  const dispatchQueueStore = await seededStore({ history: rowsOnScenarioTasks(), urlKey: URL_KEY });
-  const router = createWorkspaceApiRoutes({ workspaceFromUrl: (req, res, next) => next(), dispatchQueueStore, agentStatusStore: { listStatus: async () => ({ items: [] }) } });
-  const layer = findRouteLayer(router, 'get', '/workspace/:urlKey/api/sessions/:identifier');
-  const res = { statusCode: 200, body: null, status(c) { this.statusCode = c; return this; }, json(b) { this.body = b; return this; } };
-  await layer.route.stack[layer.route.stack.length - 1].handle({ workspace: { urlKey: URL_KEY }, params: { urlKey: URL_KEY, identifier }, query: {} }, res, (err) => { if (err) throw err; });
-  assert.equal(res.statusCode, 200);
-  const world = loadWorld({ window: { escapeHtml, relativeTime: () => '', runPageHref: () => null, taskPageHref: () => '#', api: async () => res.body }, scripts: ['sessions.js'] });
-  const container = world.makeContainer();
-  world.window.SessionsSection.init(container, { urlKey: URL_KEY, identifier, home, stageWords: {} });
-  for (let i = 0; i < 4; i++) await new Promise(r => setTimeout(r, 0));
-  // One entry per session, newest first, as the route sends them.
-  const entries = [...container.innerHTML.matchAll(/<div class="session-entry" data-agent-state="([^"]*)">\s*<div class="session-header">\s*<span class="session-state ([^"]*)">/g)]
-    .map(m => ({ attr: m[1], css: m[2] }));
-  return res.body.sessions.map((s, i) => ({ loopId: s.loopId, state: s.state, ...entries[i] }));
-}
-
-for (const home of [true, false]) {
-  test(`the Dispatched Sessions list on ${home ? 'Home' : 'Swipe'} draws no running glyph on a session the rule does not call running (LIN-4622, finding-342e6d4b)`, async () => {
-    const rows = [...await readSessionsList(SCENARIO_TASKS.A, { home }), ...await readSessionsList(SCENARIO_TASKS.D2, { home })];
-    for (const id of ['a-survey', 'a-plan', 'e-worker-1', 'e-worker-2']) assert.ok(rows.some(r => r.loopId === id), `${id} is listed`);
-    const mismatches = rows.filter(r => r.state !== 'running' && (r.css === 'state-running' || r.attr === 'running'));
-    assert.deepEqual(mismatches, [], 'no row the rule does not call running carries the running glyph');
-    for (const r of rows.filter(r => r.state === 'running')) assert.equal(r.css, 'state-running', `${r.loopId}: a running session shows the running glyph`);
-  });
-}
+// The Dispatched Sessions glyph on Home and Swipe (finding-342e6d4b) is checked over this same fixture in
+// tests/unit/lin-4016-sessions-fold-parked.test.js: it loads the browser list (public/sessions.js, a classic script), and
+// the classic-loader census (tests/unit/classic-loader-census.test.js) is a ratchet that a new classic suite may not join.
