@@ -23,6 +23,13 @@ describe('code-shape area map placement (LIN-3729)', () => {
     assert.strictEqual(areaOf('lib/task-cost-read.js'), 'Runs & dispatch');
   });
 
+  // LIN-4624 (R1 of LIN-4617): the wire-names table and the stored-name alias helpers sit beside the step-state rule that
+  // re-exports them; without a name the file fell through to the ^lib/ catch-all in "Other features".
+  test('the wire-names table lands in Runs & dispatch, beside step-state', () => {
+    assert.strictEqual(areaOf('lib/wire-names.js'), 'Runs & dispatch');
+    assert.strictEqual(areaOf('lib/step-state.js'), 'Runs & dispatch');
+  });
+
   // LIN-4493 (piece 2): the records leaf is its own area, ahead of the ^lib/ catch-all. Its proxy router stays in
   // Agent API by first match, and the run lifecycle seam stays in Runs & dispatch by its run- pattern.
   test('the records leaf lands in its own Records area; its router and the run seam stay where they were', () => {
