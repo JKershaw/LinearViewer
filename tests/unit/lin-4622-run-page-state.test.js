@@ -128,3 +128,26 @@ test('a loop read with steps carries the step\'s times as ISO strings; a sub-sec
   assert.equal(model.stages[0].state, 'done');
   assert.equal(model.stages[0].durationMs, 390);
 });
+
+// finding-ea12208b: a queued delivery is not working, so its row never says "in progress" with a running clock. It says
+// its step state's word (STATE_WORDS.queued); "in progress" stays for a step whose session has taken it.
+test('a finished run\'s queued wake row says "queued", never the "in progress" elapsed chip (LIN-4622, finding-ea12208b)', () => {
+  const session = {
+    sessionId: 'sup', seedIssue: 'LIN-1',
+    loops: [
+      loop('sup', { kind: 'autopilot', terminalStatus: 'done', terminalCompletedAt: iso(30), stepState: 'done', runState: 'done', stepCompletedAt: iso(30), feedback: [{ message: '[done] all done', timestamp: iso(30) }] }),
+      queuedWake('wake-1', 'sup'),
+    ],
+  };
+  const html = renderSessionPage({ session, urlKey: 'ws', canReply: true, runView: view(session) }, { now: NOW, deployInfo: {}, featureFlags: {} });
+  const wakeRow = html.slice(html.indexOf('data-loop-id="wake-1"'));
+  assert.ok(html.includes('data-loop-id="wake-1"'), 'the queued wake has its row');
+  assert.doesNotMatch(html, /data-testid="session-run-elapsed"/, 'no row of a finished run carries the running clock');
+  assert.match(wakeRow, new RegExp(`data-testid="session-run-queued"[^>]*>${STATE_WORDS.queued}<`), 'the queued row says its STATE_WORDS word');
+});
+
+test('a working row keeps the "in progress" elapsed chip (LIN-4622, finding-ea12208b)', () => {
+  const session = { sessionId: 'w', seedIssue: 'LIN-1', loops: [loop('w', { stepState: 'working', runState: 'working', stepLastActivityAt: iso(1) })] };
+  const html = renderSessionPage({ session, urlKey: 'ws', runView: view(session) }, { now: NOW, deployInfo: {}, featureFlags: {} });
+  assert.match(html, /data-testid="session-run-elapsed"[^>]*>in progress</);
+});
