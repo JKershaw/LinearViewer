@@ -23,10 +23,11 @@ describe('code-shape area map placement (LIN-3729)', () => {
     assert.strictEqual(areaOf('lib/task-cost-read.js'), 'Runs & dispatch');
   });
 
-  // LIN-4624 (R1 of LIN-4617): the wire-names table and the stored-name alias helpers sit beside the step-state rule that
-  // re-exports them; without a name the file fell through to the ^lib/ catch-all in "Other features".
-  test('the wire-names table lands in Runs & dispatch, beside step-state', () => {
-    assert.strictEqual(areaOf('lib/wire-names.js'), 'Runs & dispatch');
+  // LIN-4624 (R1 of LIN-4617): the wire-names table and the stored-name alias helpers are an import-free leaf every
+  // layer reads (dispatch, the proxy, and the records store, which imports only Platform), so they sit in Platform &
+  // plumbing; without a name the file fell through to the ^lib/ catch-all in "Other features".
+  test('the wire-names table lands in Platform & plumbing, where every layer may import it', () => {
+    assert.strictEqual(areaOf('lib/wire-names.js'), 'Platform & plumbing');
     assert.strictEqual(areaOf('lib/step-state.js'), 'Runs & dispatch');
   });
 

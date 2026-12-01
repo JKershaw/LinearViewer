@@ -57,7 +57,7 @@ import { createRecordWrites } from '../lib/records/writes.js';
 import { pinVerdictToHeads, refreshTaskChanges, blindReadSetProblems, versionChangeWrite } from '../lib/change-records.js';
 import { BLIND_READ_KIND } from '../lib/prompts/blind-read-words.js';
 import { isTerminalState } from '../lib/providers/state-map.js';
-import { acceptWireNames, recordStepOf, WIRE_INPUTS } from '../lib/wire-names.js';
+import { acceptWireNames, acceptWireValue, recordStepOf, storedKindOf, WIRE_INPUTS } from '../lib/wire-names.js';
 
 const LINK_TYPES = Object.keys(KINDS.links);
 
@@ -190,13 +190,13 @@ export function createProxyRecordsRoutes({ recordsStore, proxyLimiter, authentic
    * head its judge read (close-out, finding 804994d8): any other kind that names `on` is left to the checked pipeline as it
    * was, and a `heads` on one is refused as misplaced, so a finding on a change is not asked for a head.
    */
-  async function pinOnOf(urlKey, { isVerdict, on, heads, run }) {
+  async function pinOnOf(urlKey, { isVerdict, on, heads, pass }) {
     if (!isVerdict) {
       if (heads !== undefined) return { problems: [{ field: 'heads', message: "'heads' belongs to a verdict: it names the head its judge read, one sha per change in on" }] };
       return { on, tasks: [] };
     }
     if (on === undefined && heads === undefined) return { on: undefined, tasks: [] };
-    return pinVerdictToHeads({ urlKey, on, heads, writes, recordsStore, run });
+    return pinVerdictToHeads({ urlKey, on, heads, writes, recordsStore, pass });
   }
 
   /**
@@ -241,8 +241,12 @@ export function createProxyRecordsRoutes({ recordsStore, proxyLimiter, authentic
 
   router.post('/api/proxy/records', proxyLimiter, authenticateProxyToken, requireWriteScope('recordWrite'), async (req, res) => {
     const endpoint = '/api/proxy/records';
-    const body = wiredBody(req, res, endpoint, WIRE_INPUTS.RECORDS_WRITE);
-    if (body === ANSWERED) return undefined;
+    const wired = wiredBody(req, res, endpoint, WIRE_INPUTS.RECORDS_WRITE);
+    if (wired === ANSWERED) return undefined;
+    // LIN-4624: the pass kind's old name (`run`) is accepted and counted; the check sees the stored kind.
+    const body = isPlainObject(wired) && typeof wired.kind === 'string'
+      ? { ...wired, kind: storedKindOf(acceptWireValue('records-write', 'kind', wired.kind)) }
+      : wired;
     if (!isPlainObject(body)) return reply(req, res, endpoint, 400, { error: 'The body must be a JSON object: {"kind": ..., ...}' });
     try {
       const writer = await writerFor(req, body);
@@ -259,7 +263,7 @@ export function createProxyRecordsRoutes({ recordsStore, proxyLimiter, authentic
         const exact = await blindReadSetProblems({ urlKey: req.proxyUrlKey, recordsStore, on: [].concat(named.on).filter((x) => typeof x === 'string') });
         if (exact.length) return reply(req, res, endpoint, 422, refusalOf(exact));
       }
-      const pin = await pinOnOf(req.proxyUrlKey, { isVerdict, on: named.on, heads: body.heads, run: writer.run ?? null });
+      const pin = await pinOnOf(req.proxyUrlKey, { isVerdict, on: named.on, heads: body.heads, pass: writer.pass ?? null });
       if (pin.problems) return reply(req, res, endpoint, 422, refusalOf(pin.problems));
       const input = bodyWithout(body, ['kind', 'pass', 'heads']);
       if (named.on !== undefined) putOn(input, named.where, pin.on);
@@ -268,8 +272,8 @@ export function createProxyRecordsRoutes({ recordsStore, proxyLimiter, authentic
       if (isVerdict && pin.tasks.length === 1 && input.in === undefined) input.in = pin.tasks[0];
       // LIN-4518 step 2 (finding 798836ce): a change for a PR the task already holds open is a new version of that change.
       // It takes the same `input` the add takes, so one list (bodyWithout above) says which keys are not fields (finding 5a1dcdd1).
-      const versioned = await versionChangeWrite({ urlKey: req.proxyUrlKey, kind: body.kind, input, writes, recordsStore, by: writer.by, run: writer.run ?? null });
-      const result = versioned ?? await writes.add({ ctx: req, urlKey: req.proxyUrlKey, kind: body.kind, input, by: writer.by, run: writer.run ?? null });
+      const versioned = await versionChangeWrite({ urlKey: req.proxyUrlKey, kind: body.kind, input, writes, recordsStore, by: writer.by, pass: writer.pass ?? null });
+      const result = versioned ?? await writes.add({ ctx: req, urlKey: req.proxyUrlKey, kind: body.kind, input, by: writer.by, pass: writer.pass ?? null });
       if (!result.problems) await refreshAfterPin(req.proxyUrlKey, pin.tasks);
       return answer(req, res, endpoint, 201, result);
     } catch (err) {
@@ -294,11 +298,11 @@ export function createProxyRecordsRoutes({ recordsStore, proxyLimiter, authentic
       if (named.problems) return reply(req, res, endpoint, 422, refusalOf(named.problems));
       const exact = await blindReadAfter(req.proxyUrlKey, prev, named.on);
       if (exact.length) return reply(req, res, endpoint, 422, refusalOf(exact));
-      const pin = await pinOnOf(req.proxyUrlKey, { isVerdict: prev?.kind === 'verdict', on: named.on, heads: body.heads, run: writer.run ?? null });
+      const pin = await pinOnOf(req.proxyUrlKey, { isVerdict: prev?.kind === 'verdict', on: named.on, heads: body.heads, pass: writer.pass ?? null });
       if (pin.problems) return reply(req, res, endpoint, 422, refusalOf(pin.problems));
       const input = bodyWithout(body, ['pass', 'heads']);
       if (named.on !== undefined) putOn(input, named.where, pin.on);
-      const result = await writes.revise({ ctx: req, urlKey: req.proxyUrlKey, id: req.params.id, input, by: writer.by, run: writer.run ?? null });
+      const result = await writes.revise({ ctx: req, urlKey: req.proxyUrlKey, id: req.params.id, input, by: writer.by, pass: writer.pass ?? null });
       if (!result.problems) await refreshAfterPin(req.proxyUrlKey, pin.tasks);
       return answer(req, res, endpoint, 200, result);
     } catch (err) {
@@ -314,7 +318,7 @@ export function createProxyRecordsRoutes({ recordsStore, proxyLimiter, authentic
     try {
       const writer = await writerFor(req, body);
       if (!writer.ok) { logEvent(req, endpoint, 403); return refusal(res, writer); }
-      const result = await writes.end({ urlKey: req.proxyUrlKey, id: req.params.id, input: bodyWithout(body, ['pass']), by: writer.by, run: writer.run ?? null });
+      const result = await writes.end({ urlKey: req.proxyUrlKey, id: req.params.id, input: bodyWithout(body, ['pass']), by: writer.by, pass: writer.pass ?? null });
       return answer(req, res, endpoint, 200, result, (r) => ({ ...r.record, changed: r.changed, ...(r.endedBy ? { endedBy: r.endedBy } : {}) }));
     } catch (err) {
       return failed(req, res, endpoint, err);
@@ -338,10 +342,10 @@ export function createProxyRecordsRoutes({ recordsStore, proxyLimiter, authentic
       if (!prev) throw new RecordsNotFound(req.params.id);
       const exact = await blindReadAfter(req.proxyUrlKey, prev, links.on);
       if (exact.length) return reply(req, res, endpoint, 422, refusalOf(exact));
-      const pin = await pinOnOf(req.proxyUrlKey, { isVerdict: prev.kind === 'verdict', on: links.on, heads: body.heads, run: writer.run ?? null });
+      const pin = await pinOnOf(req.proxyUrlKey, { isVerdict: prev.kind === 'verdict', on: links.on, heads: body.heads, pass: writer.pass ?? null });
       if (pin.problems) return reply(req, res, endpoint, 422, refusalOf(pin.problems));
       if (links.on !== undefined) links.on = pin.on;
-      const result = await writes.link({ ctx: req, urlKey: req.proxyUrlKey, id: req.params.id, links, by: writer.by, run: writer.run ?? null });
+      const result = await writes.link({ ctx: req, urlKey: req.proxyUrlKey, id: req.params.id, links, by: writer.by, pass: writer.pass ?? null });
       if (!result.problems) await refreshAfterPin(req.proxyUrlKey, pin.tasks);
       return answer(req, res, endpoint, 200, result);
     } catch (err) {
@@ -393,7 +397,8 @@ export function createProxyRecordsRoutes({ recordsStore, proxyLimiter, authentic
       const asOf = typeof q.asOf === 'string' ? q.asOf : undefined;
       const inRef = typeof q.in === 'string' ? (q.in === KINDS.addressees.project ? null : q.in) : undefined;
       const matched = await recordsStore.find(urlKey, {
-        kind: typeof q.kind === 'string' ? q.kind : undefined,
+        // LIN-4624: `?kind=run` (the pass kind's old name) is accepted and counted; the store is asked for the stored kind.
+        kind: typeof q.kind === 'string' ? storedKindOf(acceptWireValue('records-find', 'kind', q.kind)) : undefined,
         state: typeof q.state === 'string' ? q.state : undefined,
         to: typeof q.to === 'string' ? q.to : undefined,
         inRef,

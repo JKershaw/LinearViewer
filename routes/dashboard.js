@@ -74,7 +74,7 @@ import { createDashboardDrilldownRoutes } from './dashboard-drilldown.js';
 import { deriveSessionWaiting, settleWithConcurrency, isStandaloneSession, deriveSessionStatus } from './dashboard-session-state.js';
 import { openQuestionsForRun, titlesFromIssues } from '../lib/open-questions.js';
 import { personAccountIdOf } from './task-records.js';
-import { passIdOf } from '../lib/wire-names.js';
+import { isPassKind, passIdOf } from '../lib/wire-names.js';
 export { settleWithConcurrency, isStandaloneSession, deriveSessionStatus, deriveSessionWaiting, buildTestSummary, buildTestSessionSummary };
 
 
@@ -218,7 +218,7 @@ export async function readRunAccount(recordsStore, readRow, urlKey, session) {
   if (!runIds.length) return null;
   const versions = await recordsStore.versionsOf(urlKey, runIds);
   const latest = versions
-    .filter((v) => v.kind === 'run' && v.state !== 'open' && typeof v.fields?.account === 'string' && v.fields.account)
+    .filter((v) => isPassKind(v) && v.state !== 'open' && typeof v.fields?.account === 'string' && v.fields.account)
     .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))[0];
   return latest ? latest.fields.account : null;
 }

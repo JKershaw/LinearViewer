@@ -43,7 +43,7 @@ export async function personWriterOf(req, accountStore) {
   } catch {
     // An account the store cannot resolve writes as itself: it is the person's own session, not a guess at another.
   }
-  return { by: `person:${canonical}`, run: null };
+  return { by: `person:${canonical}`, pass: null };
 }
 
 /**
@@ -134,7 +134,7 @@ export function createTaskRecordsRoutes({ workspaceFromUrl, recordsStore, accoun
       if (!field) return res.redirect(303, refusedTo(urlKey, identifier, [{ message: 'a record on a task is a finding or a question' }]));
       // `in` names the ticket: the pipeline makes its task on the first write, or finds the one it has.
       const input = { in: identifier, [field]: trimmed(req.body?.text), ...(trimmed(req.body?.to) ? { to: trimmed(req.body.to) } : {}) };
-      const result = await writes.add({ ctx: req, urlKey, kind, input, by: writer.by, run: writer.run });
+      const result = await writes.add({ ctx: req, urlKey, kind, input, by: writer.by, pass: writer.pass });
       if (result.problems) return res.redirect(303, refusedTo(urlKey, identifier, result.problems));
       return res.redirect(303, backTo(urlKey, identifier));
     } catch (err) {
@@ -151,7 +151,7 @@ export function createTaskRecordsRoutes({ workspaceFromUrl, recordsStore, accoun
     if (!writer) return undefined;
     try {
       const doneWhen = trimmed(req.body?.['done-when']);
-      const result = await writes.add({ ctx: req, urlKey, kind: 'task', input: { in: identifier, 'done-when': doneWhen }, by: writer.by, run: writer.run });
+      const result = await writes.add({ ctx: req, urlKey, kind: 'task', input: { in: identifier, 'done-when': doneWhen }, by: writer.by, pass: writer.pass });
       if (result.problems) return res.redirect(303, refusedTo(urlKey, identifier, result.problems));
       // LIN-4503: a child the record made gets its ticket here; a failure is only logged here (the page shows no notice), and the next dispatch of the parent retries it.
       if (result.ticket?.error) console.warn(`[records] child task on ${identifier} has no ticket yet: ${result.ticket.error}`);
@@ -186,7 +186,7 @@ export function createTaskRecordsRoutes({ workspaceFromUrl, recordsStore, accoun
       if (prev && kindEnds.includes(input.state) && !pageEndsOf(prev).includes(input.state)) {
         return refuse(422, [{ message: pageEndRefusal(input.state) }]);
       }
-      const result = await writes.end({ urlKey, id: req.params.id, input, by: writer.by, run: writer.run });
+      const result = await writes.end({ urlKey, id: req.params.id, input, by: writer.by, pass: writer.pass });
       if (result.problems) return refuse(422, result.problems);
       if (json) return res.json({ ok: true, id: req.params.id, state: input.state });
       return res.redirect(303, backTo(urlKey, identifier));
@@ -213,9 +213,9 @@ export function createTaskRecordsRoutes({ workspaceFromUrl, recordsStore, accoun
       const newId = fixedIdOf(prev.kind, prev.id, 'supersede');
       const to = trimmed(req.body?.to) || prev.to;
       const input = { [field]: trimmed(req.body?.[field]), ...(prev.in ? { in: prev.in } : {}), ...(to ? { to } : {}) };
-      const made = await writes.add({ urlKey, kind: prev.kind, input, by: writer.by, run: writer.run, fixedId: newId });
+      const made = await writes.add({ urlKey, kind: prev.kind, input, by: writer.by, pass: writer.pass, fixedId: newId });
       if (made.problems) return res.redirect(303, refusedTo(urlKey, identifier, made.problems));
-      const ended = await writes.end({ urlKey, id: prev.id, input: { state: 'superseded', reason: 'superseded from the task page', into: newId }, by: writer.by, run: writer.run });
+      const ended = await writes.end({ urlKey, id: prev.id, input: { state: 'superseded', reason: 'superseded from the task page', into: newId }, by: writer.by, pass: writer.pass });
       if (ended.problems) return res.redirect(303, refusedTo(urlKey, identifier, ended.problems));
       return res.redirect(303, backTo(urlKey, identifier));
     } catch (err) {
