@@ -81,10 +81,13 @@ test('the run page is served at /observation/run/:runId', async () => {
   });
 });
 
-test('the old /observation/session/:sessionId answers 301 to the run page, the id encoded once', async () => {
+// finding-a66e0b9c: a temporary redirect (302) until the renames' contract step (R4 in plan-c7b596d2) retires the old
+// names, then a permanent one. A browser caches a 301, so after a revert of this change it would keep sending old links to
+// /observation/run/, which the reverted build does not serve; a 302 is never cached, so a revert is clean.
+test('the old /observation/session/:sessionId answers 302 (not a cached 301) to the run page, the id encoded once', async () => {
   await serve(async (base) => {
     const res = await fetch(`${base}/workspace/${URL_KEY}/observation/session/${encodeURIComponent(RUN_ID)}`, { redirect: 'manual' });
-    assert.equal(res.status, 301);
+    assert.equal(res.status, 302);
     assert.equal(res.headers.get('location'), runPageHref(URL_KEY, RUN_ID));
     assert.equal(res.headers.get('location'), `/workspace/acme/observation/run/${encodeURIComponent(RUN_ID)}`);
   });
@@ -93,7 +96,7 @@ test('the old /observation/session/:sessionId answers 301 to the run page, the i
 test('the redirect keeps the query string', async () => {
   await serve(async (base) => {
     const res = await fetch(`${base}/workspace/${URL_KEY}/observation/session/abc?from=feed&x=a%20b`, { redirect: 'manual' });
-    assert.equal(res.status, 301);
+    assert.equal(res.status, 302);
     assert.equal(res.headers.get('location'), '/workspace/acme/observation/run/abc?from=feed&x=a%20b');
   });
 });
@@ -111,7 +114,7 @@ test('an unknown run is still a 404 at the new URL, and the old URL redirects to
   await serve(async (base) => {
     assert.equal((await fetch(`${base}/workspace/${URL_KEY}/observation/run/nope`, { redirect: 'manual' })).status, 404);
     const old = await fetch(`${base}/workspace/${URL_KEY}/observation/session/nope`, { redirect: 'manual' });
-    assert.equal(old.status, 301);
+    assert.equal(old.status, 302);
     assert.equal(old.headers.get('location'), '/workspace/acme/observation/run/nope');
   });
 });

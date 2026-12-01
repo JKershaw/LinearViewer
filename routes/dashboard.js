@@ -333,11 +333,13 @@ export function createDashboardRoutes(deps) {
   // `getRunsForIssues` (LIN-623), so the read scales with one session, not the
   // whole workspace.
   // LIN-4622: the run page's URL names the run (docs/architecture/runs-and-steps.md). The old `/observation/session/:id`
-  // answers a permanent redirect to it, the query string kept (a `#fragment` never reaches the server; the browser
-  // carries it across the redirect itself), so every link and bookmark made before still lands.
+  // redirects to it, the query string kept (a `#fragment` never reaches the server; the browser carries it across the
+  // redirect itself), so every link and bookmark made before still lands. A temporary redirect (302) until the renames'
+  // contract step (R4 in the parent plan) retires the old names, then permanent (finding-a66e0b9c): a browser caches a 301,
+  // so after a revert it would keep sending old links to /observation/run/, which the reverted build does not serve.
   router.get('/workspace/:urlKey/observation/session/:sessionId', workspaceFromUrl, (req, res) => {
     const query = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
-    res.redirect(301, `${runPageHref(req.workspace.urlKey, req.params.sessionId)}${query}`);
+    res.redirect(302, `${runPageHref(req.workspace.urlKey, req.params.sessionId)}${query}`);
   });
 
   router.get('/workspace/:urlKey/observation/run/:runId', workspaceFromUrl, async (req, res, next) => {

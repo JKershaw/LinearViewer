@@ -147,7 +147,8 @@ The run page (P3, LIN-4622) reads it too: the run read (`getRunsForIssues` / `ge
 asks the store for each row's step view, so every loop carries `stepState` (as its run shows it), `stepWords`, `runState`
 and `stepLastActivityAt`, and a loop's `lineageId` is its step by `membership`. The run view (lib/run-view.js) words each
 step from `STEP_STATE_WORDS` and carries the run's state; the page's waiting banner and live PR line read that state. The
-page is at `/workspace/:urlKey/observation/run/:runId`; the old `/observation/session/:id` answers a permanent redirect.
+page is at `/workspace/:urlKey/observation/run/:runId`; the old `/observation/session/:id` answers a temporary redirect
+(302) until the renames' contract step (R4), so a revert leaves no cached redirect behind.
 
 The task page reads it too (P3, LIN-4622): its loop read asks for step views (`getLoopsForIssue` with `steps`), and each
 session's state is its step's (`sessionStateOf`, lib/task-page-loader.js), in the page's own names (a stopped step keeps
