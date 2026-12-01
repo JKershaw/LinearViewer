@@ -131,6 +131,10 @@ export const BASE_DEPS = () => ({
     record: async () => {},
     listLive: async () => [],
   },
+  // LIN-4624: GET /api/proxy/wire-names (the durable old-name counts).
+  wireNameUsesStore: {
+    read: async () => ({ countingSince: null, inputs: [], values: [] }),
+  },
 });
 
 /**

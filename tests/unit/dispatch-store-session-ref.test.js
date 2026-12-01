@@ -1,7 +1,7 @@
 /**
  * Unit tests for the autopilot session self-stamp (LIN-599).
  *
- * An autopilot run must forward its own dispatch id as `sessionId` on the worker
+ * An autopilot run must forward its own dispatch id as `reportsTo` (`sessionId` before LIN-4624) on the worker
  * dispatches it spawns (LIN-591). Since LIN-4492 the factory (createDispatchItem) allocates the row id before
  * the prompt is finalized and appends the self-reference block naming it (`kickoffHeadingFor`,
  * lib/run-identity.js); addItem no longer rewrites prompts. The block is gated on `kind === 'autopilot'` with no
@@ -42,10 +42,10 @@ test('a dispatched autopilot kickoff embeds its minted dispatch id into its prom
 
   // The original body is preserved...
   assert.ok(doc.prompt.includes('You are Autopilot. Walk the stack.'));
-  // ...and the run's own id is appended so it can forward it as sessionId.
+  // ...and the run's own id is appended so it can forward it as reportsTo (its old name, sessionId, until LIN-4624).
   assert.ok(doc.prompt.includes(doc._id));
   assert.ok(doc.prompt.includes('Your autopilot session id'));
-  assert.ok(doc.prompt.includes('sessionId'));
+  assert.ok(doc.prompt.includes(`\`${doc._id}\` as \`reportsTo\``));
 });
 
 test('the appended id is the actual minted UUID, available to forward', async () => {

@@ -53,7 +53,7 @@ around it.
 
 ## Step 0 — Confirm your own identity and carve before touching ticket one
 
-- **Stamp a readable `sessionId`.** Harbour's dispatch `sessionId` is an opaque grouping key
+- **Stamp a readable `reportsTo`.** Harbour's dispatch `reportsTo` is an opaque grouping key
   (`lib/dispatch-store.js`), never dereferenced — a readable minted id (e.g.
   `voyage-credential-aftermath-2026-08-23`) is legal and groups this lane into one Observation
   session. If you were dispatched without one, mint one now and name it in your first comment
@@ -62,7 +62,7 @@ around it.
   LIN-1194, still surfaces it), but it surfaces as its own isolated, ungrouped session rather
   than one coherent multi-ticket lane, and it never materializes into the durable
   cross-workspace session store `lib/observation-sessions-materializer.js` builds (its
-  discovery predicate is `kind === 'autopilot' || sessionId`) — so it is missing from any
+  discovery predicate is `kind === 'autopilot' || reportsToOf(row)`) — so it is missing from any
   cross-workspace merged feed. Stamping fixes both. A lane is a leaf: it does its tickets
   in-session and dispatches no workers of its own. Its credential holds no `dispatch` grant, so
   an enqueue from it gets `403 DISPATCH_GRANT_REQUIRED`. (Letting lanes coordinate would need the
@@ -313,6 +313,6 @@ special license to skip Step 1.
   acceptance.
 - `[ticket] ... done` is gated on the same verified evidence as a close-out — never on intent.
 - Correct yourself with a superseding comment, never a silent edit.
-- Stamp a readable `sessionId` and declare your file carve before ticket one.
+- Stamp a readable `reportsTo` and declare your file carve before ticket one.
 - State plainly, every time it's relevant, that lane trim is self-governed and not structurally
   enforced — until a real live trim has been proven against a flown lane.

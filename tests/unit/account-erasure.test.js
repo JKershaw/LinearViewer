@@ -127,14 +127,15 @@ describe('INVENTORY completeness (Done-when 5)', () => {
   });
 
   // LIN-4198 adds one INDEX_SPECS collection (the per-request usage store): 56 -> 57.
+  // LIN-4624 moves the bound 62 -> 63: wire-name-uses (the durable old wire-name counts, lib/wire-name-uses-store.js; a `leave` row).
   // LIN-4493 moves the bound 59 -> 62: records, records-refs and records-query-log (their INVENTORY rows, lib/account-erasure.js).
   // LIN-4234 moves the bound 57 -> 59: usage-snapshot-intake (its INVENTORY row, added here) and `shares`
   // (lib/drop-shares-collection.js, retired, already a `leave` row). `shares` enters because the derived
   // universe reads every `*_COLLECTION` constant under lib/, and it was the one INVENTORY name the old guard
   // could not see. Bump only when a collection is added, with its ticket here, never to make a drift pass.
-  test('the universe is the 62 names the derived rule gives (funnel-events retired by LIN-3632 is not in it)', () => {
+  test('the universe is the 63 names the derived rule gives (funnel-events retired by LIN-3632 is not in it)', () => {
     const universe = collectionUniverse();
-    assert.strictEqual(universe.size, 62);
+    assert.strictEqual(universe.size, 63);
     assert.ok(!universe.has('funnel-events'));
     assert.ok(!INVENTORY.some((r) => r.collection === 'funnel-events'), 'LIN-3632: no lib module may name the retired collection');
   });

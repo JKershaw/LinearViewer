@@ -102,7 +102,7 @@ describe('LIN-4492: the id comes before the prompt, and the run is the row', () 
       `This run's own dispatch id — your **session id** — is \`${ids.id}\`. This is the`,
       'id to use: it **overrides any other session id mentioned earlier in this prompt**',
       "(e.g. a standalone kickoff's placeholder, minted before this dispatch existed). Pass",
-      `\`${ids.id}\` as \`sessionId\` on **every** worker dispatch you issue this run: every`,
+      `\`${ids.id}\` as \`reportsTo\` on **every** worker dispatch you issue this run: every`,
       '`POST /recommend-and-dispatch`, every plain `POST /dispatch`, and any `followUpTo`',
       'liveness nudge. That explicit link is what groups all the work you spawn into this',
       'one autopilot session.'

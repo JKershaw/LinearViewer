@@ -316,7 +316,7 @@ The mechanism is the same push substrate as a subscribed orchestrator above, poi
 
 - **Dispatch the child** with `POST /api/proxy/autopilot/kickoff` (the kickoff mints the child its own
   `dispatch` grant, so it can queue its own workers), passing the task as
-  `issueIdentifier`, **your own session id** as `sessionId`, `subscription: 'everything'`, and a `variant` chosen
+  `issueIdentifier`, **your own session id** as `reportsTo`, `subscription: 'everything'`, and a `variant` chosen
   by what the child *holds*, not by what you were launched as — the same question at every altitude, so
   it recurses cleanly down the tree:
   - Child holds **a single concrete task** (one research→…→close-out arc) → `variant: 'stepper'`. This
@@ -324,7 +324,7 @@ The mechanism is the same push substrate as a subscribed orchestrator above, poi
   - Child **is itself a set or epic** (it will dispatch its own children in turn) → `variant: 'standard'`;
     it acts as a sub-orchestrator and steps *its* children, not itself.
 
-  Your id as `sessionId` makes you the child's up-chain *wake target*; `subscription: 'everything'` declares that
+  Your id as `reportsTo` makes you the child's up-chain *wake target*; `subscription: 'everything'` declares that
   edge. The child runs its own research→…→close-out (or its own coordination, if dispatched `standard`
   over a set) in its own context; its returned `id` is the *child's* session id (for the sub-workers
   **it** fans out) and stays distinct from the id you passed — you never see or hold the child's prompt
@@ -394,7 +394,7 @@ bullet below because it isn't a child *autopilot* at all:
   `prompt` is [`buildWorkerLaneKickoff()`](../lib/prompts/worker-lane-kickoff.js)'s body
   plus the ordered ticket list, so it carries no `variant` and drives its own research → implement →
   review → close-out loop per ticket **inside one session**, never pausing between tickets to hand back
-  a plan. Stamp a readable `sessionId` on it exactly as you would any other child (your own session id,
+  a plan. Stamp a readable `reportsTo` on it exactly as you would any other child (your own session id,
   or a freshly minted one if you're launching several lanes as siblings) so it groups into your
   Observation session; unlike an issue-bearing child, nothing structurally counts its tickets against
   your budget no matter how many it touches — see the budget paragraph below for exactly what that means
@@ -419,7 +419,7 @@ own `maxTasks`.
 **A lane child's budget accounting is genuinely different, and this is a known, currently-open gap —
 not a design choice to restate as if it were solved.** `LIN-1751`'s task-budget guard
 (`lib/dispatch-factory.js`) enforces `maxTasks` by counting **dispatch rows** carrying a session's
-`sessionId`; a lane works its ticket list **in-session** and issues no such dispatches, so nothing
+`reportsTo`; a lane works its ticket list **in-session** and issues no such dispatches, so nothing
 structurally counts a lane's tickets against your bound the way an issue-bearing child autopilot's
 single dispatch does, however many tickets the lane actually touches. `LIN-2147`'s graceful-trim
 `PATCH` has the same limit — trimming a lane's bound doesn't stop anything by itself, because there is
