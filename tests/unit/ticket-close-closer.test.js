@@ -61,7 +61,7 @@ describe('ticket-close-closer (LIN-3366)', () => {
     const made = await records.ensureTask(URL_KEY, { identifier: task, title: task }, { by: 'implementation' });
     assert.ok(made.id, `task refused: ${JSON.stringify(made)}`);
     const snap = await writes.add({
-      urlKey: URL_KEY, kind: 'question', by: 'implementation', run,
+      urlKey: URL_KEY, kind: 'question', by: 'implementation', pass: run,
       input: { asks, options: ['left', 'right'], recommended: 'left', 'if-unanswered': 'pick left', to: `person:${ACCOUNT}`, in: task },
     });
     assert.ok(snap.record, `question refused: ${JSON.stringify(snap.problems)}`);

@@ -299,7 +299,7 @@ describe('GET /api/escalation-kpis (LIN-1736; question records, LIN-4538)', () =
     const made = await records.ensureTask(urlKey, { identifier: task, title: task }, { by: 'implementation' });
     assert.ok(made.id, `task refused: ${JSON.stringify(made)}`);
     const snap = await writes.add({
-      urlKey, kind: 'question', by: 'implementation', run: null,
+      urlKey, kind: 'question', by: 'implementation',
       input: { asks: 'Which way?', options: ['left', 'right'], recommended: 'left', 'if-unanswered': 'pick left', to: PERSON, in: task },
     });
     assert.ok(snap.record, `question refused: ${JSON.stringify(snap.problems)}`);

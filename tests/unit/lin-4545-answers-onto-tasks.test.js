@@ -39,7 +39,7 @@ async function taskOf(urlKey, ticket) {
 }
 
 async function question(urlKey, inTask = null) {
-  const out = await writes.add({ urlKey, kind: 'question', by: 'implementation', run: null, input: { ...(inTask ? { in: inTask } : {}), asks: 'Which way?', options: ['left', 'right'], recommended: 'left', 'if-unanswered': 'pick left', to: 'project' } });
+  const out = await writes.add({ urlKey, kind: 'question', by: 'implementation', pass: null, input: { ...(inTask ? { in: inTask } : {}), asks: 'Which way?', options: ['left', 'right'], recommended: 'left', 'if-unanswered': 'pick left', to: 'project' } });
   assert.ok(out.record, JSON.stringify(out.problems));
   return out.record.id;
 }
@@ -47,7 +47,7 @@ async function question(urlKey, inTask = null) {
 /** A decision as the person route wrote it before LIN-4545: `answers` its question, and no `in`. */
 async function oldAnswer(urlKey, questionId, fields = { words: 'No figure.' }) {
   const id = fixedIdOf('decision', questionId, 'answer');
-  const out = await writes.add({ urlKey, kind: 'decision', input: { links: { answers: questionId }, ...fields }, by: PERSON, run: null, fixedId: id });
+  const out = await writes.add({ urlKey, kind: 'decision', input: { links: { answers: questionId }, ...fields }, by: PERSON, pass: null, fixedId: id });
   assert.ok(out.record, JSON.stringify(out.problems));
   return id;
 }
@@ -91,8 +91,8 @@ describe('the answers-onto-tasks backfill (LIN-4545)', () => {
     const orphan = await oldAnswer('ws-a', await question('ws-a'));
     const placedQ = await question('ws-a', task);
     const placed = fixedIdOf('decision', placedQ, 'answer');
-    await writes.add({ urlKey: 'ws-a', kind: 'decision', input: { in: task, links: { answers: placedQ }, answer: 'left' }, by: PERSON, run: null, fixedId: placed });
-    const free = (await writes.add({ urlKey: 'ws-a', kind: 'decision', input: { words: 'A standing call, answering no question.' }, by: PERSON, run: null })).record.id;
+    await writes.add({ urlKey: 'ws-a', kind: 'decision', input: { in: task, links: { answers: placedQ }, answer: 'left' }, by: PERSON, pass: null, fixedId: placed });
+    const free = (await writes.add({ urlKey: 'ws-a', kind: 'decision', input: { words: 'A standing call, answering no question.' }, by: PERSON, pass: null })).record.id;
 
     const out = await runAnswersOntoTasks({ recordsStore: records, writes, execute: true });
     assert.equal(out.repaired.length, 0);
@@ -104,7 +104,7 @@ describe('the answers-onto-tasks backfill (LIN-4545)', () => {
   test('an ended answering decision is placed too, and stays ended', async () => {
     const task = await taskOf('ws-a', 'LIN-1');
     const d = await oldAnswer('ws-a', await question('ws-a', task));
-    await writes.end({ urlKey: 'ws-a', id: d, input: { state: 'withdrawn', reason: 'taken back' }, by: PERSON, run: null });
+    await writes.end({ urlKey: 'ws-a', id: d, input: { state: 'withdrawn', reason: 'taken back' }, by: PERSON, pass: null });
     const out = await runAnswersOntoTasks({ recordsStore: records, writes, execute: true });
     assert.equal(out.repaired.length, 1);
     const cur = await records.current('ws-a', d);

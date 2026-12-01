@@ -67,7 +67,7 @@ const writes = () => createRecordWrites({
 async function seedQuestions(n, urlKey = URL_KEY) {
   for (let i = 0; i < n; i++) {
     const out = await writes().add({
-      urlKey, kind: 'question', by: 'implementation', run: null,
+      urlKey, kind: 'question', by: 'implementation', pass: null,
       input: { asks: `Should piece ${i} ship now? It touches the shared card.\n\n- one\n- two`, options: ['yes', 'no'], recommended: 'yes', 'if-unanswered': 'wait', to: `person:${OWNER}` },
     });
     assert.ok(!out.problems, JSON.stringify(out.problems));
@@ -81,13 +81,13 @@ async function seedFindings(m, tickets = ['LIN-7', 'LIN-8']) {
   const ids = [];
   for (let i = 0; i < m; i++) {
     const out = await writes().add({
-      urlKey: URL_KEY, kind: 'finding', by: 'review', run: null,
+      urlKey: URL_KEY, kind: 'finding', by: 'review', pass: null,
       input: { says: `Note ${i} says the footer is wrong. It uses the old token (see lib/x.js).`, to: `person:${OWNER}`, in: taskIds[i % taskIds.length] },
     });
     assert.ok(!out.problems, JSON.stringify(out.problems));
     ids.push(out.record.id);
   }
-  await writes().add({ urlKey: URL_KEY, kind: 'finding', by: 'review', run: null, input: { says: 'Not yours.', to: 'project' } });
+  await writes().add({ urlKey: URL_KEY, kind: 'finding', by: 'review', pass: null, input: { says: 'Not yours.', to: 'project' } });
   return { ids, taskIds };
 }
 
@@ -211,7 +211,7 @@ describe('Notes for you: short lines naming their task', () => {
   });
 
   test('a note whose task claims no ticket reads without a link and never names the record', async () => {
-    const out = await writes().add({ urlKey: URL_KEY, kind: 'finding', by: 'review', run: null, input: { says: 'A project-wide note.', to: `person:${OWNER}` } });
+    const out = await writes().add({ urlKey: URL_KEY, kind: 'finding', by: 'review', pass: null, input: { says: 'A project-wide note.', to: `person:${OWNER}` } });
     assert.ok(!out.problems);
     const notes = await openFindingsFor({ recordsStore: store, urlKey: URL_KEY, accountId: OWNER, titlesOf });
     assert.equal(notes[0].ticket, null);

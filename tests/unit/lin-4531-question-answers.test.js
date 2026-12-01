@@ -106,7 +106,7 @@ async function askingRun(id, { feedback = [], status = 'taken', target = 'cli', 
 /** A question asked by the run, its v1 `run` set to the run's id. */
 async function askQuestion({ run, asks = 'Which way?', options = ['left', 'right'], ifUnanswered = 'pick left', inTask = null } = {}) {
   const snap = await writes.add({
-    urlKey: URL_KEY, kind: 'question', by: 'implementation', run,
+    urlKey: URL_KEY, kind: 'question', by: 'implementation', pass: run,
     input: { ...(inTask ? { in: inTask } : {}), asks, options, recommended: options[0], 'if-unanswered': ifUnanswered, to: 'project' },
   });
   assert.ok(snap.record, `question refused: ${JSON.stringify(snap.problems)}`);
@@ -630,7 +630,7 @@ describe('LIN-4545: the answer sits on its question\'s task, whatever the run\'s
     const { task, q } = await taskQuestion(run);
     const decisionId = fixedIdOf('decision', q, 'answer');
     // The decision as the old route wrote it, before its question ended: no `in`.
-    await writes.add({ urlKey: URL_KEY, kind: 'decision', input: { links: { answers: q }, answer: 'left' }, by: PERSON, run: null, fixedId: decisionId });
+    await writes.add({ urlKey: URL_KEY, kind: 'decision', input: { links: { answers: q }, answer: 'left' }, by: PERSON, pass: null, fixedId: decisionId });
     const out = await service.answer({ urlKey: URL_KEY, questionId: q, option: 'left', by: PERSON, dispatchedBy: 'acct-owner' });
     assert.equal(out.status, 200, JSON.stringify(out.body));
     const { snap, versions } = await records.read(URL_KEY, decisionId);
@@ -647,7 +647,7 @@ describe('LIN-4545: the answer sits on its question\'s task, whatever the run\'s
     const { task, q } = await taskQuestion(run);
     const decisionId = fixedIdOf('decision', q, 'answer');
     // A partial failure of the fixed route: the decision was written `in` its task, the question not yet ended.
-    await writes.add({ urlKey: URL_KEY, kind: 'decision', input: { in: task, links: { answers: q }, answer: 'left' }, by: PERSON, run: null, fixedId: decisionId });
+    await writes.add({ urlKey: URL_KEY, kind: 'decision', input: { in: task, links: { answers: q }, answer: 'left' }, by: PERSON, pass: null, fixedId: decisionId });
     assert.equal((await records.current(URL_KEY, q)).state, 'open');
     const out = await service.answer({ urlKey: URL_KEY, questionId: q, option: 'left', by: PERSON, dispatchedBy: 'acct-owner' });
     assert.equal(out.status, 200, JSON.stringify(out.body));

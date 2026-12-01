@@ -2189,10 +2189,17 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
     );
     assert.deepStrictEqual(Object.keys(row).sort(), [
       'dispatchedAt', 'kind', 'lastActivityAt', 'latestFeedback', 'latestMarker', 'lifecycle',
-      'parentSessionId', 'runCount', 'seedIssue', 'sessionId', 'tasksTouched', 'tasksTouchedTotal',
+      'parentSessionId', 'runCount', 'runId', 'seedIssue', 'sessionId', 'tasksTouched', 'tasksTouchedTotal',
       'waitingOnHuman',
     ]);
     assert.strictEqual(row.latestFeedback, 'hello');
+    // LIN-4624 (finding-3d2cf98e): both names until R4, the same value.
+    assert.strictEqual(row.runId, row.sessionId);
+    // The schema tells the model which keys a row has: each key it lists must be on the row.
+    const described = CHAT_TOOL_SCHEMAS.find((t) => t.function.name === 'list_active_sessions').function.description;
+    const listed = described.match(/as \{([^}]*)\}/)[1].split(',').map((k) => k.trim());
+    assert.ok(listed.includes('runId'));
+    for (const key of listed) assert.ok(key in row, `list_active_sessions' schema names \`${key}\`, which a projected row lacks`);
   });
 
   // LIN-3037: `latestFeedbackLine` (the helper behind `latestFeedback` here)

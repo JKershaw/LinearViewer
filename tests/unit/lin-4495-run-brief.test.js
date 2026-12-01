@@ -45,7 +45,7 @@ describe('the run brief: the records parts for one run', () => {
     assert.ok(run, 'the run is open');
     const finding = await store.add(URL_KEY, {
       kind: 'finding', state: 'open', fields: { says: 'The footer count is off by one.', how: 'open the session page and count the rows' }, links: {}, in: task.id, to: 'close-out',
-    }, { by: 'review', run: null, at: at(3) });
+    }, { by: 'review', pass: null, at: at(3) });
 
     const before = await composeRunBrief({ store, urlKey: URL_KEY, runId: 'run-close-1', asker: 'run:run-close-1' });
     assert.equal(before.problem, undefined, JSON.stringify(before));
@@ -61,7 +61,7 @@ describe('the run brief: the records parts for one run', () => {
   test('a finding to project is in the brief\'s project count, not its addressed part', async () => {
     const task = await store.ensureTask(URL_KEY, TICKET, { by: 'Harbour', at: at(1) });
     await store.openRun(URL_KEY, { id: 'run-close-2', stage: 'close-out', taskId: task.id, lineage: task.id, at: at(2) });
-    await store.add(URL_KEY, { kind: 'finding', state: 'open', fields: { says: 'A backlog item.' }, links: {}, in: task.id, to: 'project' }, { by: 'review', run: null, at: at(3) });
+    await store.add(URL_KEY, { kind: 'finding', state: 'open', fields: { says: 'A backlog item.' }, links: {}, in: task.id, to: 'project' }, { by: 'review', pass: null, at: at(3) });
     const r = await composeRunBrief({ store, urlKey: URL_KEY, runId: 'run-close-2' });
     assert.match(r.text, /1 open addressed to project/);
   });

@@ -170,7 +170,7 @@ describe('witness 4: a new PR after the review is work; re-stating the reviewed 
     await reviewOn([c], { [c]: 'H1' });
     clock('2026-11-21T11:10:00.000Z');
     // Written directly through the checked pipeline, so a second record for the same PR is certain to exist.
-    const again = await writes.add({ urlKey: URL_KEY, kind: 'change', input: { in: taskId, ref: prUrl(106), head: 'H1' }, by: 'harbour', run: 'row-impl' });
+    const again = await writes.add({ urlKey: URL_KEY, kind: 'change', input: { in: taskId, ref: prUrl(106), head: 'H1' }, by: 'harbour', pass: 'row-impl' });
     assert.equal(again.problems, undefined, `the second change was refused: ${JSON.stringify(again.problems)}`);
     const changes = await store.find(URL_KEY, { kind: 'change', inRef: taskId });
     assert.equal(changes.length, 2, 'two change records name the one PR');
@@ -433,11 +433,11 @@ describe('witness 12 (finding 6d32cb5a): an audit\'s notes PR is the change its 
     // a run opened without a task would make the stage filter untestable. (beforeEach's row-impl has no task.)
     await store.openRun(URL_KEY, { id: 'row-impl-task', stage: 'implementation', taskId, lineage: 'row-root', at: '2026-11-21T10:00:00.000Z' });
     // The backstop's shape: written under the backstop's name (not the audit), with the audit run as its run.
-    const notes = await writes.add({ urlKey: URL_KEY, kind: 'change', input: { in: taskId, ref: prUrl(301), head: 'N1' }, by: 'harbour', run: 'row-audit' });
+    const notes = await writes.add({ urlKey: URL_KEY, kind: 'change', input: { in: taskId, ref: prUrl(301), head: 'N1' }, by: 'harbour', pass: 'row-audit' });
     assert.equal(notes.problems, undefined, `the audit's change was refused: ${JSON.stringify(notes.problems)}`);
     // The implementation's change, written under the task's implementation run.
     prs.set(302, { sha: 'I1', merged: false });
-    const impl = await writes.add({ urlKey: URL_KEY, kind: 'change', input: { in: taskId, ref: prUrl(302), head: 'I1' }, by: 'harbour', run: 'row-impl-task' });
+    const impl = await writes.add({ urlKey: URL_KEY, kind: 'change', input: { in: taskId, ref: prUrl(302), head: 'I1' }, by: 'harbour', pass: 'row-impl-task' });
     assert.equal(impl.problems, undefined, `the implementation's change was refused: ${JSON.stringify(impl.problems)}`);
     const s = await standing();
     assert.deepEqual(s.notesPrs, [prUrl(301)], 'only the change the audit run first wrote is a notes PR');

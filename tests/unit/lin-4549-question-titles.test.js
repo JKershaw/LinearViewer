@@ -47,7 +47,7 @@ beforeEach(async () => {
 /** One open question to the owner, filed under `ticket`'s task. */
 async function ask(ticket, asks = 'Which way?') {
   const { id: taskId } = await records.ensureTask(URL_KEY, { identifier: ticket, title: ticket, closed: false }, { by: 'Harbour', at: new Date().toISOString() });
-  const out = await writes.add({ urlKey: URL_KEY, kind: 'question', by: 'implementation', run: null, input: { asks, options: ['left', 'right'], to: `person:${OWNER}`, in: taskId } });
+  const out = await writes.add({ urlKey: URL_KEY, kind: 'question', by: 'implementation', pass: null, input: { asks, options: ['left', 'right'], to: `person:${OWNER}`, in: taskId } });
   assert.ok(out.record, JSON.stringify(out.problems));
   return out.record.id;
 }

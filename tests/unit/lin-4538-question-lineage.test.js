@@ -44,7 +44,7 @@ async function leftoverAsks({ ticket = 'LIN-70' } = {}) {
   assert.ok(made.id, `task refused: ${JSON.stringify(made)}`);
   await records.openRun(URL_KEY, { id: LEFTOVER_RUN, stage: 'implementation', taskId: made.id, lineage: STAGE_ROOT });
   const asked = await writes.add({
-    urlKey: URL_KEY, kind: 'question', by: 'implementation', run: LEFTOVER_RUN,
+    urlKey: URL_KEY, kind: 'question', by: 'implementation', pass: LEFTOVER_RUN,
     input: { asks: `Which way? ${taskCounter}`, options: ['left', 'right'], recommended: 'left', 'if-unanswered': 'pick left', to: OWNER, in: ticket },
   });
   assert.ok(asked.record, `question refused: ${JSON.stringify(asked.problems)}`);
@@ -64,7 +64,7 @@ describe('a leftover run\'s question stands on the stage lineage it is grouped u
     assert.equal(row.lineage, STAGE_ROOT);
 
     const orphan = await writes.add({
-      urlKey: URL_KEY, kind: 'question', by: 'implementation', run: 'run-without-record',
+      urlKey: URL_KEY, kind: 'question', by: 'implementation', pass: 'run-without-record',
       input: { asks: 'Orphan?', options: ['a', 'b'], recommended: 'a', 'if-unanswered': 'a', to: OWNER, in: 'LIN-70' },
     });
     const orphanRow = (await questionFacts(records, URL_KEY)).find((r) => r.questionId === orphan.record.id);

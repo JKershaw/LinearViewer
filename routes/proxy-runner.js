@@ -214,7 +214,7 @@ export function createProxyRunnerRoutes({
     // own workspace.
     const wakeHook = leftoverStep?.forRequest({ baseUrl, workspaceId: req.proxyWorkspaceId ?? null });
 
-    // LIN-4624: the wire names first. `stepId` and `stepId` are one field; both with different values is refused
+    // LIN-4624: the wire names first. `stepId` and the runner's old step-id field are one field; both with different values is refused
     // (a deliberate exception to LIN-1297's tolerance: guessing would post under the wrong step).
     const wired = acceptWireNames(WIRE_INPUTS.RUNNER_FEEDBACK, req.body);
     if (wired.error) {

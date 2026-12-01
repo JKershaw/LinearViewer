@@ -48,7 +48,7 @@ beforeEach(async () => {
 
 async function askQuestion() {
   const snap = await writes.add({
-    urlKey: URL_KEY, kind: 'question', by: 'implementation', run: null,
+    urlKey: URL_KEY, kind: 'question', by: 'implementation', pass: null,
     input: { asks: 'Which way?', options: ['left', 'right'], recommended: 'left', 'if-unanswered': 'pick left', to: 'project' },
   });
   assert.ok(snap.record, `question refused: ${JSON.stringify(snap.problems)}`);
@@ -69,7 +69,7 @@ describe('the settled refusal names how the question ended, and the card words i
 
   test('withdrawn by the agent that asked: the 409 says `ended: withdrawn`, and the card keeps that word, not "Dismissed"', async () => {
     const q = await askQuestion();
-    const ended = await writes.end({ urlKey: URL_KEY, id: q, input: { state: 'withdrawn', reason: 'answered it myself' }, by: 'implementation', run: null });
+    const ended = await writes.end({ urlKey: URL_KEY, id: q, input: { state: 'withdrawn', reason: 'answered it myself' }, by: 'implementation', pass: null });
     assert.ok(!ended.problems, JSON.stringify(ended.problems));
     const again = await service.answer({ urlKey: URL_KEY, questionId: q, option: 'left', words: null, by: PERSON, dispatchedBy: 'acct-owner' });
     assert.equal(again.status, 409);

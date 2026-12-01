@@ -7,12 +7,13 @@
 // (tests/unit/lin-4624-retired-names-census.test.js) cannot see this: `sessionId` also names the request session and
 // the run page's id, so it is skipped there by spelling. This census reads the RENDERED text instead: every autopilot
 // kickoff shape, the block the dispatch factory appends to a queued kickoff, the operating manual the kickoff embeds,
-// and the worker-lane body. In that text `sessionId` may appear only as a route's path parameter (`:sessionId`).
+// the worker-lane body and the passage runner's prompt. In that text `sessionId` may appear only as a route's path parameter (`:sessionId`).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildAutopilotKickoff, AUTOPILOT_MODES, AUTOPILOT_VARIANTS } from '../../lib/prompts/autopilot-kickoff.js';
 import { buildAutopilotManual } from '../../lib/prompts/autopilot-manual.js';
 import { buildWorkerLaneKickoff } from '../../lib/prompts/worker-lane-kickoff.js';
+import { buildPassageRunnerKickoff } from '../../lib/prompts/passage-runner-kickoff.js';
 import { withAutopilotSessionHeading } from '../../lib/run-identity.js';
 
 const BASE_URL = 'https://harbour.example';
@@ -38,6 +39,8 @@ function renderedPrompts() {
   }
   out.push({ name: 'operating manual', text: buildAutopilotManual() });
   out.push({ name: 'worker-lane body', text: buildWorkerLaneKickoff() });
+  // finding-f467a341: a passage run stamps the field on every leg-child kickoff (POST /autopilot/kickoff), so its prompt counts too.
+  out.push({ name: 'passage runner', text: buildPassageRunnerKickoff() });
   return out;
 }
 

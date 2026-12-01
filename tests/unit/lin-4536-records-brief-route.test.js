@@ -134,7 +134,7 @@ async function seed() {
   await store.openRun(URL_KEY, { id: 'run-close-out', stage: 'close-out', taskId: task.id, lineage: 'run-close-out', at: at(3) });
   const toCloseOut = await store.add(URL_KEY, {
     kind: 'finding', state: 'open', fields: { says: 'The footer count is off by one.', how: 'count the rows' }, links: {}, in: task.id, to: 'close-out',
-  }, { by: 'review', run: 'run-review', at: at(4) });
+  }, { by: 'review', pass: 'run-review', at: at(4) });
   return { task, toCloseOut };
 }
 
@@ -175,7 +175,7 @@ describe('GET /api/proxy/brief/:identifier is the records brief for the credenti
     // The shape lib/comment-ingest.js writes (LIN-4535): a finding by the person, addressed to the task.
     const comment = await store.add(URL_KEY, {
       kind: 'finding', state: 'open', fields: { says: 'Also count the hidden rows, please.' }, links: {}, in: task.id, to: task.id,
-    }, { by: 'person:person-1', run: null, at: at(6) });
+    }, { by: 'person:person-1', pass: null, at: at(6) });
     const brief = (await getBrief({ as: RUN_TOKEN('run-close-out') })).jsonBody.brief;
     const part3 = partOf(brief, '## 3 Addressed to it');
     assert.match(part3, new RegExp(`${comment.id} finding \\[open\\] v1 by person:person-1`));
@@ -249,7 +249,7 @@ describe('GET /api/proxy/brief/:identifier is the records brief for the credenti
     const other = await store.ensureTask(URL_KEY, { identifier: OTHER_TICKET, title: 'Another', closed: false, asked: 'Another ask.' }, { by: 'harbour', at: at(7) });
     const theirs = await store.add(URL_KEY, {
       kind: 'finding', state: 'open', fields: { says: 'A person\'s note on the other ticket.' }, links: {}, in: other.id, to: other.id,
-    }, { by: 'person:person-1', run: null, at: at(8) });
+    }, { by: 'person:person-1', pass: null, at: at(8) });
     const res = await getBrief({ identifier: OTHER_TICKET, as: RUN_TOKEN('run-close-out') });
     assert.equal(res.jsonBody.task, other.id);
     assert.equal(res.jsonBody.reader, 'close-out');

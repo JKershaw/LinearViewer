@@ -56,7 +56,7 @@ async function askingRun(id, { feedback = [], status = 'taken' } = {}) {
 
 async function askQuestion({ run = null, to = `person:${OWNER}`, asks = 'Which way?' } = {}) {
   const snap = await writes.add({
-    urlKey: URL_KEY, kind: 'question', by: 'implementation', run,
+    urlKey: URL_KEY, kind: 'question', by: 'implementation', pass: run,
     input: { asks, options: ['left', 'right'], recommended: 'left', 'if-unanswered': 'pick left', to },
   });
   assert.ok(snap.record, `question refused: ${JSON.stringify(snap.problems)}`);
@@ -92,7 +92,7 @@ describe('openQuestionsFor', () => {
   test('a question that has ended is not listed', async () => {
     const run = await askingRun('run-open-3', { feedback: blocked() });
     const q = await askQuestion({ run });
-    await writes.end({ urlKey: URL_KEY, id: q, input: { state: 'withdrawn', reason: 'dismissed' }, by: `person:${OWNER}`, run: null });
+    await writes.end({ urlKey: URL_KEY, id: q, input: { state: 'withdrawn', reason: 'dismissed' }, by: `person:${OWNER}`, pass: null });
     assert.deepEqual(await listed(), []);
   });
 

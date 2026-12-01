@@ -48,7 +48,7 @@ describe('ticket-closed-clear (LIN-3399)', () => {
     const made = await records.ensureTask('acme', { identifier: 'LIN-1', title: 'LIN-1' }, { by: 'implementation' });
     assert.ok(made.id, `task refused: ${JSON.stringify(made)}`);
     const snap = await writes.add({
-      urlKey: 'acme', kind: 'question', by: 'implementation', run: null,
+      urlKey: 'acme', kind: 'question', by: 'implementation', pass: null,
       input: { asks: 'Which way?', options: ['left', 'right'], recommended: 'left', 'if-unanswered': 'pick left', to: 'person:acct-owner', in: 'LIN-1' },
     });
     assert.ok(snap.record, `question refused: ${JSON.stringify(snap.problems)}`);

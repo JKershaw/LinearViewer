@@ -95,7 +95,7 @@ async function askingRun(id, { feedback = [], status = 'taken' } = {}) {
 }
 
 async function askQuestion({ run, asks = 'Which way?', options = ['left', 'right'], inTask = null }) {
-  const snap = await writes.add({ urlKey: URL_KEY, kind: 'question', by: 'implementation', run, input: { ...(inTask ? { in: inTask } : {}), asks, options, recommended: options[0], 'if-unanswered': 'pick left', to: 'project' } });
+  const snap = await writes.add({ urlKey: URL_KEY, kind: 'question', by: 'implementation', pass: run, input: { ...(inTask ? { in: inTask } : {}), asks, options, recommended: options[0], 'if-unanswered': 'pick left', to: 'project' } });
   assert.ok(snap.record, `question refused: ${JSON.stringify(snap.problems)}`);
   return snap.record.id;
 }

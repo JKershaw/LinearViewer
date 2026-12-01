@@ -52,7 +52,7 @@ describe('false-live-rows (LIN-3365)', () => {
     const made = await records.ensureTask('acme', { identifier: task, title: task }, { by: 'implementation' });
     assert.ok(made.id, `task refused: ${JSON.stringify(made)}`);
     const snap = await writes.add({
-      urlKey: 'acme', kind: 'question', by: 'implementation', run: null, at: at.toISOString(),
+      urlKey: 'acme', kind: 'question', by: 'implementation', at: at.toISOString(),
       input: { asks: 'Which way?', options: ['left', 'right'], recommended: 'left', 'if-unanswered': 'pick left', to: 'project', in: made.id },
     });
     assert.ok(snap.record, `question refused: ${JSON.stringify(snap.problems)}`);
@@ -115,7 +115,7 @@ describe('false-live-rows (LIN-3365)', () => {
       const made = await records.ensureTask('acme', { identifier: task, title: task }, { by: 'implementation' });
       assert.ok(made.id, `task refused: ${JSON.stringify(made)}`);
       const snap = await writes.add({
-        urlKey: 'acme', kind: 'question', by: 'implementation', run, at: new Date(NOW - 3 * TICKET_CLOSED_GRACE_MS).toISOString(),
+        urlKey: 'acme', kind: 'question', by: 'implementation', pass: run, at: new Date(NOW - 3 * TICKET_CLOSED_GRACE_MS).toISOString(),
         input: { asks: 'Which way?', options: ['left', 'right'], recommended: 'left', 'if-unanswered': 'pick left', to: 'project', in: made.id },
       });
       assert.ok(snap.record, `question refused: ${JSON.stringify(snap.problems)}`);
