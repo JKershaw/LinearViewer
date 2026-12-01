@@ -681,3 +681,15 @@ describe('deriveReadyHeader: the one owner of the ready-to-merge answer (LIN-344
   }
 });
 
+
+describe('LIN-4621: a step with two deliveries asks with the delivery that asked', () => {
+  const base = { issueIdentifier: 'LIN-50', kind: 'implementation', source: 'history', historyStatus: 'taken', agentState: 'running', terminalStatus: null, terminalCompletedAt: null, telemetry: { producedArtifacts: [] }, followUpTo: null, lineageId: 'L1' };
+  test('the earlier delivery\'s summary does not replace the [blocked] question in the sentence or the card', () => {
+    const a = { ...base, loopId: 'a', dispatchedAt: '2026-10-06T10:00:00.000Z', takenAt: '2026-10-06T10:01:00.000Z', resolvedAt: '2026-10-06T10:01:00.000Z', agentSummary: 'earlier summary text', wakeMarker: null, waitingMessage: null, feedback: [{ message: 'progress', timestamp: '2026-10-06T10:05:00.000Z' }] };
+    const b = { ...base, loopId: 'b', dispatchedAt: '2026-10-06T10:10:00.000Z', takenAt: '2026-10-06T10:11:00.000Z', resolvedAt: '2026-10-06T10:11:00.000Z', wakeMarker: 'blocked', waitingMessage: '[blocked] need a key', feedback: [{ message: '[blocked] need a key', timestamp: '2026-10-06T10:12:00.000Z' }] };
+    const m = buildTaskPageModel({ identifier: 'LIN-50', loops: [a, b], enrichLoop, deriveSessionWaiting, now: new Date('2026-10-06T10:20:00.000Z') });
+    assert.match(m.sentence, /need a key/);
+    assert.doesNotMatch(m.sentence, /earlier summary text/);
+    assert.match(String(m.question && m.question.waitingMessage), /need a key/);
+  });
+});
