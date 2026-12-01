@@ -1236,7 +1236,7 @@ test.describe('Proxy API - Dispatch', () => {
     const dispatchWorker = async (prompt) => {
       const res = await request.post('/api/proxy/dispatch', {
         headers: { Authorization: `Bearer ${writeToken}`, 'Content-Type': 'application/json' },
-        data: { prompt, target: 'cli', sessionId }
+        data: { prompt, target: 'cli', reportsTo: sessionId }
       });
       const { id } = await res.json();
       await request.post(`/api/dispatch/take/${id}`, { headers: { Authorization: `Bearer ${consumerToken}` } });

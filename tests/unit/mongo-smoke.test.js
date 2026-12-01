@@ -901,7 +901,7 @@ describe(
         prompt: 'do the thing',
         kind: 'implementation',
         issueIdentifier: 'LIN-42',
-        sessionId: 'parent-S1',
+        reportsTo: 'parent-S1',
         subscription: 'everything'
       });
       await store.takeItem(child._id, 'acme', 'token-a');
@@ -1192,12 +1192,12 @@ describe(
       const store = freshDispatchStore('feedback-wake-multibeat');
       const beat1 = await store.addItem('acme', {
         prompt: 'stepper beat 1', kind: 'research', issueIdentifier: 'LIN-1357',
-        sessionId: 'parent-S1', subscription: 'everything'
+        reportsTo: 'parent-S1', subscription: 'everything'
       });
       await store.takeItem(beat1._id, 'acme', 'token-1');
       const beat2 = await store.addItem('acme', {
         prompt: 'stepper beat 2', kind: 'research', issueIdentifier: 'LIN-1357',
-        followUpTo: beat1._id, sessionId: 'parent-S1', subscription: 'everything', force: true
+        followUpTo: beat1._id, reportsTo: 'parent-S1', subscription: 'everything', force: true
       });
       await store.takeItem(beat2._id, 'acme', 'token-2');
 
@@ -1239,7 +1239,7 @@ describe(
       const store = freshDispatchStore('feedback-wake-blocked-then-done');
       const child = await store.addItem('acme', {
         prompt: 'do the thing', kind: 'implementation', issueIdentifier: 'LIN-2297',
-        sessionId: 'parent-S1', subscription: 'everything'
+        reportsTo: 'parent-S1', subscription: 'everything'
       });
       await store.takeItem(child._id, 'acme', 'token-a');
 

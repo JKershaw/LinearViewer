@@ -62,9 +62,9 @@ export function taken(id, { kind = 'custom', dispatched, takenAt = null, feedbac
 /** A supervisor (autopilot) row: its own run and its own step. */
 export const supervisor = (id, opts) => taken(id, { kind: 'autopilot', stepId: id, runId: id, ...opts });
 /** A worker the supervisor dispatched: reports to it, in its run, a step of its own. */
-export const worker = (id, sup, opts) => taken(id, { kind: 'implementation', sessionId: sup, runId: sup, stepId: id, ...opts });
+export const worker = (id, sup, opts) => taken(id, { kind: 'implementation', reportsTo: sup, runId: sup, stepId: id, ...opts });
 /** A wake delivered into the supervisor's session. `stepId` is its own id until a tagged post reconciles it. */
-export const wake = (id, sup, opts) => taken(id, { kind: 'wake', followUpTo: sup, sessionId: sup, runId: sup, stepId: id, ...opts });
+export const wake = (id, sup, opts) => taken(id, { kind: 'wake', followUpTo: sup, reportsTo: sup, runId: sup, stepId: id, ...opts });
 
 export const handedOn = (min) => ({ at: ago(min), by: 'closer', reason: 'handed-on' });
 export const lineageTerminal = (min) => ({ at: ago(min), by: 'closer', reason: 'lineage-terminal' });

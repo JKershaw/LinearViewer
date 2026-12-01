@@ -49,7 +49,7 @@ export async function seedBlockedRun(page, { urlKey, issueIdentifier, issueTitle
       issueIdentifier,
       issueTitle,
       target: 'cli',
-      ...(sessionId ? { sessionId } : {})
+      ...(sessionId ? { reportsTo: sessionId } : {})
     }
   });
   expect(worker.status(), `worker seed failed: ${await worker.text()}`).toBe(201);
