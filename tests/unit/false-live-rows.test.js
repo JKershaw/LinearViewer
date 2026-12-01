@@ -44,7 +44,7 @@ describe('false-live-rows (LIN-3365)', () => {
   });
 
   const seed = (id, o = {}) => history.insertOne({
-    _id: id, urlKey: 'acme', issueIdentifier: 'LIN-1', rootItemId: 'P', kind: 'implementation', status: 'taken',
+    _id: id, urlKey: 'acme', issueIdentifier: 'LIN-1', stepId: 'P', kind: 'implementation', status: 'taken',
     dispatchedAt: ago(2, 1), resolvedAt: ago(2, 2), followUpTo: 'P', feedback: [], bookkeeping: null, ...o
   });
   // LIN-4538: an open question on a task, raised at `at` (default now). The task is made first, as the route makes it.
@@ -69,15 +69,15 @@ describe('false-live-rows (LIN-3365)', () => {
   const w = (r) => r.perWorkspace[0];
 
   async function lineageFixture() {
-    await seed('P', { followUpTo: null, dispatchedAt: ago(2), resolvedAt: ago(2), feedback: [{ message: '[done] ok', timestamp: ago(2, 30), rootItemId: 'P' }] });
+    await seed('P', { followUpTo: null, dispatchedAt: ago(2), resolvedAt: ago(2), feedback: [{ message: '[done] ok', timestamp: ago(2, 30), stepId: 'P' }] });
     await seed('beat');                                      // clause 2
     await seed('queued-busy', { resolvedAt: ago(2, 45) });   // taken after the terminal: NOT counted
-    await seed('w-old', { kind: 'wake', rootItemId: 'R', followUpTo: 'X', dispatchedAt: ago(1, 1), resolvedAt: ago(1, 2), feedback: [{ message: 'hb', timestamp: ago(1, 3), rootItemId: 'R' }] });
-    await seed('w-new', { kind: 'wake', rootItemId: 'R', followUpTo: 'X', dispatchedAt: ago(1, 10), resolvedAt: ago(1, 11), feedback: [{ message: 'hb', timestamp: ago(1, 12), rootItemId: 'R' }] }); // clause 1: w-old
-    await seed('w-pre', { kind: 'wake', rootItemId: 'S', followUpTo: 'X', dispatchedAt: ago(1, 1), resolvedAt: ago(1, 2) });
-    await seed('w-succ-unposted', { kind: 'wake', rootItemId: 'S', followUpTo: 'X', dispatchedAt: ago(1, 10), resolvedAt: ago(1, 11) }); // pre-first-heartbeat: not clause 1
-    await seed('beat-inflight', { rootItemId: 'T', followUpTo: null, dispatchedAt: ago(1, 1), resolvedAt: ago(1, 2) });
-    await seed('beat-later', { rootItemId: 'T', followUpTo: 'beat-inflight', dispatchedAt: ago(1, 10), resolvedAt: ago(1, 11) }); // informational
+    await seed('w-old', { kind: 'wake', stepId: 'R', followUpTo: 'X', dispatchedAt: ago(1, 1), resolvedAt: ago(1, 2), feedback: [{ message: 'hb', timestamp: ago(1, 3), stepId: 'R' }] });
+    await seed('w-new', { kind: 'wake', stepId: 'R', followUpTo: 'X', dispatchedAt: ago(1, 10), resolvedAt: ago(1, 11), feedback: [{ message: 'hb', timestamp: ago(1, 12), stepId: 'R' }] }); // clause 1: w-old
+    await seed('w-pre', { kind: 'wake', stepId: 'S', followUpTo: 'X', dispatchedAt: ago(1, 1), resolvedAt: ago(1, 2) });
+    await seed('w-succ-unposted', { kind: 'wake', stepId: 'S', followUpTo: 'X', dispatchedAt: ago(1, 10), resolvedAt: ago(1, 11) }); // pre-first-heartbeat: not clause 1
+    await seed('beat-inflight', { stepId: 'T', followUpTo: null, dispatchedAt: ago(1, 1), resolvedAt: ago(1, 2) });
+    await seed('beat-later', { stepId: 'T', followUpTo: 'beat-inflight', dispatchedAt: ago(1, 10), resolvedAt: ago(1, 11) }); // informational
   }
 
   test('clauses 1 and 2 flag their rows; queued-busy, pre-heartbeat successor and in-flight non-wake rows are not counted; headline puts unknown first', async () => {
@@ -151,7 +151,7 @@ describe('false-live-rows (LIN-3365)', () => {
   test('writer/measurer tie: the closer takes clauses 3 and 4 from N to 0, with 0 false closes', async () => {
     const agentStatusStore = new AgentStatusStore({ collection: client.db('fl_status').collection('s') });
     const mins = (m) => new Date(Date.now() - m * 60000);
-    await history.insertOne({ _id: 'b1', urlKey: 'acme', issueIdentifier: 'LIN-1', issueId: 'iid-1', rootItemId: 'b1', kind: 'implementation', status: 'taken', dispatchedAt: mins(300), resolvedAt: mins(299), bookkeeping: null, feedback: [
+    await history.insertOne({ _id: 'b1', urlKey: 'acme', issueIdentifier: 'LIN-1', issueId: 'iid-1', stepId: 'b1', kind: 'implementation', status: 'taken', dispatchedAt: mins(300), resolvedAt: mins(299), bookkeeping: null, feedback: [
       { message: '[blocked] waiting', timestamp: mins(280) }] });
     await askOpen('LIN-1', mins(290));
     const readLoops = () => getLoopsForWorkspace('acme', { lean: true, steps: true, dispatchStore: store, agentStatusStore }); // LIN-4623: the step view the closer reads, as the script's own read
@@ -183,8 +183,8 @@ describe('false-live-rows (LIN-3365)', () => {
   test('false closes: each case is flagged', async () => {
     await seed('P', { followUpTo: null, dispatchedAt: ago(2), resolvedAt: ago(2) });
     await seed('bad-handed', { bookkeeping: { at: ago(1), by: 'x', reason: 'handed-on' }, kind: 'wake' });
-    await seed('bad-term', { bookkeeping: { at: ago(1), by: 'x', reason: 'lineage-terminal' }, rootItemId: 'Q' });
-    await seed('reopened', { rootItemId: 'Z', bookkeeping: { at: ago(1), by: 'x', reason: 'ticket-closed' } });
+    await seed('bad-term', { bookkeeping: { at: ago(1), by: 'x', reason: 'lineage-terminal' }, stepId: 'Q' });
+    await seed('reopened', { stepId: 'Z', bookkeeping: { at: ago(1), by: 'x', reason: 'ticket-closed' } });
     // A question the closer ended "ticket closed" on a ticket that is open now (LIN-4538): a false close.
     const closed = await askOpen('LIN-W', ago(1));
     await endOpenQuestionsOfTicket({ recordsStore: records, writes, urlKey: 'acme', ticket: 'LIN-W' });
@@ -196,7 +196,7 @@ describe('false-live-rows (LIN-3365)', () => {
   });
 
   test('a correct handed-on / lineage-terminal stamp is not a false close', async () => {
-    await seed('P', { followUpTo: null, dispatchedAt: ago(2), resolvedAt: ago(2), feedback: [{ message: '[done] ok', timestamp: ago(2, 30), rootItemId: 'P' }] });
+    await seed('P', { followUpTo: null, dispatchedAt: ago(2), resolvedAt: ago(2), feedback: [{ message: '[done] ok', timestamp: ago(2, 30), stepId: 'P' }] });
     await seed('ok-term', { bookkeeping: { at: ago(2, 40), by: 'x', reason: 'lineage-terminal' } });
     const r = await run();
     assert.deepEqual(w(r).falseCloses['lineage-terminal'], []);

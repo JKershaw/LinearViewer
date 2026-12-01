@@ -84,7 +84,7 @@ async function askingRun(id) {
   await dispatch.historyCollection.insertOne({
     _id: id, urlKey: URL_KEY, prompt: 'work', kind: 'implementation', promptName: null, target: 'cli',
     issueIdentifier: 'LIN-9', dispatchedAt: new Date(Date.now() - DAY), dispatchedBy: OWNER, followUpTo: null,
-    abort: false, cascade: false, sessionId: null, rootItemId: id, runRecordId: id, status: 'taken', feedback: blocked(),
+    abort: false, cascade: false, sessionId: null, stepId: id, passId: id, status: 'taken', feedback: blocked(),
     expiresAt: new Date('2099-01-01T00:00:00.000Z'),
   });
   return id;

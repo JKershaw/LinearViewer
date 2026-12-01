@@ -1,7 +1,8 @@
-// LIN-4624 (R1 of LIN-4617), beat 3: the records layer's names. A pass record (kind `run` before) is stored under its
-// stored kind during the window (`run`, so a rollback still reads it) and answers as `pass`; a record's pass (`run`
-// before) and a pass's step (`lineage` before) are written under both names and answered under both; `?kind=run` is
+// LIN-4624 (R1 of LIN-4617), beat 3: the records layer's names. A pass record (kind `run` before) answers as `pass`; a
+// record's pass (`run` before) and a pass's step (`lineage` before) are answered under both names; `?kind=run` is
 // accepted as `pass` and counted. A record stored before R1 (only the old names) still reads, under both names.
+// LIN-4626 (R3) flipped what is STORED: kind `pass`, and `step` and `pass` only (during R1's window: kind `run` and
+// both names). The two stored-shape tests below say so; what is answered, and what an old record reads as, is unchanged.
 import { describe, test, before, after, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
@@ -42,11 +43,11 @@ const rawVersions = (id) => rh.db.collection(RECORDS_COLLECTION).find({ urlKey: 
 const valuesUses = () => oldNameUses().values.find((v) => v.input === 'records-find').count;
 
 describe('LIN-4624: a pass record during the window', () => {
-  test('is stored under the stored kind (run) with its step under both names, and answers as kind pass under both names', async () => {
+  test('is stored as kind pass with its step under the new name only (R3), and answers as kind pass under both names', async () => {
     const [stored] = await rawVersions('row-impl');
-    assert.equal(stored.kind, 'run', 'stored under the kind every build reads');
+    assert.equal(stored.kind, 'pass', 'stored under the new kind since R3');
     assert.equal(stored.step, 'row-root');
-    assert.equal(stored.lineage, 'row-root');
+    assert.ok(!('lineage' in stored), 'the old name is not stored since R3');
     const view = await rh.get('/api/proxy/records/row-impl', 'john');
     assert.equal(view.status, 200, JSON.stringify(view.body));
     const rec = view.body.record ?? view.body;
@@ -64,12 +65,12 @@ describe('LIN-4624: a pass record during the window', () => {
     assert.equal(valuesUses(), 1);
   });
 
-  test('a record filed under the pass stores and answers the pass under both names', async () => {
+  test('a record filed under the pass stores it under the new name only (R3) and answers it under both names', async () => {
     const made = await rh.post('/api/proxy/records', 'impl', { kind: 'finding', to: 'project', says: 'The footer is off by one.', pass: 'row-impl' });
     assert.equal(made.status, 201, JSON.stringify(made.body));
     const [stored] = await rawVersions(made.body.id);
     assert.equal(stored.pass, 'row-impl');
-    assert.equal(stored.run, 'row-impl');
+    assert.ok(!('run' in stored), 'the old name is not stored since R3');
     assert.equal(made.body.pass ?? made.body.record?.pass, 'row-impl');
     assert.equal(made.body.run ?? made.body.record?.run, 'row-impl');
   });
@@ -85,5 +86,18 @@ describe('LIN-4624: a pass record during the window', () => {
     assert.equal(rec.kind, 'pass');
     assert.equal(rec.step, 'row-old-root');
     assert.equal(rec.lineage, 'row-old-root');
+  });
+
+  // LIN-4626 (R3): after the flip the pass kind is stored as `pass`, but a pass written before the migration's kind phase
+  // still carries `run`. A find by the pass kind (`?kind=pass`, or the store's own reads) asks for both.
+  test('a pass still stored as kind run is found by kind pass, beside one stored as pass', async () => {
+    const coll = rh.db.collection(RECORDS_COLLECTION);
+    await coll.insertOne({ urlKey: URL_KEY, id: 'row-old', v: 1, op: 'add', kind: 'run', at: '2026-11-30T10:00:00.000Z', by: 'review', state: 'open', links: {}, fields: { stage: 'review' }, lineage: 'row-old-root' });
+    const found = await rh.get('/api/proxy/records?kind=pass', 'john');
+    assert.equal(found.status, 200, JSON.stringify(found.body));
+    const ids = found.body.records.map((r) => r.id).sort();
+    assert.deepEqual(ids, ['row-impl', 'row-old']);
+    assert.ok(found.body.records.every((r) => r.kind === 'pass'), 'each answers as kind pass');
+    assert.deepEqual((await rh.store.find(URL_KEY, { kind: 'pass' })).map((r) => r.id).sort(), ['row-impl', 'row-old']);
   });
 });

@@ -257,9 +257,9 @@ describe('db-indexes', () => {
     for (const collection of ['dispatch-history', 'dispatch-queue']) {
       const hasIt = INDEX_SPECS.some(s =>
         s.collection === collection &&
-        JSON.stringify(s.keySpec) === JSON.stringify({ urlKey: 1, sessionGroupId: 1 })
+        JSON.stringify(s.keySpec) === JSON.stringify({ urlKey: 1, runId: 1 })
       );
-      assert.ok(hasIt, `${collection} must have a {urlKey:1, sessionGroupId:1} index`);
+      assert.ok(hasIt, `${collection} must have a {urlKey:1, runId:1} index`);
     }
   });
 
@@ -269,9 +269,9 @@ describe('db-indexes', () => {
     for (const collection of ['dispatch-history', 'dispatch-queue']) {
       const hasIt = INDEX_SPECS.some(s =>
         s.collection === collection &&
-        JSON.stringify(s.keySpec) === JSON.stringify({ urlKey: 1, rootItemId: 1 })
+        JSON.stringify(s.keySpec) === JSON.stringify({ urlKey: 1, stepId: 1 })
       );
-      assert.ok(hasIt, `${collection} must have a {urlKey:1, rootItemId:1} index`);
+      assert.ok(hasIt, `${collection} must have a {urlKey:1, stepId:1} index`);
     }
   });
 

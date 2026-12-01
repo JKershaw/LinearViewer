@@ -57,7 +57,7 @@ async function askingRun(id, ticket, issueTitle = null) {
   await dispatch.historyCollection.insertOne({
     _id: id, urlKey: URL_KEY, prompt: 'work', kind: 'implementation', promptName: null, target: 'cli',
     issueIdentifier: ticket, issueTitle, dispatchedAt: new Date(Date.now() - 2 * DAY), dispatchedBy: OWNER, followUpTo: null,
-    abort: false, cascade: false, sessionId: null, rootItemId: id, runRecordId: id, status: 'taken',
+    abort: false, cascade: false, sessionId: null, stepId: id, passId: id, status: 'taken',
     feedback: [{ message: '[blocked] which way?', timestamp: new Date(Date.now() - 2 * DAY).toISOString() }],
     expiresAt: new Date('2099-01-01T00:00:00.000Z'),
   });

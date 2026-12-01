@@ -620,8 +620,8 @@ describe('_buildLoops abort attribution (LIN-1257)', () => {
     assert.strictEqual(loops[0].ownEnd, null);
     const step = stepValuesOf([takenTarget, abortRow()]).get('W');
     assert.strictEqual(step.stepState, 'stopped');
-    assert.strictEqual(statusWordOf({ status: 'taken', stepState: step.stepState, lineageStatus: step.lineageStatus }), 'aborted');
-    assert.strictEqual(new Date(step.lineageCompletedAt).toISOString(), ABORT_TS);
+    assert.strictEqual(statusWordOf({ status: 'taken', stepState: step.stepState, stepStatus: step.stepStatus }), 'aborted');
+    assert.strictEqual(new Date(step.stepCompletedAt).toISOString(), ABORT_TS);
   });
 
   test('a still-queued target is a queued step, as the proxy API reads it (P1: a queue row reads queued)', () => {
@@ -1274,7 +1274,7 @@ function leanDigestItem(overrides = {}) {
     status: 'taken',
     resolvedAt: digestIso(2 * HOUR),
     sessionId: null,
-    rootItemId: null,
+    stepId: null,
     abort: false,
     abortTo: null,
     feedbackVersion: 1,
@@ -1770,7 +1770,7 @@ describe('lineage metrics union + retention-safe toolPeak on the lean digest-bac
         feedbackDigest: { version: 1, terminal: null, wake: null, decision: null, decisionCase: [], parkedWait: null, telemetry: { runtime: {}, metrics: [m2], toolPeak: 4 } }
       }),
       leanDigestItem({
-        id: 'r-2', dispatchedAt: digestIso(1000), feedbackVersion: 1, rootItemId: 'r-1',
+        id: 'r-2', dispatchedAt: digestIso(1000), feedbackVersion: 1, stepId: 'r-1',
         feedbackDigest: { version: 1, terminal: null, wake: null, decision: null, decisionCase: [], parkedWait: null, telemetry: { runtime: {}, metrics: [m1], toolPeak: 2 } }
       })
     ];

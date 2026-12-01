@@ -229,7 +229,7 @@ describe('LIN-1118 seam: a relaxed sessionId survives dispatch storage and stays
 
     // 2. STORAGE — verbatim, no sanitising hop between ingress and render. This
     //    is the whole reason the render layer has to carry the escape.
-    const storedSessionId = captured.item?.sessionId;
+    const storedSessionId = captured.item?.reportsTo; // LIN-4626: the row's reports-to key (`sessionId` until R3)
     assert.equal(storedSessionId, HOSTILE_SESSION_ID,
       'the dispatch store receives the caller value verbatim — nothing sanitises it in transit');
 
@@ -275,7 +275,7 @@ describe('LIN-1118 seam: a relaxed sessionId survives dispatch storage and stays
       sessionId: COMPOSITE
     });
     assert.equal(res.status, 201, 'the composite id the ticket exists to enable is accepted');
-    assert.equal(captured.item?.sessionId, COMPOSITE, 'stored verbatim');
+    assert.equal(captured.item?.reportsTo, COMPOSITE, 'stored verbatim'); // LIN-4626: the row's reports-to key (`sessionId` until R3)
 
     const page = await renderSessionRoute(COMPOSITE, {
       live: [],

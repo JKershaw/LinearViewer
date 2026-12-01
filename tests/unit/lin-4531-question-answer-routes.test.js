@@ -88,7 +88,7 @@ async function askingRun(id, { feedback = [], status = 'taken' } = {}) {
   await (status === 'queued' ? dispatch.collection : dispatch.historyCollection).insertOne({
     _id: id, urlKey: URL_KEY, prompt: 'work', kind: 'implementation', promptName: null, target: 'cli',
     issueIdentifier: 'LIN-9', dispatchedAt: new Date(Date.now() - DAY), dispatchedBy: OWNER, followUpTo: null,
-    abort: false, cascade: false, sessionId: null, rootItemId: id, runRecordId: id, status, feedback,
+    abort: false, cascade: false, sessionId: null, stepId: id, passId: id, status, feedback,
     expiresAt: new Date('2099-01-01T00:00:00.000Z'),
   });
   return id;
@@ -184,9 +184,9 @@ describe('the kickoff witness: a fresh autopilot kickoff asks, is answered, and 
       fields: { promptName: 'autopilot', issueIdentifier: 'LIN-9', target: 'cli' },
       finalizePrompt: async () => ({ prompt: 'Coordinate the epic.' }),
     });
-    assert.equal(kickoff.runRecordId, kickoff._id, 'a fresh kickoff is a run');
+    assert.equal(kickoff.passId, kickoff._id, 'a fresh kickoff is a run');
     const stored = await dispatch.collection.findOne({ _id: kickoff._id });
-    assert.equal(stored.runRecordId, kickoff._id);
+    assert.equal(stored.passId, kickoff._id);
 
     // The coordinator is running, then parks on a question filed under its run. LIN-4623: through the store's own take and
     // feedback write (a take archives the row; the step view reads it by the step-state rule), not a raw flip of the queue row.
@@ -216,6 +216,6 @@ describe('the kickoff witness: a fresh autopilot kickoff asks, is answered, and 
     const q = await askQuestion({ run: kickoff._id });
     assert.equal((await post(`/questions/${q}/answer`, { words: 'carry on' })).status, 200);
     const [follow] = await followUpsOf(kickoff._id);
-    assert.equal(follow.runRecordId, kickoff._id, 'the follow-up is filed under the kickoff\'s run');
+    assert.equal(follow.passId, kickoff._id, 'the follow-up is filed under the kickoff\'s run');
   });
 });

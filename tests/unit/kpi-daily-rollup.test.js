@@ -32,7 +32,7 @@ function row({ urlKey = 'ws-a', root, day, time = '12:00:00', terminal, ...rest 
   return {
     _id: id,
     urlKey,
-    rootItemId: root ?? id,
+    stepId: root ?? id,
     status: 'taken',
     dispatchedAt: new Date(at(day, time)),
     feedback: terminal ? [{ message: `[${terminal[0]}] finished`, timestamp: terminal[1] }] : [],
@@ -335,8 +335,8 @@ describe('agreement with the public page (collectKpiStats)', () => {
 
   test('done summed over workspaces is >= daily.done everywhere and equal from first+L; dispatches differ by queue rows only', async () => {
     const queueRows = [
-      { _id: 'q1', urlKey: 'ws-a', status: 'queued', dispatchedAt: new Date(at('2026-10-15')), rootItemId: 'q1' },
-      { _id: 'q2', urlKey: 'ws-b', status: 'queued', dispatchedAt: new Date(at('2026-10-16')), rootItemId: 'q2' }
+      { _id: 'q1', urlKey: 'ws-a', status: 'queued', dispatchedAt: new Date(at('2026-10-15')), stepId: 'q1' },
+      { _id: 'q2', urlKey: 'ws-b', status: 'queued', dispatchedAt: new Date(at('2026-10-16')), stepId: 'q2' }
     ];
     await history.insertMany([
       row({ urlKey: 'ws-a', root: 'A1', day: '2026-10-05', terminal: ['done', at('2026-10-05')] }),

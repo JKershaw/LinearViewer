@@ -39,7 +39,7 @@ describe('paired measure (LIN-3433)', () => {
   });
 
   const seed = (id, o = {}) => history.insertOne({
-    _id: id, urlKey: 'acme', issueIdentifier: 'LIN-1', rootItemId: id, kind: 'implementation', status: 'taken',
+    _id: id, urlKey: 'acme', issueIdentifier: 'LIN-1', stepId: id, kind: 'implementation', status: 'taken',
     dispatchedAt: ago(2, 1), resolvedAt: ago(2, 2), followUpTo: null, feedback: [], bookkeeping: null, ...o
   });
   const states = { 'LIN-DONE': { issueId: 'i1', stateType: 'completed' }, 'LIN-CXL': { issueId: 'i2', stateType: 'canceled' }, 'LIN-OPEN': { issueId: 'i3', stateType: 'started' } };
@@ -71,9 +71,9 @@ describe('paired measure (LIN-3433)', () => {
   describe('posts after the end', () => {
     test('F1: lineage-terminal-stamped and own-[done] rows that still receive [stalled?] are counted; a quiet ended row is not', async () => {
       await seed('P', { feedback: [{ message: '[done] ok', timestamp: ago(2, 30) }, { message: '[stalled?] no heartbeat', timestamp: ago(1) }] });
-      await seed('S', { rootItemId: 'Q', bookkeeping: { at: ago(2, 40), by: 'x', reason: 'lineage-terminal' }, feedback: [{ message: '[stalled?] x', timestamp: ago(1) }, { message: '[stalled?] y', timestamp: ago(1, 10) }] });
-      await seed('quiet', { rootItemId: 'R', feedback: [{ message: '[done] ok', timestamp: ago(2, 30) }] });
-      await seed('live', { rootItemId: 'T', feedback: [{ message: 'hb', timestamp: ago(1) }] }); // never ended: not this measure
+      await seed('S', { stepId: 'Q', bookkeeping: { at: ago(2, 40), by: 'x', reason: 'lineage-terminal' }, feedback: [{ message: '[stalled?] x', timestamp: ago(1) }, { message: '[stalled?] y', timestamp: ago(1, 10) }] });
+      await seed('quiet', { stepId: 'R', feedback: [{ message: '[done] ok', timestamp: ago(2, 30) }] });
+      await seed('live', { stepId: 'T', feedback: [{ message: 'hb', timestamp: ago(1) }] }); // never ended: not this measure
       const r = await run();
       assert.deepEqual(w(r).postsAfterEnd.rows.sort(), ['P', 'S']);
       assert.equal(w(r).postsAfterEnd.entries, 3);
@@ -133,7 +133,7 @@ describe('paired measure (LIN-3433)', () => {
     test('writer/measurer: closeTicketRows takes the stamp-honoured c3 to 0 but the stamp-disabled c3 stays 1 (the stamp hides, it does not end)', async () => {
       const agentStatusStore = new AgentStatusStore({ collection: client.db('p_status').collection('s') });
       const mins = (m) => new Date(Date.now() - m * 60000);
-      await history.insertOne({ _id: 'b1', urlKey: 'acme', issueIdentifier: 'LIN-1', issueId: 'iid-1', rootItemId: 'b1', kind: 'implementation', status: 'taken', dispatchedAt: mins(300), resolvedAt: mins(299), bookkeeping: null, feedback: [{ message: '[blocked] waiting', timestamp: mins(280) }] });
+      await history.insertOne({ _id: 'b1', urlKey: 'acme', issueIdentifier: 'LIN-1', issueId: 'iid-1', stepId: 'b1', kind: 'implementation', status: 'taken', dispatchedAt: mins(300), resolvedAt: mins(299), bookkeeping: null, feedback: [{ message: '[blocked] waiting', timestamp: mins(280) }] });
       const readLoops = () => getLoopsForWorkspace('acme', { lean: true, steps: true, dispatchStore: store, agentStatusStore }); // LIN-4623: the step view the closer reads, as the script's own read
       const readTicketState = async () => ({ issueId: 'iid-1', stateType: 'completed' });
       const now = Date.now();

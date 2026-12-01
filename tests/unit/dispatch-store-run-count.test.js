@@ -33,7 +33,7 @@ function row(id, extra = {}) {
     followUpTo: null,
     abort: false,
     cascade: false,
-    sessionId: null,
+    reportsTo: null, // LIN-4626: the reports-to edge's stored key (`sessionId` until R3)
     ...extra
   };
 }
@@ -58,7 +58,7 @@ describe('countFreshRunsSince — predicate (LIN-3238 Q1)', () => {
       row('followup', { followUpTo: 'parent' }),
       row('abort', { abort: true }),
       row('cascade', { cascade: true }),
-      row('session', { sessionId: 'run-1' }),
+      row('session', { reportsTo: 'run-1' }), // LIN-4626: the stored key
       row('wake', { kind: 'wake' })
     ]) {
       await store.collection.insertOne(d);
@@ -140,7 +140,7 @@ describe('countFreshRunsSince — predicate (LIN-3238 Q1)', () => {
         followUpTo: null,
         abort: { $ne: true },
         cascade: { $ne: true },
-        sessionId: null,
+        reportsTo: null, // LIN-4626: the stored key; a literal `sessionId` here missed every worker after R3's flip
         kind: { $ne: 'wake' }
       });
     }

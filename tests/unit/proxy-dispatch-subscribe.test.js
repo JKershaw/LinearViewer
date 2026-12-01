@@ -90,7 +90,7 @@ describe('LIN-901 — plain /dispatch subscription is declared, not reconstructe
     });
 
     assert.equal(res.status, 201, `expected 201, got ${res.status}: ${JSON.stringify(res.body)}`);
-    assert.equal(captured.item.sessionId, SESSION_ID);
+    assert.equal(captured.item.reportsTo, SESSION_ID); // LIN-4626: the row's reports-to key (`sessionId` until R3)
     assert.equal(captured.item.subscription, 'terminal-only', 'sessionId no longer implies a subscription (§6 removes the LIN-881 reconstruction)');
   });
 
@@ -170,7 +170,7 @@ describe('LIN-901 — /autopilot/kickoff subscription is declared, not reconstru
     });
 
     assert.equal(res.status, 201, `expected 201, got ${res.status}: ${JSON.stringify(res.body)}`);
-    assert.equal(captured.item.sessionId, SESSION_ID);
+    assert.equal(captured.item.reportsTo, SESSION_ID); // LIN-4626: the row's reports-to key (`sessionId` until R3)
     assert.equal(captured.item.subscription, 'terminal-only', 'sessionId alone no longer subscribes to everything (§6)');
   });
 

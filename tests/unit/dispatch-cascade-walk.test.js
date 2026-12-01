@@ -64,8 +64,8 @@ test('collectCascadeTargets is cycle-safe (mutual + self reference terminate)', 
 
   // A ⇄ B mutual reference: A's child list contains B and B's contains A.
   store.collection._docs.push(
-    { _id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', urlKey: 'acme', kind: 'autopilot', sessionId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', expiresAt: future },
-    { _id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', urlKey: 'acme', kind: 'autopilot', sessionId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', expiresAt: future }
+    { _id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', urlKey: 'acme', kind: 'autopilot', reportsTo: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', expiresAt: future },
+    { _id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', urlKey: 'acme', kind: 'autopilot', reportsTo: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', expiresAt: future }
   );
   const cycle = await store.collectCascadeTargets('acme', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
   assert.deepEqual([...cycle].sort(), [

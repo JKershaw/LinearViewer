@@ -8,16 +8,21 @@
 //   new  what the migration leaves: only the new keys (`stepId`, `reportsTo`, `runId`, `passId`, `step*`; `step`, `pass`
 //        and kind `pass`).
 //
-// What it pins, as the code stands at main 54b200e51 (STORED_KEYS = the old names):
-//   1. The alias helpers read every shape, the STORED key first: on a `both` row whose new copy lags, the stored value
-//      wins (so the migration must copy stored -> new, overwriting, never fill-if-missing).
+// What it pinned at main 54b200e51 (STORED_KEYS = the old names), and what the flip (step c, beat 3) changed on purpose:
+//   1. The alias helpers read every shape, the STORED key first. Before the flip the stored key was the old one, so on a
+//      `both` row whose new copy lagged, the old value won (so the migration copies stored -> new, overwriting, and
+//      must finish before the flip). Since the flip the stored key is the new one: on a `both` row the new value wins,
+//      and the old name is read only when the new one is absent.
 //   2. The indexed store reads (dispatch list/history by step, run and reports-to; request-usage `listForAnchors`) filter
-//      on the stored key: they find `old` and `both`, and MISS `new`. That miss is why the migration backfills the new
-//      keys (step a) and builds the new indexes (step b) before STORED_KEYS flips (step c), and unsets the old keys
-//      only after (step e). Step (c) changes the `new`-shape expectations here deliberately, and says so.
-//   3. A proxy token names its pass in every shape (`validateToken` reads through `passIdOf`).
-//   4. A pass record reads as a pass in every shape (`run()`, `isPassKind`), but a find by kind is a query on the stored
-//      kind value: `find({kind: 'run'})` finds `old` and `both` and misses a record stored as kind `pass`.
+//      on the stored key. Before the flip they found `old` and `both` and missed `new`; since it they find `both` and
+//      `new` and MISS `old`. That miss is why the backfill (step a) and the new indexes (step b) must be done before
+//      the flip deploys, and why the migration's dry run must read zero documents missing a new key first.
+//   3. A proxy token names its pass in every shape (`validateToken` reads through `passIdOf`). Unchanged.
+//   4. A pass record reads as a pass in every shape (`run()`, `isPassKind`). Before the flip a find by kind was a query
+//      on the one stored kind (`run`), missing a record stored as `pass`; since it a find by the pass kind asks for both
+//      values (lib/records-store.js `find`), so every shape is found until the kind phase has rewritten them all.
+//
+// The shapes are built from OLD_NAMES (the old names, which do not flip), never from STORED_KEYS.
 import { describe, test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -27,7 +32,7 @@ import { RequestUsageStore } from '../../lib/request-usage-store.js';
 import { ProxyTokenStore } from '../../lib/proxy-tokens.js';
 import { RecordsStore, RECORDS_COLLECTION, REFS_COLLECTION, QUERY_LOG_COLLECTION } from '../../lib/records-store.js';
 import {
-  STORED_KEYS, RECORD_KEYS, STORED_KINDS, PASS_KIND,
+  OLD_NAMES, OLD_RECORD_NAMES, STORED_KEYS, RECORD_KEYS, STORED_KINDS, PASS_KIND, PASS_KINDS,
   stepIdOf, reportsToOf, runIdOf, passIdOf, stepValueOf, recordStepOf, recordPassOf, isPassKind
 } from '../../lib/wire-names.js';
 
@@ -37,7 +42,7 @@ const URL_KEY = 'lin-4626-shapes';
 function shapesOf(values) {
   const old = {};
   const neu = {};
-  for (const [newName, oldName] of Object.entries(STORED_KEYS)) {
+  for (const [newName, oldName] of Object.entries(OLD_NAMES)) {
     if (values[newName] === undefined) continue;
     old[oldName] = values[newName];
     neu[newName] = values[newName];
@@ -64,10 +69,13 @@ describe('LIN-4626 characterization 1: the alias helpers read all three shapes, 
     });
   }
 
-  test('on a "both" row whose new-name counters lag, the stored counters win', () => {
-    const lagging = { ...shapes.both, stepBasis: 4, stepFeedbackCount: 2 };
-    assert.equal(stepValueOf(lagging, 'stepBasis'), 9);
-    assert.equal(stepValueOf(lagging, 'stepFeedbackCount'), 7);
+  test('on a "both" row whose two copies differ, the stored copy wins: the new one since the flip', () => {
+    // Since the flip the app counts on the new name, so on a row the unset phase has not reached the old copy is stale.
+    const differing = { ...shapes.both, stepBasis: 12, stepFeedbackCount: 8 };
+    assert.equal(stepValueOf(differing, 'stepBasis'), 12);
+    assert.equal(stepValueOf(differing, 'stepFeedbackCount'), 8);
+    // The old copy is read only when the new one is absent.
+    assert.equal(stepValueOf(shapes.old, 'stepBasis'), 9);
   });
 
   test('a stored zero counter is a count, in every shape', () => {
@@ -88,20 +96,28 @@ describe('LIN-4626 characterization 1: the alias helpers read all three shapes, 
       assert.equal(recordStepOf(rec), 'L');
       assert.equal(recordPassOf(rec), 'P');
     }
-    assert.equal(recordStepOf({ lineage: 'stored', step: 'stale' }), 'stored');
+    assert.equal(recordStepOf({ step: 'stored', lineage: 'stale' }), 'stored', 'the stored key (step, since the flip) first');
+    assert.equal(recordPassOf({ pass: 'stored', run: 'stale' }), 'stored');
     assert.ok(isPassKind('run'));
     assert.ok(isPassKind('pass'));
     assert.ok(isPassKind({ kind: 'run' }) && isPassKind({ kind: 'pass' }));
   });
 
-  test('the stored names are the old ones today (the switch step c flips)', () => {
+  test('the stored names are the new ones since the flip (step c); the old names stay in OLD_NAMES for answers', () => {
     assert.deepEqual({ ...STORED_KEYS }, {
+      stepId: 'stepId', reportsTo: 'reportsTo', runId: 'runId', passId: 'passId',
+      stepStatus: 'stepStatus', stepCompletedAt: 'stepCompletedAt', stepFeedbackCount: 'stepFeedbackCount',
+      stepBasis: 'stepBasis', stepStatusBasis: 'stepStatusBasis'
+    });
+    assert.deepEqual({ ...OLD_NAMES }, {
       stepId: 'rootItemId', reportsTo: 'sessionId', runId: 'sessionGroupId', passId: 'runRecordId',
       stepStatus: 'lineageStatus', stepCompletedAt: 'lineageCompletedAt', stepFeedbackCount: 'lineageFeedbackCount',
       stepBasis: 'lineageBasis', stepStatusBasis: 'lineageStatusBasis'
     });
-    assert.deepEqual({ ...RECORD_KEYS }, { step: 'lineage', pass: 'run' });
-    assert.equal(STORED_KINDS[PASS_KIND], 'run');
+    assert.deepEqual({ ...RECORD_KEYS }, { step: 'step', pass: 'pass' });
+    assert.deepEqual({ ...OLD_RECORD_NAMES }, { step: 'lineage', pass: 'run' });
+    assert.equal(STORED_KINDS[PASS_KIND], 'pass');
+    assert.deepEqual([...PASS_KINDS], ['pass', 'run']);
   });
 });
 
@@ -119,12 +135,12 @@ describe('LIN-4626 characterization 2-4: store reads over the three shapes (real
     return { _id: id, urlKey: URL_KEY, kind: 'implementation', issueIdentifier: 'LIN-1', prompt: 'p', status: 'taken', dispatchedAt: at, takenAt: at, feedback: [], ...keys };
   }
 
-  test('dispatch history reads by step, run and reports-to find "old" and "both", and miss "new"', async () => {
+  test('dispatch history reads by step, run and reports-to find "both" and "new", and miss "old" (since the flip)', async () => {
     const store = new DispatchQueueStore({ collection: db.collection('dispatch-queue'), historyCollection: db.collection('dispatch-history') });
     await db.collection('dispatch-history').insertMany([historyRow('row-old', 'old'), historyRow('row-both', 'both'), historyRow('row-new', 'new')]);
     for (const opt of [{ stepId: 'step-A' }, { runId: 'run-A' }, { reportsTo: 'sup-A' }]) {
       const { items } = await store.listHistory(URL_KEY, opt);
-      assert.deepEqual(items.map((i) => i.id ?? i._id).sort(), ['row-both', 'row-old'], JSON.stringify(opt));
+      assert.deepEqual(items.map((i) => i.id ?? i._id).sort(), ['row-both', 'row-new'], JSON.stringify(opt));
     }
   });
 
@@ -140,14 +156,14 @@ describe('LIN-4626 characterization 2-4: store reads over the three shapes (real
     }
   });
 
-  test('request-usage listForAnchors finds the records of "old" and "both" member rows, and misses "new"', async () => {
+  test('request-usage listForAnchors finds the records of "both" and "new" member rows, and misses "old" (since the flip)', async () => {
     const history = db.collection('dispatch-history');
     await history.insertMany([historyRow('row-old', 'old'), historyRow('row-both', 'both'), historyRow('row-new', 'new')]);
     const usage = db.collection('request-usage');
     await usage.insertMany(['row-old', 'row-both', 'row-new'].map((itemId, i) => ({ urlKey: URL_KEY, rootItemId: 'step-A', stepId: 'step-A', itemId, requestId: `req-${i}`, inputTokens: 1, at })));
     const store = new RequestUsageStore({ collection: usage, historyCollection: history });
     const records = await store.listForAnchors(URL_KEY, ['step-A']);
-    assert.deepEqual(records.map((r) => r.itemId).sort(), ['row-both', 'row-old']);
+    assert.deepEqual(records.map((r) => r.itemId).sort(), ['row-both', 'row-new']);
     for (const r of records) assert.equal(stepIdOf(r), 'step-A');
   });
 
@@ -170,7 +186,7 @@ describe('LIN-4626 characterization 2-4: store reads over the three shapes (real
     }
   });
 
-  test('a pass record reads as a pass in every shape; a find by kind "run" misses one stored as kind "pass"', async () => {
+  test('a pass record reads as a pass in every shape; a find by the pass kind, under either name, finds all three', async () => {
     const store = new RecordsStore({ records: db.collection(RECORDS_COLLECTION), refs: db.collection(REFS_COLLECTION), queryLog: db.collection(QUERY_LOG_COLLECTION) });
     const coll = db.collection(RECORDS_COLLECTION);
     const ver = { urlKey: URL_KEY, v: 1, op: 'add', at: '2026-11-30T10:00:00.000Z', by: 'implementation', state: 'open', links: {}, fields: { stage: 'implementation' }, in: 'task-1' };
@@ -184,8 +200,10 @@ describe('LIN-4626 characterization 2-4: store reads over the three shapes (real
       assert.ok(run, id);
       assert.equal(recordStepOf(run), 'step-A', id);
     }
-    const found = await store.find(URL_KEY, { kind: 'run', inRef: 'task-1' });
-    assert.deepEqual(found.map((r) => r.id).sort(), ['row-both', 'row-old']);
+    for (const kind of ['pass', 'run']) {
+      const found = await store.find(URL_KEY, { kind, inRef: 'task-1' });
+      assert.deepEqual(found.map((r) => r.id).sort(), ['row-both', 'row-new', 'row-old'], kind);
+    }
   });
 
   test('a record filed under a pass names it in every shape', async () => {

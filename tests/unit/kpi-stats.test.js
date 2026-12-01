@@ -595,7 +595,7 @@ describe('collectKpiStats', () => {
     // anything crosses into the returned stats object.
     const collections = buildCollections({
       dispatchHistory: createMockCollection([{
-        _id: 'priv1', rootItemId: 'priv1', issueIdentifier: 'LIN-PRIVACY-CANARY',
+        _id: 'priv1', stepId: 'priv1', issueIdentifier: 'LIN-PRIVACY-CANARY',
         harness: 'claude-code', status: 'taken', dispatchedAt: daysAgo(1),
         feedback: [
           { kind: 'usage', message: '[usage] {"harness":"claude-code","costUsd":3,"lane":"api"}', timestamp: daysAgo(1).toISOString() },
@@ -1046,18 +1046,18 @@ const marker = (message, days) => ({
 function outcomeSeed() {
   return [
     // --- the three slices ---
-    { _id: 'h-done', rootItemId: 'h-done', status: 'taken', dispatchedAt: daysAgo(3), feedback: [marker('heartbeat: still going', 3), marker('[done] landed it', 2)] },
-    { _id: 'h-failed', rootItemId: 'h-failed', status: 'taken', dispatchedAt: daysAgo(3), feedback: [marker('[failed] remote-control never connected', 2)] },
+    { _id: 'h-done', stepId: 'h-done', status: 'taken', dispatchedAt: daysAgo(3), feedback: [marker('heartbeat: still going', 3), marker('[done] landed it', 2)] },
+    { _id: 'h-failed', stepId: 'h-failed', status: 'taken', dispatchedAt: daysAgo(3), feedback: [marker('[failed] remote-control never connected', 2)] },
     // --- abort: the marker lives on the abort ROW, targeting h-target ---
-    { _id: 'h-abortrow', rootItemId: 'h-abortrow', abort: true, abortTo: 'h-target', status: 'taken', dispatchedAt: daysAgo(3), feedback: [marker('[aborted] cascade cancel', 2)] },
-    { _id: 'h-target', rootItemId: 'h-target', status: 'taken', dispatchedAt: daysAgo(3), feedback: [] },
+    { _id: 'h-abortrow', stepId: 'h-abortrow', abort: true, abortTo: 'h-target', status: 'taken', dispatchedAt: daysAgo(3), feedback: [marker('[aborted] cascade cancel', 2)] },
+    { _id: 'h-target', stepId: 'h-target', status: 'taken', dispatchedAt: daysAgo(3), feedback: [] },
     // --- exclusions ---
-    { _id: 'h-skipped', rootItemId: 'h-skipped', status: 'taken', dispatchedAt: daysAgo(3), feedback: [marker('[skipped] human-continued session', 2)] },
-    { _id: 'h-unconfirmed', rootItemId: 'h-unconfirmed', status: 'taken', dispatchedAt: daysAgo(3), feedback: [marker('[ended·unconfirmed] session ended without a sentinel', 2)] },
-    { _id: 'h-nofeedback', rootItemId: 'h-nofeedback', status: 'taken', dispatchedAt: daysAgo(3), feedback: [] },
+    { _id: 'h-skipped', stepId: 'h-skipped', status: 'taken', dispatchedAt: daysAgo(3), feedback: [marker('[skipped] human-continued session', 2)] },
+    { _id: 'h-unconfirmed', stepId: 'h-unconfirmed', status: 'taken', dispatchedAt: daysAgo(3), feedback: [marker('[ended·unconfirmed] session ended without a sentinel', 2)] },
+    { _id: 'h-nofeedback', stepId: 'h-nofeedback', status: 'taken', dispatchedAt: daysAgo(3), feedback: [] },
     // --- one lineage, two rows: the later marker wins, counted ONCE ---
-    { _id: 'h-lin1', rootItemId: 'h-lin1', status: 'taken', dispatchedAt: daysAgo(6), feedback: [marker('[failed] first attempt', 6)] },
-    { _id: 'h-lin2', rootItemId: 'h-lin1', followUpTo: 'h-lin1', status: 'taken', dispatchedAt: daysAgo(5), feedback: [marker('[done] follow-up landed it', 5)] }
+    { _id: 'h-lin1', stepId: 'h-lin1', status: 'taken', dispatchedAt: daysAgo(6), feedback: [marker('[failed] first attempt', 6)] },
+    { _id: 'h-lin2', stepId: 'h-lin1', followUpTo: 'h-lin1', status: 'taken', dispatchedAt: daysAgo(5), feedback: [marker('[done] follow-up landed it', 5)] }
   ];
 }
 
@@ -1129,8 +1129,8 @@ describe('collectKpiStats — dispatch outcomes (find path)', () => {
   test('never lets an EARLIER harvested abort override a LATER genuine terminal', async () => {
     // The shared F1 guard (LIN-1261), inherited by consuming the seam.
     const result = await outcomes([
-      { _id: 'ab', rootItemId: 'ab', abort: true, abortTo: 'tgt', status: 'taken', dispatchedAt: daysAgo(3), feedback: [marker('[aborted] too late', 4)] },
-      { _id: 'tgt', rootItemId: 'tgt', status: 'taken', dispatchedAt: daysAgo(5), feedback: [marker('[done] already finished', 2)] }
+      { _id: 'ab', stepId: 'ab', abort: true, abortTo: 'tgt', status: 'taken', dispatchedAt: daysAgo(3), feedback: [marker('[aborted] too late', 4)] },
+      { _id: 'tgt', stepId: 'tgt', status: 'taken', dispatchedAt: daysAgo(5), feedback: [marker('[done] already finished', 2)] }
     ]);
     assert.strictEqual(result.done, 1);
     assert.strictEqual(result.aborted, 0);
@@ -1161,7 +1161,7 @@ describe('collectKpiStats — dispatch outcomes (find path)', () => {
     assert.deepStrictEqual(empty.weeklyRate, new Array(OUTCOME_WINDOW_WEEKS).fill(null));
 
     // Queue rows never carry feedback (addFeedback writes only to history).
-    const queued = await outcomes([], [{ _id: 'q1', rootItemId: 'q1', dispatchedAt: daysAgo(0) }]);
+    const queued = await outcomes([], [{ _id: 'q1', stepId: 'q1', dispatchedAt: daysAgo(0) }]);
     assert.strictEqual(queued.total, 1);
     assert.strictEqual(queued.resolved, 0);
     assert.strictEqual(queued.rate, null);
@@ -1169,11 +1169,11 @@ describe('collectKpiStats — dispatch outcomes (find path)', () => {
 
   test('buckets each lineage into exactly one week, keyed on its EARLIEST dispatch', async () => {
     const result = await outcomes([
-      { _id: 'w-new', rootItemId: 'w-new', status: 'taken', dispatchedAt: daysAgo(1), feedback: [marker('[done] recent', 0)] },
+      { _id: 'w-new', stepId: 'w-new', status: 'taken', dispatchedAt: daysAgo(1), feedback: [marker('[done] recent', 0)] },
       // Dispatched 20d ago, finished 1d ago: the lineage belongs to the OLD
       // bucket (dispatch time), and its follow-up must not double-count it.
-      { _id: 'w-old', rootItemId: 'w-old', status: 'taken', dispatchedAt: daysAgo(20), feedback: [marker('[failed] slow burn', 19)] },
-      { _id: 'w-oldfu', rootItemId: 'w-old', followUpTo: 'w-old', status: 'taken', dispatchedAt: daysAgo(2), feedback: [marker('[done] eventually', 1)] }
+      { _id: 'w-old', stepId: 'w-old', status: 'taken', dispatchedAt: daysAgo(20), feedback: [marker('[failed] slow burn', 19)] },
+      { _id: 'w-oldfu', stepId: 'w-old', followUpTo: 'w-old', status: 'taken', dispatchedAt: daysAgo(2), feedback: [marker('[done] eventually', 1)] }
     ]);
 
     assert.strictEqual(result.weeks.length, OUTCOME_WINDOW_WEEKS);
@@ -1185,7 +1185,7 @@ describe('collectKpiStats — dispatch outcomes (find path)', () => {
 
   test('excludes lineages dispatched outside the 30-day window', async () => {
     const result = await outcomes([
-      { _id: 'stale', rootItemId: 'stale', status: 'taken', dispatchedAt: daysAgo(45), feedback: [marker('[done] ancient', 44)] }
+      { _id: 'stale', stepId: 'stale', status: 'taken', dispatchedAt: daysAgo(45), feedback: [marker('[done] ancient', 44)] }
     ]);
     assert.strictEqual(result.total, 0);
     assert.strictEqual(result.rate, null);
@@ -1194,7 +1194,7 @@ describe('collectKpiStats — dispatch outcomes (find path)', () => {
   test('privacy: a terminal marker\'s free-text tail never reaches the stats', async () => {
     const stats = await collectKpiStats(buildCollections({
       dispatchHistory: createMockCollection([
-        { _id: 'h1', urlKey: 'secret-workspace', status: 'taken', rootItemId: 'h1', dispatchedAt: daysAgo(1), feedback: [marker('[done] MARKER-FREE-TEXT-TAIL', 0)] }
+        { _id: 'h1', urlKey: 'secret-workspace', status: 'taken', stepId: 'h1', dispatchedAt: daysAgo(1), feedback: [marker('[done] MARKER-FREE-TEXT-TAIL', 0)] }
       ])
     }), { lineageIdentity: NO_FOUNDERS, now: NOW, milestoneFunnelDeps: NO_MILESTONE_FUNNEL_DEPS });
 
@@ -1447,7 +1447,7 @@ describe('collectKpiStats (aggregation path, real MangoDB)', () => {
     // metric now needs the marker inside it.
     const collections = await realCollections({
       dispatchHistory: [{
-        _id: 'h1', rootItemId: 'h1', status: 'taken', dispatchedAt: daysAgo(2),
+        _id: 'h1', stepId: 'h1', status: 'taken', dispatchedAt: daysAgo(2),
         feedback: [
           { message: 'heartbeat', timestamp: daysAgo(2).toISOString(), telemetry: 'BULKY-HEARTBEAT-PAYLOAD' },
           { message: '[done] finished', timestamp: daysAgo(1).toISOString() }
@@ -1503,8 +1503,8 @@ describe('collectKpiStats (aggregation path, real MangoDB)', () => {
   test('issueIdentifier is an additive raw passthrough, via loadDispatchHistory', async () => {
     const collections = await realCollections({
       dispatchHistory: [
-        { _id: 'h1', rootItemId: 'h1', status: 'taken', dispatchedAt: daysAgo(1), harness: 'opencode', issueIdentifier: 'LIN-42', feedback: [] },
-        { _id: 'h2', rootItemId: 'h2', status: 'taken', dispatchedAt: daysAgo(1), feedback: [] } // no harness/issueIdentifier at all
+        { _id: 'h1', stepId: 'h1', status: 'taken', dispatchedAt: daysAgo(1), harness: 'opencode', issueIdentifier: 'LIN-42', feedback: [] },
+        { _id: 'h2', stepId: 'h2', status: 'taken', dispatchedAt: daysAgo(1), feedback: [] } // no harness/issueIdentifier at all
       ]
     });
     const rows = await loadDispatchHistory(collections.dispatchHistory);
@@ -1519,7 +1519,7 @@ describe('collectKpiStats (aggregation path, real MangoDB)', () => {
   test('usageEntry (via loadDispatchHistory) takes the LAST kind:usage entry — proven against the REAL pipeline, not a copy (N1)', async () => {
     const collections = await realCollections({
       dispatchHistory: [{
-        _id: 'h1', rootItemId: 'h1', status: 'taken', dispatchedAt: daysAgo(1),
+        _id: 'h1', stepId: 'h1', status: 'taken', dispatchedAt: daysAgo(1),
         feedback: [
           { message: 'heartbeat: still going', timestamp: daysAgo(2).toISOString(), kind: 'heartbeat' },
           { message: '[usage] {"costUsd":1}', timestamp: daysAgo(1.5).toISOString(), kind: 'usage' },
@@ -1542,7 +1542,7 @@ describe('collectKpiStats (aggregation path, real MangoDB)', () => {
   test('evidenceCount (via loadDispatchHistory) counts only kind:evidence entries — same N1 exposure as usageEntry', async () => {
     const collections = await realCollections({
       dispatchHistory: [{
-        _id: 'h1', rootItemId: 'h1', status: 'taken', dispatchedAt: daysAgo(1),
+        _id: 'h1', stepId: 'h1', status: 'taken', dispatchedAt: daysAgo(1),
         feedback: [
           { message: 'link A', timestamp: daysAgo(2).toISOString(), kind: 'evidence' },
           { message: '[usage] {}', timestamp: daysAgo(1.5).toISOString(), kind: 'usage' },
@@ -1563,7 +1563,7 @@ describe('collectKpiStats (aggregation path, real MangoDB)', () => {
   test('LIN-2253: ticketMarkerEntries (via loadDispatchHistory) $regexMatch-filters [ticket] markers server-side, proven against the REAL pipeline', async () => {
     const collections = await realCollections({
       dispatchHistory: [{
-        _id: 'h1', rootItemId: 'h1', status: 'taken', dispatchedAt: daysAgo(1),
+        _id: 'h1', stepId: 'h1', status: 'taken', dispatchedAt: daysAgo(1),
         feedback: [
           { message: '[ticket] LIN-920 started', timestamp: daysAgo(2).toISOString() },
           { message: '[usage] {"costUsd":1}', timestamp: daysAgo(1.5).toISOString(), kind: 'usage' },
@@ -1593,7 +1593,7 @@ describe('collectKpiStats (aggregation path, real MangoDB)', () => {
 
   test('the find-path and aggregation-path readers agree on the same seed (via loadDispatchHistory + the mock)', async () => {
     const seed = [{
-      _id: 'h1', rootItemId: 'h1', status: 'taken', dispatchedAt: daysAgo(1), harness: 'claude-code',
+      _id: 'h1', stepId: 'h1', status: 'taken', dispatchedAt: daysAgo(1), harness: 'claude-code',
       feedback: [
         { message: '[usage] {"costUsd":1}', timestamp: daysAgo(2).toISOString(), kind: 'usage' },
         { message: 'link A', timestamp: daysAgo(1).toISOString(), kind: 'evidence' }
@@ -1609,7 +1609,7 @@ describe('collectKpiStats (aggregation path, real MangoDB)', () => {
   });
 
   test('the $last and the find path pick the same usage entry when the last one does not parse (LIN-4134)', async () => {
-    const seed = [{ _id: 'u1', rootItemId: 'u1', status: 'taken', dispatchedAt: daysAgo(1), feedback: [
+    const seed = [{ _id: 'u1', stepId: 'u1', status: 'taken', dispatchedAt: daysAgo(1), feedback: [
       { message: '[usage] {"costUsd":1}', timestamp: daysAgo(2).toISOString(), kind: 'usage' },
       { message: '[usage] {not json', timestamp: daysAgo(1.5).toISOString(), kind: 'usage' }
     ] }];
@@ -1784,7 +1784,7 @@ describe('collectKpiStats — weekly slices and daily series (LIN-3710)', () => 
     }), { lineageIdentity: NO_FOUNDERS, now: NOW, milestoneFunnelDeps: NO_MILESTONE_FUNNEL_DEPS });
   }
   const row = (id, started, feedback, extra = {}) =>
-    ({ _id: id, rootItemId: id, status: 'taken', dispatchedAt: daysAgo(started), feedback, ...extra });
+    ({ _id: id, stepId: id, status: 'taken', dispatchedAt: daysAgo(started), feedback, ...extra });
   const lastDay = 29;
 
   test('weeklyFailed and weeklyAborted bucket on the start week and sum with done to weeklyResolved', async () => {
@@ -1792,7 +1792,7 @@ describe('collectKpiStats — weekly slices and daily series (LIN-3710)', () => 
       row('a-done', 1, [marker('[done] ok', 0)]),
       row('a-failed', 2, [marker('[failed] no', 1)]),
       row('a-target', 3, [], {}),
-      { _id: 'a-abort', rootItemId: 'a-abort', abort: true, abortTo: 'a-target', status: 'taken', dispatchedAt: daysAgo(3), feedback: [marker('[aborted] cancel', 2)] },
+      { _id: 'a-abort', stepId: 'a-abort', abort: true, abortTo: 'a-target', status: 'taken', dispatchedAt: daysAgo(3), feedback: [marker('[aborted] cancel', 2)] },
       // started 20d ago, finished late: stays in its start week (index 1)
       row('b-failed', 20, [marker('[failed] slow', 19)])
     ]);
@@ -1822,7 +1822,7 @@ describe('collectKpiStats — weekly slices and daily series (LIN-3710)', () => 
       row('e-failed', 3, [marker('[failed] x', 1)]),
       row('e-skipped', 3, [marker('[skipped] human', 1)]),
       row('e-target', 3, []),
-      { _id: 'e-abort', rootItemId: 'e-abort', abort: true, abortTo: 'e-target', status: 'taken', dispatchedAt: daysAgo(3), feedback: [marker('[aborted] cancel', 1)] },
+      { _id: 'e-abort', stepId: 'e-abort', abort: true, abortTo: 'e-target', status: 'taken', dispatchedAt: daysAgo(3), feedback: [marker('[aborted] cancel', 1)] },
       row('e-open', 3, []),
       row('e-notime', 3, [{ message: '[done] no timestamp' }]),
       row('e-ok', 3, [marker('[done] counted', 1)])

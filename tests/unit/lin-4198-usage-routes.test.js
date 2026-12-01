@@ -56,8 +56,8 @@ async function freshWorld() {
   // The raw collection comes from the store the app builds, so this file never names it.
   const usage = requestUsageStoreFor(db);
   const records = usage.collection;
-  await records.createIndex({ urlKey: 1, rootItemId: 1, requestId: 1 }, { unique: true });
-  await records.createIndex({ urlKey: 1, rootItemId: 1 });
+  await records.createIndex({ urlKey: 1, stepId: 1, requestId: 1 }, { unique: true });
+  await records.createIndex({ urlKey: 1, stepId: 1 });
   const harbour = new HarbourFeedbackTokenStore({ collection: db.collection('harbour-feedback-tokens') });
   return { db, dispatchQueueStore, proxyTokenStore, dispatchTokenStore, usage, harbour, history: db.collection('dispatch-history'), records };
 }
@@ -292,16 +292,16 @@ for (const lane of LANES) {
       const world = await freshWorld();
       const { id, headers } = await lane.takeAs(world);
       const hist = await world.history.findOne({ _id: id });
-      const anchor = hist.rootItemId ?? hist._id;
+      const anchor = hist.stepId ?? hist._id;
       const elsewhere = '00000000-0000-4000-8000-00000000beef';
       const out = await call(lane.app(world), 'POST', lane.path(id), {
         headers,
-        body: { rootItemId: elsewhere, records: [rec('m')] }
+        body: { stepId: elsewhere, records: [rec('m')] }
       });
       assert.equal(out.status, 200);
       const doc = await world.records.findOne({ requestId: 'm' });
-      assert.equal(doc.rootItemId, anchor, 'the body named a different lineage; the row decides');
-      assert.notEqual(doc.rootItemId, elsewhere);
+      assert.equal(doc.stepId, anchor, 'the body named a different lineage; the row decides');
+      assert.notEqual(doc.stepId, elsewhere);
     });
 
     test('the stored record carries the posting row’s itemId and issueIdentifier', async () => {

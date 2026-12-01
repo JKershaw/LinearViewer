@@ -269,7 +269,7 @@ describe('addFeedback wake enqueue (effect + once-only)', () => {
     const wakes = wakeItems(collection, historyCollection);
     assert.equal(wakes.length, 1, 'exactly one wake enqueued');
     assert.equal(wakes[0].followUpTo, 'parent-S1');
-    assert.equal(wakes[0].sessionId, 'parent-S1');
+    assert.equal(wakes[0].reportsTo, 'parent-S1'); // LIN-4626: stored as `reportsTo` (the raw row no longer carries `sessionId`)
     assert.equal(wakes[0].queueIfBusy, true);
     assert.equal(wakes[0].subscription, 'terminal-only', 'the emitted wake carries a schema-valid enum');
   });
@@ -490,7 +490,7 @@ describe('addFeedback wake — edge ownership across a follow-up repoint (LIN-10
     const wakes = wakesTo(collection, historyCollection, grandparent);
     assert.equal(wakes.length, 1, 'the terminal is NOT swallowed — one wake bubbles up-chain');
     assert.equal(wakes[0].followUpTo, grandparent, 'addressed to the GRANDPARENT (root edge), not the repointed sessionId');
-    assert.equal(wakes[0].sessionId, grandparent);
+    assert.equal(wakes[0].reportsTo, grandparent); // LIN-4626: stored as `reportsTo` (the raw row no longer carries `sessionId`)
     assert.ok(wakes[0].prompt.includes('LIN-1046'), 'carries the stepper child identifier from the root dispatch');
 
     // The honest terminal witness lands on the EDGE (root) doc, not the repoint item
@@ -581,7 +581,7 @@ describe('addFeedback wake — LIN-1165 self-loop guard', () => {
     await store.takeItem(wake._id, URL_KEY, 'token-w');
     // Close the loop on the resolved edge: R's own session points back at W, so the
     // OLD seam (guard on edgeDoc, not doc) would mint a wake addressed to W.
-    await store.historyCollection.updateOne({ _id: root._id }, { $set: { sessionId: wake._id } });
+    await store.historyCollection.updateOne({ _id: root._id }, { $set: { reportsTo: wake._id } }); // LIN-4626: the stored key
     return { wakeId: wake._id, rootId: root._id };
   }
 

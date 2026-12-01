@@ -6,7 +6,10 @@
 // stored one (authority `old`), then, after the STORED_KEYS flip (beat 3), `kind` and `unset` (authority `new`).
 import { describe, test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
+import { INVENTORY } from '../../lib/account-erasure.js';
+import { URLKEY_SOURCES } from '../../scripts/dry-run-urlkey-duplicates.mjs';
 import {
   RENAMED_COLLECTIONS, migrateStoredKeys, phaseRefusal, MIGRATION_PHASES, NEW_INDEXES, OLD_INDEXES, indexState, indexLabel
 } from '../../lib/stored-key-migration.js';
@@ -354,6 +357,20 @@ describe('LIN-4626: the indexes (step b, and the drops in step e)', () => {
     const after = await run(db, 'dry-run', 'new');
     assert.ok(after.indexes.state.old.every((i) => !i.present) && after.indexes.state.new.every((i) => i.present));
   });
+});
+
+describe('LIN-4626: the renamed collections stay in the three inventories (docs/areas/records.md)', () => {
+  // The migration renames fields inside these collections; it adds, drops and renames no collection, and keeps no
+  // progress collection of its own. Each stays in the account-erasure INVENTORY, the urlkey census's COLLECTION_CLASSES
+  // (tests/unit/urlkey-holders.test.js, not exported, so read as text) and the dry run's URLKEY_SOURCES.
+  const classes = readFileSync(new URL('./urlkey-holders.test.js', import.meta.url), 'utf8');
+  for (const { collection } of RENAMED_COLLECTIONS) {
+    test(`${collection} is in all three`, () => {
+      assert.ok(INVENTORY.some((e) => e.collection === collection), `${collection} in INVENTORY (lib/account-erasure.js)`);
+      assert.match(classes, new RegExp(`'${collection}': '[A-Z]'`), `${collection} in COLLECTION_CLASSES`);
+      assert.ok(URLKEY_SOURCES.some((src) => src.collection === collection), `${collection} in URLKEY_SOURCES (scripts/dry-run-urlkey-duplicates.mjs)`);
+    });
+  }
 });
 
 describe('LIN-4626: the operator script', () => {

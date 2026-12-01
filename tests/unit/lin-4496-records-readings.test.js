@@ -50,7 +50,7 @@ async function seed() {
     // build-9 was claimed and its leftover ran to completion: the row stays `taken` and its end is in lineageStatus, so
     // it holds nothing (LIN-4496 finding 339d6a7f). The projection must carry lineageStatus or this reads as held.
     { _id: 'build-9', urlKey: URL_KEY, kind: 'implementation', issueIdentifier: 'LIN-9', status: 'taken', heldWakeClaimedAt: iso(-100) },
-    { _id: 'leftover-4', urlKey: URL_KEY, kind: 'leftover', status: 'taken', lineageStatus: 'done', heldWakeFor: 'build-9' }
+    { _id: 'leftover-4', urlKey: URL_KEY, kind: 'leftover', status: 'taken', stepStatus: 'done', heldWakeFor: 'build-9' }
   ]);
   await db.collection('dispatch-queue').insertMany([
     { _id: 'leftover-1', urlKey: URL_KEY, kind: 'leftover', status: 'queued', heldWakeFor: 'build-7' },

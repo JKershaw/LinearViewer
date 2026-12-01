@@ -20,7 +20,7 @@ export function stubLineageIdentity(getRows) {
       : rows.filter(row => row.issueIdentifier === issueIdentifier);
     return hit.map(row => ({
       _id: row._id ?? row.id,
-      rootItemId: stepKeyOf(row),
+      stepId: stepKeyOf(row),
       status: row.status,
       abort: row.abort,
       kind: row.kind,

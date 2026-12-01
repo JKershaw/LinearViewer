@@ -26,7 +26,7 @@ import { DispatchQueueStore } from '../../lib/dispatch-store.js';
 import { DispatchTokenStore } from '../../lib/dispatch-tokens.js';
 import { ProxyTokenStore } from '../../lib/proxy-tokens.js';
 import { dispatchMintOptions } from '../../lib/stage-writes.js';
-import { WIRE_INPUTS, WIRE_NAME_CONFLICT } from '../../lib/wire-names.js';
+import { OLD_NAMES, STORED_KEYS, WIRE_INPUTS, WIRE_NAME_CONFLICT } from '../../lib/wire-names.js';
 import { oldNameUses, resetOldNameUses } from './helpers/old-name-uses.js';
 import { createMockCollection } from '../fixtures/mock-collection.js';
 import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
@@ -126,7 +126,9 @@ for (const [label, path, input, bodyOf] of [
           const res = await call('POST', path, bodyOf({ [name]: sup.body.id }));
           assert.equal(res.status, 201, `${name}: ${JSON.stringify(res.body)}`);
           const row = await rowOf(store, res.body.id);
-          assert.equal(row.sessionId, sup.body.id, `${name}: the stored reports-to edge is the supervisor`);
+          // LIN-4626 (R3): stored under the stored key (`reportsTo` since the flip), and the old name is no longer written.
+          assert.equal(row[STORED_KEYS.reportsTo], sup.body.id, `${name}: the stored reports-to edge is the supervisor`);
+          assert.ok(!(OLD_NAMES.reportsTo in row) || OLD_NAMES.reportsTo === STORED_KEYS.reportsTo, `${name}: the old name is not stored`);
           assert.equal(res.body.sessionId, sup.body.id, `${name}: the answer names the edge`);
           const ids = { supervisor: sup.body.id, row: res.body.id };
           results[name] = { row: stable(row, ids), answer: stable(res.body, ids) };
@@ -157,7 +159,7 @@ for (const [label, path, input, bodyOf] of [
         const sup = await call('POST', KICKOFF, { goal: 'stack walk', target: 'cli' });
         const res = await call('POST', path, bodyOf({ sessionId: sup.body.id, reportsTo: sup.body.id }));
         assert.equal(res.status, 201, JSON.stringify(res.body));
-        assert.equal((await rowOf(store, res.body.id)).sessionId, sup.body.id);
+        assert.equal((await rowOf(store, res.body.id))[STORED_KEYS.reportsTo], sup.body.id);
       });
     });
 
@@ -166,7 +168,7 @@ for (const [label, path, input, bodyOf] of [
       await serve(proxyApp(store), async (call) => {
         const res = await call('POST', path, bodyOf({}));
         assert.equal(res.status, 201, JSON.stringify(res.body));
-        assert.equal((await rowOf(store, res.body.id)).sessionId, null);
+        assert.equal((await rowOf(store, res.body.id))[STORED_KEYS.reportsTo], null);
         assert.equal(res.body.sessionId, null);
       });
       assert.equal(usesOf(input, 'sessionId'), 0);
@@ -226,7 +228,7 @@ describe('LIN-4624: a child-autopilot kickoff with `sessionId` and `subscription
         const child = await call('POST', KICKOFF, { goal: 'ship LIN-7', target: 'cli', [name]: coord.body.id, subscription: 'everything' });
         assert.equal(child.status, 201, JSON.stringify(child.body));
         const row = await rowOf(store, child.body.id);
-        assert.equal(row.sessionId, coord.body.id);
+        assert.equal(row[STORED_KEYS.reportsTo], coord.body.id);
         assert.equal(row.subscription, 'everything');
         // The kickoff's own answer names the child's own id as its `sessionId` (the id its workers carry, LIN-569).
         await store.takeItem(child.body.id, URL_KEY, 'runner');
@@ -256,7 +258,7 @@ describe('LIN-4624: a child-autopilot kickoff with `sessionId` and `subscription
     await serve(proxyApp(store), async (call) => {
       const res = await call('POST', KICKOFF, { goal: 'stack walk', target: 'cli' });
       assert.equal(res.status, 201, JSON.stringify(res.body));
-      assert.equal((await rowOf(store, res.body.id)).sessionId, null);
+      assert.equal((await rowOf(store, res.body.id))[STORED_KEYS.reportsTo], null);
     });
   });
 });
@@ -331,7 +333,7 @@ describe('LIN-4624: the session-auth dispatch twin takes `sessionId` and `report
         answers.push(stable(res.body, { row: res.body.item?.id }));
       }
     });
-    assert.equal(captured[0].sessionId, SUP);
+    assert.equal(captured[0][STORED_KEYS.reportsTo], SUP);
     assert.deepEqual(stable(captured[1]), stable(captured[0]));
     assert.deepEqual(answers[1], answers[0]);
     assert.equal(usesOf(WIRE_INPUTS.DISPATCH, 'sessionId'), 1);
@@ -347,7 +349,7 @@ describe('LIN-4624: the session-auth dispatch twin takes `sessionId` and `report
       assert.equal(captured.length, 0);
       const plain = await call('POST', PATH, { prompt: 'run me', target: 'dash' });
       assert.equal(plain.status, 201, JSON.stringify(plain.body));
-      assert.equal(captured[0].sessionId, null);
+      assert.equal(captured[0][STORED_KEYS.reportsTo], null);
     });
   });
 });
@@ -390,7 +392,10 @@ describe('LIN-4624: both feedback routes take `rootItemId` and `stepId` as one f
         await serve(app, async (call) => {
           const res = await call('POST', pathOf(item._id), { message: 'progress', [name]: STEP }, headers);
           assert.equal(res.status, 200, `${name}: ${JSON.stringify(res.body)}`);
-          entries[name] = { answer: res.body, tag: (await rowOf(store, item._id)).feedback.at(-1).rootItemId };
+          // LIN-4626 (R3): the tag is stored under the stored key (`stepId` since the flip), the old name no longer written.
+          const stored = (await rowOf(store, item._id)).feedback.at(-1);
+          assert.ok(!(OLD_NAMES.stepId in stored), `${name}: the old tag name is not stored`);
+          entries[name] = { answer: res.body, tag: stored[STORED_KEYS.stepId] };
         });
       }
       assert.equal(entries.rootItemId.tag, STEP, 'the entry is tagged with the step');
@@ -641,6 +646,9 @@ describe('LIN-4624: the records routes take `"run"` and `"pass"` as one field', 
     const tokenStore = new ProxyTokenStore({ collection });
     tokenStore.setOwnerCheck(async () => ({ status: 'owner' }));
     const minted = await tokenStore.createToken(RK, { ...dispatchMintOptions({ runRecordId: 'row-impl' }), scope: 'readWrite', createdBy: 'acc-john' });
+    // LIN-4626 (R3): a mint now stores only `passId`; the shape a credential minted before R1 holds is set by hand.
+    assert.equal((await collection.findOne({ _id: minted.tokenId })).passId, 'row-impl', 'a mint stores the new name');
+    await collection.updateOne({ _id: minted.tokenId }, { $set: { runRecordId: 'row-impl' }, $unset: { passId: '' } });
     assert.equal((await collection.findOne({ _id: minted.tokenId })).runRecordId, 'row-impl', 'the stored shape before R1');
     const preR1 = await tokenStore.validateToken(minted.token, { touch: false });
     assert.equal(preR1.runRecordId, 'row-impl');

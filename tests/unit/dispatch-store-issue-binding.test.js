@@ -31,9 +31,9 @@ const QUEUE_KEYS_GOLDEN = [
   'harness', 'issueId', 'issueIdentifier', 'issueTitle', 'issueUrl', 'kind',
   'maxTasks', 'model', 'periodicalId', 'presetConfig',
   'presetName', 'producingItemAttempt', 'producingItemId', 'prompt', 'promptName',
-  'queueIfBusy', 'repo', 'rootItemId', 'sessionGroupId', 'sessionId', 'stopAt',
+  'queueIfBusy', 'repo', 'stopAt',
   'subscription', 'target', 'terminal', 'urlKey', 'variant', 'waitForFollowUps',
-  // LIN-4624: every row is written under the new names beside the old during the window (lib/wire-names.js).
+  // LIN-4626 (R3): every row is stored under the new names only (R1's window wrote the old ones beside them).
   'reportsTo', 'runId', 'stepId',
 ].sort();
 
@@ -41,16 +41,14 @@ const HISTORY_KEYS_GOLDEN = [
   '_id', 'abort', 'abortTo', 'cascade', 'consumerLastSeenAt', 'dispatchedAt',
   'dispatchedBy', 'effort', 'feedbackDigest', 'feedbackVersion', 'followUpTo',
   'force', 'harness', 'issueId', 'issueIdentifier', 'issueTitle', 'issueUrl',
-  'kind', 'lineageBasis', 'lineageCompletedAt', 'lineageFeedbackCount', 'lineageStatus',
-  'lineageStatusBasis', 'maxTasks', 'model', 'periodicalId',
+  'kind', 'maxTasks', 'model', 'periodicalId',
   'presetConfig', 'presetName', 'producingItemAttempt', 'producingItemId',
-  'prompt', 'promptName', 'queueIfBusy', 'repo', 'resolvedAt', 'rootItemId',
-  'sessionGroupId', 'sessionId', 'status',
+  'prompt', 'promptName', 'queueIfBusy', 'repo', 'resolvedAt', 'status',
   // LIN-4620: every row stores its step's state, last activity and the rule version it was derived under.
   'stepLastActivityAt', 'stepRuleVersion', 'stepState', 'stopAt', 'subscription',
   'takenByTokenId', 'takenByTokenLabel', 'target', 'terminal', 'trimHistory',
   'urlKey', 'variant', 'waitForFollowUps',
-  // LIN-4624: the new names beside the old during the window (lib/wire-names.js).
+  // LIN-4626 (R3): the new names only (R1's window wrote the old ones beside them).
   'reportsTo', 'runId', 'stepId', 'stepBasis', 'stepCompletedAt', 'stepFeedbackCount', 'stepStatus', 'stepStatusBasis',
 ].sort();
 

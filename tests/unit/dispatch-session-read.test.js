@@ -74,8 +74,8 @@ describe('readSessionById', () => {
     const loose = await store.addItem(URL_KEY, { prompt: 'standalone', issueIdentifier: 'LIN-9' });
     await store.takeItem(loose._id, URL_KEY, 't');
     // A pre-LIN-1341 row: no durable group id, so the group read cannot reach it either (LIN-3975).
-    await queue.updateOne({ _id: loose._id }, { $set: { sessionGroupId: null } });
-    await history.updateOne({ _id: loose._id }, { $set: { sessionGroupId: null } });
+    await queue.updateOne({ _id: loose._id }, { $set: { runId: null } });
+    await history.updateOne({ _id: loose._id }, { $set: { runId: null } });
     // A store with no point read of the root (the defensive case): nothing to scope by.
     const blind = { ...deps, dispatchStore: new Proxy(deps.dispatchStore, { get: (t, p) => (p === 'getItemStatus' ? undefined : t[p]) }) };
 

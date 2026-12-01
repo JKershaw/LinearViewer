@@ -57,7 +57,7 @@ describe('ticket-closed-clear (LIN-3399)', () => {
 
   // A blocked, quiet row with an open ruling on LIN-1.
   const seedBlocked = (id = 'b1', o = {}) => history.insertOne({
-    _id: id, urlKey: 'acme', issueIdentifier: 'LIN-1', issueId: 'iid-1', rootItemId: id, kind: 'implementation', status: 'taken',
+    _id: id, urlKey: 'acme', issueIdentifier: 'LIN-1', issueId: 'iid-1', stepId: id, kind: 'implementation', status: 'taken',
     dispatchedAt: mins(300), resolvedAt: mins(299), bookkeeping: null, feedback: [
       { kind: 'decision', message: JSON.stringify({ decision_id: `dec-${id}`, question: 'q', options: [] }), timestamp: mins(290) },
       { message: '[blocked] waiting', timestamp: mins(280) }], ...o
@@ -149,8 +149,8 @@ describe('ticket-closed-clear (LIN-3399)', () => {
 
   test('--execute is refused while the lineage selector still has writable rows, and nothing is written', async () => {
     // A taken row dispatched before its lineage's terminal: LIN-3365's backfill would stamp it.
-    await history.insertOne({ _id: 'P', urlKey: 'acme', issueIdentifier: 'LIN-1', rootItemId: 'P', kind: 'implementation', status: 'taken', dispatchedAt: mins(400), resolvedAt: mins(399), followUpTo: null, bookkeeping: null, feedback: [{ message: '[done] ok', timestamp: mins(390), rootItemId: 'P' }] });
-    await history.insertOne({ _id: 'beat', urlKey: 'acme', issueIdentifier: 'LIN-1', rootItemId: 'P', kind: 'implementation', status: 'taken', dispatchedAt: mins(395), resolvedAt: mins(394), followUpTo: 'P', bookkeeping: null, feedback: [] });
+    await history.insertOne({ _id: 'P', urlKey: 'acme', issueIdentifier: 'LIN-1', stepId: 'P', kind: 'implementation', status: 'taken', dispatchedAt: mins(400), resolvedAt: mins(399), followUpTo: null, bookkeeping: null, feedback: [{ message: '[done] ok', timestamp: mins(390), stepId: 'P' }] });
+    await history.insertOne({ _id: 'beat', urlKey: 'acme', issueIdentifier: 'LIN-1', stepId: 'P', kind: 'implementation', status: 'taken', dispatchedAt: mins(395), resolvedAt: mins(394), followUpTo: 'P', bookkeeping: null, feedback: [] });
     await seedBlocked();
     const before = await written();
     await assert.rejects(run({ execute: true }), (e) => e instanceof LineageBackfillPendingError && e.pending >= 1);

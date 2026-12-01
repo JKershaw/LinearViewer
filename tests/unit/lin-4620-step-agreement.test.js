@@ -301,7 +301,7 @@ async function readTaskPage() {
     // The timeline over one lane per step, as the cost read gives it, with the page's open sessions (LIN-4405).
     const steps = new Map();
     for (const l of loops) { const k = l.lineageId ?? l.loopId; if (!steps.has(k)) steps.set(k, []); steps.get(k).push(l); }
-    const sessions = [...steps].map(([rootItemId, ls]) => ({ rootItemId, kind: ls[0].kind, dispatches: ls.map(l => ({ itemId: l.loopId, kind: l.kind, dispatchedAt: l.dispatchedAt, requests: 0 })) }));
+    const sessions = [...steps].map(([rootItemId, ls]) => ({ stepId: rootItemId, kind: ls[0].kind, dispatches: ls.map(l => ({ itemId: l.loopId, kind: l.kind, dispatchedAt: l.dispatchedAt, requests: 0 })) }));
     const timeline = taskTimeline({ sessions, openItemIds: openItemIdsOf(model), openStates: openStatesOf(model), now: new Date(NOW) });
     const laneOf = new Map();
     for (const lane of timeline.lanes) for (const [k, ls] of steps) if (k === lane.id) for (const l of ls) laneOf.set(l.loopId, lane);
@@ -811,7 +811,7 @@ describe('LIN-4623: the pass records read the rule (the run-records seam over th
       const entry = doc.feedback[doc.feedback.length - 1];
       const steps = await stepsAfterEntry([store.collection, store.historyCollection], doc, entry);
       // Each row is read as a stage run of its own (its own run id), so the end the seam makes is visible.
-      await seam.onFeedback({ ...doc, kind: 'review', runRecordId: id }, entry, doc.feedback, steps);
+      await seam.onFeedback({ ...doc, kind: 'review', passId: id }, entry, doc.feedback, steps);
       got[id] = ended.get(id) ?? null;
     }
     assert.deepEqual(got, RUN_END);
@@ -894,7 +894,7 @@ describe('LIN-4623: computeWait reads the rule (the liveness detectors\' wait st
 
   test('the closed stamp: a parked step closed by a closer reads terminal on the detectors and stopped (closed) by the rule', async () => {
     const parked = CASES.map(c => structuredClone(c.row)).map(r => (r.id === 'd-worker-2'
-      ? { ...r, feedback: [...r.feedback, { message: '[pending] waiting on CI', rootItemId: 'd-worker-2', timestamp: ago(3) }], bookkeeping: { at: ago(2), by: 'harbour', reason: 'ticket-closed' } }
+      ? { ...r, feedback: [...r.feedback, { message: '[pending] waiting on CI', stepId: 'd-worker-2', timestamp: ago(3) }], bookkeeping: { at: ago(2), by: 'harbour', reason: 'ticket-closed' } }
       : r));
     const { out, stepOf } = rowsByStep(parked);
     assert.equal(waitStateOf(stepOf('d-worker-2'), { now: NOW, rowsByLineage: out }).kind, 'terminal', 'a closed step is not waiting');

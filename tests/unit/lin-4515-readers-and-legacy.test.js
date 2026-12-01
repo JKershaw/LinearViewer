@@ -179,7 +179,7 @@ describe('the change PR reader: one path, the workspace\'s credential', () => {
     const [change] = await store.find(URL_KEY, { kind: 'change', inRef: taskId });
     assert.equal(change.fields.head, 'H7', 'the head came from the workspace reader');
     assert.equal(seen[0].token, 'ghs_install', 'and it was read with the owner installation token');
-    assert.equal(change.run, RUN);
+    assert.equal(change.pass, RUN);
   });
 
   test('an unresolved workspace reads anonymously: a private repo is written headless, never guessed', async () => {

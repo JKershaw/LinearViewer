@@ -24,10 +24,10 @@ const TOKEN = 'tok';
 const at = (m) => new Date(Date.UTC(2026, 7, 1, 0, m, 0, 0));
 
 const row = (id, o = {}) => ({
-  _id: id, rootItemId: id, kind: 'wake', status: 'taken', dispatchedAt: at(1), resolvedAt: at(2),
+  _id: id, stepId: id, kind: 'wake', status: 'taken', dispatchedAt: at(1), resolvedAt: at(2),
   followUpTo: null, bookkeeping: null, feedback: [], ...o
 });
-const fb = (m, message, rootItemId) => ({ message, timestamp: at(m), ...(rootItemId ? { rootItemId } : {}) });
+const fb = (m, message, rootItemId) => ({ message, timestamp: at(m), ...(rootItemId ? { stepId: rootItemId } : {}) });
 const ids = (sel) => sel.closes.map(c => c.id).sort();
 
 describe('selectLineageCloses (pure)', () => {
@@ -39,12 +39,12 @@ describe('selectLineageCloses (pure)', () => {
   test('lineage-terminal: closes earlier taken members, not later-dispatched / later-taken / stamped / non-member / no-root rows', () => {
     const rows = [
       row('P', { kind: 'implementation', dispatchedAt: at(0), resolvedAt: at(0), feedback: [fb(3, 'hb', 'P'), fb(9, '[done] ok', 'P')] }),
-      row('beat', { kind: 'implementation', followUpTo: 'P', rootItemId: 'P', dispatchedAt: at(2), resolvedAt: at(3) }),
-      row('after-dispatch', { kind: 'implementation', followUpTo: 'P', rootItemId: 'P', dispatchedAt: at(12), resolvedAt: at(13) }),
-      row('taken-after', { kind: 'implementation', followUpTo: 'P', rootItemId: 'P', dispatchedAt: at(2), resolvedAt: at(11) }),
-      row('stamped', { kind: 'implementation', followUpTo: 'P', rootItemId: 'P', bookkeeping: { at: at(5) } }),
-      row('other', { kind: 'implementation', rootItemId: 'Q' }),
-      row('noroot', { kind: 'implementation', rootItemId: undefined })
+      row('beat', { kind: 'implementation', followUpTo: 'P', stepId: 'P', dispatchedAt: at(2), resolvedAt: at(3) }),
+      row('after-dispatch', { kind: 'implementation', followUpTo: 'P', stepId: 'P', dispatchedAt: at(12), resolvedAt: at(13) }),
+      row('taken-after', { kind: 'implementation', followUpTo: 'P', stepId: 'P', dispatchedAt: at(2), resolvedAt: at(11) }),
+      row('stamped', { kind: 'implementation', followUpTo: 'P', stepId: 'P', bookkeeping: { at: at(5) } }),
+      row('other', { kind: 'implementation', stepId: 'Q' }),
+      row('noroot', { kind: 'implementation', stepId: undefined })
     ];
     const sel = selectLineageCloses(rows);
     assert.deepEqual(ids(sel), ['beat']);
@@ -55,7 +55,7 @@ describe('selectLineageCloses (pure)', () => {
   test('a later [blocked] on the terminal row cannot hide its [done] (all entries scanned)', () => {
     const rows = [
       row('P', { kind: 'implementation', dispatchedAt: at(0), resolvedAt: at(0), feedback: [fb(3, '[done] ok', 'P'), fb(4, '[blocked] again', 'P')] }),
-      row('beat', { kind: 'implementation', followUpTo: 'P', rootItemId: 'P', dispatchedAt: at(1), resolvedAt: at(2) })
+      row('beat', { kind: 'implementation', followUpTo: 'P', stepId: 'P', dispatchedAt: at(1), resolvedAt: at(2) })
     ];
     assert.deepEqual(ids(selectLineageCloses(rows)), ['beat']);
   });
@@ -63,7 +63,7 @@ describe('selectLineageCloses (pure)', () => {
   test('[skipped] is not a lineage-closing terminal', () => {
     const rows = [
       row('P', { kind: 'implementation', dispatchedAt: at(0), resolvedAt: at(0), feedback: [fb(3, '[skipped] human-continued session s (x)', 'P')] }),
-      row('beat', { kind: 'implementation', followUpTo: 'P', rootItemId: 'P', dispatchedAt: at(1), resolvedAt: at(2) })
+      row('beat', { kind: 'implementation', followUpTo: 'P', stepId: 'P', dispatchedAt: at(1), resolvedAt: at(2) })
     ];
     assert.deepEqual(ids(selectLineageCloses(rows)), []);
   });
@@ -71,7 +71,7 @@ describe('selectLineageCloses (pure)', () => {
   test('handed-on: closes earlier kind:wake rows only, never a non-wake follow-up', () => {
     const rows = [
       row('old-wake', { dispatchedAt: at(1), resolvedAt: at(2), feedback: [fb(3, 'hb', 'R')] }),
-      row('old-beat', { kind: 'implementation', followUpTo: 'old-wake', rootItemId: 'R', dispatchedAt: at(1), resolvedAt: at(2) }),
+      row('old-beat', { kind: 'implementation', followUpTo: 'old-wake', stepId: 'R', dispatchedAt: at(1), resolvedAt: at(2) }),
       row('new-wake', { dispatchedAt: at(5), resolvedAt: at(6), feedback: [fb(7, 'first tagged', 'R')] })
     ];
     const sel = selectLineageCloses(rows);
@@ -90,8 +90,8 @@ describe('selectLineageCloses (pure)', () => {
   test('own terminal as of T: a row that ended before the event is not closed; one that ends after is, flagged ownTerminalNow', () => {
     const rows = [
       row('P', { kind: 'implementation', dispatchedAt: at(0), resolvedAt: at(0), feedback: [fb(9, '[done] ok', 'P')] }),
-      row('ended-before', { kind: 'implementation', followUpTo: 'P', rootItemId: 'P', dispatchedAt: at(1), resolvedAt: at(2), feedback: [fb(5, '[failed] x', 'P')] }),
-      row('ends-after', { kind: 'implementation', followUpTo: 'P', rootItemId: 'P', dispatchedAt: at(1), resolvedAt: at(2), feedback: [fb(10, '[done] late', 'P')] })
+      row('ended-before', { kind: 'implementation', followUpTo: 'P', stepId: 'P', dispatchedAt: at(1), resolvedAt: at(2), feedback: [fb(5, '[failed] x', 'P')] }),
+      row('ends-after', { kind: 'implementation', followUpTo: 'P', stepId: 'P', dispatchedAt: at(1), resolvedAt: at(2), feedback: [fb(10, '[done] late', 'P')] })
     ];
     const sel = selectLineageCloses(rows);
     // (P itself is legitimately closed by ended-before's [failed] at 5: it had no terminal yet.)
@@ -103,7 +103,7 @@ describe('selectLineageCloses (pure)', () => {
   test('an unreadable anchor leaves the row open and counted (membership-unresolved)', () => {
     const rows = [
       row('P', { kind: 'implementation', dispatchedAt: at(0), resolvedAt: at(0), feedback: [fb(9, '[done] ok', 'P')] }),
-      row('orphan', { kind: 'implementation', followUpTo: 'missing-anchor', rootItemId: 'P', dispatchedAt: at(1), resolvedAt: at(2), feedback: [fb(12, 'hb', 'P')] })
+      row('orphan', { kind: 'implementation', followUpTo: 'missing-anchor', stepId: 'P', dispatchedAt: at(1), resolvedAt: at(2), feedback: [fb(12, 'hb', 'P')] })
     ];
     const sel = selectLineageCloses(rows);
     assert.deepEqual(ids(sel), []);
@@ -114,9 +114,9 @@ describe('selectLineageCloses (pure)', () => {
     // X posts [done] untagged-at-first under root A, later re-roots to B. The
     // [done] at 5 belongs to A: it closes A's members, not B's.
     const rows = [
-      row('X', { kind: 'implementation', rootItemId: 'B', dispatchedAt: at(0), resolvedAt: at(0), feedback: [fb(1, 'hb', 'A'), fb(5, '[done] x'), fb(8, 'hb', 'B')] }),
-      row('a-member', { kind: 'implementation', followUpTo: 'X', rootItemId: 'A', dispatchedAt: at(2), resolvedAt: at(3), feedback: [fb(3, 'hb', 'A')] }),
-      row('b-member', { kind: 'implementation', followUpTo: 'X', rootItemId: 'B', dispatchedAt: at(2), resolvedAt: at(3), feedback: [fb(3, 'hb', 'B')] })
+      row('X', { kind: 'implementation', stepId: 'B', dispatchedAt: at(0), resolvedAt: at(0), feedback: [fb(1, 'hb', 'A'), fb(5, '[done] x'), fb(8, 'hb', 'B')] }),
+      row('a-member', { kind: 'implementation', followUpTo: 'X', stepId: 'A', dispatchedAt: at(2), resolvedAt: at(3), feedback: [fb(3, 'hb', 'A')] }),
+      row('b-member', { kind: 'implementation', followUpTo: 'X', stepId: 'B', dispatchedAt: at(2), resolvedAt: at(3), feedback: [fb(3, 'hb', 'B')] })
     ];
     assert.deepEqual(ids(selectLineageCloses(rows)), ['a-member']);
   });
@@ -152,9 +152,9 @@ describe('parity: live closers vs selectLineageCloses on replayed events (real M
           let seed = ev.id;
           if (ev.kind !== 'wake' && ev.followUpTo) {
             const anchor = await history.findOne({ _id: ev.followUpTo }) || minted.get(ev.followUpTo);
-            seed = anchor?.rootItemId || ev.followUpTo;
+            seed = anchor?.stepId || ev.followUpTo;
           }
-          minted.set(ev.id, { _id: ev.id, rootItemId: seed, kind: ev.kind, followUpTo: ev.followUpTo || null, dispatchedAt: at(ev.t) });
+          minted.set(ev.id, { _id: ev.id, stepId: seed, kind: ev.kind, followUpTo: ev.followUpTo || null, dispatchedAt: at(ev.t) });
         } else if (ev.op === 'take') {
           const m = minted.get(ev.id);
           await history.insertOne({
@@ -162,7 +162,7 @@ describe('parity: live closers vs selectLineageCloses on replayed events (real M
             bookkeeping: null, takenByTokenLabel: TOKEN, takenByTokenId: null
           });
         } else if (ev.op === 'post') {
-          const r = await store.addFeedback(ev.id, URL_KEY, { message: ev.message, rootItemId: ev.root }, TOKEN);
+          const r = await store.addFeedback(ev.id, URL_KEY, { message: ev.message, stepId: ev.root }, TOKEN);
           assert.ok(r?.success, `post ${ev.id}@${ev.t}`);
         }
       }
@@ -302,7 +302,7 @@ describe('selectLineageCloses — junk timestamps fail closed (LIN-3456 characte
     for (const junk of JUNK) {
       const rows = [
         row('P', { kind: 'implementation', dispatchedAt: at(0), resolvedAt: at(0), feedback: [fb(3, 'hb', 'P'), fb(9, '[done] ok', 'P')] }),
-        row('beat', { kind: 'implementation', followUpTo: 'P', rootItemId: 'P', dispatchedAt: at(2), resolvedAt: junk })
+        row('beat', { kind: 'implementation', followUpTo: 'P', stepId: 'P', dispatchedAt: at(2), resolvedAt: junk })
       ];
       const sel = selectLineageCloses(rows);
       assert.deepEqual(ids(sel), [], `resolvedAt=${String(junk)} must not close`);
@@ -313,7 +313,7 @@ describe('selectLineageCloses — junk timestamps fail closed (LIN-3456 characte
   test('control: the same row with a valid resolvedAt before the event is closed', () => {
     const rows = [
       row('P', { kind: 'implementation', dispatchedAt: at(0), resolvedAt: at(0), feedback: [fb(3, 'hb', 'P'), fb(9, '[done] ok', 'P')] }),
-      row('beat', { kind: 'implementation', followUpTo: 'P', rootItemId: 'P', dispatchedAt: at(2), resolvedAt: at(3) })
+      row('beat', { kind: 'implementation', followUpTo: 'P', stepId: 'P', dispatchedAt: at(2), resolvedAt: at(3) })
     ];
     assert.deepEqual(ids(selectLineageCloses(rows)), ['beat']);
   });
@@ -321,8 +321,8 @@ describe('selectLineageCloses — junk timestamps fail closed (LIN-3456 characte
   test('a terminal entry with a junk timestamp is not an event (nothing closes)', () => {
     for (const junk of JUNK) {
       const rows = [
-        row('P', { kind: 'implementation', dispatchedAt: at(0), resolvedAt: at(0), feedback: [{ message: '[done] ok', rootItemId: 'P', timestamp: junk }] }),
-        row('beat', { kind: 'implementation', followUpTo: 'P', rootItemId: 'P', dispatchedAt: at(2), resolvedAt: at(3) })
+        row('P', { kind: 'implementation', dispatchedAt: at(0), resolvedAt: at(0), feedback: [{ message: '[done] ok', stepId: 'P', timestamp: junk }] }),
+        row('beat', { kind: 'implementation', followUpTo: 'P', stepId: 'P', dispatchedAt: at(2), resolvedAt: at(3) })
       ];
       assert.deepEqual(ids(selectLineageCloses(rows)), [], `timestamp=${String(junk)}`);
     }
@@ -333,8 +333,8 @@ describe('selectLineageCloses — junk timestamps fail closed (LIN-3456 characte
       const rows = [
         row('P', { kind: 'implementation', dispatchedAt: at(0), resolvedAt: at(0), feedback: [fb(3, 'hb', 'P'), fb(9, '[done] ok', 'P')] }),
         row('c', {
-          kind: 'implementation', followUpTo: 'P', rootItemId: 'P', dispatchedAt: at(2), resolvedAt: at(4),
-          feedback: [fb(3, 'hb', 'P'), { message: 'hb', rootItemId: 'OTHER', timestamp: junk }]
+          kind: 'implementation', followUpTo: 'P', stepId: 'P', dispatchedAt: at(2), resolvedAt: at(4),
+          feedback: [fb(3, 'hb', 'P'), { message: 'hb', stepId: 'OTHER', timestamp: junk }]
         })
       ];
       const sel = selectLineageCloses(rows);
@@ -347,7 +347,7 @@ describe('selectLineageCloses — junk timestamps fail closed (LIN-3456 characte
       const rows = [
         row('P', { kind: 'implementation', dispatchedAt: at(0), resolvedAt: at(0), feedback: [fb(3, 'hb', 'P'), fb(9, '[done] ok', 'P')] }),
         row('c', {
-          kind: 'implementation', followUpTo: 'P', rootItemId: 'P', dispatchedAt: at(2), resolvedAt: at(4),
+          kind: 'implementation', followUpTo: 'P', stepId: 'P', dispatchedAt: at(2), resolvedAt: at(4),
           feedback: [fb(3, 'hb', 'P'), { message: '[failed] x', timestamp: junk }]
         })
       ];
@@ -364,10 +364,10 @@ describe('selectLineageCloses — junk timestamps fail closed (LIN-3456 characte
     // entry (minute 5), so the control records the miss; with a junk timestamp
     // there is no first-tagged bound and nothing is recorded.
     const rowsWith = (taggedTimestamp) => [
-      row('Q', { kind: 'implementation', rootItemId: 'Q', dispatchedAt: at(0), resolvedAt: at(0), feedback: [fb(4, '[done] ok', 'Q')] }),
+      row('Q', { kind: 'implementation', stepId: 'Q', dispatchedAt: at(0), resolvedAt: at(0), feedback: [fb(4, '[done] ok', 'Q')] }),
       row('c', {
-        kind: 'implementation', followUpTo: 'MISSING-ANCHOR', rootItemId: 'X', dispatchedAt: at(2), resolvedAt: at(3),
-        feedback: [{ message: 'hb', rootItemId: 'X', timestamp: taggedTimestamp }]
+        kind: 'implementation', followUpTo: 'MISSING-ANCHOR', stepId: 'X', dispatchedAt: at(2), resolvedAt: at(3),
+        feedback: [{ message: 'hb', stepId: 'X', timestamp: taggedTimestamp }]
       })
     ];
     const control = selectLineageCloses(rowsWith(at(5)));
@@ -393,7 +393,7 @@ describe('selectLineageCloses — junk timestamps fail closed (LIN-3456 characte
     for (const junk of JUNK) {
       const rows = [
         row('P', { kind: 'implementation', dispatchedAt: at(0), resolvedAt: at(0), feedback: [fb(3, 'hb', 'P'), fb(9, '[done] ok', 'P')] }),
-        row('beat', { kind: 'implementation', followUpTo: 'P', rootItemId: 'P', dispatchedAt: junk, resolvedAt: at(3) })
+        row('beat', { kind: 'implementation', followUpTo: 'P', stepId: 'P', dispatchedAt: junk, resolvedAt: at(3) })
       ];
       const sel = selectLineageCloses(rows);
       assert.deepEqual(ids(sel), []);
@@ -411,8 +411,8 @@ describe('selectLineageCloses — junk timestamps fail closed (LIN-3456 characte
       const rows = [
         row('P', { kind: 'implementation', dispatchedAt: at(0), resolvedAt: at(0), feedback: [fb(3, 'hb', 'P'), fb(9, '[done] ok', 'P')] }),
         row('c', {
-          kind: 'implementation', followUpTo: 'P', rootItemId: 'P', dispatchedAt: at(2), resolvedAt: at(4),
-          feedback: [{ message: 'hb', rootItemId: 'OTHER', timestamp: junk }]
+          kind: 'implementation', followUpTo: 'P', stepId: 'P', dispatchedAt: at(2), resolvedAt: at(4),
+          feedback: [{ message: 'hb', stepId: 'OTHER', timestamp: junk }]
         })
       ];
       assert.deepEqual(ids(selectLineageCloses(rows)), ['c'], `timestamp=${String(junk)}: membership falls back to the seed`);
@@ -431,11 +431,11 @@ describe('selectLineageCloses — junk timestamps fail closed (LIN-3456 characte
 
   test('unresolved seed: a junk tagged timestamp disables the pre-first-tag scan, even for pre-1970 events (firstTaggedMs guard)', () => {
     const rowsWith = (taggedTimestamp) => [
-      row('Q', { kind: 'implementation', rootItemId: 'Q', dispatchedAt: early(-20000), resolvedAt: early(-20000),
-        feedback: [{ message: '[done] ok', rootItemId: 'Q', timestamp: early(-5000) }] }),
+      row('Q', { kind: 'implementation', stepId: 'Q', dispatchedAt: early(-20000), resolvedAt: early(-20000),
+        feedback: [{ message: '[done] ok', stepId: 'Q', timestamp: early(-5000) }] }),
       row('c', {
-        kind: 'implementation', followUpTo: 'MISSING-ANCHOR', rootItemId: 'X', dispatchedAt: early(-10000), resolvedAt: early(-9000),
-        feedback: [{ message: 'hb', rootItemId: 'X', timestamp: taggedTimestamp }]
+        kind: 'implementation', followUpTo: 'MISSING-ANCHOR', stepId: 'X', dispatchedAt: early(-10000), resolvedAt: early(-9000),
+        feedback: [{ message: 'hb', stepId: 'X', timestamp: taggedTimestamp }]
       })
     ];
     assert.deepEqual(selectLineageCloses(rowsWith(early(-1000))).skippedIds['membership-unresolved'], ['c'], 'control: a real first-tag bound records the miss');

@@ -70,32 +70,32 @@ describe('LIN-4556 characterization: the stored un-keyed entry', () => {
     assert.equal(entry.urlLabel, null);
     assert.ok(entry.timestamp instanceof Date && entry.timestamp.getTime() >= before);
     assert.equal(row.feedbackVersion, 1);
-    assert.equal(row.lineageFeedbackCount, 1);
+    assert.equal(row.stepFeedbackCount, 1);
   });
 
-  test('url, urlLabel, kind and rootItemId are stored as given, kind and rootItemId only when present, in that key order', async () => {
+  test('url, urlLabel, kind and the step tag (stepId) are stored as given, kind and the tag only when present, in that key order', async () => {
     const store = makeStore();
     const item = await takenItem(store);
 
     await store.addFeedback(item._id, URL_KEY, {
-      message: 'opened the PR', url: 'https://github.com/o/r/pull/1', urlLabel: 'PR #1', kind: 'status', rootItemId: ROOT
+      message: 'opened the PR', url: 'https://github.com/o/r/pull/1', urlLabel: 'PR #1', kind: 'status', stepId: ROOT
     }, TOKEN);
 
     const row = storedRow(store, item._id);
     const [entry] = row.feedback;
-    assert.deepEqual(Object.keys(entry), ['message', 'url', 'urlLabel', 'timestamp', 'kind', 'stepId', 'rootItemId']); // LIN-4624: the step tag stored under both names
+    assert.deepEqual(Object.keys(entry), ['message', 'url', 'urlLabel', 'timestamp', 'kind', 'stepId']); // LIN-4626: the step tag stored once, as stepId
     assert.equal(entry.url, 'https://github.com/o/r/pull/1');
     assert.equal(entry.urlLabel, 'PR #1');
     assert.equal(entry.kind, 'status');
-    assert.equal(entry.rootItemId, ROOT);
-    assert.equal(row.rootItemId, ROOT, 'rootItemId is reconciled onto the row in the same update (LIN-1468)');
+    assert.equal(entry.stepId, ROOT);
+    assert.equal(row.stepId, ROOT, 'rootItemId is reconciled onto the row in the same update (LIN-1468)');
   });
 
   test('empty-string url/urlLabel are stored as null; an absent kind/rootItemId leaves no key at all', async () => {
     const store = makeStore();
     const item = await takenItem(store);
 
-    await store.addFeedback(item._id, URL_KEY, { message: 'm', url: '', urlLabel: '', kind: undefined, rootItemId: undefined }, TOKEN);
+    await store.addFeedback(item._id, URL_KEY, { message: 'm', url: '', urlLabel: '', kind: undefined, stepId: undefined }, TOKEN);
 
     const [entry] = storedRow(store, item._id).feedback;
     assert.equal(entry.url, null);
@@ -227,7 +227,7 @@ describe('LIN-4556 characterization: closed and gone rows', () => {
 // ── Validation ──────────────────────────────────────────────────────────────
 
 describe('LIN-4556 characterization: validateFeedbackBody for an un-keyed post', () => {
-  test('the payload is exactly {message, url, urlLabel, kind, rootItemId}, absent ones null/undefined', () => {
+  test('the payload is exactly {message, url, urlLabel, kind, stepId}, absent ones null/undefined', () => {
     const { value, error } = validateFeedbackBody({ message: 'm' });
     assert.equal(error, undefined);
     assert.deepEqual(Object.keys(value), ['message', 'url', 'urlLabel', 'kind', 'stepId']);
@@ -243,9 +243,9 @@ describe('LIN-4556 characterization: validateFeedbackBody for an un-keyed post',
   });
 
   test('an unknown kind and a malformed rootItemId are dropped (LIN-1297), not refused', () => {
-    const { value } = validateFeedbackBody({ message: 'm', kind: 'nope', rootItemId: 'not-a-uuid' });
+    const { value } = validateFeedbackBody({ message: 'm', kind: 'nope', stepId: 'not-a-uuid' });
     assert.equal(value.kind, undefined);
-    assert.equal(value.rootItemId, undefined);
+    assert.equal(value.stepId, undefined);
   });
 
   test('refusals keep their words: missing message, over-length message, control characters', () => {

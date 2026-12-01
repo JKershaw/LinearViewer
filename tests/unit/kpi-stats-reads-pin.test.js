@@ -164,7 +164,7 @@ const AGGREGATE_SNAPSHOT = [
             kind: 1,
             // LIN-4624: both names during the window (lib/wire-names.js).
             stepId: 1,
-            rootItemId: 1,
+            stepId: 1,
             followUpTo: 1,
             abort: 1,
             abortTo: 1,
@@ -176,10 +176,10 @@ const AGGREGATE_SNAPSHOT = [
             stepCompletedAt: 1,
             stepBasis: 1,
             stepStatusBasis: 1,
-            lineageStatus: 1,
-            lineageCompletedAt: 1,
-            lineageBasis: 1,
-            lineageStatusBasis: 1,
+            stepStatus: 1,
+            stepCompletedAt: 1,
+            stepBasis: 1,
+            stepStatusBasis: 1,
             bookkeeping: 1,
             feedbackCount: {
               $cond: [

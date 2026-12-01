@@ -223,7 +223,10 @@ liveness, `computeWait`, `isLoopTerminal`, the KPIs, the effort readout and the 
 ## Old names and new names
 
 Behaviour lands first under today's stored names (P1 to P4), read through one accessor per field; the stored
-names change in the renames (R1 to R4). **Stored field names stay as they are until R3**, the data migration.
+names change in the renames (R1 to R4). **Since R3 (LIN-4626) the stored names are the new ones**: its migration
+(`lib/stored-key-migration.js`, run by `scripts/migrate-stored-keys-lin4626.mjs`) set every new key from the old one and
+built the new indexes, `STORED_KEYS` in `lib/wire-names.js` then flipped, and the migration drops the old indexes and keys.
+Answers carry both names until R4.
 
 | Old | New |
 |---|---|

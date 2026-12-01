@@ -134,7 +134,7 @@ function seedHome(home, harbour, itemId, agentId = AGENT) {
     expiresAt: new Date(Date.now() + 20 * 3600_000).toISOString()
   }), { mode: 0o600 });
   writeFileSync(join(dir, 'ledger.json'), JSON.stringify({
-    items: { [itemId]: { itemId, agentId, rootItemId: itemId, continuedFrom: null, state: 'running', tokenId, takenAt: new Date().toISOString() } }
+    items: { [itemId]: { itemId, agentId, stepId: itemId, continuedFrom: null, state: 'running', tokenId, takenAt: new Date().toISOString() } }
   }), { mode: 0o600 });
   const tdir = join(home, 'transcripts', 'proj', 'sess', 'subagents');
   mkdirSync(tdir, { recursive: true });
@@ -199,7 +199,7 @@ describe('LIN-4561: the runner kit posts its subagent\'s words mid-turn, keyed a
     const words = stored.filter((e) => e.kind === 'assistant-text');
     for (const e of words) {
       assert.match(e.key || '', KEY_RE, 'each word carries a key Harbour accepts');
-      assert.equal(e.rootItemId, itemId, 'each word carries the lineage\'s rootItemId');
+      assert.equal(e.stepId, itemId, 'each word carries the lineage\'s rootItemId');
     }
     assert.equal(new Set(words.map((e) => e.key)).size, words.length, 'one key per block');
     // Text only: no thinking, no tool call input, no synthetic filler.

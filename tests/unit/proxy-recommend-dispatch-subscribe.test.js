@@ -86,7 +86,7 @@ describe('LIN-901 — recommend-and-dispatch subscription is declared, not recon
 
     assert.equal(res.status, 201, `expected 201, got ${res.status}: ${JSON.stringify(res.body)}`);
     assert.ok(captured.item, 'verb-override path must dispatch an item');
-    assert.equal(captured.item.sessionId, SESSION_ID);
+    assert.equal(captured.item.reportsTo, SESSION_ID); // LIN-4626: the row's reports-to key (`sessionId` until R3)
     assert.equal(captured.item.subscription, 'terminal-only', 'sessionId no longer implies a subscription (§6 removes the LIN-826 reconstruction)');
   });
 
@@ -169,7 +169,7 @@ describe('LIN-901 — recommend-and-dispatch subscription is declared, not recon
     });
 
     assert.equal(res.status, 201, `expected 201, got ${res.status}: ${JSON.stringify(res.body)}`);
-    assert.equal(captured.item.sessionId, composite);
+    assert.equal(captured.item.reportsTo, composite); // LIN-4626: the row's reports-to key (`sessionId` until R3)
   });
 
   test('an existing UUID sessionId is still accepted (pure relaxation)', async () => {
@@ -180,7 +180,7 @@ describe('LIN-901 — recommend-and-dispatch subscription is declared, not recon
     });
 
     assert.equal(res.status, 201, `expected 201, got ${res.status}: ${JSON.stringify(res.body)}`);
-    assert.equal(captured.item.sessionId, SESSION_ID);
+    assert.equal(captured.item.reportsTo, SESSION_ID); // LIN-4626: the row's reports-to key (`sessionId` until R3)
   });
 
   test('rejects a malformed sessionId with 400 (LIN-1118)', async () => {

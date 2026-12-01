@@ -287,9 +287,9 @@ test('findRecentFreshDispatch: a Review Stopped by the person (the [aborted] on 
   const since = new Date(base.getTime() - 1000);
   const find = () => store.findRecentFreshDispatch('acme', { issueIdentifier: 'LIN-1', kind: 'review', since });
   await store.collection.insertOne({
-    _id: 'rev1', urlKey: 'acme', issueIdentifier: 'LIN-1', kind: 'review', rootItemId: 'rev1',
+    _id: 'rev1', urlKey: 'acme', issueIdentifier: 'LIN-1', kind: 'review', stepId: 'rev1',
     followUpTo: null, abort: false, prompt: 'x', dispatchedAt: base, status: 'taken',
-    feedback: [{ message: '[started] Review running', timestamp: base, rootItemId: 'rev1' }]
+    feedback: [{ message: '[started] Review running', timestamp: base, stepId: 'rev1' }]
   });
   assert.equal((await find()).id, 'rev1', 'the Review is live before the Stop');
 
@@ -307,9 +307,9 @@ test('findRecentFreshDispatch: a Stop that landed before a later genuine termina
   const base = new Date('2026-10-25T12:00:00.000Z');
   const since = new Date(base.getTime() - 1000);
   await store.collection.insertOne({
-    _id: 'rev2', urlKey: 'acme', issueIdentifier: 'LIN-1', kind: 'review', rootItemId: 'rev2',
+    _id: 'rev2', urlKey: 'acme', issueIdentifier: 'LIN-1', kind: 'review', stepId: 'rev2',
     followUpTo: null, abort: false, prompt: 'x', dispatchedAt: base, status: 'taken',
-    feedback: [{ message: '[done] Review written', timestamp: new Date(base.getTime() + 9000), rootItemId: 'rev2' }]
+    feedback: [{ message: '[done] Review written', timestamp: new Date(base.getTime() + 9000), stepId: 'rev2' }]
   });
   await store.collection.insertOne({
     _id: 'stop-2', urlKey: 'acme', issueIdentifier: 'LIN-1', kind: 'review',
@@ -331,25 +331,25 @@ test('findRecentFreshDispatch: a Review whose lineage ended in a failed follow-u
   const since = new Date(base.getTime() - 1000);
   const find = () => store.findRecentFreshDispatch('acme', { issueIdentifier: 'LIN-1', kind: 'review', since });
   await store.collection.insertOne({
-    _id: 'rev1', urlKey: 'acme', issueIdentifier: 'LIN-1', kind: 'review', rootItemId: 'rev1',
+    _id: 'rev1', urlKey: 'acme', issueIdentifier: 'LIN-1', kind: 'review', stepId: 'rev1',
     followUpTo: null, abort: false, prompt: 'x', dispatchedAt: base, status: 'taken',
-    feedback: [{ message: '[blocked] Needs a person', timestamp: base, rootItemId: 'rev1' }]
+    feedback: [{ message: '[blocked] Needs a person', timestamp: base, stepId: 'rev1' }]
   });
   await store.collection.insertOne({
-    _id: 'fu1', urlKey: 'acme', issueIdentifier: 'LIN-1', kind: 'review', rootItemId: 'rev1',
+    _id: 'fu1', urlKey: 'acme', issueIdentifier: 'LIN-1', kind: 'review', stepId: 'rev1',
     followUpTo: 'rev1', abort: false, prompt: 'x', dispatchedAt: new Date(base.getTime() + 60_000), status: 'taken',
-    feedback: [{ message: '[failed] Review could not finish', timestamp: new Date(base.getTime() + 120_000), rootItemId: 'rev1' }]
+    feedback: [{ message: '[failed] Review could not finish', timestamp: new Date(base.getTime() + 120_000), stepId: 'rev1' }]
   });
   assert.equal(await find(), null, 'the lineage ended failed; the stage is offered again');
 
   // The same lineage with the follow-up still running is live: it keeps counting.
-  await store.collection.updateOne({ _id: 'fu1' }, { $set: { feedback: [{ message: '[working] Reviewing', timestamp: new Date(base.getTime() + 120_000), rootItemId: 'rev1' }] } });
+  await store.collection.updateOne({ _id: 'fu1' }, { $set: { feedback: [{ message: '[working] Reviewing', timestamp: new Date(base.getTime() + 120_000), stepId: 'rev1' }] } });
   assert.equal((await find()).id, 'rev1', 'a running follow-up is live work; the guard protects it');
 
   // A later success of the lineage clears the failure, so it counts again.
   await store.collection.updateOne({ _id: 'fu1' }, { $set: { feedback: [
-    { message: '[failed] Review could not finish', timestamp: new Date(base.getTime() + 120_000), rootItemId: 'rev1' },
-    { message: '[done] Review written', timestamp: new Date(base.getTime() + 180_000), rootItemId: 'rev1' }
+    { message: '[failed] Review could not finish', timestamp: new Date(base.getTime() + 120_000), stepId: 'rev1' },
+    { message: '[done] Review written', timestamp: new Date(base.getTime() + 180_000), stepId: 'rev1' }
   ] } });
   assert.equal((await find()).id, 'rev1', 'the lineage finished, so the stage ran and counts');
 });
@@ -363,14 +363,14 @@ test('findRecentFreshDispatch: a failed Review whose follow-up later finished [d
   const base = new Date('2026-10-25T12:00:00.000Z');
   const since = new Date(base.getTime() - 1000);
   await store.collection.insertOne({
-    _id: 'rev1', urlKey: 'acme', issueIdentifier: 'LIN-1', kind: 'review', rootItemId: 'rev1',
+    _id: 'rev1', urlKey: 'acme', issueIdentifier: 'LIN-1', kind: 'review', stepId: 'rev1',
     followUpTo: null, abort: false, prompt: 'x', dispatchedAt: base, status: 'taken',
-    feedback: [{ message: '[failed] Review could not finish', timestamp: new Date(base.getTime() + 1000), rootItemId: 'rev1' }]
+    feedback: [{ message: '[failed] Review could not finish', timestamp: new Date(base.getTime() + 1000), stepId: 'rev1' }]
   });
   await store.collection.insertOne({
-    _id: 'fu1', urlKey: 'acme', issueIdentifier: 'LIN-1', kind: 'review', rootItemId: 'rev1',
+    _id: 'fu1', urlKey: 'acme', issueIdentifier: 'LIN-1', kind: 'review', stepId: 'rev1',
     followUpTo: 'rev1', abort: false, prompt: 'x', dispatchedAt: new Date(base.getTime() + 60_000), status: 'taken',
-    feedback: [{ message: '[done] Review written', timestamp: new Date(base.getTime() + 120_000), rootItemId: 'rev1' }]
+    feedback: [{ message: '[done] Review written', timestamp: new Date(base.getTime() + 120_000), stepId: 'rev1' }]
   });
   assert.equal((await store.findRecentFreshDispatch('acme', { issueIdentifier: 'LIN-1', kind: 'review', since })).id, 'rev1',
     'the lineage finished done, so the stage ran and a second Review is a duplicate');

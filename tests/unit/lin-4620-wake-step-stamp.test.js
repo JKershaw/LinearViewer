@@ -3,7 +3,7 @@
  * sibling's fan-out landing mid-recompute is healed by the compare-and-set.
  *
  *   - `_deliverWake` stamps a wake row's `rootItemId` with its target's step (`wakeStepIdOf`), so the indexed
- *     `{urlKey, rootItemId}` member read and the fan-out reach it from its first moment.
+ *     `{urlKey, stepId}` member read and the fan-out reach it from its first moment.
  *   - `backfillWakeStepIds` (the boot step in server.js) stamps wakes stored before that, by the same membership rule:
  *     a chain of wakes resolves to the first non-wake target's step, a target that is gone gives `followUpTo`.
  *     Idempotent and resumable.
@@ -29,8 +29,8 @@ const silent = () => {};
 function historyRow(id, min, extra = {}) {
   return {
     _id: id, urlKey: URL_KEY, status: 'taken', issueIdentifier: 'LIN-4620', prompt: 'p', dispatchedAt: at(min), resolvedAt: at(min),
-    feedback: [], bookkeeping: null, takenByTokenLabel: TOKEN, takenByTokenId: null, rootItemId: id,
-    lineageStatus: null, lineageCompletedAt: null, lineageFeedbackCount: 0, lineageBasis: 0, lineageStatusBasis: 0, feedbackVersion: 0,
+    feedback: [], bookkeeping: null, takenByTokenLabel: TOKEN, takenByTokenId: null, stepId: id,
+    stepStatus: null, stepCompletedAt: null, stepFeedbackCount: 0, stepBasis: 0, stepStatusBasis: 0, feedbackVersion: 0,
     ...extra
   };
 }
@@ -48,8 +48,8 @@ async function storeWith(history = [], queue = []) {
 describe('wakeStepIdOf', () => {
   test('the target\'s step, through a target that is itself a wake; followUpTo when the target is gone', () => {
     const rows = new Map([
-      ['sup', { _id: 'sup', rootItemId: 'step-x' }],
-      ['w1', { _id: 'w1', kind: 'wake', followUpTo: 'sup', rootItemId: 'w1' }]
+      ['sup', { _id: 'sup', stepId: 'step-x' }],
+      ['w1', { _id: 'w1', kind: 'wake', followUpTo: 'sup', stepId: 'w1' }]
     ]);
     assert.equal(wakeStepIdOf('sup', id => rows.get(id)), 'step-x');
     assert.equal(wakeStepIdOf('w1', id => rows.get(id)), 'step-x');
@@ -63,40 +63,40 @@ describe('_deliverWake stamps a new wake with its target\'s step id', () => {
     // The supervisor row is itself a resumed delivery of step `step-x`, so its step id differs from its row id:
     // the stamp must come from the membership rule, not from `followUpTo`.
     const { store, queue } = await storeWith([
-      historyRow('sup', 0, { kind: 'autopilot', rootItemId: 'step-x', sessionGroupId: 'sup' }),
-      historyRow('worker', 1, { kind: 'implementation', sessionId: 'sup', sessionGroupId: 'sup' })
+      historyRow('sup', 0, { kind: 'autopilot', stepId: 'step-x', runId: 'sup' }),
+      historyRow('worker', 1, { kind: 'implementation', sessionId: 'sup', runId: 'sup' })
     ]);
-    await store.addFeedback('worker', URL_KEY, { message: '[done] built', rootItemId: 'worker' }, TOKEN);
+    await store.addFeedback('worker', URL_KEY, { message: '[done] built', stepId: 'worker' }, TOKEN);
     const wakes = (await queue.find({ urlKey: URL_KEY, kind: 'wake' }).toArray());
     assert.equal(wakes.length, 1, 'a wake was minted');
     assert.equal(wakes[0].followUpTo, 'sup');
-    assert.equal(wakes[0].rootItemId, 'step-x');
-    assert.notEqual(wakes[0].rootItemId, wakes[0]._id, 'never its own id');
+    assert.equal(wakes[0].stepId, 'step-x');
+    assert.notEqual(wakes[0].stepId, wakes[0]._id, 'never its own id');
   });
 
   test('a [pending] wake (the unguarded enqueue) is stamped too', async () => {
     const { store, queue } = await storeWith([
-      historyRow('sup', 0, { kind: 'autopilot', sessionGroupId: 'sup' }),
-      historyRow('worker', 1, { kind: 'implementation', sessionId: 'sup', sessionGroupId: 'sup' })
+      historyRow('sup', 0, { kind: 'autopilot', runId: 'sup' }),
+      historyRow('worker', 1, { kind: 'implementation', sessionId: 'sup', runId: 'sup' })
     ]);
-    await store.addFeedback('worker', URL_KEY, { message: '[pending] waiting on CI', rootItemId: 'worker' }, TOKEN);
+    await store.addFeedback('worker', URL_KEY, { message: '[pending] waiting on CI', stepId: 'worker' }, TOKEN);
     const [wake] = await queue.find({ urlKey: URL_KEY, kind: 'wake' }).toArray();
     assert.ok(wake, 'a [pending] wake was minted');
-    assert.equal(wake.rootItemId, 'sup');
+    assert.equal(wake.stepId, 'sup');
   });
 
   test('a stamped wake is reached by the indexed member read once taken: the supervisor\'s step reads its [done]', async () => {
     const { store, history, queue } = await storeWith([
-      historyRow('sup', 0, { kind: 'autopilot', sessionGroupId: 'sup', bookkeeping: { at: at(2), by: 'closer', reason: 'handed-on' } }),
-      historyRow('worker', 1, { kind: 'implementation', sessionId: 'sup', sessionGroupId: 'sup' })
+      historyRow('sup', 0, { kind: 'autopilot', runId: 'sup', bookkeeping: { at: at(2), by: 'closer', reason: 'handed-on' } }),
+      historyRow('worker', 1, { kind: 'implementation', sessionId: 'sup', runId: 'sup' })
     ]);
-    await store.addFeedback('worker', URL_KEY, { message: '[done] built', rootItemId: 'worker' }, TOKEN);
+    await store.addFeedback('worker', URL_KEY, { message: '[done] built', stepId: 'worker' }, TOKEN);
     const [wake] = await queue.find({ urlKey: URL_KEY, kind: 'wake' }).toArray();
     await store.takeItem(wake._id, URL_KEY, TOKEN);
     await store.addFeedback(wake._id, URL_KEY, { message: '[done] all done' }, TOKEN);
-    assert.equal((await history.findOne({ _id: 'sup' })).lineageStatus, 'done');
+    assert.equal((await history.findOne({ _id: 'sup' })).stepStatus, 'done');
     const stored = await history.findOne({ _id: wake._id });
-    assert.equal(stored.lineageStatus, 'done');
+    assert.equal(stored.stepStatus, 'done');
     assert.ok(isLineageFresh(stored), 'a stamped wake is reachable by query, so it is trusted fresh');
   });
 });
@@ -105,16 +105,16 @@ describe('backfillWakeStepIds: stored wakes get their step id', () => {
   function corpus() {
     return {
       history: [
-        historyRow('sup', 0, { kind: 'autopilot', rootItemId: 'step-x' }),
+        historyRow('sup', 0, { kind: 'autopilot', stepId: 'step-x' }),
         historyRow('w-one', 10, { kind: 'wake', followUpTo: 'sup' }),
         historyRow('w-chain', 20, { kind: 'wake', followUpTo: 'w-one' }),
         historyRow('w-gone', 30, { kind: 'wake', followUpTo: 'purged-row' }),
-        historyRow('w-done', 40, { kind: 'wake', followUpTo: 'sup', rootItemId: 'step-x' }),
+        historyRow('w-done', 40, { kind: 'wake', followUpTo: 'sup', stepId: 'step-x' }),
         historyRow('w-other-ws', 50, { kind: 'wake', followUpTo: 'sup', urlKey: 'other' }),
         historyRow('plain', 60, { kind: 'implementation' })
       ],
       queue: [
-        { _id: 'q-wake', urlKey: URL_KEY, status: 'queued', kind: 'wake', followUpTo: 'sup', rootItemId: 'q-wake', prompt: 'p', dispatchedAt: at(70), expiresAt: new Date(Date.now() + 86400000) }
+        { _id: 'q-wake', urlKey: URL_KEY, status: 'queued', kind: 'wake', followUpTo: 'sup', stepId: 'q-wake', prompt: 'p', dispatchedAt: at(70), expiresAt: new Date(Date.now() + 86400000) }
       ]
     };
   }
@@ -122,7 +122,7 @@ describe('backfillWakeStepIds: stored wakes get their step id', () => {
   test('a wake, a chain of wakes, a target outside the read, another workspace and the queue; twice is idempotent', async () => {
     const { history, queue } = await storeWith(corpus().history, corpus().queue);
     const first = await backfillWakeStepIds({ queue, history, log: silent, batch: 2 });
-    const stepOf = async (c, id) => (await c.findOne({ _id: id })).rootItemId;
+    const stepOf = async (c, id) => (await c.findOne({ _id: id })).stepId;
     assert.equal(await stepOf(history, 'w-one'), 'step-x', 'a wake joins its target\'s step');
     assert.equal(await stepOf(history, 'w-chain'), 'step-x', 'a chain resolves through the wake it follows');
     assert.equal(await stepOf(history, 'w-gone'), 'purged-row', 'a target outside the read: followUpTo');
@@ -131,19 +131,19 @@ describe('backfillWakeStepIds: stored wakes get their step id', () => {
     assert.equal(await stepOf(history, 'plain'), 'plain', 'a non-wake is never touched');
     assert.equal(await stepOf(queue, 'q-wake'), 'step-x', 'a queued wake is stamped too');
     assert.deepEqual(first, { scanned: 6, unstamped: 5, stamped: 5, raced: 0, failed: 0 });
-    assert.equal((await history.findOne({ _id: 'w-one' })).lineageBasis, 1, 'a stamped history wake is marked for a re-derive');
-    assert.equal((await queue.findOne({ _id: 'q-wake' })).lineageBasis, undefined, 'a queue row gains no lineage field');
+    assert.equal((await history.findOne({ _id: 'w-one' })).stepBasis, 1, 'a stamped history wake is marked for a re-derive');
+    assert.equal((await queue.findOne({ _id: 'q-wake' })).stepBasis, undefined, 'a queue row gains no lineage field');
 
     const second = await backfillWakeStepIds({ queue, history, log: silent, batch: 2 });
     assert.deepEqual(second, { scanned: 6, unstamped: 0, stamped: 0, raced: 0, failed: 0 });
-    assert.equal((await history.findOne({ _id: 'w-one' })).lineageBasis, 1, 'no second write');
+    assert.equal((await history.findOne({ _id: 'w-one' })).stepBasis, 1, 'no second write');
   });
 
   test('a dry run plans the same stamps and writes nothing', async () => {
     const { history, queue } = await storeWith(corpus().history, corpus().queue);
     const plan = await backfillWakeStepIds({ queue, history, write: false, log: silent });
     assert.equal(plan.stamped, 5);
-    assert.equal((await history.findOne({ _id: 'w-one' })).rootItemId, 'w-one');
+    assert.equal((await history.findOne({ _id: 'w-one' })).stepId, 'w-one');
   });
 
   test('resumable: a write that fails is counted, never thrown, and the next run finishes it', async () => {
@@ -153,23 +153,23 @@ describe('backfillWakeStepIds: stored wakes get their step id', () => {
     const first = await backfillWakeStepIds({ queue, history, log: silent });
     history.updateOne = real;
     assert.equal(first.failed, 1);
-    assert.equal((await history.findOne({ _id: 'w-chain' })).rootItemId, 'w-chain');
+    assert.equal((await history.findOne({ _id: 'w-chain' })).stepId, 'w-chain');
     const second = await backfillWakeStepIds({ queue, history, log: silent });
     assert.equal(second.stamped, 1);
-    assert.equal((await history.findOne({ _id: 'w-chain' })).rootItemId, 'step-x');
+    assert.equal((await history.findOne({ _id: 'w-chain' })).stepId, 'step-x');
   });
 
   test('a wake reconciled by a tagged post between the read and the write keeps the post\'s value (compare-and-set)', async () => {
     const { history, queue } = await storeWith(corpus().history, corpus().queue);
     const real = history.updateOne.bind(history);
     history.updateOne = async (q, u) => {
-      if (q._id === 'w-one') await real({ _id: 'w-one' }, { $set: { rootItemId: 'from-the-post' } });
+      if (q._id === 'w-one') await real({ _id: 'w-one' }, { $set: { stepId: 'from-the-post' } });
       return real(q, u);
     };
     const out = await backfillWakeStepIds({ queue, history, log: silent });
     history.updateOne = real;
     assert.equal(out.raced, 1);
-    assert.equal((await history.findOne({ _id: 'w-one' })).rootItemId, 'from-the-post');
+    assert.equal((await history.findOne({ _id: 'w-one' })).stepId, 'from-the-post');
   });
 
   test('a read fault stops the run without throwing and logs one line', async () => {
@@ -188,7 +188,7 @@ describe('backfillWakeStepIds: stored wakes get their step id', () => {
       historyRow('w', 10, { kind: 'wake', followUpTo: 'sup' })
     ]);
     await recomputeLineageRows(history, URL_KEY, ['sup', 'w']);
-    assert.equal((await history.findOne({ _id: 'w' })).lineageStatusBasis, null);
+    assert.equal((await history.findOne({ _id: 'w' })).stepStatusBasis, null);
     await backfillWakeStepIds({ history, log: silent });
     await recomputeLineageRows(history, URL_KEY, ['w']);
     assert.ok(isLineageFresh(await history.findOne({ _id: 'w' })));
@@ -199,26 +199,26 @@ describe('race: a sibling\'s fan-out lands mid-recompute and the compare-and-set
   test('the recompute\'s write on the stamped wake loses, and the retry persists the post-fan-out values', async () => {
     const { store, history } = await storeWith([
       historyRow('sup', 0, { kind: 'autopilot' }),
-      // Just archived: the taken seed (`lineageStatusBasis: null`, not yet derived), so the recompute must write it.
-      historyRow('wake', 10, { kind: 'wake', followUpTo: 'sup', rootItemId: 'sup', lineageStatusBasis: null })
+      // Just archived: the taken seed (`stepStatusBasis: null`, not yet derived), so the recompute must write it.
+      historyRow('wake', 10, { kind: 'wake', followUpTo: 'sup', stepId: 'sup', stepStatusBasis: null })
     ]);
     const real = history.updateOne.bind(history);
     const writes = [];
     let raced = false;
     history.updateOne = async (q, u) => {
-      if (!raced && q._id === 'wake' && u.$set && 'lineageStatus' in u.$set) {
+      if (!raced && q._id === 'wake' && u.$set && 'stepStatus' in u.$set) {
         raced = true;
         // The whole-step recompute has read the wake (basis 0, count 0). A sibling's tagged heartbeat lands now.
         history.updateOne = real;
-        await store.addFeedback('sup', URL_KEY, { message: 'heartbeat', rootItemId: 'sup' }, TOKEN);
+        await store.addFeedback('sup', URL_KEY, { message: 'heartbeat', stepId: 'sup' }, TOKEN);
         history.updateOne = async (q2, u2) => {
           const res = await real(q2, u2);
-          if (q2._id === 'wake' && u2.$set && 'lineageStatus' in u2.$set) writes.push(res.matchedCount);
+          if (q2._id === 'wake' && u2.$set && 'stepStatus' in u2.$set) writes.push(res.matchedCount);
           return res;
         };
       }
       const res = await real(q, u);
-      if (q._id === 'wake' && u.$set && 'lineageStatus' in u.$set) writes.push(res.matchedCount);
+      if (q._id === 'wake' && u.$set && 'stepStatus' in u.$set) writes.push(res.matchedCount);
       return res;
     };
     try {
@@ -230,7 +230,7 @@ describe('race: a sibling\'s fan-out lands mid-recompute and the compare-and-set
     assert.equal(writes[0], 0, 'the first write lost: the fan-out bumped lineageBasis under it');
     assert.equal(writes[1], 1, 'the retry won');
     const row = await history.findOne({ _id: 'wake' });
-    assert.equal(row.lineageFeedbackCount, 1, 'holding the post-fan-out count (the sibling\'s entry, counted once)');
-    assert.ok(isLineageFresh(row), `fresh after the retry (basis ${row.lineageBasis} vs status basis ${row.lineageStatusBasis})`);
+    assert.equal(row.stepFeedbackCount, 1, 'holding the post-fan-out count (the sibling\'s entry, counted once)');
+    assert.ok(isLineageFresh(row), `fresh after the retry (basis ${row.stepBasis} vs status basis ${row.stepStatusBasis})`);
   });
 });

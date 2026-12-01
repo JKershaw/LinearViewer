@@ -28,8 +28,8 @@ import { createMockCollection } from '../fixtures/mock-collection.js';
 const FIELD_NAMES = [
   'kind', 'target', 'repo', 'model', 'harness', 'terminal', 'effort',
   'presetConfig', 'presetName', 'followUpTo', 'force', 'abort', 'abortTo',
-  // LIN-4624: the reports-to edge is written under both names during the window, side by side (lib/wire-names.js).
-  'cascade', 'sessionId', 'reportsTo', 'periodicalId', 'maxTasks', 'stopAt', 'variant',
+  // LIN-4626 (R3): the reports-to edge is stored once, as `reportsTo` (R1's window wrote `sessionId` beside it).
+  'cascade', 'reportsTo', 'periodicalId', 'maxTasks', 'stopAt', 'variant',
   'waitForFollowUps', 'queueIfBusy', 'subscription', 'consumerLastSeenAt',
 ];
 
@@ -37,18 +37,18 @@ const DEFAULTS = {
   kind: 'custom', target: 'cli', repo: null, model: null, harness: null,
   terminal: null, effort: null, presetConfig: null, presetName: null,
   followUpTo: null, force: false, abort: false, abortTo: null, cascade: false,
-  sessionId: null, reportsTo: null, periodicalId: null, maxTasks: null, stopAt: null,
+  reportsTo: null, periodicalId: null, maxTasks: null, stopAt: null,
   variant: null, waitForFollowUps: false, queueIfBusy: false,
   subscription: 'terminal-only', consumerLastSeenAt: null,
 };
 
 describe('RUN_FIELDS', () => {
-  test('declares exactly the 24 fields (23, plus the second name of the reports-to edge, LIN-4624), in hop order, frozen', () => {
+  test('declares exactly the 23 fields (the reports-to edge once, as reportsTo, since LIN-4626), in hop order, frozen', () => {
     assert.deepEqual(Object.keys(RUN_FIELDS), FIELD_NAMES);
     assert.equal(Object.isFrozen(RUN_FIELDS), true);
   });
 
-  test('normalizeRunFields({}) yields the 24 defaults', () => {
+  test('normalizeRunFields({}) yields the 23 defaults', () => {
     assert.deepEqual(normalizeRunFields({}), DEFAULTS);
     assert.deepEqual(Object.keys(normalizeRunFields({})), FIELD_NAMES);
   });
@@ -61,7 +61,7 @@ describe('RUN_FIELDS', () => {
   test('`||` fields collapse every falsy value to the default and keep a valid one', () => {
     const orNull = [
       'repo', 'model', 'harness', 'terminal', 'effort', 'presetConfig',
-      'presetName', 'followUpTo', 'abortTo', 'sessionId', 'periodicalId',
+      'presetName', 'followUpTo', 'abortTo', 'reportsTo', 'periodicalId',
       'consumerLastSeenAt',
     ];
     for (const name of orNull) {

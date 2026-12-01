@@ -57,8 +57,8 @@ beforeEach(async () => {
   history = db.collection('dispatch-history');
   raw = db.collection(REQUEST_USAGE_COLLECTION);
   // The declared specs, as ensureIndexes builds them.
-  await raw.createIndex({ urlKey: 1, rootItemId: 1, requestId: 1 }, { unique: true });
-  await raw.createIndex({ urlKey: 1, rootItemId: 1 });
+  await raw.createIndex({ urlKey: 1, stepId: 1, requestId: 1 }, { unique: true });
+  await raw.createIndex({ urlKey: 1, stepId: 1 });
   store = new RequestUsageStore({ collection: raw, historyCollection: history });
 });
 
@@ -79,7 +79,7 @@ async function mintAndTakeWake(ds, rootId, lane) {
 
 /** The first tagged feedback that latches the producer's root onto the wake row. */
 async function latch(ds, itemId, rootId, lane) {
-  await ds.addFeedback(itemId, URL_KEY, { message: 'first tagged feedback', rootItemId: rootId }, lane.label, null, { takenByTokenId: lane.tokenId });
+  await ds.addFeedback(itemId, URL_KEY, { message: 'first tagged feedback', stepId: rootId }, lane.label, null, { takenByTokenId: lane.tokenId });
 }
 
 const post = (ds, itemId, lane, records) => postUsage({
@@ -120,18 +120,18 @@ describe('LIN-4212 W2: returned records carry the posting row\'s current anchor'
 
     const [row] = await store.listForAnchors(URL_KEY, [rootId]);
     assert.ok(row, 'the record is returned under the root');
-    assert.equal(row.rootItemId, rootId);
-    assert.notEqual(row.rootItemId, wakeId);
+    assert.equal(row.stepId, rootId);
+    assert.notEqual(row.stepId, wakeId);
   });
 
   test('[red on HEAD] a stored stamp that differs from the row\'s current anchor is not the label returned', async () => {
     // A record whose stored stamp is a stale id, posted by a row now anchored at R.
-    await history.insertOne({ _id: 'row-now', urlKey: URL_KEY, status: 'taken', abort: false, rootItemId: 'R', takenByTokenLabel: 'lbl', takenByTokenId: null });
-    await raw.insertOne({ urlKey: URL_KEY, rootItemId: 'stale-stamp', requestId: 'm1', itemId: 'row-now', inputTokens: 4, at: NOW, updatedAt: NOW });
+    await history.insertOne({ _id: 'row-now', urlKey: URL_KEY, status: 'taken', abort: false, stepId: 'R', takenByTokenLabel: 'lbl', takenByTokenId: null });
+    await raw.insertOne({ urlKey: URL_KEY, stepId: 'stale-stamp', requestId: 'm1', itemId: 'row-now', inputTokens: 4, at: NOW, updatedAt: NOW });
 
     const rows = await store.listForAnchors(URL_KEY, ['R']);
     assert.deepEqual(requestIdsOf(rows), ['m1']);
-    assert.equal(rows[0].rootItemId, 'R', 'relabelled to the posting row\'s current anchor, not the stamp');
+    assert.equal(rows[0].stepId, 'R', 'relabelled to the posting row\'s current anchor, not the stamp');
   });
 });
 
@@ -157,7 +157,7 @@ describe('LIN-4212 W3: one record per requestId', () => {
     await latch(ds, wakeId, rootId, DISPATCH);
     await post(ds, wakeId, DISPATCH, [rec('m', { outputTokens: 90 })]);
     // A follow-up of the same lineage, carrying the root as its inherited anchor.
-    const follow = await ds.addItem(URL_KEY, { prompt: 'follow', kind: 'implementation', followUpTo: rootId, rootItemId: rootId });
+    const follow = await ds.addItem(URL_KEY, { prompt: 'follow', kind: 'implementation', followUpTo: rootId, stepId: rootId });
     await ds.takeItem(follow._id, URL_KEY, DISPATCH.label, DISPATCH.tokenId);
     await post(ds, follow._id, DISPATCH, [rec('m', { outputTokens: 100 })]);
 
@@ -169,9 +169,9 @@ describe('LIN-4212 W3: one record per requestId', () => {
 
 describe('LIN-4212 W4: the fold is order independent and grow-only [red on HEAD: function absent]', () => {
   const rowsFixture = () => [
-    { rootItemId: 'R', requestId: 'm', itemId: 'row-b', at: new Date('2026-11-04T08:00:00Z'), inputTokens: 5, outputTokens: 10, costUsd: 0.2 },
-    { rootItemId: 'R', requestId: 'm', itemId: 'row-a', at: new Date('2026-11-04T08:00:00Z'), inputTokens: 5, outputTokens: 30, costUsd: 0.1 },
-    { rootItemId: 'R', requestId: 'n', itemId: 'row-a', at: new Date('2026-11-04T09:00:00Z'), inputTokens: 1, outputTokens: 1 }
+    { stepId: 'R', requestId: 'm', itemId: 'row-b', at: new Date('2026-11-04T08:00:00Z'), inputTokens: 5, outputTokens: 10, costUsd: 0.2 },
+    { stepId: 'R', requestId: 'm', itemId: 'row-a', at: new Date('2026-11-04T08:00:00Z'), inputTokens: 5, outputTokens: 30, costUsd: 0.1 },
+    { stepId: 'R', requestId: 'n', itemId: 'row-a', at: new Date('2026-11-04T09:00:00Z'), inputTokens: 1, outputTokens: 1 }
   ];
 
   test('[red on HEAD] oneRecordPerRequest is exported and folds to one record per (rootItemId, requestId)', () => {
@@ -240,38 +240,38 @@ describe('LIN-4212 W7: a row re-pointed twice follows its current anchor [red on
     const A = row._id;
     await post(ds, row._id, DISPATCH, [rec('m', { inputTokens: 6 })]);
 
-    await history.updateOne({ _id: row._id }, { $set: { rootItemId: 'B' } });
-    await history.updateOne({ _id: row._id }, { $set: { rootItemId: 'C' } });
+    await history.updateOne({ _id: row._id }, { $set: { stepId: 'B' } });
+    await history.updateOne({ _id: row._id }, { $set: { stepId: 'C' } });
     await post(ds, row._id, DISPATCH, [rec('m', { inputTokens: 6 })]);
 
     const rows = await store.listForAnchors(URL_KEY, [A, 'B', 'C']);
     assert.equal(rows.length, 1, 'one record, not one per stamp');
-    assert.equal(rows[0].rootItemId, 'C');
+    assert.equal(rows[0].stepId, 'C');
     assert.deepEqual(await store.listForAnchors(URL_KEY, [A]), [], 'the old anchor no longer returns it');
   });
 });
 
 describe('LIN-4212 W8: workspace isolation in both queries [red on HEAD for the hostile case]', () => {
   test('[green on HEAD] two workspaces share an anchor id and neither sees the other', async () => {
-    await history.insertOne({ _id: 'a-row', urlKey: 'ws-a', status: 'taken', abort: false, rootItemId: 'R', takenByTokenLabel: 'l', takenByTokenId: null });
-    await history.insertOne({ _id: 'b-row', urlKey: 'ws-b', status: 'taken', abort: false, rootItemId: 'R', takenByTokenLabel: 'l', takenByTokenId: null });
-    await store.upsertRecords({ urlKey: 'ws-a', rootItemId: 'R', itemId: 'a-row', records: [rec('a1', { inputTokens: 1 })], now: NOW });
-    await store.upsertRecords({ urlKey: 'ws-b', rootItemId: 'R', itemId: 'b-row', records: [rec('b1', { inputTokens: 1 })], now: NOW });
+    await history.insertOne({ _id: 'a-row', urlKey: 'ws-a', status: 'taken', abort: false, stepId: 'R', takenByTokenLabel: 'l', takenByTokenId: null });
+    await history.insertOne({ _id: 'b-row', urlKey: 'ws-b', status: 'taken', abort: false, stepId: 'R', takenByTokenLabel: 'l', takenByTokenId: null });
+    await store.upsertRecords({ urlKey: 'ws-a', stepId: 'R', itemId: 'a-row', records: [rec('a1', { inputTokens: 1 })], now: NOW });
+    await store.upsertRecords({ urlKey: 'ws-b', stepId: 'R', itemId: 'b-row', records: [rec('b1', { inputTokens: 1 })], now: NOW });
 
     assert.deepEqual(requestIdsOf(await store.listForAnchors('ws-a', ['R'])), ['a1']);
     assert.deepEqual(requestIdsOf(await store.listForAnchors('ws-b', ['R'])), ['b1']);
   });
 
   test('[red on HEAD] a ws-a record whose itemId is a ws-b row\'s id is not returned for ws-a', async () => {
-    await history.insertOne({ _id: 'b-only', urlKey: 'ws-b', status: 'taken', abort: false, rootItemId: 'R', takenByTokenLabel: 'l', takenByTokenId: null });
-    await store.upsertRecords({ urlKey: 'ws-a', rootItemId: 'R', itemId: 'b-only', records: [rec('x1', { inputTokens: 1 })], now: NOW });
+    await history.insertOne({ _id: 'b-only', urlKey: 'ws-b', status: 'taken', abort: false, stepId: 'R', takenByTokenLabel: 'l', takenByTokenId: null });
+    await store.upsertRecords({ urlKey: 'ws-a', stepId: 'R', itemId: 'b-only', records: [rec('x1', { inputTokens: 1 })], now: NOW });
 
     assert.deepEqual(await store.listForAnchors('ws-a', ['R']), [], 'ws-a has no member row with that id');
   });
 
   test('[guard] a ws-b record whose itemId is a ws-a member id is not returned for ws-a', async () => {
-    await history.insertOne({ _id: 'a-member', urlKey: 'ws-a', status: 'taken', abort: false, rootItemId: 'R', takenByTokenLabel: 'l', takenByTokenId: null });
-    await store.upsertRecords({ urlKey: 'ws-b', rootItemId: 'R', itemId: 'a-member', records: [rec('y1', { inputTokens: 1 })], now: NOW });
+    await history.insertOne({ _id: 'a-member', urlKey: 'ws-a', status: 'taken', abort: false, stepId: 'R', takenByTokenLabel: 'l', takenByTokenId: null });
+    await store.upsertRecords({ urlKey: 'ws-b', stepId: 'R', itemId: 'a-member', records: [rec('y1', { inputTokens: 1 })], now: NOW });
 
     assert.deepEqual(await store.listForAnchors('ws-a', ['R']), []);
   });
@@ -291,7 +291,7 @@ describe('LIN-4212 W9: the loader is independent of the caller\'s rows [red on H
 
 describe('LIN-4212 W10: a posting row outside isMember still counts [guard]', () => {
   test('an abort row that has records is still resolved as a member', async () => {
-    await history.insertOne({ _id: 'abort-row', urlKey: URL_KEY, status: 'taken', abort: true, rootItemId: 'R', takenByTokenLabel: DISPATCH.label, takenByTokenId: null });
+    await history.insertOne({ _id: 'abort-row', urlKey: URL_KEY, status: 'taken', abort: true, stepId: 'R', takenByTokenLabel: DISPATCH.label, takenByTokenId: null });
     const ds = dispatchStore();
     const outcome = await post(ds, 'abort-row', DISPATCH, [rec('q1', { inputTokens: 1 })]);
     assert.equal(outcome.status, 200);
@@ -302,7 +302,7 @@ describe('LIN-4212 W10: a posting row outside isMember still counts [guard]', ()
 
 describe('LIN-4212 W11: a record whose itemId has no row is dropped, not guessed [red on HEAD]', () => {
   test('an orphan record is absent under its stamp', async () => {
-    await raw.insertOne({ urlKey: URL_KEY, rootItemId: 'R', requestId: 'orphan', itemId: 'ghost-row', inputTokens: 9, at: NOW, updatedAt: NOW });
+    await raw.insertOne({ urlKey: URL_KEY, stepId: 'R', requestId: 'orphan', itemId: 'ghost-row', inputTokens: 9, at: NOW, updatedAt: NOW });
 
     assert.deepEqual(await store.listForAnchors(URL_KEY, ['R']), []);
   });
@@ -316,16 +316,16 @@ describe('LIN-4212 W12: a body cannot choose the lineage [guard]', () => {
     await latch(ds, wakeId, rootId, DISPATCH);
     // A real taken row of ANOTHER lineage (OTHER), so the forged itemId names a genuine member row.
     const OTHER = 'other-lineage';
-    await history.insertOne({ _id: 'other-row', urlKey: URL_KEY, status: 'taken', abort: false, rootItemId: OTHER, takenByTokenLabel: 'other-label', takenByTokenId: null });
-    await store.upsertRecords({ urlKey: URL_KEY, rootItemId: OTHER, itemId: 'other-row', records: [rec('o-own', { inputTokens: 2 })], now: NOW });
-    const forged = { ...rec('f1', { inputTokens: 5 }), itemId: 'other-row', rootItemId: OTHER };
+    await history.insertOne({ _id: 'other-row', urlKey: URL_KEY, status: 'taken', abort: false, stepId: OTHER, takenByTokenLabel: 'other-label', takenByTokenId: null });
+    await store.upsertRecords({ urlKey: URL_KEY, stepId: OTHER, itemId: 'other-row', records: [rec('o-own', { inputTokens: 2 })], now: NOW });
+    const forged = { ...rec('f1', { inputTokens: 5 }), itemId: 'other-row', stepId: OTHER };
 
     const outcome = await post(ds, wakeId, DISPATCH, [forged]);
     assert.deepEqual(outcome.body.applied, ['f1']);
 
     const doc = await raw.findOne({ requestId: 'f1' });
     assert.equal(doc.itemId, wakeId, 'the stored itemId is the posting row, not the body');
-    assert.equal(doc.rootItemId, rootId, 'the stored stamp is the posting row\'s anchor, not the body');
+    assert.equal(doc.stepId, rootId, 'the stored stamp is the posting row\'s anchor, not the body');
     assert.deepEqual(requestIdsOf(await store.listForAnchors(URL_KEY, [rootId])), ['f1']);
     assert.deepEqual(requestIdsOf(await store.listForAnchors(URL_KEY, [OTHER])), ['o-own'], 'the other lineage does not gain the forged record');
   });
@@ -341,10 +341,10 @@ describe('LIN-4212 W14: the {urlKey, itemId} index is declared at boot tier [red
   test('the record index on itemId is declared on request-usage, and the rootItemId lookup stays', () => {
     const specs = INDEX_SPECS.filter((s) => s.collection === REQUEST_USAGE_COLLECTION);
     const byItem = specs.find((s) => sameKeySpec(s.keySpec, { urlKey: 1, itemId: 1 }));
-    const byRoot = specs.find((s) => sameKeySpec(s.keySpec, { urlKey: 1, rootItemId: 1 }));
+    const byRoot = specs.find((s) => sameKeySpec(s.keySpec, { urlKey: 1, stepId: 1 }));
     assert.ok(byItem, 'the {urlKey, itemId} spec');
     assert.equal(tierOf(byItem), 'boot');
-    assert.ok(byRoot, 'the {urlKey, rootItemId} spec stays until LIN-4217');
+    assert.ok(byRoot, 'the {urlKey, stepId} spec stays until LIN-4217');
   });
 });
 
@@ -374,8 +374,8 @@ describe('LIN-4212 guard: the loader issues no query for an empty anchor list or
 
 describe('LIN-4212 W4b: the fold keeps the latest updatedAt (the post-time coverage read depends on it)', () => {
   test('a split request folds to the latest updatedAt of its documents, in either input order', () => {
-    const early = { rootItemId: 'R', requestId: 'm', itemId: 'row-a', at: new Date('2026-11-04T08:00:00Z'), updatedAt: new Date('2026-11-04T08:01:00Z'), outputTokens: 1 };
-    const late = { rootItemId: 'R', requestId: 'm', itemId: 'row-b', at: new Date('2026-11-04T08:00:00Z'), updatedAt: new Date('2026-11-04T08:09:00Z'), outputTokens: 2 };
+    const early = { stepId: 'R', requestId: 'm', itemId: 'row-a', at: new Date('2026-11-04T08:00:00Z'), updatedAt: new Date('2026-11-04T08:01:00Z'), outputTokens: 1 };
+    const late = { stepId: 'R', requestId: 'm', itemId: 'row-b', at: new Date('2026-11-04T08:00:00Z'), updatedAt: new Date('2026-11-04T08:09:00Z'), outputTokens: 2 };
     assert.equal(typeof usageStoreModule.oneRecordPerRequest, 'function', 'oneRecordPerRequest must be exported');
     const forward = usageStoreModule.oneRecordPerRequest([early, late]);
     const backward = usageStoreModule.oneRecordPerRequest([late, early]);

@@ -37,11 +37,11 @@ before(async () => {
 });
 
 const sessions = (issue) => current.S1[issue].body.workerSessions;
-const rootsOf = (issue) => sessions(issue).map(s => s.rootItemId);
+const rootsOf = (issue) => sessions(issue).map(s => s.stepId);
 
 describe('W1: the founder cap (LIN-4148): a lineage is credited once, to its true issue', () => {
   test('lineage P is counted under LIN-42 (its founder) exactly once', () => {
-    const under42 = sessions('LIN-42').filter(s => s.rootItemId === 'P');
+    const under42 = sessions('LIN-42').filter(s => s.stepId === 'P');
     assert.equal(under42.length, 1);
   });
 
@@ -52,7 +52,7 @@ describe('W1: the founder cap (LIN-4148): a lineage is credited once, to its tru
 
 describe('W2: a horizon straddler counts under its true issue only (LIN-4148)', () => {
   test('straddler st (founder on LIN-42, 40 days old) counts under LIN-42', () => {
-    const under42 = sessions('LIN-42').filter(s => s.rootItemId === 'st');
+    const under42 = sessions('LIN-42').filter(s => s.stepId === 'st');
     assert.equal(under42.length, 1);
     assert.equal(under42[0].costUsd, 4);
   });
@@ -62,7 +62,7 @@ describe('W2: a horizon straddler counts under its true issue only (LIN-4148)', 
   });
 
   test('straddler st carries its true base kind (implementation, not the follow-up\'s review)', () => {
-    const under42 = sessions('LIN-42').find(s => s.rootItemId === 'st');
+    const under42 = sessions('LIN-42').find(s => s.stepId === 'st');
     assert.equal(under42?.kind, 'implementation');
   });
 
@@ -116,8 +116,8 @@ describe('W3 (record): the incomplete flag is the record\'s on every branch (pla
   const NOW = Date.parse('2026-11-03T12:00:00.000Z');
   const founderAt = new Date(NOW - 45 * 86400000);
   const followAt = new Date(NOW - 86400000);
-  const identity = (id, at) => ({ _id: id, rootItemId: 'nf', status: 'taken', abort: false, kind: 'implementation', issueIdentifier: 'LIN-50', dispatchedAt: at });
-  const followRow = (feedback) => ({ _id: 'nf-2', rootItemId: 'nf', status: 'taken', abort: false, kind: 'implementation', issueIdentifier: 'LIN-50', dispatchedAt: followAt, resolvedAt: followAt, feedback });
+  const identity = (id, at) => ({ _id: id, stepId: 'nf', status: 'taken', abort: false, kind: 'implementation', issueIdentifier: 'LIN-50', dispatchedAt: at });
+  const followRow = (feedback) => ({ _id: 'nf-2', stepId: 'nf', status: 'taken', abort: false, kind: 'implementation', issueIdentifier: 'LIN-50', dispatchedAt: followAt, resolvedAt: followAt, feedback });
   const unreadable = { kind: 'usage', timestamp: followAt.toISOString(), message: '[usage] {not json' };
   const dropped = [identity('nf', founderAt), identity('nf-2', followAt)];
 
@@ -143,8 +143,8 @@ describe('W3 (record): the incomplete flag is the record\'s on every branch (pla
 describe('W4 (plan N2): S1 = ΣS5 for an issue, on a selection S5 does not truncate', () => {
   // The lineages whose true issue is `issue`: those whose founder row (the row the lineage is named by) names it.
   function issueSelection(corpus, issue) {
-    const founders = new Set(corpus.history.filter(r => r._id === r.rootItemId && r.issueIdentifier === issue).map(r => r._id));
-    const keep = row => founders.has(row.rootItemId);
+    const founders = new Set(corpus.history.filter(r => r._id === r.stepId && r.issueIdentifier === issue).map(r => r._id));
+    const keep = row => founders.has(row.stepId);
     return { ...corpus, history: corpus.history.filter(keep), queue: corpus.queue.filter(keep) };
   }
   // The issues with no filler lineage: their selection stays under S5's 2000-row cap. LIN-42 and LIN-99 are
@@ -268,7 +268,7 @@ describe('the S11, S12 and S13 movements, pinned to their after-values (LIN-4178
 // LIN-4404: the task-life read moves values on paths the change list already named (a, b, d), which W9 cannot see
 // (it checks paths, not values). These pin the after-values, so a regression to the 30-day read fails here.
 describe('the S1 task-life movements, pinned to their after-values (LIN-4404)', () => {
-  const session = (issue, anchor) => sessions(issue).find(s => s.rootItemId === anchor);
+  const session = (issue, anchor) => sessions(issue).find(s => s.stepId === anchor);
   const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} vs ${b}`);
 
   test('every S1 window names the task-life rule', () => {
@@ -310,7 +310,7 @@ describe('the founder lookup (LIN-4177 plan: scalar-only, uncapped, identity-bou
       },
     };
   }
-  const founder = { _id: 'f1', rootItemId: 'f1', status: 'taken', kind: 'implementation', issueIdentifier: 'LIN-42', dispatchedAt: new Date('2026-10-01T00:00:00Z') };
+  const founder = { _id: 'f1', stepId: 'f1', status: 'taken', kind: 'implementation', issueIdentifier: 'LIN-42', dispatchedAt: new Date('2026-10-01T00:00:00Z') };
 
   test('reads by anchor over BOTH collections, with the founder projection and no since or limit', async () => {
     const queue = recordingCollection(founder);
@@ -320,11 +320,11 @@ describe('the founder lookup (LIN-4177 plan: scalar-only, uncapped, identity-bou
     assert.equal(rows.length, 1, 'one founder, deduplicated across the two collections');
     for (const { calls } of [queue, history]) {
       assert.equal(calls.length, 1);
-      assert.deepEqual(calls[0].query, { urlKey: 'acme', rootItemId: { $in: ['f1'] } });
+      assert.deepEqual(calls[0].query, { urlKey: 'acme', stepId: { $in: ['f1'] } });
       assert.deepEqual(calls[0].opts.projection, LINEAGE_IDENTITY_PROJECTION);
     }
     // LIN-4263: `followUpTo` joins the projection so an out-of-window member carries it (the per-dispatch split).
-    assert.deepEqual(Object.keys(LINEAGE_IDENTITY_PROJECTION).sort(), ['_id', 'abort', 'dispatchedAt', 'followUpTo', 'issueIdentifier', 'kind', 'rootItemId', 'status', 'stepId']); // LIN-4624: both names during the window
+    assert.deepEqual(Object.keys(LINEAGE_IDENTITY_PROJECTION).sort(), ['_id', 'abort', 'dispatchedAt', 'followUpTo', 'issueIdentifier', 'kind', 'status', 'stepId']); // LIN-4626: the stored step key only. LIN-4624: both names during the window
   });
 
   test('reads by issue with the same projection, and an empty anchor set reads nothing', async () => {

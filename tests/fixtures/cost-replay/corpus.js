@@ -58,7 +58,7 @@ export function buildCorpus() {
     return {
       _id,
       urlKey: 'acme',
-      rootItemId: root ?? _id,
+      stepId: root ?? _id,
       issueIdentifier: issue,
       kind,
       promptName: kind,
@@ -309,7 +309,7 @@ export function buildLin4197Corpus() {
     rows.push({
       _id: id,
       urlKey: 'acme',
-      rootItemId: id,
+      stepId: id,
       issueIdentifier: null,
       kind: 'implementation',
       promptName: 'implementation',
@@ -362,7 +362,7 @@ export const LIN4201_RECORDS_ONLY = Object.freeze({
 export function recordsOnlyCorpus() {
   const at = new Date(NOW_MS - 60 * 1000);
   const row = {
-    _id: LIN4201_RECORDS_ONLY.id, urlKey: 'acme', rootItemId: LIN4201_RECORDS_ONLY.id, issueIdentifier: LIN4201_RECORDS_ONLY.issueIdentifier,
+    _id: LIN4201_RECORDS_ONLY.id, urlKey: 'acme', stepId: LIN4201_RECORDS_ONLY.id, issueIdentifier: LIN4201_RECORDS_ONLY.issueIdentifier,
     kind: 'implementation', promptName: 'implementation', status: 'taken', abort: false, target: 'cli', harness: 'claude-code',
     dispatchedAt: at, resolvedAt: at,
     feedback: [{ kind: 'terminal', timestamp: at.toISOString(), message: '[done] fixture' }],
@@ -385,7 +385,7 @@ export function buildMixedHarnessControl() {
   };
   const done = (at) => ({ kind: 'terminal', timestamp: at.toISOString(), message: '[done] fixture' });
   const dispatch = ({ id, issue, at, feedback }) => ({
-    _id: id, urlKey: 'acme', rootItemId: id.replace(/-2$/, ''), issueIdentifier: issue, kind: 'implementation', promptName: 'implementation',
+    _id: id, urlKey: 'acme', stepId: id.replace(/-2$/, ''), issueIdentifier: issue, kind: 'implementation', promptName: 'implementation',
     status: 'taken', abort: false, target: 'cli', harness: null, dispatchedAt: at, resolvedAt: at, feedback: [...feedback, done(at)],
   });
   const history = [

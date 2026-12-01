@@ -31,7 +31,7 @@ import { composeRunBrief, composeTaskBrief } from '../lib/records/run-brief.js';
 import { stageOf } from '../lib/records/brief.js';
 import { COORDINATOR_STAGE } from '../lib/records/words.js';
 import { TOKEN_ORIGIN, WRITES, proxyAskerOf } from '../lib/stage-writes.js';
-import { STORED_KEYS } from '../lib/wire-names.js';
+import { OLD_NAMES } from '../lib/wire-names.js';
 
 /**
  * @param {Object} deps
@@ -561,7 +561,7 @@ export function createComputeRoutes({
       // carries neither.
       // LIN-4624: each session names its step under both names until R4 (`stepId`, and its old name for an agent taught that one).
       // The old name keeps its place first in each session, as the wire had it; the new one is additive, placed last.
-      res.json({ identifier, ...result, workerSessions: result.workerSessions.map(({ telemetry, incomplete, stepId, ...session }) => ({ [STORED_KEYS.stepId]: stepId, ...session, stepId })), window });
+      res.json({ identifier, ...result, workerSessions: result.workerSessions.map(({ telemetry, incomplete, stepId, ...session }) => ({ [OLD_NAMES.stepId]: stepId, ...session, stepId })), window });
     } catch (err) {
       logEvent(req, '/api/proxy/cost', 500);
       jsonError(res, 500, 'Failed to compute task cost');

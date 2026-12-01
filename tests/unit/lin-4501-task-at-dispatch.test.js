@@ -72,7 +72,7 @@ function seamWith(tracker) {
   });
 }
 
-const row = (over) => ({ _id: 'row-1', urlKey: URL_KEY, kind: 'implementation', rootItemId: null, runRecordId: null, issueIdentifier: 'LIN-1', ...over });
+const row = (over) => ({ _id: 'row-1', urlKey: URL_KEY, kind: 'implementation', stepId: null, passId: null, issueIdentifier: 'LIN-1', ...over });
 
 /** Capture console.log lines for the duration of `fn`, so a named miss can be asserted. */
 async function logged(fn) {

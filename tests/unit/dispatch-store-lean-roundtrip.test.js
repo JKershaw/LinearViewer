@@ -3,7 +3,7 @@
  * evidence for engine semantics): the lean exclusion projections, `countDocuments` on
  * the queue, the watch token's `{_id: {$ne}}` sibling read with an exclusion
  * projection, and the lineage queries (`updateMany` with `$lte`/`$ne`/`null`, `$nin`,
- * `lineageStatus: null`, `_id: {$gt}` paging).
+ * `stepStatus: null`, `_id: {$gt}` paging).
  */
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -68,29 +68,29 @@ describe('lean default + lineage queries (real MangoDB tmpdir, LIN-3812)', () =>
     await store.takeItem(queued._id, URL_KEY, TOKEN);
     const t1 = await store.getItemWatchToken(URL_KEY, queued._id);
     assert.notEqual(t1, t0);
-    const root = await take({ sessionGroupId: 'g1' });
-    await store.addFeedback(root, URL_KEY, { message: 'beat', rootItemId: root }, TOKEN);
+    const root = await take({ runId: 'g1' });
+    await store.addFeedback(root, URL_KEY, { message: 'beat', stepId: root }, TOKEN);
     const before = await store.getItemWatchToken(URL_KEY, root);
-    const sibling = await take({ sessionGroupId: 'g1', followUpTo: root, rootItemId: root });
-    await store.addFeedback(sibling, URL_KEY, { message: '[done] x', rootItemId: root }, TOKEN);
+    const sibling = await take({ runId: 'g1', followUpTo: root, stepId: root });
+    await store.addFeedback(sibling, URL_KEY, { message: '[done] x', stepId: root }, TOKEN);
     assert.notEqual(await store.getItemWatchToken(URL_KEY, root), before, 'a sibling [done] moves the root\'s token');
   });
 
-  test('lineage queries: fan-out updateMany ($lte/$ne/null), $nin closer, lineageStatus: null, _id paging', async () => {
+  test('lineage queries: fan-out updateMany ($lte/$ne/null), $nin closer, stepStatus: null, _id paging', async () => {
     const root = await take();
-    const child = await take({ followUpTo: root, rootItemId: root });
-    await store.addFeedback(child, URL_KEY, { message: '[working] beat', rootItemId: root }, TOKEN);
-    assert.equal((await history.findOne({ _id: root })).lineageFeedbackCount, 1, 'fan-out reached the modern root once');
+    const child = await take({ followUpTo: root, stepId: root });
+    await store.addFeedback(child, URL_KEY, { message: '[working] beat', stepId: root }, TOKEN);
+    assert.equal((await history.findOne({ _id: root })).stepFeedbackCount, 1, 'fan-out reached the modern root once');
     const done = await take();
-    await store.addFeedback(done, URL_KEY, { message: '[done] x', rootItemId: done }, TOKEN);
+    await store.addFeedback(done, URL_KEY, { message: '[done] x', stepId: done }, TOKEN);
     await store.stampBookkeeping(URL_KEY, done, { by: 'op', reason: 'handed-on' });
-    assert.equal((await history.findOne({ _id: done })).lineageStatus, 'done', '$nin kept the terminal');
+    assert.equal((await history.findOne({ _id: done })).stepStatus, 'done', '$nin kept the terminal');
     // LIN-4620: handed-on is not an end, and a step is one state: the root's step (root + child) closes only by a stamp
     // with an outcome on its newest delivery, and then every row of it reads closed.
     await store.stampBookkeeping(URL_KEY, root, { by: 'op', reason: 'handed-on' });
-    assert.equal((await history.findOne({ _id: root })).lineageStatus, null, 'handed-on: the step is still working');
+    assert.equal((await history.findOne({ _id: root })).stepStatus, null, 'handed-on: the step is still working');
     await store.stampBookkeeping(URL_KEY, child, { by: 'op', reason: 'operator' });
-    assert.equal((await history.findOne({ _id: root })).lineageStatus, 'closed');
+    assert.equal((await history.findOne({ _id: root })).stepStatus, 'closed');
     const live = await take();
     const running = await store.listHistoryLineageRows(URL_KEY, { status: 'taken', limit: 10 });
     assert.deepEqual(running.items.map(i => i.id), [live]);

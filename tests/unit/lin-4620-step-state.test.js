@@ -24,10 +24,10 @@ const TOKEN = 'consumer-1';
 const T0 = Date.parse('2026-11-30T10:00:00.000Z');
 const at = (min) => new Date(T0 + min * 60_000);
 
-const entry = (message, min, rootItemId) => ({ message, timestamp: at(min), ...(rootItemId ? { rootItemId } : {}) });
+const entry = (message, min, rootItemId) => ({ message, timestamp: at(min), ...(rootItemId ? { stepId: rootItemId } : {}) });
 /** A taken history row. `min` is its dispatch (and take) time in minutes after T0. */
 function taken(id, min, extra = {}) {
-  return { _id: id, urlKey: URL_KEY, status: 'taken', issueIdentifier: 'LIN-4620', dispatchedAt: at(min), resolvedAt: at(min), feedback: [], bookkeeping: null, takenByTokenLabel: TOKEN, takenByTokenId: null, rootItemId: id, ...extra };
+  return { _id: id, urlKey: URL_KEY, status: 'taken', issueIdentifier: 'LIN-4620', dispatchedAt: at(min), resolvedAt: at(min), feedback: [], bookkeeping: null, takenByTokenLabel: TOKEN, takenByTokenId: null, stepId: id, ...extra };
 }
 
 async function storeWith(rows) {
@@ -42,7 +42,7 @@ async function statusesAfterRecompute(rows, ids = rows.map(r => r._id)) {
   const { history } = await storeWith(rows);
   await stepState.recomputeLineageRows(history, URL_KEY, ids);
   const out = {};
-  for (const r of rows) out[r._id] = (await history.findOne({ _id: r._id })).lineageStatus ?? null;
+  for (const r of rows) out[r._id] = (await history.findOne({ _id: r._id })).stepStatus ?? null;
   return out;
 }
 
@@ -52,7 +52,7 @@ describe('the stored step values: every row of a step stores the step\'s state',
   test('a rework after [done]: the first row reads working too, not done', async () => {
     const got = await statusesAfterRecompute([
       taken('b', 0, { feedback: [entry('[done] PR opened', 10, 'b')] }),
-      taken('b-rework', 20, { followUpTo: 'b', rootItemId: 'b', feedback: [entry('addressing review', 25, 'b')] })
+      taken('b-rework', 20, { followUpTo: 'b', stepId: 'b', feedback: [entry('addressing review', 25, 'b')] })
     ]);
     assert.deepEqual(got, { b: null, 'b-rework': null });
   });
@@ -69,17 +69,17 @@ describe('the stored step values: every row of a step stores the step\'s state',
     const got = await statusesAfterRecompute([
       taken('sup', 0, { kind: 'autopilot', feedback: [entry('working', 1, 'sup')] }),
       taken('wake-1', 30, { kind: 'wake', followUpTo: 'sup', sessionId: 'sup' }),
-      taken('wake-2', 40, { kind: 'wake', followUpTo: 'sup', sessionId: 'sup', rootItemId: 'sup', feedback: [entry('[done] finished', 45, 'sup')] })
+      taken('wake-2', 40, { kind: 'wake', followUpTo: 'sup', sessionId: 'sup', stepId: 'sup', feedback: [entry('[done] finished', 45, 'sup')] })
     ]);
     assert.deepEqual(got, { sup: 'done', 'wake-1': 'done', 'wake-2': 'done' });
   });
 
   test('sibling workers never collapse: one worker\'s [done] leaves the other working (LIN-1469 I1, LIN-1468)', async () => {
     const got = await statusesAfterRecompute([
-      taken('sup', 0, { kind: 'autopilot', sessionGroupId: 'sup' }),
-      taken('w1', 1, { sessionId: 'sup', sessionGroupId: 'sup', feedback: [entry('[done] half', 10, 'w1')] }),
-      taken('w2', 2, { sessionId: 'sup', sessionGroupId: 'sup', feedback: [entry('building', 11, 'w2')] }),
-      taken('wake', 10, { kind: 'wake', followUpTo: 'sup', sessionId: 'sup', sessionGroupId: 'sup' })
+      taken('sup', 0, { kind: 'autopilot', runId: 'sup' }),
+      taken('w1', 1, { sessionId: 'sup', runId: 'sup', feedback: [entry('[done] half', 10, 'w1')] }),
+      taken('w2', 2, { sessionId: 'sup', runId: 'sup', feedback: [entry('building', 11, 'w2')] }),
+      taken('wake', 10, { kind: 'wake', followUpTo: 'sup', sessionId: 'sup', runId: 'sup' })
     ]);
     assert.deepEqual(got, { sup: null, w1: 'done', w2: null, wake: null });
   });
@@ -101,8 +101,8 @@ describe('the stored step values: every row of a step stores the step\'s state',
   test('a harvested abort stops the whole step, not only the row it targets', async () => {
     const got = await statusesAfterRecompute([
       taken('s', 0, { feedback: [entry('working', 1, 's')] }),
-      taken('s-follow', 5, { followUpTo: 's', rootItemId: 's', feedback: [entry('more', 6, 's')] }),
-      taken('stop', 7, { abort: true, abortTo: 's-follow', rootItemId: 'stop', feedback: [entry('[aborted] stopped', 8)] })
+      taken('s-follow', 5, { followUpTo: 's', stepId: 's', feedback: [entry('more', 6, 's')] }),
+      taken('stop', 7, { abort: true, abortTo: 's-follow', stepId: 'stop', feedback: [entry('[aborted] stopped', 8)] })
     ], ['s', 's-follow']);
     assert.deepEqual({ s: got.s, 's-follow': got['s-follow'] }, { s: 'aborted', 's-follow': 'aborted' });
   });
@@ -121,10 +121,10 @@ describe('the stored step values: every row of a step stores the step\'s state',
   test('taking a delivery into a finished step re-derives every row of it (the archive)', async () => {
     const { store, history } = await storeWith([taken('done-step', 0, { feedback: [entry('[done] shipped', 5, 'done-step')] })]);
     await stepState.recomputeLineageRows(history, URL_KEY, ['done-step']);
-    assert.equal((await history.findOne({ _id: 'done-step' })).lineageStatus, 'done');
-    const followUp = await store.addItem(URL_KEY, { prompt: 'rework', issueIdentifier: 'LIN-4620', followUpTo: 'done-step', rootItemId: 'done-step' });
+    assert.equal((await history.findOne({ _id: 'done-step' })).stepStatus, 'done');
+    const followUp = await store.addItem(URL_KEY, { prompt: 'rework', issueIdentifier: 'LIN-4620', followUpTo: 'done-step', stepId: 'done-step' });
     await store.takeItem(followUp._id, URL_KEY, TOKEN);
-    assert.equal((await history.findOne({ _id: 'done-step' })).lineageStatus, null, 'the earlier row reads working again');
+    assert.equal((await history.findOne({ _id: 'done-step' })).stepStatus, null, 'the earlier row reads working again');
   });
 
   test('a status entry on an untagged wake re-derives the supervisor\'s step', async () => {
@@ -134,8 +134,8 @@ describe('the stored step values: every row of a step stores the step\'s state',
     ]);
     await stepState.recomputeLineageRows(history, URL_KEY, ['sup', 'wake']);
     await store.addFeedback('wake', URL_KEY, { message: '[blocked] which branch?' }, TOKEN);
-    assert.equal((await history.findOne({ _id: 'sup' })).lineageStatus, 'blocked');
-    assert.equal((await history.findOne({ _id: 'wake' })).lineageStatus, 'blocked');
+    assert.equal((await history.findOne({ _id: 'sup' })).stepStatus, 'blocked');
+    assert.equal((await history.findOne({ _id: 'wake' })).stepStatus, 'blocked');
   });
 });
 
@@ -146,44 +146,44 @@ describe('stepIdOf and membership', () => {
   const lookupOf = (...rows) => (id) => rows.find(r => r._id === id);
 
   test('stepIdOf reads the stored step id (rootItemId until R3), null when absent', () => {
-    assert.equal(stepIdOf({ rootItemId: 'r' }), 'r');
+    assert.equal(stepIdOf({ stepId: 'r' }), 'r');
     assert.equal(stepIdOf({}), null);
   });
 
   test('an abort row is never a member', () => {
-    assert.equal(membership({ _id: 'x', abort: true, abortTo: 't', rootItemId: 'x' }), null);
+    assert.equal(membership({ _id: 'x', abort: true, abortTo: 't', stepId: 'x' }), null);
   });
 
   test('a row: its step id, else its first tagged feedback entry, else its own id; never sessionId/sessionGroupId', () => {
-    assert.equal(membership({ _id: 'x', rootItemId: 'r', sessionId: 's', sessionGroupId: 'g' }), 'r');
-    assert.equal(membership({ _id: 'x', feedback: [{ message: 'a' }, { message: 'b', rootItemId: 'f' }], sessionId: 's' }), 'f');
-    assert.equal(membership({ id: 'x', sessionId: 's', sessionGroupId: 'g' }), 'x');
+    assert.equal(membership({ _id: 'x', stepId: 'r', sessionId: 's', runId: 'g' }), 'r');
+    assert.equal(membership({ _id: 'x', feedback: [{ message: 'a' }, { message: 'b', stepId: 'f' }], sessionId: 's' }), 'f');
+    assert.equal(membership({ id: 'x', sessionId: 's', runId: 'g' }), 'x');
   });
 
   test('a wake joins its followUpTo target\'s step, resolved recursively, whatever its own stored id says', () => {
-    const sup = { _id: 'sup', rootItemId: 'step-1' };
-    const wake = { _id: 'w', kind: 'wake', followUpTo: 'sup', rootItemId: 'w' };
-    const wakeOfWake = { _id: 'ww', kind: 'wake', followUpTo: 'w', rootItemId: 'ww' };
+    const sup = { _id: 'sup', stepId: 'step-1' };
+    const wake = { _id: 'w', kind: 'wake', followUpTo: 'sup', stepId: 'w' };
+    const wakeOfWake = { _id: 'ww', kind: 'wake', followUpTo: 'w', stepId: 'ww' };
     assert.equal(membership(wake, lookupOf(sup)), 'step-1');
     assert.equal(membership(wakeOfWake, lookupOf(sup, wake)), 'step-1');
   });
 
   test('a wake whose target is outside the read: its own step id once it differs from its own id, else followUpTo', () => {
-    assert.equal(membership({ _id: 'w', kind: 'wake', followUpTo: 'sup', rootItemId: 'step-1' }), 'step-1');
-    assert.equal(membership({ _id: 'w', kind: 'wake', followUpTo: 'sup', rootItemId: 'w' }), 'sup');
+    assert.equal(membership({ _id: 'w', kind: 'wake', followUpTo: 'sup', stepId: 'step-1' }), 'step-1');
+    assert.equal(membership({ _id: 'w', kind: 'wake', followUpTo: 'sup', stepId: 'w' }), 'sup');
     assert.equal(membership({ _id: 'w', kind: 'wake', followUpTo: 'sup' }), 'sup');
   });
 
   test('a cycle of wakes terminates', () => {
-    const a = { _id: 'a', kind: 'wake', followUpTo: 'b', rootItemId: 'a' };
-    const b = { _id: 'b', kind: 'wake', followUpTo: 'a', rootItemId: 'b' };
+    const a = { _id: 'a', kind: 'wake', followUpTo: 'b', stepId: 'a' };
+    const b = { _id: 'b', kind: 'wake', followUpTo: 'a', stepId: 'b' };
     assert.ok(['a', 'b'].includes(membership(a, lookupOf(a, b))));
   });
 
   test('a wake joins the supervisor\'s step, never a worker\'s (sibling guarantee)', () => {
-    const sup = { _id: 'sup', rootItemId: 'sup' };
-    const worker = { _id: 'w1', rootItemId: 'w1', sessionId: 'sup' };
-    const wake = { _id: 'k', kind: 'wake', followUpTo: 'sup', sessionId: 'sup', rootItemId: 'k' };
+    const sup = { _id: 'sup', stepId: 'sup' };
+    const worker = { _id: 'w1', stepId: 'w1', sessionId: 'sup' };
+    const wake = { _id: 'k', kind: 'wake', followUpTo: 'sup', sessionId: 'sup', stepId: 'k' };
     assert.equal(membership(wake, lookupOf(sup, worker)), 'sup');
     assert.equal(membership(worker, lookupOf(sup, wake)), 'w1');
   });
@@ -218,17 +218,17 @@ describe('deriveStepState', () => {
   test('the latest event decides only if it is not older than the newest delivery taken', () => {
     const steps = [
       row('a', 0, { feedback: [entry('[done] x', 3, 'a')] }),
-      row('b', 5, { rootItemId: 'a' })
+      row('b', 5, { stepId: 'a' })
     ];
     assert.equal(deriveStepState(steps, { stepId: 'a' }).state, 'working', 'a delivery taken after the end');
-    const taken = [row('a', 0, { feedback: [entry('[done] x', 6, 'a')] }), row('b', 5, { rootItemId: 'a' })];
+    const taken = [row('a', 0, { feedback: [entry('[done] x', 6, 'a')] }), row('b', 5, { stepId: 'a' })];
     assert.equal(deriveStepState(taken, { stepId: 'a' }).state, 'done', 'an end after the newest delivery');
   });
 
   test('a delivery is never taken before it was dispatched (resolvedAt earlier than dispatchedAt reads as dispatchedAt)', () => {
     const steps = [
       row('a', 0, { feedback: [entry('[done] x', 3, 'a')] }),
-      { ...row('b', 5, { rootItemId: 'a' }), resolvedAt: at(0) }
+      { ...row('b', 5, { stepId: 'a' }), resolvedAt: at(0) }
     ];
     assert.equal(deriveStepState(steps, { stepId: 'a' }).state, 'working');
   });
@@ -250,7 +250,7 @@ describe('deriveStepState', () => {
     assert.equal(deriveStepState([row('a', 0, { bookkeeping: stamp('operator') })], { stepId: 'a' }).status, 'closed');
     assert.equal(deriveStepState([row('a', 0, { bookkeeping: stamp('handed-on') })], { stepId: 'a' }).state, 'working');
     assert.equal(deriveStepState([row('a', 0, { bookkeeping: stamp('operator'), feedback: [entry('[done] x', 3, 'a')] })], { stepId: 'a' }).state, 'done');
-    assert.equal(deriveStepState([row('a', 0, { bookkeeping: stamp('operator') }), row('b', 5, { rootItemId: 'a' })], { stepId: 'a' }).state, 'working', 'an older row\'s stamp does not close the step');
+    assert.equal(deriveStepState([row('a', 0, { bookkeeping: stamp('operator') }), row('b', 5, { stepId: 'a' })], { stepId: 'a' }).state, 'working', 'an older row\'s stamp does not close the step');
     assert.equal(deriveStepState([row('a', 0, { bookkeeping: stamp('operator'), feedback: [entry('[blocked] q', 3, 'a')] })], { stepId: 'a' }).status, 'closed', 'closed beats a pause');
   });
 
@@ -261,7 +261,7 @@ describe('deriveStepState', () => {
   });
 
   test('lastActivityAt is the latest entry or take time', () => {
-    const s = deriveStepState([row('a', 0, { feedback: [entry('one', 7, 'a')] }), row('b', 3, { rootItemId: 'a' })], { stepId: 'a' });
+    const s = deriveStepState([row('a', 0, { feedback: [entry('one', 7, 'a')] }), row('b', 3, { stepId: 'a' })], { stepId: 'a' });
     assert.equal(s.lastActivityAt, at(7).getTime());
   });
 

@@ -37,8 +37,8 @@ export const OLD_WORD_STATE = Object.freeze({
 
 // ─── Row builders (the stored shape: raw history docs, as the store keeps them) ─────────────────────────────
 
-export const progress = (step, min, text = 'working on it') => ({ message: text, kind: 'progress', rootItemId: step, timestamp: ago(min) });
-export const marker = (step, min, text) => ({ message: text, rootItemId: step, timestamp: ago(min) });
+export const progress = (step, min, text = 'working on it') => ({ message: text, kind: 'progress', stepId: step, timestamp: ago(min) });
+export const marker = (step, min, text) => ({ message: text, stepId: step, timestamp: ago(min) });
 
 /** A delivery that was taken (archived to history with status `taken`). */
 export function taken(id, { kind = 'custom', dispatched, takenAt = null, feedback = [], ...rest }) {
@@ -60,11 +60,11 @@ export function taken(id, { kind = 'custom', dispatched, takenAt = null, feedbac
 }
 
 /** A supervisor (autopilot) row: its own run and its own step. */
-export const supervisor = (id, opts) => taken(id, { kind: 'autopilot', rootItemId: id, sessionGroupId: id, ...opts });
+export const supervisor = (id, opts) => taken(id, { kind: 'autopilot', stepId: id, runId: id, ...opts });
 /** A worker the supervisor dispatched: reports to it, in its run, a step of its own. */
-export const worker = (id, sup, opts) => taken(id, { kind: 'implementation', sessionId: sup, sessionGroupId: sup, rootItemId: id, ...opts });
+export const worker = (id, sup, opts) => taken(id, { kind: 'implementation', sessionId: sup, runId: sup, stepId: id, ...opts });
 /** A wake delivered into the supervisor's session. `rootItemId` is its own id until a tagged post reconciles it. */
-export const wake = (id, sup, opts) => taken(id, { kind: 'wake', followUpTo: sup, sessionId: sup, sessionGroupId: sup, rootItemId: id, ...opts });
+export const wake = (id, sup, opts) => taken(id, { kind: 'wake', followUpTo: sup, sessionId: sup, runId: sup, stepId: id, ...opts });
 
 export const handedOn = (min) => ({ at: ago(min), by: 'closer', reason: 'handed-on' });
 export const lineageTerminal = (min) => ({ at: ago(min), by: 'closer', reason: 'lineage-terminal' });
@@ -82,19 +82,19 @@ export const CASES = [
   { scenario: 'A', run: 'a-sup', step: 'done', runState: 'done',
     row: worker('a-survey', 'a-sup', { kind: 'survey-task', dispatched: ago(68), feedback: [progress('a-survey', 67), marker('a-survey', 66, '[done] surveyed')] }) },
   { scenario: 'A', run: 'a-sup', step: 'done', runState: 'done',
-    row: wake('a-wake-1', 'a-sup', { dispatched: ago(66), rootItemId: 'a-sup', feedback: [progress('a-sup', 65)], bookkeeping: handedOn(50) }) },
+    row: wake('a-wake-1', 'a-sup', { dispatched: ago(66), stepId: 'a-sup', feedback: [progress('a-sup', 65)], bookkeeping: handedOn(50) }) },
   { scenario: 'A', run: 'a-sup', step: 'done', runState: 'done',
-    row: taken('a-resume', { kind: 'custom', dispatched: ago(55), followUpTo: 'a-sup', rootItemId: 'a-sup', sessionGroupId: 'a-sup', feedback: [progress('a-sup', 54)], bookkeeping: lineageTerminal(4) }) },
+    row: taken('a-resume', { kind: 'custom', dispatched: ago(55), followUpTo: 'a-sup', stepId: 'a-sup', runId: 'a-sup', feedback: [progress('a-sup', 54)], bookkeeping: lineageTerminal(4) }) },
   { scenario: 'A', run: 'a-sup', step: 'done', runState: 'done',
     row: worker('a-plan', 'a-sup', { kind: 'plan', dispatched: ago(52), feedback: [progress('a-plan', 51), marker('a-plan', 50, '[done] planned')] }) },
   { scenario: 'A', run: 'a-sup', step: 'done', runState: 'done',
-    row: wake('a-wake-2', 'a-sup', { dispatched: ago(50), rootItemId: 'a-sup', feedback: [progress('a-sup', 49), marker('a-sup', 5, '[done] Task completed in 64m 17s')] }) },
+    row: wake('a-wake-2', 'a-sup', { dispatched: ago(50), stepId: 'a-sup', feedback: [progress('a-sup', 49), marker('a-sup', 5, '[done] Task completed in 64m 17s')] }) },
 
   // B. A rework after [done]: b-build's step ended, then b-rework was taken into it and is still working.
   { scenario: 'B', run: 'b-build', step: 'working', runState: 'working',
-    row: taken('b-build', { kind: 'implementation', dispatched: ago(120), rootItemId: 'b-build', sessionGroupId: 'b-build', feedback: [progress('b-build', 110), marker('b-build', 100, '[done] PR opened')] }) },
+    row: taken('b-build', { kind: 'implementation', dispatched: ago(120), stepId: 'b-build', runId: 'b-build', feedback: [progress('b-build', 110), marker('b-build', 100, '[done] PR opened')] }) },
   { scenario: 'B', run: 'b-build', step: 'working', runState: 'working',
-    row: taken('b-rework', { kind: 'custom', dispatched: ago(30), followUpTo: 'b-build', rootItemId: 'b-build', sessionGroupId: 'b-build', feedback: [progress('b-build', 5, 'addressing review')] }) },
+    row: taken('b-rework', { kind: 'custom', dispatched: ago(30), followUpTo: 'b-build', stepId: 'b-build', runId: 'b-build', feedback: [progress('b-build', 5, 'addressing review')] }) },
 
   // C. A wake not yet tagged: c-wake was taken into c-sup's session and has posted nothing, so its doc-level
   //    rootItemId is still its own id. The closer already stamped c-sup handed-on.
@@ -113,7 +113,7 @@ export const CASES = [
   { scenario: 'D1', run: 'd-sup', step: 'working', runState: 'working',
     row: worker('d-worker-2', 'd-sup', { dispatched: ago(87), feedback: [progress('d-worker-2', 3, 'still building')] }) },
   { scenario: 'D1', run: 'd-sup', step: 'done', runState: 'working',
-    row: wake('d-wake', 'd-sup', { dispatched: ago(30), rootItemId: 'd-sup', feedback: [progress('d-sup', 28), marker('d-sup', 10, '[done] all workers dispatched')] }) },
+    row: wake('d-wake', 'd-sup', { dispatched: ago(30), stepId: 'd-sup', feedback: [progress('d-sup', 28), marker('d-sup', 10, '[done] all workers dispatched')] }) },
 
   // D2. The supervisor ended; e-worker-2 went quiet 90 minutes ago without an end: the run is done and the quiet
   //     worker reads stopped, never working.
