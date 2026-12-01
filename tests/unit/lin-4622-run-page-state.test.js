@@ -151,3 +151,18 @@ test('a working row keeps the "in progress" elapsed chip (LIN-4622, finding-ea12
   const html = renderSessionPage({ session, urlKey: 'ws', runView: view(session) }, { now: NOW, deployInfo: {}, featureFlags: {} });
   assert.match(html, /data-testid="session-run-elapsed"[^>]*>in progress</);
 });
+
+// finding-8dfdc4b3 (a3): the run row's pill reads the step view a run read gives the loop, never the per-row facts beside
+// it. A loop whose step the run shows stopped (a quiet worker under a finished run) still carries what the loop builder
+// read off its own row: an agent state of running and no end marker. The pill says stopped, in STATE_WORDS.
+test('a run row whose step reads stopped says "stopped", whatever its own row\'s facts say (LIN-4622, finding-8dfdc4b3 a3)', async () => {
+  const { renderRunStatusPill, runStatusMeta } = await import('../../lib/render-run-steps.js');
+  const quiet = loop('w', { agentState: 'running', terminalStatus: null, wakeMarker: null, bookkeeping: null, stepState: 'stopped', stepWords: STATE_WORDS.stopped, stepStatus: 'taken', runState: 'done' });
+  assert.equal(runStatusMeta(quiet).label, STATE_WORDS.stopped);
+  assert.match(renderRunStatusPill(quiet), new RegExp(`data-testid="session-run-status"><span class="status-pill__dot" aria-hidden="true"></span>${STATE_WORDS.stopped}</span>`));
+  const session = { sessionId: 'sup', seedIssue: 'LIN-1', loops: [loop('sup', { kind: 'autopilot', terminalStatus: 'done', stepState: 'done', runState: 'done', stepCompletedAt: iso(30) }), { ...quiet, sessionId: 'sup' }] };
+  const html = renderSessionPage({ session, urlKey: 'ws', runView: view(session) }, { now: NOW, deployInfo: {}, featureFlags: {} });
+  const row = html.slice(html.indexOf('data-loop-id="w"'));
+  assert.match(row, new RegExp(`data-testid="session-run-status">[^]*?${STATE_WORDS.stopped}</span>`), 'the row on the page says stopped');
+  assert.doesNotMatch(row.slice(0, row.indexOf('</li>')), new RegExp(`data-testid="session-run-status">(?:(?!</span></span>)[^])*${STATE_WORDS.working}`), 'never working');
+});

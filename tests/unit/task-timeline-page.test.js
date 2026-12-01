@@ -319,3 +319,35 @@ describe('the guest: no dollars in any of the three responses', () => {
     }
   });
 });
+
+// ─── LIN-4622 (finding-8dfdc4b3 e2): a running lane says its step's state in STATE_WORDS ──────────────────────────
+
+describe('LIN-4622 — a running lane says what its step is doing, in STATE_WORDS (finding-8dfdc4b3 e2)', () => {
+  const MIN = 60_000;
+  const T0 = Date.parse('2026-11-30T10:00:00.000Z');
+  const at = (min) => new Date(T0 + min * MIN).toISOString();
+  const session = (rootItemId, kind, start) => ({
+    rootItemId, kind, dispatchedAt: at(start), harness: 'claude-code', model: 'claude-opus-5-5', effort: 'high', costUsd: 1, durationMs: 5 * MIN,
+    dispatches: [{ itemId: rootItemId, kind, dispatchedAt: at(start), byModel: [], requests: 1, costUsd: 1, firstRequestAt: at(start), lastRequestAt: at(start + 1), model: 'claude-opus-5-5' }],
+    telemetry: true, incomplete: false,
+  });
+  const shown = html => html.replace(/<[^>]*>/g, m => (m.match(/\stitle="([^"]*)"/) || ['', ' '])[1] + ' ').replace(/\s+/g, ' ');
+  const laneText = (html, id) => {
+    const lanes = [...html.matchAll(/<li class="tl-lane"[\s\S]*?<\/li>/g)].map(m => m[0]);
+    return shown(lanes.find(l => l.includes(id)) ?? '');
+  };
+
+  test('a lane still running by the open ids whose step waits on you says "needs you"; a stopped lane says no running word', async () => {
+    const { STEP_STATE_WORDS } = await import('../../lib/step-state.js');
+    const tl = taskTimeline({
+      sessions: [session('asks', 'implementation', 0), session('quiet', 'review', 6)],
+      openItemIds: ['asks'], openStates: new Map([['asks', 'waiting']]), now: at(20),
+    });
+    const html = renderTaskTimeline(tl);
+    assert.ok(laneText(html, 'asks').includes(STEP_STATE_WORDS.waiting), `the waiting lane says "${STEP_STATE_WORDS.waiting}": ${laneText(html, 'asks')}`);
+    assert.ok(!laneText(html, 'asks').includes(STEP_STATE_WORDS.working), 'the waiting lane never says working');
+    const quiet = laneText(html, 'quiet');
+    assert.ok(quiet.length > 0, 'the stopped lane is drawn');
+    for (const word of [STEP_STATE_WORDS.working, STEP_STATE_WORDS.waiting, 'running']) assert.ok(!quiet.includes(word), `the stopped lane does not say "${word}": ${quiet}`);
+  });
+});
