@@ -319,3 +319,54 @@ describe('LIN-3854: model-routing endpoints in the instructions', () => {
     assert.ok(!read.includes('modelRoutingProxyWrites'));
   });
 });
+
+// LIN-4632: every place that documents the consumer heartbeat's fields names the fields the parser
+// accepts (lib/consumer-heartbeat.js), and no example shows a field the parser would drop. The parser's
+// list is the truth: a field added there and not here fails, and so does a documented name it drops.
+describe('consumer heartbeat fields in the docs match the parser (LIN-4632)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { OPTIONAL_FIELDS, HEARTBEAT_FIELDS } = await import('../../lib/consumer-heartbeat.js');
+  const read = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
+  const heartbeatsEntry = (text) => {
+    const start = text.indexOf(`GET ${BASE_URL}/api/proxy/heartbeats`);
+    assert.ok(start >= 0, 'the instructions have a GET /api/proxy/heartbeats entry');
+    const end = text.indexOf(`\nGET ${BASE_URL}/`, start + 1);
+    return text.slice(start, end < 0 ? undefined : end);
+  };
+  // The `fields` object of the first JSON example after `from`, as quoted keys.
+  const exampleFieldKeys = (text) => {
+    const at = text.indexOf('"fields": {');
+    assert.ok(at >= 0, 'the entry has a "fields" example');
+    const body = text.slice(at, text.indexOf('}', at));
+    return [...body.matchAll(/"([A-Za-z0-9]+)":/g)].map(m => m[1]).filter(k => k !== 'fields');
+  };
+
+  for (const scope of ['read', 'readWrite']) {
+    test(`the served GET /api/proxy/heartbeats entry (${scope}) names every optional field and shows only accepted ones`, () => {
+      const entry = heartbeatsEntry(buildInstructions({ baseUrl: BASE_URL, scope }));
+      for (const key of OPTIONAL_FIELDS) assert.ok(entry.includes(key), `instructions name ${key}`);
+      for (const key of exampleFieldKeys(entry)) assert.ok(HEARTBEAT_FIELDS.includes(key), `example key ${key} is a field the parser accepts`);
+      assert.match(entry, /runnerContractVersion/);
+      assert.match(entry, /dropped/, 'says a bad value is dropped');
+    });
+  }
+
+  test('docs/dispatch-integration.md lists every optional field, and its example shows only accepted ones', () => {
+    const doc = read('docs/dispatch-integration.md');
+    const optional = doc.slice(doc.indexOf('- **Optional:**'), doc.indexOf('- `hostMemFreeBytes` is what'));
+    assert.ok(optional.length > 20, 'the Optional bullet is found');
+    for (const key of OPTIONAL_FIELDS) assert.ok(optional.includes(`\`${key}\``), `Optional list names ${key}`);
+    const example = doc.slice(doc.lastIndexOf('```json', doc.indexOf('- **Required:**')), doc.indexOf('- **Required:**'));
+    const keys = [...example.matchAll(/"([A-Za-z0-9]+)":/g)].map(m => m[1]);
+    assert.ok(keys.includes('runnerContractVersion'), 'the example body shows the contract version');
+    for (const key of keys) assert.ok(HEARTBEAT_FIELDS.includes(key), `example key ${key} is accepted`);
+  });
+
+  test('docs/proxy-integration.md heartbeats example shows only accepted fields, the new ones included', () => {
+    const doc = read('docs/proxy-integration.md');
+    const section = doc.slice(doc.indexOf('#### Consumer Heartbeats (LIN-1952)'), doc.indexOf('#### Old Wire-Name Counts'));
+    const keys = exampleFieldKeys(section);
+    assert.ok(keys.includes('runnerContractVersion'), 'the example shows the contract version');
+    for (const key of keys) assert.ok(HEARTBEAT_FIELDS.includes(key), `example key ${key} is accepted`);
+  });
+});
