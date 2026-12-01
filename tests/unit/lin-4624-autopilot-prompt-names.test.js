@@ -14,6 +14,7 @@ import { buildAutopilotKickoff, AUTOPILOT_MODES, AUTOPILOT_VARIANTS } from '../.
 import { buildAutopilotManual } from '../../lib/prompts/autopilot-manual.js';
 import { buildWorkerLaneKickoff } from '../../lib/prompts/worker-lane-kickoff.js';
 import { buildPassageRunnerKickoff } from '../../lib/prompts/passage-runner-kickoff.js';
+import { buildRunnerKickoff } from '../../lib/prompts/runner-kickoff.js';
 import { withAutopilotSessionHeading } from '../../lib/run-identity.js';
 
 const BASE_URL = 'https://harbour.example';
@@ -41,11 +42,13 @@ function renderedPrompts() {
   out.push({ name: 'worker-lane body', text: buildWorkerLaneKickoff() });
   // finding-f467a341: a passage run stamps the field on every leg-child kickoff (POST /autopilot/kickoff), so its prompt counts too.
   out.push({ name: 'passage runner', text: buildPassageRunnerKickoff() });
+  // finding-a9349ddb: the runner kickoff serves docs/runner-prompt.md, which tells the runner what every post carries.
+  out.push({ name: 'runner', text: buildRunnerKickoff({ baseUrl: BASE_URL }) });
   return out;
 }
 
-/** `sessionId` used as anything but a route's path parameter. */
-const OLD_NAME = /(?<!:)\bsessionId\b/;
+/** An R1 retired name in a prompt: `sessionId` as anything but a route's path parameter, or any other retired wire name. */
+const OLD_NAME = /(?<!:)\bsessionId\b|\b(?:rootItemId|runRecordId|sessionGroupId)\b/;
 
 export function oldNameLines() {
   const hits = [];
@@ -57,7 +60,7 @@ export function oldNameLines() {
   return hits;
 }
 
-test('LIN-4624: no rendered autopilot prompt names `sessionId` (only a `:sessionId` route parameter)', () => {
+test('LIN-4624: no rendered prompt names a retired wire name (`sessionId` only as a `:sessionId` route parameter)', () => {
   const hits = oldNameLines();
   assert.deepEqual(hits, [], `${hits.length} line(s) still teach the old name; teach \`reportsTo\`:\n${hits.join('\n')}`);
 });
@@ -77,5 +80,7 @@ test('LIN-4624: the queued kickoff block keeps its heading (the kickoff prose lo
 test('LIN-4624: the census catches a planted old-name instruction', () => {
   assert.ok(OLD_NAME.test('Pass it as `sessionId` on every worker dispatch'));
   assert.ok(OLD_NAME.test('{ issueIdentifier, target, sessionId }'));
+  assert.ok(OLD_NAME.test('Every post carries the lineage\'s first item as `rootItemId`'));
+  assert.ok(OLD_NAME.test('the `runRecordId` and `sessionGroupId` of the row'));
   assert.ok(!OLD_NAME.test('PATCH /api/dispatch/:sessionId/trim'), 'a route path parameter is not the field');
 });
