@@ -77,7 +77,7 @@ import { groupDispatchLineages } from '../../lib/dispatch-lineage.js';
 import { createRunRecords } from '../../lib/run-records.js';
 import { stepKeyOf, stepsAfterEntry } from '../../lib/step-state.js';
 import { followUpForLoop } from '../../lib/follow-up-dispatch.js';
-import { resolveDisposition, runLoopFactsOf } from '../../lib/run-liveness.js';
+import { resolveDisposition, runStepOf } from '../../lib/run-liveness.js';
 
 // ─── The two surfaces, over ONE real store ─────────────────────────────────────────────────────────────────
 
@@ -824,7 +824,7 @@ describe('LIN-4623: follow-up force reads the rule (followUpForLoop over the Loo
   });
 });
 
-describe('LIN-4623: run liveness reads the rule (runLoopFactsOf over the store\'s step view, then resolveDisposition)', () => {
+describe('LIN-4623: run liveness reads the rule (runStepOf over the store\'s step view, then resolveDisposition)', () => {
   test('an ended step is resumable within the record window, a step waiting on a person is resumable, a working one is mid-turn', async () => {
     const store = await seededStore({ history: structuredClone(CASES.map(c => c.row)), urlKey: URL_KEY });
     const got = {};
@@ -832,8 +832,8 @@ describe('LIN-4623: run liveness reads the rule (runLoopFactsOf over the store\'
     for (const c of CASES) {
       const doc = await store.historyCollection.findOne({ _id: c.row.id, urlKey: URL_KEY });
       const view = await store.stepViewOfId(URL_KEY, c.row.id);
-      const facts = runLoopFactsOf(doc, { storedState: view.storedState, status: view.status, completedAt: view.completedAt });
-      got[c.row.id] = resolveDisposition(facts, { now: new Date(NOW) });
+      const step = runStepOf(doc, { storedState: view.storedState, completedAt: view.completedAt });
+      got[c.row.id] = resolveDisposition(step, { now: new Date(NOW) });
       // The step's own stored state (not the run's view): e-worker-2 is stored working (quiet), so it reads mid-turn. A row
       // with a stamp of its own has no live writer and ages from the stamp (resolveDisposition's stamp clause, LIN-3364):
       // c-sup, stamped handed-on, is resumable though its step works on in c-wake.

@@ -13,6 +13,7 @@ import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
 import { heldTaskFacts, heldLoaderDeps } from './held-task-facts.js';
 import { findRouteLayer } from '../unit/lib/route-layer.js';
 import { questionRecordsOf, questionsFromLoops } from '../unit/helpers/question-records.js';
+import { withStep } from './legacy-loop-step.js';
 
 export const STATE_URL_KEY = 'acme';
 export const STATE_NOW = new Date('2026-10-31T12:00:00.000Z');
@@ -53,15 +54,17 @@ export async function stateBodyOf({ issues, loops = [], identifier, writtenAt = 
   return { status: res.statusCode, body: res.body };
 }
 
-/** A failed implementation stage on `identifier`, dispatched inside the read window (a last stage that failed). */
-export function failedStageLoop(identifier, { loopId = 'f1' } = {}) {
-  return {
+/** A failed implementation stage on `identifier`, dispatched inside the read window (a last stage that failed). `over` replaces
+ * any field before the step view is read (LIN-4623). */
+export function failedStageLoop(identifier, { loopId = 'f1', ...over } = {}) {
+  // LIN-4623: with its step view (tests/fixtures/legacy-loop-step.js): the page reads the step, not per-row fields.
+  return withStep({
     loopId, lineageId: loopId, issueIdentifier: identifier, kind: 'implementation', iteration: 1, source: 'history',
     historyStatus: 'resolved', agentState: 'failed', dispatchedAt: '2026-10-30T10:00:00.000Z', takenAt: '2026-10-30T10:01:00.000Z',
     resolvedAt: '2026-10-30T10:02:00.000Z', terminalStatus: 'failed', terminalCompletedAt: '2026-10-30T10:02:00.000Z',
     wakeMarker: 'pending', waitingMessage: null, feedback: [], telemetry: { runtime: { ms: 1 }, metrics: [], producedArtifacts: [] },
-    followUpTo: null, bookkeeping: null,
-  };
+    followUpTo: null, bookkeeping: null, ...over,
+  });
 }
 
 /** A tracker issue for the held set (`{id, identifier, title, state: {type}, parent?}`). */

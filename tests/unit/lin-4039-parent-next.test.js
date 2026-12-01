@@ -31,19 +31,20 @@ import { registerProvider } from '../../lib/providers/registry.js';
 import { createLocalProvider } from '../fixtures/local-harness.js';
 // Side-effect import: the shared nav resolves the legacy default provider.
 import '../../lib/providers/linear/index.js';
+import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 
 const NOW = new Date('2026-10-30T10:00:00.000Z');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 function loop(over = {}) {
-  return {
+  return withStep({
     loopId: 'l1', lineageId: 'l1', issueIdentifier: 'LIN-1', kind: 'research', iteration: 1,
     source: 'history', historyStatus: 'taken', agentState: 'running',
     dispatchedAt: '2026-10-30T09:00:00.000Z', takenAt: '2026-10-30T09:01:00.000Z', resolvedAt: '2026-10-30T09:01:00.000Z',
     terminalStatus: null, terminalCompletedAt: null, wakeMarker: 'pending', waitingMessage: null,
     feedback: [], telemetry: { runtime: { ms: 1 }, metrics: [], producedArtifacts: [] }, followUpTo: null, bookkeeping: null,
     ...over,
-  };
+  });
 }
 // A waiting session with no structured question: a park (LIN-4010), not a ruling.
 const parkedLoop = (over = {}) => loop({

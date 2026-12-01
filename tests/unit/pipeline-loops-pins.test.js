@@ -18,6 +18,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert';
 import { __internal } from '../../lib/pipeline-loops.js';
 import { digestFeedback } from '../../lib/digest-feedback.js';
+import { stepValuesOf } from '../../lib/step-state.js';
 
 const { _buildLoops } = __internal;
 
@@ -60,8 +61,7 @@ function abortRow({ lean }) {
 // The facts the two builds must agree on.
 function facts(loop) {
   return {
-    terminalStatus: loop.terminalStatus,
-    terminalCompletedAt: loop.terminalCompletedAt,
+    ownEnd: loop.ownEnd,
     wakeMarker: loop.wakeMarker,
     waitingMessage: loop.waitingMessage,
     decision: loop.decision,
@@ -74,32 +74,35 @@ function facts(loop) {
 
 const find = (loops, id) => loops.find(l => l.loopId === id);
 
-describe('LIN-3578: a lean abort reaches a target that has no digest', () => {
-  test('a still-queued LIVE target (never has a digest) reads aborted, like the non-lean build', () => {
+// LIN-4623: the Loop builder no longer folds an abort row's `[aborted]` onto its target (the abort harvest and the
+// per-row `terminalStatus` it fed are deleted). What LIN-3578 pinned, lean and non-lean agreeing on a digest-less target,
+// still holds: both leave the target's own facts as they are. The abort ends the target's STEP, which the step-state
+// rule reads off the abort row (`stepValuesOf` here; the store's step view in a run read).
+describe('LIN-3578: a lean and a non-lean build agree on a digest-less target an abort names', () => {
+  test('a still-queued LIVE target (never has a digest): the same own facts lean and non-lean, nothing folded onto it', () => {
     const lean = _buildLoops({ liveItems: [target()], historyItems: [abortRow({ lean: true })], now: NOW, lean: true });
     const full = _buildLoops({
       liveItems: [target({ feedback: [] })], historyItems: [abortRow({ lean: false })], now: NOW, lean: false
     });
 
     const leanTarget = find(lean, 'target-1');
-    assert.equal(leanTarget.terminalStatus, 'aborted');
-    assert.equal(leanTarget.terminalCompletedAt, T_ABORT);
-    assert.equal(leanTarget.wakeMarker, 'aborted');
+    assert.equal(leanTarget.ownEnd, null);
+    assert.equal(leanTarget.wakeMarker, null);
     assert.equal(leanTarget.telemetry.runtime.dispatchedAt, T_TARGET);
-    assert.equal(leanTarget.telemetry.runtime.completedAt, T_ABORT);
-    assert.equal(leanTarget.telemetry.runtime.ms, 2 * 60 * 60 * 1000);
+    assert.equal(leanTarget.telemetry.runtime.completedAt, null);
     assert.deepStrictEqual(facts(leanTarget), facts(find(full, 'target-1')));
   });
 
-  test('a HISTORY target whose digest is missing (vanished during self-heal) reads aborted', () => {
+  test('a HISTORY target whose digest is missing (vanished during self-heal): the rule stops its step; the builds agree', () => {
     const history = target({ status: 'taken', resolvedAt: '2026-06-22T10:01:00.000Z' });
     const lean = _buildLoops({ historyItems: [history, abortRow({ lean: true })], now: NOW, lean: true });
     const full = _buildLoops({
       historyItems: [{ ...history, feedback: [] }, abortRow({ lean: false })], now: NOW, lean: false
     });
 
-    assert.equal(find(lean, 'target-1').terminalStatus, 'aborted');
+    assert.equal(find(lean, 'target-1').ownEnd, null);
     assert.deepStrictEqual(facts(find(lean, 'target-1')), facts(find(full, 'target-1')));
+    assert.equal(stepValuesOf([{ ...history, feedback: [] }, abortRow({ lean: false })]).get('target-1').stepState, 'stopped', 'the abort stops the target\'s step');
   });
 
   test('without an abort, a digest-less lean row is unchanged: no terminal, its own dispatch time in the runtime', () => {
@@ -107,15 +110,14 @@ describe('LIN-3578: a lean abort reaches a target that has no digest', () => {
     const full = _buildLoops({ liveItems: [target({ feedback: [] })], now: NOW, lean: false });
 
     const l = find(lean, 'target-1');
-    assert.equal(l.terminalStatus, null);
-    assert.equal(l.terminalCompletedAt, null);
+    assert.equal(l.ownEnd, null);
     assert.equal(l.wakeMarker, null);
     assert.equal(l.withdrawalReversed, false);
     assert.deepStrictEqual(l.telemetry.runtime, { ms: null, dispatchedAt: T_TARGET, completedAt: null, crossCheck: null });
     assert.deepStrictEqual(facts(l), facts(find(full, 'target-1')));
   });
 
-  test('a lean target WITH a digest still takes the abort through the digest path (guard)', () => {
+  test('a lean target WITH a digest keeps its own digest facts, and agrees with the non-lean build (guard)', () => {
     const doc = { id: 'target-1', dispatchedAt: T_TARGET, feedback: [{ message: '[working · running] 2 tools in 5s', timestamp: T_TARGET }], feedbackVersion: 0 };
     const withDigest = target({
       status: 'taken',
@@ -128,7 +130,7 @@ describe('LIN-3578: a lean abort reaches a target that has no digest', () => {
       now: NOW, lean: false
     });
 
-    assert.equal(find(lean, 'target-1').terminalStatus, 'aborted');
+    assert.equal(find(lean, 'target-1').ownEnd, null);
     assert.deepStrictEqual(facts(find(lean, 'target-1')), facts(find(full, 'target-1')));
   });
 });

@@ -19,6 +19,7 @@ import { NO_REQUEST_RECORDS, withDefaults } from '../fixtures/request-usage-load
 import { buildRunViewOf } from '../fixtures/cost-read-cores.js';
 import { inputHash } from '../../lib/run-paragraph.js';
 import { seedPinnedCatalog } from './helpers/pinned-catalog.js';
+import { sessionWithSteps } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 // LIN-4201: these tests read snapshot-only lineages, so they pass "no request records" explicitly (plumbing only).
 const createRunParagraphPrecompute = withDefaults(createRunParagraphPrecompute__unplumbed, 0, { requestUsageLoader: NO_REQUEST_RECORDS });
 const buildRunView = buildRunViewOf;
@@ -29,7 +30,7 @@ const RUN_ID = 'run-1';
 
 /** A minimal reconstructed session whose loops drive `buildRunView`. */
 function makeSession({ sessionId = RUN_ID, steps = [], loops } = {}) {
-  return {
+  return sessionWithSteps({
     sessionId,
     seedIssue: 'LIN-1',
     dispatchedAt: '2026-10-02T10:00:00.000Z',
@@ -43,7 +44,7 @@ function makeSession({ sessionId = RUN_ID, steps = [], loops } = {}) {
       telemetry: {},
       feedback: s.feedback ?? []
     }))
-  };
+  });
 }
 
 /** One lineage: a failed loop, then a follow-up re-dispatch of the same step. */

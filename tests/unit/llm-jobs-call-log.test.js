@@ -24,6 +24,7 @@ import { generateFeedbackTitle } from '../../lib/feedback-title.js';
 import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
 import { JOB_IDS } from '../../lib/llm-jobs.js';
 import { NO_REQUEST_RECORDS, withDefaults } from '../fixtures/request-usage-loader.js';
+import { withStep } from '../fixtures/legacy-loop-step.js';
 // LIN-4201: these tests read snapshot-only lineages, so they pass "no request records" explicitly (plumbing only).
 const createDashboardRoutes = withDefaults(createDashboardRoutes__unplumbed, 0, { requestUsageLoader: NO_REQUEST_RECORDS });
 const createRunParagraphPrecompute = withDefaults(createRunParagraphPrecompute__unplumbed, 0, { requestUsageLoader: NO_REQUEST_RECORDS });
@@ -97,7 +98,8 @@ function makeSummariesRouter({ observationSessionsStore = null } = {}) {
 const TERMINAL_SESSION = {
   sessionId: 'sess-1', seedIssue: 'LIN-100', tasksTouched: ['LIN-100'],
   dispatchedAt: NOW_ISO, completedAt: NOW_ISO,
-  loops: [{ loopId: 'sess-1', kind: 'autopilot', issueIdentifier: 'LIN-100', agentState: 'complete', terminalStatus: 'done', terminalCompletedAt: NOW_ISO }]
+  // LIN-4623: the stored loop carries its step view (the materializer stores it), not per-row fields.
+  loops: [withStep({ loopId: 'sess-1', kind: 'autopilot', issueIdentifier: 'LIN-100', agentState: 'complete', terminalStatus: 'done', terminalCompletedAt: NOW_ISO })]
 };
 
 describe('LIN-3852: every Harbour LLM call writes a row listInHorizon(urlKey) returns', () => {

@@ -214,7 +214,9 @@ describe('the same fixture renders identically on the run page and in Dispatch h
   async function bothPages(live) {
     world = importWorld({ window: { ...HOST, QuestionCards: {}, addEventListener() {}, escapeHtml: (s) => String(s), relativeTime: () => '', taskPageHref: () => null } });
     // The run page: the server's page for one run, drawn by session.js.
-    const loop = loopWith(FEEDBACK, live ? {} : { terminalStatus: 'done', terminalCompletedAt: ago(1) });
+    // LIN-4623: the run page reads the step, so a live run carries the step view the store gives a live row (working,
+    // `taken`, as the history row's `outcome` says); its feedback's closing [done] is then one more transcript entry.
+    const loop = loopWith(FEEDBACK, live ? { stepState: 'working', stepStatus: 'taken' } : { terminalStatus: 'done', terminalCompletedAt: ago(1) });
     world.document.body.innerHTML = pageHtml(loop).match(/<body[^>]*>([\s\S]*)<\/body>/i)[1];
     const session = await world.importPage('session.js');
     session.renderRunTranscripts();

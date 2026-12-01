@@ -19,6 +19,7 @@ import { InMemoryRunSummaryCacheStore } from '../../lib/run-summary-cache.js';
 import { InMemorySessionSummaryCacheStore } from '../../lib/session-summary-cache.js';
 import { appAround, request } from './lib/entrance-route-sweep.js';
 import { setLinearFetchImpl, getLinearFetchImpl } from '../../lib/linear-fetch.js';
+import { withStepViewByRule } from '../fixtures/step-view-stub.js'; // LIN-4623: a withLineage read carries the step view
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SERVER_SRC = readFileSync(join(__dirname, '../../server.js'), 'utf8');
@@ -107,7 +108,7 @@ describe('LIN-3124 PR3 checkpoint C2 — D16 owner-blind threading on the dashbo
       },
       dispatchQueueStore: {
         async listItems() { return []; },
-        async listHistory() { return { items: withFreshDigests(history) }; }
+        async listHistory(_u, opts) { const items = withFreshDigests(history); return { items: opts && opts.withLineage ? withStepViewByRule(items) : items }; }
       },
       agentStatusStore: { async listStatus() { return { items: agentStatus }; } },
       runSummaryCacheStore: new InMemoryRunSummaryCacheStore(),

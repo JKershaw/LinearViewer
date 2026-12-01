@@ -708,7 +708,7 @@ describe('pass-3 session reads — list_task_sessions / get_session (LIN-1073)',
     const { executeTool } = createChatToolCatalog({
       provider, scope: SCOPE, urlKey: URL_KEY,
       dispatchQueueStore: stores.dispatchQueueStore, agentStatusStore: stores.agentStatusStore,
-      sessionIsTerminal: (session) => (session.loops || []).some(l => l.terminalStatus === 'done'),
+      sessionIsTerminal: (session) => (session.loops || []).some(l => l.stepStatus === 'done'), // LIN-4623: the step, not per-row
     });
     return executeTool;
   }
@@ -899,7 +899,7 @@ describe('pass-3 write tool — send_follow_up (LIN-1073)', () => {
     const { tools, executeTool } = createChatToolCatalog({
       provider, scope: SCOPE, urlKey: URL_KEY,
       dispatchQueueStore, agentStatusStore: { async listStatus() { return { items: [], total: 0 }; } },
-      sessionIsTerminal: (session) => (session.loops || []).some(l => l.terminalStatus === 'done'),
+      sessionIsTerminal: (session) => (session.loops || []).some(l => l.stepStatus === 'done'), // LIN-4623: the step, not per-row
       followUpEnabled, dispatchedBy,
       enqueueGuard: async () => null, // LIN-3383: the owner (these tests exercise the tool, not the gate)
       ...(proxyTokenStore !== undefined ? { proxyTokenStore, baseUrl: 'https://harbour.test' } : {}),
@@ -1343,7 +1343,7 @@ describe('LIN-2432 §A.4: send_follow_up followUpMode (execute/propose)', () => 
     const catalog = createChatToolCatalog({
       provider, scope: SCOPE, urlKey: URL_KEY,
       dispatchQueueStore, agentStatusStore: { async listStatus() { return { items: [], total: 0 }; } },
-      sessionIsTerminal: (session) => (session.loops || []).some(l => l.terminalStatus === 'done'),
+      sessionIsTerminal: (session) => (session.loops || []).some(l => l.stepStatus === 'done'), // LIN-4623: the step, not per-row
       followUpEnabled: true,
       enqueueGuard: async () => null, // LIN-3383: the owner
       ...(followUpMode !== undefined ? { followUpMode } : {}),
@@ -1966,7 +1966,7 @@ function makeFleetCatalog(history, questions = []) {
   const { executeTool } = createChatToolCatalog({
     provider: makeFakeProvider(), scope: SCOPE, urlKey: URL_KEY,
     dispatchQueueStore: stores.dispatchQueueStore, agentStatusStore: stores.agentStatusStore,
-    sessionIsTerminal: (session) => (session.loops || []).some(l => l.terminalStatus === 'done'),
+    sessionIsTerminal: (session) => (session.loops || []).some(l => l.stepStatus === 'done'), // LIN-4623: the step, not per-row
     recordsStore: questionRecordsStore(questions),
   });
   return { executeTool, stores };

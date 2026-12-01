@@ -14,6 +14,7 @@ import { rowDataByNodeKey } from '../../lib/task-board-view.js';
 import { inReadWindow } from '../../lib/read-horizon.js';
 import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
 import { nodeKey } from '../../lib/tree.js';
+import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 
 const NOW = new Date('2026-10-31T10:00:00.000Z');
 const URL_KEY = 'acme';
@@ -24,14 +25,14 @@ function loop(id, over = {}) {
   const loopId = `l${++seq}`;
   const at = over.at || daysAgo(0, 30);
   delete over.at;
-  return {
+  return withStep({
     loopId, lineageId: loopId, issueIdentifier: id, kind: 'implementation', iteration: 1,
     source: 'history', historyStatus: 'taken', agentState: 'running',
     dispatchedAt: at, takenAt: at, resolvedAt: at,
     terminalStatus: null, terminalCompletedAt: null, wakeMarker: 'pending', waitingMessage: null,
     feedback: [], telemetry: { runtime: { ms: 1 }, metrics: [], producedArtifacts: [] }, followUpTo: null, bookkeeping: null,
     ...over,
-  };
+  });
 }
 const ended = (status) => (id, kind, at) => loop(id, {
   kind, at, agentState: status, terminalStatus: status, terminalCompletedAt: at, historyStatus: 'resolved',

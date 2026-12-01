@@ -3,8 +3,14 @@ import assert from 'node:assert/strict';
 import { renderSessionPage as renderSessionPage__unplumbed } from '../../lib/render-session.js';
 import { NO_REQUEST_RECORDS, withDefaults } from '../fixtures/request-usage-loader.js';
 import { renderSessionPageOf } from '../fixtures/cost-read-cores.js';
+import { sessionWithSteps } from '../fixtures/legacy-loop-step.js';
 // LIN-4201: these tests read snapshot-only lineages, so they pass "no request records" explicitly (plumbing only).
-const renderSessionPage = renderSessionPageOf;
+// LIN-4623: the fixtures are written in the legacy per-row words; each loop is read as a run read gives it (its step
+// view, tests/fixtures/legacy-loop-step.js), since the page reads only the step.
+const renderSessionPage = (input, ...rest) => renderSessionPageOf(
+  input && input.session ? { ...input, session: sessionWithSteps(input.session) } : input,
+  ...rest
+);
 
 
 // LIN-1003: the dedicated per-session page renderer. Pure (data) → HTML on the

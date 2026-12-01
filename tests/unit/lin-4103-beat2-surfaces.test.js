@@ -20,19 +20,20 @@ import { renderStageStrip, renderTaskTrack, renderNextLine } from '../../lib/ren
 import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
 import { createHomeRowStates } from '../../lib/home-row-states.js';
 import { inReadWindow } from '../../lib/read-horizon.js';
+import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 
 const NOW = new Date('2026-11-01T10:06:00.000Z');
 const OLD = '2026-09-30T10:00:00.000Z'; // 32 days before NOW: outside Home's 30-day window
 
 function loop(over = {}) {
-  return {
+  return withStep({
     loopId: 'l1', lineageId: 'l1', issueIdentifier: 'LIN-1', kind: 'implementation', iteration: 1,
     source: 'history', historyStatus: 'taken', agentState: 'running',
     dispatchedAt: '2026-11-01T10:00:00.000Z', takenAt: '2026-11-01T10:01:00.000Z', resolvedAt: '2026-11-01T10:01:00.000Z',
     terminalStatus: null, terminalCompletedAt: null, wakeMarker: 'pending', waitingMessage: null,
     feedback: [], telemetry: { runtime: { ms: 1 }, metrics: [], producedArtifacts: [] }, followUpTo: null, bookkeeping: null,
     ...over,
-  };
+  });
 }
 const doneLoop = (kind, over = {}) => loop({
   kind, agentState: 'done', terminalStatus: 'done', terminalCompletedAt: '2026-11-01T10:03:00.000Z',

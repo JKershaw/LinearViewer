@@ -26,6 +26,7 @@ import {
   findWakeEvent
 } from '../../lib/dispatch-terminal.js';
 import { __internal as pipeline } from '../../lib/pipeline-loops.js';
+import { stepStateOfLoop } from '../../lib/step-state.js';
 import { sessionIsTerminal } from '../../routes/dashboard.js';
 import { DispatchQueueStore } from '../../lib/dispatch-store.js';
 import { createMockCollection } from '../fixtures/mock-collection.js';
@@ -70,7 +71,7 @@ test('regression guard: [aborted] stays a wake-triggering terminal, distinct fro
 });
 
 // ── Reconstruction: a [skipped] run reconstructs as ended, not errored ────────
-test('loop reconstruction carries [skipped] as terminalStatus:skipped (ended, not errored)', () => {
+test('loop reconstruction carries [skipped] as its own end (skipped), and its step reads done (ended, not errored)', () => {
   const now = new Date('2026-07-03T13:00:00.000Z');
   const hist = {
     id: 'abort-item-1',
@@ -80,31 +81,32 @@ test('loop reconstruction carries [skipped] as terminalStatus:skipped (ended, no
     issueIdentifier: 'LIN-946',
     issueTitle: null,
     issueUrl: null,
-    dispatchedAt: '2026-07-03T12:59:00.000Z',
+    // LIN-4623: dispatched before its own [skipped] (12:00): the step-state rule reads only a delivery's entries from
+    // its take on, and this fixture dated the dispatch after the marker.
+    dispatchedAt: '2026-07-03T11:59:00.000Z',
     dispatchedBy: null,
     target: 'cli',
     repo: null,
     status: 'taken',
-    resolvedAt: '2026-07-03T12:59:30.000Z',
+    resolvedAt: '2026-07-03T11:59:30.000Z',
     takenByTokenLabel: 'consumer-1',
     feedback: skippedFeedback
   };
   const loops = pipeline._buildLoops({ historyItems: [hist], now });
   assert.equal(loops.length, 1);
-  assert.equal(loops[0].terminalStatus, 'skipped', 'reconstruction reads it as skipped');
-  assert.notEqual(loops[0].terminalStatus, 'aborted'); // not an abort
-  assert.notEqual(loops[0].terminalStatus, 'failed');  // not an error
-  assert.equal(loops[0].terminalCompletedAt, '2026-07-03T12:00:00.000Z', 'has a completion time');
+  // LIN-4623: the delivery's own end is an event (`ownEnd`); whether it ended is its step's (the step-state rule).
+  assert.equal(loops[0].ownEnd.status, 'skipped', 'reconstruction reads it as skipped');
+  assert.equal(loops[0].ownEnd.at, '2026-07-03T12:00:00.000Z', 'has a completion time');
+  assert.deepEqual(stepStateOfLoop(loops[0]), { state: 'done', status: 'skipped' }, 'its step ended done (skipped), not aborted or failed');
 });
 
 test('dashboard: a run carrying only a [skipped] marker reads as ended (terminal), not still-running', () => {
-  // agentState:'running' would look non-terminal; the [skipped] terminal marker
-  // upgrades it via MARKER_TO_AGENT_STATE (skipped→complete). Had skipped been
-  // left unmapped, effectiveAgentState would return undefined and this would be
-  // false — the "all sessions appear in progress forever" bug.
+  // The [skipped] terminal marker ends the run's step (the step-state rule: skipped is done, not stopped or failed).
+  // LIN-4623: it read the per-row `agentState`/`MARKER_TO_AGENT_STATE` mapping before; had skipped been unmapped there,
+  // this was the "all sessions appear in progress forever" bug.
   const session = {
     sessionId: 'sess-1',
-    loops: [{ loopId: 'sess-1', kind: 'autopilot', agentState: 'running', feedback: skippedFeedback }]
+    loops: [{ loopId: 'sess-1', kind: 'autopilot', source: 'history', historyStatus: 'taken', feedback: skippedFeedback }]
   };
   assert.equal(sessionIsTerminal(session), true);
 });

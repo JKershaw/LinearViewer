@@ -47,7 +47,7 @@ import { MangoClient } from '@jkershaw/mangodb';
 import { __internal } from '../../lib/pipeline-loops.js';
 import { computeSupersededLoopIds } from '../../lib/loop-supersede.js';
 import { loopLastActivityMs } from '../../lib/live-console.js';
-import { RECENT_ACTIVITY_MS } from '../../lib/step-state.js';
+import { RECENT_ACTIVITY_MS, stepStateOfLoop } from '../../lib/step-state.js';
 import {
   classifyLoop,
   buildSweepPayload,
@@ -240,7 +240,7 @@ describe('observer-sweep: classification (LIN-2131)', () => {
     ];
     const loops = _buildLoops({ historyItems: [hist], agentStatusEntries: agentStatuses, now: NOW, lean: true });
     assert.strictEqual(loops[0].wakeMarker, null, 'no feedback marker was ever posted');
-    assert.strictEqual(loops[0].agentState, 'waiting', 'the agent-status channel alone carries the signal');
+    assert.strictEqual(loops[0].agentStatus, 'blocked', 'the agent-status channel alone carries the signal (LIN-4623: the raw report; the per-row agentState is deleted)');
 
     const superseded = computeSupersededLoopIds(loops);
     const lane = classifyLoop(loops[0], { superseded, now: NOW_MS, staleMs: STALE_MS });
@@ -338,7 +338,7 @@ describe('observer-sweep: classification (LIN-2131)', () => {
     const loops = _buildLoops({ historyItems: [stamped], now: NOW, lean: true });
     const superseded = computeSupersededLoopIds(loops);
 
-    assert.strictEqual(loops[0].terminalStatus, 'done', 'sanity: the row really is terminal');
+    assert.strictEqual(loops[0].ownEnd?.status, 'done', 'sanity: the row really posted its [done] (LIN-4623: its own end, `ownEnd`)');
     assert.deepStrictEqual(loops[0].bookkeeping, BOOKKEEPING_STAMP, 'sanity: and really is stamped — both signals are present at once');
 
     const lane = classifyLoop(loops[0], { superseded, now: NOW_MS, staleMs: STALE_MS });
@@ -608,7 +608,7 @@ describe('observer-sweep: payload contract (LIN-2131)', () => {
     const loops = _buildLoops({ historyItems: [original, followUp], agentStatusEntries: agentStatuses, now: NOW, lean: true });
     const loopA = loops.find((l) => l.loopId === 'a1');
     assert.strictEqual(loopA.wakeMarker, null, 'no feedback marker was ever posted — the agent-status channel alone carries the signal');
-    assert.strictEqual(loopA.agentState, 'waiting');
+    assert.strictEqual(loopA.agentStatus, 'blocked', 'LIN-4623: the raw agent-status report (the per-row agentState is deleted)');
     assert.strictEqual(
       classifyLoop(loopA, { superseded: new Set(), now: NOW_MS, staleMs: STALE_MS }),
       'blocked',
@@ -755,17 +755,15 @@ describe('observer-sweep: freshness ranking & fossil collapse (LIN-2619)', () =>
       loopId: 'hand-blocked-zero',
       issueIdentifier: 'LIN-599',
       stage: 'implementation',
-      terminalStatus: null,
       wakeMarker: 'blocked',
-      agentState: null,
       historyStatus: null,
       source: 'history',
       dispatchedAt: null,
       agentTimestamp: null,
       telemetry: null,
       lineageLastActivityMs: null,
-      // LIN-4623: the Loop carries its step's state (lib/pipeline-loops.js `_stepFields`); a blocked step with no
-      // recorded activity is this case's shape under the step-state rule.
+      // LIN-4623: the Loop carries its step's state (a `steps` read, lib/pipeline-loops.js `_loopRecord`); a blocked step
+      // with no recorded activity is this case's shape under the step-state rule.
       stepState: 'waiting',
       storedStepState: 'waiting',
       stepStatus: 'blocked',
@@ -874,7 +872,7 @@ describe('observer-sweep: freshness ranking & fossil collapse (LIN-2619)', () =>
     })];
     const loops = _buildLoops({ historyItems: rows, now: NOW, lean: true });
     const working = loops[0];
-    assert.strictEqual(working.agentState, 'running', 'sanity: the row is an active working run (isLoopActive true)');
+    assert.strictEqual(stepStateOfLoop(working).state, 'working', 'sanity: the row is an active working run (LIN-4623: its step, by the rule)');
 
     const payloadA = buildSweepPayload(loops, { now: NOW_MS, staleMs: STALE_MS });
     assert.strictEqual(payloadA.lanes.working, 1, 'tick A: 14 minutes old — still freshly active, working');

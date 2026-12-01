@@ -56,7 +56,7 @@ describe('LIN-4016 — the sessions route says whether a waiting session sits on
     const reads = [];
     const loadTaskState = async (args) => { reads.push(args); return { taskState: { state: 'parked' } }; };
     const res = await callRoute(loadTaskState, blockedSession());
-    assert.equal(res.jsonBody.sessions[0].agentState, 'waiting');
+    assert.equal(res.jsonBody.sessions[0].stepState, 'waiting'); // LIN-4623: the step state (the per-row agentState is deleted)
     assert.equal(res.jsonBody.taskParked, true);
     assert.deepEqual(reads, [{ urlKey: 'ws', identifier: 'LIN-7' }]);
   });
@@ -72,7 +72,7 @@ describe('LIN-4016 — the sessions route says whether a waiting session sits on
     const res = await callRoute(loadTaskState, blockedSession());
     assert.equal(res.statusCode, 200);
     assert.equal(res.jsonBody.sessions.length, 1);
-    assert.equal(res.jsonBody.sessions[0].agentState, 'waiting');
+    assert.equal(res.jsonBody.sessions[0].stepState, 'waiting'); // LIN-4623: the step state (the per-row agentState is deleted)
     assert.equal(res.jsonBody.taskParked, false);
   });
 
@@ -84,7 +84,9 @@ describe('LIN-4016 — the sessions route says whether a waiting session sits on
       agentStatusStore: { async listStatus() { return { items: [] }; } },
     };
     const res = await callRoute(loadTaskState, stores);
-    assert.equal(res.jsonBody.sessions[0].agentState, 'running');
+    // LIN-4623: the step state; a row whose stored status is the legacy word `done` reads done by the rule (it read
+    // running before: the per-row agentState took no stored word). Either way nothing waits, so nothing is read.
+    assert.equal(res.jsonBody.sessions[0].stepState, 'done');
     assert.equal(res.jsonBody.taskParked, false);
     assert.equal(reads, 0);
   });

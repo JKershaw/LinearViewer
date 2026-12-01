@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { buildRunView as buildRunView__unplumbed, tierOf, SPINE, runStatesOfSession } from '../../lib/run-view.js';
 import { NO_REQUEST_RECORDS, withDefaults } from '../fixtures/request-usage-loader.js';
 import { buildRunViewOf } from '../fixtures/cost-read-cores.js';
+import { sessionWithSteps } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 // LIN-4201: these tests read snapshot-only lineages, so they pass "no request records" explicitly (plumbing only).
 const buildRunView = buildRunViewOf;
 
@@ -47,7 +48,7 @@ function usageEntry(usage) {
 }
 
 function session(loops, overrides = {}) {
-  return {
+  return sessionWithSteps({
     sessionId: 'sess-1',
     seedIssue: 'LIN-1',
     tasksTouched: ['LIN-1'],
@@ -55,7 +56,7 @@ function session(loops, overrides = {}) {
     telemetry: { runtime: { ms: 1000 }, metrics: [], producedArtifacts: [] },
     loops,
     ...overrides,
-  };
+  });
 }
 
 // A finished lineage of the given spine kind, its own lineage.

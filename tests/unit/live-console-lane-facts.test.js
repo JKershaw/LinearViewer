@@ -19,19 +19,21 @@ import {
 } from '../../lib/live-console.js';
 import { sessionIdByLoop, __internal } from '../../lib/pipeline-loops.js';
 import { computeSupersededLoopIds } from '../../lib/loop-supersede.js';
-import { loopIsWaiting } from '../../lib/run-loop-state.js';
+import { waitingLoops } from '../../routes/dashboard-session-state.js';
+import { stepStateOfLoop } from '../../lib/step-state.js';
 import { enrichLoop } from '../../lib/run-loop-state.js';
 import { stageLabel as runViewStageLabel } from '../../lib/run-view.js';
 import { stageLabel as loaderStageLabel } from '../../lib/task-page-loader.js';
 import { liveConsoleOn, requestFeatureFlags, setRunControlsResolver } from '../../lib/run-controls.js';
 import { createLiveConsoleRoutes } from '../../routes/live-console.js';
+import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 
 const NOW = Date.parse('2026-10-25T12:00:00.000Z');
 const at = (minAgo) => new Date(NOW - minAgo * 60_000).toISOString();
 
 // A running loop on LIN-9 by default. Override anything.
 function run(over = {}) {
-  return {
+  return withStep({
     loopId: 'L',
     issueIdentifier: 'LIN-9',
     issueTitle: 'Ship the thing',
@@ -54,7 +56,7 @@ function run(over = {}) {
     target: 'cli',
     telemetry: { metrics: [], producedArtifacts: [] },
     ...over,
-  };
+  });
 }
 
 const feedOf = (loops, statusItems = [], opts = {}) => buildConsoleFeed({ statusItems, loops }, { now: NOW, ...opts });
@@ -105,17 +107,19 @@ describe('lane facts: title, stage, and the words of a wait', () => {
     assert.equal(lane.stage, 'Build');
   });
 
-  test('channel (a) alone: an agent-status-blocked run is waiting with no time and its summary as the question', () => {
+  // LIN-4623: channel (a), the agent-status `blocked` report with no `[blocked]` marker, no longer makes a run wait: the
+  // step-state rule reads the step's own events, never agent status (LIN-4621 already read a loop with its step view so;
+  // the per-row fallback that honoured channel (a) for a loop without one is deleted). The run keeps its lane, working.
+  test('channel (a) alone: an agent-status-blocked run keeps its lane, working, not waiting (the rule reads no agent status)', () => {
     const feed = feedOf([run({ loopId: 'A', agentState: 'waiting', agentSummary: 'Should I drop the table?' })]);
-    assert.equal(feed.lanes.length, 1, 'a channel-(a) run now has its lane');
-    assert.equal(feed.lanes[0].waiting, true);
-    assert.equal(feed.lanes[0].waitingSince, null, 'no time for a channel-(a) wait (W1)');
-    assert.equal(feed.lanes[0].waitingFor, 'Should I drop the table?');
+    assert.equal(feed.lanes.length, 1, 'a channel-(a) run has its lane');
+    assert.equal(feed.lanes[0].waiting, false);
+    assert.equal(feed.lanes[0].waitingSince, null, 'no wait, so no wait time (W1)');
   });
 
-  test('channel (a) with a [pending] marker is waiting with no time (the union form of W1)', () => {
+  test('channel (a) with a [pending] marker: the step is parked, a lane but not waiting, and a [pending] time is never a wait time', () => {
     const feed = feedOf([run({ loopId: 'AP', agentState: 'waiting', wakeMarker: 'pending', wakeAt: at(3) })]);
-    assert.equal(feed.lanes[0].waiting, true);
+    assert.equal(feed.lanes[0].waiting, false);
     assert.equal(feed.lanes[0].waitingSince, null, 'a [pending] time is never a wait time');
   });
 
@@ -299,8 +303,11 @@ describe('the two waiting channels agree with the banner rule', () => {
         bookkeeping: isClosed ? { at: at(1) } : undefined,
       });
       const feed = feedOf([loop]);
-      const bannerWaiting = loopIsWaiting(enrichLoop(loop));
-      const member = (agentState === 'running' && !terminalStatus && !isClosed) || bannerWaiting;
+      // LIN-4623: the banner's rule is the step's (`waitingLoops`, routes/dashboard-session-state.js; it was the per-row
+      // `loopIsWaiting`), and a lane member is a step working, parked or waiting. The grid pins that the two agree.
+      const bannerWaiting = waitingLoops([enrichLoop(loop)]).length > 0;
+      const step = stepStateOfLoop(loop).state;
+      const member = step === 'working' || step === 'parked' || bannerWaiting;
       const label = JSON.stringify({ agentState, wakeMarker, terminalStatus, isClosed });
       if (member) {
         assert.equal(feed.lanes.length, 1, `member: ${label}`);

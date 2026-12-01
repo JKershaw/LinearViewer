@@ -25,7 +25,7 @@ import { toEpochMs } from '../lib/utils/time.js';
 import { stageLabel, ORCHESTRATION_KINDS } from '../lib/run-view.js';
 import { requestFeatureFlags } from '../lib/run-controls.js';
 import { findAnchorLoop, childLoops } from '../lib/session-summary.js';
-import { RECENT_ACTIVITY_MS, STEP_STATE_WORDS, isEndedState, stepStateOfLoop } from '../lib/step-state.js';
+import { RECENT_ACTIVITY_MS, STEP_STATE_WORDS, isEndedState, isQueuedLoop, stepStateOfLoop } from '../lib/step-state.js';
 import { runStatesOfSession } from '../lib/run-view.js';
 import { ACTIVE_WINDOW_MS, WORKSPACE_FANOUT_CONCURRENCY, settleWithConcurrency, isStandaloneSession, deriveSessionStatus, deriveSessionWaiting, waitingLoops, loopActivityMs, peakToolCount, deriveFeedStatusLine, connectedWorkspaces } from './dashboard-session-state.js';
 
@@ -64,9 +64,13 @@ export async function mergeLoopsFor(workspaces, loopDeps) {
   // fan-out so peak memory tracks a couple of workspaces, not all (LIN-622).
   const settled = await settleWithConcurrency(workspaces, WORKSPACE_FANOUT_CONCURRENCY,
     async (ws) => {
-      const loops = await getLoopsForWorkspace(ws.urlKey, { ...loopDeps, lean: true });
+      // LIN-4623: `steps` always, so each loop's end (`enrichLoop`) is its step's, whoever calls.
+      const loops = await getLoopsForWorkspace(ws.urlKey, { ...loopDeps, lean: true, steps: true });
       return loops.map(loop => ({
         ...enrichLoop(loop),
+        // The flat feed's `agentState` (public/llms.txt), in the client's vocabulary from the loop's step (LIN-4623: the
+        // step-state rule, as the Runs card's run does, `runOf`; it was the deleted per-row `agentState`).
+        agentState: AGENT_STATE_OF_STEP[stepStateOfLoop(loop).state] ?? 'running',
         workspaceUrlKey: ws.urlKey,
         workspaceName: ws.name || ws.urlKey
       }));
@@ -163,7 +167,6 @@ function runIdentity(l) {
     // byte-identical) so the Observation task block's task-page link can
     // carry it. Selection-only provenance, never a credential (B1).
     ...(l.issueSource != null ? { issueSource: l.issueSource } : {}),
-    agentState: l.agentState,
     stage: l.stage || null,
     promptName: l.promptName || null,
     kind: l.kind || null,
@@ -259,8 +262,8 @@ function sessionTelemetry(telemetry) {
 }
 
 // Shape one reconstructed session for the observation feed. Loops are enriched
-// (marker-aware agentState/completedAt) so a marker-done run doesn't look live
-// forever; terminality follows the ANCHOR loop (LIN-592), not completedAt.
+// (their step's end, `completedAt`, LIN-4623) so a finished run doesn't look live
+// forever; terminality is the run's (the step-state rule), not completedAt.
 //
 // `lastActivityOverrideMs` (LIN-1314) lets the post-build descendant rollup pass
 // (`rollupDescendantActivity`) re-derive a session's payload with a subtree-wide
@@ -316,12 +319,12 @@ export function buildSessionPayload(session, ws, taskDone = false, lastActivityO
   // Sessions-tab discriminators (LIN-1194), both additive fields the Autopilot
   // tab ignores. `standalone` routes a synthesized single-loop session to the
   // Sessions view only (never the Autopilot feed). `taken` is the running-only
-  // in-flight boundary: a loop is taken once it leaves the live queue (its
-  // agentState is anything but 'queued' — see `_deriveAgentState`), so a
+  // in-flight boundary: a loop is taken once it leaves the live queue (LIN-4623:
+  // `isQueuedLoop`, lib/step-state.js; it read the deleted per-row `agentState`), so a
   // queued-but-not-yet-taken dispatch is excluded from the Sessions in-flight
   // list (the decided V1 boundary), while completed sessions fall to the archive.
   const standalone = isStandaloneSession(session);
-  const taken = enriched.some(l => l.agentState !== 'queued');
+  const taken = enriched.some(l => !isQueuedLoop(l));
 
   // `taskDone` is the touched seed task's live done-state. It defaults false so
   // the per-poll feed still honours the no-Linear cost contract for every

@@ -16,6 +16,7 @@ import { createTaskPageLoader, sessionSummaryOf } from '../../lib/task-page-load
 import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
 // Side-effect import: the shared nav resolves the legacy default provider.
 import '../../lib/providers/linear/index.js';
+import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 
 const NOW = new Date('2026-10-26T12:00:00.000Z');
 const UUID = '11111111-2222-3333-4444-555555555555';
@@ -43,12 +44,12 @@ function spyTracker() {
 /** A finished stage row, as the store hands it back: taken, then done (or failed). */
 function stage(loopId, kind, terminalStatus, minutesAgo) {
   const at = new Date(NOW.getTime() - minutesAgo * 60_000).toISOString();
-  return {
+  return withStep({
     loopId, issueIdentifier: 'LIN-50', issueId: UUID, issueTitle: 'Build the task page', kind, target: 'cli', iteration: 1,
     source: 'history', historyStatus: 'taken', agentState: 'done', dispatchedAt: at, takenAt: at, resolvedAt: at,
     terminalStatus, terminalCompletedAt: at, wakeMarker: null, waitingMessage: null, feedback: [],
     telemetry: { producedArtifacts: [] }, followUpTo: null,
-  };
+  });
 }
 
 function loaderFor(loops) {

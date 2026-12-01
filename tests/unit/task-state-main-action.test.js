@@ -17,20 +17,21 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { runOfferOf, NO_RUN_ACTION } from '../../lib/task-state.js';
 import { stateBodyOf, stateIssue } from '../fixtures/state-route.js';
+import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 
 const ID = 'LIN-W3';
 const CHILD = 'LIN-W3-C';
 const T0 = '2026-10-30T10:00:00.000Z';
 
 function loop(over = {}) {
-  return {
+  return withStep({
     loopId: 'l1', lineageId: 'l1', issueIdentifier: ID, kind: 'implementation', iteration: 1,
     source: 'history', historyStatus: 'taken', agentState: 'running',
     dispatchedAt: T0, takenAt: '2026-10-30T10:01:00.000Z', resolvedAt: '2026-10-30T10:01:00.000Z',
     terminalStatus: null, terminalCompletedAt: null, wakeMarker: 'pending', waitingMessage: null,
     feedback: [], telemetry: { runtime: { ms: 1 }, metrics: [], producedArtifacts: [] }, followUpTo: null, bookkeeping: null,
     ...over,
-  };
+  });
 }
 const doneLoop = (kind, over = {}) => loop({
   kind, agentState: 'done', terminalStatus: 'done', terminalCompletedAt: '2026-10-30T10:03:00.000Z',

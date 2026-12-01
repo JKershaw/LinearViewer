@@ -580,7 +580,7 @@ describe('fossil pass T5 — a terminal row is never stamped', () => {
     });
     const loops = build({ historyItems: [done] });
 
-    assert.equal(loops[0].terminalStatus, 'done', 'sanity: the row really is terminal');
+    assert.equal(loops[0].ownEnd?.status, 'done', 'sanity: the row really posted its [done] (LIN-4623: its own end, `ownEnd`)');
     assert.deepEqual(eligibleIds(loops), []);
     assert.equal(reasonFor(loops, 'h-done'), 'terminal');
   });

@@ -129,10 +129,10 @@ describe('liveness-alarm-sweep: real getLoopsForWorkspace(lean) over a real Disp
       assert.ok(loop.dispatchedAt, `${label}: dispatchedAt carried`);
     }
     assert.equal(pLoop.wakeMarker, 'pending', 'parent wait is a pending wake');
-    assert.equal(pLoop.terminalStatus, null);
+    assert.equal(pLoop.ownEnd, null, 'LIN-4623: no end of its own (the per-row terminalStatus is deleted)');
     assert.equal(cLoop.wakeMarker, 'pending', 'child wait is a pending wake');
     assert.equal(cLoop.sessionId, parent._id, 'child carries sessionId = parent');
-    assert.equal(tLoop.terminalStatus, 'done', 'the extra same-ticket lineage is terminal');
+    assert.equal(tLoop.ownEnd?.status, 'done', 'the extra same-ticket lineage posted its own [done] (LIN-4623: `ownEnd`)');
     assert.ok(Number.isFinite(tLoop.lineageLastActivityMs), 'lineageLastActivityMs is a real epoch-ms value on a lineage with a heartbeat');
 
     // Drive the sweep against the REAL getLoops (no injection) over the REAL store.

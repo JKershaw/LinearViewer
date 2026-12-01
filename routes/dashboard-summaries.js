@@ -138,7 +138,7 @@ async function handleRunSummary(ctx, req, res, { force }) {
   // Immutability gate: only a finished run is summarisable/cacheable. LIN-4622: finished is the step-state rule's (its
   // step has ended), so a delivery a later one took over is summarisable once its step ends, and not before.
   if (!isEndedState(stepStateOfLoop(loop).state)) {
-    return jsonError(res, 409, 'Run is still active — a summary is available once it completes', { agentState: loop.agentState });
+    return jsonError(res, 409, 'Run is still active — a summary is available once it completes', { stepState: stepStateOfLoop(loop).state });
   }
 
   const inputHash = hashLoop(loop);

@@ -22,6 +22,7 @@ import { renderEvidence } from '../../lib/render-run-evidence.js';
 import { readRunEvidence, closeOutSummaryFor } from '../../lib/run-evidence.js';
 import { deriveCloseOutState } from '../../lib/run-closeout-state.js';
 import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 
 const NOW = new Date('2026-10-08T21:00:00.000Z');
 const UUID = '11111111-2222-3333-4444-555555555555';
@@ -74,7 +75,7 @@ function ctxFor({ stateType = 'completed', comments = [OPENED, REVIEW, CLOSE_OUT
 }
 
 function loop(over = {}) {
-  return {
+  return withStep({
     loopId: `loop-${Math.random().toString(36).slice(2, 8)}`,
     issueIdentifier: 'LIN-51',
     issueId: UUID,
@@ -95,7 +96,7 @@ function loop(over = {}) {
     telemetry: { producedArtifacts: [] },
     followUpTo: null,
     ...over,
-  };
+  });
 }
 
 const MERGED_PR = { readable: true, state: 'closed', merged: true, head: { sha: 'abc1234' }, checks: [{ conclusion: 'success' }] };

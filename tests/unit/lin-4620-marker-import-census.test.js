@@ -44,7 +44,7 @@ const NOT_MARKER_PARSERS = Object.freeze({
 
 /** The owner: the module that holds the rule (`lib/step-state.js`, renamed from `lib/dispatch-lineage-status.js` by LIN-4620). It stays. */
 const OWNERS = Object.freeze({
-  'lib/step-state.js': ['deriveCompletedAt', 'deriveWireStatus', 'feedbackWithHarvestedAbort', 'findWakeEvent', 'harvestAbortedTargets', 'isResumeEntry', 'isStatusBearingEntry', 'mergeLineageFeedback', 'terminalStatusOf', 'wakeMarkerOf']
+  'lib/step-state.js': ['deriveCompletedAt', 'deriveWireStatus', 'feedbackWithHarvestedAbort', 'harvestAbortedTargets', 'isResumeEntry', 'isStatusBearingEntry', 'mergeLineageFeedback', 'terminalStatusOf', 'wakeMarkerOf']
 });
 
 /**
@@ -52,7 +52,12 @@ const OWNERS = Object.freeze({
  * entry with neither). Moved onto the rule by P4, so no longer here: lib/follow-up-dispatch.js, lib/observer-sweep.js,
  * scripts/fossil-pass-lin2633.js, lib/dispatch-lineage.js, lib/effort-readout.js, lib/run-records.js,
  * lib/liveness-alarm-sweep.js, lib/account-erasure.js, lib/periodical-runs.js, ci-wake-sweep's `isLiveParkedWaiter`,
- * run-liveness's three marker reads, and routes/proxy.js (its imports were dead).
+ * run-liveness's three marker reads, and routes/proxy.js (its imports were dead). Moved by P4's deletion beat, once P2
+ * and P3 had merged: lib/pipeline-loops.js (the per-row classification and the abort harvest are deleted),
+ * lib/run-loop-state.js (its per-row rule is deleted; it reads the step), lib/run-liveness.js (it reads the step),
+ * lib/recent-runs.js (each stage run reads its step), routes/dispatch.js's transcript-watch face (it reads the step view)
+ * and task-page-loader's `derivePendingPark` (the step's `parked`). P2 had already taken lib/live-console.js off, and P3
+ * routes/dashboard-feed.js, public/sessions.js and public/observation.js.
  *
  * EVENT_OWNERS: modules that read a status marker as an EVENT (the entry just posted, a wait's text, the end of a written
  * record) or as a MEASUREMENT of the raw evidence, never to decide whether a step or run has finished. Deciding that is
@@ -83,14 +88,16 @@ const EVENT_OWNERS = Object.freeze({
     why: 'reads the TEXT of the [pending] wait (the PR a worker parked on); whether it is parked is the rule\'s (isParkedWaiter)' },
   'lib/liveness-detectors.js': { names: ['findWakeEvent', 'isWakeEvent', 'wakeMarkerOf'],
     why: 'the wait-for graph: a wait\'s text, its start and the activity around it; whether a lineage ended or is parked is the rule\'s (stepAt)' },
-  'lib/run-liveness.js': { names: ['isRowClosed', 'isWaitingWakeMarker'],
-    why: 'resolveDisposition reads fact fields the rule sets (runLoopFactsOf); the two are the shared field predicates (a stamp, the waiting word), not a feedback read' },
   'lib/observer-efficacy-signal.js': { names: ['deriveLifecycleStatus', 'isWaitingWakeMarker', 'wakeMarkerOf'],
     why: 'measurement: the time a person took to answer a [blocked] wake, deliberately not stamp-aware (a close is not an answer, LIN-3364)' },
   'lib/pipeline-churn.js': { names: ['wakeMarkerOf'],
     why: 'measurement: counts ruling and wait events in a lineage\'s feedback (scripts/pipeline-churn.mjs)' },
-  'routes/dispatch.js': { names: ['deriveCompletedAt', 'deriveTerminalStatus'],
-    why: 'the credential re-mint gate (LIN-3364): refused once this row posted its own end, an event on the row; the transcript watch\'s run-page face also reads these until P3 (LIN-4622) moves the run page' },
+  'routes/dispatch.js': { names: ['deriveTerminalStatus'],
+    why: 'the credential re-mint gate (LIN-3364): refused once this row posted its own end, an event on the row (a runner that ended its own session gets no new credential); the transcript watch\'s face reads the step view (LIN-4623)' },
+  'lib/run-view.js': { names: ['wakeMarkerOf'],
+    why: 'dates the run page\'s waiting clock: when the step\'s `[blocked]` was posted and by which delivery, an event; whether the step waits is the rule\'s (`stepStatesOf`, LIN-4622)' },
+  'lib/task-page-loader.js': { names: ['WAKE_FEEDBACK_REGEX', 'findWakeEvent', 'isWaitingWakeMarker'],
+    why: 'picks which line a task-page session shows: the text of its last wake event with the marker stripped (an event\'s text), hidden once the step has moved on; the session\'s state is the rule\'s (`sessionStateOf`)' },
   'scripts/false-live-rows.js': { names: ['isLineageClosingTerminal'],
     why: 'an audit instrument: measures posts after a row\'s own end and checks closer stamps against the evidence they cite' },
   'scripts/lin3014/lib/equivalence-core.mjs': { names: ['feedbackWithHarvestedAbort', 'findTerminalFeedback'],
@@ -100,22 +107,12 @@ const EVENT_OWNERS = Object.freeze({
 });
 
 /**
- * WAITING: modules that still read markers after P2 (LIN-4621, #2548) and P3 (LIN-4622, #2549) merged. P2 took the Live
- * console off the census; P3 left the run page's waiting-clock read (`wakeMarkerOf`), the task page's line picker and
- * run-loop-state, each named below with the piece it now waits on. lib/pipeline-loops.js is P4's own: its per-row
- * classification is deleted in P4's deletion beat. The task closes when this list is empty.
+ * WAITING: modules still reading markers until a named piece moves them. LIN-4623's deletion beat emptied it, so the
+ * allowlist holds only the rule's owner (OWNERS) and the event and measurement owners, each with its reason
+ * (EVENT_OWNERS). It stays as the place a future exception would have to be named; the fourth test below fails while it
+ * holds anything.
  */
-const WAITING = Object.freeze({
-  // LIN-4622 (P3) kept this one read: it dates the waiting clock (when the step asked).
-  'lib/run-view.js': { names: ['wakeMarkerOf'], on: 'LIN-4623 deletion beat (left by P3, LIN-4622: the waiting clock\'s start)' },
-  // LIN-4622 (P3): a session's state is the rule's (`sessionStateOf`); the rest picks which line a session shows.
-  'lib/task-page-loader.js': { names: ['WAKE_FEEDBACK_REGEX', 'derivePendingPark', 'findWakeEvent', 'isWaitingWakeMarker'], on: 'LIN-4623 deletion beat (left by P3, LIN-4622: the line a session shows)' },
-  'lib/run-loop-state.js': { names: ['deriveCompletedAt', 'deriveTerminalStatus', 'findWakeEvent', 'isRowClosed', 'isWaitingWakeMarker'], on: 'LIN-4623 deletion beat (left by P3, LIN-4622)' },
-  // The recommendation's read of a ticket's runs (lib/recommendation-input.js); no LIN-4617 piece names it
-  // (finding-c2f3486f): recorded for the parent to place.
-  'lib/recent-runs.js': { names: ['deriveCompletedAt', 'derivePendingPark', 'deriveWireStatus', 'feedbackWithHarvestedAbort', 'harvestAbortedTargets'], on: 'unowned (finding-c2f3486f)' },
-  'lib/pipeline-loops.js': { names: ['deriveCompletedAt', 'feedbackWithHarvestedAbort', 'harvestAbortedTargets'], on: 'LIN-4623 deletion beat: the Loop\'s per-row terminalStatus/agentState' }
-});
+const WAITING = Object.freeze({});
 
 const TODAY = Object.freeze(Object.fromEntries([...Object.entries(EVENT_OWNERS), ...Object.entries(WAITING)].map(([f, e]) => [f, e.names])));
 
@@ -192,10 +189,12 @@ test('the allowlist is exact: every entry still imports every name it lists (it 
 
 test('LIN-4623: every allowlisted module outside the rule\'s owner has a recorded reason, or names the piece it waits on', () => {
   for (const [file, e] of Object.entries(EVENT_OWNERS)) assert.ok(typeof e.why === 'string' && e.why.length > 20, `${file}: an owner needs its reason`);
-  // P2 and P3 have merged (LIN-4621 #2548, LIN-4622 #2549): what still waits names the LIN-4617 piece that removes it, or
-  // the open finding that records it as unowned (finding-c2f3486f).
   for (const [file, e] of Object.entries(WAITING)) assert.match(e.on, /LIN-462[1-3]|finding-[0-9a-f]{8}/, `${file}: names the piece (or the open finding) it waits on`);
   for (const file of Object.keys(EVENT_OWNERS)) assert.ok(!(file in WAITING), `${file} is either an owner or waiting, never both`);
+});
+
+test('LIN-4623: the allowlist holds only the owner modules: nothing waits', () => {
+  assert.deepEqual(Object.keys(WAITING), [], 'move each onto the step-state rule, or record it as an owner with its reason');
 });
 
 test('the scanner sees every import form (multi-line, aliased, re-export, namespace, export *, dynamic)', () => {

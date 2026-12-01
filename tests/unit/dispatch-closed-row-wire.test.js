@@ -74,14 +74,15 @@ describe('LIN-3364 helpers', () => {
     assert.equal(isRowClosed(null), false);
   });
 
+  // LIN-4623: each run reads its step by the rule, where a closer's stamp closes and a `handed-on` one does not.
   test('recentRuns: a closed row reports outcome closed, not running', () => {
-    const rows = [{ id: 'r1', kind: 'implementation', status: 'taken', dispatchedAt: '2026-08-01T00:00:00.000Z', feedback: fb('[pending] x'), bookkeeping: STAMP }];
+    const rows = [{ id: 'r1', kind: 'implementation', status: 'taken', dispatchedAt: '2026-08-01T00:00:00.000Z', feedback: fb('[pending] x'), bookkeeping: { ...STAMP, reason: 'ticket-closed' } }];
     assert.equal(recentRuns(rows)[0].outcome, 'closed');
     assert.equal(recentRuns([{ ...rows[0], bookkeeping: null }])[0].outcome, 'running');
   });
 
   test('recentRuns: a closed row carries its stamp time and sorts by it, not last (review F1)', () => {
-    const closedOld = { id: 'old', kind: 'plan', status: 'taken', dispatchedAt: '2026-01-01T00:00:00.000Z', feedback: fb('[pending] x'), bookkeeping: { ...STAMP, at: new Date('2026-01-02T00:00:00.000Z') } };
+    const closedOld = { id: 'old', kind: 'plan', status: 'taken', dispatchedAt: '2026-01-01T00:00:00.000Z', feedback: fb('[pending] x'), bookkeeping: { ...STAMP, reason: 'ticket-closed', at: new Date('2026-01-02T00:00:00.000Z') } };
     const done = Array.from({ length: 5 }, (_, i) => ({
       id: `d${i}`, kind: 'implementation', status: 'taken', dispatchedAt: `2026-09-0${i + 1}T00:00:00.000Z`,
       feedback: [{ message: '[done] ok', timestamp: `2026-09-0${i + 1}T01:00:00.000Z` }], bookkeeping: null

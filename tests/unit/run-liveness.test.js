@@ -12,94 +12,83 @@ import { resolveDisposition, REAP_INACTIVITY_MS } from '../../lib/run-liveness.j
 const NOW = new Date('2026-08-22T12:00:00.000Z');
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function loop(overrides = {}) {
-  return {
-    loopId: 'loop-1',
-    issueId: 'uuid-1',
-    issueIdentifier: 'LIN-900',
-    workspaceUrlKey: 'acme',
-    target: 'cli',
-    followUpTo: null,
-    terminalStatus: null,
-    terminalCompletedAt: null,
-    wakeMarker: null,
-    agentState: null,
-    ...overrides
-  };
+// LIN-4623: `resolveDisposition` reads the run tail's STEP (`runStepOf`: the step-state rule's stored state, its end, the
+// row's stamp and whether it was taken), not the row's per-row facts (`terminalStatus`, `wakeMarker`, `agentState`, all
+// deleted). Each case below asserts the disposition it always did, given the step those per-row facts stood for:
+// `[blocked]` → a waiting step; a terminal marker → an ended step with that end; agent state `running` on a taken row →
+// a working step that was taken; the rest → a step with no live writer (still queued).
+function step(overrides = {}) {
+  return { state: 'working', completedAt: null, closed: false, closedAt: null, taken: true, ...overrides };
 }
 
 describe('resolveDisposition (LIN-1728 Revision 3, F8: total mapping)', () => {
   test('permanently-parked [blocked], non-terminal → resumable', () => {
-    const l = loop({ terminalStatus: null, wakeMarker: 'blocked' });
-    assert.strictEqual(resolveDisposition(l, { now: NOW }), 'resumable');
+    assert.strictEqual(resolveDisposition(step({ state: 'waiting' }), { now: NOW }), 'resumable');
   });
 
   test('stamped (closed) running loop ages from the stamp, not mid-turn (LIN-3364 F3)', () => {
-    const fresh = loop({ terminalStatus: null, agentState: 'running', bookkeeping: { at: new Date(NOW.getTime() - 1000 * 60 * 5), by: 'a', reason: 'handed-on' } });
+    const fresh = step({ closed: true, closedAt: new Date(NOW.getTime() - 1000 * 60 * 5) });
     assert.strictEqual(resolveDisposition(fresh, { now: NOW }), 'resumable');
-    const old = loop({ terminalStatus: null, agentState: 'running', bookkeeping: { at: new Date(NOW.getTime() - REAP_INACTIVITY_MS - 1), by: 'a', reason: 'handed-on' } });
+    const old = step({ closed: true, closedAt: new Date(NOW.getTime() - REAP_INACTIVITY_MS - 1) });
     assert.strictEqual(resolveDisposition(old, { now: NOW }), 'gone');
-    assert.strictEqual(resolveDisposition(loop({ terminalStatus: null, agentState: 'running' }), { now: NOW }), 'mid-turn');
+    assert.strictEqual(resolveDisposition(step(), { now: NOW }), 'mid-turn');
   });
 
   test('terminal, exactly at the reap-window boundary → resumable (inclusive)', () => {
     const completedAt = new Date(NOW.getTime() - REAP_INACTIVITY_MS);
-    const l = loop({ terminalStatus: 'done', terminalCompletedAt: completedAt.toISOString() });
-    assert.strictEqual(resolveDisposition(l, { now: NOW }), 'resumable');
+    assert.strictEqual(resolveDisposition(step({ state: 'done', completedAt: completedAt.toISOString() }), { now: NOW }), 'resumable');
   });
 
   test('terminal, one ms past the reap-window boundary → gone', () => {
     const completedAt = new Date(NOW.getTime() - REAP_INACTIVITY_MS - 1);
-    const l = loop({ terminalStatus: 'done', terminalCompletedAt: completedAt.toISOString() });
-    assert.strictEqual(resolveDisposition(l, { now: NOW }), 'gone');
+    assert.strictEqual(resolveDisposition(step({ state: 'done', completedAt: completedAt.toISOString() }), { now: NOW }), 'gone');
   });
 
   test('terminal, well within the reap window → resumable', () => {
     const completedAt = new Date(NOW.getTime() - 1000 * 60 * 5); // 5 min ago
-    const l = loop({ terminalStatus: 'done', terminalCompletedAt: completedAt.toISOString() });
-    assert.strictEqual(resolveDisposition(l, { now: NOW }), 'resumable');
+    assert.strictEqual(resolveDisposition(step({ state: 'done', completedAt: completedAt.toISOString() }), { now: NOW }), 'resumable');
   });
 
   test('terminal, 3 days old (inside the 7-day record window) → resumable', () => {
     const completedAt = new Date(NOW.getTime() - 3 * DAY_MS);
-    const l = loop({ terminalStatus: 'done', terminalCompletedAt: completedAt.toISOString() });
-    assert.strictEqual(resolveDisposition(l, { now: NOW }), 'resumable');
+    assert.strictEqual(resolveDisposition(step({ state: 'done', completedAt: completedAt.toISOString() }), { now: NOW }), 'resumable');
   });
 
   test('terminal, 8 days old (past the 7-day record window) → gone', () => {
     const completedAt = new Date(NOW.getTime() - 8 * DAY_MS);
-    const l = loop({ terminalStatus: 'done', terminalCompletedAt: completedAt.toISOString() });
-    assert.strictEqual(resolveDisposition(l, { now: NOW }), 'gone');
+    assert.strictEqual(resolveDisposition(step({ state: 'done', completedAt: completedAt.toISOString() }), { now: NOW }), 'gone');
   });
 
-  test('terminal with no terminalCompletedAt (defensive: missing timestamp) → gone, never resumable by default', () => {
-    const l = loop({ terminalStatus: 'done', terminalCompletedAt: null });
-    assert.strictEqual(resolveDisposition(l, { now: NOW }), 'gone');
+  test('terminal with no end time (defensive: missing timestamp) → gone, never resumable by default', () => {
+    assert.strictEqual(resolveDisposition(step({ state: 'done', completedAt: null }), { now: NOW }), 'gone');
   });
 
   test('non-terminal, actively running → mid-turn', () => {
-    const l = loop({ terminalStatus: null, wakeMarker: null, agentState: 'running' });
-    assert.strictEqual(resolveDisposition(l, { now: NOW }), 'mid-turn');
+    assert.strictEqual(resolveDisposition(step({ state: 'working' }), { now: NOW }), 'mid-turn');
+    assert.strictEqual(resolveDisposition(step({ state: 'parked' }), { now: NOW }), 'mid-turn', 'a [pending] park on a taken row is the live writer too');
   });
 
   test('the residual non-terminal/non-blocked/non-running case → indeterminate', () => {
-    const l = loop({ terminalStatus: null, wakeMarker: null, agentState: 'idle' });
-    assert.strictEqual(resolveDisposition(l, { now: NOW }), 'indeterminate');
+    assert.strictEqual(resolveDisposition(step({ state: 'queued', taken: false }), { now: NOW }), 'indeterminate');
+    assert.strictEqual(resolveDisposition(step({ state: 'working', taken: false }), { now: NOW }), 'indeterminate', 'no taken row, no live writer');
   });
 
   test('every branch is reachable and none falls through undefined — exhaustive matrix', () => {
     const cases = [
-      loop({ terminalStatus: null, wakeMarker: 'blocked' }),
-      loop({ terminalStatus: 'done', terminalCompletedAt: NOW.toISOString() }),
-      loop({ terminalStatus: 'failed', terminalCompletedAt: new Date(NOW.getTime() - 1000 * 60 * 60 * 24 * 2).toISOString() }),
-      loop({ terminalStatus: null, wakeMarker: null, agentState: 'running' }),
-      loop({ terminalStatus: null, wakeMarker: null, agentState: null }),
-      loop({ terminalStatus: null, wakeMarker: 'pending', agentState: null })
+      step({ state: 'waiting' }),
+      step({ state: 'done', completedAt: NOW.toISOString() }),
+      step({ state: 'failed', completedAt: new Date(NOW.getTime() - 1000 * 60 * 60 * 24 * 2).toISOString() }),
+      step({ state: 'stopped', completedAt: null }),
+      step({ state: 'working' }),
+      step({ state: 'queued', taken: false }),
+      step({ state: 'parked' })
     ];
-    for (const l of cases) {
-      const d = resolveDisposition(l, { now: NOW });
+    const seen = new Set();
+    for (const st of cases) {
+      const d = resolveDisposition(st, { now: NOW });
       assert.ok(['resumable', 'gone', 'mid-turn', 'indeterminate'].includes(d), `unmapped disposition: ${d}`);
+      seen.add(d);
     }
+    assert.deepStrictEqual([...seen].sort(), ['gone', 'indeterminate', 'mid-turn', 'resumable'], 'every disposition is reached');
   });
 });
-

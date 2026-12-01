@@ -41,6 +41,7 @@ import { renderSessionPage as renderSessionPage__unplumbed, renderPrLine } from 
 import { prStateCopy } from '../../lib/pr-state-copy.js';
 import { NO_REQUEST_RECORDS, withDefaults } from '../fixtures/request-usage-loader.js';
 import { renderSessionPageOf } from '../fixtures/cost-read-cores.js';
+import { sessionWithSteps } from '../fixtures/legacy-loop-step.js';
 // LIN-4201: these tests read snapshot-only lineages, so they pass "no request records" explicitly (plumbing only).
 const renderSessionPage = renderSessionPageOf;
 
@@ -278,8 +279,12 @@ const CASES = {
   }),
 };
 
+// LIN-4623: the fixtures are written in the legacy per-row words; each loop is read as a run read gives it (its step
+// view, tests/fixtures/legacy-loop-step.js), since the page reads only the step.
 function renderCase(name) {
-  return renderSessionPage(CASES[name](), OPTIONS);
+  const input = CASES[name]();
+  const session = sessionWithSteps(input.session);
+  return renderSessionPage({ ...input, session }, OPTIONS);
 }
 
 if (UPDATE) {

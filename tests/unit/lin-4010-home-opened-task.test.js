@@ -29,20 +29,21 @@ import { escapeHtml } from '../../lib/utils/html.js';
 import { needsAPerson, taskStateOf, taskFactsOf } from '../../lib/task-state.js';
 import { serverSessions, serverRow } from '../fixtures/task-decision.js';
 import { stateBodyOf, stateIssue } from '../fixtures/state-route.js';
+import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 
 const NOW = new Date('2026-10-29T10:06:00.000Z');
 
 // ─── fixtures ────────────────────────────────────────────────────────────────
 
 function loop(over = {}) {
-  return {
+  return withStep({
     loopId: 'l1', lineageId: 'l1', issueIdentifier: 'LIN-50', kind: 'implementation', iteration: 1,
     source: 'history', historyStatus: 'taken', agentState: 'running',
     dispatchedAt: '2026-10-29T10:00:00.000Z', takenAt: '2026-10-29T10:01:00.000Z', resolvedAt: '2026-10-29T10:01:00.000Z',
     terminalStatus: null, terminalCompletedAt: null, wakeMarker: 'pending', waitingMessage: null,
     feedback: [], telemetry: { runtime: { ms: 1 }, metrics: [], producedArtifacts: [] }, followUpTo: null, bookkeeping: null,
     ...over,
-  };
+  });
 }
 // A session that finished well: its stage is done and it is not running.
 const doneLoop = (kind, over = {}) => loop({

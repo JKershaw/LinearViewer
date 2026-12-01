@@ -13,19 +13,20 @@ import { buildInProgressCountParts } from '../../lib/task-board-view.js';
 import { standingOfLoops, questionRecordsOf, questionsFromLoops } from './helpers/question-records.js';
 import { taskStateOf, needsAPerson } from '../../lib/task-state.js';
 import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 
 const NOW = new Date('2026-10-29T12:00:00.000Z');
 const URL_KEY = 'acme';
 
 function loop(over = {}) {
-  return {
+  return withStep({
     loopId: 'l1', lineageId: 'l1', issueIdentifier: 'LIN-50', kind: 'implementation', iteration: 1,
     source: 'history', historyStatus: 'taken', agentState: 'running',
     dispatchedAt: '2026-10-29T10:00:00.000Z', takenAt: '2026-10-29T10:01:00.000Z', resolvedAt: '2026-10-29T10:01:00.000Z',
     terminalStatus: null, terminalCompletedAt: null, wakeMarker: 'pending', waitingMessage: null,
     feedback: [], telemetry: { runtime: { ms: 1 }, metrics: [], producedArtifacts: [] }, followUpTo: null, bookkeeping: null,
     ...over,
-  };
+  });
 }
 // A worker waiting on a structured ruling (a `[decision]` plus `[blocked]`), the way LIN-4011/4012 wait.
 const ruling = (over = {}) => loop({

@@ -49,7 +49,9 @@ describe('toSessionView', () => {
       promptName: 'implementation',
       promptText: 'a very long prompt body that should not be sent',
       stage: 'implementation',
-      agentState: 'complete',
+      // LIN-4623: the step view a run read gives (the per-row `agentState` is deleted).
+      stepState: 'done',
+      stepStatus: 'done',
       dispatchedAt: '2026-01-01T00:00:00.000Z',
       resolvedAt: '2026-01-01T01:00:00.000Z',
       target: 'cli',
@@ -68,7 +70,8 @@ describe('toSessionView', () => {
     assert.equal(view.iteration, 2);
     assert.equal(view.promptName, 'implementation');
     assert.equal(view.stage, 'implementation');
-    assert.equal(view.agentState, 'complete');
+    assert.equal(view.stepState, 'done', 'LIN-4623: the step state, by the rule');
+    assert.ok(!('agentState' in view), 'no per-row agentState on the wire');
     assert.equal(view.target, 'cli');
     assert.equal(view.agentSummary, 'done');
     assert.deepEqual(view.feedback, []);
@@ -97,7 +100,7 @@ describe('toSessionView', () => {
     const view = toSessionView({ loopId: 'd3', iteration: 1 });
     assert.equal(view.promptName, null);
     assert.equal(view.stage, null);
-    assert.equal(view.agentState, null);
+    assert.equal(view.stepState, 'working', 'LIN-4623: a taken loop with nothing posted reads working by the rule');
     assert.equal(view.agentSummary, null);
     assert.deepEqual(view.feedback, []);
   });

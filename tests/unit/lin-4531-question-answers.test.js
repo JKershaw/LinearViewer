@@ -25,7 +25,7 @@ import { RecordsStore, RECORDS_COLLECTION, REFS_COLLECTION, QUERY_LOG_COLLECTION
 import { DispatchQueueStore } from '../../lib/dispatch-store.js';
 import { createRecordWrites } from '../../lib/records/writes.js';
 import { createQuestionAnswers } from '../../lib/question-answers.js';
-import { REAP_INACTIVITY_MS as LEAF_REAP, resolveDisposition as leafDisposition, runLoopFactsOf } from '../../lib/run-liveness.js';
+import { REAP_INACTIVITY_MS as LEAF_REAP, resolveDisposition as leafDisposition, runStepOf } from '../../lib/run-liveness.js';
 import { REAP_INACTIVITY_MS, resolveDisposition } from '../../lib/run-liveness.js';
 import { questionAnsweredPrompt, questionDismissedPrompt, resumesQuestion, RESUME_ACTION } from '../../lib/prompts/question-resume.js';
 import { isTerminalState } from '../../lib/providers/state-map.js';
@@ -456,13 +456,17 @@ describe('liveness lives in its own leaf', () => {
     assert.equal(REAP_INACTIVITY_MS, 7 * DAY);
   });
 
-  test('runLoopFactsOf reads a taken row as running, a blocked row as waiting, and a stamped row as closed', () => {
-    assert.equal(runLoopFactsOf({ status: 'taken', feedback: [] }).agentState, 'running');
-    assert.equal(runLoopFactsOf({ status: 'queued', feedback: [] }).agentState, null);
-    const blockedFacts = runLoopFactsOf({ status: 'taken', feedback: blocked() });
-    assert.equal(blockedFacts.wakeMarker, 'blocked');
-    assert.equal(leafDisposition(blockedFacts, { now: NOW }), 'resumable');
-    assert.equal(leafDisposition(runLoopFactsOf({ status: 'done', bookkeeping: { at: new Date(NOW.getTime() - 8 * DAY), reason: 'operator' }, feedback: [] }), { now: NOW }), 'gone');
+  // LIN-4623: `runStepOf` (was `runLoopFactsOf`) reads the row's step by the rule, not per-row facts.
+  test('runStepOf reads a taken row as a working step, a blocked row as waiting, and a stamped row as closed', () => {
+    const taken = runStepOf({ status: 'taken', feedback: [] });
+    assert.equal(taken.state, 'working');
+    assert.equal(taken.taken, true);
+    assert.equal(leafDisposition(taken, { now: NOW }), 'mid-turn');
+    assert.equal(leafDisposition(runStepOf({ status: 'queued', feedback: [] }), { now: NOW }), 'indeterminate');
+    const blockedStep = runStepOf({ status: 'taken', feedback: blocked() });
+    assert.equal(blockedStep.state, 'waiting');
+    assert.equal(leafDisposition(blockedStep, { now: NOW }), 'resumable');
+    assert.equal(leafDisposition(runStepOf({ status: 'done', bookkeeping: { at: new Date(NOW.getTime() - 8 * DAY), reason: 'operator' }, feedback: [] }), { now: NOW }), 'gone');
   });
 });
 

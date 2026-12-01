@@ -873,7 +873,7 @@ describe('LIN-4497: the PR gate reads this ticket\'s own implementation run, not
     const row = impl('im3', TS('10:00'), [
       entry('10:15', `DONE: opened ${PR(2466)}`),
       entry('10:16', '[pending] parked on CI')
-    ], { outcome: 'done' });
+    ], { outcome: 'done', storedStepState: 'done', stepState: 'done' }); // LIN-4623: the step view a withLineage read gives
     const fact = implFact(stageRuns([row]));
     assert.equal(fact.outcome, 'done');
     assert.equal(fact.pr, PR(2466));

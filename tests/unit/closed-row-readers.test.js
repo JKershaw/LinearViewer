@@ -18,8 +18,10 @@ import { buildRunView as buildRunView__unplumbed } from '../../lib/run-view.js';
 import { DispatchQueueStore } from '../../lib/dispatch-store.js';
 import { createMockCollection } from '../fixtures/mock-collection.js';
 import { getLoopsForWorkspace } from '../../lib/pipeline-loops.js';
+import { stepStateOfLoop } from '../../lib/step-state.js';
 import { NO_REQUEST_RECORDS, withDefaults } from '../fixtures/request-usage-loader.js';
 import { buildRunViewOf } from '../fixtures/cost-read-cores.js';
+import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 // LIN-4201: these tests read snapshot-only lineages, so they pass "no request records" explicitly (plumbing only).
 const buildRunView = buildRunViewOf;
 
@@ -29,14 +31,14 @@ const STAMP = { at: CLOSED_AT, by: null, reason: 'handed-on' };
 const NOW = new Date('2026-10-06T15:00:00.000Z');
 
 function loop(over = {}) {
-  return {
+  return withStep({
     loopId: 'l1', lineageId: 'l1', issueIdentifier: 'LIN-50', kind: 'implementation', iteration: 1,
     source: 'history', historyStatus: 'taken', agentState: 'running',
     dispatchedAt: '2026-10-06T10:00:00.000Z', takenAt: '2026-10-06T10:01:00.000Z', resolvedAt: '2026-10-06T10:01:00.000Z',
     terminalStatus: null, terminalCompletedAt: null, wakeMarker: 'pending', waitingMessage: null,
     feedback: [], telemetry: { runtime: { ms: 1 }, metrics: [], producedArtifacts: [] }, followUpTo: null, bookkeeping: null,
     ...over
-  };
+  });
 }
 const closed = (over = {}) => loop({ bookkeeping: STAMP, ...over });
 // LIN-4622: a closing stamp (any reason but `handed-on`, which closes nothing under the step-state rule).
@@ -44,9 +46,12 @@ const CLOSING = { ...STAMP, reason: 'lineage-terminal' };
 const closedBlocked = (over = {}) => closed({ wakeMarker: 'blocked', waitingMessage: '[blocked] x', feedback: [{ message: '[blocked] x', timestamp: '2026-10-06T10:05:00.000Z' }], ...over });
 
 describe('LIN-3364 readers honour the stamp', () => {
+  // LIN-4623: the Live console reads the step-state rule for a loop without a step view too (its per-row fallback is
+  // deleted), so the stamp that closes is a closer's (`CLOSING`); a `handed-on` one closes nothing.
   test('live-console isLoopActive: a stamped running loop is not a lane', () => {
     assert.equal(isLoopActive(loop()), true);
-    assert.equal(isLoopActive(closed()), false);
+    assert.equal(isLoopActive(closed({ bookkeeping: CLOSING })), false);
+    assert.equal(isLoopActive(closed()), true, 'a handed-on stamp closes nothing: the step is still parked');
   });
 
   test('liveness-alarm-sweep D2: a lineage whose latest loop is closed is not a waiter', async () => {
@@ -88,11 +93,12 @@ describe('LIN-3364 readers honour the stamp', () => {
     assert.equal(handedOn.sessions[0].state, 'waiting', 'a handed-on stamp closes nothing');
   });
 
-  test('dashboard: closed is terminal, effectiveAgentState complete, completedAt is the stamp time', () => {
-    assert.equal(isTerminalLoop(closed()), true);
+  // LIN-4623: terminal is the step's (a closer's stamp stops it, closed); the per-row `effectiveAgentState` is deleted.
+  test('dashboard: closed is terminal (its step stopped, closed), completedAt is the stamp time', () => {
+    assert.equal(isTerminalLoop(closed({ bookkeeping: CLOSING })), true);
     assert.equal(isTerminalLoop(loop()), false);
-    const e = enrichLoop(closed());
-    assert.equal(e.agentState, 'complete');
+    const e = enrichLoop(closed({ bookkeeping: CLOSING }));
+    assert.deepEqual(stepStateOfLoop(e), { state: 'stopped', status: 'closed' });
     assert.equal(e.completedAt, CLOSED_AT);
     assert.equal(isTerminalLoop(e), true);
     // LIN-4622: the waiting rollup reads the step-state rule; a closing stamp stops the step (a `handed-on` one closes nothing).
@@ -101,8 +107,8 @@ describe('LIN-3364 readers honour the stamp', () => {
   });
 
   test('dashboard: a real terminal marker still wins over the stamp', () => {
-    const e = enrichLoop(closed({ terminalStatus: 'failed', terminalCompletedAt: '2026-10-06T12:00:00.000Z' }));
-    assert.equal(e.agentState, 'error');
+    const e = enrichLoop(closed({ bookkeeping: CLOSING, terminalStatus: 'failed', terminalCompletedAt: '2026-10-06T12:00:00.000Z' }));
+    assert.deepEqual(stepStateOfLoop(e), { state: 'failed', status: 'failed' });
     assert.equal(e.completedAt, '2026-10-06T12:00:00.000Z');
   });
 
@@ -162,19 +168,19 @@ describe('LIN-3364 readers honour the stamp', () => {
   // check in deriveLoopLanes, or the freshness check in buildTimeline, and the
   // matching test below goes red.
   describe('LIN-3368 kept wake presentation is correct on closed rows', () => {
-    const wake = (over = {}) => loop({
-      loopId: 'w1', lineageId: 'w1', kind: 'wake', followUpTo: 'l1', issueIdentifier: 'LIN-51',
-      agentAction: 'wake-action', agentTokenId: 'wake-tok', ...over
-    });
+    // LIN-4623: the raw fields of each, so a stamp spread over them is read with the rest (`loop` gives the step view);
+    // a stamp that closes is a closer's (`CLOSING`), as the rule reads it.
+    const WAKE = { loopId: 'w1', lineageId: 'w1', kind: 'wake', followUpTo: 'l1', issueIdentifier: 'LIN-51', agentAction: 'wake-action', agentTokenId: 'wake-tok' };
+    const wake = (over = {}) => loop({ ...WAKE, ...over });
     const target = (over = {}) => loop({ agentAction: 'target-action', agentTokenId: 'target-tok', ...over });
 
     test('a stamped wake produces no lane, and does not surface under its target', () => {
-      assert.deepEqual(deriveLoopLanes([target(), closed({ ...wake(), bookkeeping: STAMP })]).map(l => l.task), ['LIN-50']);
-      assert.deepEqual(deriveLoopLanes([closed({ loopId: 'l1' }), closed({ ...wake(), bookkeeping: STAMP })]), []);
+      assert.deepEqual(deriveLoopLanes([target(), closed({ ...WAKE, bookkeeping: CLOSING })]).map(l => l.task), ['LIN-50']);
+      assert.deepEqual(deriveLoopLanes([closed({ loopId: 'l1', bookkeeping: CLOSING }), closed({ ...WAKE, bookkeeping: CLOSING })]), []);
     });
 
     test('a stamped target does not donate its action to a live wake', () => {
-      const lanes = deriveLoopLanes([target({ bookkeeping: STAMP }), wake()]);
+      const lanes = deriveLoopLanes([target({ bookkeeping: CLOSING }), wake()]);
       assert.equal(lanes.length, 1);
       assert.equal(lanes[0].task, 'LIN-50', 'grouped under the target, not a mislabeled LIN-51 lane');
       assert.equal(lanes[0].action, 'wake-action', 'action comes from the live wake, not the closed target');
@@ -194,7 +200,7 @@ describe('LIN-3364 readers honour the stamp', () => {
         return bar.wakeMarkers.find(m => m.id === 'w1');
       };
       assert.equal(markerOf(wake()).stillRunning, true, 'control: a live wake marker is running');
-      assert.notEqual(markerOf(closed({ ...wake(), bookkeeping: STAMP })).stillRunning, true);
+      assert.notEqual(markerOf(closed({ ...WAKE, bookkeeping: CLOSING })).stillRunning, true);
     });
   });
 });

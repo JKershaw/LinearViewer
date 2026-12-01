@@ -4,6 +4,7 @@ import { deriveSessionWaiting } from '../../routes/dashboard.js';
 import { renderSessionPage as renderSessionPage__unplumbed } from '../../lib/render-session.js';
 import { NO_REQUEST_RECORDS, withDefaults } from '../fixtures/request-usage-loader.js';
 import { renderSessionPageOf } from '../fixtures/cost-read-cores.js';
+import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 // LIN-4201: these tests read snapshot-only lineages, so they pass "no request records" explicitly (plumbing only).
 const renderSessionPage = renderSessionPageOf;
 
@@ -31,14 +32,14 @@ const renderSessionPage = renderSessionPageOf;
 // routes/dashboard.js. These fixtures set agentState/wakeMarker directly, as
 // `enrichLoop` output would.
 function enrichedLoop(overrides) {
-  return {
+  return withStep({
     agentState: 'running', // non-terminal
     wakeMarker: 'blocked',
     waitingMessage: null,
     agentSummary: null,
     followUpTo: undefined,
     ...overrides
-  };
+  });
 }
 
 function twoLineageEnrichedLoops() {
@@ -53,7 +54,7 @@ function twoLineageEnrichedLoops() {
 // `renderSessionPage` → `renderRun` → `runIsWaiting` reads `loop.terminalStatus`,
 // `loop.followUpTo`, and the LAST entry of `loop.feedback`.
 function rawLoop({ loopId, followUpTo, blockedText }) {
-  return {
+  return withStep({
     loopId,
     followUpTo,
     issueIdentifier: 'LIN-900',
@@ -65,7 +66,7 @@ function rawLoop({ loopId, followUpTo, blockedText }) {
     terminalStatus: null, // non-terminal — required for the waiting flag to be eligible
     feedback: [{ message: blockedText, url: null, urlLabel: null, timestamp: '2026-07-20T10:00:01.000Z' }],
     telemetry: { runtime: { ms: 1000 }, metrics: [], producedArtifacts: [] }
-  };
+  });
 }
 
 function twoLineageSessionFixture() {

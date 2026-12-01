@@ -4,7 +4,7 @@
  * Run with: node --test tests/unit/pipeline-loops.test.js
  *
  * Coverage:
- *   - Pure derivation helpers (_deriveAgentState, _deriveStage)
+ *   - Pure derivation helpers (_deriveStage); LIN-4623: no per-row finished-ness on the Loop
  *   - Join logic (_matchAgentStatusToLoop)
  *   - End-to-end _buildLoops fixture scenarios
  *   - Public API (getLoopsForIssue, getLoopsForWorkspace) with mock stores
@@ -23,16 +23,16 @@ import {
 } from '../../lib/pipeline-loops.js';
 import { parseDecisions, parseHeartbeat, deriveRuntime } from '../../lib/session-telemetry.js';
 import { loopLastActivityMs, isFreshlyActive, isLoopActive } from '../../lib/live-console.js';
-import { RECENT_ACTIVITY_MS } from '../../lib/step-state.js';
+import { RECENT_ACTIVITY_MS, stepStateOfLoop, stepValuesOf, statusWordOf } from '../../lib/step-state.js';
 import { digestFeedback, deriveLoopFacingFacts } from '../../lib/digest-feedback.js';
 import { createMockCollection } from '../fixtures/mock-collection.js';
+import { withStepViewByRule } from '../fixtures/step-view-stub.js';
 import { DispatchQueueStore } from '../../lib/dispatch-store.js';
 import { buildSessionCounts } from '../../lib/sessions-view.js';
 import { classifyLoop } from '../../lib/observer-sweep.js';
 import { READ_HORIZON_MS } from '../../lib/read-horizon.js';
 
 const {
-  _deriveAgentState,
   _deriveStage,
   _matchAgentStatusToLoop,
   _buildLoops,
@@ -118,48 +118,37 @@ function agentStatusEntry(overrides = {}) {
   };
 }
 
-// ─── _deriveAgentState ───────────────────────────────────────────────────────
+// ─── LIN-4623: no per-row finished-ness ──────────────────────────────────────
+//
+// `_deriveAgentState` (source + history status + agent-status → queued/running/waiting/complete/error) is deleted with
+// the Loop's `agentState`, `terminalStatus` and `terminalCompletedAt`: whether a loop's work ended is its step's. These
+// pin the deletion (the cases it decided are the step-state rule's now: a cancelled or expired row reads stopped, a live
+// row queued, and the agent-status channel alone ends nothing, lib/step-state.js `stepStateOfLoop`).
 
-describe('_deriveAgentState', () => {
-  test('live source → queued (agentStatus irrelevant)', () => {
-    assert.strictEqual(_deriveAgentState('live', null, null), 'queued');
-    assert.strictEqual(_deriveAgentState('live', null, 'completed'), 'queued');
+describe('LIN-4623: the Loop carries no per-row finished-ness', () => {
+  test('no agentState, terminalStatus or terminalCompletedAt on a built loop, lean or not; the helpers are gone', () => {
+    const hist = historyItem({ id: 'h-1', feedback: [{ message: '[done] shipped', timestamp: '2026-04-10T10:40:00.000Z' }] });
+    const fmn = agentStatusEntry({ status: 'completed' });
+    for (const lean of [false, true]) {
+      const [loop] = _buildLoops({ historyItems: [hist], agentStatusEntries: [fmn], now: NOW, lean });
+      for (const key of ['agentState', 'terminalStatus', 'terminalCompletedAt']) assert.ok(!(key in loop), `lean=${lean}: no ${key}`);
+    }
+    assert.ok(!('_deriveAgentState' in __internal) && !('_loopCompletedAt' in __internal), 'the per-row derivations are deleted');
   });
 
-  test('history + expired → error (agentStatus irrelevant)', () => {
-    assert.strictEqual(_deriveAgentState('history', 'expired', null), 'error');
-    assert.strictEqual(_deriveAgentState('history', 'expired', 'completed'), 'error');
-  });
-
-  test('history + cancelled → complete (operator decision is terminal-good)', () => {
-    assert.strictEqual(_deriveAgentState('history', 'cancelled', null), 'complete');
-    assert.strictEqual(_deriveAgentState('history', 'cancelled', 'failed'), 'complete');
-  });
-
-  test('history + taken + no agentStatus match → running', () => {
-    assert.strictEqual(_deriveAgentState('history', 'taken', null), 'running');
-  });
-
-  test('history + taken + agentStatus completed → complete', () => {
-    assert.strictEqual(_deriveAgentState('history', 'taken', 'completed'), 'complete');
-  });
-
-  test('history + taken + agentStatus failed → error', () => {
-    assert.strictEqual(_deriveAgentState('history', 'taken', 'failed'), 'error');
-  });
-
-  test('history + taken + agentStatus blocked → waiting', () => {
-    assert.strictEqual(_deriveAgentState('history', 'taken', 'blocked'), 'waiting');
-  });
-
-  test('history + taken + unknown free-form agentStatus status → running (fall-through)', () => {
-    assert.strictEqual(_deriveAgentState('history', 'taken', 'in-progress'), 'running');
-    assert.strictEqual(_deriveAgentState('history', 'taken', 'whatever'), 'running');
-    assert.strictEqual(_deriveAgentState('history', 'taken', ''), 'running');
+  test('what _deriveAgentState decided is the rule\'s: live → queued; cancelled/expired → stopped; agent status alone ends nothing', () => {
+    const [live] = _buildLoops({ liveItems: [liveItem({ id: 'l-1' })], agentStatusEntries: [agentStatusEntry({ status: 'completed' })], now: NOW });
+    assert.deepStrictEqual(stepStateOfLoop(live), { state: 'queued', status: 'queued' });
+    for (const status of ['cancelled', 'expired']) {
+      const [loop] = _buildLoops({ historyItems: [historyItem({ status })], agentStatusEntries: [agentStatusEntry({ status: 'completed' })], now: NOW });
+      assert.deepStrictEqual(stepStateOfLoop(loop), { state: 'stopped', status }, `${status} never ran`);
+    }
+    for (const agent of ['completed', 'failed', 'blocked']) {
+      const [loop] = _buildLoops({ historyItems: [historyItem({ id: 'h-a' })], agentStatusEntries: [agentStatusEntry({ status: agent })], now: NOW });
+      assert.equal(stepStateOfLoop(loop).state, 'working', `agent status ${agent} alone: the step has posted nothing, so it is working`);
+    }
   });
 });
-
-// ─── _deriveStage ────────────────────────────────────────────────────────────
 
 describe('_deriveStage', () => {
   test('agentAction wins when both present', () => {
@@ -276,7 +265,7 @@ describe('_buildLoops', () => {
     });
     assert.strictEqual(loops.length, 1);
     assert.strictEqual(loops[0].iteration, 1);
-    assert.strictEqual(loops[0].agentState, 'queued');
+    assert.strictEqual(stepStateOfLoop(loops[0]).state, 'queued');
     assert.strictEqual(loops[0].agentAction, null);
     assert.strictEqual(loops[0].stage, 'plan'); // promptName fallback
     assert.strictEqual(loops[0].source, 'live');
@@ -311,14 +300,13 @@ describe('_buildLoops', () => {
     assert.strictEqual(loops[0].iteration, 1);
     assert.strictEqual(loops[1].loopId, 'l-1');
     assert.strictEqual(loops[1].iteration, 2);
-    assert.strictEqual(loops[1].agentState, 'queued');
+    assert.strictEqual(stepStateOfLoop(loops[1]).state, 'queued');
   });
 
-  test('history loop + completed agentStatus → agentState=complete, stage=agentAction', () => {
+  test('history loop + completed agentStatus → the agent-status facts and stage=agentAction (LIN-4623: no agentState)', () => {
     const hist = historyItem({ id: 'h-1', promptName: 'plan' });
     const fmn = agentStatusEntry({ action: 'review', status: 'completed', tokenId: 'tok-1', tokenLabel: 'dispatch-bootstrap' });
     const loops = _buildLoops({ historyItems: [hist], agentStatusEntries: [fmn], now: NOW });
-    assert.strictEqual(loops[0].agentState, 'complete');
     assert.strictEqual(loops[0].stage, 'review');
     assert.strictEqual(loops[0].agentAction, 'review');
     assert.strictEqual(loops[0].agentStatus, 'completed');
@@ -343,18 +331,18 @@ describe('_buildLoops', () => {
     assert.strictEqual(loops[0].agentTokenLabel, null);
   });
 
-  test('history loop with status:expired → agentState=error regardless of agentStatus', () => {
+  test('history loop with status:expired → its step reads stopped (expired), regardless of agentStatus', () => {
     const hist = historyItem({ status: 'expired' });
     const fmn = agentStatusEntry({ status: 'completed' });
     const loops = _buildLoops({ historyItems: [hist], agentStatusEntries: [fmn], now: NOW });
-    assert.strictEqual(loops[0].agentState, 'error');
+    assert.deepStrictEqual(stepStateOfLoop(loops[0]), { state: 'stopped', status: 'expired' });
   });
 
-  test('history loop with status:cancelled → agentState=complete regardless of agentStatus', () => {
+  test('history loop with status:cancelled → its step reads stopped (cancelled), regardless of agentStatus', () => {
     const hist = historyItem({ status: 'cancelled' });
     const fmn = agentStatusEntry({ status: 'failed' });
     const loops = _buildLoops({ historyItems: [hist], agentStatusEntries: [fmn], now: NOW });
-    assert.strictEqual(loops[0].agentState, 'complete');
+    assert.deepStrictEqual(stepStateOfLoop(loops[0]), { state: 'stopped', status: 'cancelled' });
   });
 
   test('two issues interleaved → iteration counts are per-issue, not global', () => {
@@ -506,7 +494,7 @@ describe('_buildLoops', () => {
     });
     const loops = _buildLoops({ historyItems: [hist], agentStatusEntries: [exact], now: NOW });
     assert.strictEqual(loops[0].agentAction, 'review');
-    assert.strictEqual(loops[0].agentState, 'complete');
+    assert.strictEqual(loops[0].agentStatus, 'completed', 'the exact dispatchId match decorated this loop');
   });
 
   // Third-pass review T2 (`0cd1d40f`): an identifier-less GENERAL anchor
@@ -584,9 +572,12 @@ describe('_buildLoops', () => {
 // marker to the abort item's OWN dispatch row, which carries `issueIdentifier:
 // null` and is therefore dropped by reconstruction. The original target row
 // (named by `abortTo`) receives no terminal marker and keeps rendering its last
-// running heartbeat. `_buildLoops`' pre-pass harvests each abort row's `[aborted]`
-// entry BEFORE the drop and appends it to a LOCAL copy of the target loop's
-// feedback, so the existing terminal derivation yields `terminalStatus:'aborted'`.
+// running heartbeat. LIN-4623: the Loop builder no longer harvests that entry onto
+// the target (the per-row `terminalStatus` it fed is deleted): the abort ends the
+// target's STEP, which the step-state rule reads off the abort row (lib/step-state.js
+// harvests aborts itself; tests/unit/lin-4620-step-state.test.js pins the rule).
+// These pin both halves: the delivery's own end stays its own, and the rule over
+// the same rows reads the target's step stopped by the abort.
 describe('_buildLoops abort attribution (LIN-1257)', () => {
   const ABORT_TS = '2026-04-11T11:30:00.000Z';
 
@@ -617,16 +608,27 @@ describe('_buildLoops abort attribution (LIN-1257)', () => {
     });
   }
 
-  test('worker-abort attributes terminalStatus:aborted (+ completedAt) to the target; the abort row yields no loop', () => {
-    const loops = _buildLoops({ liveItems: [targetWorker()], historyItems: [abortRow()], now: NOW });
+  test('worker-abort: the abort row yields no loop, and the target\'s step is stopped by the abort (the rule over the same rows)', () => {
+    const takenTarget = historyItem({ ...targetWorker(), status: 'taken', resolvedAt: '2026-04-11T11:01:00.000Z' });
+    const loops = _buildLoops({ historyItems: [takenTarget, abortRow()], now: NOW });
     // Exactly one loop — the surviving target. The abort row (issueIdentifier:null)
     // is still dropped and produces no loop of its own.
     assert.strictEqual(loops.length, 1);
     assert.strictEqual(loops[0].loopId, 'W');
     assert.strictEqual(loops.find(l => l.loopId === 'A'), undefined, 'abort row must not become a loop');
-    // The target is now terminal:aborted, timestamped from the abort row's entry.
-    assert.strictEqual(loops[0].terminalStatus, 'aborted');
-    assert.strictEqual(loops[0].terminalCompletedAt, ABORT_TS);
+    // The delivery posted no end of its own; its step is stopped by the abort, at the abort's time.
+    assert.strictEqual(loops[0].ownEnd, null);
+    const step = stepValuesOf([takenTarget, abortRow()]).get('W');
+    assert.strictEqual(step.stepState, 'stopped');
+    assert.strictEqual(statusWordOf({ status: 'taken', stepState: step.stepState, lineageStatus: step.lineageStatus }), 'aborted');
+    assert.strictEqual(new Date(step.lineageCompletedAt).toISOString(), ABORT_TS);
+  });
+
+  test('a still-queued target is a queued step, as the proxy API reads it (P1: a queue row reads queued)', () => {
+    const loops = _buildLoops({ liveItems: [targetWorker()], historyItems: [abortRow()], now: NOW });
+    assert.strictEqual(loops.length, 1);
+    assert.strictEqual(loops[0].ownEnd, null);
+    assert.strictEqual(stepStateOfLoop(loops[0]).state, 'queued');
   });
 
   test('the synthesized [aborted] entry is a LOCAL copy — the stored dispatch record is not mutated', () => {
@@ -645,7 +647,9 @@ describe('_buildLoops abort attribution (LIN-1257)', () => {
       now: NOW
     });
     assert.strictEqual(loops.length, 1);
-    assert.strictEqual(loops[0].terminalStatus, null, 'no abortTo → no attribution');
+    assert.strictEqual(loops[0].ownEnd, null, 'no abortTo → no attribution');
+    const takenTarget = historyItem({ ...targetWorker(), status: 'taken' });
+    assert.strictEqual(stepValuesOf([takenTarget, abortRow({ abortTo: undefined })]).get('W').stepState, 'working', 'and the rule stops no step');
   });
 
   test('[skipped] abort (human-continued, runner refused) must NOT attribute terminal to its target', () => {
@@ -659,7 +663,9 @@ describe('_buildLoops abort attribution (LIN-1257)', () => {
     const loops = _buildLoops({ liveItems: [targetWorker()], historyItems: [skippedAbort], now: NOW });
     assert.strictEqual(loops.length, 1);
     assert.strictEqual(loops[0].loopId, 'W');
-    assert.strictEqual(loops[0].terminalStatus, null, 'a [skipped] abort must not flip the target terminal');
+    assert.strictEqual(loops[0].ownEnd, null, 'a [skipped] abort must not flip the target terminal');
+    const takenTarget = historyItem({ ...targetWorker(), status: 'taken' });
+    assert.strictEqual(stepValuesOf([takenTarget, skippedAbort]).get('W').stepState, 'working', 'nor does the rule: nothing ended');
   });
 });
 
@@ -683,7 +689,9 @@ function makeMockStores({ live = [], history = [], agentStatus = [], capture = {
         capture.listHistoryOptions = options;
         const id = options?.issueIdentifier;
         const items = id ? history.filter(x => x.issueIdentifier === id) : history;
-        return { items, total: items.length };
+        // LIN-4623: a `withLineage` read (a run read's `steps`) carries each row's step view, as the real store's does
+        // (`stepViewsOf`), here derived by the rule from the rows given (tests/fixtures/step-view-stub.js).
+        return { items: options?.withLineage ? withStepViewByRule(items) : items, total: items.length };
       }
     },
     agentStatusStore: {
@@ -919,8 +927,8 @@ describe('lean projection (LIN-622)', () => {
     const full = _buildLoops({ historyItems: [hist], now: NOW });
     const lean = _buildLoops({ historyItems: [hist], now: NOW, lean: true });
     for (const [label, loop] of [['default', full[0]], ['lean', lean[0]]]) {
-      assert.strictEqual(loop.terminalStatus, 'done', `${label}: terminalStatus`);
-      assert.strictEqual(loop.terminalCompletedAt, TERMINAL_TS, `${label}: terminalCompletedAt`);
+      assert.strictEqual(loop.ownEnd?.status, 'done', `${label}: terminalStatus`);
+      assert.strictEqual(loop.ownEnd?.at, TERMINAL_TS, `${label}: terminalCompletedAt`);
     }
   });
 
@@ -958,14 +966,16 @@ describe('lean projection (LIN-622)', () => {
     }
   });
 
-  // ── T17 (LIN-2653): the pinned reader `_deriveAgentState` ────────────────
+  // ── T17 (LIN-2653): the stamp is one field of the Loop record ───────────
+  // (LIN-4623: `_deriveAgentState`, the reader T17 pinned, is deleted with the Loop's `agentState`; what the stamp means
+  // for the step is the step-state rule's closed stamp, not a Loop field. The record-level pin below stands unchanged.)
   //
   // The fossil pass never touches `status`, so a stamped row must read
   // IDENTICALLY to the same row unstamped. Pinned at two levels: the
   // derivation itself, which structurally cannot see the stamp, and the whole
   // built Loop record, which must differ in the `bookkeeping` field and in
   // nothing else whatsoever.
-  test('T17: _deriveAgentState is byte-identical for a stamped vs unstamped row', () => {
+  test('T17: a stamped row\'s Loop record is byte-identical to the unstamped one but for `bookkeeping`', () => {
     const stamp = { at: '2026-04-04T09:00:00.000Z', by: 'operator-1', reason: 'fossil-pass-lin2633' };
     const unstamped = historyItem({ id: 'h-t17', issueIdentifier: 'LIN-1700' });
     const stamped = historyItem({ id: 'h-t17', issueIdentifier: 'LIN-1700', bookkeeping: stamp });
@@ -975,7 +985,6 @@ describe('lean projection (LIN-622)', () => {
 
     assert.strictEqual(after.bookkeeping, stamp, 'sanity: the row really is stamped');
     assert.strictEqual(before.bookkeeping, null, 'sanity: and its twin really is not');
-    assert.strictEqual(after.agentState, before.agentState, 'agentState must not move');
     assert.strictEqual(after.historyStatus, 'taken', 'and status is untouched — still taken');
     assert.strictEqual(before.historyStatus, after.historyStatus);
 
@@ -995,7 +1004,9 @@ describe('lean projection (LIN-622)', () => {
       const base = { id: 'h-t17b', issueIdentifier: 'LIN-1701' };
       const before = _buildLoops({ historyItems: [historyItem(base)], agentStatusEntries: [fmn], now: NOW })[0];
       const after = _buildLoops({ historyItems: [historyItem({ ...base, bookkeeping: stamp })], agentStatusEntries: [fmn], now: NOW })[0];
-      assert.strictEqual(after.agentState, before.agentState, `agentState must not move for agentStatus=${agentStatus}`);
+      const { bookkeeping: _a, ...afterRest } = after;
+      const { bookkeeping: _b, ...beforeRest } = before;
+      assert.deepStrictEqual(afterRest, beforeRest, `the record must not move for agentStatus=${agentStatus}`);
     }
   });
 
@@ -1011,7 +1022,7 @@ describe('lean projection (LIN-622)', () => {
       assert.strictEqual(loop.wakeMarker, 'blocked', `${label}: wakeMarker`);
       assert.match(loop.waitingMessage, /need a decision on the auth flow/, `${label}: waitingMessage`);
       // A [blocked] run is NOT terminal (dispatch-terminal keeps them separate).
-      assert.strictEqual(loop.terminalStatus, null, `${label}: not terminal`);
+      assert.strictEqual(loop.ownEnd, null, `${label}: not terminal`);
     }
   });
 
@@ -1030,7 +1041,7 @@ describe('lean projection (LIN-622)', () => {
     for (const [label, loop] of [['default', full[0]], ['lean', lean[0]]]) {
       assert.strictEqual(loop.wakeMarker, 'pending', `${label}: wakeMarker still recorded`);
       assert.strictEqual(loop.waitingMessage, null, `${label}: [pending] is not human-waiting`);
-      assert.strictEqual(loop.terminalStatus, null, `${label}: not terminal`);
+      assert.strictEqual(loop.ownEnd, null, `${label}: not terminal`);
     }
   });
 
@@ -1044,7 +1055,7 @@ describe('lean projection (LIN-622)', () => {
     const loop = _buildLoops({ historyItems: [historyItem({ feedback })], now: NOW })[0];
     assert.strictEqual(loop.wakeMarker, 'done', 'latest wake marker wins');
     assert.strictEqual(loop.waitingMessage, null, 'a finished run carries no waiting message');
-    assert.strictEqual(loop.terminalStatus, 'done', 'terminal marker is still derived');
+    assert.strictEqual(loop.ownEnd?.status, 'done', 'terminal marker is still derived');
   });
 
   test('_buildLoops drops raw feedback[] when lean but keeps it (and telemetry) by default', () => {
@@ -1283,7 +1294,7 @@ describe('self-heal (LIN-3011): missing/stale feedbackDigest re-reads by _id, gu
     });
     const loops = await getLoopsForWorkspace('ws', { ...stores, lean: true });
     assert.strictEqual(loops.length, 1, 'the row is not dropped');
-    assert.strictEqual(loops[0].terminalStatus, 'done', 'derived from the re-read + digested feedback, not the absent lean feedback[]');
+    assert.strictEqual(loops[0].ownEnd?.status, 'done', 'derived from the re-read + digested feedback, not the absent lean feedback[]');
     assert.strictEqual(findCalls.length, 1, 'exactly one self-heal re-read for the one stale row');
     assert.deepStrictEqual(findCalls[0].q, { _id: { $in: ['h-1'] } });
     assert.deepStrictEqual(findCalls[0].o?.projection, { prompt: 0 }, 'self-heal re-read excludes prompt (N3) but keeps feedback');
@@ -1307,7 +1318,7 @@ describe('self-heal (LIN-3011): missing/stale feedbackDigest re-reads by _id, gu
     });
     const loops = await getLoopsForWorkspace('ws', { ...stores, lean: true });
     assert.strictEqual(findCalls.length, 1, 'stale version must re-read, not trust the outdated digest');
-    assert.strictEqual(loops[0].terminalStatus, 'done');
+    assert.strictEqual(loops[0].ownEnd?.status, 'done');
   });
 
   test('a fresh digest (feedbackVersion === feedbackDigest.version) needs zero re-reads', async () => {
@@ -1328,7 +1339,7 @@ describe('self-heal (LIN-3011): missing/stale feedbackDigest re-reads by _id, gu
     });
     const loops = await getLoopsForWorkspace('ws', { ...stores, lean: true });
     assert.strictEqual(findCalls.length, 0, 'a fresh digest must not trigger any re-read');
-    assert.strictEqual(loops[0].terminalStatus, 'done', 'derived straight from the fresh digest');
+    assert.strictEqual(loops[0].ownEnd?.status, 'done', 'derived straight from the fresh digest');
   });
 
   test('a re-read failure THROWS and fails the whole fill — no dropped row, no nulled fact', async () => {
@@ -1362,7 +1373,7 @@ describe('self-heal (LIN-3011): missing/stale feedbackDigest re-reads by _id, gu
       });
       const loops = await getLoopsForWorkspace('ws', { ...stores, lean: true });
       assert.strictEqual(loops.length, 1, 'the fill still succeeds');
-      assert.strictEqual(loops[0].terminalStatus, 'done', 'still uses the healed value for THIS fill');
+      assert.strictEqual(loops[0].ownEnd?.status, 'done', 'still uses the healed value for THIS fill');
       assert.ok(
         logged.some(a => a.join(' ').match(/write-?back/i)),
         'the write-back failure is logged, not swallowed silently'
@@ -1430,7 +1441,7 @@ describe('self-heal (LIN-3011): missing/stale feedbackDigest re-reads by _id, gu
       const loops = await getLoopsForWorkspace('ws', { ...stores, lean: true });
       assert.strictEqual(loops.length, 1, 'the row is NOT dropped — M28 would have dropped it');
       assert.strictEqual(loops[0].loopId, 'vanished-1');
-      assert.strictEqual(loops[0].terminalStatus, null, 'no fact is invented — served with its stale (here: absent) digest, unchanged');
+      assert.strictEqual(loops[0].ownEnd, null, 'no fact is invented — served with its stale (here: absent) digest, unchanged');
       assert.ok(logged.some(a => a.join(' ').match(/vanished/i)), 'the vanished-row race is logged, never silent');
     } finally {
       console.error = originalError;
@@ -1473,8 +1484,8 @@ describe('lean loop build reads terminal/wake/decision/telemetry from feedbackDi
     const loops = await getLoopsForWorkspace('ws', { ...stores, lean: true });
     assert.strictEqual(loops.length, 1);
     const loop = loops[0];
-    assert.strictEqual(loop.terminalStatus, 'done');
-    assert.strictEqual(loop.terminalCompletedAt, digestIso(HOUR + 10 * MIN));
+    assert.strictEqual(loop.ownEnd?.status, 'done');
+    assert.strictEqual(loop.ownEnd?.at, digestIso(HOUR + 10 * MIN));
     assert.strictEqual(loop.wakeMarker, 'blocked');
     assert.strictEqual(loop.waitingMessage, 'need a ruling');
     assert.deepStrictEqual(loop.decision, FRESH_DIGEST.decision);
@@ -1531,7 +1542,7 @@ describe('lean loop build reads terminal/wake/decision/telemetry from feedbackDi
       })]
     });
     const loops = await getLoopsForWorkspace('ws', stores); // no lean: true
-    assert.strictEqual(loops[0].terminalStatus, 'done', 'non-lean derives from raw feedback, not the (deliberately wrong) digest');
+    assert.strictEqual(loops[0].ownEnd?.status, 'done', 'non-lean derives from raw feedback, not the (deliberately wrong) digest');
   });
 
   // Review ledger L1 (PR #1560, independent review comment 14:22): the
@@ -1637,7 +1648,11 @@ describe('withdrawal (LIN-2891/LIN-3034 Surface 2): lean path via _loopFactsFrom
   });
 });
 
-describe("abort harvest sourced from the abort row's own feedbackDigest.terminal (LIN-3011)", () => {
+// LIN-4623: the lean abort harvest (`_harvestAbortedTargetsFromDigests` + `applyHarvestedAbortToDigest`, which rewrote
+// the target's terminal, wake, parkedWait and runtime from the abort row's digest) is deleted with the per-row
+// classification it fed. Lean and non-lean still agree (W1): both leave the target's own facts as its own digest or
+// feedback says, and the abort ends the target's step, which the step-state rule reads (lib/step-state.js).
+describe("an abort row leaves its target's own facts alone, lean and non-lean alike (LIN-3011, LIN-4623)", () => {
   function abortRow(overrides = {}) {
     return leanDigestItem({
       id: 'abort-1',
@@ -1673,32 +1688,18 @@ describe("abort harvest sourced from the abort row's own feedbackDigest.terminal
 
   const abortCollectionDocs = () => [rawCollectionDoc({ _id: 'abort-1' }), rawCollectionDoc({ _id: 'target-1' })];
 
-  test('terminal status becomes aborted on the target', async () => {
+  test('the target keeps its own end, wake, parkedWait and runtime; the abort row yields no loop', async () => {
     const stores = makeLeanDigestStores({ items: [abortRow(), targetRow()], collectionDocs: abortCollectionDocs() });
     const loops = await getLoopsForWorkspace('ws', { ...stores, lean: true });
     const target = loops.find(l => l.loopId === 'target-1');
     assert.ok(target, 'target loop survives');
-    assert.strictEqual(target.terminalStatus, 'aborted');
+    assert.strictEqual(target.ownEnd, null, 'the abort is not folded onto the target as its own end');
+    assert.strictEqual(target.wakeMarker, 'blocked');
+    assert.strictEqual(target.waitingMessage, 'waiting');
+    assert.deepStrictEqual(target.telemetry.parkedWait, { reason: 'ci-poll' });
+    assert.strictEqual(target.telemetry.runtime.completedAt, null);
   });
 
-  test('wakeMarker becomes "aborted" with a null waitingMessage', async () => {
-    const stores = makeLeanDigestStores({ items: [abortRow(), targetRow()], collectionDocs: abortCollectionDocs() });
-    const loops = await getLoopsForWorkspace('ws', { ...stores, lean: true });
-    const target = loops.find(l => l.loopId === 'target-1');
-    assert.strictEqual(target.wakeMarker, 'aborted');
-    assert.strictEqual(target.waitingMessage, null);
-  });
-
-  // LIN-3977 (B2): the harvested abort's wake carries the abort entry's own time,
-  // as the non-lean path does (its findWakeEvent returns the appended abort entry).
-  test('wakeAt on a harvested abort is the abort entry time (lean agrees with non-lean)', async () => {
-    const stores = makeLeanDigestStores({ items: [abortRow(), targetRow()], collectionDocs: abortCollectionDocs() });
-    const loops = await getLoopsForWorkspace('ws', { ...stores, lean: true });
-    const target = loops.find(l => l.loopId === 'target-1');
-    assert.strictEqual(target.wakeAt, digestIso(HOUR + 900));
-  });
-
-  // LIN-3977: a digest written before `wake.at` existed reads wakeAt as null, not undefined.
   test('wakeAt is null for a digest whose wake has no `at` key (pre-LIN-3977 row)', async () => {
     const stores = makeLeanDigestStores({ items: [targetRow()], collectionDocs: [rawCollectionDoc({ _id: 'target-1' })] });
     const loops = await getLoopsForWorkspace('ws', { ...stores, lean: true });
@@ -1707,144 +1708,7 @@ describe("abort harvest sourced from the abort row's own feedbackDigest.terminal
     assert.strictEqual(target.wakeAt, null);
   });
 
-  test('runtime completedAt/ms are taken from the abort entry', async () => {
-    const stores = makeLeanDigestStores({ items: [abortRow(), targetRow()], collectionDocs: abortCollectionDocs() });
-    const loops = await getLoopsForWorkspace('ws', { ...stores, lean: true });
-    const target = loops.find(l => l.loopId === 'target-1');
-    assert.strictEqual(target.telemetry.runtime.completedAt, digestIso(HOUR + 900));
-    assert.strictEqual(target.telemetry.runtime.ms, Date.parse(digestIso(HOUR + 900)) - Date.parse(digestIso(0)));
-  });
 
-  test('parkedWait becomes null on a harvested abort (omitted on the built loop, matching the non-lean omit-when-absent contract)', async () => {
-    // LIN-3011 beat-4 fix: same correction as the "omitted vs null" test
-    // above — `digest.parkedWait: null` correctly maps to the KEY BEING
-    // OMITTED on `loop.telemetry`, never an explicit `null`, matching
-    // `buildRunTelemetry`'s `if (parkedWait) telemetry.parkedWait = ...`
-    // omit-when-absent convention exactly.
-    const stores = makeLeanDigestStores({ items: [abortRow(), targetRow()], collectionDocs: abortCollectionDocs() });
-    const loops = await getLoopsForWorkspace('ws', { ...stores, lean: true });
-    const target = loops.find(l => l.loopId === 'target-1');
-    assert.ok(!('parkedWait' in target.telemetry), 'a harvested abort clears any parked wait, and the key is omitted, not set to null');
-  });
-
-  test('crossCheck: the F1 millisecond-exact guard lets a 700ms-later abort win over a pre-abort duration tail', async () => {
-    // The target's own digest already carries a genuine terminal at
-    // HOUR+200ms ("[failed] ... in 3m"); the abort at HOUR+900ms is strictly
-    // later, so F1 lets it win — the plan's sub-second reproduction.
-    const stores = makeLeanDigestStores({
-      items: [
-        abortRow(),
-        targetRow({ terminal: { status: 'failed', entry: { message: '[failed] ... in 3m', timestamp: digestIso(HOUR + 200) } } })
-      ],
-      collectionDocs: abortCollectionDocs()
-    });
-    const loops = await getLoopsForWorkspace('ws', { ...stores, lean: true });
-    const target = loops.find(l => l.loopId === 'target-1');
-    assert.strictEqual(target.terminalStatus, 'aborted', 'the later abort (700ms after) wins the millisecond-exact F1 guard');
-    assert.strictEqual(target.terminalCompletedAt, digestIso(HOUR + 900));
-  });
-
-  // Review ledger L2 (PR #1560): acceptance case 5 ("crossCheck when the
-  // target had a pre-abort duration tail") had no witness asserting
-  // `crossCheck` itself, and the F1 equal-millisecond boundary was untested.
-  test("L2: crossCheck reflects deriveRuntime(dispatchedAt, abortEntry.timestamp, [abortEntry]) after the harvest, not the target's own pre-abort duration tail", async () => {
-    // The abort entry's OWN message carries a duration ("in 5m") so this test
-    // can actually distinguish "derived from [abortEntry]" (crossCheck: 5m)
-    // from "derived from []" (crossCheck: null) — the same-looking null
-    // result either way would otherwise let a broken derivation pass.
-    const abortEntry = { message: '[aborted] cancelled in 5m', timestamp: digestIso(HOUR + 900) };
-    const stores = makeLeanDigestStores({
-      items: [
-        abortRow({
-          feedbackDigest: {
-            version: 1,
-            terminal: { status: 'aborted', entry: abortEntry },
-            wake: null, decision: null, decisionCase: [], parkedWait: null,
-            telemetry: { runtime: {}, metrics: [], toolPeak: null }
-          }
-        }),
-        targetRow({
-          terminal: { status: 'failed', entry: { message: '[failed] ... in 3m', timestamp: digestIso(HOUR + 200) } },
-          telemetry: {
-            // The target's OWN pre-abort crossCheck ("3m") — must NOT survive
-            // the harvest; the abort recomputes runtime (incl. crossCheck)
-            // from scratch via deriveRuntime(dispatchedAt, abortEntry.timestamp, [abortEntry]).
-            runtime: { ms: null, dispatchedAt: digestIso(0), completedAt: null, crossCheck: { seconds: 180, ms: 180000, raw: '3m' } },
-            metrics: [], toolPeak: null
-          }
-        })
-      ],
-      collectionDocs: abortCollectionDocs()
-    });
-    const loops = await getLoopsForWorkspace('ws', { ...stores, lean: true });
-    const target = loops.find(l => l.loopId === 'target-1');
-    const expectedRuntime = deriveRuntime(digestIso(0), abortEntry.timestamp, [abortEntry]);
-    assert.deepStrictEqual(target.telemetry.runtime.crossCheck, expectedRuntime.crossCheck);
-    assert.deepStrictEqual(target.telemetry.runtime.crossCheck, { seconds: 300, ms: 300000, raw: '5m' },
-      'crossCheck must come from the harvested abort entry\'s own "in 5m", never the target\'s own pre-abort "3m" tail nor null (an empty-array derivation)');
-  });
-
-  test("L2: an abort at the SAME millisecond as the target's own genuine terminal does NOT win under the F1 guard (strict >, not >=)", async () => {
-    const equalMs = digestIso(HOUR + 200);
-    const stores = makeLeanDigestStores({
-      items: [
-        abortRow({
-          feedbackDigest: {
-            version: 1,
-            terminal: { status: 'aborted', entry: { message: '[aborted] cancelled', timestamp: equalMs } },
-            wake: null, decision: null, decisionCase: [], parkedWait: null,
-            telemetry: { runtime: {}, metrics: [], toolPeak: null }
-          }
-        }),
-        targetRow({ terminal: { status: 'failed', entry: { message: '[failed] ... in 3m', timestamp: equalMs } } })
-      ],
-      collectionDocs: abortCollectionDocs()
-    });
-    const loops = await getLoopsForWorkspace('ws', { ...stores, lean: true });
-    const target = loops.find(l => l.loopId === 'target-1');
-    assert.strictEqual(target.terminalStatus, 'failed', 'an EQUAL-millisecond abort must not override a genuine terminal — F1 is strictly-later-only');
-    assert.strictEqual(target.terminalCompletedAt, equalMs);
-  });
-
-  test('decision fields are unaffected by the harvested abort', async () => {
-    const decision = { decision_id: 'd-9', question: 'proceed?' };
-    const stores = makeLeanDigestStores({
-      items: [abortRow(), targetRow({ decision, decisionCase: ['case text'] })],
-      collectionDocs: abortCollectionDocs()
-    });
-    const loops = await getLoopsForWorkspace('ws', { ...stores, lean: true });
-    const target = loops.find(l => l.loopId === 'target-1');
-    assert.deepStrictEqual(target.decision, decision);
-    assert.deepStrictEqual(target.decisionCase, ['case text']);
-  });
-
-  // Review ledger L3 (PR #1560): LIN-1261's exclusion — a `[skipped]` row
-  // (the runner refused the cancel; a human is still continuing the
-  // session) must never be harvested as an abort, since nothing actually
-  // ended there. `_harvestAbortedTargetsFromDigests` already checks
-  // `terminal.status === 'aborted'`, but no committed test pinned it on the
-  // lean, digest-backed path.
-  test("L3: a [skipped]-terminal abort row must NOT mark the target aborted on the lean path", async () => {
-    const stores = makeLeanDigestStores({
-      items: [
-        abortRow({
-          feedbackDigest: {
-            version: 1,
-            terminal: { status: 'skipped', entry: { message: '[skipped] human-continued session', timestamp: digestIso(HOUR + 900) } },
-            wake: null, decision: null, decisionCase: [], parkedWait: null,
-            telemetry: { runtime: {}, metrics: [], toolPeak: null }
-          }
-        }),
-        targetRow()
-      ],
-      collectionDocs: abortCollectionDocs()
-    });
-    const loops = await getLoopsForWorkspace('ws', { ...stores, lean: true });
-    const target = loops.find(l => l.loopId === 'target-1');
-    assert.ok(target, 'target loop survives');
-    assert.strictEqual(target.terminalStatus, null, 'a [skipped] abort row must never be harvested — nothing actually ended, so the target stays un-terminal');
-    assert.strictEqual(target.wakeMarker, 'blocked', "the target's own digest facts (unrelated to any abort) are untouched");
-  });
 });
 
 describe('lineage metrics union + retention-safe toolPeak on the lean digest-backed build (LIN-3011)', () => {
@@ -1907,7 +1771,7 @@ describe('getRunsForIssues lean path inherits self-heal + digest-backed build (L
     assert.strictEqual(findCalls.length, 1, "getRunsForIssues's lean read self-heals too");
     const loop = sessions.flatMap(s => s.loops).find(l => l.loopId === 'h-1');
     assert.ok(loop, 'the loop is present');
-    assert.strictEqual(loop.terminalStatus, 'done');
+    assert.strictEqual(loop.ownEnd?.status, 'done');
   });
 });
 
@@ -2296,12 +2160,14 @@ describe('_buildLoops: decision prose does not float the activity clock (LIN-218
   // Reproduced live during LIN-2182 research: this question mints { toolCount: 3 }.
   const HEARTBEAT_SHAPED_QUESTION = 'batch 3 tools in one turn, or keep them serial?';
 
-  function loopWithLateEntry(lateEntry) {
+  // LIN-4623: `blocked: false` drops the closing `[blocked]`, so the step is working and `isFreshlyActive` turns on the
+  // clock alone (a step waiting on a person is not active at all by the step-state rule, whatever its clock says).
+  function loopWithLateEntry(lateEntry, { blocked = true } = {}) {
     const feedback = [
       { kind: 'heartbeat', message: '[working] 2 tools in 4s', timestamp: REAL_BEAT_TS },
       textEntry('weighing it up', '2026-04-11T11:54:00.000Z'),
       lateEntry,
-      { kind: 'status', message: '[blocked] awaiting a ruling', timestamp: LATE_TS }
+      ...(blocked ? [{ kind: 'status', message: '[blocked] awaiting a ruling', timestamp: LATE_TS }] : [])
     ];
     return _buildLoops({ historyItems: [historyItem({ feedback })], now: NOW })[0];
   }
@@ -2327,18 +2193,19 @@ describe('_buildLoops: decision prose does not float the activity clock (LIN-218
     assert.ok(loop.decision, 'and the decision itself still derives — the exclusion is scoped to heartbeat parsing');
   });
 
-  test('live-console: loopLastActivityMs stays at the real beat, so a blocked run is not classified freshly-active', () => {
-    const loop = loopWithLateEntry(lateDecision());
+  test('live-console: loopLastActivityMs stays at the real beat, so a run is not classified freshly-active on its own question', () => {
+    const loop = loopWithLateEntry(lateDecision(), { blocked: false });
     assert.ok(isLoopActive(loop), 'precondition: the loop is active, so isFreshlyActive turns purely on the clock');
     assert.strictEqual(loopLastActivityMs(loop), Date.parse(REAL_BEAT_TS));
     assert.strictEqual(isFreshlyActive(loop, NOW.getTime(), STALE_MS), false,
-      'a run blocked awaiting a human must not read as freshly active on the strength of its own question');
+      'a run must not read as freshly active on the strength of its own question');
+    assert.strictEqual(isLoopActive(loopWithLateEntry(lateDecision())), false, 'and once it asks ([blocked]) its step waits: not active at all');
   });
 
   test('negative control: a GENUINE beat at the same late timestamp does move both clocks', () => {
     // Isolates the exclusion (skips kind:'decision') from a hardcoded pass (nothing
     // late ever counts). Same timestamp, same prose — only `kind` differs.
-    const loop = loopWithLateEntry({ kind: 'heartbeat', message: '[working] 3 tools in 9s', timestamp: LATE_TS });
+    const loop = loopWithLateEntry({ kind: 'heartbeat', message: '[working] 3 tools in 9s', timestamp: LATE_TS }, { blocked: false });
     assert.strictEqual(loop.lineageLastActivityMs, Date.parse(LATE_TS));
     assert.strictEqual(loopLastActivityMs(loop), Date.parse(LATE_TS));
     assert.strictEqual(isFreshlyActive(loop, NOW.getTime(), STALE_MS), true);
@@ -2540,7 +2407,10 @@ describe('LIN-3013 — buildSessionCounts is identical for lean and non-lean loo
 
       const target = loops.find(l => l.loopId === 'b-harvest-target');
       assert.ok(target, `${label}: the harvest target loop must survive`);
-      assert.strictEqual(target.terminalStatus, 'aborted', `${label}: the abort harvest must have actually landed on the target`);
+      // LIN-4623: the abort is not folded onto the target delivery (the Loop's abort harvest is deleted); it stops the
+      // target's STEP, by the step-state rule over the same rows.
+      assert.strictEqual(target.ownEnd, null, `${label}: the abort is not the target's own end`);
+      assert.strictEqual(stepValuesOf(buildFixtureHistory()).get('b-harvest-target').stepState, 'stopped', `${label}: the abort has actually stopped the target's step`);
 
       const decisionLoop = loops.find(l => l.loopId === 'a-decision');
       assert.ok(decisionLoop, `${label}: the decision loop must survive`);
@@ -2548,7 +2418,7 @@ describe('LIN-3013 — buildSessionCounts is identical for lean and non-lean loo
 
       const abortedLoop = loops.find(l => l.loopId === 'b-aborted');
       assert.ok(abortedLoop, `${label}: the self-terminal aborted loop must survive`);
-      assert.strictEqual(abortedLoop.terminalStatus, 'aborted', `${label}: the self-terminal abort must actually be detected`);
+      assert.strictEqual(abortedLoop.ownEnd?.status, 'aborted', `${label}: the self-terminal abort must actually be detected`);
 
       const parkedLoop = loops.find(l => l.loopId === 'b-parked');
       assert.ok(parkedLoop, `${label}: the parked loop must survive`);
