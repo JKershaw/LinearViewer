@@ -1694,11 +1694,16 @@ Content-Type: application/json
 
 **Requires `readWrite`.** Append-only progress log, **retained for the life of the project**. Each entry is attributed to the posting token so the UI can group entries into sessions.
 
+An agent-status entry is a progress log, never a run's outcome: it never ends or blocks a run on any surface (the proxy
+API, the Dispatch page, the run page, the task page and its timeline, Home or the Runs page). Only a `[done]`, `[failed]`
+or `[blocked]` line in the run's own feedback does (the runner posts it with `POST /api/proxy/runner/feedback/{id}`; the
+step-state rule, `docs/architecture/runs-and-steps.md`, LIN-4620 and LIN-4622).
+
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `taskIdentifier` | string | Yes | Issue identifier (max 200 chars) |
 | `action` | string | Yes | What the agent did (max 200 chars) |
-| `status` | string | Yes | Outcome, e.g. `done` / `blocked` (max 200 chars) |
+| `status` | string | Yes | What the agent reports, e.g. `done` / `blocked` (max 200 chars). A label on the log entry only: it does not end or block the run (see above) |
 | `summary` | string | Yes | Human-readable detail (max 10000 chars) |
 | `dispatchId` | string | No | Correlation id for exact loop-join (max 200 chars) |
 
