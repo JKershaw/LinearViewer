@@ -86,13 +86,13 @@ describe('S1 = S13 per lineage', () => {
   // the task's whole life too, so the agreement holds on every lineage, and the test asserts a straddler is compared.
   const founderInWindow = new Map();
   for (const row of [...buildCorpus().history, ...buildCorpus().queue]) {
-    if (row._id === row.rootItemId) founderInWindow.set(row._id, NOW_MS - new Date(row.dispatchedAt).getTime() < 30 * DAY_MS);
+    if (row._id === row.stepId) founderInWindow.set(row._id, NOW_MS - new Date(row.dispatchedAt).getTime() < 30 * DAY_MS);
   }
 
   test('a lineage the run page shows with a figure carries the same figure on its issue (S1)', () => {
     const s1 = new Map();
     for (const issue of REPLAY_ISSUES) {
-      for (const session of current.S1[issue].body.workerSessions) s1.set(session.rootItemId, session);
+      for (const session of current.S1[issue].body.workerSessions) s1.set(session.stepId, session);
     }
     let compared = 0;
     let straddlers = 0;
@@ -121,11 +121,11 @@ describe('S5 = S12 over the lineages both count', () => {
     const corpus = buildCorpus();
     const founderAge = new Map();
     for (const row of [...corpus.history, ...corpus.queue]) {
-      if (row._id === row.rootItemId) founderAge.set(row._id, NOW_MS - new Date(row.dispatchedAt).getTime());
+      if (row._id === row.stepId) founderAge.set(row._id, NOW_MS - new Date(row.dispatchedAt).getTime());
     }
     const keep = (row) => {
       if (/^f(42|99)-/.test(row._id)) return false;
-      const age = founderAge.get(row.rootItemId);
+      const age = founderAge.get(row.stepId);
       return age !== undefined && age < 29 * DAY_MS;
     };
     return { ...corpus, history: corpus.history.filter(keep), queue: corpus.queue.filter(keep) };

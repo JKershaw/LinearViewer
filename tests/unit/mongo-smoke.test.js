@@ -976,9 +976,9 @@ describe(
     //
     // The task cost read's sibling query (lib/task-cost-read.js since LIN-4404; first the list endpoint's lineage
     // join) issues, via listHistory:
-    //   find({urlKey, rootItemId: {$in: anchors}}, {projection: {prompt: 0}})
+    //   find({urlKey, stepId: {$in: anchors}}, {projection: {prompt: 0}})
     //     .sort({resolvedAt: -1}).skip(0).limit(LINEAGE_QUERY_LIMIT)
-    // The review flagged that {urlKey, rootItemId} covers the PREDICATE but not
+    // The review flagged that {urlKey, stepId} covers the PREDICATE but not
     // the {resolvedAt: -1} SORT, and predicted the real failure mode was "the
     // 32MB sort-memory limit erroring". Only real Mongo can answer that —
     // MangoDB has no query planner and no explain() — so it is answered here.
@@ -987,7 +987,7 @@ describe(
     // (LIN-1494 F2 tidy — no hand-mirrored constant; LIN-4404 moved it).
     const lineageCursor = (collection, anchors) =>
       collection
-        .find({ urlKey: 'acme', rootItemId: { $in: anchors } }, { projection: { prompt: 0 } })
+        .find({ urlKey: 'acme', stepId: { $in: anchors } }, { projection: { prompt: 0 } })
         .sort({ resolvedAt: -1 })
         .skip(0)
         .limit(LINEAGE_QUERY_LIMIT);
@@ -1006,19 +1006,19 @@ describe(
         anchors.push(anchor);
         for (let m = 0; m < perLineage; m++) {
           docs.push({
-            _id: randomUUID(), urlKey: 'acme', rootItemId: anchor, status: 'taken',
+            _id: randomUUID(), urlKey: 'acme', stepId: anchor, status: 'taken',
             dispatchedAt: new Date(Date.now() - m * 1000),
             resolvedAt: new Date(Date.now() - m * 500),
             // The multi-KB field `projection: {prompt: 0}` exists to keep out
             // (the H12/503 incidents f5a94a53/15ca7b47).
             prompt: 'x'.repeat(5000),
-            feedback: [{ message: '[done] ok', timestamp: new Date(), rootItemId: anchor }]
+            feedback: [{ message: '[done] ok', timestamp: new Date(), stepId: anchor }]
           });
         }
       }
       for (let n = 0; n < noise; n++) {
         docs.push({
-          _id: randomUUID(), urlKey: 'acme', rootItemId: randomUUID(), status: 'taken',
+          _id: randomUUID(), urlKey: 'acme', stepId: randomUUID(), status: 'taken',
           resolvedAt: new Date(), prompt: 'x'.repeat(5000), feedback: []
         });
       }
@@ -1026,15 +1026,15 @@ describe(
       return anchors;
     }
 
-    test('lineage $in query is served by the {urlKey, rootItemId} index, not a collection scan (LIN-1470 L2)', async () => {
+    test('lineage $in query is served by the {urlKey, stepId} index, not a collection scan (LIN-1470 L2)', async () => {
       const collection = freshCollection('lineage-explain');
       // Build the index from the SHIPPED spec, so this can't drift from
       // db-indexes.js and quietly explain a different shape than production.
       const spec = INDEX_SPECS.find(
         (s) => s.collection === 'dispatch-history' &&
-          JSON.stringify(s.keySpec) === JSON.stringify({ urlKey: 1, rootItemId: 1 })
+          JSON.stringify(s.keySpec) === JSON.stringify({ urlKey: 1, stepId: 1 })
       );
-      assert.ok(spec, 'expected the {urlKey, rootItemId} dispatch-history spec (LIN-1468) in db-indexes.js');
+      assert.ok(spec, 'expected the {urlKey, stepId} dispatch-history spec (LIN-1468) in db-indexes.js');
       await collection.createIndex(spec.keySpec, spec.options);
 
       // 25 anchors x 8 rows = 200 lineage rows among 3000 unrelated rows —
@@ -1050,8 +1050,8 @@ describe(
       assert.ok(ixscan, 'the lineage query must be served by an index scan, not a COLLSCAN');
       assert.strictEqual(
         ixscan.indexName,
-        'urlKey_1_rootItemId_1',
-        'the lineage query must use the LIN-1468 {urlKey, rootItemId} index'
+        'urlKey_1_stepId_1',
+        'the lineage query must use the LIN-1468 {urlKey, stepId} index'
       );
       assert.strictEqual(
         findStage(stats.executionStages, 'COLLSCAN'),
@@ -1071,7 +1071,7 @@ describe(
 
     test('the lineage sort is blocking but spills to disk rather than erroring (LIN-1470 L2 risk model)', async () => {
       const collection = freshCollection('lineage-sort');
-      await collection.createIndex({ urlKey: 1, rootItemId: 1 });
+      await collection.createIndex({ urlKey: 1, stepId: 1 });
       const anchors = await seedLineages(collection, { lineages: 25, perLineage: 8, noise: 0 });
 
       const sortStage = findStage(
@@ -1079,7 +1079,7 @@ describe(
         'SORT'
       );
 
-      // Confirms the review's structural read: {urlKey, rootItemId} does not
+      // Confirms the review's structural read: {urlKey, stepId} does not
       // cover {resolvedAt: -1}, so Mongo sorts the matched set in memory. If a
       // future index ever covers the sort, this assertion should fail and be
       // removed DELIBERATELY rather than silently drifting.
@@ -1103,7 +1103,7 @@ describe(
       // degrades to a disk spill and still returns a complete result. Proven
       // by squeezing the budget rather than seeding 100MB of documents.
       const collection = freshCollection('lineage-sort-overflow');
-      await collection.createIndex({ urlKey: 1, rootItemId: 1 });
+      await collection.createIndex({ urlKey: 1, stepId: 1 });
       // 2001 rows — ONE over the cap — so the rows.length assertion below
       // proves `.limit(LINEAGE_QUERY_LIMIT)` actually clamps an over-cap
       // lineage, not merely that an at-cap lineage comes back whole (LIN-1492).
@@ -1907,7 +1907,7 @@ describe(
             dispatchedAt: DISPATCHED_AT,
             resolvedAt: new Date(DISPATCHED_AT.getTime() + 10 * 60 * 1000),
             kind: 'implementation',
-            rootItemId,
+            stepId: rootItemId,
             followUpTo: null,
             abort: false,
             abortTo: null,
@@ -2106,8 +2106,8 @@ describe(
       const persisted = [await historyCollection.findOne({ _id: targetId }), await historyCollection.findOne({ _id: abortId })];
       const step = stepValuesOf(persisted).get(targetId);
       assert.strictEqual(step.stepState, 'stopped', 'the later abort wins the F1 guard: the step is stopped');
-      assert.strictEqual(statusWordOf({ status: 'taken', stepState: step.stepState, lineageStatus: step.lineageStatus }), 'aborted');
-      assert.strictEqual(new Date(step.lineageCompletedAt).toISOString(), new Date(t0 + 900).toISOString());
+      assert.strictEqual(statusWordOf({ status: 'taken', stepState: step.stepState, stepStatus: step.stepStatus }), 'aborted');
+      assert.strictEqual(new Date(step.stepCompletedAt).toISOString(), new Date(t0 + 900).toISOString());
 
       assert.deepStrictEqual(digestBacked, baseline,
         'no JSON normalization: a lingering Date-vs-ISO-string divergence must fail this, not be silently coerced to matching strings');
