@@ -633,3 +633,27 @@ describe('P2 (LIN-4621): the Live console agrees with the rule', () => {
     assert.deepEqual(bad, []);
   });
 });
+
+// finding-c35b61bd (M5): the events surface announces each step's end ONCE, on the step's newest delivery, at the
+// step's end; a step that has not ended announces none, though a delivery of it posted its own [done] (scenario B's
+// build, before its rework). Before this witness only the newest moment per step was read, so an end repeated on
+// every delivery of the step passed.
+test('P2 (LIN-4621) events: each ended step\'s end is announced once, on its newest delivery; an unfinished step announces none', async () => {
+  const { feed, proxy } = await readLive();
+  const stepOfRow = new Map();
+  for (const [step, rows] of stepsOfFixture()) for (const r of rows) stepOfRow.set(r.id, step);
+  const got = {};
+  const want = {};
+  for (const [step, rows] of stepsOfFixture()) {
+    const newest = rows[rows.length - 1];
+    const p = proxy.get(newest.id);
+    const end = ms(p.completedAt);
+    got[step] = feed.events
+      .filter(e => e.derived && END_MOMENTS.has(e.moment) && stepOfRow.get(e.loopId) === step)
+      .map(e => `${e.moment} on ${e.loopId} ${minAgo(e.ts)}`);
+    want[step] = p.stepState === 'done' && end != null ? [`finished on ${newest.id} ${minAgo(end)}`]
+      : p.stepState === 'failed' && end != null ? [`failed on ${newest.id} ${minAgo(end)}`]
+        : [];
+  }
+  assert.deepEqual(got, want);
+});

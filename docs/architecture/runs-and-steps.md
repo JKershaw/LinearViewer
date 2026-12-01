@@ -192,8 +192,10 @@ view the proxy API reads, from the store's `listHistory` `withLineage`), and its
 from it, never from a row's own markers:
 
 - **Lanes.** A delivery is a lane member while its step, as shown in its run, is working or parked (`isLoopActive`) or
-  waiting (`memberWaiting`). A lane quiet beyond the one 15-minute clock drops. A task whose loops carry a step gets
-  no agent-status-only lane: the rule answers for it, so a finished run shows no lane.
+  waiting (`memberWaiting`). A lane quiet beyond the one 15-minute clock drops. An agent-status-only lane shows for
+  a task only when the rule has not answered for it (`statusLaneRuledByStep`): none while the task has a lane
+  candidate read with its step, and none when its `working` event is not newer than the end of the task's latest
+  ended step, so a finished run shows no lane. A status session that starts after the task's run ended keeps its lane.
 - **Events.** A step's end is announced once, on its newest delivery, at the step's end time; a delivery whose own
   `[done]` the step has since moved past (a rework) announces no end.
 - **Timeline.** A bar ends at the earliest of its own end, its step's end and the next delivery of its step being

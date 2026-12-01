@@ -174,3 +174,115 @@ test('lastActivityAt counts only the session\'s activity: a [stalled?] warning o
   // A whole row never reads its stored value, so a re-derivation heals one that counted a stall line.
   assert.equal(lastActivityAt([{ ...row, stepLastActivityAt: ago(1) }], { stepId: 'r' }), ago(25).getTime());
 });
+
+// ─── The step decides, not the row (finding-c35b61bd) ───────────────────────────────────────────────────────
+//
+// Each witness below hands the Live console a loop whose OWN row facts (agentState, terminalStatus, wakeMarker) and
+// whose step (`loop.step`, as `getLoopsForWorkspace`'s step read carries it) disagree, so the per-row answer and the
+// step-state rule give different results. Each names the mutation of verdict-e8cb4199 it was observed to catch.
+
+const T0 = Date.parse('2026-11-30T18:00:00.000Z');
+const at = (min) => new Date(T0 + min * 60_000).toISOString();
+
+/** A loop as the Live console's read builds it, with its step's view. Row facts default to a running row. */
+function stepLoop(id, { task = 'LIN-U', dispatched = -60, taken = dispatched + 0.5, step, ...row }) {
+  return {
+    loopId: id,
+    workspaceUrlKey: 'acme',
+    workspaceName: 'Acme',
+    issueIdentifier: task,
+    kind: 'implementation',
+    promptName: 'implementation',
+    dispatchedAt: at(dispatched),
+    takenAt: at(taken),
+    agentState: 'running',
+    terminalStatus: null,
+    terminalCompletedAt: null,
+    wakeMarker: null,
+    ...row,
+    step: { id: id, runState: step.state, status: null, completedAt: null, lastActivityAt: null, ...step },
+  };
+}
+
+test('lanes follow the step, not the row: a row still running whose step is done is not a lane; a row that ended whose step is working is (M7)', () => {
+  // The row reads running by its own markers; its step ended (a later delivery posted [done]) 2 minutes ago.
+  const rowRunsStepDone = stepLoop('run-but-done', { task: 'LIN-DONE', step: { state: 'done', status: 'done', completedAt: at(-2), lastActivityAt: at(-2) } });
+  // The row's own [done] ended it; a rework taken into its step is working, active a minute ago.
+  const rowDoneStepWorks = stepLoop('done-but-working', { task: 'LIN-WORK', agentState: 'complete', terminalStatus: 'done', terminalCompletedAt: at(-30), step: { state: 'working', lastActivityAt: at(-1) } });
+  assert.deepEqual(
+    { rowRunsStepDone: liveConsole.isLoopActive(rowRunsStepDone), rowDoneStepWorks: liveConsole.isLoopActive(rowDoneStepWorks) },
+    { rowRunsStepDone: false, rowDoneStepWorks: true }
+  );
+  const feed = liveConsole.buildConsoleFeed({ statusItems: [], loops: [rowRunsStepDone, rowDoneStepWorks] }, { now: T0 });
+  assert.deepEqual(feed.lanes.map(l => l.task), ['LIN-WORK'], 'one lane, for the task whose step is working');
+});
+
+test('waiting reads the step: a step waiting on a person makes a waiting lane whatever the row says; a row\'s own [blocked] under a working step does not (M9)', () => {
+  const superseded = new Set();
+  // The row's own markers say nothing about a wait; its step is waiting on a person.
+  const stepWaits = stepLoop('step-waits', { task: 'LIN-WAIT', step: { state: 'waiting', lastActivityAt: at(-1) } });
+  // The row carries its own [blocked] and an agent-status wait; its step took the answer and is working.
+  const rowWaits = stepLoop('row-waits', { task: 'LIN-ANSWERED', agentState: 'waiting', wakeMarker: '[blocked]', step: { state: 'working', lastActivityAt: at(-1) } });
+  assert.deepEqual(
+    { stepWaits: liveConsole.memberWaiting(stepWaits, superseded), rowWaits: liveConsole.memberWaiting(rowWaits, superseded) },
+    { stepWaits: true, rowWaits: false }
+  );
+  const feed = liveConsole.buildConsoleFeed({ statusItems: [], loops: [stepWaits, rowWaits] }, { now: T0 });
+  const lanes = Object.fromEntries(feed.lanes.map(l => [l.task, l.waiting]));
+  assert.deepEqual(lanes, { 'LIN-WAIT': true, 'LIN-ANSWERED': false });
+});
+
+test('a step\'s end is announced once, on its newest delivery; a rework\'s earlier [done] announces no end (M5)', () => {
+  // Step s-a: the build posted its own [done] at -40, a rework was taken into the step at -30 and the step ended at -5.
+  const build = stepLoop('s-a-build', { task: 'LIN-ONCE', dispatched: -60, terminalStatus: 'done', terminalCompletedAt: at(-40), agentState: 'complete', step: { id: 's-a', state: 'done', status: 'done', completedAt: at(-5), lastActivityAt: at(-5) } });
+  const rework = stepLoop('s-a-rework', { task: 'LIN-ONCE', dispatched: -31, terminalStatus: 'done', terminalCompletedAt: at(-5), agentState: 'complete', step: { id: 's-a', state: 'done', status: 'done', completedAt: at(-5), lastActivityAt: at(-5) } });
+  // Step s-b: the build's own [done] at -40, a rework taken at -20 is still working, so the step has not ended.
+  const doneBuild = stepLoop('s-b-build', { task: 'LIN-AGAIN', dispatched: -60, terminalStatus: 'done', terminalCompletedAt: at(-40), agentState: 'complete', step: { id: 's-b', state: 'working', lastActivityAt: at(-2) } });
+  const working = stepLoop('s-b-rework', { task: 'LIN-AGAIN', dispatched: -21, step: { id: 's-b', state: 'working', lastActivityAt: at(-2) } });
+  const feed = liveConsole.buildConsoleFeed({ statusItems: [], loops: [build, rework, doneBuild, working] }, { now: T0 });
+  const ends = feed.events.filter(e => e.derived && ['finished', 'failed', 'stopped'].includes(e.moment)).map(e => `${e.loopId} ${e.moment} ${new Date(e.ts).toISOString()}`);
+  assert.deepEqual(ends, [`s-a-rework finished ${at(-5)}`]);
+});
+
+test('a bar ends at its step\'s end when that comes first: a delivery stopped by an abort ends at the abort, not at its last activity (M2)', () => {
+  // No own end marker and no later pickup in its step: only the step's end (the abort, at -10) can end the bar. Its
+  // last activity was at -20, before the abort.
+  const aborted = stepLoop('aborted-1', { task: 'LIN-ABORT', step: { state: 'stopped', status: 'aborted', completedAt: at(-10), lastActivityAt: at(-20) } });
+  const { runs } = liveConsole.buildTimeline([aborted], { now: T0 });
+  assert.deepEqual(runs.map(r => ({ id: r.id, end: new Date(r.end).toISOString(), stillRunning: r.stillRunning, colour: r.outcomeKind })), [
+    { id: 'aborted-1', end: at(-10), stillRunning: false, colour: 'failed' }
+  ]);
+});
+
+test('the failed dot reads the step: a row that failed under a step a rework finished is not failed; a step that failed with no own end on its row is (M8)', () => {
+  const rowFailedStepDone = stepLoop('rf', { task: 'LIN-RECOVERED', agentState: 'error', terminalStatus: 'failed', terminalCompletedAt: at(-30), step: { state: 'done', status: 'done', completedAt: at(-10), lastActivityAt: at(-10) } });
+  const stepFailed = stepLoop('sf', { task: 'LIN-BROKEN', step: { state: 'failed', status: 'failed', completedAt: at(-10), lastActivityAt: at(-10) } });
+  assert.equal(liveConsole.countFailedNow([rowFailedStepDone, stepFailed], [], T0), 1);
+  assert.equal(liveConsole.countFailedNow([stepFailed], [], T0), 1, 'the failed step counts');
+  assert.equal(liveConsole.countFailedNow([rowFailedStepDone], [], T0), 0, 'the row\'s own [failed] does not, once its step finished');
+});
+
+/** An agent-status "working" entry for `task`, posted at `min`. */
+const statusWorking = (task, min) => ({ id: `st-${task}-${min}`, workspaceUrlKey: 'acme', workspaceName: 'Acme', taskIdentifier: task, status: 'working', action: 'implementation', summary: 'on it', timestamp: at(min) });
+
+test('a finished run shows no agent-status lane: a working status posted before the step ended adds none (M1)', () => {
+  // The step ended at T (0); the status row's "working" was posted at T-5min and now is T+6min, so it is fresh.
+  const done = stepLoop('fin-1', { task: 'LIN-FIN', dispatched: -60, step: { state: 'done', status: 'done', completedAt: at(0), lastActivityAt: at(0) } });
+  const feed = liveConsole.buildConsoleFeed({ statusItems: [statusWorking('LIN-FIN', -5)], loops: [done] }, { now: T0 + 6 * 60_000 });
+  assert.deepEqual(feed.lanes.map(l => l.task), []);
+});
+
+test('an agent-status session that starts after the task\'s run ended still shows its lane (finding-0bb4ce00)', () => {
+  // The step ended at T (0); a fresh agent-status session posted "working" at T+5min; now is T+6min.
+  const done = stepLoop('fin-2', { task: 'LIN-AFTER', dispatched: -60, step: { state: 'done', status: 'done', completedAt: at(0), lastActivityAt: at(0) } });
+  const feed = liveConsole.buildConsoleFeed({ statusItems: [statusWorking('LIN-AFTER', 5)], loops: [done] }, { now: T0 + 6 * 60_000 });
+  assert.deepEqual(feed.lanes.map(l => ({ task: l.task, sessionId: l.sessionId })), [{ task: 'LIN-AFTER', sessionId: null }], 'one status lane');
+});
+
+test('a task whose run is unfinished answers for itself: a newer agent-status "working" adds no lane beside its loop (finding-0bb4ce00)', () => {
+  // The step is working but quiet (last heard 20 minutes ago), so its loop lane has dropped on the 15-minute clock.
+  // A status row posted a minute ago does not bring a lane back for it: the step-state rule answers for the task.
+  const quiet = stepLoop('quiet-2', { task: 'LIN-RULED', dispatched: -60, step: { state: 'working', lastActivityAt: at(-20) } });
+  const feed = liveConsole.buildConsoleFeed({ statusItems: [statusWorking('LIN-RULED', -1)], loops: [quiet] }, { now: T0 });
+  assert.deepEqual(feed.lanes.map(l => l.task), []);
+});
