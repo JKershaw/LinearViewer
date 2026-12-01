@@ -13,8 +13,8 @@ Area notes for `runs-and-dispatch` in the registry. Format and rules: README.md.
   2297, 4080, 4166) run in an order that matters: change the pair whole, keep the wake suites
   passing, and update the two census pins (`lin-3134-declared-mint-census`,
   `lin-4080-addItem-census`) if the write moves.
-- A row's state is its step's, stored on each row (`lib/step-state.js`): read
-  `stepViewsOf`, never a row's markers; a rule change bumps `STEP_RULE_VERSION` (LIN-4620).
+- A row's state is its step's (`lib/step-state.js`): `stepViewsOf` or `stepStateOfLoop` on a `steps` read,
+  not markers or agent status; a rule change bumps `STEP_RULE_VERSION` (LIN-4622).
 - "This run's PR": `prUrlOfFeedback` takes a report line's PR before the `[done]` `url` (LIN-4375). Only a done
   implementation row owns it, via `terminalPrUrlOfFeedback` (LIN-4497): other rows name siblings; detail reads merge follow-ups.
 - Two `[done]` posts can reach a decide-then-enqueue at once, so "no row yet" is no guard: claim
