@@ -8,7 +8,7 @@ import { describe, test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
 import {
-  RENAMED_COLLECTIONS, migrateStoredKeys, phaseRefusal, MIGRATION_PHASES
+  RENAMED_COLLECTIONS, migrateStoredKeys, phaseRefusal, MIGRATION_PHASES, NEW_INDEXES, OLD_INDEXES, indexState, indexLabel
 } from '../../lib/stored-key-migration.js';
 
 const URL_KEY = 'lin-4626-migrate';
@@ -70,7 +70,7 @@ async function dump(db) {
 const quiet = { info() {}, warn() {} };
 const run = (db, phase, authority, extra = {}) => migrateStoredKeys(db, { phase, authority, logger: quiet, ...extra });
 async function fullRun(db) {
-  return [await run(db, 'backfill', 'old'), await run(db, 'kind', 'new'), await run(db, 'unset', 'new')];
+  return [await run(db, 'backfill', 'old'), await run(db, 'indexes', 'old'), await run(db, 'kind', 'new'), await run(db, 'unset', 'new')];
 }
 const byName = (report) => Object.fromEntries(report.collections.map((c) => [c.collection, c]));
 const doc = (db, name, filter) => db.collection(name).findOne(filter);
@@ -83,7 +83,7 @@ describe('LIN-4626: the stored-key migration on a seeded copy', () => {
   beforeEach(async () => { db = harness.freshDb(); await seed(db); });
 
   test('the phases, in deploy order', () => {
-    assert.deepEqual([...MIGRATION_PHASES], ['dry-run', 'backfill', 'kind', 'unset']);
+    assert.deepEqual([...MIGRATION_PHASES], ['dry-run', 'backfill', 'indexes', 'kind', 'unset']);
     assert.deepEqual(NAMES, ['dispatch-queue', 'dispatch-history', 'request-usage', 'proxy-tokens', 'records']);
   });
 
@@ -238,6 +238,7 @@ describe('LIN-4626: the stored-key migration on a seeded copy', () => {
     await db.collection('dispatch-history').updateOne({ _id: 'row-both' }, { $set: { stepBasis: 12 } });
     await run(db, 'backfill', 'new');
     assert.equal((await doc(db, 'dispatch-history', { _id: 'row-both' })).stepBasis, 12, 'a stale old copy never overwrites');
+    await run(db, 'indexes', 'new');
     await run(db, 'unset', 'new');
     const d = await doc(db, 'dispatch-history', { _id: 'row-both' });
     assert.equal(d.stepBasis, 12);
@@ -245,6 +246,10 @@ describe('LIN-4626: the stored-key migration on a seeded copy', () => {
   });
 
   test('unset copies an old key it finds with no new copy before removing it', async () => {
+    // Indexes are built over the backfilled copy, then the row is put back to old-only: the case unset must not lose.
+    await run(db, 'backfill', 'old');
+    await run(db, 'indexes', 'old');
+    await db.collection('dispatch-history').updateOne({ _id: 'row-old' }, { $unset: { stepId: '', stepBasis: '', 'feedback.1.stepId': '' } });
     await run(db, 'unset', 'new');
     const d = await doc(db, 'dispatch-history', { _id: 'row-old' });
     assert.equal(d.stepId, 'step-A');
@@ -258,8 +263,96 @@ describe('LIN-4626: the stored-key migration on a seeded copy', () => {
       assert.match(phaseRefusal(phase, 'old') ?? '', /STORED_KEYS/);
       await assert.rejects(run(db, phase, 'old'), /STORED_KEYS/);
     }
-    for (const phase of ['dry-run', 'backfill']) for (const a of ['old', 'new']) assert.equal(phaseRefusal(phase, a), null);
+    for (const phase of ['dry-run', 'backfill', 'indexes']) for (const a of ['old', 'new']) assert.equal(phaseRefusal(phase, a), null);
     assert.match(phaseRefusal('nonsense', 'old') ?? '', /unknown phase/);
+  });
+});
+
+describe('LIN-4626: the indexes (step b, and the drops in step e)', () => {
+  const harness = createMangoTmpdir('lin-4626-indexes-');
+  let db;
+  before(() => harness.connect());
+  after(() => harness.close());
+  beforeEach(async () => {
+    db = harness.freshDb();
+    await seed(db);
+    // The indexes lib/db-indexes.js builds at boot today, on the old keys.
+    for (const spec of OLD_INDEXES) await db.collection(spec.collection).createIndex(spec.key, spec.options);
+  });
+
+  test('the eight new indexes and the eight old ones; the unique request-usage key is dropped first', () => {
+    assert.equal(NEW_INDEXES.length, 8);
+    assert.equal(OLD_INDEXES.length, 8);
+    assert.equal(indexLabel(OLD_INDEXES[0]), 'request-usage {urlKey:1,rootItemId:1,requestId:1} unique');
+    assert.deepEqual(NEW_INDEXES.filter((i) => i.options.unique).map(indexLabel), ['request-usage {urlKey:1,stepId:1,requestId:1} unique']);
+  });
+
+  test('indexes refuses while anything is missing a new key', async () => {
+    await assert.rejects(run(db, 'indexes', 'old'), /run "backfill" first.*dispatch-history 3/);
+    assert.ok((await indexState(db)).new.every((i) => !i.present), 'nothing built');
+  });
+
+  test('after backfill, indexes builds every new index; a second run is a no-op', async () => {
+    await run(db, 'backfill', 'old');
+    const first = await run(db, 'indexes', 'old');
+    assert.deepEqual(first.indexes.built, NEW_INDEXES.map(indexLabel));
+    assert.ok(first.indexes.state.new.every((i) => i.present));
+    assert.ok(first.indexes.state.old.every((i) => i.present), 'the old indexes stay until unset');
+    const again = await run(db, 'indexes', 'old');
+    assert.deepEqual(again.indexes.built, []);
+    assert.equal(again.written, 0);
+  });
+
+  test('the new unique index enforces one record per request per step', async () => {
+    await run(db, 'backfill', 'old');
+    await run(db, 'indexes', 'old');
+    const usage = db.collection('request-usage');
+    await assert.rejects(usage.insertOne({ urlKey: URL_KEY, stepId: 'step-A', requestId: 'r1', itemId: 'row-x' }), /duplicate|unique|E11000/i);
+    await usage.insertOne({ urlKey: URL_KEY, stepId: 'step-B', requestId: 'r1', itemId: 'row-y', rootItemId: 'step-B' });
+  });
+
+  test('unset refuses while a new index is missing, and drops nothing', async () => {
+    await run(db, 'backfill', 'old');
+    await assert.rejects(run(db, 'unset', 'new'), /run "indexes" first/);
+    assert.ok((await indexState(db)).old.every((i) => i.present));
+  });
+
+  test('unset drops the old indexes, unique request-usage first, before it removes any key; a second run drops nothing', async () => {
+    await run(db, 'backfill', 'old');
+    await run(db, 'indexes', 'old');
+    await run(db, 'kind', 'new');
+    const events = [];
+    const watched = {
+      collection(name) {
+        const c = db.collection(name);
+        return new Proxy(c, {
+          get(target, prop) {
+            if (prop === 'dropIndex') return async (n) => { events.push(`drop ${name} ${n}`); return target.dropIndex(n); };
+            if (prop === 'bulkWrite') return async (...a) => { events.push(`write ${name}`); return target.bulkWrite(...a); };
+            const v = target[prop];
+            return typeof v === 'function' ? v.bind(target) : v;
+          }
+        });
+      }
+    };
+    const report = await run(watched, 'unset', 'new');
+    assert.deepEqual(report.indexes.dropped, OLD_INDEXES.map(indexLabel));
+    assert.match(events[0], /^drop request-usage .*rootItemId.*requestId/);
+    const firstWrite = events.findIndex((e) => e.startsWith('write'));
+    assert.ok(firstWrite > events.filter((e) => e.startsWith('drop')).length - 1, events.join('\n'));
+    assert.ok(report.indexes.state.old.every((i) => !i.present));
+    assert.ok(report.indexes.state.new.every((i) => i.present));
+    const again = await run(db, 'unset', 'new');
+    assert.deepEqual(again.indexes.dropped, []);
+    assert.equal(again.written, 0);
+  });
+
+  test('the dry run reports which new and old indexes exist', async () => {
+    const before = await run(db, 'dry-run', 'old');
+    assert.ok(before.indexes.state.old.every((i) => i.present) && before.indexes.state.new.every((i) => !i.present));
+    await fullRun(db);
+    const after = await run(db, 'dry-run', 'new');
+    assert.ok(after.indexes.state.old.every((i) => !i.present) && after.indexes.state.new.every((i) => i.present));
   });
 });
 
