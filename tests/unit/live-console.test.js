@@ -419,6 +419,10 @@ test('deriveLoopLanes excludes terminal / non-running loops', () => {
   assert.equal(deriveLoopLanes([loop({ terminalStatus: 'done' })]).length, 0);
   assert.equal(deriveLoopLanes([loop({ terminalStatus: 'failed' })]).length, 0);
   assert.equal(deriveLoopLanes([loop({ agentState: 'queued' })]).length, 0);
+  // The agent-status channel alone ends nothing (LIN-4623): a run whose agent reported complete or error with no end
+  // marker keeps its lane, working, as the rule reads it (it had no lane before, by the per-row agentState).
+  assert.equal(deriveLoopLanes([loop({ agentState: 'complete', agentStatus: 'completed' })]).length, 1);
+  assert.equal(deriveLoopLanes([loop({ agentState: 'error', agentStatus: 'failed' })]).length, 1);
   // A terminal marker overrides a stale 'running' agentState.
   assert.equal(deriveLoopLanes([loop({ agentState: 'running', terminalStatus: 'done' })]).length, 0);
 });

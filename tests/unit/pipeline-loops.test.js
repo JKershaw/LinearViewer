@@ -669,6 +669,55 @@ describe('_buildLoops abort attribution (LIN-1257)', () => {
   });
 });
 
+// LIN-4623 (beat 3 audit): the deleted abort harvest also pinned an aborted run's runtime and LIN-1261's F1 guard at the
+// millisecond (`applyHarvestedAbortToDigest`'s tests). Both are restored here through the step-state rule: the step view
+// a run read gives (`withStepViewByRule`, as the store's `withLineage` read derives it) and the runtime the Loop builder
+// ends at the step's end (`_telemetryWithStepAbort`).
+describe('LIN-4623: an aborted run\'s runtime and the F1 guard, through the step', () => {
+  const T0 = '2026-04-11T11:00:00.000Z';
+  const plus = (iso, ms) => new Date(Date.parse(iso) + ms).toISOString();
+  const target = (feedback) => historyItem({ id: 'W', issueIdentifier: ISSUE_A, status: 'taken', dispatchedAt: T0, resolvedAt: plus(T0, 1000), feedback });
+  const abort = (at, message = '[aborted] cancelled by the operator') => historyItem({
+    id: 'A', issueIdentifier: null, abort: true, abortTo: 'W', status: 'taken', dispatchedAt: plus(at, -1000), resolvedAt: at,
+    feedback: [{ message, timestamp: at }]
+  });
+  const built = (rows, lean = false) => _buildLoops({ historyItems: withStepViewByRule(rows, { now: NOW.getTime() }), now: NOW, lean }).find(l => l.loopId === 'W');
+
+  test('a running delivery stopped by an abort: its step is aborted and its runtime ends at the abort (lean and not)', () => {
+    const at = plus(T0, 30 * 60 * 1000);
+    for (const lean of [false, true]) {
+      const w = built([target([{ message: '[working] 3 tools/20s · alive', timestamp: plus(T0, 5 * 60 * 1000) }]), abort(at)], lean);
+      assert.strictEqual(w.stepStatus, 'aborted', `lean=${lean}`);
+      assert.strictEqual(w.ownEnd, null, 'the abort is not the delivery\'s own end');
+      assert.strictEqual(w.telemetry.runtime.completedAt, at, `lean=${lean}`);
+      assert.strictEqual(w.telemetry.runtime.ms, 30 * 60 * 1000, `lean=${lean}`);
+    }
+  });
+
+  test('F1: an abort 700ms after the delivery\'s own [failed] wins: the step is aborted and the runtime ends at the abort', () => {
+    const failedAt = plus(T0, 10 * 60 * 1000);
+    const w = built([target([{ message: '[failed] step one', timestamp: failedAt }]), abort(plus(failedAt, 700))]);
+    assert.strictEqual(w.stepStatus, 'aborted');
+    assert.deepStrictEqual(w.ownEnd, { status: 'failed', at: failedAt });
+    assert.strictEqual(w.telemetry.runtime.completedAt, plus(failedAt, 700));
+  });
+
+  test('F1: an abort at the SAME millisecond as the delivery\'s own [failed] does not override it (strictly later only)', () => {
+    const failedAt = plus(T0, 10 * 60 * 1000);
+    const w = built([target([{ message: '[failed] step one', timestamp: failedAt }]), abort(failedAt)]);
+    assert.strictEqual(w.stepState, 'failed', 'an equal-millisecond abort must not relabel a genuine end');
+    assert.strictEqual(w.stepStatus, 'failed');
+    assert.strictEqual(w.telemetry.runtime.completedAt, failedAt, 'and the runtime keeps the delivery\'s own end');
+  });
+
+  test('a [skipped] abort row stops nothing and moves no runtime', () => {
+    const at = plus(T0, 30 * 60 * 1000);
+    const w = built([target([{ message: '[working] 3 tools/20s · alive', timestamp: plus(T0, 5 * 60 * 1000) }]), abort(at, '[skipped] human-continued session (implementation).')]);
+    assert.strictEqual(w.stepState, 'working');
+    assert.strictEqual(w.telemetry.runtime.completedAt, null);
+  });
+});
+
 // ─── Public API with mock stores ─────────────────────────────────────────────
 
 // Mock stores that HONOUR the issue-scope filters (LIN-613). The real stores
