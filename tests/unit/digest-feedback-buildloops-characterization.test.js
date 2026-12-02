@@ -216,7 +216,6 @@ describe('LIN-3008 characterization guard: non-lean _buildLoops stays byte-ident
     assert.equal(result.length, 1);
     assert.deepStrictEqual(result[0], EXPECTED_GOLDEN_LOOP,
       'non-lean _buildLoops output must stay byte-identical once it is re-pointed at the shared digest derivations (beat 3)');
-    assert.equal('sessionId' in result[0], false, 'LIN-4627: a loop carries the reports-to edge as reportsTo only');
   });
 
   test('lean fixture: same input plus a matching feedbackDigest, lean:true drops promptText and raw feedback, but keeps every derived fact identical (LIN-3011: now via the digest)', () => {

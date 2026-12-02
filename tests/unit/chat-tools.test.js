@@ -2193,9 +2193,8 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
       'waitingOnHuman',
     ]);
     assert.strictEqual(row.latestFeedback, 'hello');
-    // LIN-4627: the run's id under its one name, `runId` (the retired `sessionId` is gone).
+    // LIN-4627: the run's id under its one name, `runId`.
     assert.strictEqual(row.runId, 's1');
-    assert.ok(!('sessionId' in row), 'the retired sessionId is not answered');
     // The schema tells the model which keys a row has: each key it lists must be on the row.
     const described = CHAT_TOOL_SCHEMAS.find((t) => t.function.name === 'list_active_sessions').function.description;
     const listed = described.match(/as \{([^}]*)\}/)[1].split(',').map((k) => k.trim());

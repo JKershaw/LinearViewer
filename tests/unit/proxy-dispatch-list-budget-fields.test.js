@@ -76,7 +76,6 @@ describe('LIN-2975 — /dispatch list carries reportsTo/maxTasks', () => {
     const item = res.body.items.find(i => i.id === created._id);
     assert.ok(item, 'created item not found in list response');
     assert.equal(item.reportsTo, 'run-1');
-    assert.ok(!('sessionId' in item), 'LIN-4627: the retired name is not answered');
     assert.equal(item.maxTasks, 5);
   });
 

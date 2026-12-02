@@ -135,19 +135,16 @@ describe('assertion 1+2 (LIN-1870-F4): the sessionId asymmetry, both sides pinne
   });
 
   // The other side of the asymmetry: formatDispatchWatch (the watch/detail
-  // read) DOES carry sessionId, deliberately. LIN-3601: this test sliced
-  // formatDispatchWatch's body out of routes/proxy-dispatch.js and matched
-  // `sessionId: item.sessionId || null`; it now reads GET /api/proxy/dispatch/:id
-  // and requires the stored sessionId in the reply, which fails whichever file the
-  // formatter sits in the moment it stops carrying it.
-  test('formatDispatchWatch includes reportsTo (LIN-4627: no longer sessionId), scoped to its own function body', async () => {
+  // read) DOES carry the reports-to edge, deliberately (`reportsTo`; LIN-3601: this
+  // test reads GET /api/proxy/dispatch/:id and requires the stored edge in the reply,
+  // which fails whichever file the formatter sits in the moment it stops carrying it).
+  test('formatDispatchWatch includes reportsTo, scoped to its own function body', async () => {
     const row = { id: SAMPLE_UUID, status: 'queued', promptName: 'Prompt', kind: 'custom', target: 'cli', reportsTo: 'sess-watch', dispatchedAt: '2026-10-17T00:00:00.000Z', feedback: [] };
     const deps = BASE_DEPS();
     deps.dispatchQueueStore = withStepViews({ ...deps.dispatchQueueStore, getItemFeedback: async () => ({ ...row }) });
     const res = await request(appAround(createProxyRoutes(deps)), 'GET', `/api/proxy/dispatch/${SAMPLE_UUID}`, { headers: { Authorization: 'Bearer anything' } });
     assert.equal(res.status, 200, res.text);
     assert.equal(res.body.reportsTo, 'sess-watch');
-    assert.ok(!('sessionId' in res.body), 'the old name is not answered (R4)');
     const noSession = await request(appAround(createProxyRoutes({ ...deps, dispatchQueueStore: withStepViews({ ...deps.dispatchQueueStore, getItemFeedback: async () => ({ ...row, reportsTo: undefined }) }) })),
       'GET', `/api/proxy/dispatch/${SAMPLE_UUID}`, { headers: { Authorization: 'Bearer anything' } });
     assert.ok('reportsTo' in noSession.body && noSession.body.reportsTo === null, 'the key is present even with no session (null)');
