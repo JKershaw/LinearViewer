@@ -1,8 +1,8 @@
 /**
- * LIN-3013: the Swipe route's session-count read — `getLoopsForWorkspace` at
- * server.js:2748 — must pass `lean: true`. Its result feeds only
- * `buildSessionCounts(allLoops)`, which reads exactly one field
- * (`issueIdentifier`) per loop, so once Phase 3 (LIN-3011) landed a
+ * LIN-3013: the Swipe route's session-count read — its `getLoopsForWorkspace`
+ * call in server.js — must pass `lean: true`. Its result feeds only
+ * `buildSessionCounts(allLoops)`, which reads two fields per loop
+ * (`issueIdentifier`, and `kind` since LIN-2907, both present on a lean loop), so once Phase 3 (LIN-3011) landed a
  * digest-backed lean read, there is no longer any reason for this read to
  * carry `feedback`/`promptText`.
  *
