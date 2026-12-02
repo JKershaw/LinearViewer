@@ -544,7 +544,7 @@ test.describe('Autopilot Observation page (first-class)', () => {
     test('a per-run state change inside a folded lineage repaints the open card', async ({ page }) => {
       await page.goto(`/test/set-session?urlKey=${URL_KEY}`);
 
-      // One session, one task, TWO wakes sharing a lineage (rootItemId-derived
+      // One session, one task, TWO wakes sharing a lineage (stepId-derived
       // lineageId) → they fold into one `.obs-lineage` unit. Pinned across polls:
       // status/runCount/lastActivity. Only run 'wake-1' moves: running → complete.
       const LAST_ACTIVITY = new Date(Date.now() - 60 * 1000).toISOString(); // recent → Active

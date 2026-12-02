@@ -419,7 +419,7 @@ describe('deriveLifecycleStatus (LIN-2079)', () => {
         ]
       };
       const merged = mergeLineageFeedback(anchorOwnFeedback, [followUpRow], ANCHOR, SINCE);
-      assert.equal(deriveLifecycleStatus(merged), 'blocked', 'a rootItemId-less post never joins the anchor lineage, so the row is stuck exactly as LIN-2268 found');
+      assert.equal(deriveLifecycleStatus(merged), 'blocked', 'a stepId-less post never joins the anchor lineage, so the row is stuck exactly as LIN-2268 found');
     });
   });
 

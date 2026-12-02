@@ -175,7 +175,7 @@ describe('getItemStatus merges feedback across a session-group, scoped to stepId
     await store.takeItem(workerB._id, urlKey, TOKEN);
 
     // Sanity: both really do land in the same session-group (the shape that
-    // makes the sessionGroupId-only merge unsafe).
+    // makes the runId-only merge unsafe).
     assert.equal(workerA.runId, workerB.runId);
 
     await store.addFeedback(workerA._id, urlKey, { message: '[heartbeat] worker A still working', stepId: workerA._id }, TOKEN);

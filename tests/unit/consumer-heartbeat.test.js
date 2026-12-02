@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as heartbeat from '../../lib/consumer-heartbeat.js';
 import { HEARTBEAT_FIELDS, parseHeartbeat, buildHeartbeatView, HEARTBEAT_STALE_FACTOR } from '../../lib/consumer-heartbeat.js';
-import { RETIRED_CODE_NAMES } from '../../lib/retired-wire-names.js';
 
 // LIN-1952: the field set is pinned here AND in simple-dispatcher's builder
 // test, so a rename on either side fails a test.
@@ -174,10 +173,8 @@ test('HEARTBEAT_FIELDS is exactly the required keys plus the optional keys the p
 });
 
 // LIN-4632: the runner contract version (the top-level "version" of lib/runner-kit/contract.json, not
-// the consumer's own software `version`). LIN-4627 dropped the two old-step-key counts R4's gate read; their
-// names are read from the refusal table, the one place that spells them.
+// the consumer's own software `version`).
 const NEW_FIELDS = ['runnerContractVersion'];
-const RETIRED_COUNTS = RETIRED_CODE_NAMES.filter((n) => n.startsWith('old') && n.endsWith('Count'));
 
 test('the runner contract version is kept at a valid value', () => {
   assert.equal(parseHeartbeat({ ...minimal(), runnerContractVersion: 2 }).runnerContractVersion, 2);
@@ -191,18 +188,6 @@ test('a runner contract version of 0, a negative, a fraction, a string or null i
       parseHeartbeat({ ...minimal(), activeSessionCount: 1, runnerContractVersion: bad }),
       { ...minimal(), activeSessionCount: 1 },
       `runnerContractVersion: ${String(bad)}`
-    );
-  }
-});
-
-test('the retired old-step-key counts are no longer accepted: dropped, the rest of the beat kept (LIN-4627)', () => {
-  assert.equal(RETIRED_COUNTS.length, 2, 'the refusal table names both counts');
-  for (const key of RETIRED_COUNTS) {
-    assert.ok(!HEARTBEAT_FIELDS.includes(key), `${key} is not a heartbeat field`);
-    assert.deepEqual(
-      parseHeartbeat({ ...minimal(), activeSessionCount: 1, runnerContractVersion: 3, [key]: 0 }),
-      { ...minimal(), activeSessionCount: 1, runnerContractVersion: 3 },
-      key
     );
   }
 });

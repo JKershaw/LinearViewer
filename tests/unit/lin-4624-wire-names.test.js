@@ -1,16 +1,14 @@
 /**
- * LIN-4627 (R4 of LIN-4617): the old wire names are retired. Every input that R1 (LIN-4624) let take an old name for the
- * compatibility window now refuses it 422 `RETIRED_WIRE_NAME`, naming the replacement (lib/retired-wire-names.js, the
- * LIN-4541 pattern), and writes nothing; the new name works as it did. This file began as R1's window witnesses
- * (both names give the same row); each old-name case is now its refusal, and the new-name cases stay as they were:
+ * The new wire names (LIN-4624, LIN-4627; docs/architecture/runs-and-steps.md): each input that takes a step, a
+ * reports-to edge, a run or a pass takes it under its new name, and the answer carries the new name:
  *
  *   - an autopilot worker dispatched with `reportsTo` gets its reports-to edge and wakes its supervisor, and a
  *     child-autopilot kickoff with `reportsTo` and `subscription: everything` does the same;
  *   - `reportsTo` naming a stopped run is refused RUN_STOPPED;
  *   - `reportsTo` under a budgeted run counts toward `maxTasks`, and the 51st task gets BUDGET_EXHAUSTED;
+ *   - both feedback routes tag an entry with `stepId`, and the Flight Companion's follow-up names its run as `runId`;
+ *   - the dispatch store's list and history reads filter on `reportsTo`, `runId` and `stepId`;
  *   - a records write with `"pass"` is filed under the right writer.
- *
- * Answers carry only the new names (R1's "both names until R4" is over).
  *
  * The proxy lanes run on a real DispatchQueueStore (mock collections), so the edge, the wake, the stop check and the
  * budget are the store's and the factory's own, not stubs.
@@ -29,7 +27,6 @@ import { DispatchQueueStore } from '../../lib/dispatch-store.js';
 import { DispatchTokenStore } from '../../lib/dispatch-tokens.js';
 import { ProxyTokenStore } from '../../lib/proxy-tokens.js';
 import { dispatchMintOptions } from '../../lib/stage-writes.js';
-import { RETIRED_WIRE_NAME } from '../../lib/retired-wire-names.js';
 import { createMockCollection } from '../fixtures/mock-collection.js';
 import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
 import { createRecordsRouteHarness } from '../helpers/records-route-harness.js';
@@ -38,15 +35,6 @@ import { withStepViewByRule } from '../fixtures/step-view-stub.js';
 import { BASE_DEPS } from './lib/proxy-fake-deps.js';
 
 const URL_KEY = 'acme';
-
-/** A 422 RETIRED_WIRE_NAME that names the retired name and its replacement. */
-function assertRetired(res, oldName, newName) {
-  assert.equal(res.status, 422, JSON.stringify(res.body));
-  assert.equal(res.body.code, RETIRED_WIRE_NAME);
-  assert.equal(res.body.retired, oldName);
-  assert.equal(res.body.use, newName);
-  assert.match(res.body.error, new RegExp(`"${oldName}".*"${newName}"`), 'the text names the old name and its replacement');
-}
 
 const makeStore = () => new DispatchQueueStore({ collection: createMockCollection(), historyCollection: createMockCollection() });
 const allRows = (store) => [...store.collection._docs, ...store.historyCollection._docs];
@@ -72,23 +60,6 @@ async function serve(app, fn) {
     server.closeAllConnections();
     await new Promise(resolve => server.close(resolve));
   }
-}
-
-/** Keys that differ between any two writes (ids, clocks, and the prompt and its proxy block, which name the row id). */
-const VOLATILE = new Set(['_id', 'id', 'dispatchedAt', 'expiresAt', 'consumerLastSeenAt', 'prompt', 'createdAt', 'updatedAt', 'budgetPosition']);
-/**
- * A row or answer with its volatile keys dropped at every depth, and each id named in `ids` replaced by its placeholder,
- * so two writes into two stores compare by shape and by which row each id points at.
- */
-function stable(obj, ids = {}) {
-  const byValue = new Map(Object.entries(ids).map(([name, id]) => [id, `<${name}>`]));
-  const walk = (v) => {
-    if (typeof v === 'string') return byValue.get(v) ?? v;
-    if (Array.isArray(v)) return v.map(walk);
-    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([k]) => !VOLATILE.has(k)).map(([k, x]) => [k, walk(x)]));
-    return v;
-  };
-  return walk(obj ?? {});
 }
 
 function proxyApp(store) {
@@ -117,26 +88,14 @@ const DISPATCH = '/api/proxy/dispatch';
 const RECOMMEND = '/api/proxy/recommend-and-dispatch';
 const worker = (issueIdentifier = 'LIN-1', extra = {}) => ({ prompt: 'work on it', promptName: 'implementation', issueIdentifier, target: 'cli', ...extra });
 
-// ─── POST /api/proxy/dispatch, POST /api/proxy/recommend-and-dispatch: `sessionId` is retired for `reportsTo` ────────
+// ─── POST /api/proxy/dispatch, POST /api/proxy/recommend-and-dispatch: `reportsTo` ───────────────────────────────────
 
 for (const [label, path, bodyOf] of [
   ['POST /api/proxy/dispatch', DISPATCH, (edge) => worker('LIN-1', edge)],
   ['POST /api/proxy/recommend-and-dispatch', RECOMMEND, (edge) => ({ issueIdentifier: 'TEST-1', kind: 'implementation', target: 'cli', ...edge })]
 ]) {
-  describe(`LIN-4627: ${label} refuses \`sessionId\` and takes \`reportsTo\``, () => {
-    test('`sessionId` is refused 422 naming `reportsTo`, and nothing is written', async () => {
-      const store = makeStore();
-      await serve(proxyApp(store), async (call) => {
-        const sup = await call('POST', KICKOFF, { goal: 'stack walk', target: 'cli' });
-        assert.equal(sup.status, 201, JSON.stringify(sup.body));
-        const before = allRows(store).length;
-        assertRetired(await call('POST', path, bodyOf({ sessionId: sup.body.id })), 'sessionId', 'reportsTo');
-        assertRetired(await call('POST', path, bodyOf({ sessionId: sup.body.id, reportsTo: sup.body.id })), 'sessionId', 'reportsTo');
-        assert.equal(allRows(store).length, before, 'nothing written');
-      });
-    });
-
-    test('`reportsTo` stores the edge to the supervisor; the answer names it under the new name only', async () => {
+  describe(`LIN-4624: ${label} takes \`reportsTo\``, () => {
+    test('`reportsTo` stores the edge to the supervisor; the answer names it', async () => {
       const store = makeStore();
       await serve(proxyApp(store), async (call) => {
         const sup = await call('POST', KICKOFF, { goal: 'stack walk', target: 'cli' });
@@ -145,7 +104,6 @@ for (const [label, path, bodyOf] of [
         const row = await rowOf(store, res.body.id);
         assert.equal(row.reportsTo, sup.body.id, 'the stored reports-to edge is the supervisor');
         assert.equal(res.body.reportsTo, sup.body.id, 'the answer names the edge');
-        assert.ok(!('sessionId' in res.body), 'the answer no longer carries the old name');
       });
     });
 
@@ -170,7 +128,7 @@ for (const [label, path, bodyOf] of [
   });
 }
 
-describe('LIN-4627: an autopilot worker dispatched with `reportsTo` keeps its reports-to edge and wakes its supervisor', () => {
+describe('LIN-4624: an autopilot worker dispatched with `reportsTo` keeps its reports-to edge and wakes its supervisor', () => {
   test('a worker sent with "reportsTo": its [done] wakes the supervisor', async () => {
     const store = makeStore();
     await serve(proxyApp(store), async (call) => {
@@ -199,7 +157,7 @@ describe('LIN-4627: an autopilot worker dispatched with `reportsTo` keeps its re
   });
 });
 
-describe('LIN-4627: POST /api/proxy/autopilot/kickoff refuses `sessionId` and takes `reportsTo`', () => {
+describe('LIN-4624: POST /api/proxy/autopilot/kickoff takes `reportsTo`', () => {
   test('a child kickoff sent with "reportsTo": stored edge, everything subscription, and its [pending] wakes the coordinator', async () => {
     const store = makeStore();
     await serve(proxyApp(store), async (call) => {
@@ -218,17 +176,7 @@ describe('LIN-4627: POST /api/proxy/autopilot/kickoff refuses `sessionId` and ta
     });
   });
 
-  test('a child kickoff sent with "sessionId" is refused 422 naming `reportsTo`, and enqueues nothing', async () => {
-    const store = makeStore();
-    await serve(proxyApp(store), async (call) => {
-      const coord = await call('POST', KICKOFF, { goal: 'coordinate', target: 'cli' });
-      const before = allRows(store).length;
-      assertRetired(await call('POST', KICKOFF, { goal: 'child', target: 'cli', sessionId: coord.body.id, subscription: 'everything' }), 'sessionId', 'reportsTo');
-      assert.equal(allRows(store).length, before);
-    });
-  });
-
-  test('a kickoff with neither is a top-level run, as today', async () => {
+  test('a kickoff with no edge is a top-level run', async () => {
     const store = makeStore();
     await serve(proxyApp(store), async (call) => {
       const res = await call('POST', KICKOFF, { goal: 'stack walk', target: 'cli' });
@@ -238,7 +186,7 @@ describe('LIN-4627: POST /api/proxy/autopilot/kickoff refuses `sessionId` and ta
   });
 });
 
-describe('LIN-4627: `reportsTo` naming a stopped run is refused RUN_STOPPED', () => {
+describe('LIN-4624: `reportsTo` naming a stopped run is refused RUN_STOPPED', () => {
   test('a worker sent with "reportsTo" into a stopped run: 409 RUN_STOPPED, nothing written', async () => {
     const store = makeStore();
     await serve(proxyApp(store), async (call) => {
@@ -254,8 +202,8 @@ describe('LIN-4627: `reportsTo` naming a stopped run is refused RUN_STOPPED', ()
   });
 });
 
-describe('LIN-4627: `reportsTo` under a budgeted run counts toward maxTasks; the 51st task is BUDGET_EXHAUSTED', () => {
-  test('50 workers sent with "reportsTo" are admitted; the 51st new task is refused, naming the run as `reportsTo` only', async () => {
+describe('LIN-4624: `reportsTo` under a budgeted run counts toward maxTasks; the 51st task is BUDGET_EXHAUSTED', () => {
+  test('50 workers sent with "reportsTo" are admitted; the 51st new task is refused, naming the run as `reportsTo`', async () => {
     const store = makeStore();
     await serve(proxyApp(store), async (call) => {
       const run = await call('POST', KICKOFF, { goal: 'stack walk', target: 'cli', maxTasks: 50 });
@@ -270,14 +218,13 @@ describe('LIN-4627: `reportsTo` under a budgeted run counts toward maxTasks; the
       assert.equal(fiftyFirst.body.maxTasks, 50);
       assert.equal(fiftyFirst.body.count, 50);
       assert.equal(fiftyFirst.body.reportsTo, run.body.id);
-      assert.ok(!('sessionId' in fiftyFirst.body), 'the refusal no longer carries the old name');
     });
   });
 });
 
-// ─── POST /workspace/:urlKey/api/dispatch (the session-auth twin): `sessionId` is retired for `reportsTo` ─────────────
+// ─── POST /workspace/:urlKey/api/dispatch (the session-auth twin): `reportsTo` ───────────────────────────────────────
 
-describe('LIN-4627: the session-auth dispatch twin refuses `sessionId` and takes `reportsTo`', () => {
+describe('LIN-4624: the session-auth dispatch twin takes `reportsTo`', () => {
   function sessionApp(captured) {
     const app = express();
     app.use(express.json());
@@ -294,11 +241,9 @@ describe('LIN-4627: the session-auth dispatch twin refuses `sessionId` and takes
   const PATH = '/workspace/acme/api/dispatch';
   const SUP = 'LIN-1117-autopilot-standalone';
 
-  test('`sessionId`: 422 naming `reportsTo`, nothing handed to the store; `reportsTo`: the edge; neither: no edge', async () => {
+  test('`reportsTo`: the edge; none: no edge', async () => {
     const captured = [];
     await serve(sessionApp(captured), async (call) => {
-      assertRetired(await call('POST', PATH, { prompt: 'run me', target: 'dash', sessionId: SUP }), 'sessionId', 'reportsTo');
-      assert.equal(captured.length, 0);
       const res = await call('POST', PATH, { prompt: 'run me', target: 'dash', reportsTo: SUP });
       assert.equal(res.status, 201, JSON.stringify(res.body));
       assert.equal(captured[0].reportsTo, SUP);
@@ -309,9 +254,9 @@ describe('LIN-4627: the session-auth dispatch twin refuses `sessionId` and takes
   });
 });
 
-// ─── The feedback routes: `rootItemId` is retired for `stepId` ───────────────────────────────────────────────────
+// ─── The feedback routes: `stepId` ───────────────────────────────────────────────────────────────────────────────
 
-describe('LIN-4627: both feedback routes refuse `rootItemId` and take `stepId`', () => {
+describe('LIN-4624: both feedback routes take `stepId`', () => {
   const STEP = '22222222-2222-4222-8222-222222222222';
 
   async function dispatchFeedbackApp(store) {
@@ -336,19 +281,6 @@ describe('LIN-4627: both feedback routes refuse `rootItemId` and take `stepId`',
   ];
 
   for (const [label, appFor, pathOf] of routes) {
-    test(`${label}: \`rootItemId\` is refused 422 naming \`stepId\`, and nothing is stored`, async () => {
-      const store = makeStore();
-      const { app, headers, label: tokenLabel, tokenId } = await appFor(store);
-      const item = await store.addItem(URL_KEY, { prompt: 'p', kind: 'implementation', issueIdentifier: 'LIN-42' });
-      await store.takeItem(item._id, URL_KEY, tokenLabel, tokenId ?? null);
-      await serve(app, async (call) => {
-        assertRetired(await call('POST', pathOf(item._id), { message: 'progress', rootItemId: STEP }, headers), 'rootItemId', 'stepId');
-        // Even an invalid value is refused: the name is what is retired, not the value (LIN-1297's tolerance is for values).
-        assertRetired(await call('POST', pathOf(item._id), { message: 'progress', rootItemId: 'not-a-uuid' }, headers), 'rootItemId', 'stepId');
-      });
-      assert.deepEqual((await rowOf(store, item._id)).feedback ?? [], [], 'nothing stored');
-    });
-
     test(`${label}: \`stepId\` tags the entry; a bad \`stepId\` is still dropped, as LIN-1297 says`, async () => {
       const store = makeStore();
       const { app, headers, label: tokenLabel, tokenId } = await appFor(store);
@@ -365,7 +297,7 @@ describe('LIN-4627: both feedback routes refuse `rootItemId` and take `stepId`',
       assert.equal(fb[1].stepId, undefined, 'its bad id was dropped');
     });
 
-    test(`${label}: neither name stores an untagged entry, as today`, async () => {
+    test(`${label}: no step id stores an untagged entry`, async () => {
       const store = makeStore();
       const { app, headers, label: tokenLabel, tokenId } = await appFor(store);
       const item = await store.addItem(URL_KEY, { prompt: 'p', kind: 'implementation', issueIdentifier: 'LIN-42' });
@@ -379,9 +311,9 @@ describe('LIN-4627: both feedback routes refuse `rootItemId` and take `stepId`',
   }
 });
 
-// ─── Flight Companion approve-follow-up: `sessionId` is retired for `runId` ──────────────────────────────────────
+// ─── Flight Companion approve-follow-up: `runId` ─────────────────────────────────────────────────────────────────
 
-describe('LIN-4627: Flight Companion approve-follow-up refuses `sessionId` and takes `runId`', () => {
+describe('LIN-4627: Flight Companion approve-follow-up takes `runId`', () => {
   const T_DONE = new Date(Date.now() - 30 * 60 * 1000).toISOString();
   const history = [{
     id: 'sess-done', kind: 'autopilot', target: 'cli', promptName: 'implementation', prompt: 'p', issueId: 'uuid-500', issueIdentifier: 'LIN-500',
@@ -413,11 +345,9 @@ describe('LIN-4627: Flight Companion approve-follow-up refuses `sessionId` and t
   }
   const PATH = '/workspace/acme/api/flight-companion/approve-follow-up';
 
-  test('`sessionId`: 422 naming `runId`, nothing enqueued; `runId`: the follow-up is queued on that run', async () => {
+  test('`runId`: the follow-up is queued on that run', async () => {
     const addItemCalls = [];
     await serve(fcApp(addItemCalls), async (call) => {
-      assertRetired(await call('POST', PATH, { sessionId: 'sess-done', prompt: 'please continue' }), 'sessionId', 'runId');
-      assert.equal(addItemCalls.length, 0);
       const res = await call('POST', PATH, { runId: 'sess-done', prompt: 'please continue' });
       assert.equal(res.status, 200, JSON.stringify(res.body));
       assert.equal(res.body.queued, true);
@@ -437,9 +367,9 @@ describe('LIN-4627: Flight Companion approve-follow-up refuses `sessionId` and t
   });
 });
 
-// ─── The store's list and history reads: an old filter name is a caller's bug and throws ─────────────────────────
+// ─── The store's list and history reads filter on the new names ──────────────────────────────────────────────────
 
-describe('LIN-4627: the dispatch store\'s list and history filters refuse the old names', () => {
+describe('LIN-4624: the dispatch store\'s list and history filters take the new names', () => {
   async function seeded() {
     const store = makeStore();
     const sup = await store.addItem(URL_KEY, { prompt: 'p', kind: 'autopilot' });
@@ -453,27 +383,26 @@ describe('LIN-4627: the dispatch store\'s list and history filters refuse the ol
     return { store, sup, w1, w2 };
   }
 
-  for (const [oldName, newName] of [['sessionId', 'reportsTo'], ['sessionGroupId', 'runId'], ['rootItemId', 'stepId']]) {
-    test(`"${oldName}" throws RETIRED_WIRE_NAME naming "${newName}" on the queue and the history; "${newName}" reads`, async () => {
+  for (const newName of ['reportsTo', 'runId', 'stepId']) {
+    test(`"${newName}" reads on the queue and the history`, async () => {
       const { store, sup } = await seeded();
-      const retired = (err) => err.code === RETIRED_WIRE_NAME && err.retired === oldName && err.use === newName;
-      await assert.rejects(() => store.listItems(URL_KEY, { [oldName]: sup._id }), retired);
-      await assert.rejects(() => store.listHistory(URL_KEY, { [oldName]: sup._id }), retired);
       const viaNew = { queue: await store.listItems(URL_KEY, { [newName]: sup._id }), history: (await store.listHistory(URL_KEY, { [newName]: sup._id })).items };
       assert.ok(viaNew.queue.length + viaNew.history.length > 0, `the ${newName} filter matches something`);
+      for (const row of [...viaNew.queue, ...viaNew.history]) assert.equal(row[newName], sup._id, `${newName} filters`);
+      assert.ok(![...viaNew.queue, ...viaNew.history].some((r) => r.issueIdentifier === 'LIN-2'), 'the unrelated row is excluded');
     });
   }
 
-  test('a new filter key still bounds a history read; none is unbounded, as today', async () => {
+  test('a filter key bounds a history read; none is unbounded', async () => {
     const { store, sup } = await seeded();
     await assert.doesNotReject(() => store.listHistory(URL_KEY, { stepId: sup._id }));
     await assert.rejects(() => store.listHistory(URL_KEY, {}), (err) => err.name === 'UnboundedHistoryReadError' || /unbounded/i.test(err.message));
   });
 });
 
-// ─── Records write, revise, end, link, find: `"run"` is retired for `"pass"`, kind `run` for kind `pass` ─────────
+// ─── Records write, revise, end, link, find: `"pass"`, kind `pass` ───────────────────────────────────────────────
 
-describe('LIN-4627: the records routes refuse `"run"` and take `"pass"`', () => {
+describe('LIN-4624: the records routes take `"pass"`', () => {
   const RT = 'lin-4627-records-';
   const harness = createMangoTmpdir(RT);
   const RK = 'records-retired-names';
@@ -506,38 +435,21 @@ describe('LIN-4627: the records routes refuse `"run"` and take `"pass"`', () => 
   afterEach(async () => { if (rh) await rh.close(); rh = null; });
 
   const finding = (extra) => ({ kind: 'finding', to: 'project', says: 'The footer count is off by one.', ...extra });
-  const projectCount = async () => (await rh.get('/api/proxy/records?to=project', 'john')).body.records.length;
 
-  test('write: "run" is refused 422 naming "pass" and nothing is filed; "pass" is filed under its writer, answered as "pass" only', async () => {
-    const before = await projectCount();
-    assertRetired(await rh.post('/api/proxy/records', 'impl', finding({ run: 'row-impl' })), 'run', 'pass');
-    assert.equal(await projectCount(), before, 'nothing filed');
+  test('write: "pass" is filed under its writer, answered as "pass"', async () => {
     const viaNew = await rh.post('/api/proxy/records', 'impl', finding({ pass: 'row-impl' }));
     assert.equal(viaNew.status, 201, JSON.stringify(viaNew.body));
     assert.equal(viaNew.body.by, 'implementation', 'filed under the writer its pass names');
     assert.equal(viaNew.body.pass, 'row-impl');
-    assert.ok(!('run' in viaNew.body), 'the answer no longer carries the old name');
   });
 
-  test('write: kind "run" is refused 422 naming kind "pass"', async () => {
-    const r = await rh.post('/api/proxy/records', 'impl', { kind: 'run', pass: 'row-impl' });
-    assert.equal(r.status, 422, JSON.stringify(r.body));
-    assert.equal(r.body.code, RETIRED_WIRE_NAME);
-    assert.equal(r.body.use, 'kind=pass');
-    assert.match(r.body.error, /kind "run".*kind "pass"/);
-  });
-
-  test('find: ?kind=run is refused 422 naming kind "pass"; ?kind=pass reads', async () => {
-    const r = await rh.get('/api/proxy/records?kind=run', 'john');
-    assert.equal(r.status, 422, JSON.stringify(r.body));
-    assert.equal(r.body.code, RETIRED_WIRE_NAME);
-    assert.equal(r.body.use, 'kind=pass');
+  test('find: ?kind=pass reads', async () => {
     const ok = await rh.get('/api/proxy/records?kind=pass', 'john');
     assert.equal(ok.status, 200, JSON.stringify(ok.body));
     assert.ok(ok.body.records.length >= 2, 'the two passes opened above');
   });
 
-  test('write: a "pass" naming another step is refused 403; neither is the RUN_NOT_NAMED refusal it always was', async () => {
+  test('write: a "pass" naming another step is refused 403; none is the RUN_NOT_NAMED refusal', async () => {
     const other = await rh.post('/api/proxy/records', 'impl', finding({ pass: 'row-other' }));
     assert.equal(other.status, 403, JSON.stringify(other.body));
     const neither = await rh.post('/api/proxy/records', 'impl', finding({}));
@@ -545,19 +457,10 @@ describe('LIN-4627: the records routes refuse `"run"` and take `"pass"`', () => 
     assert.match(neither.body.error, /send "pass"/);
   });
 
-  test('revise, end and link: "run" is refused 422 naming "pass" on each and nothing changes; "pass" works', async () => {
+  test('revise, end and link: "pass" works', async () => {
     const made = await rh.post('/api/proxy/records', 'impl', finding({ pass: 'row-impl' }));
     const other = await rh.post('/api/proxy/records', 'impl', finding({ pass: 'row-impl', says: 'Another.' }));
     const id = made.body.id;
-    for (const [path, body] of [
-      [`/api/proxy/records/${id}/revise`, { says: 'Second.', reason: 'sharper' }],
-      [`/api/proxy/records/${id}/end`, { state: 'done', reason: 'checked' }],
-      [`/api/proxy/records/${id}/link`, { about: other.body.id }]
-    ]) {
-      assertRetired(await rh.post(path, 'impl', { ...body, run: 'row-impl' }), 'run', 'pass');
-    }
-    const still = await rh.get(`/api/proxy/records/${id}`, 'john');
-    assert.equal(still.body.v ?? still.body.record?.v, 1, 'no new version from a refused revise or link');
     const rev = await rh.post(`/api/proxy/records/${id}/revise`, 'impl', { says: 'Second.', reason: 'sharper', pass: 'row-impl' });
     assert.equal(rev.status, 200, JSON.stringify(rev.body));
     const link = await rh.post(`/api/proxy/records/${id}/link`, 'impl', { about: other.body.id, pass: 'row-impl' });
@@ -566,7 +469,7 @@ describe('LIN-4627: the records routes refuse `"run"` and take `"pass"`', () => 
     assert.equal(end.status, 200, JSON.stringify(end.body));
   });
 
-  test('a credential reads its pass from `passId`, the one name a mint stores', async () => {
+  test('a credential reads its pass from `passId`, the name a mint stores', async () => {
     const collection = createMockCollection();
     const tokenStore = new ProxyTokenStore({ collection });
     tokenStore.setOwnerCheck(async () => ({ status: 'owner' }));
@@ -575,7 +478,6 @@ describe('LIN-4627: the records routes refuse `"run"` and take `"pass"`', () => 
     assert.equal(doc.passId, 'row-impl', 'a mint stores the new name');
     const validated = await tokenStore.validateToken(minted.token, { touch: false });
     assert.equal(validated.passId, 'row-impl');
-    assert.ok(!('runRecordId' in validated), 'the validated token no longer carries the old name');
     tokens.minted = { origin: validated.origin, passId: validated.passId, writes: 'implementation' };
     const wrote = await rh.post('/api/proxy/records', 'minted', finding({ pass: 'row-impl' }));
     assert.equal(wrote.status, 201, JSON.stringify(wrote.body));

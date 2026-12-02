@@ -29,5 +29,7 @@ Area notes for `platform-and-plumbing` in the registry. Format and rules: README
   R4's 7-day gate nothing to read; the durable count it moved to retired with the names (LIN-4627).
 - A wire-name rename is taught only when every rendered prompt says the new name. The autopilot kickoff embeds
   `docs/autopilot-operating-manual.md`, and `docs/worker-lane-prompt.md` is a prompt too; a grep of `lib/` misses
-  both. `tests/unit/lin-4624-autopilot-prompt-names.test.js` reads the rendered text: R4 widens it to each name it
-  retires (LIN-4624, finding-6dd81a65).
+  both: read the rendered text (LIN-4624, finding-6dd81a65).
+- Retiring a shared table: its importers are not all its users. LIN-4633 deleted the retired wire-names table and
+  edited every test that imported it, yet eleven tests still asserted the old name inline (`'sessionId' in …`), so one
+  rule ended up spelled two ways. Sweep the whole tree for the pattern the table stood for, not only `import` lines.

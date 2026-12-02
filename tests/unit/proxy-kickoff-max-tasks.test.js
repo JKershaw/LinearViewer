@@ -155,7 +155,6 @@ describe('LIN-1751 — end-to-end budget enforcement at the dispatch seam', () =
     assert.equal(t3.body.maxTasks, 2);
     assert.equal(t3.body.count, 2);
     assert.equal(t3.body.reportsTo, reportsTo);
-    assert.ok(!('sessionId' in t3.body), 'the retired sessionId is not answered (LIN-4627)');
   });
 
   test('wakes/beats/aborts under the same sessionId are never counted or refused', async () => {
