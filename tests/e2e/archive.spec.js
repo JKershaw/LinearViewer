@@ -158,6 +158,10 @@ test.describe('Archive Pages', () => {
     expect(response.status()).toBe(200);
     await expect(page).toHaveTitle('The Magic Cloth · Harbour Archive #11');
     await expect(page.locator('h1')).toHaveText('We’re fantastically busy weaving this magic cloth');
+    // The point of the essay comes first, straight under the title and before the history.
+    const thesis = page.locator('h1 + p.thesis');
+    await expect(thesis).toContainText('has no natural place to stop');
+    await expect(thesis).toContainText('decide what the stop looks like before you start');
   });
 
   test('archive #11 loads its self-hosted faces, asks nothing of another site, and runs clean', async ({ page, baseURL }) => {
