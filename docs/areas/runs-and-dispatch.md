@@ -50,14 +50,14 @@ Area notes for `runs-and-dispatch` in the registry. Format and rules: README.md.
 - When a person acts, Harbour follows (LIN-4447): an all-merged landing stands the refusals aside, not Done:
   the check sets Done only on a findings read of zero (LIN-4527); a Done ticket with no close-out stands only the
   read aside. Harbour never sets Done.
-- Verdicts, changes and the landing are records (LIN-4520): read them from the records (`landingOfTicket`,
-  `lib/records/landing.js`), never a comment. To retire an export, grep every tree for its name: a `docs/papers` script and a hand-built prompt context still reached the
-  retired readers; only CI caught them. Key PR statuses by PR URL, never by index: the
-  cited list and the landing order PRs differently (LIN-4458).
-- A reader that classifies by kind routes `custom` before `bucketOf`: `BUCKET_OF_KIND` maps
-  `custom` to orchestration, and `bucketOf` falls back to orchestration silently, so check membership
-  (`lib/wall-clock-summary.js`). `dispatchesOf` turns a missing kind into `custom` (`lib/cost-read.js`):
-  confirm a custom kind from its own row before trusting it (LIN-4426).
+- Verdicts, changes and the landing are records (`landingOfTicket`, `lib/records/landing.js`, LIN-4520), never a
+  comment. To retire an export, grep every tree (a `docs/papers` script still read one) and list it in
+  `RETIRED_CODE_NAMES`. Key PR statuses by URL, never index (LIN-4458).
+- Rename by meaning, file by file: in `public/observation.js` `run` means a card segment; `session-*` hooks are
+  selectors. A stored key rename bumps `BUILDER_VERSION` (LIN-4617).
+- A reader that classifies by kind routes `custom` before `bucketOf`, which falls back to orchestration silently
+  (`lib/wall-clock-summary.js`). `dispatchesOf` turns a missing kind into `custom` (`lib/cost-read.js`): confirm
+  a custom kind from its own row (LIN-4426).
 - A full PR URL's repository and number come from `prOf` beside `prUrlsIn` (`lib/run-ledger.js`),
   for the task page and measure 1 alike; compare repositories case-blind, as GitHub does (LIN-4439).
 - A per-dispatch figure (its model, cost or completeness) is the fold's answer, carried through
