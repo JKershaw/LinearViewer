@@ -23,6 +23,8 @@ test.describe('Settings and Dispatch client hooks (LIN-3888)', () => {
 
     const roadmap = page.locator(SELECTORS.settings.switch('roadmap'));
     await expect(roadmap).toHaveText('○ off');
+    // LIN-3919: role="switch" announces aria-checked, so it must follow what the switch shows.
+    await expect(roadmap).toHaveAttribute('aria-checked', 'false');
 
     let navigated = false;
     page.on('framenavigated', (f) => { if (f === page.mainFrame()) navigated = true; });
@@ -34,6 +36,7 @@ test.describe('Settings and Dispatch client hooks (LIN-3888)', () => {
     await ajaxPost;
 
     await expect(roadmap).toHaveText('● on');
+    await expect(roadmap).toHaveAttribute('aria-checked', 'true');
     expect(navigated, 'the switch saved in place, not by a page submit').toBe(false);
   });
 
@@ -46,14 +49,18 @@ test.describe('Settings and Dispatch client hooks (LIN-3888)', () => {
     const roadmap = page.locator(SELECTORS.settings.switch('roadmap'));
     const row = page.locator(SELECTORS.settings.toggle('roadmap'));
     await expect(roadmap).toHaveText('○ off');
+    await expect(roadmap).toHaveAttribute('aria-checked', 'false');
 
     await roadmap.click();
     await expect(roadmap).toHaveText('● on');
+    await expect(roadmap).toHaveAttribute('aria-checked', 'true');
     await expect(row).toContainText('✓');
     await expect(row.locator(UNDO)).toBeVisible();
 
+    // LIN-3919: Undo re-fires the same switch, so what it announces flips back with what it shows.
     await row.locator(UNDO).click();
     await expect(roadmap).toHaveText('○ off');
+    await expect(roadmap).toHaveAttribute('aria-checked', 'false');
   });
 
   // Hook 3, public/settings.js initJsonToggles: the +proxy switch posts JSON and offers the same Undo
