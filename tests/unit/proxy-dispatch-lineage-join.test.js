@@ -210,17 +210,17 @@ describe('LIN-1470 — lineage join, STANDING GUARD / CHARACTERIZATION (pass bef
   // this test pins the entry-level one when the anchor itself is correct.
   test('T3 — sibling non-collapse (LIN-1461 standing guard): shared reportsTo/runId must NOT merge distinct stepIds', async () => {
     const wa = row({
-      id: 'wa', stepId: 'wa-root', sessionId: 'orch-1', runId: 'orch-1',
+      id: 'wa', stepId: 'wa-root', reportsTo: 'orch-1', runId: 'orch-1',
       feedback: [{ message: '[done] wa finished', stepId: 'wa-root', timestamp: T1 }]
     });
     const wb = row({
-      id: 'wb', stepId: 'wb-root', sessionId: 'orch-1', runId: 'orch-1',
+      id: 'wb', stepId: 'wb-root', reportsTo: 'orch-1', runId: 'orch-1',
       feedback: [{ message: '[working · running] 2 tools in 10s', stepId: 'wb-root', timestamp: T1 }]
     });
     const { app } = await buildApp({ history: [wa, wb] });
     const { body } = await get(app, '/api/proxy/dispatch');
     const item = body.items.find(i => i.id === 'wb');
-    assert.notEqual(item.status, 'done', 'wb must NOT inherit wa\'s terminal via the shared sessionId/runId — that is the LIN-1461 bug');
+    assert.notEqual(item.status, 'done', 'wb must NOT inherit wa\'s terminal via the shared reportsTo/runId — that is the LIN-1461 bug');
     assert.equal(item.completedAt, null);
     assert.equal(item.feedbackCount, 1, 'wb keeps only its own entry');
   });

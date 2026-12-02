@@ -57,8 +57,8 @@ const TABLE = JSON.parse(fs.readFileSync(CONTRACT_PATH, 'utf8'));
 // (FIXTURE_SHA256 beside LV_COMMIT in test/runner-contract.test.js), so an edit here that is not
 // re-copied there would go unnoticed on this side without this tripwire.
 // LIN-4624: version 2 (the step is `stepId`); simple-dispatcher re-copies and re-pins it in LIN-4625.
-// LIN-4627: version 3 (the old names are refused 422); simple-dispatcher re-copies and re-pins it in LIN-4627's SD change.
-const CONTRACT_SHA256 = 'f7574b005af9c1656a7556d9c65d040b8fc32d8fcba7d1925ddbb6df20e68e04';
+// LIN-4627: version 3 (a runner sends only the new names; LIN-4633 removed Harbour's old-name refusal); simple-dispatcher re-copies and re-pins it in LIN-4627's SD change.
+const CONTRACT_SHA256 = '993a72343ef828bfff49676fc726c6a4857cfe5b627d92bf6fcac6e95e011fa7';
 
 const OWNER = 'acct-owner-1111';
 const NOW = Date.parse('2026-10-18T12:00:00.000Z');
@@ -457,7 +457,7 @@ describe('contract table shape', () => {
   });
 
   test('is versioned and every row has the declared fields', () => {
-    assert.equal(TABLE.version, 3); // LIN-4624: bumped from 1 with the rename; LIN-4627: to 3, the old names refused
+    assert.equal(TABLE.version, 3); // LIN-4624: bumped from 1 with the rename; LIN-4627: to 3, a runner sends only the new names
     for (const r of TABLE.rows) assert.deepEqual(checkRowShape(r), [], `${r.area}: ${r.case}`);
   });
 
@@ -820,7 +820,7 @@ describe('take posts what it dropped to the item (LIN-3857)', () => {
     const b = bodies.find((x) => x.message.startsWith('[subagent]'));
     assert.equal(b.kind, 'status');
     assert.equal(b.stepId, ITEM_ID);
-    // LIN-4627: Harbour refuses the old step name 422, so the kit sends the step under its one name and no other.
+    // LIN-4627: a runner sends only the new names (an old one is an unknown field), so the kit sends the step under its one name and no other.
     assert.deepEqual(Object.keys(b).filter((k) => /step|root/i.test(k)), ['stepId'], 'the kit sends the step as `stepId` only');
   });
 

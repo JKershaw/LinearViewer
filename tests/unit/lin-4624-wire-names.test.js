@@ -388,6 +388,8 @@ describe('LIN-4624: the dispatch store\'s list and history filters take the new 
       const { store, sup } = await seeded();
       const viaNew = { queue: await store.listItems(URL_KEY, { [newName]: sup._id }), history: (await store.listHistory(URL_KEY, { [newName]: sup._id })).items };
       assert.ok(viaNew.queue.length + viaNew.history.length > 0, `the ${newName} filter matches something`);
+      for (const row of [...viaNew.queue, ...viaNew.history]) assert.equal(row[newName], sup._id, `${newName} filters`);
+      assert.ok(![...viaNew.queue, ...viaNew.history].some((r) => r.issueIdentifier === 'LIN-2'), 'the unrelated row is excluded');
     });
   }
 
