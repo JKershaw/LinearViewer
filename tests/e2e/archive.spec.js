@@ -141,6 +141,76 @@ test.describe('Archive Pages', () => {
     expect(errors).toEqual([]);
   });
 
+  test('archive #10 points to the short version, and every chapter lands on its scene in #11', async ({ page }) => {
+    await page.goto('/archive/10');
+    await expect(page.locator('.masthead a[href="/archive/11"]')).toHaveText('The Magic Cloth');
+    const chapters = await page.locator('a.in-scenes').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
+    expect(chapters).toHaveLength(12);
+    const short = await (await page.request.get('/archive/11')).text();
+    for (const href of chapters) {
+      expect(href).toMatch(/^\/archive\/11#/);
+      expect(short, href).toContain(`id="${href.split('#')[1]}"`);
+    }
+  });
+
+  test('serves archive #11 (the essay in scenes) under its short title, with the full title on the page', async ({ page }) => {
+    const response = await page.goto('/archive/11');
+    expect(response.status()).toBe(200);
+    await expect(page).toHaveTitle('The Magic Cloth · Harbour Archive #11');
+    await expect(page.locator('h1')).toHaveText('We’re fantastically busy weaving this magic cloth');
+  });
+
+  test('archive #11 loads its self-hosted faces, asks nothing of another site, and runs clean', async ({ page, baseURL }) => {
+    // The artifact it came from loaded these faces from Google Fonts, which the app's CSP
+    // (font-src 'self') would block: a regression would fall back to system faces silently.
+    const errors = [];
+    const offsite = [];
+    const host = new URL(baseURL).host;
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('pageerror', (e) => errors.push(String(e)));
+    page.on('request', (r) => {
+      const url = new URL(r.url());
+      if (!['data:', 'blob:'].includes(url.protocol) && url.host !== host) offsite.push(r.url());
+    });
+    await page.goto('/archive/11');
+    const loaded = await page.evaluate(async () => {
+      await document.fonts.ready;
+      return [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family);
+    });
+    for (const family of ['Libre Caslon Display', 'Spectral', 'IBM Plex Mono']) expect(loaded).toContain(family);
+    // The grid is drawn by the inline script, so a missing CSP hash would leave it blank.
+    await expect(page.locator('#count')).toHaveText('1 / 110');
+    await page.locator('#next').click();
+    await expect(page.locator('#count')).toHaveText('2 / 110');
+    expect(offsite).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test('archive #11 leads to the full essay from the opening, the menu, every chapter and the close', async ({ page }) => {
+    await page.goto('/archive/11');
+    const scene = page.locator('#eleven-fifteen');
+    await expect(scene.locator('a[href="/archive/10"]')).toHaveText('Harbour Archive #10');
+    await page.locator('#chapters').click();
+    await expect(page.locator('#menu a.out')).toHaveAttribute('href', '/archive/10');
+    await expect(page.locator('.colophon a.cta')).toHaveAttribute('href', '/archive/10');
+    await expect(page.locator('.colophon')).not.toContainText('Working draft');
+    const chapters = await page.locator('a.more').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
+    expect(chapters).toHaveLength(12);
+    const full = await (await page.request.get('/archive/10')).text();
+    for (const href of chapters) {
+      expect(href).toMatch(/^\/archive\/10#/);
+      expect(full, href).toContain(`id="${href.split('#')[1]}"`);
+    }
+  });
+
+  test('archive #11 opened at a chapter starts on that chapter’s scene', async ({ page }) => {
+    // #10's "In scenes" links arrive this way, so the page must honour the fragment
+    // once its faces have loaded and the layout has settled.
+    await page.goto('/archive/11#the-lighthouse');
+    await expect(page.locator('#the-lighthouse')).toHaveClass(/\bon\b/);
+    await expect(page.locator('#count')).toHaveText('92 / 110');
+  });
+
   test('archive #7 loads its faces and every in-page link lands', async ({ page }) => {
     // Its superscript citations, back-links and section cross-references are
     // all fragment links; a renumbered entry would strand one silently.
