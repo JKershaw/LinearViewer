@@ -81,7 +81,8 @@ describe('archive muted text tier meets AA', () => {
     const rules = textRules(css);
     for (const [theme, tokens] of Object.entries(themes(css))) {
       test(`${name} · ${theme}`, () => {
-        const bgs = [tokens['--paper'] ?? tokens['--bg'], tokens['--card']];
+        // #11 (the essay in scenes) names its raised surface --bg2: its chapter menu.
+        const bgs = [tokens['--paper'] ?? tokens['--bg'], tokens['--card'] ?? tokens['--bg2']];
         assert.ok(bgs.every(Boolean), 'page/card background tokens not found');
         const failures = [];
         for (const r of rules) {
