@@ -627,9 +627,9 @@ describe('shouldSpendTurn: turn-in-flight precedence (LIN-2442)', () => {
     );
 
     // The bound, stated for what it is: (MAX + 1) calls, each bounded in
-    // TIME-TO-RESPONSE-HEADERS. Not a total-duration worst case — streamChat
-    // clears its timeout once the fetch resolves and then reads the SSE body
-    // unguarded, and executeTool is unbounded. Asserted as a floor the lease
+    // TIME-TO-RESPONSE-HEADERS (and per-chunk silence). Not a total-duration
+    // worst case — streamChat's body that keeps trickling has no total bound
+    // (LIN-4358), and executeTool is unbounded. Asserted as a floor the lease
     // must clear, never as an equality: pinning the literal 600_000 would both
     // certify a figure that is not the worst case AND go red on a legitimate
     // DEFAULT_MAX_TOOL_ITERATIONS bump that leaves the invariant intact.
