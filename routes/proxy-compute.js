@@ -558,7 +558,7 @@ export function createComputeRoutes({
       // The published keys and their order are unchanged (LIN-4177), and the LIN-4263 keys (`tokens`, `byModel`,
       // `dispatches`) are additive, placed last in each row. `telemetry` and `incomplete` are internal flags; the wire
       // carries neither.
-      // Each session names its step as `stepId`, placed last (LIN-4624 added it beside the old name, which LIN-4627 retired).
+      // Each session names its step as `stepId`, placed last (LIN-4624).
       res.json({ identifier, ...result, workerSessions: result.workerSessions.map(({ telemetry, incomplete, stepId, ...session }) => ({ ...session, stepId })), window });
     } catch (err) {
       logEvent(req, '/api/proxy/cost', 500);

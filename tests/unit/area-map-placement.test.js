@@ -23,14 +23,8 @@ describe('code-shape area map placement (LIN-3729)', () => {
     assert.strictEqual(areaOf('lib/task-cost-read.js'), 'Runs & dispatch');
   });
 
-  // LIN-4627 (R4 of LIN-4617): the retired wire names' refusal table is an import-free leaf the dispatch, proxy and
-  // records routes and the dispatch store read, so it sits in Platform & plumbing, where LIN-4624's names table
-  // (which it replaced) sat; without a name the file fell through to the ^lib/ catch-all in "Other features".
-  test('the retired wire names table lands in Platform & plumbing, where every layer may import it', () => {
-    assert.strictEqual(areaOf('lib/retired-wire-names.js'), 'Platform & plumbing');
-    // LIN-4626 (R3): the stored-key migration imports nothing and sits beside the other one-off migrations.
-    assert.strictEqual(areaOf('lib/stored-key-migration.js'), 'Platform & plumbing');
-    // LIN-4627: the pass kind moved into the records leaf.
+  // LIN-4627: the pass kind lives in the records leaf; the step-state rule in Runs & dispatch.
+  test('the pass kind lands in Records and the step-state rule in Runs & dispatch', () => {
     assert.strictEqual(areaOf('lib/records/pass-kind.js'), 'Records');
     assert.strictEqual(areaOf('lib/step-state.js'), 'Runs & dispatch');
   });

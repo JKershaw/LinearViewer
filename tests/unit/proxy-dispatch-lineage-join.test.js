@@ -208,7 +208,7 @@ describe('LIN-1470 — lineage join, STANDING GUARD / CHARACTERIZATION (pass bef
   // sessionId/runId must not collapse distinct lineages), just not
   // for the anchor-rekey mutation class; it's two independent layers, and
   // this test pins the entry-level one when the anchor itself is correct.
-  test('T3 — sibling non-collapse (LIN-1461 standing guard): shared sessionId/runId must NOT merge distinct rootItemIds', async () => {
+  test('T3 — sibling non-collapse (LIN-1461 standing guard): shared reportsTo/runId must NOT merge distinct stepIds', async () => {
     const wa = row({
       id: 'wa', stepId: 'wa-root', sessionId: 'orch-1', runId: 'orch-1',
       feedback: [{ message: '[done] wa finished', stepId: 'wa-root', timestamp: T1 }]
@@ -297,7 +297,7 @@ describe('LIN-1470 — beat 4 audit: abort rows × lineage merge (defense in dep
     // abort row's OWN feedback with no `stepId` tag at all. This test
     // pins the SECOND, independent layer of protection: even if a future
     // change broke that non-collision (an abort row ending up doc-level
-    // rootItemId-tagged the SAME as a sibling it targets), the entry-level
+    // stepId-tagged the SAME as a sibling it targets), the entry-level
     // `f.stepId === anchor` filter in mergeLineageFeedback still refuses
     // an untagged feedback entry, so the abort message could not leak into
     // another row's feedbackCount/status outside the deliberate

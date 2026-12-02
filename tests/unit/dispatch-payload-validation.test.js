@@ -13,7 +13,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  validateDispatchPayload as validateWiredPayload,
+  validateDispatchPayload,
   abortFollowUpError,
   abortToError,
   cascadeAbortError,
@@ -25,10 +25,7 @@ import {
 } from '../../lib/dispatch-validation.js';
 import { DISPATCH_TARGETS, POLLED_TARGETS } from '../../lib/dispatch-targets.js';
 
-// LIN-4627: the reports-to edge is `reportsTo` (a `sessionId` is refused 422 before this validator, by
-// lib/retired-wire-names.js; tests/unit/lin-4627-retired-wire-names.test.js). The cases below send `reportsTo`, and
-// the validator's error text names it.
-const validateDispatchPayload = validateWiredPayload;
+// The reports-to edge is `reportsTo` (LIN-4624): the cases below send it, and the validator's error text names it.
 import { DISPATCH_KINDS } from '../../lib/prompt-templates.js';
 import { getPeriodicals } from '../../lib/periodicals.js';
 

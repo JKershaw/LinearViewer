@@ -51,11 +51,11 @@ describe('volume distribution', () => {
 describe('explain summary', () => {
   test('finds the index under an FETCH over an IXSCAN and reads the counters', () => {
     const explain = {
-      queryPlanner: { winningPlan: { stage: 'FETCH', inputStage: { stage: 'IXSCAN', indexName: 'urlKey_1_rootItemId_1' } } },
+      queryPlanner: { winningPlan: { stage: 'FETCH', inputStage: { stage: 'IXSCAN', indexName: 'urlKey_1_stepId_1' } } },
       executionStats: { nReturned: 81, totalKeysExamined: 3975, totalDocsExamined: 81, executionTimeMillis: 2 }
     };
     const s = summarizeExplain(explain);
-    assert.equal(s.indexName, 'urlKey_1_rootItemId_1');
+    assert.equal(s.indexName, 'urlKey_1_stepId_1');
     assert.equal(s.usesIxScan, true);
     assert.equal(s.usesCollScan, false);
     assert.deepEqual([s.nReturned, s.keysExamined, s.docsExamined], [81, 3975, 81]);

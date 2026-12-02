@@ -99,7 +99,6 @@ import { getWorkspaceCallScope } from '../lib/workspace.js';
 import { dispatchSessionFollowUp } from '../lib/follow-up-dispatch.js';
 import { dispatchQueueLimiter } from './dispatch.js';
 import { badRequest, unauthorized, jsonError, serverError, serviceUnavailable } from '../lib/errors.js';
-import { WIRE_INPUTS, retiredNameRefusal } from '../lib/retired-wire-names.js';
 // LIN-2631 item 2: one shared writer, so LIN-2620's proxy turn does not become
 // a fourth copy of the frame format.
 import { sendSSE } from '../lib/sse.js';
@@ -838,13 +837,8 @@ export function createFlightCompanionRoutes({
       return unauthorized.json(res, 'Authentication required to approve a follow-up');
     }
 
-    // LIN-4627 (R4): a retired wire name first (lib/retired-wire-names.js). The run a follow-up names is `runId` (P3: the
-    // session page is the run page); the page's old `sessionId` is refused 422 naming it.
+    // The run a follow-up names is `runId` (P3: the session page is the run page).
     const body = req.body || {};
-    const refused = retiredNameRefusal(WIRE_INPUTS.FLIGHT_COMPANION_FOLLOW_UP, body);
-    if (refused) {
-      return jsonError(res, refused.status, refused.error, { code: refused.code, retired: refused.retired, use: refused.use });
-    }
     const runId = typeof body.runId === 'string' ? body.runId.trim() : '';
     const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
 
