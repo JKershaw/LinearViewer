@@ -2348,11 +2348,11 @@ describe('_buildLoops: withdrawal derivation end-to-end (LIN-2891/LIN-3034)', ()
 
 // ─── LIN-3013: swipe page session-count read goes lean ─────────────────────
 //
-// The swipe page's session-count read (server.js:2748) feeds ONLY
-// `buildSessionCounts(allLoops)` (lib/sessions-view.js), which reads exactly
-// one field per loop — `issueIdentifier` — set at the row-normalization step
-// in `_buildLoops` (see the `issueIdentifier: item.issueIdentifier` pushes
-// above), entirely upstream of and independent from the lean/non-lean
+// The swipe page's session-count read (the Swipe route in server.js) feeds ONLY
+// `buildSessionCounts(allLoops)` (lib/sessions-view.js), which reads two
+// fields per loop — `issueIdentifier` and, since LIN-2907, `kind` (runs only,
+// `isRunKind`) — both set at the row-normalization step in `_buildLoops`
+// (`_loopRecord`), entirely upstream of and independent from the lean/non-lean
 // feedback-digest split. This is the runtime witness for that: a
 // representative fixture — a normal terminal row, a decision row, a
 // self-terminal aborted row, an abort-HARVESTED row (cross-row, via the

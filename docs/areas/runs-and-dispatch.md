@@ -54,10 +54,10 @@ Area notes for `runs-and-dispatch` in the registry. Format and rules: README.md.
   `lib/records/landing.js`), never a comment. To retire an export, grep every tree for its name: a `docs/papers` script and a hand-built prompt context still reached the
   retired readers; only CI caught them. Key PR statuses by PR URL, never by index: the
   cited list and the landing order PRs differently (LIN-4458).
-- A reader that classifies by kind routes `custom` before `bucketOf`: `BUCKET_OF_KIND` maps
-  `custom` to orchestration, and `bucketOf` falls back to orchestration silently, so check membership
-  (`lib/wall-clock-summary.js`). `dispatchesOf` turns a missing kind into `custom` (`lib/cost-read.js`):
-  confirm a custom kind from its own row before trusting it (LIN-4426).
+- Classify by kind with `custom` routed before `bucketOf`: `BUCKET_OF_KIND` maps it to orchestration, where
+  `bucketOf` silently falls back; check membership (`lib/wall-clock-summary.js`). `dispatchesOf` makes a missing
+  kind `custom` (`lib/cost-read.js`); confirm it on its row (LIN-4426). Count a task's runs by `isRunKind`: a
+  wake has its child's identifier (LIN-2907).
 - A full PR URL's repository and number come from `prOf` beside `prUrlsIn` (`lib/run-ledger.js`),
   for the task page and measure 1 alike; compare repositories case-blind, as GitHub does (LIN-4439).
 - A per-dispatch figure (its model, cost or completeness) is the fold's answer, carried through
