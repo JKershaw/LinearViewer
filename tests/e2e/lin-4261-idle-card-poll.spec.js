@@ -6,7 +6,9 @@ import { seedLongQuestion } from '../fixtures/question-records.js';
 // holds no typed text and no focus. Found at b1b6d37be: an open fold and the page scroll survive (the fold holds the card,
 // public/question-records.js holdsCard; the card has no scroll container), but a text selection anywhere in the state block is
 // dropped on every poll, even inside a card the keep rule holds, because paintState rewrites the whole slot (`slot.outerHTML`)
-// on every poll, unchanged or not, and a detached node takes the selection with it (the DOM's range removal steps).
+// on every poll, unchanged or not, and a detached node takes the selection with it (the DOM's range removal steps). The run
+// block, which the poll also rewrites (paintRun), dropped its selection the same way. Fixed: a poll writes a slot only when its
+// markup changed (public/prompt-section.js, `written`).
 
 const OLD = '2020-01-01T00:00:00Z';
 const SLOT = '[data-question-slot]';
@@ -109,6 +111,15 @@ test('a selection on the state line survives two polls', async ({ page, localWor
   await openWaitingTask(page, urlKey);
   const picked = await selectIn(page, '[data-state-slot] [data-testid="home-task-status"]');
   expect(picked).toContain('needs you');
+  await poll(page);
+  await poll(page);
+  expect(await selection(page)).toBe(picked);
+});
+
+test('a selection in the run block survives two polls (the poll writes that block too)', async ({ page, localWorkerUrlKey: urlKey }) => {
+  await openWaitingTask(page, urlKey);
+  const picked = await selectIn(page, '[data-run-slot]');
+  expect(picked).toContain('Another step');
   await poll(page);
   await poll(page);
   expect(await selection(page)).toBe(picked);

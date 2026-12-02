@@ -9,7 +9,8 @@
  * right reason; `mountWithCard` fails loudly if it is missing).
  *
  * The typed-input survival claim is witnessed once, by the E2E in tests/e2e/lin-4242-waiting-live.spec.js. The cases here are
- * the remaining ones: a card with nothing typed is replaced, and the typed case is the contrast that makes it mean something.
+ * the remaining ones: a card with nothing typed is replaced when its markup changed, and the typed case is the contrast that makes
+ * it mean something. A poll whose markup is byte-identical writes nothing at all (LIN-4261).
  * A focused card with nothing typed is kept, and focus is back in its textarea after the repaint (LIN-4246 review: the write
  * detaches the card before the gate reads focus, so focus is captured before it and restored after the card is moved back).
  */
@@ -154,15 +155,29 @@ describe('LIN-4246 — the opened task\'s repaint keeps a card only while it hol
     assert.equal(h.document.activeElement, input, 'focus is back in the textarea after the repaint');
   });
 
-  test('current behaviour, not a promise: an idle card is replaced on every poll, even with byte-identical markup', async (t) => {
-    // `initQuestionCards` stamps data-qcard-bound on the mounted card, and fresh server markup never carries the stamp, so the
-    // `innerHTML ===` clause in keepTypedQuestion cannot hold for a bound card. Pinned here so removing that clause is visibly
-    // neutral; if a later change keeps idle cards, that is a decision and this test should change with it.
+  test('LIN-4261: a byte-identical poll writes nothing: the idle card is the same bound node, so a selection in it survives', async (t) => {
+    // Was pinned as 'an idle card is replaced on every poll, even with byte-identical markup'. That write detached the whole
+    // state slot every 10s, and a detached node takes the reader's text selection with it (tests/e2e/lin-4261-idle-card-poll.spec.js
+    // witnesses the selection in a browser). paintState now skips a slot whose markup is the one it last wrote. Witness: drop the
+    // `html !== written.state` check in paintState and this fails.
     const same = cardHtml('d-LOCAL-S', 'Which way?');
     const h = await mountWithCard(t, stateWithCard(same));
     const old = h.card();
+    const slot = h.document.querySelector('[data-state-slot]');
     await h.poll(stateWithCard(same));
-    assert.notEqual(h.card(), old, 'the idle card is a fresh node');
-    assert.equal(old.isConnected, false, 'the old node is gone');
+    assert.equal(h.card(), old, 'the idle card is the same node');
+    assert.equal(old.isConnected, true, 'the old node is still in the document');
+    assert.equal(old.dataset.qcardBound, 'true', 'it is still bound (it was never replaced, so it is not bound twice)');
+    assert.equal(h.document.querySelector('[data-state-slot]'), slot, 'the state slot itself was not written');
+  });
+
+  test('LIN-4261: a byte-identical poll leaves the run block alone too (the poll\'s other per-poll write)', async (t) => {
+    const same = cardHtml('d-LOCAL-S', 'Which way?');
+    const h = await mountWithCard(t, stateWithCard(same));
+    const run = h.document.querySelector('[data-run-slot]');
+    assert.ok(run, 'Home draws the run block');
+    await h.poll(stateWithCard(same));
+    assert.equal(h.document.querySelector('[data-run-slot]'), run, 'the run block is the same node');
+    assert.equal(run.isConnected, true, 'and still in the document');
   });
 });
