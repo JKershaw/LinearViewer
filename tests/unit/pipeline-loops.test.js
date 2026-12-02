@@ -2367,10 +2367,14 @@ describe('LIN-3013 — buildSessionCounts is identical for lean and non-lean loo
     return new Date(Date.parse(iso) + mins * 60 * 1000).toISOString();
   }
 
+  // LIN-2907: the card counts runs only (`isRunKind`), so each counted row is a run kind. The abort row keeps
+  // no identifier and is dropped before the count either way.
+  const runItem = (over) => historyItem({ kind: 'implementation', ...over });
+
   function buildFixtureHistory() {
     return [
       // ISSUE_A, row 1: a normal terminal row.
-      historyItem({
+      runItem({
         id: 'a-normal',
         issueIdentifier: ISSUE_A,
         dispatchedAt: T0,
@@ -2381,7 +2385,7 @@ describe('LIN-3013 — buildSessionCounts is identical for lean and non-lean loo
         ]
       }),
       // ISSUE_A, row 2: a decision row.
-      historyItem({
+      runItem({
         id: 'a-decision',
         issueIdentifier: ISSUE_A,
         dispatchedAt: minutesAfter(T0, 10),
@@ -2394,7 +2398,7 @@ describe('LIN-3013 — buildSessionCounts is identical for lean and non-lean loo
       }),
       // ISSUE_B, row 1: a self-terminal aborted row — its OWN feedback ends
       // [aborted], no cross-row harvest involved.
-      historyItem({
+      runItem({
         id: 'b-aborted',
         issueIdentifier: ISSUE_B,
         dispatchedAt: T0,
@@ -2405,7 +2409,7 @@ describe('LIN-3013 — buildSessionCounts is identical for lean and non-lean loo
       // terminal marker. The abort row below (issueIdentifier: null,
       // abort: true, abortTo: this id) harvests an [aborted] terminal onto
       // it via the LIN-1257/LIN-3011 abortTo mechanism.
-      historyItem({
+      runItem({
         id: 'b-harvest-target',
         issueIdentifier: ISSUE_B,
         dispatchedAt: minutesAfter(T0, 20),
@@ -2428,7 +2432,7 @@ describe('LIN-3013 — buildSessionCounts is identical for lean and non-lean loo
       }),
       // ISSUE_B, row 3: a parked row (last feedback entry hints a scheduled
       // wakeup — lib/session-telemetry.js's parseParkedWait).
-      historyItem({
+      runItem({
         id: 'b-parked',
         issueIdentifier: ISSUE_B,
         dispatchedAt: minutesAfter(T0, 30),
