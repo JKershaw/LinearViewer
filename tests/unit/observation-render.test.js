@@ -146,7 +146,7 @@ test.describe('renderObjective — §4 id-once (LIN-931)', () => {
 test.describe('renderSummaryLine / excerptDecisionCase — waiting card decision excerpt', () => {
   function waitingSession(overrides = {}) {
     return {
-      sessionId: `sess-decision-${Math.random().toString(36).slice(2)}`,
+      runId: `sess-decision-${Math.random().toString(36).slice(2)}`,
       workspaceUrlKey: 'ws-a',
       stale: false,
       terminal: false,
@@ -236,7 +236,7 @@ test.describe('renderSummaryLine / excerptDecisionCase — waiting card decision
   });
 
   // LIN-2184 (H5, beat 5): the ticket's V1-boundary acceptance test, feed-card
-  // half (the banner half lives in render-session.test.js). A completion-path
+  // half (the banner half lives in render-run.test.js). A completion-path
   // decision on a non-waiting (terminal) session must render on NEITHER
   // surface — this asserts the feed card side. `renderSummaryLine`'s decision
   // summary only runs inside the SAME `if (s.waiting)` branch that already
@@ -349,7 +349,7 @@ test.describe('fillSessionHead — budget "n of N" chip (LIN-2934, L3)', () => {
 
   function budgetSession(overrides = {}) {
     return {
-      sessionId: 'sess-budget-1',
+      runId: 'sess-budget-1',
       workspaceUrlKey: 'ws-a',
       seedIssue: 'LIN-2934',
       seedTitle: null,

@@ -22,7 +22,7 @@ describe('LIN-4114 witness 2: the reply card renders byte-for-byte as pinned', (
     const html = renderBareBlockedCard({
       waitingMessage: '[blocked] which API key?', decisionCase: ['Two keys exist.'],
       producer: { loopId: 'lp-9', target: 'cli', issueId: 'x', issueIdentifier: 'LIN-9' },
-      urlKey: 'w', canReply: true, sessionTerminal: false
+      urlKey: 'w', canReply: true, runTerminal: false
     });
     assert.equal(html, PINS['bare-blocked-interactive']);
   });
@@ -30,7 +30,7 @@ describe('LIN-4114 witness 2: the reply card renders byte-for-byte as pinned', (
   test('renderBareBlockedCard (cannot reply, session ended) is unchanged and offers no control', () => {
     const html = renderBareBlockedCard({
       waitingMessage: '[blocked] which API key?', decisionCase: [], producer: { loopId: 'lp-9' },
-      urlKey: 'w', canReply: false, sessionTerminal: true
+      urlKey: 'w', canReply: false, runTerminal: true
     });
     assert.equal(html, PINS['bare-blocked-cannot-reply']);
     assert.ok(!/<button|<input|<textarea/.test(html), 'a canReply:false card offers no control');
@@ -43,9 +43,9 @@ describe('LIN-4114 witness 2: the reply card renders byte-for-byte as pinned', (
   });
 
   test('the bare-blocked wrapper is drawn when no question record covers the wait, and not when one does (LIN-4538)', () => {
-    const bare = renderQuestionCards({ waiting: true, waitingMessage: 'awaiting', urlKey: 'w', canReply: true, sessionTerminal: false });
+    const bare = renderQuestionCards({ waiting: true, waitingMessage: 'awaiting', urlKey: 'w', canReply: true, runTerminal: false });
     assert.match(bare, /sess-qcards/);
-    const covered = renderQuestionCards({ covered: true, waiting: true, waitingMessage: 'awaiting', urlKey: 'w', canReply: true, sessionTerminal: false });
+    const covered = renderQuestionCards({ covered: true, waiting: true, waitingMessage: 'awaiting', urlKey: 'w', canReply: true, runTerminal: false });
     assert.equal(covered, '');
   });
 });

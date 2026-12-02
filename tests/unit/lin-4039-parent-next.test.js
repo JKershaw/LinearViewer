@@ -22,10 +22,10 @@ import { parentNextOf, computeFrontierFacts, selectFocusSubtask } from '../../li
 import { withInverseRelations } from '../../lib/graph-features.js';
 import { rowDataByNodeKey } from '../../lib/task-board-view.js';
 import { hasOpenSubtask } from '../../lib/task-state.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 import { createHomeRowStates } from '../../lib/home-row-states.js';
 import { orderIssuesForSwipe } from '../../lib/task-board-view.js';
-import { sessionSummaryOf, createTaskPageLoader } from '../../lib/task-page-loader.js';
+import { attemptSummaryOf, createTaskPageLoader } from '../../lib/task-page-loader.js';
 import { createTaskPageRoutes } from '../../routes/task-page.js';
 import { registerProvider } from '../../lib/providers/registry.js';
 import { createLocalProvider } from '../fixtures/local-harness.js';
@@ -59,7 +59,7 @@ const node = (identifier, type = 'started', children = []) => ({ issue: issue(id
 
 function states(roots, loops = {}) {
   return buildRowStates({
-    roots, loopsByIdentifier: new Map(Object.entries(loops)), enrichLoop, deriveSessionWaiting, now: NOW, sessionsVisible: true,
+    roots, loopsByIdentifier: new Map(Object.entries(loops)), enrichLoop, deriveRunWaiting, now: NOW, attemptsVisible: true,
   });
 }
 
@@ -142,7 +142,7 @@ describe('LIN-4039 — W2: a blocked first child is skipped by the seed (the row
     // LIN-4068: Home's states are gathered over the fetched set (`issues`, one index at every depth), not over forests.
     const homeRowStates = createHomeRowStates({
       getLoopsForWorkspace: async () => [], dispatchStore: null, agentStatusStore: null, taskDecisionsStore: null,
-      shelvedRulingsStore: null, enrichLoop, deriveSessionWaiting, now: () => NOW,
+      shelvedRulingsStore: null, enrichLoop, deriveRunWaiting, now: () => NOW,
       onError: (message) => assert.fail(message),
     });
     const result = await homeRowStates({
@@ -233,7 +233,7 @@ describe('LIN-4039 — W4: the Swipe and task-page producers read the one contai
       fetchIssueComments: async () => [], fetchIssueFields: async () => null, fetchProjects: async () => ({ projects: [] }),
     });
     const loader = createTaskPageLoader({
-      dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveSessionWaiting,
+      dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveRunWaiting,
       getLoopsForIssue: async () => [], shelvedRulingsStore: null, now: () => NOW,
     });
     const router = createTaskPageRoutes({
@@ -280,9 +280,9 @@ describe('LIN-4039 — W4: the Swipe and task-page producers read the one contai
 describe('LIN-4039 — a container\'s own session guess is silenced (surface 3: sessions.next)', () => {
   const model = { sessions: [], guesses: ['research', 'implementation'] };
   // LIN-4103 beat 2: the summary carries no guessed next step, for a container or a leaf alike.
-  test('sessionSummaryOf carries no next step, for a container or a leaf (LIN-4103)', () => {
-    assert.equal('next' in sessionSummaryOf(model, { container: true }), false);
-    assert.equal('next' in sessionSummaryOf(model, { container: false }), false);
+  test('attemptSummaryOf carries no next step, for a container or a leaf (LIN-4103)', () => {
+    assert.equal('next' in attemptSummaryOf(model, { container: true }), false);
+    assert.equal('next' in attemptSummaryOf(model, { container: false }), false);
   });
 });
 

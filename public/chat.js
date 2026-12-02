@@ -461,7 +461,7 @@
    * No-ops — leaving today's plain-text rendering untouched — unless `el`
    * and `rawText` are both present AND `window.renderMarkdown` is a function
    * AND `DOMPurify` is available AND `marked` is available. The DOMPurify
-   * guard is stronger than the `render-session.js` precedent this mirrors:
+   * guard is stronger than the `render-run.js` precedent this mirrors:
    * `window.renderMarkdown` returns escaped plain text when DOMPurify is
    * missing (common.js, LIN-3385), so this guard keeps the chat bubble on its
    * plain-text rendering rather than showing escaped markdown source.

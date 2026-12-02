@@ -1,5 +1,5 @@
 /**
- * LIN-4405: public/task-page.js's "Sessions on one clock" refresher, the page's one request besides the state poll.
+ * LIN-4405: public/task-page.js's "Steps on one clock" refresher, the page's one request besides the state poll.
  *
  * The real shipped module (public/task-page.js, imported; LIN-4472) runs over the fake DOM with fake timers. Pins:
  *  - a changed `trackHtml` asks for the fragment, and a running lane asks every window, but every reason is coalesced
@@ -22,7 +22,7 @@ import { renderTaskPage } from '../../lib/render-task-page.js';
 import { renderTaskTimeline } from '../../lib/render-task-timeline.js';
 import { buildTaskPageModel } from '../../lib/task-page-loader.js';
 import { taskTimeline } from '../../lib/task-timeline.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
@@ -208,12 +208,12 @@ describe('init(): the section is re-read and repainted from its fragment', () =>
         api: async (url) => {
           fetched.push(url);
           if (url === STATE_URL) return states.shift();
-          if (url === TIMELINE_URL) return { timelineHtml: renderTaskTimeline(runningTimeline()).replace('1 session', '1 session (repainted)') };
+          if (url === TIMELINE_URL) return { timelineHtml: renderTaskTimeline(runningTimeline()).replace('1 step', '1 step (repainted)') };
           return { shares: [] };
         },
       },
     });
-    const model = { ...buildTaskPageModel({ identifier: 'LIN-50', loops: [loop()], ctx: null, enrichLoop, deriveSessionWaiting, now: NOW }), timeline: runningTimeline() };
+    const model = { ...buildTaskPageModel({ identifier: 'LIN-50', loops: [loop()], ctx: null, enrichLoop, deriveRunWaiting, now: NOW }), timeline: runningTimeline() };
     doc.body.innerHTML = bodyOf(renderTaskPage(model, { viewer: 'owner', urlKey: 'acme', binding: {}, stateUrl: STATE_URL, timelineUrl: TIMELINE_URL, now: NOW, pageOptions: PAGE_OPTIONS }));
     await fireDOMContentLoaded(doc);
     await flush();
@@ -235,7 +235,7 @@ describe('init(): the section is re-read and repainted from its fragment', () =>
     assert.equal(fetched.filter(u => u === TIMELINE_URL).length, 0, 'coalesced: no read before the window ends');
     await fire(windowTimer());
     assert.equal(fetched.filter(u => u === TIMELINE_URL).length, 1, 'one fragment read');
-    assert.match(mount.innerHTML, /1 session \(repainted\)/);
+    assert.match(mount.innerHTML, /1 step \(repainted\)/);
     assert.equal(mount.querySelector('[data-testid="task-timeline-lane"] details').open, true, 'the opened lane stays open');
     assert.ok(windowTimer(), 'still running: the next window is armed');
 

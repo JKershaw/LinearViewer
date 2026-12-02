@@ -184,8 +184,8 @@ export function createShipBiscuitRoutes({
       // joined on issue identifier (LIN-4500): merge records from the close-out ledger, and
       // tracker completions. The tracker read is handled on its own below, never swallowed.
       const range = windowRange(req.body?.window);
-      const [sessionsResult, statusResult, merges, tracker, llmStats, roadmapReport] = await Promise.all([
-        observationSessionsStore ? observationSessionsStore.findByWorkspace(workspace.urlKey).catch(() => ({ sessions: [] })) : Promise.resolve({ sessions: [] }),
+      const [runsResult, statusResult, merges, tracker, llmStats, roadmapReport] = await Promise.all([
+        observationSessionsStore ? observationSessionsStore.findByWorkspace(workspace.urlKey).catch(() => ({ runs: [] })) : Promise.resolve({ runs: [] }),
         agentStatusStore ? agentStatusStore.listStatus(workspace.urlKey, { since: range.since }).catch(() => ({ items: [] })) : Promise.resolve({ items: [] }),
         // Merged PRs in the window. listMergedSince already turns its own read errors into []
         // (the merge store's contract, outside this task), so an outage here looks like a quiet
@@ -211,7 +211,7 @@ export function createShipBiscuitRoutes({
         merges: Array.isArray(merges) ? merges : [],
         issues: tracker.issues,
         sourcesUnread,
-        sessions: sessionsResult.sessions || [],
+        sessions: runsResult.runs || [],
         agentStatusItems: statusResult.items || [],
         llmStats,
         roadmapReport,

@@ -140,7 +140,7 @@ describe('LIN-4040 close-out A — the ladder\'s "run this step" rung follows th
   });
 
   test('the state read wins over the row: a busy state read redraws an offered card\'s rung disabled', async (t) => {
-    const m = await mountFresh(t, { row: { action: OFFER } }, { quota: QUOTA_FULL, stateReply: { sessions: { action: BUSY, busy: true, count: 1 } } });
+    const m = await mountFresh(t, { row: { action: OFFER } }, { quota: QUOTA_FULL, stateReply: { attempts: { action: BUSY, busy: true, count: 1 } } });
     await flush();
     const tag = runStepTag(m.container.innerHTML) || '';
     assert.match(tag, /disabled/);
@@ -148,11 +148,11 @@ describe('LIN-4040 close-out A — the ladder\'s "run this step" rung follows th
   });
 
   test('stale press: drawn as an offer, but a run started since — the press re-reads, refuses, and dispatches nothing', async (t) => {
-    let reply = { sessions: { action: OFFER, busy: false, count: 0 } };
+    let reply = { attempts: { action: OFFER, busy: false, count: 0 } };
     const m = await mountFresh(t, { row: { action: OFFER } }, { quota: QUOTA_FULL, stateReply: () => reply });
     assert.match(runStepTag(m.container.innerHTML) || '', /data-action="run-step"/, 'enabled on the first read');
     // A run starts after the card was drawn; the next state read says so.
-    reply = { sessions: { action: BUSY, busy: true, count: 1 } };
+    reply = { attempts: { action: BUSY, busy: true, count: 1 } };
     await m.container.click({ action: 'run-step', target: 'cli' });
     await flush();
     assert.equal(m.calls.dispatch.length, 0, 'nothing is sent');
@@ -160,7 +160,7 @@ describe('LIN-4040 close-out A — the ladder\'s "run this step" rung follows th
   });
 
   test('a press that is still an offer on the re-read dispatches once, as a run-step', async (t) => {
-    const m = await mountFresh(t, { row: { action: OFFER } }, { quota: QUOTA_FULL, stateReply: { sessions: { action: OFFER, busy: false, count: 0 } } });
+    const m = await mountFresh(t, { row: { action: OFFER } }, { quota: QUOTA_FULL, stateReply: { attempts: { action: OFFER, busy: false, count: 0 } } });
     await m.container.click({ action: 'run-step', target: 'cli' });
     await flush();
     assert.equal(m.calls.dispatch.length, 1);

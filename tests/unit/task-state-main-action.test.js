@@ -54,7 +54,7 @@ async function actionOf(loops, { container = false, state = 'started' } = {}) {
   const { status, body } = await stateBodyOf({ issues, loops, identifier: ID });
   assert.equal(status, 200);
   assert.equal(body.incomplete, undefined, 'the held set is complete');
-  return body.sessions.action;
+  return body.attempts.action;
 }
 
 describe('LIN-4104 D1 — the run offer on /state: offer for a leaf and a container, busy or answer-first when something is in flight', () => {

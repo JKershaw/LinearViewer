@@ -670,7 +670,7 @@ describe('Flight Companion turn endpoint (LIN-2432 beat 4) — live-model-call s
       calls.push({
         followUpEnabled: opts.followUpEnabled,
         followUpMode: opts.followUpMode,
-        sessionIsTerminalType: typeof opts.sessionIsTerminal,
+        sessionIsTerminalType: typeof opts.runIsTerminal,
       });
       return { tools: [{ type: 'function', function: { name: 'noop' } }], executeTool: async () => ({}) };
     };

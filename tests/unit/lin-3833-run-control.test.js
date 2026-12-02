@@ -18,7 +18,7 @@ import { decisionPanel, routingWords, agentLists, optionWordsOf } from '../../li
 import { offeredTargetsFor } from '../../lib/dispatch-targets.js';
 import { HARNESSES_WITHOUT_EFFORT } from '../../lib/model-routing.js';
 import { escapeHtml } from '../../lib/utils/html.js';
-import { serverSessions, serverRow } from '../fixtures/task-decision.js';
+import { serverAttempts, serverRow } from '../fixtures/task-decision.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -132,7 +132,7 @@ async function mount(t, over = {}, loadOver = {}) {
   // subtask line is `/state`'s `attention`, not a row field.
   const opened = loadOver.opened && {
     ...loadOver.opened,
-    sessions: serverSessions(loadOver.opened.sessions, { container: row.action?.container === true, noRun: row.action?.kind === 'none' }),
+    attempts: serverAttempts(loadOver.opened.attempts, { container: row.action?.container === true, noRun: row.action?.kind === 'none' }),
     attention: subtaskNeedsYou ?? loadOver.opened.attention ?? null,
   };
   const env = await load(t, { ...loadOver, opened: opened || loadOver.opened });
@@ -145,18 +145,18 @@ async function mount(t, over = {}, loadOver = {}) {
 
 describe('LIN-3833 — the main action names the step the sessions name', () => {
   test('the sessions name a next step: the main button is Run <step>, and the step line says why', async (t) => {
-    const { c } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', trackHtml: '', sessions: PLAN_NEXT } });
+    const { c } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', trackHtml: '', attempts: PLAN_NEXT } });
     assert.match(c.innerHTML, /data-testid="opened-task-go"[^>]*data-action="run-step-next"[^>]*>Run Plan</);
     assert.match(c.innerHTML, /usually next after Research/);
   });
 
   test('no step named: the main button is Run to PR', async (t) => {
-    const { c } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', trackHtml: '', sessions: { count: 0, next: null, last: null, running: null } } });
+    const { c } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', trackHtml: '', attempts: { count: 0, next: null, last: null, running: null } } });
     assert.match(c.innerHTML, /data-testid="opened-task-go"[^>]*data-action="go"[^>]*>Run to PR</);
   });
 
   test('there is one main action: no ladder, no Dispatch disclosure, no other-prompts list on Home', async (t) => {
-    const { c } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', trackHtml: '', sessions: PLAN_NEXT } });
+    const { c } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', trackHtml: '', attempts: PLAN_NEXT } });
     assert.equal(c.innerHTML.includes('opened-task-ladder'), false);
     assert.equal(c.innerHTML.includes('Dispatch ▾'), false);
     assert.equal(c.innerHTML.includes('swipe-prompt-dispatch'), false);
@@ -166,7 +166,7 @@ describe('LIN-3833 — the main action names the step the sessions name', () => 
 describe('LIN-3833 — Runs on says where each value comes from, from the server\'s own preview', () => {
   test('a job row says "set for <step> in Models"; a group row names its group', async (t) => {
     const preview = (sources, extra = {}) => () => ({ kind: 'plan', stepLabel: 'Plan', group: 'plan', model: 'm-job', harness: 'claude-code', effort: null, sources: { model: 'job', harness: 'group', effort: 'none', ...sources }, ...extra });
-    const { c } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', sessions: PLAN_NEXT }, previewFor: preview() });
+    const { c } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', attempts: PLAN_NEXT }, previewFor: preview() });
     await flush();
     assert.match(c.innerHTML, /data-testid="run-on-what">m-job/);
     assert.match(c.innerHTML, /set for Plan in Models/);
@@ -174,7 +174,7 @@ describe('LIN-3833 — Runs on says where each value comes from, from the server
   });
 
   test('a Change panel starts with nothing chosen: the harness follows Settings › Models, and no option is selected', async (t) => {
-    const { c, calls } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', sessions: PLAN_NEXT } });
+    const { c, calls } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', attempts: PLAN_NEXT } });
     await c.click({ action: 'change-run' });
     await flush();
     assert.match(c.innerHTML, /data-testid="run-change-panel"/);
@@ -189,7 +189,7 @@ describe('LIN-3833 — Runs on says where each value comes from, from the server
   });
 
   test('the panel\'s fields are the server\'s, so Use stays off until the panel has loaded, and says so when it cannot load', async (t) => {
-    const { c } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', sessions: PLAN_NEXT }, panelFor: () => { throw new Error('down'); } });
+    const { c } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', attempts: PLAN_NEXT }, panelFor: () => { throw new Error('down'); } });
     await c.click({ action: 'change-run' });
     await flush();
     assert.match(c.innerHTML, /data-testid="run-panel-failed"/);
@@ -197,7 +197,7 @@ describe('LIN-3833 — Runs on says where each value comes from, from the server
   });
 
   test('a repaint of the cached panel keeps the draft: a model typed and a harness picked both survive it (LIN-3962)', async (t) => {
-    const { c } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', sessions: PLAN_NEXT } });
+    const { c } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', attempts: PLAN_NEXT } });
     await c.click({ action: 'change-run' });
     await flush();
     await c.fire('input', { dataset: { testid: 'run-model' }, value: 'x/y' });
@@ -210,7 +210,7 @@ describe('LIN-3833 — Runs on says where each value comes from, from the server
   });
 
   test('the summary says no effort once the draft harness is opencode, which takes none (LIN-3962)', async (t) => {
-    const { c } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', sessions: PLAN_NEXT } });
+    const { c } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', attempts: PLAN_NEXT } });
     await c.click({ action: 'change-run' });
     await flush();
     await c.fire('change', { dataset: { testid: 'run-effort' }, value: 'high' });
@@ -226,7 +226,7 @@ describe('LIN-3833 — the choice for this run goes through the preview, and the
   test('"Use for this run" re-asks the preview with the chosen harness, and the Runs-on line says it was chosen', async (t) => {
     const seen = [];
     const previewFor = (q) => { seen.push(Object.fromEntries(q)); return { kind: 'plan', stepLabel: 'Plan', group: 'plan', model: 'x', harness: q.get('harness') || 'claude-code', effort: null, sources: { model: 'default', harness: q.get('harness') ? 'explicit' : 'default', effort: 'none' } }; };
-    const { c, calls } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', sessions: PLAN_NEXT }, previewFor });
+    const { c, calls } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', attempts: PLAN_NEXT }, previewFor });
     await c.click({ action: 'change-run' });
     await flush();
     await c.fire('change', { dataset: { testid: 'run-harness' }, value: 'opencode' });
@@ -238,7 +238,7 @@ describe('LIN-3833 — the choice for this run goes through the preview, and the
   });
 
   test('Run to PR dispatches the autopilot kickoff with the run choice, not a harness forced on the client', async (t) => {
-    const { c, calls } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', sessions: { count: 0, next: null, last: null, running: null } } });
+    const { c, calls } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', attempts: { count: 0, next: null, last: null, running: null } } });
     await c.click({ action: 'change-run' });
     await flush();
     await c.fire('change', { dataset: { testid: 'run-model' }, value: 'deepseek-v4-pro' });
@@ -257,7 +257,7 @@ describe('LIN-3833 — the choice for this run goes through the preview, and the
   });
 
   test('Run <step> fetches that step\'s prompt and dispatches it as a run-step of its own kind', async (t) => {
-    const { c, calls } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', sessions: PLAN_NEXT } });
+    const { c, calls } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', attempts: PLAN_NEXT } });
     await c.click({ action: 'run-step-next' });
     await flush();
     await flush();
@@ -284,7 +284,7 @@ describe('LIN-3969 — the Runs-on line shows the answer to the latest preview r
 
   test('Reset, then a chosen model: the reset read answering last does not undo the chosen model', async (t) => {
     const { pending, previewFor } = held();
-    const { c } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', sessions: PLAN_NEXT }, previewFor });
+    const { c } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', attempts: PLAN_NEXT }, previewFor });
     pending.shift()();
     await flush();
     await c.click({ action: 'change-run' });
@@ -302,7 +302,7 @@ describe('LIN-3969 — the Runs-on line shows the answer to the latest preview r
 
   test('the mount read answering after a chosen model does not undo it', async (t) => {
     const { pending, previewFor } = held();
-    const { c } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', sessions: PLAN_NEXT }, previewFor });
+    const { c } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', attempts: PLAN_NEXT }, previewFor });
     await c.click({ action: 'change-run' });
     await c.fire('input', { dataset: { testid: 'run-model' }, value: 'chosen-model-x' });
     await c.click({ action: 'use-run' });
@@ -324,7 +324,7 @@ describe('LIN-3969 — a run-block repaint keeps the control being typed in', ()
   test('a preview landing mid-typing leaves the Model input focused, with its value and caret', async (t) => {
     const pending = [];
     const previewFor = () => new Promise((resolve) => { pending.push(() => resolve({ kind: 'plan', stepLabel: 'Plan', model: null, harness: 'claude-code', effort: null, sources: { model: 'none', harness: 'fallback', effort: 'none' } })); });
-    const { c, world } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', sessions: PLAN_NEXT }, previewFor });
+    const { c, world } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', attempts: PLAN_NEXT }, previewFor });
     pending.shift()();
     await flush();
     await c.click({ action: 'change-run' });
@@ -349,7 +349,7 @@ describe('LIN-3969 — a run-block repaint keeps the control being typed in', ()
 
 describe('LIN-3833 — Undo and Stop after a run', () => {
   test('a queued run offers Undo, which deletes that queued item', async (t) => {
-    const { c, calls } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', sessions: PLAN_NEXT } });
+    const { c, calls } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', attempts: PLAN_NEXT } });
     await c.click({ action: 'run-step-next' });
     await flush();
     await flush();
@@ -363,14 +363,14 @@ describe('LIN-3833 — Undo and Stop after a run', () => {
 
   test('Stop is offered only for a target a runner polls: a local session shows no Stop', async (t) => {
     const running = { loopId: 'loop-1', kind: 'implementation', label: 'Build', state: 'running', since: '2026-10-25T10:00:00.000Z', target: 'local' };
-    const { c } = await mount(t, {}, { opened: { status: 'running', live: true, headerHtml: '', sessions: { count: 1, next: { kind: 'review', label: 'Review' }, last: null, running } } });
+    const { c } = await mount(t, {}, { opened: { status: 'running', live: true, headerHtml: '', attempts: { count: 1, next: { kind: 'review', label: 'Review' }, last: null, running } } });
     assert.match(c.innerHTML, /data-testid="opened-task-running"/);
     assert.equal(c.innerHTML.includes('data-testid="run-stop"'), false);
   });
 
   test('a cli session shows Stop, which asks in place and then aborts that session on its own target', async (t) => {
     const running = { loopId: 'loop-1', kind: 'implementation', label: 'Build', state: 'running', since: '2026-10-25T10:00:00.000Z', target: 'cli' };
-    const { c, calls } = await mount(t, {}, { opened: { status: 'running', live: true, headerHtml: '', sessions: { count: 1, next: null, last: null, running } } });
+    const { c, calls } = await mount(t, {}, { opened: { status: 'running', live: true, headerHtml: '', attempts: { count: 1, next: null, last: null, running } } });
     assert.match(c.innerHTML, /data-testid="run-stop"/);
     await c.click({ action: 'stop-run' });
     assert.match(c.innerHTML, /Stop this run\? The session is cancelled/);
@@ -387,7 +387,7 @@ describe('LIN-3833 — Undo and Stop after a run', () => {
 
 describe('LIN-3833 — a subtask that needs you is named on any opened Home task, with an Open link', () => {
   const WAITING = { identifier: 'LIN-22', title: 'Waiting child', href: '/workspace/acme/task/LIN-22?source=linear' };
-  const OPENED = { status: 'idle', live: false, headerHtml: '', trackHtml: '', sessions: PLAN_NEXT };
+  const OPENED = { status: 'idle', live: false, headerHtml: '', trackHtml: '', attempts: PLAN_NEXT };
 
   test('the line names the subtask and its Open button links to its task page', async (t) => {
     const { c } = await mount(t, { subtaskNeedsYou: WAITING, issue: { ...HOME.issue, source: 'linear' } }, { opened: OPENED });
@@ -418,7 +418,7 @@ describe('LIN-3833 — "Another step" leaves out only what the task cannot take 
   };
 
   test('after a Review session, Build and Review stay on the list; only retro is left out and counted', async (t) => {
-    const { c } = await mount(t, LIST, { opened: { status: 'idle', live: false, headerHtml: '', trackHtml: '', sessions: REVIEWED } });
+    const { c } = await mount(t, LIST, { opened: { status: 'idle', live: false, headerHtml: '', trackHtml: '', attempts: REVIEWED } });
     await open(c);
     assert.match(c.innerHTML, /data-kind="implementation"/);
     assert.match(c.innerHTML, /data-kind="review"/);
@@ -429,7 +429,7 @@ describe('LIN-3833 — "Another step" leaves out only what the task cannot take 
 
   test('a finished task lists no step; every step is left out and counted', async (t) => {
     const issue = { ...HOME.issue, stateType: 'completed' };
-    const { c } = await mount(t, { ...LIST, issue }, { opened: { status: 'idle', live: false, headerHtml: '', trackHtml: '', sessions: REVIEWED } });
+    const { c } = await mount(t, { ...LIST, issue }, { opened: { status: 'idle', live: false, headerHtml: '', trackHtml: '', attempts: REVIEWED } });
     await open(c);
     assert.equal(c.innerHTML.includes('data-testid="run-another-item"'), false);
     assert.match(c.innerHTML, /7 steps left out: they do not fit this task's state\./);
@@ -441,13 +441,13 @@ describe('LIN-3991 — a running task says its state once in the opened task', (
   const SENTENCE = '<p class="task-sentence" data-testid="task-page-sentence">Build running for 1h.</p>';
 
   test('the state block says it, and neither the run control nor its Go slot repeats it', async (t) => {
-    const { c } = await mount(t, {}, { opened: { status: 'running', live: true, homeStatusHtml: SENTENCE, sessions: { count: 1, next: { kind: 'review', label: 'Review' }, last: null, running } } });
+    const { c } = await mount(t, {}, { opened: { status: 'running', live: true, homeStatusHtml: SENTENCE, attempts: { count: 1, next: { kind: 'review', label: 'Review' }, last: null, running } } });
     assert.equal(c.innerHTML.split('Build running for 1h.').length - 1, 1, 'the sentence appears once');
   });
 
   // LIN-4103 beat 2: the box names no guessed next step. Its "Next: Review, once Build finishes" line is gone.
   test('the running box says the state once: Running now, the step and Stop; it names no guessed next step (LIN-4103)', async (t) => {
-    const { c } = await mount(t, {}, { opened: { status: 'running', live: true, homeStatusHtml: SENTENCE, sessions: { count: 1, last: null, running } } });
+    const { c } = await mount(t, {}, { opened: { status: 'running', live: true, homeStatusHtml: SENTENCE, attempts: { count: 1, last: null, running } } });
     // The box's own markup nests, so read from its opening tag to the end of its Next line.
     const start = c.innerHTML.indexOf('data-testid="opened-task-running"');
     // LIN-4103: the box's head ends after its actions (Watch, Stop), the first closing div past that span.
@@ -471,7 +471,7 @@ describe('LIN-3987 — Home\'s run controls are shared buttons, marked when chos
     .filter((tag) => /data-testid="(run-[a-z-]+|opened-task-go)"/.test(tag) || RUN_ACTIONS.some((a) => tag.includes(`data-action="${a}"`)));
 
   test('every button in the run block, with the Change panel open, carries a shared button class', async (t) => {
-    const { c } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', sessions: PLAN_NEXT }, previewFor: () => ({ kind: 'plan', stepLabel: 'Plan', group: 'plan', model: null, harness: 'claude-code', effort: null, sources: {} }) });
+    const { c } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', attempts: PLAN_NEXT }, previewFor: () => ({ kind: 'plan', stepLabel: 'Plan', group: 'plan', model: null, harness: 'claude-code', effort: null, sources: {} }) });
     await c.click({ action: 'change-run' });
     await flush();
     await c.click({ action: 'run-another' });
@@ -482,7 +482,7 @@ describe('LIN-3987 — Home\'s run controls are shared buttons, marked when chos
   });
 
   test('a quiet button is used on its own, not with .btn: .btn:hover would paint a fill over its label (decision 6)', async (t) => {
-    const { c } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', sessions: PLAN_NEXT }, previewFor: () => ({ kind: 'plan', stepLabel: 'Plan', group: 'plan', model: null, harness: 'claude-code', effort: null, sources: {} }) });
+    const { c } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', attempts: PLAN_NEXT }, previewFor: () => ({ kind: 'plan', stepLabel: 'Plan', group: 'plan', model: null, harness: 'claude-code', effort: null, sources: {} }) });
     await c.click({ action: 'change-run' });
     await flush();
     await c.click({ action: 'run-another' });
@@ -495,7 +495,7 @@ describe('LIN-3987 — Home\'s run controls are shared buttons, marked when chos
   });
 
   test('a chosen Runs-on target is marked aria-pressed, and is not marked by bold or underline', async (t) => {
-    const { c } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', sessions: PLAN_NEXT }, previewFor: () => ({ kind: 'plan', stepLabel: 'Plan', group: 'plan', model: null, harness: 'claude-code', effort: null, sources: {} }) });
+    const { c } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', attempts: PLAN_NEXT }, previewFor: () => ({ kind: 'plan', stepLabel: 'Plan', group: 'plan', model: null, harness: 'claude-code', effort: null, sources: {} }) });
     await c.click({ action: 'change-run' });
     await flush();
     await c.click({ action: 'run-target', target: 'web' });
@@ -505,7 +505,7 @@ describe('LIN-3987 — Home\'s run controls are shared buttons, marked when chos
   });
 
   test('with opencode chosen, Claude Code on the web is not offered and says why; a web draft falls back to the runner', async (t) => {
-    const { c, calls } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', sessions: { count: 0, next: null, last: null, running: null } }, previewFor: () => ({ kind: 'plan', stepLabel: 'Plan', group: 'plan', model: null, harness: 'claude-code', effort: null, sources: {} }) });
+    const { c, calls } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', attempts: { count: 0, next: null, last: null, running: null } }, previewFor: () => ({ kind: 'plan', stepLabel: 'Plan', group: 'plan', model: null, harness: 'claude-code', effort: null, sources: {} }) });
     await c.click({ action: 'change-run' });
     await flush();
     await c.click({ action: 'run-target', target: 'web' });
@@ -524,7 +524,7 @@ describe('LIN-3987 — Home\'s run controls are shared buttons, marked when chos
 
   test('the Runs-on line, the heading and the summary name models and harnesses in words, never a raw id or alias', async (t) => {
     const previewFor = (q) => ({ kind: 'plan', stepLabel: 'Plan', group: 'plan', model: q.get('model') || null, harness: q.get('harness') || 'claude-code', effort: null, sources: {}, words: routingWords({ harness: q.get('harness') || 'claude-code', model: q.get('model') || null, effort: null }) });
-    const { c } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', sessions: PLAN_NEXT }, previewFor });
+    const { c } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', attempts: PLAN_NEXT }, previewFor });
     await c.click({ action: 'change-run' });
     await flush();
     // The model field repaints nothing as it is typed (LIN-3969, so the caret stays); a target choice repaints the block.
@@ -545,7 +545,7 @@ describe('LIN-3987 — Home\'s run controls are shared buttons, marked when chos
 // and effort follow the harness the draft names, and go back to Settings' words when the harness is blank again.
 describe('LIN-3987 review — a harness picked on the draft re-reads the panel, so its words follow it', () => {
   test('picking opencode names its default model in the summary; a blank harness names Claude Code\'s own again', async (t) => {
-    const { c, calls } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', sessions: PLAN_NEXT }, previewFor: () => ({ kind: 'plan', stepLabel: 'Plan', group: 'plan', model: null, harness: 'claude-code', effort: null, sources: {} }) });
+    const { c, calls } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', attempts: PLAN_NEXT }, previewFor: () => ({ kind: 'plan', stepLabel: 'Plan', group: 'plan', model: null, harness: 'claude-code', effort: null, sources: {} }) });
     await c.click({ action: 'change-run' });
     await flush();
     const summary = () => /data-testid="run-will-use">([^<]*)</.exec(c.innerHTML)[1];
@@ -569,7 +569,7 @@ describe('LIN-3987 review — a harness picked on the draft re-reads the panel, 
     const panelFor = (q) => (gate
       ? new Promise((resolve) => { held.push(() => resolve(serverPanel(q))); })
       : serverPanel(q));
-    const { c } = await mount(t, {}, { panelFor, opened: { status: 'idle', live: false, headerHtml: '', sessions: PLAN_NEXT }, previewFor: () => ({ kind: 'plan', stepLabel: 'Plan', group: 'plan', model: null, harness: 'claude-code', effort: null, sources: {} }) });
+    const { c } = await mount(t, {}, { panelFor, opened: { status: 'idle', live: false, headerHtml: '', attempts: PLAN_NEXT }, previewFor: () => ({ kind: 'plan', stepLabel: 'Plan', group: 'plan', model: null, harness: 'claude-code', effort: null, sources: {} }) });
     await c.click({ action: 'change-run' });
     await flush();
     const summary = () => /data-testid="run-will-use">([^<]*)</.exec(c.innerHTML)[1];
@@ -595,7 +595,7 @@ describe('LIN-3987 review — a harness picked on the draft re-reads the panel, 
 describe('LIN-3992 — the summary names the model the draft holds, without a repaint', () => {
   const summary = (c) => /data-testid="run-will-use">([^<]*)</.exec(c.innerHTML)[1];
   const runsOn = (c) => /data-testid="opened-task-runs-on">([\s\S]*?)<\/div>/.exec(c.innerHTML)[1].replace(/<button[\s\S]*?<\/button>/, '').replace(/<[^>]+>/g, '').trim();
-  const panelOpen = { status: 'idle', live: false, headerHtml: '', sessions: PLAN_NEXT };
+  const panelOpen = { status: 'idle', live: false, headerHtml: '', attempts: PLAN_NEXT };
 
   test('a suggestion picked names its display name in the summary at once', async (t) => {
     const { c } = await mount(t, {}, { opened: panelOpen });
@@ -621,7 +621,7 @@ describe('LIN-3992 — the summary names the model the draft holds, without a re
   // Witness that "Use for this run" sends the picked id. It passes once the pick path sets the model, so it is checked
   // by breaking that line (draft.model = null) and watching it fail; see the PR.
   test('"Use for this run" sends the picked model: the preview is asked for it, and Run to PR dispatches it', async (t) => {
-    const { c, calls } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', sessions: { count: 0, next: null, last: null, running: null } } });
+    const { c, calls } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', attempts: { count: 0, next: null, last: null, running: null } } });
     await c.click({ action: 'change-run' });
     await flush();
     await c.fire('input', { dataset: { testid: 'run-model' }, value: 'opus' });
@@ -664,7 +664,7 @@ describe('LIN-3992 — the summary names the model the draft holds, without a re
 
 // LIN-4104 D4: Run to Done is the autopilot kickoff with no stop, in the kickoff's query and in the dispatch body.
 test('LIN-4104 D4: Run to Done dispatches the autopilot kickoff with no stopAt, in the query and the body', async (t) => {
-  const { c, calls } = await mount(t, { filledRung: 'done' }, { opened: { status: 'idle', live: false, headerHtml: '', sessions: { count: 0, next: null, last: null, running: null } } });
+  const { c, calls } = await mount(t, { filledRung: 'done' }, { opened: { status: 'idle', live: false, headerHtml: '', attempts: { count: 0, next: null, last: null, running: null } } });
   await c.click({ action: 'go-done', rung: 'run-task' });
   await flush();
   await flush();
@@ -681,7 +681,7 @@ test('LIN-4104 D4: Run to Done dispatches the autopilot kickoff with no stopAt, 
 describe('LIN-4106 — the Change drawer: a heading, the default with its numbers, and the house pages', () => {
   const NUMBERS = { runs: 12, priced: 12, unpriced: 0, noTelemetry: 0, spendUsd: 6.48, typicalUsd: 0.54 };
   const withNumbers = (q) => ({ ...serverPanel(q), numbers: NUMBERS });
-  const opened = { status: 'idle', live: false, headerHtml: '', sessions: PLAN_NEXT };
+  const opened = { status: 'idle', live: false, headerHtml: '', attempts: PLAN_NEXT };
   const openDrawer = async (t, loadOver = {}) => {
     const { c } = await mount(t, {}, { opened, previewFor: () => null, ...loadOver });
     await c.click({ action: 'change-run' });
@@ -741,7 +741,7 @@ describe('LIN-4106 — the Change drawer: a heading, the default with its number
 
 describe('LIN-4106 — Home\'s opened box says its last run once, in the state line', () => {
   test('no raw "Last:" clause under the run box; the count button stays', async (t) => {
-    const { c } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', sessions: PLAN_NEXT } });
+    const { c } = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', attempts: PLAN_NEXT } });
     assert.equal(/Last: /.test(c.innerHTML), false, 'the raw state words are not repeated under the box');
     assert.match(c.innerHTML, /data-testid="opened-task-all"/);
   });
@@ -749,10 +749,10 @@ describe('LIN-4106 — Home\'s opened box says its last run once, in the state l
   // Review item 2: with "Last: … ·" gone, a bare "All 13" read as a fragment. The button says what it opens, in words.
   test('the way to the runs is plain words: "The only run" for one, "All N runs" for several', async (t) => {
     const label = (html) => /data-testid="opened-task-all">([^<]*)</.exec(html)[1];
-    const one = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', sessions: PLAN_NEXT } });
+    const one = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', attempts: PLAN_NEXT } });
     assert.equal(label(one.c.innerHTML), 'The only run');
     assert.match(one.c.innerHTML, /data-action="all-sessions" data-testid="opened-task-all"/, 'the hooks stay');
-    const many = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', sessions: { ...PLAN_NEXT, count: 13 } } });
+    const many = await mount(t, {}, { opened: { status: 'idle', live: false, headerHtml: '', attempts: { ...PLAN_NEXT, count: 13 } } });
     assert.equal(label(many.c.innerHTML), 'All 13 runs');
   });
 });

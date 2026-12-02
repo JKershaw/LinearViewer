@@ -8,13 +8,13 @@
  *
  * Client witnesses (public/prompt-section.js is a native module (LIN-4463 piece 5), imported over the fake DOM): one run box holds the step,
  * why it is next, Run, then what it runs on; a running task names its state once, with Stop beside Watch; a new user's
- * Home says no "idle" or "No sessions yet"; a container's Run dispatches the subtask, and its opened task names it.
+ * Home says no "idle" or "No runs yet"; a container's Run dispatches the subtask, and its opened task names it.
  */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { USUAL_STAGES, SPINE } from '../../lib/run-view.js';
 import { standingOfLoops } from './helpers/question-records.js';
-import { buildRowStates, buildTaskPageModel, nextStepOf, waitingForOf, sessionSummaryOf } from '../../lib/task-page-loader.js';
+import { buildRowStates, buildTaskPageModel, nextStepOf, waitingForOf, attemptSummaryOf } from '../../lib/task-page-loader.js';
 import { buildInProgressCountParts } from '../../lib/task-board-view.js';
 import { renderHomeStatus, renderTaskSubtasks } from '../../lib/render-task-page.js';
 import { promptSectionWorld } from './helpers/prompt-section-world.js';
@@ -24,10 +24,10 @@ import { promptSectionWorld } from './helpers/prompt-section-world.js';
 // witnessed through the route (lin-4070-state-reads-gatherer.test.js), not here.
 const stateOf = (model) => taskStateOf(taskFactsOf({ model, now: NOW }));
 import { renderPage } from '../../lib/render.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 import { escapeHtml } from '../../lib/utils/html.js';
 import { needsAPerson, taskStateOf, taskFactsOf } from '../../lib/task-state.js';
-import { serverSessions, serverRow } from '../fixtures/task-decision.js';
+import { serverAttempts, serverRow } from '../fixtures/task-decision.js';
 import { stateBodyOf, stateIssue } from '../fixtures/state-route.js';
 import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 
@@ -74,14 +74,14 @@ const node = (identifier, stateType = 'started', children = [], extra = {}) => (
 });
 
 // LIN-4538: a ruling is an open question its run asked (the loop's decision), read as the question standing.
-function states({ roots, loops = {}, sessionsVisible = true }) {
+function states({ roots, loops = {}, attemptsVisible = true }) {
   return buildRowStates({
     roots,
     loopsByIdentifier: new Map(Object.entries(loops)),
     enrichLoop,
-    deriveSessionWaiting,
+    deriveRunWaiting,
     now: NOW,
-    sessionsVisible,
+    attemptsVisible,
     ruling: standingOfLoops(Object.values(loops).flat()),
   });
 }
@@ -124,13 +124,13 @@ describe('LIN-4010 — Plan review is a usual stage, after Plan', () => {
 
 describe('LIN-4010 — a waiting task is a ruling or a park', () => {
   test('a waiting session with an open ruling is "ruling"', () => {
-    const model = buildTaskPageModel({ identifier: 'LIN-60', loops: [rulingLoop({ issueIdentifier: 'LIN-60' })], ctx: null, enrichLoop, deriveSessionWaiting, ruling: standingOfLoops([rulingLoop({ issueIdentifier: 'LIN-60' })]), now: NOW });
+    const model = buildTaskPageModel({ identifier: 'LIN-60', loops: [rulingLoop({ issueIdentifier: 'LIN-60' })], ctx: null, enrichLoop, deriveRunWaiting, ruling: standingOfLoops([rulingLoop({ issueIdentifier: 'LIN-60' })]), now: NOW });
     assert.equal(stateOf(model).state, 'needs-you', 'the gathered state is the wait');
     assert.equal(model.waitingFor, 'ruling');
   });
 
   test('a waiting session with no structured question is "parked"', () => {
-    const model = buildTaskPageModel({ identifier: 'LIN-61', loops: [parkLoop({ issueIdentifier: 'LIN-61' })], ctx: null, enrichLoop, deriveSessionWaiting, ruling: standingOfLoops([parkLoop({ issueIdentifier: 'LIN-61' })]), now: NOW });
+    const model = buildTaskPageModel({ identifier: 'LIN-61', loops: [parkLoop({ issueIdentifier: 'LIN-61' })], ctx: null, enrichLoop, deriveRunWaiting, ruling: standingOfLoops([parkLoop({ issueIdentifier: 'LIN-61' })]), now: NOW });
     assert.equal(stateOf(model).state, 'parked', 'the gathered state is the park');
     assert.equal(model.waitingFor, 'parked');
   });
@@ -223,18 +223,18 @@ describe('LIN-4010 — Home\'s state is one line, with no "Harbour:" label', () 
   });
 
   test('no "Harbour:" label in Home\'s line; the task page keeps its own status', () => {
-    const model = buildTaskPageModel({ identifier: 'LIN-82', loops: [], ctx: null, enrichLoop, deriveSessionWaiting, now: NOW });
+    const model = buildTaskPageModel({ identifier: 'LIN-82', loops: [], ctx: null, enrichLoop, deriveRunWaiting, now: NOW });
     assert.equal(renderHomeStatus(model, { now: NOW, taskState: stateOf(model) }).includes('Harbour:'), false);
   });
 
   test('sessions.offered carries the reason the box says, for a failed step', () => {
-    const model = buildTaskPageModel({ identifier: 'LIN-83', loops: [doneLoop('plan', { issueIdentifier: 'LIN-83' }), failedLoop('plan-review', { issueIdentifier: 'LIN-83' })], ctx: null, enrichLoop, deriveSessionWaiting, now: NOW });
-    assert.equal(sessionSummaryOf(model).offered.reason, 'failed last time, so it runs again');
+    const model = buildTaskPageModel({ identifier: 'LIN-83', loops: [doneLoop('plan', { issueIdentifier: 'LIN-83' }), failedLoop('plan-review', { issueIdentifier: 'LIN-83' })], ctx: null, enrichLoop, deriveRunWaiting, now: NOW });
+    assert.equal(attemptSummaryOf(model).offered.reason, 'failed last time, so it runs again');
   });
 
   // LIN-4010 review (finding 1): a running task names its state once, in the running box, so Home's line is left out.
   test('a running task has no Home state line: the running box says it once', () => {
-    const model = { status: 'running', sentence: 'Build running for 1s.', sentenceAt: null, sessions: [{ kind: 'implementation', state: 'running' }] };
+    const model = { status: 'running', sentence: 'Build running for 1s.', sentenceAt: null, attempts: [{ kind: 'implementation', state: 'running' }] };
     assert.equal(renderHomeStatus(model, { now: NOW, taskState: taskStateOf({ running: { words: 'Build running' } }) }), '');
   });
 
@@ -243,7 +243,7 @@ describe('LIN-4010 — Home\'s state is one line, with no "Harbour:" label', () 
   test('an idle task with sessions says the task page\'s sentence on Home; no "No session running." and no raw Last clause', () => {
     const model = {
       status: 'idle', sentence: 'Last run: Plan finished just now · the only run', sentenceAt: '2026-10-29T10:03:00.000Z',
-      sessions: [{ kind: 'plan', state: 'done' }], waitingFor: null,
+      attempts: [{ kind: 'plan', state: 'done' }], waitingFor: null,
     };
     const html = renderHomeStatus(model, { now: NOW, taskState: taskStateOf({}) });
     assert.match(html, /data-testid="home-task-sentence"[^>]*>Last run: Plan finished just now · the only run</);
@@ -251,10 +251,10 @@ describe('LIN-4010 — Home\'s state is one line, with no "Harbour:" label', () 
     assert.equal(html.includes('Last:'), false);
   });
 
-  // LIN-4024 (items 9 and 20): "idle · No sessions yet." led the box and, on a parent with work under it, read as if
+  // LIN-4024 (items 9 and 20): "idle · No runs yet." led the box and, on a parent with work under it, read as if
   // nothing was happening. The run box's "the next step for this task" is the one statement, so Home has no line here.
   test('an idle task with no sessions has no Home state line: the run box says the next step', () => {
-    const model = { status: 'idle', sentence: 'No sessions yet.', sentenceAt: null, sessions: [], waitingFor: null };
+    const model = { status: 'idle', sentence: 'No runs yet.', sentenceAt: null, attempts: [], waitingFor: null };
     assert.equal(renderHomeStatus(model, { now: NOW, taskState: taskStateOf({}) }), '');
   });
 
@@ -263,7 +263,7 @@ describe('LIN-4010 — Home\'s state is one line, with no "Harbour:" label', () 
   describe('the parent\'s own idle line is withheld when a subtask needs attention (LIN-4024 / LIN-4071)', () => {
     const idleParent = (over = {}) => ({
       status: 'idle', sentence: 'No session running. Last: Plan done just now.', sentenceAt: '2026-10-29T10:03:00.000Z',
-      sessions: [{ kind: 'plan', state: 'done' }], waitingFor: null, ...over,
+      attempts: [{ kind: 'plan', state: 'done' }], waitingFor: null, ...over,
     });
     const attention = { identifier: 'LIN-2', words: 'needs you' };
     const withAttention = { state: 'next', attention };
@@ -290,10 +290,10 @@ describe('LIN-4010 — Home\'s state is one line, with no "Harbour:" label', () 
 
 // ─── a new user's Home ───────────────────────────────────────────────────────
 
-describe('LIN-4010 — a new user\'s Home shows no "idle" or "No sessions yet"', () => {
+describe('LIN-4010 — a new user\'s Home shows no "idle" or "No runs yet"', () => {
   test('a copy-first viewer\'s rows read the tracker alone, and the page has neither words', () => {
     const roots = [node('LIN-90', 'started'), node('LIN-91', 'unstarted')];
-    const rowStates = states({ roots, sessionsVisible: false });
+    const rowStates = states({ roots, attemptsVisible: false });
     const html = renderPage(
       [{ project: { id: 'proj-1', name: 'Alpha', content: null }, incomplete: roots, completed: [], completedCount: 0 }],
       [{ projectName: 'Alpha', roots }],
@@ -302,7 +302,7 @@ describe('LIN-4010 — a new user\'s Home shows no "idle" or "No sessions yet"',
       { urlKey: 'acme', workspace: { urlKey: 'acme', provider: 'linear' }, rowStates, featureFlags: {} },
     );
     assert.doesNotMatch(html, /\bidle\b/, 'no idle on the whole page');
-    assert.doesNotMatch(html, /No sessions yet/, 'no "No sessions yet" on the whole page');
+    assert.doesNotMatch(html, /No runs yet/, 'no "No runs yet" on the whole page');
   });
 });
 
@@ -310,7 +310,7 @@ describe('LIN-4010 — a new user\'s Home shows no "idle" or "No sessions yet"',
 
 async function loadClient(t, { stateBody = null, previewBody = null, presetsBody = [], panelHtml = '', container = false } = {}) {
   // LIN-4016: the state body is the server's (its `sessions` carry the decision: queued, busy, action and canStop).
-  if (stateBody && stateBody.sessions) stateBody = { ...stateBody, sessions: serverSessions(stateBody.sessions, { container }) };
+  if (stateBody && stateBody.attempts) stateBody = { ...stateBody, attempts: serverAttempts(stateBody.attempts, { container }) };
   const calls = { api: [], dispatch: [], post: [] };
   const window = {
     escapeHtml: (x) => (x == null ? '' : escapeHtml(String(x))),
@@ -363,7 +363,7 @@ const PLAN_NEXT = {
 describe('LIN-4010 — the client: one run box, the state once, a new user\'s line, a container\'s run', () => {
   test('the run box holds the step, why it is next, Run, then what it runs on, in that order', async (t) => {
     const { PromptSection, makeContainer } = await loadClient(t, {
-      stateBody: { status: 'idle', live: false, homeStatusHtml: '<p>idle</p>', sessions: PLAN_NEXT },
+      stateBody: { status: 'idle', live: false, homeStatusHtml: '<p>idle</p>', attempts: PLAN_NEXT },
       previewBody: { kind: 'plan-review', harness: 'claude-code', words: {}, sources: {}, group: null, description: 'Review the plan before anything is built on it.' },
     });
     const c = makeContainer();
@@ -380,7 +380,7 @@ describe('LIN-4010 — the client: one run box, the state once, a new user\'s li
   });
 
   test('a stage word is used for Another step, not the template name', async (t) => {
-    const { PromptSection, makeContainer } = await loadClient(t, { stateBody: { status: 'idle', live: false, sessions: PLAN_NEXT } });
+    const { PromptSection, makeContainer } = await loadClient(t, { stateBody: { status: 'idle', live: false, attempts: PLAN_NEXT } });
     const c = makeContainer();
     PromptSection.init(c, { ...HOME });
     await flush();
@@ -394,7 +394,7 @@ describe('LIN-4010 — the client: one run box, the state once, a new user\'s li
   test('a running task names its state once: the running box, Stop beside Watch, and no "Last" line', async (t) => {
     const running = { loopId: 'l1', kind: 'implementation', label: 'Build', state: 'running', since: '2026-10-29T10:00:00.000Z', target: 'cli' };
     const { PromptSection, makeContainer } = await loadClient(t, {
-      stateBody: { status: 'running', live: true, homeStatusHtml: '<p>STATE-LINE</p>', sessions: { count: 2, next: { kind: 'review', label: 'Review' }, last: { label: 'Build', state: 'running', at: null }, running, offered: null, busy: true, excluded: [] } },
+      stateBody: { status: 'running', live: true, homeStatusHtml: '<p>STATE-LINE</p>', attempts: { count: 2, next: { kind: 'review', label: 'Review' }, last: { label: 'Build', state: 'running', at: null }, running, offered: null, busy: true, excluded: [] } },
     });
     const c = makeContainer();
     PromptSection.init(c, HOME);
@@ -407,12 +407,12 @@ describe('LIN-4010 — the client: one run box, the state once, a new user\'s li
   });
 
   test('a new user\'s opened task says the tracker word and no session words', async (t) => {
-    const { PromptSection, makeContainer } = await loadClient(t, { stateBody: { status: 'idle', live: false, homeStatusHtml: '<p>No sessions yet.</p>', sessions: { count: 0 } } });
+    const { PromptSection, makeContainer } = await loadClient(t, { stateBody: { status: 'idle', live: false, homeStatusHtml: '<p>No runs yet.</p>', attempts: { count: 0 } } });
     const c = makeContainer();
     PromptSection.init(c, { ...HOME, dispatchEnabled: false });
     await flush(); await flush();
     assert.match(c.innerHTML, /data-testid="opened-task-copy-state">In progress · No prompt copied from here yet\./);
-    assert.equal(/idle|No sessions yet/.test(c.innerHTML), false);
+    assert.equal(/idle|No runs yet/.test(c.innerHTML), false);
   });
 
   // LIN-4024 (John, 29 Oct): a container's opened task runs on the container. Its one action is Run to PR, which starts
@@ -420,7 +420,7 @@ describe('LIN-4010 — the client: one run box, the state once, a new user\'s li
   test('a container: no stage step is offered, the state read is the container\'s own, and its one action is Run to PR', async (t) => {
     const { PromptSection, calls, makeContainer } = await loadClient(t, {
       container: true,
-      stateBody: { status: 'idle', live: false, homeStatusHtml: '<p>idle</p>', sessions: { ...PLAN_NEXT, offered: { kind: 'research', label: 'Research', why: 'usual', failed: false, reason: 'the next step for this task' }, next: { kind: 'research', label: 'Research' } } },
+      stateBody: { status: 'idle', live: false, homeStatusHtml: '<p>idle</p>', attempts: { ...PLAN_NEXT, offered: { kind: 'research', label: 'Research', why: 'usual', failed: false, reason: 'the next step for this task' }, next: { kind: 'research', label: 'Research' } } },
       previewBody: { kind: 'research', harness: 'claude-code', words: {}, sources: {}, group: null },
     });
     const c = makeContainer();
@@ -440,7 +440,7 @@ describe('LIN-4010 — the client: one run box, the state once, a new user\'s li
   test('a container whose subtask needs you states that from /state\'s attention, and paints no own line the server withheld', async (t) => {
     const { PromptSection, makeContainer } = await loadClient(t, {
       stateBody: {
-        status: 'idle', live: false, homeStatusHtml: '', sessions: PLAN_NEXT,
+        status: 'idle', live: false, homeStatusHtml: '', attempts: PLAN_NEXT,
         attention: { identifier: 'LIN-99', title: 'Models rows', state: 'needs-you', lead: 'A subtask needs you', detail: '', words: 'A subtask needs you: LIN-99' },
       },
     });
@@ -453,7 +453,7 @@ describe('LIN-4010 — the client: one run box, the state once, a new user\'s li
 
   test('a container with no subtask waiting keeps its own line', async (t) => {
     const { PromptSection, makeContainer } = await loadClient(t, {
-      stateBody: { status: 'idle', live: false, homeStatusHtml: '<p>OWN-IDLE-LINE</p>', sessions: PLAN_NEXT },
+      stateBody: { status: 'idle', live: false, homeStatusHtml: '<p>OWN-IDLE-LINE</p>', attempts: PLAN_NEXT },
     });
     const c = makeContainer();
     PromptSection.init(c, { ...HOME, row: serverRow({ container: true }) });
@@ -465,7 +465,7 @@ describe('LIN-4010 — the client: one run box, the state once, a new user\'s li
   // LIN-4024 (look): a new user's one action is a solid "Write the prompt", and the step line has no stray leading dot.
   // LIN-4103 (Item 5): before the prompt is written, no stage is named on screen; the step line gives the reason only.
   test('copy-first: the Write the prompt button is the primary, and no stage is named before the prompt is written', async (t) => {
-    const { PromptSection, makeContainer } = await loadClient(t, { stateBody: { status: 'idle', live: false, homeStatusHtml: '<p>No sessions yet.</p>', sessions: { count: 0 } } });
+    const { PromptSection, makeContainer } = await loadClient(t, { stateBody: { status: 'idle', live: false, homeStatusHtml: '<p>No runs yet.</p>', attempts: { count: 0 } } });
     const c = makeContainer();
     PromptSection.init(c, { ...HOME, dispatchEnabled: false, issue: { ...HOME.issue, stateType: 'backlog' }, row: serverRow({ stateType: 'backlog' }) });
     await flush(); await flush();
@@ -477,14 +477,14 @@ describe('LIN-4010 — the client: one run box, the state once, a new user\'s li
   // LIN-4024: a task waiting on a question shows the owner's card in the state block; no card when the server sends none.
   test('a waiting task shows its question card in the state block, and no slot when the server sends no card', async (t) => {
     const card = '<div class="sess-qcard" data-testid="session-question-card" data-url-key="acme"><p data-testid="session-question-card-question">Which key?</p></div>';
-    const waiting = await loadClient(t, { stateBody: { status: 'waiting', live: false, homeStatusHtml: '<p>needs you</p>', questionHtml: card, sessions: PLAN_NEXT } });
+    const waiting = await loadClient(t, { stateBody: { status: 'waiting', live: false, homeStatusHtml: '<p>needs you</p>', questionHtml: card, attempts: PLAN_NEXT } });
     const c = waiting.makeContainer();
     waiting.PromptSection.init(c, HOME);
     await flush(); await flush();
     assert.match(c.innerHTML, /data-question-slot(?:="")?>\s*<div class="sess-qcard" data-testid="session-question-card"/, 'the card is in its slot');
     assert.match(c.innerHTML, /data-testid="opened-task-state"/, 'the card sits in the state block');
 
-    const quiet = await loadClient(t, { stateBody: { status: 'idle', live: false, homeStatusHtml: '<p>idle</p>', questionHtml: '', sessions: PLAN_NEXT } });
+    const quiet = await loadClient(t, { stateBody: { status: 'idle', live: false, homeStatusHtml: '<p>idle</p>', questionHtml: '', attempts: PLAN_NEXT } });
     const d = quiet.makeContainer();
     quiet.PromptSection.init(d, HOME);
     await flush(); await flush();
@@ -493,7 +493,7 @@ describe('LIN-4010 — the client: one run box, the state once, a new user\'s li
 
   test('Escape closes the Change drawer and returns focus to its Change button (witnessed by the close action)', async (t) => {
     const { PromptSection, makeContainer } = await loadClient(t, {
-      stateBody: { status: 'idle', live: false, sessions: PLAN_NEXT },
+      stateBody: { status: 'idle', live: false, attempts: PLAN_NEXT },
       // The Change button is drawn in the Runs on line, which waits for a preview; without one the line reads "Working out".
       previewBody: { kind: 'plan-review', harness: 'claude-code', words: { model: 'Sonnet' }, sources: { model: 'job' }, group: null, stepLabel: 'Plan review' },
     });
@@ -514,7 +514,7 @@ describe('LIN-4010 — the client: one run box, the state once, a new user\'s li
       stateBody: {
         status: 'running', live: true, homeStatusHtml: '', headerHtml: '<p>Build running for 1s.</p>',
         stripHtml: '<li class="task-strip-chip"><span class="task-strip-name">Build</span> <span class="task-strip-state">1s<span class="task-strip-srword"> running</span></span></li>',
-        sessions: { count: 1, next: { kind: 'review', label: 'Review' }, last: null, running, offered: null, busy: true, excluded: [] },
+        attempts: { count: 1, next: { kind: 'review', label: 'Review' }, last: null, running, offered: null, busy: true, excluded: [] },
       },
     });
     const c = makeContainer();
@@ -534,7 +534,7 @@ describe('LIN-4010 — the client: one run box, the state once, a new user\'s li
       { identifier: 'LIN-44', title: 'Second', state: { name: 'Todo', type: 'unstarted' } },
     ], { urlKey: 'acme', source: 'linear' });
     const { PromptSection, makeContainer, calls } = await loadClient(t, {
-      stateBody: { status: 'idle', live: false, homeStatusHtml: '', headerHtml: '', stripHtml: '', subtasksHtml, sessions: PLAN_NEXT },
+      stateBody: { status: 'idle', live: false, homeStatusHtml: '', headerHtml: '', stripHtml: '', subtasksHtml, attempts: PLAN_NEXT },
     });
     const c = makeContainer();
     PromptSection.init(c, HOME);
@@ -550,7 +550,7 @@ describe('LIN-4010 — the client: one run box, the state once, a new user\'s li
   test('LIN-4616: a copy-first viewer (no runner) sees the subtasks block too: a tracker fact, not a run\'s words', async (t) => {
     const subtasksHtml = renderTaskSubtasks([{ identifier: 'LIN-43', title: 'First', state: { name: 'Todo', type: 'unstarted' } }], { urlKey: 'acme', source: 'linear' });
     const { PromptSection, makeContainer } = await loadClient(t, {
-      stateBody: { status: 'idle', live: false, homeStatusHtml: '', headerHtml: '', stripHtml: '', subtasksHtml, sessions: PLAN_NEXT },
+      stateBody: { status: 'idle', live: false, homeStatusHtml: '', headerHtml: '', stripHtml: '', subtasksHtml, attempts: PLAN_NEXT },
     });
     const c = makeContainer();
     PromptSection.init(c, { ...HOME, dispatchEnabled: false });
@@ -561,7 +561,7 @@ describe('LIN-4010 — the client: one run box, the state once, a new user\'s li
 
   test('LIN-4616: a task whose /state carries no subtasks block shows none', async (t) => {
     const { PromptSection, makeContainer } = await loadClient(t, {
-      stateBody: { status: 'idle', live: false, homeStatusHtml: '', headerHtml: '', stripHtml: '', subtasksHtml: '', sessions: PLAN_NEXT },
+      stateBody: { status: 'idle', live: false, homeStatusHtml: '', headerHtml: '', stripHtml: '', subtasksHtml: '', attempts: PLAN_NEXT },
     });
     const c = makeContainer();
     PromptSection.init(c, HOME);
@@ -573,7 +573,7 @@ describe('LIN-4010 — the client: one run box, the state once, a new user\'s li
   test('a container\'s running box: Watch links to the container it runs on', async (t) => {
     const running = { loopId: 'l9', kind: 'research', label: 'Research', state: 'running', since: '2026-10-29T10:00:00.000Z', target: 'cli' };
     const { PromptSection, makeContainer } = await loadClient(t, {
-      stateBody: { status: 'running', live: true, homeStatusHtml: '', headerHtml: '', sessions: { count: 1, running, next: null, last: null, offered: null, busy: true, excluded: [] } },
+      stateBody: { status: 'running', live: true, homeStatusHtml: '', headerHtml: '', attempts: { count: 1, running, next: null, last: null, offered: null, busy: true, excluded: [] } },
     });
     const c = makeContainer();
     PromptSection.init(c, { ...HOME, row: serverRow({ container: true }) });
@@ -585,7 +585,7 @@ describe('LIN-4010 — the client: one run box, the state once, a new user\'s li
   test('Stop on a container posts the container it runs on', async (t) => {
     const running = { loopId: 'l9', kind: 'research', label: 'Research', state: 'running', since: '2026-10-29T10:00:00.000Z', target: 'cli' };
     const { PromptSection, calls, makeContainer } = await loadClient(t, {
-      stateBody: { status: 'running', live: true, homeStatusHtml: '', headerHtml: '', sessions: { count: 1, running, next: null, last: null, offered: null, busy: true, excluded: [] } },
+      stateBody: { status: 'running', live: true, homeStatusHtml: '', headerHtml: '', attempts: { count: 1, running, next: null, last: null, offered: null, busy: true, excluded: [] } },
     });
     const c = makeContainer();
     PromptSection.init(c, { ...HOME, row: serverRow({ container: true }) });
@@ -603,7 +603,7 @@ describe('LIN-4010 — the client: one run box, the state once, a new user\'s li
   // this run" reveals the existing decision panel, which stays in the drawer, hidden until it is asked for.
   test('Change is a choice: a default card, preset cards, and "Choose for this run" reveals the decision panel', async (t) => {
     const { PromptSection, makeContainer } = await loadClient(t, {
-      stateBody: { status: 'idle', live: false, sessions: PLAN_NEXT },
+      stateBody: { status: 'idle', live: false, attempts: PLAN_NEXT },
       previewBody: { kind: 'plan-review', harness: 'claude-code', words: { model: 'Sonnet' }, sources: { model: 'job' }, group: null, stepLabel: 'Plan review' },
       presetsBody: [{ id: 'p1', name: 'Quick' }],
     });
@@ -622,7 +622,7 @@ describe('LIN-4010 — the client: one run box, the state once, a new user\'s li
   // LIN-4010 review (finding 3): a copy-first viewer's runner line is the view's own foot (inside the Home box), not a
   // line the server appends after the folds.
   test('the copy-first view carries the runner line as its foot', async (t) => {
-    const { PromptSection, makeContainer } = await loadClient(t, { stateBody: { status: 'idle', live: false, sessions: { count: 0 } } });
+    const { PromptSection, makeContainer } = await loadClient(t, { stateBody: { status: 'idle', live: false, attempts: { count: 0 } } });
     const c = makeContainer();
     PromptSection.init(c, { ...HOME, dispatchEnabled: false });
     await flush(); await flush();
@@ -632,7 +632,7 @@ describe('LIN-4010 — the client: one run box, the state once, a new user\'s li
   // keeps the Preset row and the decision panel open, with no cards and no "Choose for this run".
   test('the task surface\'s Change panel is unchanged: a Preset row, the decision panel visible, no cards, no choose toggle', async (t) => {
     const { PromptSection, makeContainer } = await loadClient(t, {
-      stateBody: { status: 'idle', live: false, sessions: PLAN_NEXT },
+      stateBody: { status: 'idle', live: false, attempts: PLAN_NEXT },
       previewBody: { kind: 'plan-review', harness: 'claude-code', words: { model: 'Sonnet' }, sources: { model: 'job' }, group: null, stepLabel: 'Plan review' },
       presetsBody: [{ id: 'p1', name: 'Quick' }],
       panelHtml: '<div data-testid="decision-panel-body">DECISION PANEL</div>',

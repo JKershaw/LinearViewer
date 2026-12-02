@@ -76,13 +76,13 @@ async function seedOpenRun(page, urlKey) {
   return workerId;
 }
 
-async function sessionIdOf(page, urlKey) {
+async function runIdOfLoop(page, urlKey) {
   const resp = await page.request.get(`/workspace/${urlKey}/api/dashboard/sessions`);
   expect(resp.status(), `sessions feed failed: ${await resp.text()}`).toBe(200);
   const body = await resp.json();
-  const seeded = [...(body.active || []), ...(body.recent || [])].find((s) => String(s.sessionId || '').length > 0);
+  const seeded = [...(body.active || []), ...(body.recent || [])].find((s) => String(s.runId || '').length > 0);
   expect(seeded, `no reconstructed session in the feed: ${JSON.stringify(body.counts)}`).toBeTruthy();
-  return seeded.sessionId;
+  return seeded.runId;
 }
 
 test.describe('LIN-4560: the run page and Dispatch load their page scripts as modules', () => {
@@ -93,7 +93,7 @@ test.describe('LIN-4560: the run page and Dispatch load their page scripts as mo
   });
 
   test('run page: session.js is a module, its DOMContentLoaded handler draws the transcript, the wall clock ticks, and the page throws nothing', async ({ page, workerUrlKey }) => {
-    const sessionId = await sessionIdOf(page, workerUrlKey);
+    const sessionId = await runIdOfLoop(page, workerUrlKey);
     const errors = watchErrors(page);
     const scripts = await watchScripts(page);
     const res = await page.goto(`/workspace/${workerUrlKey}/observation/run/${encodeURIComponent(sessionId)}`);

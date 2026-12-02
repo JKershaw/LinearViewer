@@ -3,7 +3,7 @@ import { localSeedId } from '../fixtures/local-harness.js';
 import { expectNoClippedOverflow } from '../helpers.js';
 import { sealedDescription } from '../helpers/sealed-description.js';
 
-// LIN-4405: "Sessions on one clock" on the task page, at a 390px phone and on desktop.
+// LIN-4405: "Steps on one clock" on the task page, at a 390px phone and on desktop.
 //
 // A local-provider workspace backs the tracker read, and the sessions are real dispatch rows driven through the
 // consumer take + feedback flow (as task-page.spec.js seeds them), with per-request usage posted through the runner's
@@ -78,13 +78,13 @@ async function seedTwoSessions(page) {
 const section = page => page.locator('[data-testid="task-timeline"]');
 const lanes = page => page.locator('[data-testid="task-timeline-lane"]');
 
-test.describe('Sessions on one clock (LIN-4405)', () => {
+test.describe('Steps on one clock (LIN-4405)', () => {
   test('at 390px: every session on one clock, labels above full-width tracks, no horizontal scroll, a lane opens to its dispatches', async ({ page }) => {
     await page.setViewportSize(PHONE);
     await seedTwoSessions(page);
     await page.goto(`/workspace/${URL_KEY}/task/LOCAL-TL1`);
 
-    await expect(section(page).locator('h2')).toHaveText('Sessions on one clock');
+    await expect(section(page).locator('h2')).toHaveText('Steps on one clock');
     await expect(lanes(page)).toHaveCount(2);
     await expect(lanes(page).nth(0)).toHaveAttribute('data-kind', 'plan');
     await expect(lanes(page).nth(1)).toHaveAttribute('data-kind', 'implementation');

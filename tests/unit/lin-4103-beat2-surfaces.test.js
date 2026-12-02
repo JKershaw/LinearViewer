@@ -14,10 +14,10 @@
  */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildRowStates, buildTaskPageModel, buildTaskStages, nextStepOf, sessionSummaryOf } from '../../lib/task-page-loader.js';
+import { buildRowStates, buildTaskPageModel, buildTaskStages, nextStepOf, attemptSummaryOf } from '../../lib/task-page-loader.js';
 import { rollUpRow, taskStateOf } from '../../lib/task-state.js';
 import { renderStageStrip, renderTaskTrack, renderNextLine } from '../../lib/render-task-page.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 import { createHomeRowStates } from '../../lib/home-row-states.js';
 import { inReadWindow } from '../../lib/read-horizon.js';
 import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
@@ -57,7 +57,7 @@ const node = (identifier, type = 'started', children = []) => ({
 
 function states(roots, loops = {}) {
   return buildRowStates({
-    roots, loopsByIdentifier: new Map(Object.entries(loops)), enrichLoop, deriveSessionWaiting, now: NOW, sessionsVisible: true,
+    roots, loopsByIdentifier: new Map(Object.entries(loops)), enrichLoop, deriveRunWaiting, now: NOW, attemptsVisible: true,
   });
 }
 
@@ -67,7 +67,7 @@ function modelOf(identifier, loops, trackerType = 'started') {
     loops,
     ctx: { issue: { identifier, title: identifier, state: { type: trackerType } }, parent: null, children: [] },
     enrichLoop,
-    deriveSessionWaiting,
+    deriveRunWaiting,
     ruling: null,
     now: NOW,
   });
@@ -107,12 +107,12 @@ describe('W-A rows say no guessed step', () => {
 describe('W-B the stage strip and the task-page track draw no ahead stage', () => {
   test('buildTaskStages for a never-run task has no ahead stage', () => {
     const model = modelOf('LIN-20', []);
-    assert.deepEqual(buildTaskStages(model.sessions, { trackerType: 'started' }), []);
+    assert.deepEqual(buildTaskStages(model.attempts, { trackerType: 'started' }), []);
   });
 
   test('after research only, no stage is ahead: the stages are the sessions that ran', () => {
     const model = modelOf('LIN-21', [doneLoop('research', { issueIdentifier: 'LIN-21' })]);
-    const stages = buildTaskStages(model.sessions, { trackerType: 'started' });
+    const stages = buildTaskStages(model.attempts, { trackerType: 'started' });
     assert.ok(stages.every((st) => st.state !== 'ahead'), 'no ahead stage');
     assert.deepEqual(stages.map((st) => st.kind), ['research']);
   });
@@ -198,34 +198,34 @@ describe('W-G a queue record is not a running run (beat 4)', () => {
 
   test('the box has no running session for a queue record', () => {
     const model = modelOf('LIN-89', [loop({ issueIdentifier: 'LIN-89', kind: 'custom', loopId: 'c2', lineageId: 'c2' })]);
-    assert.equal(sessionSummaryOf(model).running, null);
+    assert.equal(attemptSummaryOf(model).running, null);
   });
 });
 
 describe('W-E the offer is a fact: no usual-stage guess and no "comes next" for a task nothing ran on', () => {
   test('nextStepOf offers nothing for a never-run task or after research (no usual-stage guess)', () => {
-    assert.equal(nextStepOf(modelOf('LIN-60', []).sessions, 'started'), null);
-    assert.equal(nextStepOf(modelOf('LIN-61', [doneLoop('research', { issueIdentifier: 'LIN-61' })]).sessions, 'started'), null);
+    assert.equal(nextStepOf(modelOf('LIN-60', []).attempts, 'started'), null);
+    assert.equal(nextStepOf(modelOf('LIN-61', [doneLoop('research', { issueIdentifier: 'LIN-61' })]).attempts, 'started'), null);
   });
 
   // LIN-3968 ruling (option a): a cancelled stage is offered again, as a fact and not a failure; run again and done, it clears.
   test('a stage whose latest session was undone is offered again, not as a failure; run again and done, it offers nothing', () => {
     const cancelled = loop({ issueIdentifier: 'LIN-62', kind: 'implementation', agentState: 'cancelled', terminalStatus: 'cancelled', historyStatus: 'resolved', resolvedAt: '2026-11-01T10:02:00.000Z' });
-    const again = nextStepOf(modelOf('LIN-62', [cancelled]).sessions, 'started');
+    const again = nextStepOf(modelOf('LIN-62', [cancelled]).attempts, 'started');
     assert.equal(again.kind, 'implementation');
     assert.equal(again.failed, false);
-    const cleared = nextStepOf(modelOf('LIN-62', [cancelled, doneLoop('implementation', { issueIdentifier: 'LIN-62', loopId: 'l2' })]).sessions, 'started');
+    const cleared = nextStepOf(modelOf('LIN-62', [cancelled, doneLoop('implementation', { issueIdentifier: 'LIN-62', loopId: 'l2' })]).attempts, 'started');
     assert.equal(cleared, null);
   });
 
   test('a failed stage is still offered as a fact (failed, again)', () => {
-    const step = nextStepOf(modelOf('LIN-63', [failedLoop('implementation', { issueIdentifier: 'LIN-63' })]).sessions, 'started');
+    const step = nextStepOf(modelOf('LIN-63', [failedLoop('implementation', { issueIdentifier: 'LIN-63' })]).attempts, 'started');
     assert.equal(step.failed, true);
     assert.equal(step.kind, 'implementation');
   });
 
-  test('sessionSummaryOf carries no guessed next step for a never-run task (the field is gone)', () => {
-    assert.equal('next' in sessionSummaryOf(modelOf('LIN-64', [])), false);
+  test('attemptSummaryOf carries no guessed next step for a never-run task (the field is gone)', () => {
+    assert.equal('next' in attemptSummaryOf(modelOf('LIN-64', [])), false);
   });
 
   test('the "what comes next" line for a never-run task says nothing has run, not that a step comes next', () => {
@@ -244,7 +244,7 @@ describe('W-F the 30-day window holds for the row; the strip keeps a 32-day-old 
     const old = failedLoop('implementation', { issueIdentifier: 'LIN-70', dispatchedAt: OLD, takenAt: OLD, resolvedAt: OLD, terminalCompletedAt: OLD });
     const homeRowStates = createHomeRowStates({
       getLoopsForWorkspace: async () => [old].filter((l) => inReadWindow(l.dispatchedAt, NOW)),
-      dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveSessionWaiting, now: () => NOW,
+      dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveRunWaiting, now: () => NOW,
     });
     const home = await homeRowStates({ urlKey: 'acme', issues: [node('LIN-70').issue], runControls: true });
     assert.equal(home.states.get('LIN-70').state, 'todo');
@@ -254,7 +254,7 @@ describe('W-F the 30-day window holds for the row; the strip keeps a 32-day-old 
   test('the strip keeps that session, dated: the stage carries its start, not a window cut', () => {
     const old = failedLoop('implementation', { issueIdentifier: 'LIN-71', dispatchedAt: OLD, takenAt: OLD, resolvedAt: OLD, terminalCompletedAt: OLD });
     const model = modelOf('LIN-71', [old]);
-    const stages = buildTaskStages(model.sessions, { trackerType: 'started' });
+    const stages = buildTaskStages(model.attempts, { trackerType: 'started' });
     assert.equal(stages.length, 1, 'the old session is still a stage');
     assert.ok(stages[0].startedAt, 'the stage is dated');
   });

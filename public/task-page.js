@@ -13,7 +13,7 @@
  * a done header truthfully (LIN-3324 Decisions: poll rule).
  *
  * The poll only ever requests the state URL. A second kind of request exists
- * (LIN-4405): the "Sessions on one clock" fragment (`data-timeline-url` on its
+ * (LIN-4405): the "Steps on one clock" fragment (`data-timeline-url` on its
  * section), re-read by `createTimelineRefresher` when a poll's `trackHtml`
  * changes or every 60 s while a lane runs, never more than once per 60 s
  * window, and never once the poll stops (hidden tab, 401, revoked link). Done is
@@ -156,7 +156,7 @@ function createPoller(o) {
 }
 
 /**
- * The "Sessions on one clock" refresher (LIN-4405). It asks for the fragment when the poll's `trackHtml` changes
+ * The "Steps on one clock" refresher (LIN-4405). It asks for the fragment when the poll's `trackHtml` changes
  * (`noteTrack`; the first value only seeds it, since the page load drew the same history) and, while the painted
  * timeline has a running lane (`isRunning`), once per window. Every reason is coalesced: at most one fetch per
  * `TIMELINE_WINDOW_MS`, a reason inside the window becomes one trailing fetch at its end, and nothing overlaps.
@@ -614,7 +614,7 @@ function init(doc) {
   var subtasksMount = doc.querySelector('[data-testid="task-page"] > [data-testid="task-page-subtasks-section"] > [data-testid="task-page-subtasks-mount"]');
   var rows = function () { return trackMount ? trackMount.querySelectorAll('.task-step') : []; };
   var memory = createOpenMemory(rows());
-  // LIN-4405: "Sessions on one clock", a direct child of the page (so a copy in ticket text is never it), captured here
+  // LIN-4405: "Steps on one clock", a direct child of the page (so a copy in ticket text is never it), captured here
   // before any Markdown renders.
   var timelineSection = doc.querySelector('[data-testid="task-page"] > [data-testid="task-timeline"][data-timeline-url]');
   var timelineMount = timelineSection ? timelineSection.querySelector(':scope > [data-testid="task-timeline-mount"]') : null;

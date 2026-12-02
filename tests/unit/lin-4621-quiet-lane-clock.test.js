@@ -278,7 +278,7 @@ test('an agent-status session that starts after the task\'s run ended still show
   // The step ended at T (0); a fresh agent-status session posted "working" at T+5min; now is T+6min.
   const done = stepLoop('fin-2', { task: 'LIN-AFTER', dispatched: -60, step: { state: 'done', status: 'done', completedAt: at(0), lastActivityAt: at(0) } });
   const feed = liveConsole.buildConsoleFeed({ statusItems: [statusWorking('LIN-AFTER', 5)], loops: [done] }, { now: T0 + 6 * 60_000 });
-  assert.deepEqual(feed.lanes.map(l => ({ task: l.task, sessionId: l.sessionId })), [{ task: 'LIN-AFTER', sessionId: null }], 'one status lane');
+  assert.deepEqual(feed.lanes.map(l => ({ task: l.task, runId: l.runId })), [{ task: 'LIN-AFTER', runId: null }], 'one status lane');
 });
 
 test('a task whose run is unfinished answers for itself: a newer agent-status "working" adds no lane beside its loop (finding-0bb4ce00)', () => {

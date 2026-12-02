@@ -13,7 +13,7 @@ import { standingOfLoops } from './helpers/question-records.js';
 import { buildRowStates, buildTaskPageModel, nextStepOf } from '../../lib/task-page-loader.js';
 import { taskStateOf, taskFactsOf, rollUpRow, needsAPerson } from '../../lib/task-state.js';
 import { parentNextOf } from '../../lib/recommendation-facts.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 
 const NOW = new Date('2026-11-01T10:06:00.000Z');
@@ -50,9 +50,9 @@ function states(roots, loops = {}) {
     roots,
     loopsByIdentifier: new Map(Object.entries(loops)),
     enrichLoop,
-    deriveSessionWaiting,
+    deriveRunWaiting,
     now: NOW,
-    sessionsVisible: true,
+    attemptsVisible: true,
     ruling: standingOfLoops(Object.values(loops).flat()),
   });
 }
@@ -64,7 +64,7 @@ function modelOf(identifier, loops, trackerType = 'started') {
     loops,
     ctx: { issue: { identifier, title: identifier, state: { type: trackerType } }, parent: null, children: [] },
     enrichLoop,
-    deriveSessionWaiting,
+    deriveRunWaiting,
     ruling: standingOfLoops(loops),
     now: NOW,
   });
@@ -73,7 +73,7 @@ function modelOf(identifier, loops, trackerType = 'started') {
 describe('how a failure is read (the fact that must survive the guess being removed)', () => {
   test('the newest failed stage is the offered step: failed, again, with its reason', () => {
     const loops = [doneLoop('research', { loopId: 'r1' }), failedLoop('implementation', { loopId: 'i1' })];
-    const step = nextStepOf(modelOf('LIN-1', loops).sessions, 'started');
+    const step = nextStepOf(modelOf('LIN-1', loops).attempts, 'started');
     assert.equal(step.kind, 'implementation');
     assert.equal(step.failed, true);
     assert.equal(step.why, 'again');
@@ -82,12 +82,12 @@ describe('how a failure is read (the fact that must survive the guess being remo
 
   test('a running session hides the failure: nothing is offered while a stage runs (busy)', () => {
     const loops = [failedLoop('implementation', { loopId: 'i1' }), loop({ kind: 'plan', loopId: 'p2' })];
-    assert.equal(nextStepOf(modelOf('LIN-1', loops).sessions, 'started'), null);
+    assert.equal(nextStepOf(modelOf('LIN-1', loops).attempts, 'started'), null);
   });
 
   test('a finished tracker word hides the failure: nothing is offered on a Done task', () => {
     const loops = [failedLoop('implementation', { loopId: 'i1' })];
-    assert.equal(nextStepOf(modelOf('LIN-1', loops, 'completed').sessions, 'completed'), null);
+    assert.equal(nextStepOf(modelOf('LIN-1', loops, 'completed').attempts, 'completed'), null);
   });
 
   test('a failed stage reads failed on its own row, with the stage label and "failed"', () => {
@@ -168,7 +168,7 @@ describe('what the states that stay read', () => {
 
   test('a copy-first viewer (no sessions) reads the tracker alone: a started task says nothing', () => {
     const s = buildRowStates({
-      roots: [node('LIN-95')], loopsByIdentifier: new Map(), enrichLoop, deriveSessionWaiting, now: NOW, sessionsVisible: false,
+      roots: [node('LIN-95')], loopsByIdentifier: new Map(), enrichLoop, deriveRunWaiting, now: NOW, attemptsVisible: false,
     });
     assert.equal(s.get('LIN-95').words, null);
     assert.equal(s.get('LIN-95').state, 'todo');

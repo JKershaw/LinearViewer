@@ -31,7 +31,7 @@ const NOW = Date.UTC(2026, 6, 9, 12, 0, 0); // 2026-07-09T12:00:00Z, fixed clock
 function sessionAt(id, offsetDays, extra = {}) {
   const ts = new Date(NOW - offsetDays * 86400000).toISOString();
   return {
-    sessionId: id,
+    runId: id,
     seedIssue: extra.seedIssue || 'LIN-1',
     tasksTouched: extra.tasksTouched || ['LIN-1'],
     dispatchedAt: ts,

@@ -556,7 +556,7 @@ test.describe('Autopilot Observation page (first-class)', () => {
       });
       const feed = (wake1State) => ({
         active: [{
-          sessionId: 'sess-fold-e2e', workspaceUrlKey: URL_KEY, workspaceName: 'Test',
+          runId: 'sess-fold-e2e', workspaceUrlKey: URL_KEY, workspaceName: 'Test',
           seedIssue: 'LIN-1486', seedTitle: 'Fold session', tasksTouched: ['LIN-1487'],
           status: 'in-progress', terminal: false, stale: false, standalone: false, taken: true,
           waiting: false, waitingMessage: null,

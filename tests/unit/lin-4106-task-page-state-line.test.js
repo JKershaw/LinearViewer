@@ -21,7 +21,7 @@ import { gatherTaskStates } from '../../lib/home-row-states.js';
 import { pageStatusOf } from '../../lib/task-state.js';
 import { standingOfLoops, openQuestionRowsOf } from './helpers/question-records.js';
 import { buildPromptOpts } from '../../lib/render-prompt-opts.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 
 const NOW = new Date('2026-10-06T14:30:00.000Z');
 const URL_KEY = 'acme';
@@ -37,27 +37,27 @@ describe('LIN-4106 — the last-run sentence says what the last run did, in plai
   const noWait = { waiting: false, message: null };
 
   test('finished, several runs: the last one, and the count of all runs', () => {
-    const header = deriveHeader({ sessions: [s('done', 'plan'), s('done', 'implementation'), s('done', 'close-out')], waiting: noWait, tracker: tracker('started'), now: NOW });
+    const header = deriveHeader({ attempts: [s('done', 'plan'), s('done', 'implementation'), s('done', 'close-out')], waiting: noWait, tracker: tracker('started'), now: NOW });
     assert.equal(header.sentence, 'Last run: Close-out finished 1 hour ago · all 3 runs');
   });
 
   test('finished, one run: the count reads as the only run', () => {
-    const header = deriveHeader({ sessions: [s('done', 'plan')], waiting: noWait, tracker: tracker('started'), now: NOW });
+    const header = deriveHeader({ attempts: [s('done', 'plan')], waiting: noWait, tracker: tracker('started'), now: NOW });
     assert.equal(header.sentence, 'Last run: Plan finished 1 hour ago · the only run');
   });
 
   test('failed as the last run: the stage, when, the message and the count', () => {
-    const header = deriveHeader({ sessions: [s('done', 'plan'), s('failed', 'review', { message: 'tests red' })], waiting: noWait, tracker: tracker('started'), now: NOW });
+    const header = deriveHeader({ attempts: [s('done', 'plan'), s('failed', 'review', { message: 'tests red' })], waiting: noWait, tracker: tracker('started'), now: NOW });
     assert.equal(header.sentence, 'Last run: Review failed 1 hour ago: tests red · all 2 runs');
   });
 
   test('an earlier failure, with a later run that finished, is not called the last run', () => {
-    const header = deriveHeader({ sessions: [s('failed', 'review', { message: 'tests red' }), s('done', 'implementation')], waiting: noWait, tracker: tracker('started'), now: NOW });
+    const header = deriveHeader({ attempts: [s('failed', 'review', { message: 'tests red' }), s('done', 'implementation')], waiting: noWait, tracker: tracker('started'), now: NOW });
     assert.equal(header.sentence, 'Review failed 1 hour ago: tests red');
   });
 
   test('running: the live run in plain words, with no machine word', () => {
-    const header = deriveHeader({ sessions: [s('done', 'plan'), s('running', 'implementation', { loop: { takenAt: '2026-10-06T14:02:00.000Z', dispatchedAt: '2026-10-06T14:00:00.000Z' }, endedAt: null })], waiting: noWait, tracker: tracker('started'), now: NOW });
+    const header = deriveHeader({ attempts: [s('done', 'plan'), s('running', 'implementation', { loop: { takenAt: '2026-10-06T14:02:00.000Z', dispatchedAt: '2026-10-06T14:00:00.000Z' }, endedAt: null })], waiting: noWait, tracker: tracker('started'), now: NOW });
     assert.equal(header.sentence, 'Build running for 28m.');
   });
 
@@ -67,14 +67,14 @@ describe('LIN-4106 — the last-run sentence says what the last run did, in plai
       [s('failed', 'review', { message: 'x' })],
       [s('done', 'plan'), s('cancelled', 'implementation')],
     ];
-    for (const sessions of cases) {
-      const { sentence } = deriveHeader({ sessions, waiting: noWait, tracker: tracker('started'), now: NOW });
+    for (const attempts of cases) {
+      const { sentence } = deriveHeader({ attempts, waiting: noWait, tracker: tracker('started'), now: NOW });
       assert.doesNotMatch(sentence, /\bdone\b|\bcompleted\b|\bclose-out\b/, sentence);
     }
   });
 
   test('a cancelled last run reads "was cancelled", the plain word for the state', () => {
-    const { sentence } = deriveHeader({ sessions: [s('done', 'plan'), s('cancelled', 'implementation')], waiting: noWait, tracker: tracker('started'), now: NOW });
+    const { sentence } = deriveHeader({ attempts: [s('done', 'plan'), s('cancelled', 'implementation')], waiting: noWait, tracker: tracker('started'), now: NOW });
     assert.equal(sentence, 'Last run: Build was cancelled 1 hour ago · all 2 runs');
   });
 });
@@ -99,9 +99,9 @@ describe('LIN-4106 — the task page has one state line: one pill, one sentence,
   // The page-load path: the loader gives the model the workspace's ruling standing, and the gather gives the state.
   function modelFor(loops, type = 'started') {
     const ruling = standingOfLoops(loops, { urlKey: URL_KEY });
-    const m = buildTaskPageModel({ identifier: 'LIN-50', loops, ctx: null, enrichLoop, deriveSessionWaiting, ruling, now: NOW });
+    const m = buildTaskPageModel({ identifier: 'LIN-50', loops, ctx: null, enrichLoop, deriveRunWaiting, ruling, now: NOW });
     m.questionRecords = openQuestionRowsOf(loops);
-    const state = gatherTaskStates({ roots: [{ issue: { identifier: 'LIN-50', state: { type } }, children: [] }], loops, ruling, at: NOW, enrichLoop, deriveSessionWaiting }).states.get('LIN-50');
+    const state = gatherTaskStates({ roots: [{ issue: { identifier: 'LIN-50', state: { type } }, children: [] }], loops, ruling, at: NOW, enrichLoop, deriveRunWaiting }).states.get('LIN-50');
     return { m, state };
   }
   const page = (m, state, viewer = 'owner', promptOpts = null) => renderTaskPage(m, {
@@ -154,9 +154,9 @@ describe('LIN-4106 — the ruling card comes before the run control and the stag
   test('a waiting task: the question sits before the run control and the stages', () => {
     const loops = [blocked()];
     const ruling = standingOfLoops(loops, { urlKey: URL_KEY });
-    const m = buildTaskPageModel({ identifier: 'LIN-50', loops, ctx: null, enrichLoop, deriveSessionWaiting, ruling, now: NOW });
+    const m = buildTaskPageModel({ identifier: 'LIN-50', loops, ctx: null, enrichLoop, deriveRunWaiting, ruling, now: NOW });
     m.questionRecords = openQuestionRowsOf(loops);
-    const state = gatherTaskStates({ roots: [{ issue: { identifier: 'LIN-50', state: { type: 'started' } }, children: [] }], loops, ruling, at: NOW, enrichLoop, deriveSessionWaiting }).states.get('LIN-50');
+    const state = gatherTaskStates({ roots: [{ issue: { identifier: 'LIN-50', state: { type: 'started' } }, children: [] }], loops, ruling, at: NOW, enrichLoop, deriveRunWaiting }).states.get('LIN-50');
     const html = renderTaskPage(m, {
       viewer: 'owner', urlKey: URL_KEY, binding: { source: 'linear' }, stateUrl: '/s', now: NOW, pageOptions: PAGE_OPTIONS, taskState: state, promptOpts: PROMPT_OPTS,
     });

@@ -4,7 +4,7 @@
  * Run with: node --test tests/unit/live-console-lane-facts.test.js
  *
  * Each block is a witness from the plan's Testing section: the lane facts (title,
- * stage, sessionId, waiting, waitingSince, waitingFor), the two waiting channels
+ * stage, runId, waiting, waitingSince, waitingFor), the two waiting channels
  * (agent-status `blocked` and the `[blocked]` marker, LIN-1005), the stage walk
  * over the fold chain, the derived stream moments and their dedupe (W1: a wait
  * time is read only behind the marker channel), paging over one pool, the dot's
@@ -17,9 +17,9 @@ import {
   buildConsoleFeed, buildConsoleEvents, deriveLoopEvents, pageEvents, FOLD_SKEW_MS, stageKindOf, freshMembers,
   chooseKeyLane, LANE_RANK,
 } from '../../lib/live-console.js';
-import { sessionIdByLoop, __internal } from '../../lib/pipeline-loops.js';
+import { runIdByLoop, __internal } from '../../lib/pipeline-loops.js';
 import { computeSupersededLoopIds } from '../../lib/loop-supersede.js';
-import { waitingLoops } from '../../routes/dashboard-session-state.js';
+import { waitingLoops } from '../../routes/dashboard-run-state.js';
 import { stepStateOfLoop } from '../../lib/step-state.js';
 import { enrichLoop } from '../../lib/run-loop-state.js';
 import { stageLabel as runViewStageLabel } from '../../lib/run-view.js';
@@ -102,7 +102,7 @@ describe('lane facts: title, stage, and the words of a wait', () => {
     assert.ok(lane, 'the status-only lane is still shown');
     assert.equal(lane.waiting, false);
     assert.equal(lane.waitingSince, null);
-    assert.equal(lane.sessionId, null);
+    assert.equal(lane.runId, null);
     assert.equal(lane.title, null);
     assert.equal(lane.stage, 'Build');
   });
@@ -243,14 +243,14 @@ describe('the two waiting channels agree with the banner rule', () => {
     const A = run({ loopId: 'A', wakeMarker: 'blocked', wakeAt: at(20), dispatchedAt: at(40), agentTimestamp: at(20) });
     const B = run({ loopId: 'B', kind: null, followUpTo: 'A', wakeMarker: 'blocked', wakeAt: at(4), waitingMessage: 'Second question?', dispatchedAt: at(10), agentTimestamp: at(4) });
     const loops = [A, B];
-    const sessionIds = sessionIdByLoop(loops, { now: new Date(NOW) });
-    const feed = feedOf(loops, [], { sessionIdByLoop: sessionIds });
+    const runIds = runIdByLoop(loops, { now: new Date(NOW) });
+    const feed = feedOf(loops, [], { runIdByLoop: runIds });
     assert.equal(feed.lanes.length, 1);
     const lane = feed.lanes[0];
     assert.equal(lane.waiting, true);
     assert.equal(lane.waitingSince, Date.parse(at(4)), 'the wait time is B\'s');
     assert.equal(lane.waitingFor, 'Second question?');
-    assert.equal(lane.sessionId, sessionIds.get('acme::A'), 'the reply is in the anchor\'s session');
+    assert.equal(lane.runId, runIds.get('acme::A'), 'the reply is in the anchor\'s session');
     assert.equal(feed.summary.waiting, 1);
     assert.equal(feed.summary.working, 0);
   });
@@ -303,7 +303,7 @@ describe('the two waiting channels agree with the banner rule', () => {
         bookkeeping: isClosed ? { at: at(1) } : undefined,
       });
       const feed = feedOf([loop]);
-      // LIN-4623: the banner's rule is the step's (`waitingLoops`, routes/dashboard-session-state.js; it was the per-row
+      // LIN-4623: the banner's rule is the step's (`waitingLoops`, routes/dashboard-run-state.js; it was the per-row
       // `loopIsWaiting`), and a lane member is a step working, parked or waiting. The grid pins that the two agree.
       const bannerWaiting = waitingLoops([enrichLoop(loop)]).length > 0;
       const step = stepStateOfLoop(loop).state;
@@ -405,10 +405,10 @@ describe('the stream: derived moments, once, from the loop\'s own record', () =>
 
   test('a run\'s stream rows carry the run id from the ledger', () => {
     const loops = [run({ loopId: 'R1', terminalStatus: 'done', terminalCompletedAt: at(2), agentState: 'complete' })];
-    const sessionIds = sessionIdByLoop(loops, { now: new Date(NOW) });
-    const feed = feedOf(loops, [], { sessionIdByLoop: sessionIds });
+    const runIds = runIdByLoop(loops, { now: new Date(NOW) });
+    const feed = feedOf(loops, [], { runIdByLoop: runIds });
     const row = feed.events.find(e => e.id === 'd:R1:finished');
-    assert.equal(row.sessionId, sessionIds.get('acme::R1'));
+    assert.equal(row.runId, runIds.get('acme::R1'));
   });
 });
 
@@ -469,21 +469,21 @@ describe('the dot: red only for a failure nothing has followed', () => {
 });
 
 describe('the run id: the session ledger\'s, never loopId or groupKey', () => {
-  test('sessionIdByLoop gives a stitched follow-up its chain root\'s session, matching buildRuns', () => {
+  test('runIdByLoop gives a stitched follow-up its chain root\'s session, matching buildRuns', () => {
     const A = run({ loopId: 'A', dispatchedAt: at(30), agentTimestamp: at(30), agentState: 'complete', terminalStatus: 'done', terminalCompletedAt: at(29) });
     const B = run({ loopId: 'B', kind: null, followUpTo: 'A', dispatchedAt: at(10), agentTimestamp: at(10), agentState: 'complete', terminalStatus: 'done', terminalCompletedAt: at(9) });
     const loops = [A, B].map(l => ({ ...l, workspaceUrlKey: 'acme' }));
-    const map = sessionIdByLoop(loops, { now: new Date(NOW) });
+    const map = runIdByLoop(loops, { now: new Date(NOW) });
     const sessions = __internal.buildRuns(loops, { issueGraph: null, now: new Date(NOW) });
     for (const session of sessions) for (const l of session.loops) {
-      assert.equal(map.get(`acme::${l.loopId}`), session.sessionId, `${l.loopId} is in the ledger's session`);
+      assert.equal(map.get(`acme::${l.loopId}`), session.runId, `${l.loopId} is in the ledger's session`);
     }
     assert.equal(map.get('acme::B'), map.get('acme::A'));
   });
 
   test('the index is per workspace: the same loop id in two workspaces keeps two keys', () => {
     const loops = [run({ loopId: 'Z', workspaceUrlKey: 'acme' }), run({ loopId: 'Z', workspaceUrlKey: 'globex' })];
-    const map = sessionIdByLoop(loops, { now: new Date(NOW) });
+    const map = runIdByLoop(loops, { now: new Date(NOW) });
     assert.ok(map.has('acme::Z') && map.has('globex::Z'));
   });
 });
@@ -499,23 +499,23 @@ describe('run links: a bar and a status row carry the ledger id, not the loop id
 
   test('the timeline bar of a stitched follow-up carries its chain root\'s session id', () => {
     const loops = chain();
-    const sessionIds = sessionIdByLoop(loops, { now: new Date(NOW) });
-    const root = sessionIds.get('acme::A');
+    const runIds = runIdByLoop(loops, { now: new Date(NOW) });
+    const root = runIds.get('acme::A');
     assert.notEqual(root, 'B', 'the session id is the ledger\'s, not the loop id');
-    assert.equal(sessionIds.get('acme::B'), root);
-    const feed = feedOf(loops, [], { sessionIdByLoop: sessionIds });
+    assert.equal(runIds.get('acme::B'), root);
+    const feed = feedOf(loops, [], { runIdByLoop: runIds });
     const bars = feed.timeline.rows.flat();
-    assert.equal(bars.find(r => r.id === 'B').sessionId, root);
-    assert.equal(bars.find(r => r.id === 'A').sessionId, root);
+    assert.equal(bars.find(r => r.id === 'B').runId, root);
+    assert.equal(bars.find(r => r.id === 'A').runId, root);
   });
 
   test('a status row about a run keeps the run\'s session id when it is not folded into a derived moment', () => {
     const loops = chain();
-    const sessionIds = sessionIdByLoop(loops, { now: new Date(NOW) });
+    const runIds = runIdByLoop(loops, { now: new Date(NOW) });
     const statusItems = [{ id: 'st-b', dispatchId: 'B', taskIdentifier: 'LIN-9', action: 'implementation', status: 'in_progress', summary: 'Follow-up', timestamp: at(9), workspaceUrlKey: 'acme', workspaceName: 'Acme' }];
     // derivedSinceMs past every loop event: nothing derives, so the status row stands alone.
-    const { events } = buildConsoleEvents({ statusItems, loops, derivedSinceMs: NOW + 1, superseded: new Set(), sessionIdByLoop: sessionIds });
-    assert.equal(events.find(e => e.id === 'st-b').sessionId, sessionIds.get('acme::B'));
+    const { events } = buildConsoleEvents({ statusItems, loops, derivedSinceMs: NOW + 1, superseded: new Set(), runIdByLoop: runIds });
+    assert.equal(events.find(e => e.id === 'st-b').runId, runIds.get('acme::B'));
   });
 });
 

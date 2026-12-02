@@ -6,7 +6,7 @@
  * client surface emits a `<surface>-task-page-link` whose href is built by the
  * helper and carries the issue's source kind (`?source=<kind>`). These are the
  * one-assertion-per-surface checks the plan calls for; the server-rendered
- * surfaces are covered in render.test.js / render-session.test.js.
+ * surfaces are covered in render.test.js / render-run.test.js.
  *
  * Every surface runs in a client world (tests/unit/helpers/client-world.js over the one fake DOM, LIN-4310): the
  * swipe card is the swipe.js module imported over the server's own markup (helpers/swipe-world.js), and the Live Console
@@ -113,8 +113,8 @@ describe('Sessions section task-page link (LIN-3331)', () => {
   test('the list header links to the task page, carrying the source', async () => {
     const world = worldWithCommon({ api: async () => ({ sessions: [] }) });
     const container = world.makeContainer();
-    world.run(read('public/sessions.js'));
-    world.sandbox.SessionsSection.init(container, { urlKey: 'ws', identifier: 'LIN-7', source: 'linear', bindingScope: 'team-a' });
+    world.run(read('public/runs.js'));
+    world.sandbox.RunsSection.init(container, { urlKey: 'ws', identifier: 'LIN-7', source: 'linear', bindingScope: 'team-a' });
     await new Promise((r) => setImmediate(r));
     assert.match(container.innerHTML, /data-testid="sessions-task-page-link"[^>]*href="\/workspace\/ws\/task\/LIN-7\?source=linear"/);
   });

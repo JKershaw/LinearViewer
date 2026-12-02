@@ -167,7 +167,7 @@ describe('LIN-2975 — end-to-end: a custom run declares a pool through the prox
   });
 });
 
-// LIN-2934 R4: the fail-closed path (a REAL countDistinctTasksForSession read
+// LIN-2934 R4: the fail-closed path (a REAL countDistinctTasksForRun read
 // error, N3) was only proven at the dispatch-factory unit level
 // (tests/unit/dispatch-factory.test.js) — never at the route level, where the
 // durable proxy-event note is actually written (routes/proxy.js's
@@ -177,7 +177,7 @@ function makeBudgetReadFailureStore() {
   const collection = createMockCollection();
   const historyCollection = createMockCollection();
   const originalFind = collection.find.bind(collection);
-  // Target ONLY countDistinctTasksForSession's own query shape (dispatch-store.js:
+  // Target ONLY countDistinctTasksForRun's own query shape (dispatch-store.js:
   // `issueIdentifier: { $ne: null }`) — never findRecentFreshDispatch's (the
   // unrelated duplicate-dispatch guard, `issueIdentifier: <string>`, no `$ne`),
   // which also reads via collection.find and must keep working normally.

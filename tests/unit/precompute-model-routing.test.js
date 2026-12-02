@@ -67,7 +67,7 @@ async function setup({ env, stored = {}, resolveModel } = {}) {
   });
   return { fx, hook, calls, paragraphPuts, summaryPuts };
 }
-const run = (hook) => hook(URL_KEY, { sessionId: 's1' });
+const run = (hook) => hook(URL_KEY, { runId: 's1' });
 
 describe('precompute model routing (LIN-3856, D2)', () => {
   test('free key + curated OPENROUTER_FREE_TIER_MODEL: both paths call that id, even with a stored setting', async () => {
@@ -125,7 +125,7 @@ describe('precompute model routing (LIN-3856, D2)', () => {
       buildView: () => ({}),
       generateParagraph: async (_v, o) => { calls.push(o.model); return { paragraph: 'p', model: DEFAULT_MODEL }; }
     });
-    await pre(URL_KEY, { sessionId: 's' }, { apiKey: 'k' });
+    await pre(URL_KEY, { runId: 's' }, { apiKey: 'k' });
     assert.deepEqual(calls, [undefined]);
   });
 });

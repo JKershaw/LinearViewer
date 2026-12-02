@@ -11,7 +11,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHomeRowStates, createWaitingStanding } from '../../lib/home-row-states.js';
 import { questionRecordsOf, questionsFromLoops } from './helpers/question-records.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 
 const NOW = new Date('2026-10-30T10:06:00.000Z');
 
@@ -46,7 +46,7 @@ function assemblyWith({ loops = [], throwOn = false, recordsStore = null } = {})
     dispatchStore: {},
     agentStatusStore: {},
     enrichLoop,
-    deriveSessionWaiting,
+    deriveRunWaiting,
     now: () => NOW,
     onError: () => {},
     waitingStanding: createWaitingStanding({ getLoopsForWorkspace, dispatchStore: {}, agentStatusStore: {}, enrichLoop, now: () => NOW, recordsStore: records }),
@@ -97,7 +97,7 @@ describe('LIN-4016 W7 — a store failure leaves Home plain: no states, no count
     const seen = [];
     const assembly = createHomeRowStates({
       getLoopsForWorkspace: async () => [], dispatchStore: {}, agentStatusStore: {},
-      enrichLoop, deriveSessionWaiting, now: () => NOW, onError: (message) => seen.push(message),
+      enrichLoop, deriveRunWaiting, now: () => NOW, onError: (message) => seen.push(message),
       waitingStanding: createWaitingStanding({
         getLoopsForWorkspace: async () => [], dispatchStore: {}, agentStatusStore: {}, enrichLoop, now: () => NOW,
         recordsStore: { find: async () => { throw new Error('boom'); } },

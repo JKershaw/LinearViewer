@@ -18,19 +18,19 @@ import {
 
 function makeSession() {
   return {
-    sessionId: 'sess-1',
+    runId: 'sess-1',
     seedIssue: 'LIN-100',
     tasksTouched: ['LIN-100', 'LIN-101'],
     dispatchedAt: '2026-06-22T10:00:00.000Z',
     loops: [
       { loopId: 'sess-1', kind: 'autopilot', issueIdentifier: 'LIN-100', agentSummary: 'Orchestrated the epic descent', feedback: [] },
-      { loopId: 'w-1', kind: null, sessionId: 'sess-1', issueIdentifier: 'LIN-101', stage: 'implementation', agentSummary: 'Shipped the fix', feedback: [] }
+      { loopId: 'w-1', kind: null, reportsTo: 'sess-1', issueIdentifier: 'LIN-101', stage: 'implementation', agentSummary: 'Shipped the fix', feedback: [] }
     ]
   };
 }
 
 describe('findAnchorLoop / childLoops', () => {
-  test('anchor is the kind:autopilot loop whose loopId === sessionId', () => {
+  test('anchor is the kind:autopilot loop whose loopId === runId', () => {
     const s = makeSession();
     const anchor = findAnchorLoop(s);
     assert.equal(anchor.loopId, 'sess-1');
@@ -40,7 +40,7 @@ describe('findAnchorLoop / childLoops', () => {
   });
 
   test('anchorless session has no anchor and all loops are children', () => {
-    const s = { sessionId: 'orphan', tasksTouched: ['LIN-9'], loops: [{ loopId: 'w-9', kind: null, sessionId: 'orphan', issueIdentifier: 'LIN-9', feedback: [] }] };
+    const s = { runId: 'orphan', tasksTouched: ['LIN-9'], loops: [{ loopId: 'w-9', kind: null, reportsTo: 'orphan', issueIdentifier: 'LIN-9', feedback: [] }] };
     assert.equal(findAnchorLoop(s), null);
     assert.equal(childLoops(s).length, 1);
   });

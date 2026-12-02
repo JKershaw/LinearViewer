@@ -360,7 +360,7 @@ decision so John can answer it in one reply.
 - **The hand-back channel is not in this template.** A real park goes out over the runner
   protocol that `attachProxyContext` / the runner prompt append:
   - `[blocked] …` feedback marker (`lib/proxy-instructions.js:955`; read by `lib/run-view.js`,
-    `lib/render-session.js`)
+    `lib/render-run.js`)
   - `[decision] {json}` parsed by `parseDecision` (`lib/session-telemetry.js:674`), with
     `decision_id`, `options[].{id,label,cost}`, `recommended`, `if_unanswered`, `on_answer`
   - `BLOCKED` vs `PENDING-EXTERNAL` (manual `docs/autopilot-operating-manual.md:452-456`;

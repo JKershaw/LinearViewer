@@ -84,12 +84,12 @@ window.taskPageHref = function taskPageHref(opts) {
  * builds. Returns '' when either id is missing, so the caller omits the link.
  * @global
  * @param {string} urlKey - workspace url key
- * @param {string} sessionId - the session ledger's id for the run
+ * @param {string} runId - the run ledger's id for the run
  * @returns {string} href (unescaped; escape at the attribute), or ''
  */
-window.runPageHref = function runPageHref(urlKey, sessionId) {
-  if (!urlKey || !sessionId) return '';
-  return `/workspace/${encodeURIComponent(urlKey)}/observation/run/${encodeURIComponent(sessionId)}`;
+window.runPageHref = function runPageHref(urlKey, runId) {
+  if (!urlKey || !runId) return '';
+  return `/workspace/${encodeURIComponent(urlKey)}/observation/run/${encodeURIComponent(runId)}`;
 };
 
 /**

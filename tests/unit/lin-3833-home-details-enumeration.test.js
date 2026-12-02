@@ -27,7 +27,7 @@ const ISSUE = {
 
 // data-toggle names the Home layout may emit, each with its verdict.
 const TOGGLE_VERDICTS = {
-  sessions: 'fold: the Sessions fold (SessionsSection), lazy, runControls only',
+  sessions: 'fold: the Sessions fold (RunsSection), lazy, runControls only',
   description: 'fold: the Description fold, with the meta row and Edit',
   comments: 'fold: the Comments fold, lazy, with the post box',
   attachments: 'fold: the attachments gallery, only when the task has images'

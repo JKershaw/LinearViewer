@@ -65,10 +65,10 @@ export function compareSessions(leanSession, preDigestLeanSession, exemptions = 
 }
 
 /**
- * `buildSessionCounts` equivalence: same issue -> count map, from the lean
+ * `buildRunCounts` equivalence: same issue -> count map, from the lean
  * and non-lean row sets. No exemptions apply — the count map has no
  * feedback-derived field, so it must be byte-for-byte identical (research
- * beat 3: "swipe buildSessionCounts: ... equal=true").
+ * beat 3: "swipe buildRunCounts: ... equal=true").
  */
 export function compareSessionCounts(leanCounts, baselineCounts) {
   try {

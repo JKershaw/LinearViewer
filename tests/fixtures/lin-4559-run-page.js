@@ -2,7 +2,7 @@
  * LIN-4559: the run page fixtures the run-page tests share (tests/unit/lin-4559-run-page-agent-threads.test.js, the
  * server embed and stylesheet; tests/unit/session-run-transcript-entries.test.js, the drawn page). A run's feedback
  * with the run's own entries and its child agents' (`agent-text`, `agent` naming the child), the run page as the server
- * renders it (renderSessionPage, through the fixture that builds its run view), and the transcript JSON it embeds.
+ * renders it (renderRunPage, through the fixture that builds its run view), and the transcript JSON it embeds.
  */
 import assert from 'node:assert/strict';
 import { renderSessionPageOf } from './cost-read-cores.js';
@@ -22,11 +22,11 @@ export function loopWith(feedback, extra = {}) {
 
 export function pageHtml(loop) {
   return renderSessionPageOf({
-    session: {
-      sessionId: 'run-1', seedIssue: 'TEST-1', tasksTouched: ['TEST-1'], dispatchedAt: at(0), completedAt: null,
+    run: {
+      runId: 'run-1', seedIssue: 'TEST-1', tasksTouched: ['TEST-1'], dispatchedAt: at(0), completedAt: null,
       telemetry: { runtime: { ms: 60000 }, metrics: [], producedArtifacts: [] }, loops: [loop]
     },
-    sessionId: 'run-1', urlKey: 'ws', issueContext: [], canReply: false
+    runId: 'run-1', urlKey: 'ws', issueContext: [], canReply: false
   }, { now: at(600) });
 }
 

@@ -43,12 +43,12 @@ describe('LIN-3991 — relativeAgo names a moment in relative words', () => {
 
 describe('LIN-3991 — every Home state sentence reads relative, with no UTC stamp and no "since … ago"', () => {
   const cases = [
-    ['done (completed)', { sessions: [sess('review', 'done')], tracker: { state: { name: 'Done', type: 'completed' }, finishedAt: '2026-10-25T11:00:00.000Z' } }],
-    ['running', { sessions: [sess('implementation', 'running', { loop: { takenAt: '2026-10-25T13:00:00.000Z', dispatchedAt: '2026-10-25T12:50:00.000Z' } })], tracker: null }],
-    ['queued', { sessions: [sess('review', 'queued')], tracker: null }],
-    ['failed', { sessions: [sess('review', 'failed', { message: 'tests red' })], tracker: null }],
-    ['idle after a done stage', { sessions: [sess('plan', 'done')], tracker: null }],
-    ['waiting', { sessions: [sess('review', 'waiting')], waiting: { waiting: true, message: '[blocked] Which API?' }, tracker: null }],
+    ['done (completed)', { attempts: [sess('review', 'done')], tracker: { state: { name: 'Done', type: 'completed' }, finishedAt: '2026-10-25T11:00:00.000Z' } }],
+    ['running', { attempts: [sess('implementation', 'running', { loop: { takenAt: '2026-10-25T13:00:00.000Z', dispatchedAt: '2026-10-25T12:50:00.000Z' } })], tracker: null }],
+    ['queued', { attempts: [sess('review', 'queued')], tracker: null }],
+    ['failed', { attempts: [sess('review', 'failed', { message: 'tests red' })], tracker: null }],
+    ['idle after a done stage', { attempts: [sess('plan', 'done')], tracker: null }],
+    ['waiting', { attempts: [sess('review', 'waiting')], waiting: { waiting: true, message: '[blocked] Which API?' }, tracker: null }],
   ];
   for (const [name, input] of cases) {
     test(name, () => {
@@ -61,26 +61,26 @@ describe('LIN-3991 — every Home state sentence reads relative, with no UTC sta
 
 describe('LIN-3991 — sentenceAt is the moment the sentence names', () => {
   test('a done task names its finish', () => {
-    const header = deriveHeader({ sessions: [], tracker: { state: { name: 'Done', type: 'completed' }, finishedAt: '2026-10-25T11:00:00.000Z' }, waiting: noWait, now: NOW });
+    const header = deriveHeader({ attempts: [], tracker: { state: { name: 'Done', type: 'completed' }, finishedAt: '2026-10-25T11:00:00.000Z' }, waiting: noWait, now: NOW });
     assert.deepEqual(header, { sentence: 'Finished 3 hours ago.', sentenceAt: '2026-10-25T11:00:00.000Z' });
   });
 
   test('a running stage names the latest attempt\'s start, not the first dispatch (LIN-3498)', () => {
-    const header = deriveHeader({ sessions: [sess('implementation', 'running', { loop: { takenAt: '2026-10-25T13:30:00.000Z', dispatchedAt: '2026-10-25T13:00:00.000Z' } })], tracker: null, waiting: noWait, now: NOW });
+    const header = deriveHeader({ attempts: [sess('implementation', 'running', { loop: { takenAt: '2026-10-25T13:30:00.000Z', dispatchedAt: '2026-10-25T13:00:00.000Z' } })], tracker: null, waiting: noWait, now: NOW });
     assert.equal(header.sentence, 'Build running for 30m.');
     assert.equal(header.sentenceAt, '2026-10-25T13:30:00.000Z');
   });
 
   test('a failed stage names when it ended', () => {
-    const header = deriveHeader({ sessions: [sess('review', 'failed')], tracker: null, waiting: noWait, now: NOW });
+    const header = deriveHeader({ attempts: [sess('review', 'failed')], tracker: null, waiting: noWait, now: NOW });
     assert.equal(header.sentenceAt, '2026-10-25T13:30:00.000Z');
   });
 
   test('queued, waiting, ready and no-run headers name no moment', () => {
-    assert.equal(deriveHeader({ sessions: [sess('review', 'queued')], tracker: null, waiting: noWait, now: NOW }).sentenceAt, null);
-    assert.equal(deriveHeader({ sessions: [sess('review', 'waiting')], waiting: { waiting: true, message: 'Which API?' }, tracker: null, now: NOW }).sentenceAt, null);
-    assert.equal(deriveHeader({ sessions: [sess('review', 'done')], tracker: null, waiting: noWait, closeOut: { status: 'ready', pr: { number: 41 } }, now: NOW }).sentenceAt, null);
-    assert.equal(deriveHeader({ sessions: [], tracker: null, waiting: noWait, now: NOW }).sentenceAt, null);
+    assert.equal(deriveHeader({ attempts: [sess('review', 'queued')], tracker: null, waiting: noWait, now: NOW }).sentenceAt, null);
+    assert.equal(deriveHeader({ attempts: [sess('review', 'waiting')], waiting: { waiting: true, message: 'Which API?' }, tracker: null, now: NOW }).sentenceAt, null);
+    assert.equal(deriveHeader({ attempts: [sess('review', 'done')], tracker: null, waiting: noWait, closeOut: { status: 'ready', pr: { number: 41 } }, now: NOW }).sentenceAt, null);
+    assert.equal(deriveHeader({ attempts: [], tracker: null, waiting: noWait, now: NOW }).sentenceAt, null);
   });
 });
 

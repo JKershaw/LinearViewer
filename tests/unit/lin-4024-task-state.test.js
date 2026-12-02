@@ -8,11 +8,11 @@
  */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildRowStates, buildTaskPageModel, createTaskPageLoader, sessionSummaryOf } from '../../lib/task-page-loader.js';
+import { buildRowStates, buildTaskPageModel, createTaskPageLoader, attemptSummaryOf } from '../../lib/task-page-loader.js';
 import { buildInProgressCountParts } from '../../lib/task-board-view.js';
 import { standingOfLoops, questionRecordsOf, questionsFromLoops } from './helpers/question-records.js';
 import { taskStateOf, needsAPerson } from '../../lib/task-state.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 
 const NOW = new Date('2026-10-29T12:00:00.000Z');
@@ -111,7 +111,7 @@ describe('LIN-4024 — LIN-4011/4012 read the same on the row, the count and the
     const states = buildRowStates({
       roots: [parent],
       loopsByIdentifier: new Map(Object.entries(loops)),
-      enrichLoop, deriveSessionWaiting, now: NOW, ruling: ruling0,
+      enrichLoop, deriveRunWaiting, now: NOW, ruling: ruling0,
     });
     assert.equal(states.get('LIN-4011').state, 'needs-you');
     assert.equal(states.get('LIN-4011').words, 'needs you', 'the queued check-in behind the ruling is not queued');
@@ -126,16 +126,16 @@ describe('LIN-4024 — LIN-4011/4012 read the same on the row, the count and the
   test('the opened task: a queued check-in behind a ruling is not running, and the task is waiting on the ruling', () => {
     const ruling0 = rulingsFor(flat);
     const model = buildTaskPageModel({
-      identifier: 'LIN-4011', loops: loops['LIN-4011'], ctx: null, enrichLoop, deriveSessionWaiting, ruling: ruling0, now: NOW,
+      identifier: 'LIN-4011', loops: loops['LIN-4011'], ctx: null, enrichLoop, deriveRunWaiting, ruling: ruling0, now: NOW,
     });
     assert.equal(model.waitingFor, 'ruling');
-    assert.equal(sessionSummaryOf(model).running, null, 'the queued check-in is not the running session');
+    assert.equal(attemptSummaryOf(model).running, null, 'the queued check-in is not the running session');
   });
 });
 
 describe('LIN-4024 — the opened task reads the same 30-day window as the rows and the badge', () => {
   const loaderFor = (loops) => createTaskPageLoader({
-    dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveSessionWaiting,
+    dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveRunWaiting,
     getLoopsForIssue: async () => loops, now: () => NOW,
     recordsStore: questionRecordsOf(questionsFromLoops(loops)),
   });

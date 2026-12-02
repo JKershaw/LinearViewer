@@ -1,4 +1,4 @@
-// Route tests for GET /workspace/:urlKey/api/sessions/:identifier (LIN-3913).
+// Route tests for GET /workspace/:urlKey/api/runs/:identifier (LIN-3913).
 //
 // Run with: node --test tests/unit/sessions-route.test.js
 //
@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { createWorkspaceApiRoutes } from '../../routes/workspace-api.js';
 import { findRouteLayer } from './lib/route-layer.js';
 
-const PATH = '/workspace/:urlKey/api/sessions/:identifier';
+const PATH = '/workspace/:urlKey/api/runs/:identifier';
 
 before(() => { process.env.NODE_ENV = 'test'; });
 
@@ -58,7 +58,7 @@ async function callRoute(router, identifier = 'LIN-7') {
   return res;
 }
 
-describe('GET /api/sessions/:identifier (LIN-3913)', () => {
+describe('GET /api/runs/:identifier (LIN-3913)', () => {
   test('identifier bound: 100 chars is accepted, 101 is refused with 400', async () => {
     const router = makeRouter({ dispatchQueueStore: fakeDispatchStore(), agentStatusStore: fakeAgentStatusStore() });
     const atBound = await callRoute(router, 'L'.repeat(100));
@@ -72,28 +72,28 @@ describe('GET /api/sessions/:identifier (LIN-3913)', () => {
   test('503 when dispatchQueueStore is missing', async () => {
     const res = await callRoute(makeRouter({ agentStatusStore: fakeAgentStatusStore() }));
     assert.equal(res.statusCode, 503);
-    assert.equal(res.jsonBody.error, 'Sessions are not available');
+    assert.equal(res.jsonBody.error, 'Runs are not available');
   });
 
   test('503 when agentStatusStore is missing', async () => {
     const res = await callRoute(makeRouter({ dispatchQueueStore: fakeDispatchStore() }));
     assert.equal(res.statusCode, 503);
-    assert.equal(res.jsonBody.error, 'Sessions are not available');
+    assert.equal(res.jsonBody.error, 'Runs are not available');
   });
 
-  test('newest-first: the most recently dispatched session is first', async () => {
+  test('newest-first: the most recently dispatched run is first', async () => {
     const dispatchQueueStore = fakeDispatchStore({ items: [item('old', 30), item('newest', 1), item('middle', 10)] });
     const res = await callRoute(makeRouter({ dispatchQueueStore, agentStatusStore: fakeAgentStatusStore() }));
     assert.equal(res.statusCode, 200);
-    assert.deepEqual(res.jsonBody.sessions.map((s) => s.loopId), ['newest', 'middle', 'old']);
+    assert.deepEqual(res.jsonBody.runs.map((s) => s.loopId), ['newest', 'middle', 'old']);
   });
 
-  test('each session carries the session id its run page is keyed by (LIN-4024 run link)', async () => {
+  test('each run carries the run id its run page is keyed by (LIN-4024 run link)', async () => {
     const dispatchQueueStore = fakeDispatchStore({ items: [item('only', 1)] });
     const res = await callRoute(makeRouter({ dispatchQueueStore, agentStatusStore: fakeAgentStatusStore() }));
-    const [session] = res.jsonBody.sessions;
-    assert.equal(typeof session.sessionId, 'string', 'the run link needs a session id');
-    assert.ok(session.sessionId.length > 0);
+    const [run] = res.jsonBody.runs;
+    assert.equal(typeof run.runId, 'string', 'the run link needs a run id');
+    assert.ok(run.runId.length > 0);
   });
 
   test('noPrompt: the history read drops the prompt projection (LIN-3812)', async () => {

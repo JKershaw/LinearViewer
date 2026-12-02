@@ -143,7 +143,7 @@ const TABLE = {
   // both server-side-only) are gone. The dashboard unit (routes/dashboard.js, routes/dashboard-*.js)
   // is judged by reader kind at the end of this file and swept with a canary token by
   // dashboard-redaction-canary-sweep.test.js.
-  'lib/dispatch-session-read.js :: pointReadSession': [SRV, 5], // LIN-3812: lifted from routes/dashboard.js; LIN-3975: +2 group reads (listItems/listHistory by runId, indexed)
+  'lib/dispatch-session-read.js :: pointReadRun': [SRV, 5], // LIN-3812: lifted from routes/dashboard.js; LIN-3975: +2 group reads (listItems/listHistory by runId, indexed)
   // LIN-3855: the Models page's 30-day agent spend, reduced to numbers in the route (no row is returned).
   // LIN-3962: the one shared read (Settings › Models and Home's decision panel), moved into lib/model-routing-history.js.
   'lib/model-routing-history.js :: readModelsHistory': [SRV, 1],
@@ -171,8 +171,8 @@ const TABLE = {
   'lib/dispatch-factory.js :: run': [SRV, 1],
   'lib/ci-wake-sweep.js :: readLineageRows': [SRV, 2],
   'lib/liveness-alarm-sweep.js :: sweepD2': [SRV, 2],
-  'lib/observation-sessions-materializer.js :: _collectSessionIssues': [SRV, 7],
-  'lib/observation-sessions-materializer.js :: _sessionsTouchingIssue': [SRV, 2],
+  'lib/observation-sessions-materializer.js :: _collectRunIssues': [SRV, 7], // LIN-4617: renamed from _collectSessionIssues
+  'lib/observation-sessions-materializer.js :: _runsTouchingIssue': [SRV, 2], // LIN-4617: renamed from _sessionsTouchingIssue
   'lib/kpi-daily-rollup.js :: oldestDayOf': [PRJ, 1], // LIN-3724: raw history find projecting `dispatchedAt` only (backfill operator script)
   // LIN-4212: the lineage member read is a raw dispatch-history find projecting `{_id, stepId}` only; the
   // records it keys on come from request-usage and carry no session, token or prompt field (LIST_PROJECTION).

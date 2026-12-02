@@ -264,8 +264,8 @@ const LOOP_ROWS = [
     true]
 ];
 
-// [name, input session, expected sessionIsTerminal(session)]
-// LIN-4622: `sessionIsTerminal` is the step-state rule's run state now (lib/run-view.js `runStatesOfSession`), which reads
+// [name, input session, expected runIsTerminal(session)]
+// LIN-4622: `runIsTerminal` is the step-state rule's run state now (lib/run-view.js `statesOfRun`), which reads
 // a run's own markers and stamps, never the agent-status `agentState`. Three rows that ended by `agentState` alone (no
 // marker, no stamp) read not ended (were true): 'anchor terminal', 'anchorless all terminal' and 'autopilot loop id
 // differs from sessionId'. Every other row reads as captured.
@@ -421,14 +421,14 @@ const CENSUS_ROWS = [
 test('route exports are the lib exports (identity, not copies)', () => {
   assert.strictEqual(dashboard.enrichLoop, runLoopState.enrichLoop);
   assert.strictEqual(dashboard.isTerminalLoop, runLoopState.isTerminalLoop);
-  assert.strictEqual(dashboard.sessionIsTerminal, runLoopState.sessionIsTerminal);
+  assert.strictEqual(dashboard.runIsTerminal, runLoopState.runIsTerminal);
   assert.strictEqual(flightCompanion.buildCensusSeedText, censusSeed.buildCensusSeedText);
 });
 
 test('run-loop-state exports only the three step readers (LIN-4623: the per-row rule is deleted)', () => {
   // LIN-4623: `TERMINAL_AGENT_STATES`, `MARKER_TO_AGENT_STATE`, `effectiveAgentState`, `loopIsTerminal`, `loopIsWaiting`
   // and the Live console's per-row fallback (`rowLoopIsRunning`, `rowLoopEnd`, LIN-4621) are deleted.
-  assert.deepStrictEqual(Object.keys(runLoopState).sort(), ['enrichLoop', 'isTerminalLoop', 'sessionIsTerminal']);
+  assert.deepStrictEqual(Object.keys(runLoopState).sort(), ['enrichLoop', 'isTerminalLoop', 'runIsTerminal']);
 });
 
 // LIN-4623: the captured rows the step-state rule reads differently, each with the rule's answer and why. Every other
@@ -478,12 +478,12 @@ test('enrichLoop(null) is a loop that has not ended (LIN-4623: it threw on the p
   assert.deepStrictEqual(dashboard.enrichLoop(undefined), { completedAt: null });
 });
 
-test('sessionIsTerminal matches the captured literals, row by row', async (t) => {
+test('runIsTerminal matches the captured literals, row by row', async (t) => {
   for (const [name, session, expected] of SESSION_ROWS) {
     await t.test(name, () => {
       const viewed = session && Array.isArray(session.loops) ? { ...session, loops: withSteps(session.loops) } : session;
-      assert.strictEqual(runLoopState.sessionIsTerminal(viewed), expected);
-      assert.strictEqual(dashboard.sessionIsTerminal(viewed), expected);
+      assert.strictEqual(runLoopState.runIsTerminal(viewed), expected);
+      assert.strictEqual(dashboard.runIsTerminal(viewed), expected);
     });
   }
 });

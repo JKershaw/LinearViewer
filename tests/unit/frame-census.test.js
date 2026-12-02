@@ -134,7 +134,7 @@ test('the pages piece 4 moved are on the frame (LIN-4565: Tools)', () => {
 
 // LIN-4564 (piece 3): Watch and Views. Runs, the run page and Live; Swipe, Swim and Roadmap; and every flagged view
 // (EXPERIMENTAL_VIEWS), each at its own place. Swipe, Swim and Ship draw their signed-out previews in the public frame.
-const PIECE_3 = ['observation', 'session', 'live-console', 'swipe', 'swim', 'roadmap', 'collective', 'task-chat', 'ship', 'flight-companion', 'passage-planner', 'ship-biscuit', 'ship-journey'];
+const PIECE_3 = ['observation', 'run', 'live-console', 'swipe', 'swim', 'roadmap', 'collective', 'task-chat', 'ship', 'flight-companion', 'passage-planner', 'ship-biscuit', 'ship-journey'];
 
 test('the pages piece 3 moved are on the frame (LIN-4564: Watch and Views)', () => {
   for (const name of PIECE_3) {

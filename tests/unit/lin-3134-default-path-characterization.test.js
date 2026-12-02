@@ -998,7 +998,7 @@ function chatCatalog({ anchorHarness, proxyTokenStore } = {}) {
       addItem: async (urlKey, item) => { captured.items.push(item); return { _id: 'queued-item-1', urlKey, ...item }; }
     }),
     agentStatusStore: { listStatus: async () => ({ items: [], total: 0 }) },
-    sessionIsTerminal: (session) => (session.loops || []).some((l) => l.terminalStatus === 'done'),
+    runIsTerminal: (session) => (session.loops || []).some((l) => l.terminalStatus === 'done'),
     followUpEnabled: true,
     enqueueGuard: async () => null, // LIN-3383: the owner
     dispatchedBy: 'user-42',

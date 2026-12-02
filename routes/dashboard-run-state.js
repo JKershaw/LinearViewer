@@ -1,8 +1,8 @@
 /**
- * Pure session/run state for the dashboard routes (LIN-3742): the read-time
+ * Pure run/run state for the dashboard routes (LIN-3742): the read-time
  * derivations the Observation feed, the rulings feed, the summaries and the run
  * page all share. No I/O, no store, no router: every function here is a pure
- * function of the loops and sessions it is handed, which is why the route
+ * function of the loops and runs it is handed, which is why the route
  * modules can all depend on it and nothing in it can depend on them.
  *
  * Everything was module-level in routes/dashboard.js before the rebuild;
@@ -14,10 +14,12 @@ import { stepStateOfLoop } from '../lib/step-state.js';
 import { findAnchorLoop } from '../lib/session-summary.js';
 import { toEpochMs } from '../lib/utils/time.js';
 
-// Which tab of the Runs page a run sits in (LIN-631): Active when touched within this window, else Archive, finished
-// or not. LIN-4622: this is a display window only. Whether an unfinished run is idle (`stale`) reads the one notion of
-// "recently active", `RECENT_ACTIVITY_MS` (15 minutes, lib/step-state.js); this constant (24 hours) was both before.
-export const ACTIVE_WINDOW_MS = 24 * 60 * 60 * 1000; // 24h
+// Which tab of the Runs page a run sits in (LIN-631): the Active tab when touched within this window, else Archive,
+// finished or not. LIN-4622: this is a display window only, not a notion of activity: whether an unfinished run is idle
+// (`stale`) reads the one notion of "recently active", `RECENT_ACTIVITY_MS` (15 minutes, lib/step-state.js
+// `isRecentlyActive`); this constant (24 hours) was both before. LIN-4617 (finding-fb1383f0) named it for the tab, and
+// the page reads it from the server (`activeTabWindowMs` in its embedded data), so the browser keeps no copy.
+export const ACTIVE_TAB_WINDOW_MS = 24 * 60 * 60 * 1000; // 24h
 
 // Max workspace histories reconstructed concurrently in the cross-workspace
 // fan-out. The old unbounded `Promise.allSettled` over every connected workspace
@@ -56,44 +58,44 @@ export async function settleWithConcurrency(items, limit, mapper) {
 }
 
 /**
- * Is this a STANDALONE session — a single user-dispatched cli/web prompt that
- * `buildRuns` pass 3 synthesized into its own single-loop session (LIN-1194)?
+ * Is this a STANDALONE run — a single user-dispatched cli/web prompt that
+ * `buildRuns` pass 3 synthesized into its own single-loop run (LIN-1194)?
  *
  * This is the DERIVED read-time discriminator that keeps the two Observation tabs
  * apart WITHOUT changing the shared run builder (`buildRuns`; cross-cutting concern #1 in
- * the plan): the Autopilot feed filters standalone sessions OUT (so extending the
+ * the plan): the Autopilot feed filters standalone runs OUT (so extending the
  * builder cannot leak them into the existing feed on a live-fallback read), and the
- * Sessions feed keeps them. A session is standalone iff it has NO autopilot anchor
- * AND none of its loops carries an explicit `sessionId` — the latter clause keeps
- * orphan explicit-`sessionId` worker groups (an aged-out orchestrator, `buildRuns`
+ * Runs feed keeps them. A run is standalone iff it has NO autopilot anchor
+ * AND none of its loops carries an explicit `reportsTo` — the latter clause keeps
+ * orphan explicit-`reportsTo` worker groups (an aged-out orchestrator, `buildRuns`
  * pass 2) on the Autopilot side, since those ARE autopilot-shaped. Pure; exported for
  * unit tests.
  *
- * @param {Object} session - a reconstructed session (getRunsForWorkspace shape)
+ * @param {Object} run - a reconstructed run (getRunsForWorkspace shape)
  * @returns {boolean}
  */
-export function isStandaloneSession(session) {
-  if (findAnchorLoop(session)) return false;                 // autopilot-anchored
-  const loops = Array.isArray(session?.loops) ? session.loops : [];
+export function isStandaloneRun(run) {
+  if (findAnchorLoop(run)) return false;                 // autopilot-anchored
+  const loops = Array.isArray(run?.loops) ? run.loops : [];
   if (loops.length === 0) return false;
-  return !loops.some(l => l && (l?.reportsTo || null));                 // no explicit-sessionId group
+  return !loops.some(l => l && (l?.reportsTo || null));                 // no explicit reports-to group
 }
 
 /**
- * The observation session status string — the single contract consumed by the
+ * The observation run status string — the single contract consumed by the
  * client's icon/label maps and CSS (`public/observation.js` / `observation.css`).
  *
  * Seven values: `stale`, `in-progress`, `waiting`, `error`, `done`,
  * `done-with-warning` and `stopped` (LIN-4622: a run the step-state rule says
- * stopped). Every input is the step-state rule's (LIN-4622; `buildSessionPayload`):
+ * stopped). Every input is the step-state rule's (LIN-4622; `buildRunPayload`):
  * `terminal` is the run state ended, `waiting` a step of the run waiting on you
  * (its last event `[blocked]`), `hasError` a step failed, and `stale` an unfinished
  * run quiet for longer than `RECENT_ACTIVITY_MS`. `waiting` (LIN-1005) is the
- * session-level "this session needs you" rollup. It is
+ * run-level "this run needs you" rollup. It is
  * deliberately NON-terminal: `[blocked]` stays a pause/wait signal, never a
- * terminal state, so a genuinely finished session is never shown as waiting.
+ * terminal state, so a genuinely finished run is never shown as waiting.
  * `done-with-warning` (LIN-749) is the done/error split's 5th outcome: a terminal
- * session that had at least one errored run but whose touched task is now Done —
+ * run that had at least one errored run but whose touched task is now Done —
  * the autopilot finished the task despite the errors (the LIN-744 case).
  *
  * `taskDone` is the ONLY task-state input. It is NOT proof the task flipped
@@ -102,9 +104,9 @@ export function isStandaloneSession(session) {
  * ≥1 run errored". It is sourced solely from the existing Linear hydration seam
  * at the terminal boundary, never from the per-poll feed, which honours an
  * explicit no-Linear cost contract and always passes `taskDone=false`. `stale`
- * only ever holds for non-terminal sessions, so its branch is checked first to
+ * only ever holds for non-terminal runs, so its branch is checked first to
  * keep the pre-existing outcomes byte-identical; `waiting` is a non-terminal
- * refinement checked AFTER terminal outcomes (a session that actually finished
+ * refinement checked AFTER terminal outcomes (a run that actually finished
  * wins over any lingering wait signal) and defaults false so existing call sites
  * that omit it stay byte-identical.
  *
@@ -113,7 +115,7 @@ export function isStandaloneSession(session) {
  * @param {{terminal: boolean, stale: boolean, hasError: boolean, waiting?: boolean, taskDone?: boolean, stopped?: boolean}} input
  * @returns {'stale'|'in-progress'|'waiting'|'error'|'done'|'done-with-warning'|'stopped'}
  */
-export function deriveSessionStatus({ terminal, stale, hasError, waiting = false, taskDone = false, stopped = false }) {
+export function deriveRunStatus({ terminal, stale, hasError, waiting = false, taskDone = false, stopped = false }) {
   if (stale) return 'stale';
   // LIN-4622: a run the step-state rule says ended stopped (aborted, closed with no outcome) reads `stopped`, never done.
   if (terminal) return hasError ? (taskDone ? 'done-with-warning' : 'error') : (stopped ? 'stopped' : 'done');
@@ -122,24 +124,24 @@ export function deriveSessionStatus({ terminal, stale, hasError, waiting = false
 }
 
 /**
- * Roll a session's ENRICHED loops up to a session-level waiting signal (LIN-1005):
+ * Roll a run's ENRICHED loops up to a run-level waiting signal (LIN-1005):
  * `{ waiting, message }`. `waiting` is true when a chain TAIL loop is waiting on a
  * human; `message` is the first available waiting (`[blocked]`) text (falling back to
  * the waiting run's agent summary) so the UI can show the actual message rather
  * than a manufactured taxonomy. Pure; the single truth shared by the feed payload
- * and the session-page banner so they can never disagree.
+ * and the run-page banner so they can never disagree.
  *
  * LIN-1341 (RC2, block-then-replied): a loop that has since been followed up on
- * WITHIN THIS SESSION is superseded by its follower and excluded from the
+ * WITHIN THIS RUN is superseded by its follower and excluded from the
  * rollup — otherwise a reply that resolves a `[blocked]` loop would leave the
- * session waiting forever, since feedback is append-only per loop and the
- * original loop's last marker never changes. A loop nothing in the session
+ * run waiting forever, since feedback is append-only per loop and the
+ * original loop's last marker never changes. A loop nothing in the run
  * resumes (the common case, and every chain's tail) still counts, so an
- * ordinary standalone block is unaffected; a session with several independent
+ * ordinary standalone block is unaffected; a run with several independent
  * chains/workers evaluates each chain's own tail.
  *
  * Exported for unit tests (LIN-1478) — the supersede characterization/agreement
- * test asserts this against `lib/render-session.js`'s per-run mirror directly.
+ * test asserts this against `lib/render-run.js`'s per-run mirror directly.
  *
  * @param {Array<Object>} enrichedLoops - loops already run through `enrichLoop`
  * @returns {{
@@ -155,7 +157,7 @@ export function deriveSessionStatus({ terminal, stale, hasError, waiting = false
  *   null/empty — a provenance pointer is meaningless without a message to
  *   attach it to, so a message-less loop's decision is never surfaced this way.
  */
-export function deriveSessionWaiting(enrichedLoops) {
+export function deriveRunWaiting(enrichedLoops) {
   let waiting = false;
   let message = null;
   let producerLoopId = null;
@@ -177,11 +179,11 @@ export function deriveSessionWaiting(enrichedLoops) {
 }
 
 /**
- * The loops a session is waiting on, in the order they were given (LIN-3983):
+ * The loops a run is waiting on, in the order they were given (LIN-3983):
  * every non-superseded loop whose step is waiting on you, by the step-state rule
  * (LIN-4622: `stepStateOfLoop`, lib/step-state.js; it read the loop's own markers
  * through `loopIsWaiting` before). This is the one copy of that filter;
- * `deriveSessionWaiting` rolls it up for the run page, the task page and the Runs
+ * `deriveRunWaiting` rolls it up for the run page, the task page and the Runs
  * page, which read its message and its asker.
  *
  * Pure, and read at read time from the step views a run read gives every loop.
@@ -243,13 +245,13 @@ export function peakToolCount(metrics) {
 }
 
 /**
- * Deterministic, cache-free live status line for a session's feed payload: the
+ * Deterministic, cache-free live status line for a run's feed payload: the
  * most-recently-active child's own agent summary (capped). This is the SAME
- * fallback `liveStatusLine` derives, lifted onto the feed so a RUNNING session's
+ * fallback `liveStatusLine` derives, lifted onto the feed so a RUNNING run's
  * status needs no extra per-poll workspace scan — the client renders
  * `s.statusLine` directly instead of polling /session-summary every 5s. That
  * per-poll re-scan (its gate churns on every heartbeat), multiplied by every
- * active session, was the out-of-memory crash (LIN-608 memory follow-up).
+ * active run, was the out-of-memory crash (LIN-608 memory follow-up).
  * @param {Array<Object>} children - enriched child loops
  * @returns {string}
  */
@@ -269,9 +271,9 @@ export function deriveFeedStatusLine(children) {
  * The connected workspaces of a cookie session as the feeds tag them
  * (`{ urlKey, name }`). Every Observation read here is scoped to
  * `req.session.workspaces` and never fleet-wide (LIN-1728 plan constraint).
- * @param {{workspaces?: Array<{urlKey: string, name?: string}>}} session
+ * @param {{workspaces?: Array<{urlKey: string, name?: string}>}} authSession
  * @returns {Array<{urlKey: string, name: string|undefined}>}
  */
-export function connectedWorkspaces(session) {
-  return (session.workspaces || []).map(w => ({ urlKey: w.urlKey, name: w.name }));
+export function connectedWorkspaces(authSession) {
+  return (authSession.workspaces || []).map(w => ({ urlKey: w.urlKey, name: w.name }));
 }

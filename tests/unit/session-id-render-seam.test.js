@@ -9,7 +9,7 @@
  *
  *   - the ingress half by tests/unit/dispatch-payload-validation.test.js
  *     (the validator accepts an opaque string), and
- *   - the render half by tests/unit/render-session.test.js (renderSessionPage
+ *   - the render half by tests/unit/render-run.test.js (renderRunPage
  *     escapes the title), which calls the renderer DIRECTLY and so never runs
  *     validation.
  *

@@ -13,7 +13,7 @@ import { buildRowStates } from '../../lib/task-page-loader.js';
 import { buildInProgressCountParts, rowDataByNodeKey } from '../../lib/task-board-view.js';
 import { buildHomeView } from '../../lib/home-view.js';
 import { nodeKey } from '../../lib/tree.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 
 const NOW = new Date('2026-10-30T10:06:00.000Z');
@@ -52,9 +52,9 @@ function statesFor(parent, loops = {}) {
     roots: [parent],
     loopsByIdentifier: new Map(Object.entries(loops)),
     enrichLoop,
-    deriveSessionWaiting,
+    deriveRunWaiting,
     now: NOW,
-    sessionsVisible: true,
+    attemptsVisible: true,
     ruling: standingOfLoops(Object.values(loops).flat()),
   });
 }

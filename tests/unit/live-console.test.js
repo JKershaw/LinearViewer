@@ -606,7 +606,7 @@ test('buildConsoleFeed with no credentialByToken → every lane unknown, rest of
     stepState: 'working',
     runState: null,
     stage: 'Step',
-    sessionId: null,
+    runId: null,
     waiting: false,
     waitingSince: null,
     waitingFor: null,

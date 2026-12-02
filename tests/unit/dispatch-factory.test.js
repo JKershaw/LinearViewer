@@ -1178,11 +1178,11 @@ describe('createDispatchItem — force bypasses the duplicate guard (LIN-1656)',
  * at the same seam as the duplicate guard, keyed on `fields.reportsTo` (the
  * run's own dispatch id) rather than issue+kind. A store with a fixed
  * `getItemStatus` table (the run row) plus a scriptable
- * `countDistinctTasksForSession` isolates the guard from any real store.
+ * `countDistinctTasksForRun` isolates the guard from any real store.
  */
 
 // A capturing store with a fixed run-row table (served by getItemStatus) and a
-// scriptable countDistinctTasksForSession, with call-counting so a test can
+// scriptable countDistinctTasksForRun, with call-counting so a test can
 // prove reads were (or were not) actually attempted.
 function budgetStore({ runs = {}, countResult = null, countError = null, hasCountMethod = true, hasGetItemStatus = true } = {}) {
   const store = capturingStore();
@@ -1196,7 +1196,7 @@ function budgetStore({ runs = {}, countResult = null, countError = null, hasCoun
     };
   }
   if (hasCountMethod) {
-    store.countDistinctTasksForSession = async (urlKey, sessionId, issueIdentifier) => {
+    store.countDistinctTasksForRun = async (urlKey, sessionId, issueIdentifier) => {
       countCalls++;
       countArgs = { urlKey, sessionId, issueIdentifier };
       if (countError) throw countError;
@@ -1573,7 +1573,7 @@ describe('createDispatchItem — task-budget guard, entry gate (LIN-1751)', () =
     assert.equal(store.countCalls, 0, 'nothing to key a task on');
   });
 
-  test('a store without countDistinctTasksForSession skips the guard entirely and dispatches (fail-open on capability absence)', async () => {
+  test('a store without countDistinctTasksForRun skips the guard entirely and dispatches (fail-open on capability absence)', async () => {
     const store = budgetStore({ runs: { 'run-1': { maxTasks: 1 } }, hasCountMethod: false });
     const item = await freshDispatch(store, { fields: { reportsTo: 'run-1' } });
     assert.equal(item.issueIdentifier, 'LIN-1');

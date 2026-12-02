@@ -22,10 +22,10 @@ import { inReadWindow, READ_HORIZON_MS, READ_HORIZON_DAYS } from '../../lib/read
 import { runPageHref } from '../../lib/task-page-href.js';
 import { fmtDuration } from '../../lib/time-words.js';
 import { runIdsOf, buildTaskPageModel } from '../../lib/task-page-loader.js';
-import { sessionIdByLoop } from '../../lib/pipeline-loops.js';
-import { sessionIdOf } from '../../lib/live-console.js';
+import { runIdByLoop } from '../../lib/pipeline-loops.js';
+import { runIdOfLoop } from '../../lib/live-console.js';
 import { renderTaskTrack } from '../../lib/render-task-page.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const read = (rel) => readFileSync(join(__dirname, '../..', rel), 'utf8');
@@ -108,10 +108,10 @@ describe('LIN-3975 — runIdsOf links only the attempts inside the run page\'s w
   test('a loop that is not a session target has no run id, so it is unlinked with its own reason', () => {
     const notSession = loop('l-nosession', daysAgo(1), { target: null });
     const m = buildTaskPageModel({
-      identifier: 'LIN-50', loops: [notSession], ctx: null, enrichLoop, deriveSessionWaiting,
+      identifier: 'LIN-50', loops: [notSession], ctx: null, enrichLoop, deriveRunWaiting,
       runIdByLoopId: runIdsOf('acme', [notSession], NOW), now: NOW,
     });
-    assert.equal(m.sessions[0].runId, null);
+    assert.equal(m.attempts[0].runId, null);
     assert.match(renderTaskTrack(m, { now: NOW, urlKey: 'acme', runLinks: true }), /no run page for this attempt/);
   });
 
@@ -121,7 +121,7 @@ describe('LIN-3975 — runIdsOf links only the attempts inside the run page\'s w
     const recent = loop('l-recent', daysAgo(1));
     const ids = runIdsOf('acme', [recent], NOW);
     assert.match(ids.get('l-recent'), /^\S+$/, 'a non-empty session id');
-    assert.equal(ids.get('l-recent'), sessionIdOf({ ...recent, workspaceUrlKey: 'acme' }, sessionIdByLoop([{ ...recent, workspaceUrlKey: 'acme' }], { now: NOW })), 'the Live Console key');
+    assert.equal(ids.get('l-recent'), runIdOfLoop({ ...recent, workspaceUrlKey: 'acme' }, runIdByLoop([{ ...recent, workspaceUrlKey: 'acme' }], { now: NOW })), 'the Live Console key');
   });
 
   test('a loop with an unparseable dispatch time gets no link (it is out of the window)', () => {
@@ -134,10 +134,10 @@ describe('LIN-3975 — runIdsOf links only the attempts inside the run page\'s w
     const old = loop('l-old', daysAgo(45), { agentState: 'done' });
     const unknown = loop('l-unknown', daysAgo(1), { dispatchedAt: null, takenAt: null, resolvedAt: null });
     const m = buildTaskPageModel({
-      identifier: 'LIN-50', loops: [recent, old, unknown], ctx: null, enrichLoop, deriveSessionWaiting,
+      identifier: 'LIN-50', loops: [recent, old, unknown], ctx: null, enrichLoop, deriveRunWaiting,
       runIdByLoopId: runIdsOf('acme', [recent, old, unknown], NOW), now: NOW,
     });
-    const by = (id) => m.sessions.find(s => s.loopId === id);
+    const by = (id) => m.attempts.find(s => s.loopId === id);
     assert.ok(by('l-recent').runId, 'the recent attempt carries its run id');
     assert.equal(by('l-recent').agedOut, false);
     assert.equal(by('l-old').runId, null);
@@ -150,7 +150,7 @@ describe('LIN-3975 — runIdsOf links only the attempts inside the run page\'s w
 
 function trackOf(sessions, opts) {
   const m = buildTaskPageModel({
-    identifier: 'LIN-50', loops: sessions.map(s => s.loop), ctx: null, enrichLoop, deriveSessionWaiting,
+    identifier: 'LIN-50', loops: sessions.map(s => s.loop), ctx: null, enrichLoop, deriveRunWaiting,
     runIdByLoopId: runIdsOf('acme', sessions.map(s => s.loop), NOW), now: NOW,
   });
   return renderTaskTrack(m, { now: NOW, urlKey: 'acme', ...opts });

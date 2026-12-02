@@ -29,7 +29,7 @@ import { titlesFromIssues } from '../../lib/open-questions.js';
 import '../../lib/providers/linear/index.js';
 import { renderPage } from '../../lib/render.js';
 import { questionRecordsOf, questionsFromLoops } from './helpers/question-records.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const COMMON_JS_SRC = readFileSync(join(REPO, 'public/common.js'), 'utf8');
@@ -62,7 +62,7 @@ function deps(loops) {
     agentStatusStore: {},
     recordsStore: questionRecordsOf(questionsFromLoops(loops)),
     enrichLoop,
-    deriveSessionWaiting,
+    deriveRunWaiting,
     now: () => NOW,
     onError: () => {},
   };

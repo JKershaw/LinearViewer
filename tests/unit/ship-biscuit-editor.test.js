@@ -27,7 +27,7 @@ function modelWithSources() {
   return buildEditionModel({
     window: 'month', now: NOW, workspaceName: 'Acme',
     sessions: [{
-      sessionId: 'sess-1', seedIssue: 'LIN-1', tasksTouched: ['LIN-1'],
+      runId: 'sess-1', seedIssue: 'LIN-1', tasksTouched: ['LIN-1'],
       dispatchedAt: new Date(NOW - 86400000).toISOString(),
       completedAt: new Date(NOW - 86400000).toISOString(),
       loops: [{ loopId: 'l1', issueIdentifier: 'LIN-1', issueTitle: 'Task', agentState: 'complete', agentSummary: 'Done it.' }]

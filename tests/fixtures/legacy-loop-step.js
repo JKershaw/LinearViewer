@@ -110,7 +110,7 @@ export function sessionWithSteps(session, { now } = {}) {
     if (!prev) steps.set(key, { state: l.stepState, lastActivityAt: ms, loops: [l] });
     else { prev.loops.push(l); if (ms != null && (prev.lastActivityAt == null || ms > prev.lastActivityAt)) prev.lastActivityAt = ms; }
   }
-  const rootKey = [...steps].find(([, st]) => st.loops.some(l => String(l.loopId) === String(session.sessionId)))?.[0] ?? [...steps.keys()][0];
+  const rootKey = [...steps].find(([, st]) => st.loops.some(l => String(l.loopId) === String(session.runId)))?.[0] ?? [...steps.keys()][0];
   const workers = [...steps].filter(([key]) => key !== rootKey);
   const run = deriveRunState({ supervisor: steps.get(rootKey), workers: workers.map(([, st]) => st), now: toEpochMs(now) ?? Date.now() });
   const shown = new Map();

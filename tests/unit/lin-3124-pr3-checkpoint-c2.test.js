@@ -119,7 +119,7 @@ describe('LIN-3124 PR3 checkpoint C2 — D16 owner-blind threading on the dashbo
       fetchWorkspaceIssues: async () => [],
       getOpenRouterSource: () => 'env',
       getDeployInfo: () => ({}),
-      // Pass-through, so the request really enters mergeSessions.
+      // Pass-through, so the request really enters mergeRuns.
       sessionsFeedCache: { keyFor: () => 'k', get: async (_k, producer) => producer() }
     });
     return appAround(router);
@@ -225,7 +225,7 @@ describe('LIN-3124 PR3 checkpoint C2 — D16 owner-blind threading (source-text 
   });
 
   // LIN-3840: the source-text test 'routes/dashboard.js threads the session through
-  // mergeSessions and the hydrate route' (four regexes on routes/dashboard.js) is gone. Its
+  // mergeRuns and the hydrate route' (four regexes on routes/dashboard.js) is gone. Its
   // behaviour replacements are the two route tests in the describe block above:
   //   - GET /api/dashboard/sessions threads req.session into the touched-task hydration read
   //   - GET /api/dashboard/hydrate/:wsUrlKey/:identifier threads req.session into the token lookup

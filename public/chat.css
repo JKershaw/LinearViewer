@@ -9,7 +9,7 @@
  * front-end chat surface instead of forked per page.
  *
  * Consumers: the Observation session reply surface (public/session.*,
- * lib/render-session.js — the reference migration), the Task Chat view
+ * lib/render-run.js — the reference migration), the Task Chat view
  * (public/task-chat.*, lib/render-task-chat.js — the idiom's source, now
  * migrated onto these primitives instead of redefining its own `.chat-*`
  * rules), and Collective (public/collective.*, lib/render-collective.js — the

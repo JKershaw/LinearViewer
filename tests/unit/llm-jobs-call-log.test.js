@@ -96,7 +96,7 @@ function makeSummariesRouter({ observationSessionsStore = null } = {}) {
 }
 
 const TERMINAL_SESSION = {
-  sessionId: 'sess-1', seedIssue: 'LIN-100', tasksTouched: ['LIN-100'],
+  runId: 'sess-1', seedIssue: 'LIN-100', tasksTouched: ['LIN-100'],
   dispatchedAt: NOW_ISO, completedAt: NOW_ISO,
   // LIN-4623: the stored loop carries its step view (the materializer stores it), not per-row fields.
   loops: [withStep({ loopId: 'sess-1', kind: 'autopilot', issueIdentifier: 'LIN-100', agentState: 'complete', terminalStatus: 'done', terminalCompletedAt: NOW_ISO })]
@@ -158,9 +158,9 @@ describe('LIN-3852: every Harbour LLM call writes a row listInHorizon(urlKey) re
   });
 
   test('session summary', async () => {
-    const router = makeSummariesRouter({ observationSessionsStore: { async getSession() { return TERMINAL_SESSION; } } });
-    const handler = getHandler(router, 'post', '/workspace/:urlKey/api/dashboard/session-summary/:sessionId');
-    const { req, res } = makeReqRes({ sessionId: 'sess-1' });
+    const router = makeSummariesRouter({ observationSessionsStore: { async getRun() { return TERMINAL_SESSION; } } });
+    const handler = getHandler(router, 'post', '/workspace/:urlKey/api/dashboard/session-summary/:runId');
+    const { req, res } = makeReqRes({ runId: 'sess-1' });
     await handler(req, res);
     assert.equal(res.statusCode, 200, JSON.stringify(res.jsonBody));
     assert.deepEqual(await featuresListed(), ['session-summary']);
@@ -187,7 +187,7 @@ describe('LIN-3852: every Harbour LLM call writes a row listInHorizon(urlKey) re
       isTerminal: () => false,
       logger: { error() {}, warn() {}, log() {} }
     });
-    await precompute(URL_KEY, { sessionId: 'sess-1' }, { apiKey: 'test-key-never-sent' });
+    await precompute(URL_KEY, { runId: 'sess-1' }, { apiKey: 'test-key-never-sent' });
     assert.deepEqual(await featuresListed(), ['run-paragraph']);
   });
 

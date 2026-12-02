@@ -31,7 +31,7 @@ function guestModel() {
     status: 'running',
     sentence: 'Build running.',
     live: true,
-    sessions: [],
+    attempts: [],
     guesses: ['review'],
     brief: null,
     recap: null,
@@ -490,7 +490,7 @@ describe('render-time secret masking (LIN-3389)', () => {
       stages: [{
         id: 'l1', kind: 'review', label: 'review', state: 'done', open: true, attempts: 1,
         startedAt, durationMs: 1000,
-        sessions: [{ state: 'done', message: `agent ${F.githubPat}`, endedAt: startedAt, links: [], loopId: 'l1' }],
+        attempts: [{ state: 'done', message: `agent ${F.githubPat}`, endedAt: startedAt, links: [], loopId: 'l1' }],
         checkIns: [],
       }],
       // LIN-4527: the review ledger's raw section is no longer shown on the box; the evidence row that still carries free
@@ -590,7 +590,7 @@ describe('render-time secret masking (LIN-3389)', () => {
     const model = {
       ...guestModel(),
       description: `desc ${F.githubPat}`,
-      sessions: [],
+      attempts: [],
     };
     const { base, close } = await build({
       store: withRecord(),

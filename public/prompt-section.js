@@ -291,7 +291,7 @@ function renderGo(opts, state) {
     // of queued/running truth), with a link to the task page. Until a state
     // read lands, it says "Started" — true on a 201, not a status claim.
     // LIN-4010: once the running box shows, it holds the Watch link, so the Go slot does not repeat it.
-    const boxed = caps.runBox && !!(state.opened && state.opened.sessions && state.opened.sessions.running && !state.opened.sessions.queued);
+    const boxed = caps.runBox && !!(state.opened && state.opened.attempts && state.opened.attempts.running && !state.opened.attempts.queued);
     const href = caps.watchLink && !boxed && taskPageHref({
       urlKey: opts.urlKey,
       identifier: opts.issue && opts.issue.identifier,
@@ -686,7 +686,7 @@ function runRungButtonsOf(filled) {
 // busy, or offer. LIN-4068: before the first `/state` reply the opened box has no sessions, so it takes the row record's
 // action (the gatherer's decision, the same one `/state` will send), and offers no run the gatherer would not.
 function runOfferOf(state, opts) {
-  const sessions = state.opened && state.opened.sessions;
+  const sessions = state.opened && state.opened.attempts;
   if (sessions) return sessions.action || null;
   return (opts && opts.row && opts.row.action) || null;
 }
@@ -696,7 +696,7 @@ function takesNoRun(state, opts) {
   return !!action && action.kind === 'none';
 }
 // LIN-4293: "is a run in progress?", one owner. It reads the server's facts (`live`, `status`, `sessions.busy`; the server
-// derives them in lib/task-state.js sessionFactsOf) and adds no rule of its own. Three named views, each reading the reply it
+// derives them in lib/task-state.js attemptFactsOf) and adds no rule of its own. Three named views, each reading the reply it
 // read before this change; the inputs are the point, so do not merge them:
 //   busy(state)  the LAST COMPLETE reply (state.opened, stored only when complete): `sessions.busy`. Hides the step line.
 //   liveNow(data) THIS reply: live or waiting on an answer. The mount and press reads. It never ends a run.
@@ -706,7 +706,7 @@ function takesNoRun(state, opts) {
 const InProgress = {
   // LIN-3975 (review finding 1): busy is any session running, queued or waiting on an answer (`sessions.busy`).
   busy(state) {
-    const sessions = state.opened && state.opened.sessions;
+    const sessions = state.opened && state.opened.attempts;
     return !!(sessions && sessions.busy);
   },
   // Round-3 fix 1A: a WAITING session counts as in progress too: `live` only covers running/queued. Go must be suppressed while
@@ -720,7 +720,7 @@ const InProgress = {
   ended(data) {
     if (!data || data.incomplete) return false;
     if (InProgress.liveNow(data)) return false;
-    return !(data.sessions && data.sessions.busy);
+    return !(data.attempts && data.attempts.busy);
   }
 };
 
@@ -1098,7 +1098,7 @@ function init(container, opts) {
   // box says what runs and when it started.
   function renderLastLine() {
     const opened = state.opened;
-    const sessions = (opened && opened.sessions) || { count: 0, last: null };
+    const sessions = (opened && opened.attempts) || { count: 0, last: null };
     const last = sessions.last;
     if (!(sessions.count && last && !sessions.running)) return '';
     // LIN-4106: the last run is said once, in the state line above the box (the server's sentence). This line keeps only
@@ -1147,7 +1147,7 @@ function init(container, opts) {
   function paintState() {
     if (destroyed) return;
     // Once the state shows a session running, the queued item from this page is no longer the thing to undo.
-    if (state.opened && state.opened.sessions && state.opened.sessions.running) clearRunItem('took-over');
+    if (state.opened && state.opened.attempts && state.opened.attempts.running) clearRunItem('took-over');
     // LIN-4048: the task page's run slot follows the poll too, so a held run's Stop and runs-on go when it ends (Home
     // repaints it from here as well). paintRun is a no-op where there is no run control (Swipe).
     if (!caps.stateBlock) { paintRun(); return; }
@@ -1170,7 +1170,7 @@ function init(container, opts) {
   function paintFoldCount() {
     const scope = container.parentElement;
     const el = scope ? scope.querySelector('[data-fold-count="sessions"]') : null;
-    const count = state.opened && state.opened.sessions ? state.opened.sessions.count : 0;
+    const count = state.opened && state.opened.attempts ? state.opened.attempts.count : 0;
     if (el) el.textContent = count ? ` (${count})` : '';
   }
 
@@ -1345,7 +1345,7 @@ function init(container, opts) {
 
   // Undo for a run queued from here (until the runner takes it); Watch and Stop once a session runs.
   function renderAfterRun() {
-    const summary = (state.opened && state.opened.sessions) || {};
+    const summary = (state.opened && state.opened.attempts) || {};
     // A queued session is not running yet: it reads as queued (with Undo), like a run queued from here.
     const running = summary.running && !summary.queued ? summary.running : null;
     if (running && !caps.runBox) {
@@ -1412,7 +1412,7 @@ function init(container, opts) {
     const meta = opts.promptMeta || {};
     const defaults = opts.defaultPromptKeys || [];
     const more = (opts.morePromptKeys || []).filter((k) => !defaults.includes(k));
-    const summary = state.opened && state.opened.sessions;
+    const summary = state.opened && state.opened.attempts;
     const fits = (k) => stepFits(k, summary, takesNoRun(state, opts));
     const shownDefaults = defaults.filter(fits);
     const shownMore = more.filter(fits);
@@ -1677,7 +1677,7 @@ function init(container, opts) {
           renderRunMore(step)
         ].join('')}</div>`;
     }
-    const summary = (state.opened && state.opened.sessions) || {};
+    const summary = (state.opened && state.opened.attempts) || {};
     const active = !!(summary.running || state.run.item);
     // LIN-4042: a finished task has nothing to run, so Home's run box names no run for it (no step line, Go or runs-on).
     // The "Another step" list stays, with its count of steps left out (LIN-3833 ruling f9fa6bd7). A run already active keeps its box.
@@ -1710,16 +1710,16 @@ function init(container, opts) {
   // failed or incomplete read is not known, so it does not stop the press: the server's collision guard stands (LIN-4054).
   async function offerIsStale() {
     const data = await readTaskState();
-    if (!data || data.incomplete || !data.sessions) return false;
-    const kind = data.sessions.action ? data.sessions.action.kind : null;
+    if (!data || data.incomplete || !data.attempts) return false;
+    const kind = data.attempts.action ? data.attempts.action.kind : null;
     return kind !== 'offer';
   }
   // The list read (Another step's press): a run in flight or a question open refuses. A finished task still opens its
   // list (its steps are counted as left out, LIN-4042), so `none` is not stale here.
   async function listOfferIsStale() {
     const data = await readTaskState();
-    if (!data || data.incomplete || !data.sessions) return false;
-    const kind = data.sessions.action ? data.sessions.action.kind : null;
+    if (!data || data.incomplete || !data.attempts) return false;
+    const kind = data.attempts.action ? data.attempts.action.kind : null;
     return kind === 'busy' || kind === 'answer-first';
   }
   // The refusal a stale press shows, in plain words, beside Go. Nothing is dispatched.
@@ -2030,9 +2030,9 @@ function init(container, opts) {
   // Stop: an abort aimed at the running session's own target (the server checks the abort item's target,
   // not the session's, so a non-polled target is never offered Stop, see renderAfterRun).
   function stopRunNow() {
-    const running = state.opened && state.opened.sessions && state.opened.sessions.running;
+    const running = state.opened && state.opened.attempts && state.opened.attempts.running;
     state.run.confirmStop = false;
-    if (!running || !running.loopId || !state.opened.sessions.canStop) { paintRun(); return; }
+    if (!running || !running.loopId || !state.opened.attempts.canStop) { paintRun(); return; }
     window.api(`/workspace/${encodeURIComponent(opts.urlKey)}/api/dispatch`, {
       method: 'POST',
       body: JSON.stringify({
@@ -2474,7 +2474,7 @@ function init(container, opts) {
     if (destroyed) return;
     if (InProgress.liveNow(data)) { setGoRunning(data.headerHtml); return; }
     // LIN-4104 D3: a run that started since the render (a subtask now busy, say) makes the offer no longer an offer: stop here.
-    if (data && !data.incomplete && data.sessions && (data.sessions.action ? data.sessions.action.kind : null) !== 'offer') {
+    if (data && !data.incomplete && data.attempts && (data.attempts.action ? data.attempts.action.kind : null) !== 'offer') {
       refuseStale();
       return;
     }

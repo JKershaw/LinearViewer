@@ -79,9 +79,9 @@ const ROUTE_TABLE = {
   'GET /workspace/:urlKey/api/effort-readout': { reads: true },
   'GET /workspace/:urlKey/api/dashboard/run-summary/:loopId': { reads: true },
   'POST /workspace/:urlKey/api/dashboard/run-summary/:loopId': { reads: true },
-  'GET /workspace/:urlKey/api/dashboard/session-summary/:sessionId': { reads: true },
-  'POST /workspace/:urlKey/api/dashboard/session-summary/:sessionId': { reads: true },
-  'GET /workspace/:urlKey/api/dashboard/session-context/:sessionId': { reads: true },
+  'GET /workspace/:urlKey/api/dashboard/session-summary/:runId': { reads: true },
+  'POST /workspace/:urlKey/api/dashboard/session-summary/:runId': { reads: true },
+  'GET /workspace/:urlKey/api/dashboard/session-context/:runId': { reads: true },
   'GET /workspace/:urlKey/api/dashboard/hydrate/:wsUrlKey/:identifier': { reads: false, why: 'tracker read through fetchIssueContext, no queue rows' }
 };
 

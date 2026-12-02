@@ -82,7 +82,7 @@ function session(req, _res, next) {
   next();
 }
 
-const MODEL = { identifier: TICKET, title: 'Footer', issueId: null, tracker: null, status: 'open', sentence: 'x', live: false, sessions: [], stages: [], evidence: null, details: null };
+const MODEL = { identifier: TICKET, title: 'Footer', issueId: null, tracker: null, status: 'open', sentence: 'x', live: false, attempts: [], stages: [], evidence: null, details: null };
 const loader = {
   async loadTaskPage() { return { model: { ...MODEL }, taskState: null }; },
   async loadTaskState() { return { model: { ...MODEL }, taskState: { state: 'needs-you', unsettled: false }, incomplete: null, runWords: null }; },
@@ -520,8 +520,8 @@ describe('(e) an end form offers only its own kind\'s ends a person may write he
 
 describe('(f) LIN-4159: the task page says "needs you" for a waiting stage', () => {
   test('the stage strip and its attempts say "needs you", never "waiting on you"', () => {
-    const stage = { id: 'loop-1', kind: 'implementation', label: 'Build', state: 'waiting', attempts: 1, open: true, checkIns: [], startedAt: HOURS_AGO(1),
-      sessions: [{ state: 'waiting', loopId: 'loop-1', runId: null, message: 'asked a question', links: [], endedAt: null }] };
+    const stage = { id: 'loop-1', kind: 'implementation', label: 'Build', state: 'waiting', attemptCount: 1, open: true, checkIns: [], startedAt: HOURS_AGO(1),
+      attempts: [{ state: 'waiting', loopId: 'loop-1', runId: null, message: 'asked a question', links: [], endedAt: null }] };
     const html = renderTaskPage({ ...MODEL, stages: [stage] }, { viewer: 'owner', urlKey: URL_KEY, now: NOW });
     const track = html.slice(html.indexOf('data-testid="task-page-track-mount"'));
     assert.match(track, /data-testid="task-page-stage-state">needs you</, 'the stage reads "needs you", Home\'s word');

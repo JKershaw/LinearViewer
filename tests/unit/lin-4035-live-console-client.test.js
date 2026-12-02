@@ -52,7 +52,7 @@ describe('the stream row names its task, and its run is a separate link (LIN-403
 
   test('a row with a session still links its identifier to the task page; the run is a labelled "run ↗" link', () => {
     const { api } = loadLiveConsole();
-    const html = api.eventRowHtml(stream({ sessionId: 'S1', issueSource: 'linear' }), false);
+    const html = api.eventRowHtml(stream({ runId: 'S1', issueSource: 'linear' }), false);
     const links = linksIn(html);
     assert.equal(links.find(l => l.cls === 'lc-event-task').href, '/workspace/ws/task/LIN-5?source=linear', 'the identifier never follows the run');
     const run = links.find(l => l.cls === 'lc-event-run');
@@ -62,7 +62,7 @@ describe('the stream row names its task, and its run is a separate link (LIN-403
 
   test('a row with no session has no run link to offer', () => {
     const { api } = loadLiveConsole();
-    const html = api.eventRowHtml(stream({ sessionId: null }), false);
+    const html = api.eventRowHtml(stream({ runId: null }), false);
     assert.equal(html.includes('lc-event-run'), false);
   });
 

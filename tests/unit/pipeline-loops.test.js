@@ -28,7 +28,7 @@ import { digestFeedback, deriveLoopFacingFacts } from '../../lib/digest-feedback
 import { createMockCollection } from '../fixtures/mock-collection.js';
 import { withStepViewByRule } from '../fixtures/step-view-stub.js';
 import { DispatchQueueStore } from '../../lib/dispatch-store.js';
-import { buildSessionCounts } from '../../lib/sessions-view.js';
+import { buildRunCounts } from '../../lib/runs-view.js';
 import { classifyLoop } from '../../lib/observer-sweep.js';
 import { READ_HORIZON_MS } from '../../lib/read-horizon.js';
 
@@ -2349,7 +2349,7 @@ describe('_buildLoops: withdrawal derivation end-to-end (LIN-2891/LIN-3034)', ()
 // ─── LIN-3013: swipe page session-count read goes lean ─────────────────────
 //
 // The swipe page's session-count read (server.js:2748) feeds ONLY
-// `buildSessionCounts(allLoops)` (lib/sessions-view.js), which reads exactly
+// `buildRunCounts(allLoops)` (lib/runs-view.js), which reads exactly
 // one field per loop — `issueIdentifier` — set at the row-normalization step
 // in `_buildLoops` (see the `issueIdentifier: item.issueIdentifier` pushes
 // above), entirely upstream of and independent from the lean/non-lean
@@ -2358,10 +2358,10 @@ describe('_buildLoops: withdrawal derivation end-to-end (LIN-2891/LIN-3034)', ()
 // self-terminal aborted row, an abort-HARVESTED row (cross-row, via the
 // LIN-1257/LIN-3011 abortTo mechanism), and a parked row, across two
 // distinct issues — run through the real `getLoopsForWorkspace` both ways,
-// asserting `buildSessionCounts` is identical either way AND matches an
+// asserting `buildRunCounts` is identical either way AND matches an
 // explicit expected object (so the test cannot pass vacuously on two equal
 // empty results).
-describe('LIN-3013 — buildSessionCounts is identical for lean and non-lean loops (aborted/harvested/parked/decision rows)', () => {
+describe('LIN-3013 — buildRunCounts is identical for lean and non-lean loops (aborted/harvested/parked/decision rows)', () => {
   const T0 = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(); // 6h ago: well inside the 30d lookback
   function minutesAfter(iso, mins) {
     return new Date(Date.parse(iso) + mins * 60 * 1000).toISOString();
@@ -2439,7 +2439,7 @@ describe('LIN-3013 — buildSessionCounts is identical for lean and non-lean loo
     ];
   }
 
-  test('buildSessionCounts(nonLean) deep-equals buildSessionCounts(lean) and both equal the explicit expected counts', async () => {
+  test('buildRunCounts(nonLean) deep-equals buildRunCounts(lean) and both equal the explicit expected counts', async () => {
     const nonLeanStores = makeMockStores({ history: buildFixtureHistory() });
     const leanStores = makeMockStores({ history: buildFixtureHistory() });
 
@@ -2475,8 +2475,8 @@ describe('LIN-3013 — buildSessionCounts is identical for lean and non-lean loo
     }
 
     const expected = { [ISSUE_A]: 2, [ISSUE_B]: 3 };
-    const nonLeanCounts = buildSessionCounts(nonLeanLoops);
-    const leanCounts = buildSessionCounts(leanLoops);
+    const nonLeanCounts = buildRunCounts(nonLeanLoops);
+    const leanCounts = buildRunCounts(leanLoops);
     assert.deepStrictEqual(nonLeanCounts, expected, 'non-lean counts must match the explicit expected object');
     assert.deepStrictEqual(leanCounts, expected, 'lean counts must match the explicit expected object, not merely equal non-lean');
     assert.deepStrictEqual(leanCounts, nonLeanCounts, 'lean and non-lean session counts must be identical');

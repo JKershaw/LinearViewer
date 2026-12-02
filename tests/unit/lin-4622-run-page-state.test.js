@@ -14,7 +14,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRunViewOverRecords } from '../../lib/run-view.js';
-import { renderSessionPage } from '../../lib/render-session.js';
+import { renderRunPage } from '../../lib/render-run.js';
 import { STATE_WORDS } from '../../lib/task-state.js';
 
 const NOW = Date.parse('2026-11-30T12:00:00.000Z');
@@ -37,7 +37,7 @@ const view = (session) => buildRunViewOverRecords(session, { now: NOW, records: 
 
 test('a wake still queued in a done step leaves the step done (it has not reached the session)', () => {
   const session = {
-    sessionId: 'sup', seedIssue: 'LIN-1',
+    runId: 'sup', seedIssue: 'LIN-1',
     loops: [
       loop('sup', { kind: 'autopilot', stepState: 'done', runState: 'done', stepLastActivityAt: iso(30) }),
       queuedWake('wake-1', 'sup'),
@@ -51,14 +51,14 @@ test('a wake still queued in a done step leaves the step done (it has not reache
 });
 
 test('a step whose every delivery is queued reads queued', () => {
-  const v = view({ sessionId: 'q', seedIssue: 'LIN-1', loops: [loop('q', { source: 'live', agentState: 'queued', historyStatus: null, stepState: 'queued', runState: null })] });
+  const v = view({ runId: 'q', seedIssue: 'LIN-1', loops: [loop('q', { source: 'live', agentState: 'queued', historyStatus: null, stepState: 'queued', runState: null })] });
   assert.equal(v.steps[0].state, 'queued');
   assert.equal(v.steps[0].words, STATE_WORDS.queued);
 });
 
 test('every state the rule gives is worded from STATE_WORDS (waiting on you is "needs you")', () => {
   for (const [state, word] of [['working', STATE_WORDS.working], ['waiting', STATE_WORDS['needs-you']], ['parked', STATE_WORDS.parked], ['failed', STATE_WORDS.failed], ['stopped', STATE_WORDS.stopped]]) {
-    const v = view({ sessionId: 's', seedIssue: 'LIN-1', loops: [loop('s', { stepState: state, runState: state })] });
+    const v = view({ runId: 's', seedIssue: 'LIN-1', loops: [loop('s', { stepState: state, runState: state })] });
     assert.equal(v.steps[0].words, word, state);
     assert.match(v.steps[0].summary, new RegExp(` · ${word}$`), state);
   }
@@ -66,24 +66,24 @@ test('every state the rule gives is worded from STATE_WORDS (waiting on you is "
 
 test('the step\'s reply box targets the delivery its session last took, never a queued wake behind it', () => {
   const session = {
-    sessionId: 'sup', seedIssue: 'LIN-1',
+    runId: 'sup', seedIssue: 'LIN-1',
     loops: [
       loop('sup', { kind: 'autopilot', terminalStatus: 'done', stepState: 'done', runState: 'done', feedback: [{ message: '[done] all done', timestamp: iso(30) }] }),
       queuedWake('wake-1', 'sup'),
     ],
   };
-  const html = renderSessionPage({ session, urlKey: 'ws', canReply: true, runView: view(session) }, { now: NOW, deployInfo: {}, featureFlags: {} });
+  const html = renderRunPage({ run: session, urlKey: 'ws', canReply: true, runView: view(session) }, { now: NOW, deployInfo: {}, featureFlags: {} });
   const boxes = [...html.matchAll(/data-testid="session-inline-reply"[^>]*data-loop-id="([^"]*)"[^>]*data-terminal="([^"]*)"/g)].map(m => ({ loopId: m[1], terminal: m[2] }));
   assert.deepEqual(boxes, [{ loopId: 'sup', terminal: 'true' }]);
 });
 
 test('with no stored state, the rule itself decides: a quiet worker under an ended run reads stopped, the run done', () => {
   const session = {
-    sessionId: 'sup', seedIssue: 'LIN-1',
+    runId: 'sup', seedIssue: 'LIN-1',
     loops: [
       loop('sup', { kind: 'autopilot', terminalStatus: 'done', feedback: [{ message: '[done] finished', timestamp: iso(20) }] }),
-      loop('quiet', { sessionId: 'sup', dispatchedAt: iso(120), resolvedAt: iso(119), feedback: [{ message: 'started', kind: 'progress', timestamp: iso(90) }] }),
-      loop('busy', { sessionId: 'sup', dispatchedAt: iso(100), resolvedAt: iso(99), terminalStatus: 'done', feedback: [{ message: '[done] built', timestamp: iso(40) }] }),
+      loop('quiet', { reportsTo: 'sup', dispatchedAt: iso(120), resolvedAt: iso(119), feedback: [{ message: 'started', kind: 'progress', timestamp: iso(90) }] }),
+      loop('busy', { reportsTo: 'sup', dispatchedAt: iso(100), resolvedAt: iso(99), terminalStatus: 'done', feedback: [{ message: '[done] built', timestamp: iso(40) }] }),
     ],
   };
   const v = view(session);
@@ -94,10 +94,10 @@ test('with no stored state, the rule itself decides: a quiet worker under an end
 
 test('with no stored state, a worker active in the last 15 minutes keeps an ended run working', () => {
   const session = {
-    sessionId: 'sup', seedIssue: 'LIN-1',
+    runId: 'sup', seedIssue: 'LIN-1',
     loops: [
       loop('sup', { kind: 'autopilot', terminalStatus: 'done', feedback: [{ message: '[done] finished', timestamp: iso(20) }] }),
-      loop('active', { sessionId: 'sup', dispatchedAt: iso(30), resolvedAt: iso(29), feedback: [{ message: 'building', kind: 'progress', timestamp: iso(3) }] }),
+      loop('active', { reportsTo: 'sup', dispatchedAt: iso(30), resolvedAt: iso(29), feedback: [{ message: 'building', kind: 'progress', timestamp: iso(3) }] }),
     ],
   };
   const v = view(session);
@@ -113,7 +113,7 @@ test('a loop read with steps carries the step\'s times as ISO strings; a sub-sec
   const { getLoopsForIssue } = await import('../../lib/pipeline-loops.js');
   const { buildTaskPageModel } = await import('../../lib/task-page-loader.js');
   const { enrichLoop } = await import('../../lib/run-loop-state.js');
-  const { deriveSessionWaiting } = await import('../../routes/dashboard-session-state.js');
+  const { deriveRunWaiting } = await import('../../routes/dashboard-run-state.js');
   const t0 = Date.now() - 60_000;
   const dispatchStore = await seededStore({ urlKey: 'ws', history: [{
     id: 'plan-1', status: 'taken', kind: 'plan', promptName: 'plan', issueIdentifier: 'LIN-1', target: 'cli', stepId: 'plan-1',
@@ -124,7 +124,7 @@ test('a loop read with steps carries the step\'s times as ISO strings; a sub-sec
   assert.equal(typeof loops[0].stepCompletedAt, 'string');
   assert.equal(loops[0].stepCompletedAt, new Date(t0 + 400).toISOString());
   assert.equal(typeof loops[0].stepLastActivityAt, 'string');
-  const model = buildTaskPageModel({ identifier: 'LIN-1', loops, enrichLoop, deriveSessionWaiting, now: new Date() });
+  const model = buildTaskPageModel({ identifier: 'LIN-1', loops, enrichLoop, deriveRunWaiting, now: new Date() });
   assert.equal(model.stages[0].state, 'done');
   assert.equal(model.stages[0].durationMs, 390);
 });
@@ -133,13 +133,13 @@ test('a loop read with steps carries the step\'s times as ISO strings; a sub-sec
 // its step state's word (STATE_WORDS.queued); "in progress" stays for a step whose session has taken it.
 test('a finished run\'s queued wake row says "queued", never the "in progress" elapsed chip (LIN-4622, finding-ea12208b)', () => {
   const session = {
-    sessionId: 'sup', seedIssue: 'LIN-1',
+    runId: 'sup', seedIssue: 'LIN-1',
     loops: [
       loop('sup', { kind: 'autopilot', terminalStatus: 'done', terminalCompletedAt: iso(30), stepState: 'done', runState: 'done', stepCompletedAt: iso(30), feedback: [{ message: '[done] all done', timestamp: iso(30) }] }),
       queuedWake('wake-1', 'sup'),
     ],
   };
-  const html = renderSessionPage({ session, urlKey: 'ws', canReply: true, runView: view(session) }, { now: NOW, deployInfo: {}, featureFlags: {} });
+  const html = renderRunPage({ run: session, urlKey: 'ws', canReply: true, runView: view(session) }, { now: NOW, deployInfo: {}, featureFlags: {} });
   const wakeRow = html.slice(html.indexOf('data-loop-id="wake-1"'));
   assert.ok(html.includes('data-loop-id="wake-1"'), 'the queued wake has its row');
   assert.doesNotMatch(html, /data-testid="session-run-elapsed"/, 'no row of a finished run carries the running clock');
@@ -147,8 +147,8 @@ test('a finished run\'s queued wake row says "queued", never the "in progress" e
 });
 
 test('a working row keeps the "in progress" elapsed chip (LIN-4622, finding-ea12208b)', () => {
-  const session = { sessionId: 'w', seedIssue: 'LIN-1', loops: [loop('w', { stepState: 'working', runState: 'working', stepLastActivityAt: iso(1) })] };
-  const html = renderSessionPage({ session, urlKey: 'ws', runView: view(session) }, { now: NOW, deployInfo: {}, featureFlags: {} });
+  const session = { runId: 'w', seedIssue: 'LIN-1', loops: [loop('w', { stepState: 'working', runState: 'working', stepLastActivityAt: iso(1) })] };
+  const html = renderRunPage({ run: session, urlKey: 'ws', runView: view(session) }, { now: NOW, deployInfo: {}, featureFlags: {} });
   assert.match(html, /data-testid="session-run-elapsed"[^>]*>in progress</);
 });
 
@@ -160,8 +160,8 @@ test('a run row whose step reads stopped says "stopped", whatever its own row\'s
   const quiet = loop('w', { agentState: 'running', terminalStatus: null, wakeMarker: null, bookkeeping: null, stepState: 'stopped', stepWords: STATE_WORDS.stopped, stepStatus: 'taken', runState: 'done' });
   assert.equal(runStatusMeta(quiet).label, STATE_WORDS.stopped);
   assert.match(renderRunStatusPill(quiet), new RegExp(`data-testid="session-run-status"><span class="status-pill__dot" aria-hidden="true"></span>${STATE_WORDS.stopped}</span>`));
-  const session = { sessionId: 'sup', seedIssue: 'LIN-1', loops: [loop('sup', { kind: 'autopilot', terminalStatus: 'done', stepState: 'done', runState: 'done', stepCompletedAt: iso(30) }), { ...quiet, sessionId: 'sup' }] };
-  const html = renderSessionPage({ session, urlKey: 'ws', runView: view(session) }, { now: NOW, deployInfo: {}, featureFlags: {} });
+  const session = { runId: 'sup', seedIssue: 'LIN-1', loops: [loop('sup', { kind: 'autopilot', terminalStatus: 'done', stepState: 'done', runState: 'done', stepCompletedAt: iso(30) }), { ...quiet, runId: 'sup' }] };
+  const html = renderRunPage({ run: session, urlKey: 'ws', runView: view(session) }, { now: NOW, deployInfo: {}, featureFlags: {} });
   const row = html.slice(html.indexOf('data-loop-id="w"'));
   assert.match(row, new RegExp(`data-testid="session-run-status">[^]*?${STATE_WORDS.stopped}</span>`), 'the row on the page says stopped');
   assert.doesNotMatch(row.slice(0, row.indexOf('</li>')), new RegExp(`data-testid="session-run-status">(?:(?!</span></span>)[^])*${STATE_WORDS.working}`), 'never working');

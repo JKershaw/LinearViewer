@@ -91,7 +91,7 @@ describe('every run-related lane links to its run page', () => {
     const { updateLaneNode, li } = laneHarness();
     // Start the run link hidden, so the `hidden === false` below is the client's write and not the fixture's.
     li.querySelector('.lc-lane-run').hidden = true;
-    updateLaneNode(li, { ...base, sessionId: 'S1', issueSource: 'linear' });
+    updateLaneNode(li, { ...base, runId: 'S1', issueSource: 'linear' });
     assert.equal(li.querySelector('.lc-lane-run').getAttribute('href'), '/workspace/ws/observation/run/S1');
     assert.equal(li.querySelector('.lc-lane-run').hidden, false);
     assert.equal(li.querySelector('.lc-lane-task').getAttribute('href'), '/workspace/ws/task/LIN-5?source=linear');
@@ -102,7 +102,7 @@ describe('every run-related lane links to its run page', () => {
 
   test('a lane with no session id has no run link to offer', () => {
     const { updateLaneNode, li } = laneHarness();
-    updateLaneNode(li, { ...base, sessionId: null });
+    updateLaneNode(li, { ...base, runId: null });
     assert.equal(li.querySelector('.lc-lane-run').hidden, true);
     assert.equal(li.querySelector('.lc-lane-run').getAttribute('href'), null);
   });
@@ -119,7 +119,7 @@ describe('LIN-4558: a parked lane says what it waits on, for how long, and links
 
   test('reads "waiting on <what> · <age>" and links the child run page', () => {
     const { updateLaneNode, li } = laneHarness();
-    updateLaneNode(li, { ...base, parkedWait: { since: minutesAgo(48), latest: minutesAgo(1), what: 'child run LIN-9 "Build"', runIds: ['c1'], childSessionId: 'S9' } });
+    updateLaneNode(li, { ...base, parkedWait: { since: minutesAgo(48), latest: minutesAgo(1), what: 'child run LIN-9 "Build"', runIds: ['c1'], childRunId: 'S9' } });
     const action = li.querySelector('.lc-lane-action');
     assert.equal(action.textContent, 'waiting on child run LIN-9 "Build" · 48m');
     assert.equal(action.getAttribute('data-parked'), '1');
@@ -138,7 +138,7 @@ describe('LIN-4558: a parked lane says what it waits on, for how long, and links
 
   test('the child link goes when the lane is no longer parked (a reused node)', () => {
     const { updateLaneNode, li } = laneHarness();
-    updateLaneNode(li, { ...base, parkedWait: { since: minutesAgo(5), latest: minutesAgo(1), what: 'X', childSessionId: 'S9' } });
+    updateLaneNode(li, { ...base, parkedWait: { since: minutesAgo(5), latest: minutesAgo(1), what: 'X', childRunId: 'S9' } });
     updateLaneNode(li, { ...base, parkedWait: null });
     assert.equal(li.querySelector('.lc-lane-action').textContent, 'working');
     assert.equal(li.querySelector('.lc-lane-action').getAttribute('title'), null);

@@ -14,7 +14,7 @@ import { orderInProgress, buildInProgressCountParts } from '../../lib/task-board
 
 // The count line's text, one entry per part (the parts are joined with ' · ' where the line is shown).
 const countTexts = (...args) => buildInProgressCountParts(...args).map((p) => p.text);
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 import { renderPage } from '../../lib/render.js';
 import { needsAPerson } from '../../lib/task-state.js';
 import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
@@ -50,15 +50,15 @@ const node = (identifier, state = 'started', children = []) => ({
 });
 
 // LIN-4538: a ruling is an open question its run asked (the loop's decision), read as the question standing.
-function states({ roots, loops = {}, sessionsVisible = true }) {
+function states({ roots, loops = {}, attemptsVisible = true }) {
   const all = Object.values(loops).flat();
   return buildRowStates({
     roots,
     loopsByIdentifier: new Map(Object.entries(loops)),
     enrichLoop,
-    deriveSessionWaiting,
+    deriveRunWaiting,
     now: NOW,
-    sessionsVisible,
+    attemptsVisible,
     ruling: standingOfLoops(all),
   });
 }
@@ -124,7 +124,7 @@ describe('LIN-3833 — the words a row says, from the task page\'s own model', (
     const s = states({
       roots: [node('LIN-57'), node('LIN-58', 'backlog')],
       loops: { 'LIN-57': [loop({ issueIdentifier: 'LIN-57' })] },
-      sessionsVisible: false,
+      attemptsVisible: false,
     });
     assert.equal(s.get('LIN-57').words, null, 'a started task with a running session says nothing to a copy-first viewer');
     assert.equal(s.get('LIN-58').words, 'backlog');

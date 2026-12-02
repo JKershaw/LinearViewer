@@ -1,5 +1,5 @@
 /**
- * Unit tests for the `maxTasks` field plumbing and `countDistinctTasksForSession`
+ * Unit tests for the `maxTasks` field plumbing and `countDistinctTasksForRun`
  * (LIN-1751).
  *
  * Mirrors tests/unit/dispatch-store-preset-fields.test.js's pattern for the
@@ -11,7 +11,7 @@
  * resolves through it once a kickoff row is archived, which happens within
  * seconds of a real run starting.
  *
- * `countDistinctTasksForSession` mirrors tests/unit/dispatch-store-issue-scope.test.js's
+ * `countDistinctTasksForRun` mirrors tests/unit/dispatch-store-issue-scope.test.js's
  * `findRecentFreshDispatch` pattern: the predicate is asserted on the QUERY
  * reaching both collections, not just the result, since a lookup that filtered
  * in JS would return the same answers here while scanning the whole workspace
@@ -130,11 +130,11 @@ describe('maxTasks field threading (LIN-1751)', () => {
   });
 });
 
-describe('countDistinctTasksForSession (LIN-1751)', () => {
+describe('countDistinctTasksForRun (LIN-1751)', () => {
   test('pushes the whole predicate into BOTH collections', async () => {
     const { store, mainQueries, historyQueries } = makeCapturingStore();
 
-    await store.countDistinctTasksForSession('acme', 'run-1', 'LIN-1');
+    await store.countDistinctTasksForRun('acme', 'run-1', 'LIN-1');
 
     assert.equal(mainQueries.length, 1, 'the live queue must be read');
     assert.equal(historyQueries.length, 1,
@@ -152,7 +152,7 @@ describe('countDistinctTasksForSession (LIN-1751)', () => {
 
   test('projects down to issueIdentifier only on both reads (LIN-4528: no _id, the per-task session count is gone)', async () => {
     const { store, mainFindOpts, historyFindOpts } = makeCapturingStore();
-    await store.countDistinctTasksForSession('acme', 'run-1', 'LIN-1');
+    await store.countDistinctTasksForRun('acme', 'run-1', 'LIN-1');
     assert.deepEqual(mainFindOpts[0], { projection: { issueIdentifier: 1 } });
     assert.deepEqual(historyFindOpts[0], { projection: { issueIdentifier: 1 } });
   });
@@ -166,7 +166,7 @@ describe('countDistinctTasksForSession (LIN-1751)', () => {
     await store.addItem('acme', { prompt: 'x', issueIdentifier: 'LIN-1', reportsTo: 'run-1' });
     await store.addItem('acme', { prompt: 'x', issueIdentifier: 'LIN-2', reportsTo: 'run-1' });
 
-    const result = await store.countDistinctTasksForSession('acme', 'run-1', 'LIN-1');
+    const result = await store.countDistinctTasksForRun('acme', 'run-1', 'LIN-1');
     assert.equal(result.count, 2, 'two DISTINCT tasks, not four dispatches');
     assert.equal(result.alreadyCounted, true, 'LIN-1 already has dispatches under this session');
     assert.deepEqual(Object.keys(result).sort(), ['alreadyCounted', 'count'], 'only the distinct-task count is returned (LIN-4528)');
@@ -183,7 +183,7 @@ describe('countDistinctTasksForSession (LIN-1751)', () => {
     await store.historyCollection.insertOne({ ...item, status: 'expired' });
     assert.equal((await store.listItems('acme')).length, 1, 'the queue row was not actually removed yet (simulated overlap)');
 
-    const result = await store.countDistinctTasksForSession('acme', 'run-1', 'LIN-1');
+    const result = await store.countDistinctTasksForRun('acme', 'run-1', 'LIN-1');
     assert.equal(result.count, 1, 'the overlapping row is one task, not two');
   });
 
@@ -191,7 +191,7 @@ describe('countDistinctTasksForSession (LIN-1751)', () => {
     const store = makeStore();
     await store.addItem('acme', { prompt: 'x', issueIdentifier: 'LIN-1', reportsTo: 'run-1' });
 
-    const result = await store.countDistinctTasksForSession('acme', 'run-1', 'LIN-99');
+    const result = await store.countDistinctTasksForRun('acme', 'run-1', 'LIN-99');
     assert.equal(result.count, 1);
     assert.equal(result.alreadyCounted, false, 'LIN-99 has no prior dispatch under this session');
   });
@@ -202,7 +202,7 @@ describe('countDistinctTasksForSession (LIN-1751)', () => {
     await store.takeItem(item._id, 'acme');
     assert.equal((await store.listItems('acme')).length, 0, 'the dispatch must have left the queue');
 
-    const result = await store.countDistinctTasksForSession('acme', 'run-1', 'LIN-1');
+    const result = await store.countDistinctTasksForRun('acme', 'run-1', 'LIN-1');
     assert.equal(result.count, 1, 'a history-only task dispatch must still count');
     assert.equal(result.alreadyCounted, true);
   });
@@ -218,7 +218,7 @@ describe('countDistinctTasksForSession (LIN-1751)', () => {
     // An issue-less row (e.g. a stack-walk kickoff dispatched under this sessionId).
     await store.addItem('acme', { prompt: 'x', reportsTo: 'run-1' });
 
-    const result = await store.countDistinctTasksForSession('acme', 'run-1', 'LIN-1');
+    const result = await store.countDistinctTasksForRun('acme', 'run-1', 'LIN-1');
     assert.equal(result.count, 1, 'only the one fresh, issue-bearing row counts');
   });
 
@@ -226,7 +226,7 @@ describe('countDistinctTasksForSession (LIN-1751)', () => {
     const store = makeStore();
     const item = await store.addItem('acme', { prompt: 'x', issueIdentifier: 'LIN-1', reportsTo: 'run-1' });
     await store.takeItem(item._id, 'acme');
-    const result = await store.countDistinctTasksForSession('acme', 'run-1', 'LIN-1');
+    const result = await store.countDistinctTasksForRun('acme', 'run-1', 'LIN-1');
     assert.equal(result.count, 1);
   });
 
@@ -235,14 +235,14 @@ describe('countDistinctTasksForSession (LIN-1751)', () => {
     await store.addItem('acme', { prompt: 'x', issueIdentifier: 'LIN-1', reportsTo: 'run-1' });
     await store.addItem('acme', { prompt: 'x', issueIdentifier: 'LIN-2', reportsTo: 'run-2' });
 
-    const result = await store.countDistinctTasksForSession('acme', 'run-1', 'LIN-1');
+    const result = await store.countDistinctTasksForRun('acme', 'run-1', 'LIN-1');
     assert.equal(result.count, 1);
   });
 
   test('returns null when required inputs are missing, and issues no query', async () => {
     const { store, mainQueries } = makeCapturingStore();
-    assert.equal(await store.countDistinctTasksForSession('acme', null, 'LIN-1'), null);
-    assert.equal(await store.countDistinctTasksForSession(null, 'run-1', 'LIN-1'), null);
+    assert.equal(await store.countDistinctTasksForRun('acme', null, 'LIN-1'), null);
+    assert.equal(await store.countDistinctTasksForRun(null, 'run-1', 'LIN-1'), null);
     assert.equal(mainQueries.length, 0, 'an unkeyable lookup must not issue a query at all');
   });
 
@@ -253,7 +253,7 @@ describe('countDistinctTasksForSession (LIN-1751)', () => {
       }
     };
     const store = new DispatchQueueStore({ collection: brokenCollection, historyCollection: createMockCollection() });
-    const result = await store.countDistinctTasksForSession('acme', 'run-1', 'LIN-1');
+    const result = await store.countDistinctTasksForRun('acme', 'run-1', 'LIN-1');
     assert.strictEqual(result, null);
   });
 });

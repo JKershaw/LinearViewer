@@ -231,7 +231,7 @@ test('LIN-3986 (pin): a lone lane is deep-equal to today\'s lane shape, sparse i
     // this fixture has no title, no kind, no session index, and is not waiting).
     title: null,
     stage: 'Step',
-    sessionId: null,
+    runId: null,
     waiting: false,
     waitingSince: null,
     waitingFor: null,

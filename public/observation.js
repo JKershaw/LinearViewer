@@ -47,11 +47,11 @@ let visibilityHandler = null;
 const POLL_MS = 5000;
 const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// Active vs Archive split (LIN-631): recency-only, mirrored EXACTLY from the
-// server (routes/dashboard-session-state.js ACTIVE_WINDOW_MS + the recentlyActive
-// predicate), so both sides bucket a session the same way. LIN-4622: a display
-// window only; whether a run is idle is the server's (`stale`, 15 minutes).
-const ACTIVE_WINDOW_MS = 24 * 60 * 60 * 1000; // 24h
+// Active vs Archive split (LIN-631): recency-only, by the server's window
+// (routes/dashboard-run-state.js ACTIVE_TAB_WINDOW_MS, sent as the page's
+// `activeTabWindowMs`), so both sides bucket a run the same way. LIN-4622: a
+// display window only; whether a run is idle is the server's (`stale`, 15
+// minutes). LIN-4617: the page keeps no copy of the constant.
 const ARCHIVE_PAGE_SIZE = 30;               // archive "load more" page size
 
 // LIN-2184 (H5, beat 4): the feed card's decision-case excerpt budget. The
@@ -166,7 +166,7 @@ const PROVENANCE_LABEL = { seed: 'seed', descended: 'descended', 'spun-off': 'sp
 // borrows the inert slate/queued treatment, and non-terminal `waiting` lands in
 // the amber running-family with its own title (never colour-alone vs queued-slate).
 
-// Session status (routes/dashboard.js deriveSessionStatus) → pill variant + label. The labels are
+// Session status (routes/dashboard.js deriveRunStatus) → pill variant + label. The labels are
 // the task page's own words (lib/render-task-page.js STATUS_PILL: done / waiting / running / failed /
 // idle), so one state is named the same on both pages. `waiting` lands in the amber running-family
 // with its own label; the label carries the meaning, never colour alone. `warn` adds the ⚠ marker.
@@ -224,7 +224,7 @@ function isDoneState(state) {
 // rendered status is resolved (every render site routes through it).
 //
 // The server now OWNS `done-with-warning` (LIN-1258): its bounded feed hydration
-// feeds a real `taskDone` into `deriveSessionStatus`, so an eligible errored-
+// feeds a real `taskDone` into `deriveRunStatus`, so an eligible errored-
 // terminal session already arrives as `status === 'done-with-warning'` on the
 // `/api/dashboard/sessions` payload — and it passes through here UNCHANGED (the
 // server value is authoritative; this function never downgrades or recomputes
@@ -235,7 +235,7 @@ function isDoneState(state) {
 // Because that branch keys on `status === 'error'`, a server `done-with-warning`
 // skips it — so there is exactly one source of truth, never a double upgrade.
 function displayStatus(s) {
-  if (s.terminal && s.status === 'error' && warnedSessions.has(s.sessionId)) {
+  if (s.terminal && s.status === 'error' && warnedSessions.has(s.runId)) {
     return 'done-with-warning';
   }
   return s.status;
@@ -294,12 +294,14 @@ function passesFilter(session) {
   return isVisibleWs(session.workspaceUrlKey);
 }
 
-// Recency-only Active/Archive predicate (LIN-631) — mirrors the server
-// (routes/dashboard.js recentlyActive) exactly: Active iff touched within 24h,
-// regardless of terminal state.
-function isRecentlyActive(session) {
-  const t = Date.parse(session.lastActivity);
-  return Number.isFinite(t) && (Date.now() - t) <= ACTIVE_WINDOW_MS;
+// Recency-only Active/Archive predicate (LIN-631), the server's rule
+// (routes/dashboard-feed.js inActiveTabAt) over the server's window: the Active
+// tab iff touched within `activeTabWindowMs`, regardless of terminal state. A
+// display window, not a notion of activity (LIN-4617).
+function inActiveTab(run) {
+  const windowMs = observationData && observationData.activeTabWindowMs;
+  const t = Date.parse(run.lastActivity);
+  return Number.isFinite(t) && Number.isFinite(windowMs) && (Date.now() - t) <= windowMs;
 }
 
 // The runs filter (LIN-3983). Autopilot is the feed without standalone runs;
@@ -331,7 +333,7 @@ function shortSessionId(id) {
 // missing so the affordance drops out rather than pointing at a broken URL.
 function sessionHref(s) {
   const ws = s && s.workspaceUrlKey;
-  const id = s && s.sessionId;
+  const id = s && s.runId;
   if (!ws || !id) return '';
   return `/workspace/${encodeURIComponent(ws)}/observation/run/${encodeURIComponent(id)}`;
 }
@@ -429,7 +431,7 @@ function renderWaitingSummary(s) {
 // One sentence per card, saying what the run is doing, and never the pill's own words (LIN-3983 PR 2):
 // the state is the pill, the summary says the rest.
 function renderSummaryLine(s) {
-  const st = summaryState.get(s.sessionId);
+  const st = summaryState.get(s.runId);
   if (st && st.pending) return `<span class="obs-summary-line obs-summary-pending">summarising…</span>`;
   if (st && st.outcome) return `<span class="obs-summary-line">${escapeHtml(st.outcome)}</span>`;
   // Staleness takes precedence over the "live" status line so an idle session (quiet for 15 minutes, LIN-4622) is
@@ -437,7 +439,7 @@ function renderSummaryLine(s) {
   if (s.stale) return `<span class="obs-summary-line obs-summary-dim">No activity for over 15 minutes</span>`;
   // "Waiting on you" (LIN-1005) beats the generic live status line — it is the
   // "this session needs you" signal — but sits under stale to match the server's
-  // deriveSessionStatus ordering (an idle session is not shown as waiting).
+  // deriveRunStatus ordering (an idle session is not shown as waiting).
   if (s.waiting) return renderWaitingSummary(s);
   // LIN-2244: parked on a wait (LIN-4558: a child run, a sub-agent, a background task or a scheduled wakeup), in the
   // same words as the run page and Live Console: what it waits on, when the runner's lines say. Checked before the
@@ -449,7 +451,7 @@ function renderSummaryLine(s) {
   }
   if (!s.terminal) return runningSummary(s, st);
   // Terminal but no cached summary → offer to generate (explicit spend only). A failed run says where it stopped first.
-  const gen = `<button type="button" class="obs-summary-gen" data-session="${escapeHtml(s.sessionId)}">summarise this session</button>`;
+  const gen = `<button type="button" class="obs-summary-gen" data-session="${escapeHtml(s.runId)}">summarise this run</button>`;
   if (displayStatus(s) === 'error') {
     return `<span class="obs-summary-line obs-summary-dim">${escapeHtml(stageNoun(s))}, last activity ${escapeHtml(relativeTime(s.lastActivity))}</span> ${gen}`;
   }
@@ -531,7 +533,7 @@ function fillSessionHead(li, s) {
   const pill = s.stateWords && status === s.status && status !== 'stale' ? { ...known, label: s.stateWords } : known;
   // A card is named by its task, else by its goal's stand-in: never by its id (LIN-3983 PR 2). The
   // payload carries no goal, so an untitled run reads "Untitled run" and says when it started.
-  // LIN-4555: a run dispatched on its own has no anchor, so the feed sends no seedIssue (lib/pipeline-loops.js _assembleSession);
+  // LIN-4555: a run dispatched on its own has no anchor, so the feed sends no seedIssue (lib/pipeline-loops.js _assembleRun);
   // the one task it touched is still its task. Without this the card put the TITLE in the identifier cell (mono, the face for
   // machine facts) and showed no identifier at all.
   const touched = Array.isArray(s.tasksTouched) ? s.tasksTouched : [];
@@ -603,7 +605,7 @@ function renderDisclosure(s) {
 function makeSessionCard(s) {
   const li = document.createElement('li');
   li.className = 'obs-session';
-  li.dataset.session = s.sessionId;
+  li.dataset.session = s.runId;
   // The whole head is the toggle target (LIN-944), widening the reach of the
   // `.obs-disc` control so the entire collapsed card face is tappable (a touch
   // win on mobile). `.obs-disc` stays rendered as the labelled, keyboard-focusable
@@ -623,22 +625,22 @@ function makeSessionCard(s) {
     // interactive control except `.obs-disc` (which is the intended affordance).
     // Today the only such control is `.obs-summary-gen` (also self-stopPropagation).
     if (e.target.closest('button:not(.obs-disc), a[href]')) return;
-    toggleSession(s.sessionId);
+    toggleSession(s.runId);
   });
   // Delegated Level-3 interactions inside the body (re-rendered on every poll, so
   // per-node listeners would leak — delegate once on the stable body element).
   body.addEventListener('click', (e) => {
     const gen = e.target.closest('.obs-run-gen');
-    if (gen) { e.stopPropagation(); generateRunSummary(s.sessionId, gen.dataset.loop); return; }
+    if (gen) { e.stopPropagation(); generateRunSummary(s.runId, gen.dataset.loop); return; }
     const workerHead = e.target.closest('.obs-worker-head');
-    if (workerHead) { toggleRun(s.sessionId, workerHead.dataset.loop); }
+    if (workerHead) { toggleRun(s.runId, workerHead.dataset.loop); }
   });
   return li;
 }
 
 function applySessionState(li, s) {
   li.dataset.status = displayStatus(s);
-  const expanded = expandedSessions.has(s.sessionId);
+  const expanded = expandedSessions.has(s.runId);
   // The disclosure control (not the head) owns the expanded state (LIN-928).
   const disc = li.querySelector('.obs-disc');
   if (disc) disc.setAttribute('aria-expanded', expanded ? 'true' : 'false');
@@ -655,15 +657,15 @@ function diffSessionList(listId, emptyId, cardMap, sessions) {
   const empty = document.getElementById(emptyId);
   if (!list) return;
 
-  const nextKeys = new Set(sessions.map(s => s.sessionId));
+  const nextKeys = new Set(sessions.map(s => s.runId));
   for (const [key, el] of cardMap) {
     if (!nextKeys.has(key)) { el.remove(); cardMap.delete(key); }
   }
 
   for (const s of sessions) {
-    let el = cardMap.get(s.sessionId);
+    let el = cardMap.get(s.runId);
     const isNew = !el;
-    if (!el) { el = makeSessionCard(s); cardMap.set(s.sessionId, el); }
+    if (!el) { el = makeSessionCard(s); cardMap.set(s.runId, el); }
     fillSessionHead(el, s);
     wireSummaryGen(el, s);
     applySessionState(el, s);
@@ -678,11 +680,11 @@ function diffSessionList(listId, emptyId, cardMap, sessions) {
     // loop above still runs, so a card that ends can still leave.
     const frozen = !isNew && expandedSessions.size > 0 && el.parentNode === list;
     if (!frozen) list.appendChild(el);
-    if (isNew && !knownSessions.has(s.sessionId) && !REDUCED_MOTION) {
+    if (isNew && !knownSessions.has(s.runId) && !REDUCED_MOTION) {
       el.classList.add('cell-new');
       setTimeout(() => el.classList.remove('cell-new'), 1200);
     }
-    knownSessions.add(s.sessionId);
+    knownSessions.add(s.runId);
     maybeFetchSummary(s);
   }
 
@@ -692,11 +694,11 @@ function diffSessionList(listId, emptyId, cardMap, sessions) {
 function renderFeeds() {
   const sessions = [...sessionIndex.values()].filter(passesFilter).filter(passesRunFilter);
   // One Active/Archive rule for every filter (LIN-631, LIN-3983), mirroring the
-  // server's splitSessionsFeed: Active iff touched within 24h, else Archive,
+  // server's splitRunsFeed: Active iff touched within 24h, else Archive,
   // regardless of terminal state. Old non-terminal sessions land in Archive,
   // where the stale render branch still labels them.
-  const active = sessions.filter(isRecentlyActive);
-  const recent = sessions.filter(s => !isRecentlyActive(s));
+  const active = sessions.filter(inActiveTab);
+  const recent = sessions.filter(s => !inActiveTab(s));
   diffSessionList('obs-active', 'obs-active-empty', activeCards, active);
   diffSessionList('obs-recent', 'obs-recent-empty', recentCards, recent);
 
@@ -742,7 +744,7 @@ function updateChipHealth() {
     if (!dot) continue;
     const variant = worst.get(chip.dataset.ws);
     if (variant) { dot.dataset.state = variant; dot.title = `workspace health: ${variant}`; }
-    else { delete dot.dataset.state; dot.title = 'no sessions'; }
+    else { delete dot.dataset.state; dot.title = 'no runs'; }
   }
 }
 
@@ -766,7 +768,7 @@ function updateLoadMore() {
 
 function renderSessionBody(body, s) {
   body.dataset.sig = sessionSignature(s);
-  const st = summaryState.get(s.sessionId);
+  const st = summaryState.get(s.runId);
   const statusLine = (st && (st.statusLine || st.outcome)) || s.statusLine;
 
   body.innerHTML = `
@@ -849,10 +851,10 @@ function taskOrder(s, groups) {
 }
 
 function renderTasks(s) {
-  const ctx = contextState.get(s.sessionId);
+  const ctx = contextState.get(s.runId);
   const groups = runsByTask(s);
   const order = taskOrder(s, groups);
-  if (!order.length) return `<p class="obs-dim">No tasks recorded for this session yet.</p>`;
+  if (!order.length) return `<p class="obs-dim">No tasks recorded for this run yet.</p>`;
 
   // Index context task-nodes by identifier (case-insensitive) for the merge.
   const ctxByIdent = new Map();
@@ -1199,22 +1201,22 @@ function ensureSessionDetail(s) {
 }
 
 async function ensureSessionContext(s) {
-  if (contextFetched.has(s.sessionId)) return;
-  contextFetched.add(s.sessionId);
+  if (contextFetched.has(s.runId)) return;
+  contextFetched.add(s.runId);
   const urlKey = observationData?.urlKey;
   if (!urlKey) return;
-  contextState.set(s.sessionId, { pending: true, graph: null, error: false });
-  repaintSessionBody(s.sessionId);
+  contextState.set(s.runId, { pending: true, graph: null, error: false });
+  repaintSessionBody(s.runId);
   try {
-    const res = await fetch(`/workspace/${encodeURIComponent(urlKey)}/api/dashboard/session-context/${encodeURIComponent(s.sessionId)}`);
+    const res = await fetch(`/workspace/${encodeURIComponent(urlKey)}/api/dashboard/session-context/${encodeURIComponent(s.runId)}`);
     if (!res.ok) throw new Error('context ' + res.status);
     const data = await res.json();
-    contextState.set(s.sessionId, { pending: false, graph: data.graph || null, error: false });
+    contextState.set(s.runId, { pending: false, graph: data.graph || null, error: false });
   } catch {
-    contextState.set(s.sessionId, { pending: false, graph: null, error: true });
-    contextFetched.delete(s.sessionId); // allow a retry on the next drill-in
+    contextState.set(s.runId, { pending: false, graph: null, error: true });
+    contextFetched.delete(s.runId); // allow a retry on the next drill-in
   }
-  repaintSessionBody(s.sessionId);
+  repaintSessionBody(s.runId);
 }
 
 async function ensureHydration(s) {
@@ -1237,11 +1239,11 @@ async function ensureHydration(s) {
         // them. The `s.status === 'error'` guard means a session the server already
         // resolved to 'done-with-warning' is skipped here (no double upgrade).
         // Refresh the card head/accent (not just the body) so the pill updates.
-        if (!warnedSessions.has(s.sessionId) && s.terminal && s.status === 'error' && isDoneState(data.state)) {
-          warnedSessions.add(s.sessionId);
-          refreshSessionCard(s.sessionId);
+        if (!warnedSessions.has(s.runId) && s.terminal && s.status === 'error' && isDoneState(data.state)) {
+          warnedSessions.add(s.runId);
+          refreshSessionCard(s.runId);
         }
-        repaintSessionBody(s.sessionId);
+        repaintSessionBody(s.runId);
       }
     } catch { /* best-effort: a hydration miss still leaves the Mongo-sourced detail */ }
   }
@@ -1261,7 +1263,7 @@ async function ensureRunSummary(s, run) {
     if (res.status !== 200) return; // 204 miss → leave the "summarise this run" affordance
     const data = await res.json();
     storeRunSummary(loopId, data);
-    repaintSessionBody(s.sessionId);
+    repaintSessionBody(s.runId);
   } catch { /* best-effort */ }
 }
 
@@ -1301,18 +1303,18 @@ async function generateRunSummary(sessionId, loopId) {
 async function maybeFetchSummary(s) {
   if (!s.terminal) return;
 
-  const sig = s.sessionId + '|' + sessionSignature(s);
+  const sig = s.runId + '|' + sessionSignature(s);
   if (summaryFetched.has(sig)) return;
   summaryFetched.add(sig);
 
   const urlKey = observationData?.urlKey;
   if (!urlKey) return;
   try {
-    const res = await fetch(`/workspace/${encodeURIComponent(urlKey)}/api/dashboard/session-summary/${encodeURIComponent(s.sessionId)}?cachedOnly=1`);
+    const res = await fetch(`/workspace/${encodeURIComponent(urlKey)}/api/dashboard/session-summary/${encodeURIComponent(s.runId)}?cachedOnly=1`);
     if (res.status !== 200) return; // 204 = terminal but uncached → leave the affordance
     const data = await res.json();
-    storeSummary(s.sessionId, data);
-    repaintSession(s.sessionId);
+    storeSummary(s.runId, data);
+    repaintSession(s.runId);
   } catch { /* best-effort */ }
 }
 
@@ -1328,7 +1330,7 @@ function storeSummary(sessionId, data) {
 
 function wireSummaryGen(li, s) {
   const btn = li.querySelector('.obs-summary-gen');
-  if (btn) btn.addEventListener('click', (e) => { e.stopPropagation(); generateSummary(s.sessionId); });
+  if (btn) btn.addEventListener('click', (e) => { e.stopPropagation(); generateSummary(s.runId); });
 }
 
 async function generateSummary(sessionId) {
@@ -1396,12 +1398,12 @@ async function pollSessions() {
     // The poll is authoritative for Active + the first archive page. Extra
     // archive pages pulled in via "load more" (loadedArchiveIds) persist across
     // polls; everything else not in this poll is dropped (LIN-631).
-    const fresh = new Set([...active, ...recent].map(s => String(s.sessionId)));
+    const fresh = new Set([...active, ...recent].map(s => String(s.runId)));
     for (const id of [...sessionIndex.keys()]) {
       if (fresh.has(id) || loadedArchiveIds.has(id)) continue;
       sessionIndex.delete(id);
     }
-    for (const s of [...active, ...recent]) sessionIndex.set(String(s.sessionId), s);
+    for (const s of [...active, ...recent]) sessionIndex.set(String(s.runId), s);
 
     renderFeeds();
     renderWaitingBlock();
@@ -1427,7 +1429,7 @@ async function loadMoreArchive() {
     const page = Array.isArray(data.recent) ? data.recent : [];
     archiveTotal = Number.isFinite(data.recentTotal) ? data.recentTotal : archiveTotal;
     for (const s of page) {
-      const id = String(s.sessionId);
+      const id = String(s.runId);
       sessionIndex.set(id, s);
       loadedArchiveIds.add(id);
     }
@@ -1500,7 +1502,7 @@ function compactWaitSessions(sessions, openIds) {
     const waits = Array.isArray(s.waitingLoopIds) ? s.waitingLoopIds : [];
     if (!waits.some(id => !openIds.has(id))) continue;
     rows.push({
-      sessionId: s.sessionId,
+      runId: s.runId,
       workspaceUrlKey: s.workspaceUrlKey,
       title: s.seedTitle || 'Untitled run'
     });
@@ -1513,8 +1515,8 @@ function compactWaitSessions(sessions, openIds) {
 // shared id, since it is the fresher read.
 function waitingSessions() {
   const byId = new Map();
-  for (const s of standaloneWaitSupplement.values()) byId.set(String(s.sessionId), s);
-  for (const s of sessionIndex.values()) byId.set(String(s.sessionId), s);
+  for (const s of standaloneWaitSupplement.values()) byId.set(String(s.runId), s);
+  for (const s of sessionIndex.values()) byId.set(String(s.runId), s);
   return [...byId.values()];
 }
 
@@ -1578,7 +1580,7 @@ async function pollWaitingSupplement() {
     const data = await res.json();
     standaloneWaitSupplement.clear();
     for (const s of Array.isArray(data.active) ? data.active : []) {
-      if (s.standalone) standaloneWaitSupplement.set(String(s.sessionId), s);
+      if (s.standalone) standaloneWaitSupplement.set(String(s.runId), s);
     }
     renderWaitingBlock();
   } catch (e) {

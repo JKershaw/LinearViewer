@@ -195,7 +195,7 @@ test('LIN-4025: a note to a taken autopilot notifies the feed under the autopilo
 
   await store.addItem('acme', { prompt: 'note', kind: 'autopilot', followUpTo: kickoff._id, queueIfBusy: true, issueIdentifier: 'LIN-4024' });
   await drain();
-  assert.deepEqual(calls, [{ urlKey: 'acme', sessionId: kickoff._id, issueIdentifier: 'LIN-4024' }]);
+  assert.deepEqual(calls, [{ urlKey: 'acme', runId: kickoff._id, issueIdentifier: 'LIN-4024' }]);
 });
 
 test('LIN-4025: a note whose target is still queued notifies nothing under the note', async () => {

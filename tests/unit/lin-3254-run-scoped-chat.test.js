@@ -91,7 +91,7 @@ function turnDeps(stores, extra = {}) {
     getProvider: () => PROVIDER,
     getScope: () => 'scope',
     buildCensusSeedText: () => 'CENSUS SEED',
-    sessionIsTerminal: () => true,
+    runIsTerminal: () => true,
     dispatchQueueStore: stores.dispatchQueueStore,
     agentStatusStore: stores.agentStatusStore,
     proxyTokenStore: { async createToken() { return { token: 'minted' }; } },

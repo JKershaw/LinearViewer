@@ -11,7 +11,7 @@ import { isLoopActive, deriveLoopLanes, buildTimeline, packTimelineRows } from '
 import { sweepOneWorkspace } from '../../lib/liveness-alarm-sweep.js';
 import { buildTaskPageModel } from '../../lib/task-page-loader.js';
 import { renderTaskTrack } from '../../lib/render-task-page.js';
-import { enrichLoop, isTerminalLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, isTerminalLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 import { deriveFollowUpDispatch } from '../../lib/follow-up-dispatch.js';
 import { runStatusMeta, renderStepFace } from '../../lib/render-run-steps.js';
 import { buildRunView as buildRunView__unplumbed } from '../../lib/run-view.js';
@@ -80,17 +80,17 @@ describe('LIN-3364 readers honour the stamp', () => {
   // delivery), so a handed-on row keeps its own state.
   test('task-page: a closed session reads `closed` (not running/waiting) and the stage bar is neutral, not error', () => {
     for (const l of [closed({ bookkeeping: CLOSING }), closedBlocked({ bookkeeping: CLOSING })]) {
-      const model = buildTaskPageModel({ identifier: 'LIN-50', loops: [l], enrichLoop, deriveSessionWaiting, now: NOW });
-      assert.equal(model.sessions[0].state, 'closed');
+      const model = buildTaskPageModel({ identifier: 'LIN-50', loops: [l], enrichLoop, deriveRunWaiting, now: NOW });
+      assert.equal(model.attempts[0].state, 'closed');
       assert.equal(model.live, false);
     }
-    const model = buildTaskPageModel({ identifier: 'LIN-50', loops: [closed({ bookkeeping: CLOSING })], enrichLoop, deriveSessionWaiting, now: NOW });
+    const model = buildTaskPageModel({ identifier: 'LIN-50', loops: [closed({ bookkeeping: CLOSING })], enrichLoop, deriveRunWaiting, now: NOW });
     const html = renderTaskTrack(model, { now: NOW });
     assert.match(html, /data-state="closed" data-tone="neutral"/);
     assert.doesNotMatch(html, /data-state="closed" data-tone="error"/);
     assert.match(html, />stopped</, 'the state is spoken as a word (STATE_WORDS: stopped, was "closed")');
-    const handedOn = buildTaskPageModel({ identifier: 'LIN-50', loops: [closedBlocked()], enrichLoop, deriveSessionWaiting, now: NOW });
-    assert.equal(handedOn.sessions[0].state, 'waiting', 'a handed-on stamp closes nothing');
+    const handedOn = buildTaskPageModel({ identifier: 'LIN-50', loops: [closedBlocked()], enrichLoop, deriveRunWaiting, now: NOW });
+    assert.equal(handedOn.attempts[0].state, 'waiting', 'a handed-on stamp closes nothing');
   });
 
   // LIN-4623: terminal is the step's (a closer's stamp stops it, closed); the per-row `effectiveAgentState` is deleted.
@@ -102,8 +102,8 @@ describe('LIN-3364 readers honour the stamp', () => {
     assert.equal(e.completedAt, CLOSED_AT);
     assert.equal(isTerminalLoop(e), true);
     // LIN-4622: the waiting rollup reads the step-state rule; a closing stamp stops the step (a `handed-on` one closes nothing).
-    assert.equal(deriveSessionWaiting([enrichLoop(closedBlocked({ bookkeeping: CLOSING }))]).waiting, false, 'a closed [blocked] loop is not waiting');
-    assert.equal(deriveSessionWaiting([enrichLoop(loop({ wakeMarker: 'blocked', waitingMessage: '[blocked] x', feedback: [{ message: '[blocked] x' }] }))]).waiting, true);
+    assert.equal(deriveRunWaiting([enrichLoop(closedBlocked({ bookkeeping: CLOSING }))]).waiting, false, 'a closed [blocked] loop is not waiting');
+    assert.equal(deriveRunWaiting([enrichLoop(loop({ wakeMarker: 'blocked', waitingMessage: '[blocked] x', feedback: [{ message: '[blocked] x' }] }))]).waiting, true);
   });
 
   test('dashboard: a real terminal marker still wins over the stamp', () => {
@@ -117,7 +117,7 @@ describe('LIN-3364 readers honour the stamp', () => {
     // on the step's newest delivery stops the step (closed, no outcome of its own), so it forces. A `handed-on` stamp is
     // not an ending (the session moved on to a later delivery of the step), so this file's default STAMP (`handed-on`)
     // no longer forces on its own; the old private rule forced on any stamp.
-    const session = (l) => ({ sessionId: 's1', loops: [l] });
+    const session = (l) => ({ runId: 's1', loops: [l] });
     assert.equal(deriveFollowUpDispatch(session(loop({ stepState: 'working' }))).force, false);
     assert.equal(deriveFollowUpDispatch(session(closed({ bookkeeping: { ...STAMP, reason: 'ticket-closed' }, stepState: 'stopped' }))).force, true);
     assert.equal(deriveFollowUpDispatch(session(closed({ stepState: 'working' }))).force, false, 'handed-on is not an ending');
@@ -141,13 +141,13 @@ describe('LIN-3364 readers honour the stamp', () => {
   // word STATE_WORDS'; a `handed-on` stamp is not an end (the session went on in a later delivery), so it closes nothing.
   test('run-view: a closed step reads stopped and has no waiting clock; a handed-on one keeps its wait', () => {
     const closing = { ...STAMP, reason: 'lineage-terminal' };
-    const view = buildRunView({ sessionId: 's1', seedIssue: { identifier: 'LIN-50' }, loops: [closedBlocked({ bookkeeping: closing })] }, { now: NOW });
+    const view = buildRunView({ runId: 's1', seedIssue: { identifier: 'LIN-50' }, loops: [closedBlocked({ bookkeeping: closing })] }, { now: NOW });
     assert.equal(view.steps[0].state, 'stopped');
     assert.equal(view.steps[0].words, 'stopped');
     assert.equal(view.waiting.active, false);
-    const handedOn = buildRunView({ sessionId: 's1', seedIssue: { identifier: 'LIN-50' }, loops: [closedBlocked()] }, { now: NOW });
+    const handedOn = buildRunView({ runId: 's1', seedIssue: { identifier: 'LIN-50' }, loops: [closedBlocked()] }, { now: NOW });
     assert.equal(handedOn.steps[0].state, 'waiting');
-    const live = buildRunView({ sessionId: 's1', seedIssue: { identifier: 'LIN-50' }, loops: [closedBlocked({ bookkeeping: null })] }, { now: NOW });
+    const live = buildRunView({ runId: 's1', seedIssue: { identifier: 'LIN-50' }, loops: [closedBlocked({ bookkeeping: null })] }, { now: NOW });
     assert.equal(live.waiting.active, true);
   });
 

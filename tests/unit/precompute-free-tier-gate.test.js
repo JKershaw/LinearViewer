@@ -16,7 +16,7 @@ const createRunParagraphPrecompute = withDefaults(createRunParagraphPrecompute__
 
 
 const URL_KEY = 'ws-gate';
-const SESSION = { sessionId: 's1' };
+const SESSION = { runId: 's1' };
 const DENIAL = { allowed: false, reason: 'limit', remaining: 0, limit: 50, resetsAt: 'x' };
 
 function spyStore(result) {

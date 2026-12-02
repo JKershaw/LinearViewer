@@ -1,10 +1,10 @@
 /**
- * Sessions and run-evidence / close-out routes (LIN-3894, LIN-2246: extracted from
- * workspace-api.js): GET /api/sessions/:identifier, GET /api/run-evidence/:issueIdentifier,
+ * Runs and run-evidence / close-out routes (LIN-3894, LIN-2246: extracted from
+ * workspace-api.js): GET /api/runs/:identifier, GET /api/run-evidence/:issueIdentifier,
  * and POST .../check and .../close-out-press, with the helpers only they use.
  * `registerSessionsRoutes` and `registerRunEvidenceRoutes` put them on the router
  * createWorkspaceApiRoutes hands them, each at the place its block sat in that file
- * (sessions after the issue-write routes; run-evidence after the openrouter models
+ * (runs after the issue-write routes; run-evidence after the openrouter models
  * route, before the roadmap mount), so the route table's order and each path's
  * `Allow` are unchanged.
  */
@@ -16,11 +16,11 @@ import { recordMergedPrs, openFindingsStamp } from '../lib/close-out-merges.js';
 import { changesEndingFor } from '../lib/change-records.js';
 import { readCloseOutChain, closeOutNotReady, closeOutNotReadyRefusal } from '../lib/close-out-readiness.js';
 import { readOpenFindings } from '../lib/close-out-findings.js';
-import { getLoopsForIssue, sessionIdByLoop } from '../lib/pipeline-loops.js';
-import { sessionIdOf } from '../lib/live-console.js';
-import { toSessionView } from '../lib/sessions-view.js';
+import { getLoopsForIssue, runIdByLoop } from '../lib/pipeline-loops.js';
+import { runIdOfLoop } from '../lib/live-console.js';
+import { toRunView } from '../lib/runs-view.js';
 import { inReadWindow, TASK_LIFE_HORIZON } from '../lib/read-horizon.js';
-import { runSessionsOf } from '../lib/task-page-loader.js';
+import { runAttemptsOf } from '../lib/task-page-loader.js';
 import { enrichLoop } from '../lib/run-loop-state.js';
 import { STAGE_STATE_WORD } from '../lib/run-view.js';
 import { resolveIssueBinding } from '../lib/workspace.js';
@@ -62,35 +62,35 @@ async function defaultMarkDone({ provider, callScope, issueIdentifier }) {
 }
 
 /**
- * The word a Sessions row paints (LIN-4103 beat 3). The box's word for the run's state, with the two exceptions the product
+ * The word a Runs row paints (LIN-4103 beat 3). The box's word for the run's state, with the two exceptions the product
  * decided: a waiting run on a parked task is parked (LIN-4016), and a waiting run out of the window is history, unanswered
  * (LIN-4070 N5). The list paints this word and decides nothing itself.
  */
-function sessionWordOf(session, taskParked) {
-  if (session.state === 'waiting') {
-    if (session.historical) return 'unanswered';
+function runWordOf(run, taskParked) {
+  if (run.state === 'waiting') {
+    if (run.historical) return 'unanswered';
     if (taskParked) return 'parked';
   }
-  return STAGE_STATE_WORD[session.state] || session.state || '';
+  return STAGE_STATE_WORD[run.state] || run.state || '';
 }
 
 export function registerSessionsRoutes(router, { workspaceFromUrl, dispatchQueueStore, agentStatusStore, loadTaskState = null }) {
   // ===========================================================================
-  // Dispatched Sessions API
+  // Dispatched Runs API
   // ===========================================================================
 
   /**
-   * GET the dispatched sessions (pipeline Loops) for a single issue.
+   * GET the dispatched runs (pipeline Loops) for a single issue.
    *
    * Reads the local dispatch + agent stores only — no Linear call, no access
    * token — so it's cheap and works offline. The `:identifier` is the Linear
    * identifier (e.g. LIN-42), which is the join key the Swipe card already holds.
-   * Returns newest-first so the most recent session is at the top.
+   * Returns newest-first so the most recent run is at the top.
    *
-   * @route GET /workspace/:urlKey/api/sessions/:identifier
-   * @returns {Object} { sessions: Array<SessionView> }
+   * @route GET /workspace/:urlKey/api/runs/:identifier
+   * @returns {Object} { runs: Array<RunView> }
    */
-  router.get('/workspace/:urlKey/api/sessions/:identifier', workspaceFromUrl, async (req, res) => {
+  router.get('/workspace/:urlKey/api/runs/:identifier', workspaceFromUrl, async (req, res) => {
     const workspace = req.workspace;
     const { identifier } = req.params;
 
@@ -98,7 +98,7 @@ export function registerSessionsRoutes(router, { workspaceFromUrl, dispatchQueue
       return badRequest.json(res, 'Invalid issue identifier');
     }
     if (!dispatchQueueStore || !agentStatusStore) {
-      return jsonError(res, 503, 'Sessions are not available');
+      return jsonError(res, 503, 'Runs are not available');
     }
 
     try {
@@ -107,49 +107,49 @@ export function registerSessionsRoutes(router, { workspaceFromUrl, dispatchQueue
         dispatchStore: dispatchQueueStore,
         agentStatusStore,
         horizon: TASK_LIFE_HORIZON,
-        noPrompt: true, // toSessionView never reads promptText (LIN-3812)
+        noPrompt: true, // toRunView never reads promptText (LIN-3812)
         steps: true // LIN-4622: each run's state is the step-state rule's, as on the task page
       });
-      // The run's page is keyed by the session id the Live Console uses, so each session carries it for its run link
+      // The run's page is keyed by the run id the Live Console uses, so each run carries it for its run link
       // (LIN-4024). Same lookup as the Live Console, so the link and the console cannot disagree on a run.
-      const sessionIds = sessionIdByLoop(loops);
+      const runIds = runIdByLoop(loops);
       const at = new Date();
-      // LIN-4103 beat 3: the list is the task's RUNS (`runSessionsOf`: the box's own sessions, queue records out), newest-first.
+      // LIN-4103 beat 3: the list is the task's RUNS (`runAttemptsOf`: the box's own runs, queue records out), newest-first.
       // Each row carries the box's `label` and `state`, so the list and the box name a run the same way. `historical` marks a
       // run older than the read window: history, not a question (LIN-4070 N5).
       const loopById = new Map(loops.map((loop) => [loop.loopId, loop]));
-      const runs = runSessionsOf(loops, { enrichLoop, now: at }).reverse();
-      const sessions = runs.map((run) => {
-        const loop = loopById.get(run.loopId);
+      const attempts = runAttemptsOf(loops, { enrichLoop, now: at }).reverse();
+      const runs = attempts.map((attempt) => {
+        const loop = loopById.get(attempt.loopId);
         return {
-          ...toSessionView(loop),
-          kind: run.kind,
-          label: run.label,
-          state: run.state,
-          sessionId: sessionIdOf(loop, sessionIds),
+          ...toRunView(loop),
+          kind: attempt.kind,
+          label: attempt.label,
+          state: attempt.state,
+          runId: runIdOfLoop(loop, runIds),
           historical: !inReadWindow(loop.dispatchedAt, at),
         };
       });
-      // LIN-4016: a waiting session reads "parked" on a parked task and "waiting on you" on a ruling. The task's decided
+      // LIN-4016: a waiting run reads "parked" on a parked task and "waiting on you" on a ruling. The task's decided
       // state (the gather the row and the page read, LIN-4070) says which, so the fold does not re-derive it. Read only
-      // when an in-window session waits: an out-of-window one is history and never a question.
+      // when an in-window run waits: an out-of-window one is history and never a question.
       // The park word is garnish on the list: a failed or incomplete state read leaves `taskParked: false`, with no warning.
       let taskParked = false;
-      if (loadTaskState && sessions.some((s) => s.state === 'waiting' && !s.historical)) {
+      if (loadTaskState && runs.some((s) => s.state === 'waiting' && !s.historical)) {
         try {
           const { taskState } = await loadTaskState({ urlKey: workspace.urlKey, identifier });
           taskParked = taskState?.state === 'parked';
         } catch (err) {
-          console.warn('Sessions taskParked read failed:', err?.message);
+          console.warn('Runs taskParked read failed:', err?.message);
         }
       }
       // The word each row paints is decided here, once: the box's word for its state (`STAGE_STATE_WORD`), with the two
       // decided exceptions: a waiting run on a parked task reads "parked", and a waiting run out of the window reads "unanswered".
-      const rows = sessions.map((s) => ({ ...s, word: sessionWordOf(s, taskParked) }));
-      res.json({ sessions: rows, taskParked });
+      const rows = runs.map((s) => ({ ...s, word: runWordOf(s, taskParked) }));
+      res.json({ runs: rows, taskParked });
     } catch (error) {
-      console.error('Sessions GET error:', error);
-      jsonError(res, 500, 'Failed to fetch sessions', { message: error.message });
+      console.error('Runs GET error:', error);
+      jsonError(res, 500, 'Failed to fetch runs', { message: error.message });
     }
   });
 }

@@ -41,7 +41,10 @@ export const FROZEN = new Map([
   ['experiments/', 'experiment arms, replays and pinned copies of origin-main source the replays compare against'],
   ['docs/operator-execution.md', 'a LIN-3204 operator audit trace: the index listing a command printed, as recorded'],
   ['docs/plans/', 'plans, designs and survey research of record, quoting the code as it stood'],
-  ['scripts/eval/fixtures/', 'recorded eval history (ticket text quoted as captured); the LIN-4529 census skips it for the same reason']
+  ['scripts/eval/fixtures/', 'recorded eval history (ticket text quoted as captured); the LIN-4529 census skips it for the same reason'],
+  // LIN-4617 (finding-071a00da) retired the run domain's "session" names; these two quote them as they were recorded.
+  ['plans/', 'design notes of record (LIN-1258, LIN-1412), quoting the code as it stood, like docs/plans/'],
+  ['tests/fixtures/walk-8/', 'recorded ticket comments and findings, replayed as captured']
 ]);
 
 const escape = (n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

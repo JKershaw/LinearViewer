@@ -18,7 +18,7 @@ import { renderTaskChatFold } from '../../lib/render-task-chat.js';
 import { loadWorld, clickOn } from './helpers/client-world.js';
 import { proposalsUrlOf } from '../../public/task-page.js';
 import { createTaskPageLoader } from '../../lib/task-page-loader.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 
 const NOW = new Date('2026-10-06T15:00:00.000Z');
 const UUID = '11111111-2222-3333-4444-555555555555';
@@ -33,7 +33,7 @@ const STORED_LOOP = {
 
 function loader() {
   return createTaskPageLoader({
-    dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveSessionWaiting,
+    dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveRunWaiting,
     getLoopsForIssue: async () => [STORED_LOOP], now: () => NOW,
   });
 }

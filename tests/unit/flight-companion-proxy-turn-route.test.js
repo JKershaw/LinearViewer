@@ -254,7 +254,7 @@ describe('LIN-2620: reservation isolation — a message-less proxy turn touches 
         observerStateStore: store, workspacePreferencesStore: makeWorkspacePreferencesStore(),
         chatClient: makeChatClient(), createToolCatalog: () => ({ tools: [], executeTool: async () => ({}) }),
         getProvider: () => ({}), getScope: () => ({}), buildCensusSeedText: () => 'SEED',
-        sessionIsTerminal: () => false,
+        runIsTerminal: () => false,
       },
     });
     assert.equal(outcome.spent, true, 'the browser\'s own instance must still see the census delta as unconsumed');

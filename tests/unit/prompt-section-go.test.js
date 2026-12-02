@@ -228,11 +228,11 @@ describe('LIN-3341 — Go is one press', () => {
 
   test('LIN-4247: a complete idle reply ends the run: Go returns, the started line goes, polling stops', async (t) => {
     // The ended reply is complete and carries `sessions` with nothing busy, as the server sends it.
-    const idleReply = { live: false, status: 'idle', headerHtml: '<div class="task-status"><p class="task-sentence">No session running.</p></div>', sessions: { busy: false, action: { kind: 'offer' } } };
+    const idleReply = { live: false, status: 'idle', headerHtml: '<div class="task-status"><p class="task-sentence">No session running.</p></div>', attempts: { busy: false, action: { kind: 'offer' } } };
     const queue = [
-      { live: false, status: 'idle', headerHtml: '<div class="task-status"><p class="task-sentence">No sessions yet.</p></div>' }, // mount read
-      { live: false, status: 'idle', headerHtml: '<div class="task-status"><p class="task-sentence">No sessions yet.</p></div>' }, // press-time read (LIN-3446)
-      { live: true, status: 'running', headerHtml: '<div class="task-status"><p class="task-sentence">Autopilot running since 12:00.</p></div>', sessions: { busy: true, action: { kind: 'busy' } } }, // first poll
+      { live: false, status: 'idle', headerHtml: '<div class="task-status"><p class="task-sentence">No runs yet.</p></div>' }, // mount read
+      { live: false, status: 'idle', headerHtml: '<div class="task-status"><p class="task-sentence">No runs yet.</p></div>' }, // press-time read (LIN-3446)
+      { live: true, status: 'running', headerHtml: '<div class="task-status"><p class="task-sentence">Autopilot running since 12:00.</p></div>', attempts: { busy: true, action: { kind: 'busy' } } }, // first poll
       idleReply // second poll: the run has ended
     ];
     const m = await mount(t, {}, {}, { stateApi: async () => queue.shift() || idleReply });
@@ -254,12 +254,12 @@ describe('LIN-3341 — Go is one press', () => {
     const q = [...list];
     return async () => (q.length > 1 ? q.shift() : q[0]);
   }
-  const NOT_YET = { live: false, status: 'idle', headerHtml: '<div class="task-status"><p class="task-sentence">No sessions yet.</p></div>' };
-  const LIVE = { live: true, status: 'running', headerHtml: '<div class="task-status"><p class="task-sentence">Autopilot running.</p></div>', sessions: { busy: true, action: { kind: 'busy' } } };
+  const NOT_YET = { live: false, status: 'idle', headerHtml: '<div class="task-status"><p class="task-sentence">No runs yet.</p></div>' };
+  const LIVE = { live: true, status: 'running', headerHtml: '<div class="task-status"><p class="task-sentence">Autopilot running.</p></div>', attempts: { busy: true, action: { kind: 'busy' } } };
 
   test('LIN-4247: an incomplete reply is not an end: Go stays out and the poll goes on', async (t) => {
     // `incomplete` carries no live or status (routes/task-page.js), and sessions.busy is set, as the server sends it.
-    const incomplete = { incomplete: 'cold', sessions: { busy: true, action: null } };
+    const incomplete = { incomplete: 'cold', attempts: { busy: true, action: null } };
     const m = await mount(t, {}, {}, { stateApi: repliesOf(NOT_YET, NOT_YET, incomplete) });
     await m.container.click({ action: 'go', rung: 'run-task' });
     await m.flush();
@@ -283,7 +283,7 @@ describe('LIN-3341 — Go is one press', () => {
 
   test('LIN-4247: a complete reply that is still busy (a subtask runs) is not an end', async (t) => {
     // live is false, but a subtask runs: the offer is `busy`. Go must not return, or a second press could start a second run.
-    const busy = { live: false, status: 'idle', headerHtml: '<div class="task-status"><p class="task-sentence">A subtask runs.</p></div>', sessions: { busy: true, action: { kind: 'busy', identifier: 'LIN-43' } } };
+    const busy = { live: false, status: 'idle', headerHtml: '<div class="task-status"><p class="task-sentence">A subtask runs.</p></div>', attempts: { busy: true, action: { kind: 'busy', identifier: 'LIN-43' } } };
     const m = await mount(t, {}, {}, { stateApi: repliesOf(NOT_YET, NOT_YET, busy) });
     await m.container.click({ action: 'go', rung: 'run-task' });
     await m.flush();
@@ -295,7 +295,7 @@ describe('LIN-3341 — Go is one press', () => {
 
   test('LIN-4247: a finished task draws neither Go nor the started line when its run ends', async (t) => {
     // The server's `none` offer is the only decider: the ended reply carries it, and Go stays out.
-    const finished = { live: false, status: 'done', headerHtml: '<div class="task-status"><p class="task-sentence">Done.</p></div>', sessions: { busy: false, action: { kind: 'none' } } };
+    const finished = { live: false, status: 'done', headerHtml: '<div class="task-status"><p class="task-sentence">Done.</p></div>', attempts: { busy: false, action: { kind: 'none' } } };
     const m = await mount(t, {}, {}, { stateApi: repliesOf(NOT_YET, NOT_YET, LIVE, finished) });
     await m.container.click({ action: 'go', rung: 'run-task' });
     await m.flush();
@@ -310,10 +310,10 @@ describe('LIN-3341 — Go is one press', () => {
   test('LIN-4247: a poll read that lands after a Stop restarted the run does not end the newer run', async (t) => {
     // The poll read is held open; a Stop in the meantime restarts the poll with a new Go state. The held read is complete and
     // says the run ended, but it is stale: it was taken before that Stop, so it must not reset Go.
-    const RUNNING_WITH_SESSION = { ...LIVE, sessions: { busy: true, action: { kind: 'busy' }, running: { loopId: 'loop-1', target: 'cli' }, canStop: true } };
-    const ended = { live: false, status: 'idle', headerHtml: '<div class="task-status"><p class="task-sentence">Ended.</p></div>', sessions: { busy: false, action: { kind: 'offer' } } };
+    const RUNNING_WITH_SESSION = { ...LIVE, attempts: { busy: true, action: { kind: 'busy' }, running: { loopId: 'loop-1', target: 'cli' }, canStop: true } };
+    const ended = { live: false, status: 'idle', headerHtml: '<div class="task-status"><p class="task-sentence">Ended.</p></div>', attempts: { busy: false, action: { kind: 'offer' } } };
     // The idle reply a task with a runnable offer sends: the task page draws Go only when `sessions.action` is an offer.
-    const OFFER = { ...NOT_YET, sessions: { busy: false, action: { kind: 'offer' } } };
+    const OFFER = { ...NOT_YET, attempts: { busy: false, action: { kind: 'offer' } } };
     let held = null;
     let reads = 0;
     const stateApi = async () => {
@@ -489,7 +489,7 @@ describe('LIN-3341 — Go is one press', () => {
     });
 
     test('live:false leaves Go ready', async (t) => {
-      const m = await mount(t, {}, {}, { stateApi: async () => ({ live: false, status: 'idle', headerHtml: '<div class="task-status"><p class="task-sentence">No sessions yet.</p></div>' }) });
+      const m = await mount(t, {}, {}, { stateApi: async () => ({ live: false, status: 'idle', headerHtml: '<div class="task-status"><p class="task-sentence">No runs yet.</p></div>' }) });
       assert.match(m.container.innerHTML, /data-rung="run-task"[^>]*data-action="go"/);
       assert.doesNotMatch(m.container.innerHTML, /data-testid="opened-task-started"/);
     });
@@ -547,7 +547,7 @@ describe('LIN-3341 — Go is one press', () => {
     });
 
     // LIN-3446: the press reads the state afresh; the mount read is not trusted.
-    const IDLE = { live: false, status: 'idle', headerHtml: '<div class="task-status"><p class="task-sentence">No sessions yet.</p></div>' };
+    const IDLE = { live: false, status: 'idle', headerHtml: '<div class="task-status"><p class="task-sentence">No runs yet.</p></div>' };
     const stateReads = (m) => m.calls.api.filter((u) => String(u).includes('/api/task/')).length;
 
     test('mount says idle, press-time read says live: no dispatch, running line, poll started', async (t) => {

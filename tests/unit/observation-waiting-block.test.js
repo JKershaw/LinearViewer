@@ -87,7 +87,7 @@ async function makeWorld({ fetchImpl, href = 'https://harbour.test/workspace/acm
   worlds.push(world);
   world.document.body.innerHTML = REGIONS_MARKUP;
   world.replaced = replaced;
-  world.window.__OBSERVATION_DATA__ = { urlKey: 'acme', workspaces: [{ urlKey: 'acme', name: 'Acme' }] };
+  world.window.__OBSERVATION_DATA__ = { urlKey: 'acme', workspaces: [{ urlKey: 'acme', name: 'Acme' }], activeTabWindowMs: 24 * 60 * 60 * 1000 };
   world.page = await world.importPage('observation.js');
   // The boot runs with the tab hidden: the page's pollers skip a hidden tab, so the boot makes no read.
   world.document.hidden = true;
@@ -110,7 +110,7 @@ function jsonResponse(body, { ok = true, status = 200 } = {}) {
 
 function waitingSession(over = {}) {
   return {
-    sessionId: 's-1',
+    runId: 's-1',
     workspaceUrlKey: 'acme',
     workspaceName: 'Acme',
     seedTitle: 'Remove the old route',
@@ -138,7 +138,7 @@ describe('compactWaitSessions — which waiting runs the line counts (LIN-3983, 
     const world = await makeWorld();
     const { compactWaitSessions } = world.page;
     const rows = compactWaitSessions([waitingSession()], new Set());
-    assert.deepEqual(plain(rows), [{ sessionId: 's-1', workspaceUrlKey: 'acme', title: 'Remove the old route' }]);
+    assert.deepEqual(plain(rows), [{ runId: 's-1', workspaceUrlKey: 'acme', title: 'Remove the old route' }]);
   });
 
   test('a wait whose loop is an open question is not counted: the question count speaks for it', async () => {
@@ -234,10 +234,10 @@ describe('the waiting line paint (LIN-3983, one line since LIN-4553)', () => {
     const { waitingLineWords } = world.page;
     assert.deepEqual(plain(waitingLineWords({ questions: 0, runs: [] })), { questions: '', runs: '', runHref: null });
     assert.deepEqual(plain(waitingLineWords({ questions: 1, runs: [] })), { questions: '1 question waiting →', runs: '', runHref: null });
-    const one = [{ sessionId: 's-1', workspaceUrlKey: 'acme', title: 'x' }];
+    const one = [{ runId: 's-1', workspaceUrlKey: 'acme', title: 'x' }];
     assert.deepEqual(plain(waitingLineWords({ questions: 5, runs: one })),
       { questions: '5 questions waiting →', runs: '1 run waiting →', runHref: '/workspace/acme/observation/run/s-1' });
-    const two = [...one, { sessionId: 's-2', workspaceUrlKey: 'acme', title: 'y' }];
+    const two = [...one, { runId: 's-2', workspaceUrlKey: 'acme', title: 'y' }];
     assert.equal(waitingLineWords({ questions: 0, runs: two }).runHref, null, 'several runs link to the All filter, not to one run');
   });
 
@@ -436,7 +436,7 @@ describe('the standalone waiting read (decision 8, LIN-3983)', () => {
     let ok = true;
     const world = await makeWorld({
       fetchImpl: async () => (ok
-        ? jsonResponse({ active: [waitingSession({ sessionId: 'sa-1' }), { ...waitingSession({ sessionId: 'ap-1' }), standalone: false }] })
+        ? jsonResponse({ active: [waitingSession({ runId: 'sa-1' }), { ...waitingSession({ runId: 'ap-1' }), standalone: false }] })
         : jsonResponse({}, { ok: false, status: 500 }))
     });
     const { pollWaitingSupplement, standaloneWaitSupplement, setOpenLoopIds } = world.page;
@@ -452,7 +452,7 @@ describe('the standalone waiting read (decision 8, LIN-3983)', () => {
   });
 
   test('on the standalone filter an autopilot run waiting on a plain [blocked] stays on the line (decision 8(i))', async () => {
-    const autopilotWait = waitingSession({ sessionId: 'ap-1', standalone: false, waitingLoopIds: ['loop-ap'], producerLoopId: 'loop-ap' });
+    const autopilotWait = waitingSession({ runId: 'ap-1', standalone: false, waitingLoopIds: ['loop-ap'], producerLoopId: 'loop-ap' });
     const world = await makeWorld({
       fetchImpl: async () => jsonResponse({ active: [autopilotWait], recent: [], rulings: [] })
     });

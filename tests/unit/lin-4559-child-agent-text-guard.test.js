@@ -48,7 +48,7 @@ import { recentRuns } from '../../lib/recent-runs.js';
 import { __internal as pipelineInternal } from '../../lib/pipeline-loops.js';
 import { enrichLoop, isTerminalLoop } from '../../lib/run-loop-state.js';
 import { isLoopActive, deriveLoopLanes, buildTimeline } from '../../lib/live-console.js';
-import { runSessionsOf } from '../../lib/task-page-loader.js';
+import { runAttemptsOf } from '../../lib/task-page-loader.js';
 import { DispatchQueueStore } from '../../lib/dispatch-store.js';
 import { loadDispatchHistory } from '../../lib/kpi-stats.js';
 import { createRunRecords } from '../../lib/run-records.js';
@@ -262,7 +262,7 @@ describe('LIN-4559: Live Console and the task page read the parent as still runn
   });
 
   test('task page and task timeline: the session is running (open), and its message is not the child\'s line', () => {
-    const [session] = runSessionsOf(loops(), { enrichLoop, now: new Date(NOW) });
+    const [session] = runAttemptsOf(loops(), { enrichLoop, now: new Date(NOW) });
     assert.equal(session.state, 'running');
     assert.equal(session.open, true);
     assert.ok(!String(session.message || '').includes('found 3 call sites'), `the run's message is the child's: ${session.message}`);

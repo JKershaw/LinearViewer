@@ -17,7 +17,7 @@ import assert from 'node:assert/strict';
 
 import * as telemetry from '../../lib/session-telemetry.js';
 import { buildConsoleFeed } from '../../lib/live-console.js';
-import { sessionIdByLoop as buildSessionIdByLoop } from '../../lib/pipeline-loops.js';
+import { runIdByLoop as buildSessionIdByLoop } from '../../lib/pipeline-loops.js';
 
 const { buildRunTelemetry, parseParkedWait } = telemetry;
 
@@ -55,8 +55,8 @@ function waitingBeats(fromMin, untilMin) {
 }
 
 const NOW = T0 + 102 * 60000;
-const sessionIdByLoop = new Map([['acme::parent-1', 'S-parent'], ['acme::child-1', 'S-child']]);
-const feed = (loops) => buildConsoleFeed({ loops }, { now: NOW, sessionIdByLoop });
+const runIdByLoop = new Map([['acme::parent-1', 'S-parent'], ['acme::child-1', 'S-child']]);
+const feed = (loops) => buildConsoleFeed({ loops }, { now: NOW, runIdByLoop });
 
 describe('LIN-4558 Live Console: a PENDING-EXTERNAL park with waiting heartbeats for 90 minutes', () => {
   const loopWith = runLoop([WORK, PARK, ...waitingBeats(15, 100)]);
@@ -73,7 +73,7 @@ describe('LIN-4558 Live Console: a PENDING-EXTERNAL park with waiting heartbeats
     assert.equal(lane.parkedWait.since, at(10), 'the wait is measured from the park, not the latest beat');
     assert.equal(lane.parkedWait.latest, at(100));
     assert.deepEqual(lane.parkedWait.runIds, ['child-1']);
-    assert.equal(lane.parkedWait.childSessionId, 'S-child');
+    assert.equal(lane.parkedWait.childRunId, 'S-child');
     assert.equal(Math.round((NOW - Date.parse(lane.parkedWait.since)) / 60000), 92, 'how long: 92 minutes');
   });
 
@@ -99,7 +99,7 @@ describe('LIN-4558 Live Console: a background sub-agent wait inside a turn', () 
     assert.equal(lanes.length, 1);
     assert.equal(lanes[0].parkedWait.what, 'Explore tests');
     assert.equal(lanes[0].parkedWait.since, at(10));
-    assert.equal(lanes[0].parkedWait.childSessionId, undefined, 'no child run to link');
+    assert.equal(lanes[0].parkedWait.childRunId, undefined, 'no child run to link');
   });
 });
 
@@ -158,7 +158,7 @@ describe('LIN-4558 which child runs share the parent\'s run page', () => {
   test('a worker with no autopilot and the child it dispatched are two runs: only Live Console can link the child', () => {
     const ids = buildSessionIdByLoop([row('parent-1'), row('child-1', { parentSessionId: 'parent-1', stepId: 'parent-1' })]);
     assert.notEqual(ids.get('acme::child-1'), ids.get('acme::parent-1'));
-    const lane = buildConsoleFeed({ loops: [runLoop([PARK, ...waitingBeats(15, 15)])] }, { now: T0 + 20 * 60000, sessionIdByLoop: ids }).lanes[0];
-    assert.equal(lane.parkedWait.childSessionId, ids.get('acme::child-1'));
+    const lane = buildConsoleFeed({ loops: [runLoop([PARK, ...waitingBeats(15, 15)])] }, { now: T0 + 20 * 60000, runIdByLoop: ids }).lanes[0];
+    assert.equal(lane.parkedWait.childRunId, ids.get('acme::child-1'));
   });
 });

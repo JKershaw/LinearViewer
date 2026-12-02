@@ -56,7 +56,7 @@ describe('createMaterializerPrecompute (the composed server.js hook)', () => {
   test('a running session runs the paragraph precompute and skips the summary', async () => {
     const { hook, paragraph, summaryGenerated, store } = makeComposed({ terminal: false });
 
-    await hook('ws', { sessionId: 'run-1' });
+    await hook('ws', { runId: 'run-1' });
 
     assert.equal(paragraph.length, 1, 'the paragraph precompute ran once');
     assert.equal(paragraph[0].opts.apiKey, 'k', 'the resolved key is threaded through');
@@ -67,7 +67,7 @@ describe('createMaterializerPrecompute (the composed server.js hook)', () => {
   test('a terminal session runs both precomputes', async () => {
     const { hook, paragraph, summaryGenerated, store } = makeComposed({ terminal: true });
 
-    await hook('ws', { sessionId: 'run-1' });
+    await hook('ws', { runId: 'run-1' });
 
     assert.equal(paragraph.length, 1, 'the paragraph precompute ran once');
     assert.equal(summaryGenerated.length, 1, 'the terminal session is summarised once');
@@ -77,7 +77,7 @@ describe('createMaterializerPrecompute (the composed server.js hook)', () => {
   test('no server-side key runs neither precompute', async () => {
     const { hook, paragraph, summaryGenerated } = makeComposed({ apiKey: null });
 
-    await hook('ws', { sessionId: 'run-1' });
+    await hook('ws', { runId: 'run-1' });
 
     assert.equal(paragraph.length, 0, 'no key → no paragraph call');
     assert.equal(summaryGenerated.length, 0, 'no key → no summary call');

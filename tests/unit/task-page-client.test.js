@@ -26,7 +26,7 @@ import { loop, NOW, PAGE_OPTIONS } from './helpers/task-page-loop.js';
 import { renderTaskPage, renderTaskStatus, renderTaskTrack } from '../../lib/render-task-page.js';
 import { buildTaskPageModel } from '../../lib/task-page-loader.js';
 import { gatherTaskStates } from '../../lib/home-row-states.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
@@ -320,11 +320,11 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 /** Each page's gathered task state, as the route sends it (the one gatherer over the model's own loops): it carries the page's status. */
 const STATES = new WeakMap();
-const stateOf = (loops) => gatherTaskStates({ roots: [{ issue: { identifier: 'LIN-50', state: { type: 'started' } }, children: [] }], loops, ruling: null, at: NOW, enrichLoop, deriveSessionWaiting }).states.get('LIN-50');
+const stateOf = (loops) => gatherTaskStates({ roots: [{ issue: { identifier: 'LIN-50', state: { type: 'started' } }, children: [] }], loops, ruling: null, at: NOW, enrichLoop, deriveRunWaiting }).states.get('LIN-50');
 
 /** A task model from the loader, as the page load builds it. `over` is the loader's own input (evidence and the rest). */
 const taskModel = (loops, over = {}) => {
-  const m = buildTaskPageModel({ identifier: 'LIN-50', loops, ctx: null, enrichLoop, deriveSessionWaiting, now: NOW, ...over });
+  const m = buildTaskPageModel({ identifier: 'LIN-50', loops, ctx: null, enrichLoop, deriveRunWaiting, now: NOW, ...over });
   STATES.set(m, stateOf(loops));
   return m;
 };

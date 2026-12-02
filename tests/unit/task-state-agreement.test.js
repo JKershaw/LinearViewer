@@ -13,12 +13,12 @@
  */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildRowStates, buildTaskPageModel, createTaskPageLoader, sessionSummaryOf } from '../../lib/task-page-loader.js';
+import { buildRowStates, buildTaskPageModel, createTaskPageLoader, attemptSummaryOf } from '../../lib/task-page-loader.js';
 import { buildInProgressCountParts, rowRecordOf } from '../../lib/task-board-view.js';
 import { standingOfLoops, questionRecordsOf, questionsFromLoops, openQuestionRowsOf } from './helpers/question-records.js';
 import { renderHomeStatus } from '../../lib/render-task-page.js';
 import { pageStatusOf } from '../../lib/task-state.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 import { heldTaskFacts, heldLoaderDeps } from '../fixtures/held-task-facts.js';
 import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 
@@ -71,7 +71,7 @@ const rowNode = (type) => ({
 // task's tracker issue is held (complete) beside its loops.
 function loaderFor(loops, node) {
   return createTaskPageLoader({
-    dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveSessionWaiting,
+    dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveRunWaiting,
     recordsStore: questionRecordsOf(questionsFromLoops(loops)),
     getLoopsForIssue: async () => loops, getLoopsForIssues: async () => loops, now: () => NOW,
     ...heldLoaderDeps(heldTaskFacts({ issues: [node.issue], now: NOW })),
@@ -82,14 +82,14 @@ function loaderFor(loops, node) {
 async function surfacesOf({ loops, trackerType }) {
   const node = rowNode(trackerType);
   const rowStates = buildRowStates({
-    roots: [node], loopsByIdentifier: new Map([[ID, loops]]), enrichLoop, deriveSessionWaiting, now: NOW, sessionsVisible: true,
+    roots: [node], loopsByIdentifier: new Map([[ID, loops]]), enrichLoop, deriveRunWaiting, now: NOW, attemptsVisible: true,
     ruling: standingOfLoops(loops),
   });
   const row = rowStates.get(ID);
   const { model, taskState } = await loaderFor(loops, node).loadTaskState({ urlKey: URL_KEY, identifier: ID });
   const pageModel = buildTaskPageModel({
     identifier: ID, loops, ctx: { issue: node.issue, parent: null, children: [] },
-    enrichLoop, deriveSessionWaiting, ruling: standingOfLoops(loops), now: NOW,
+    enrichLoop, deriveRunWaiting, ruling: standingOfLoops(loops), now: NOW,
   });
   pageModel.questionRecords = openQuestionRowsOf(loops);
   const rulingRows = standingOfLoops(loops).rows.length;
@@ -98,7 +98,7 @@ async function surfacesOf({ loops, trackerType }) {
     taskState,
     model,
     pageModel,
-    summary: sessionSummaryOf(model),
+    summary: attemptSummaryOf(model),
     home: renderHomeStatus(model, { now: NOW, taskState }),
     count: buildInProgressCountParts([{ projectName: 'P', roots: [node] }], rowStates, { rulingCount: rulingRows }),
   };
@@ -151,7 +151,7 @@ describe('LIN-4016 W1 — the states the tracker does not decide read the same o
       assert.equal(s.model.live, running || queued, 'model.live counts a running or a queued (not behind a ruling) session');
       assert.equal(s.summary.running !== null, running || queued, 'sessions.running is the session Stop targets');
       assert.equal(s.summary.queued !== null, queued, 'sessions.queued is set only for a queued session');
-      assert.equal(s.summary.busy, s.model.sessions.some((x) => ['running', 'queued', 'waiting'].includes(x.state)), 'busy: any session unended');
+      assert.equal(s.summary.busy, s.model.attempts.some((x) => ['running', 'queued', 'waiting'].includes(x.state)), 'busy: any session unended');
 
       // Home's pill: none while running or queued (the Go slot says it), else the row's own decision.
       const pill = pillOf(s.home);
@@ -288,13 +288,13 @@ async function treeSurfacesOf(tree, { held = true } = {}) {
   const allLoops = flat.flatMap(({ node }) => node.loops);
   const rootNode = nodeOf(tree);
   const rowStates = buildRowStates({
-    roots: [rootNode], loopsByIdentifier: loopsById, enrichLoop, deriveSessionWaiting, now: NOW, sessionsVisible: true,
+    roots: [rootNode], loopsByIdentifier: loopsById, enrichLoop, deriveRunWaiting, now: NOW, attemptsVisible: true,
     ruling: standingOfLoops(allLoops),
   });
   const issues = [];
   (function collect(n) { issues.push(n.issue); n.children.forEach(collect); })(rootNode);
   const loader = createTaskPageLoader({
-    dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveSessionWaiting,
+    dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveRunWaiting,
     recordsStore: questionRecordsOf(questionsFromLoops(allLoops)),
     getLoopsForIssue: async (_url, id) => loopsById.get(id) || [],
     getLoopsForIssues: async (_url, ids) => ids.flatMap((id) => loopsById.get(id) || []),

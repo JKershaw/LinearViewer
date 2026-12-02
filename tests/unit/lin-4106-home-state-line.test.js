@@ -20,7 +20,7 @@ const SENTENCE = 'Last run: Plan finished 1 hour ago · the only run';
 const AT = '2026-10-06T13:30:00.000Z';
 
 const idleOpened = (over = {}) => ({
-  status: 'idle', sentence: SENTENCE, sentenceAt: AT, sessions: [{ kind: 'plan', state: 'done' }], waitingFor: null, ...over,
+  status: 'idle', sentence: SENTENCE, sentenceAt: AT, attempts: [{ kind: 'plan', state: 'done' }], waitingFor: null, ...over,
 });
 const idleState = { state: 'next', attention: null };
 
@@ -47,7 +47,7 @@ describe('LIN-4106 — Home\'s idle line is the server\'s sentence, with no "No 
   });
 
   test('a finished task reads its sentence on Home, as the task page does (not a word alone)', () => {
-    const model = { status: 'done', sentence: 'Finished 1 day ago.', sentenceAt: null, sessions: [{ kind: 'close-out', state: 'done' }], waitingFor: null };
+    const model = { status: 'done', sentence: 'Finished 1 day ago.', sentenceAt: null, attempts: [{ kind: 'close-out', state: 'done' }], waitingFor: null };
     const html = renderHomeStatus(model, { now: NOW, taskState: { state: 'done', attention: null } });
     assert.equal(sentenceOf(html, 'home-task-sentence'), 'Finished 1 day ago.');
   });
@@ -63,18 +63,18 @@ describe('LIN-4106 — Home\'s idle line is the server\'s sentence, with no "No 
     assert.equal(renderHomeStatus(idleOpened({ status: 'running' }), { now: NOW, taskState: { state: 'running', attention: null } }), '');
   });
 
-  // Review item 1: removing the task page's word-only branch brought "backlog · No sessions yet." back on Home, which
+  // Review item 1: removing the task page's word-only branch brought "backlog · No runs yet." back on Home, which
   // LIN-4024 (items 9 and 20) had removed. Home's backlog task with no runs keeps the pill and says no sentence.
-  test('a backlog task with no sessions keeps its pill and says no "No sessions yet." on Home', () => {
-    const model = { status: 'backlog', sentence: 'No sessions yet.', sentenceAt: null, sessions: [], waitingFor: null };
+  test('a backlog task with no sessions keeps its pill and says no "No runs yet." on Home', () => {
+    const model = { status: 'backlog', sentence: 'No runs yet.', sentenceAt: null, attempts: [], waitingFor: null };
     const html = renderHomeStatus(model, { now: NOW, taskState: { state: 'backlog', attention: null } });
     assert.match(html, /data-testid="home-task-status-pill"[^>]*>.*backlog/s, 'the backlog pill stays');
-    assert.equal(html.includes('No sessions yet'), false, 'no sentence beside it');
+    assert.equal(html.includes('No runs yet'), false, 'no sentence beside it');
     assert.equal(sentenceOf(html, 'home-task-sentence'), '');
   });
 
   test('a backlog task that has runs, and a finished task, keep their sentences on Home', () => {
-    const withRuns = { status: 'backlog', sentence: SENTENCE, sentenceAt: AT, sessions: [{ kind: 'plan', state: 'done' }], waitingFor: null };
+    const withRuns = { status: 'backlog', sentence: SENTENCE, sentenceAt: AT, attempts: [{ kind: 'plan', state: 'done' }], waitingFor: null };
     assert.equal(sentenceOf(renderHomeStatus(withRuns, { now: NOW, taskState: { state: 'backlog', attention: null } }), 'home-task-sentence'), SENTENCE);
   });
 

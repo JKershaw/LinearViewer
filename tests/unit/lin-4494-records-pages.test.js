@@ -22,7 +22,7 @@ import { renderTaskRecordsSection } from '../../lib/render-task-records.js';
 import { renderTaskPage } from '../../lib/render-task-page.js';
 import { renderWaitingSection } from '../../lib/waiting-section.js';
 import { createWaitingStanding } from '../../lib/home-row-states.js';
-import { renderRunAccount } from '../../lib/render-session.js';
+import { renderRunAccount } from '../../lib/render-run.js';
 import { readRunAccount, createDashboardRoutes as createDashboardRoutesUnplumbed } from '../../routes/dashboard.js';
 import { withDefaults, NO_REQUEST_RECORDS } from '../fixtures/request-usage-loader.js';
 import { InMemoryRunSummaryCacheStore } from '../../lib/run-summary-cache.js';
@@ -545,9 +545,9 @@ describe('the session page: the run account', () => {
   });
 
   test('the session page places the account section in its header block (wiring read from the renderer source)', async () => {
-    // renderSessionPage needs a full run view (a live page), which this file does not build; the page's one line that draws
+    // renderRunPage needs a full run view (a live page), which this file does not build; the page's one line that draws
     // the account is pinned here, and renderRunAccount's own output is pinned above.
-    const src = await import('node:fs').then((fs) => fs.readFileSync(new URL('../../lib/render-session.js', import.meta.url), 'utf8'));
+    const src = await import('node:fs').then((fs) => fs.readFileSync(new URL('../../lib/render-run.js', import.meta.url), 'utf8'));
     assert.match(src, /\$\{renderRunAccount\(runAccount\)\}/);
   });
 });

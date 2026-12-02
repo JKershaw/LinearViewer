@@ -1,17 +1,17 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { deriveSessionWaiting } from '../../routes/dashboard.js';
-import { renderSessionPage as renderSessionPage__unplumbed } from '../../lib/render-session.js';
+import { deriveRunWaiting } from '../../routes/dashboard.js';
+import { renderRunPage as renderSessionPage__unplumbed } from '../../lib/render-run.js';
 import { NO_REQUEST_RECORDS, withDefaults } from '../fixtures/request-usage-loader.js';
 import { renderSessionPageOf } from '../fixtures/cost-read-cores.js';
 import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 // LIN-4201: these tests read snapshot-only lineages, so they pass "no request records" explicitly (plumbing only).
-const renderSessionPage = renderSessionPageOf;
+const renderRunPage = renderSessionPageOf;
 
 
 // LIN-1478 beat 1: characterization/agreement coverage for the supersede logic,
 // written BEFORE `lib/loop-supersede.js` exists. `routes/dashboard.js`'s
-// `deriveSessionWaiting` and `lib/render-session.js`'s per-run `runIsWaiting`
+// `deriveRunWaiting` and `lib/render-run.js`'s per-run `runIsWaiting`
 // each build their own `supersededLoopIds` set from the same rule (a loop named
 // by another loop's `followUpTo` is excluded from "waiting"). Nothing today
 // pins the two in agreement, because every existing fixture holds a single
@@ -26,7 +26,7 @@ const renderSessionPage = renderSessionPageOf;
 //   Lineage B: b1 --[blocked]--> standalone, waiting, unaffected by A
 
 // ── routes/dashboard.js side: enriched-loop shape (post-enrichLoop) ─────────
-// `deriveSessionWaiting` reads `loop.loopId`, `loop.followUpTo`, `loop.agentState`
+// `deriveRunWaiting` reads `loop.loopId`, `loop.followUpTo`, `loop.agentState`
 // (already effective/marker-resolved) and `loop.wakeMarker` (or falls back to
 // scanning `loop.feedback`) — see `loopIsWaiting`/`isTerminalLoop` in
 // routes/dashboard.js. These fixtures set agentState/wakeMarker directly, as
@@ -50,8 +50,8 @@ function twoLineageEnrichedLoops() {
   ];
 }
 
-// ── lib/render-session.js side: raw session/loop shape (feedback[]-bearing) ──
-// `renderSessionPage` → `renderRun` → `runIsWaiting` reads `loop.terminalStatus`,
+// ── lib/render-run.js side: raw session/loop shape (feedback[]-bearing) ──
+// `renderRunPage` → `renderRun` → `runIsWaiting` reads `loop.terminalStatus`,
 // `loop.followUpTo`, and the LAST entry of `loop.feedback`.
 function rawLoop({ loopId, followUpTo, blockedText }) {
   return withStep({
@@ -71,7 +71,7 @@ function rawLoop({ loopId, followUpTo, blockedText }) {
 
 function twoLineageSessionFixture() {
   return {
-    sessionId: 'sess-lineage-ab',
+    runId: 'sess-lineage-ab',
     seedIssue: 'LIN-900',
     tasksTouched: ['LIN-900'],
     dispatchedAt: '2026-07-20T10:00:00.000Z',
@@ -96,21 +96,21 @@ function runBlockHtml(html, loopId) {
 }
 
 describe('loop-supersede characterization (LIN-1478 beat 1, pre-extraction)', () => {
-  test('agreement: deriveSessionWaiting and the rendered per-run waiting flags agree on the same two-lineage input', () => {
+  test('agreement: deriveRunWaiting and the rendered per-run waiting flags agree on the same two-lineage input', () => {
     // LIN-2183: widened shape — producerLoopId/decision/decisionCase ride on the
     // exact same winning iteration as `message`, so they must name the same loop
     // (`a2`, the lineage-A tail) that produced `message`, never a1 (superseded)
     // or b1 (a later-but-not-first waiting loop). Neither fixture loop carries a
     // `decision`/`decisionCase` field, so both are the empty/null defaults here —
     // that's a separate, dedicated fixture below (the two-loop producer test).
-    const { waiting, message, producerLoopId, decision, decisionCase } = deriveSessionWaiting(twoLineageEnrichedLoops());
+    const { waiting, message, producerLoopId, decision, decisionCase } = deriveRunWaiting(twoLineageEnrichedLoops());
     assert.equal(waiting, true, 'a2 (lineage A tail) and b1 are both genuinely waiting');
     assert.match(message, /a2 needs a decision|b1 needs a decision/, 'message comes from a non-superseded loop, never a1');
     assert.equal(producerLoopId, 'a2', 'producerLoopId names the same loop that won the message fold');
     assert.equal(decision, null, 'no loop in this fixture carries a decision');
     assert.deepEqual(decisionCase, [], 'no loop in this fixture carries a decisionCase');
 
-    const html = renderSessionPage({ session: twoLineageSessionFixture(), urlKey: 'ws-a', issueContext: [] });
+    const html = renderRunPage({ run: twoLineageSessionFixture(), urlKey: 'ws-a', issueContext: [] });
     assert.ok(!runBlockHtml(html, 'a1').includes('data-testid="session-run-waiting-flag"'), 'a1 is superseded by a2 — no flag');
     assert.ok(runBlockHtml(html, 'a2').includes('data-testid="session-run-waiting-flag"'), 'a2 is the lineage-A tail — still waiting');
     assert.ok(runBlockHtml(html, 'b1').includes('data-testid="session-run-waiting-flag"'), 'b1 is a standalone lineage — waiting, unaffected by A');
@@ -124,7 +124,7 @@ describe('loop-supersede characterization (LIN-1478 beat 1, pre-extraction)', ()
     // introduce by widening the input set passed to the shared helper — the
     // contract is that THIS caller scopes the input to ONE session's loops.
     // (LIN-1728 close-out: the helper's real requirement is loopId uniqueness;
-    // per-session scoping is how deriveSessionWaiting satisfies it, and these
+    // per-session scoping is how deriveRunWaiting satisfies it, and these
     // fixtures' short ids are exactly the non-unique case it protects against.
     // A dispatch-backed caller with globally-unique UUID loopIds may pass a
     // merged set — see the amended contract in lib/loop-supersede.js.)
@@ -137,19 +137,19 @@ describe('loop-supersede characterization (LIN-1478 beat 1, pre-extraction)', ()
 
     // Correct scope — the contract: only this session's loops are passed in.
     const perSessionLoops = twoLineageEnrichedLoops();
-    const { waiting, message } = deriveSessionWaiting(perSessionLoops);
+    const { waiting, message } = deriveRunWaiting(perSessionLoops);
     assert.equal(waiting, true, 'b1 is still waiting when the helper only sees this session\'s loops');
     assert.match(message, /a2 needs a decision|b1 needs a decision/);
 
     // The trap this test exists to catch: isolate b1 on its own (no lineage A
     // noise) and show that wrongly widening the input to include a
     // cross-session loop DOES silently supersede it. A future fold that
-    // widens deriveSessionWaiting's/computeSupersededLoopIds' input set past
+    // widens deriveRunWaiting's/computeSupersededLoopIds' input set past
     // one session would reproduce exactly this.
     const b1Only = [enrichedLoop({ loopId: 'b1', waitingMessage: '[blocked] b1 needs a decision' })];
-    assert.equal(deriveSessionWaiting(b1Only).waiting, true, 'b1 alone, correctly scoped, is waiting');
+    assert.equal(deriveRunWaiting(b1Only).waiting, true, 'b1 alone, correctly scoped, is waiting');
     assert.equal(
-      deriveSessionWaiting([...b1Only, crossSessionLoop]).waiting,
+      deriveRunWaiting([...b1Only, crossSessionLoop]).waiting,
       false,
       'b1 alone, wrongly widened with a cross-session followUpTo naming it, is silently superseded'
     );
@@ -160,10 +160,10 @@ describe('loop-supersede characterization (LIN-1478 beat 1, pre-extraction)', ()
     // `{ waiting: false, message: null }` to the settled 5-key empty shape — the
     // only whole-object-literal assertion in this suite, so it is the single
     // intentional breaker the return-shape widening causes. Not a patched-up red.
-    assert.deepEqual(deriveSessionWaiting([]), { waiting: false, message: null, producerLoopId: null, decision: null, decisionCase: [] });
+    assert.deepEqual(deriveRunWaiting([]), { waiting: false, message: null, producerLoopId: null, decision: null, decisionCase: [] });
 
-    const html = renderSessionPage({
-      session: { sessionId: 'sess-empty', tasksTouched: [], dispatchedAt: '2026-07-20T10:00:00.000Z', telemetry: {}, loops: [] },
+    const html = renderRunPage({
+      run: { runId: 'sess-empty', tasksTouched: [], dispatchedAt: '2026-07-20T10:00:00.000Z', telemetry: {}, loops: [] },
       urlKey: 'ws-a',
       issueContext: []
     });
@@ -172,18 +172,18 @@ describe('loop-supersede characterization (LIN-1478 beat 1, pre-extraction)', ()
 
   test('degenerate: a followUpTo pointing outside the input set does not crash and supersedes nothing', () => {
     const loops = [enrichedLoop({ loopId: 'b1', followUpTo: 'no-such-loop', waitingMessage: '[blocked] b1 needs a decision' })];
-    const { waiting, message } = deriveSessionWaiting(loops);
+    const { waiting, message } = deriveRunWaiting(loops);
     assert.equal(waiting, true, 'b1 is not superseded by a followUpTo that names no loop in this set');
     assert.match(message, /b1 needs a decision/);
 
     const session = {
-      sessionId: 'sess-dangling',
+      runId: 'sess-dangling',
       tasksTouched: [],
       dispatchedAt: '2026-07-20T10:00:00.000Z',
       telemetry: {},
       loops: [rawLoop({ loopId: 'b1', followUpTo: 'no-such-loop', blockedText: '[blocked] b1 needs a decision' })]
     };
-    const html = renderSessionPage({ session, urlKey: 'ws-a', issueContext: [] });
+    const html = renderRunPage({ run: session, urlKey: 'ws-a', issueContext: [] });
     assert.ok(runBlockHtml(html, 'b1').includes('data-testid="session-run-waiting-flag"'));
   });
 
@@ -203,7 +203,7 @@ describe('loop-supersede characterization (LIN-1478 beat 1, pre-extraction)', ()
       enrichedLoop({ loopId: 'loop2', waitingMessage: '[blocked] loop2 needs a decision', decision, decisionCase })
     ];
 
-    const result = deriveSessionWaiting(loops);
+    const result = deriveRunWaiting(loops);
     assert.equal(result.waiting, true, 'loop2 is genuinely waiting; loop1 is terminal and excluded');
     assert.equal(result.message, '[blocked] loop2 needs a decision');
     assert.equal(result.producerLoopId, 'loop2', 'must name loop2, the loop that actually won the fold — not loop1');
@@ -228,7 +228,7 @@ describe('loop-supersede characterization (LIN-1478 beat 1, pre-extraction)', ()
       enrichedLoop({ loopId: 'loop2', waitingMessage: '[blocked] loop2 needs a decision', decision, decisionCase })
     ];
 
-    const result = deriveSessionWaiting(loops);
+    const result = deriveRunWaiting(loops);
     assert.equal(result.waiting, true, 'both loop1 and loop2 are genuinely waiting');
     assert.equal(result.message, '[blocked] loop1 needs a decision', 'loop1 wins the message fold — it is first');
     assert.equal(result.producerLoopId, 'loop1', 'producerLoopId must name loop1, the loop that actually won the message fold');
@@ -251,7 +251,7 @@ describe('loop-supersede characterization (LIN-1478 beat 1, pre-extraction)', ()
       enrichedLoop({ loopId: 'loop3', waitingMessage: null, agentSummary: null })
     ];
 
-    const result = deriveSessionWaiting(loops);
+    const result = deriveRunWaiting(loops);
     assert.equal(result.waiting, true, 'still waiting even though no loop has message text');
     assert.equal(result.message, null);
     assert.equal(result.producerLoopId, null, 'no loop produced a message — no provenance pointer to a loop that produced nothing');
@@ -264,8 +264,8 @@ describe('loop-supersede characterization (LIN-1478 beat 1, pre-extraction)', ()
   // predicate still reads `[blocked]` as the tail. S2's own tests pin this
   // ordering in simple-dispatcher, a separate package with no dependency edge to
   // Harbour — what they prove is a local mirror of the rule, not this consumer.
-  // This exercises Harbour's REAL `runIsWaiting` (lib/render-session.js:150-156,
-  // NOT exported — exercised indirectly via renderSessionPage's rendered output,
+  // This exercises Harbour's REAL `runIsWaiting` (lib/render-run.js:150-156,
+  // NOT exported — exercised indirectly via renderRunPage's rendered output,
   // same technique the fixtures above already use) over a decision-bearing
   // feedback array in the shape S2 now emits. `runIsWaiting` is NOT modified —
   // this is a characterization/regression pin closing LIN-2186's ledger item, and
@@ -273,7 +273,7 @@ describe('loop-supersede characterization (LIN-1478 beat 1, pre-extraction)', ()
   // new behaviour from this ticket's widening.
   test('LIN-2186/S2: runIsWaiting still reads [blocked] as the tail past an intervening [decision] entry', () => {
     const session = {
-      sessionId: 'sess-s2-decision',
+      runId: 'sess-s2-decision',
       tasksTouched: ['LIN-900'],
       dispatchedAt: '2026-07-20T10:00:00.000Z',
       telemetry: { runtime: { ms: 1000 }, metrics: [], producedArtifacts: [] },
@@ -295,7 +295,7 @@ describe('loop-supersede characterization (LIN-1478 beat 1, pre-extraction)', ()
       }]
     };
 
-    const html = renderSessionPage({ session, urlKey: 'ws-a', issueContext: [] });
+    const html = renderRunPage({ run: session, urlKey: 'ws-a', issueContext: [] });
     assert.ok(
       runBlockHtml(html, 's2-loop').includes('data-testid="session-run-waiting-flag"'),
       'runIsWaiting must still read the LAST entry ([blocked]) as waiting, unaffected by the intervening [decision] entry'
@@ -309,7 +309,7 @@ describe('loop-supersede characterization (LIN-1478 beat 1, pre-extraction)', ()
   // feedback event that would itself move the tail).
   test('LIN-1728: runIsWaiting still reads [blocked] as the tail past a trailing decision-answer entry', () => {
     const session = {
-      sessionId: 'sess-lin1728-answer',
+      runId: 'sess-lin1728-answer',
       tasksTouched: ['LIN-900'],
       dispatchedAt: '2026-07-20T10:00:00.000Z',
       telemetry: { runtime: { ms: 1000 }, metrics: [], producedArtifacts: [] },
@@ -331,7 +331,7 @@ describe('loop-supersede characterization (LIN-1478 beat 1, pre-extraction)', ()
       }]
     };
 
-    const html = renderSessionPage({ session, urlKey: 'ws-a', issueContext: [] });
+    const html = renderRunPage({ run: session, urlKey: 'ws-a', issueContext: [] });
     assert.ok(
       runBlockHtml(html, 'lin1728-loop').includes('data-testid="session-run-waiting-flag"'),
       'a trailing decision-answer stamp must be transparent to the tail read — the loop is still parked [blocked]'

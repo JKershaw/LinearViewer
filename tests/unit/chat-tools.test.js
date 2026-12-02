@@ -19,7 +19,7 @@ import { computeSupersededLoopIds } from '../../lib/loop-supersede.js';
 import { RECENT_ACTIVITY_MS } from '../../lib/step-state.js';
 import { withFreshDigests } from '../fixtures/with-fresh-digests.js';
 import { questionStandingOf } from '../../lib/records/question-standing.js';
-import { sessionIsTerminal } from '../../routes/dashboard.js';
+import { runIsTerminal } from '../../routes/dashboard.js';
 import { createMockCollection } from '../fixtures/mock-collection.js';
 import { withStepViewByRule } from '../fixtures/step-view-stub.js';
 
@@ -679,10 +679,10 @@ function multiWakeHistory({
 // worker carries `stepId`, so each is its OWN lineage — `w1` is dispatched
 // first and finishes; `w2` is dispatched later and is still running. This
 // exercises `findAnchorLoop(session) || session.loops[0]` picking `w1` (the
-// first-dispatched loop, per `_assembleSession`'s dispatchedAt-ascending
+// first-dispatched loop, per `_assembleRun`'s dispatchedAt-ascending
 // order) as the fallback anchor, whose own (single-loop) lineage tail is
 // itself — DELIBERATELY chosen so old and new code disagree: the OLD
-// `sessionIsTerminal` aggregate (`loops.every(loopIsTerminal)`) is false here
+// `runIsTerminal` aggregate (`loops.every(loopIsTerminal)`) is false here
 // (w2 is still running), while the NEW tail-of-w1's-own-lineage force is true
 // (w1 is done) — a real behaviour change, not just a re-derivation of the
 // same answer.
@@ -708,7 +708,7 @@ describe('pass-3 session reads — list_task_sessions / get_session (LIN-1073)',
     const { executeTool } = createChatToolCatalog({
       provider, scope: SCOPE, urlKey: URL_KEY,
       dispatchQueueStore: stores.dispatchQueueStore, agentStatusStore: stores.agentStatusStore,
-      sessionIsTerminal: (session) => (session.loops || []).some(l => l.stepStatus === 'done'), // LIN-4623: the step, not per-row
+      runIsTerminal: (session) => (session.loops || []).some(l => l.stepStatus === 'done'), // LIN-4623: the step, not per-row
     });
     return executeTool;
   }
@@ -775,7 +775,7 @@ describe('pass-3 session reads — list_task_sessions / get_session (LIN-1073)',
   // LIN-2207: `get_session`'s transcript is an LLM tool payload, structurally
   // the same class of feedback[] consumer LIN-1728 already fixed elsewhere
   // (run-summary's LLM prompt, public/session.js's rendered transcript,
-  // lib/sessions-view.js) — a `decision-answer` stamp is metadata about a
+  // lib/runs-view.js) — a `decision-answer` stamp is metadata about a
   // decision, not a chat turn, and must never reach the model as one.
   test('LIN-2207: get_session\'s transcript omits a decision-answer stamp', async () => {
     const history = twoSessionHistory();
@@ -853,7 +853,7 @@ describe('pass-3 session reads — list_task_sessions / get_session (LIN-1073)',
     );
   });
 
-  test('get_session omits `terminal` (rather than throwing) when sessionIsTerminal is not injected', async () => {
+  test('get_session omits `terminal` (rather than throwing) when runIsTerminal is not injected', async () => {
     const provider = makeFakeProvider();
     const stores = makeMockSessionStores({ history: twoSessionHistory() });
     const { executeTool } = createChatToolCatalog({
@@ -899,7 +899,7 @@ describe('pass-3 write tool — send_follow_up (LIN-1073)', () => {
     const { tools, executeTool } = createChatToolCatalog({
       provider, scope: SCOPE, urlKey: URL_KEY,
       dispatchQueueStore, agentStatusStore: { async listStatus() { return { items: [], total: 0 }; } },
-      sessionIsTerminal: (session) => (session.loops || []).some(l => l.stepStatus === 'done'), // LIN-4623: the step, not per-row
+      runIsTerminal: (session) => (session.loops || []).some(l => l.stepStatus === 'done'), // LIN-4623: the step, not per-row
       followUpEnabled, dispatchedBy,
       enqueueGuard: async () => null, // LIN-3383: the owner (these tests exercise the tool, not the gate)
       ...(proxyTokenStore !== undefined ? { proxyTokenStore, baseUrl: 'https://harbour.test' } : {}),
@@ -1071,7 +1071,7 @@ describe('pass-3 write tool — send_follow_up (LIN-1073)', () => {
 // LIN-1486: `send_follow_up` must target the TAIL of the anchor's own lineage
 // (not the session root) and derive `force` from that tail's own terminality
 // (not an aggregate across the whole session). The injected real
-// `sessionIsTerminal` from routes/dashboard.js only satisfies send_follow_up's
+// `runIsTerminal` from routes/dashboard.js only satisfies send_follow_up's
 // configuration guard (lib/chat-tools.js, a `typeof` check); it is not the
 // decision under test. `followUpTo`/`force` come from deriveFollowUpDispatch
 // (anchorLineageTail + isLoopTerminal(tail)), which is what these tests pin.
@@ -1098,7 +1098,7 @@ describe('LIN-1486: send_follow_up targets the lineage tail, not the session roo
     const { executeTool } = createChatToolCatalog({
       provider, scope: SCOPE, urlKey: URL_KEY,
       dispatchQueueStore, agentStatusStore: { async listStatus() { return { items: [], total: 0 }; } },
-      sessionIsTerminal: sessionIsTerminal,
+      runIsTerminal: runIsTerminal,
       followUpEnabled: true,
       enqueueGuard: async () => null, // LIN-3383: the owner
     });
@@ -1217,7 +1217,7 @@ describe('LIN-1486: send_follow_up targets the lineage tail, not the session roo
     // findAnchorLoop(session) returns null here (no kind:'autopilot' loop), so
     // the handler falls back to session.loops[0] as its anchor — w1, the
     // first-dispatched loop. w1's own (single-loop) lineage tail is itself
-    // (done), so force must be true. The OLD sessionIsTerminal aggregate
+    // (done), so force must be true. The OLD runIsTerminal aggregate
     // (loops.every(loopIsTerminal)) would have been FALSE here, since w2 is
     // still running — proving this is a genuine behaviour change on an
     // anchorless session, not a no-op re-derivation of the prior answer.
@@ -1244,16 +1244,16 @@ describe('LIN-1486: send_follow_up targets the lineage tail, not the session roo
 // JSDoc promises but that fixture set never happens to produce — the dash/
 // local throw (needs no real session shape at all) and the TRUE no-loops
 // orphan fallback (a documented contract of the pure function, per its own
-// JSDoc: "Falls back to session.sessionId/false when there's no anchor at
+// JSDoc: "Falls back to session.runId/false when there's no anchor at
 // all") — use hand-built minimal session objects instead.
 describe('deriveFollowUpDispatch — direct unit coverage (LIN-2433 review ledger item 2)', () => {
-  async function realSession(history, sessionId) {
+  async function realSession(history, runId) {
     const stores = makeMockSessionStores({ history });
     const sessions = await getRunsForWorkspace(URL_KEY, {
       dispatchStore: stores.dispatchQueueStore, agentStatusStore: stores.agentStatusStore,
     });
-    const session = sessions.find(s => s.sessionId === sessionId);
-    assert.ok(session, `expected a reconstructed session for ${sessionId}`);
+    const session = sessions.find(s => s.runId === runId);
+    assert.ok(session, `expected a reconstructed session for ${runId}`);
     return session;
   }
 
@@ -1292,26 +1292,26 @@ describe('deriveFollowUpDispatch — direct unit coverage (LIN-2433 review ledge
   });
 
   test('throws for a dash anchor target — not supported for follow-up', () => {
-    const session = { sessionId: 'sess-dash', loops: [{ loopId: 'sess-dash', kind: 'autopilot', target: 'dash' }] };
+    const session = { runId: 'sess-dash', loops: [{ loopId: 'sess-dash', kind: 'autopilot', target: 'dash' }] };
     assert.throws(() => deriveFollowUpDispatch(session), /only cli and web sessions can be followed up/);
   });
 
   test('throws for a local anchor target — not supported for follow-up', () => {
-    const session = { sessionId: 'sess-local', loops: [{ loopId: 'sess-local', kind: 'autopilot', target: 'local' }] };
+    const session = { runId: 'sess-local', loops: [{ loopId: 'sess-local', kind: 'autopilot', target: 'local' }] };
     assert.throws(() => deriveFollowUpDispatch(session), /only cli and web sessions can be followed up/);
   });
 
-  test('a true orphan (no loops at all) falls back to session.sessionId with force:false, target defaulting to cli', () => {
-    const session = { sessionId: 'sess-empty', loops: [] };
+  test('a true orphan (no loops at all) falls back to session.runId with force:false, target defaulting to cli', () => {
+    const session = { runId: 'sess-empty', loops: [] };
     assert.deepStrictEqual(deriveFollowUpDispatch(session), { followUpTo: 'sess-empty', target: 'cli', force: false });
   });
 
   test('a single-loop anchor with no follow-up wake yet targets itself, force from its OWN terminality', () => {
-    const nonTerminal = { sessionId: 'sess-solo', loops: [{ loopId: 'sess-solo', kind: 'autopilot', target: 'web' }] };
+    const nonTerminal = { runId: 'sess-solo', loops: [{ loopId: 'sess-solo', kind: 'autopilot', target: 'web' }] };
     assert.deepStrictEqual(deriveFollowUpDispatch(nonTerminal), { followUpTo: 'sess-solo', target: 'web', force: false });
 
     // LIN-4623: the Loop carries its step's state (lib/pipeline-loops.js `_stepFields`); `force` reads it.
-    const terminal = { sessionId: 'sess-solo-2', loops: [{ loopId: 'sess-solo-2', kind: 'autopilot', target: 'web', terminalStatus: 'done', stepState: 'done' }] };
+    const terminal = { runId: 'sess-solo-2', loops: [{ loopId: 'sess-solo-2', kind: 'autopilot', target: 'web', terminalStatus: 'done', stepState: 'done' }] };
     assert.deepStrictEqual(deriveFollowUpDispatch(terminal), { followUpTo: 'sess-solo-2', target: 'web', force: true });
   });
 });
@@ -1343,7 +1343,7 @@ describe('LIN-2432 §A.4: send_follow_up followUpMode (execute/propose)', () => 
     const catalog = createChatToolCatalog({
       provider, scope: SCOPE, urlKey: URL_KEY,
       dispatchQueueStore, agentStatusStore: { async listStatus() { return { items: [], total: 0 }; } },
-      sessionIsTerminal: (session) => (session.loops || []).some(l => l.stepStatus === 'done'), // LIN-4623: the step, not per-row
+      runIsTerminal: (session) => (session.loops || []).some(l => l.stepStatus === 'done'), // LIN-4623: the step, not per-row
       followUpEnabled: true,
       enqueueGuard: async () => null, // LIN-3383: the owner
       ...(followUpMode !== undefined ? { followUpMode } : {}),
@@ -1966,7 +1966,7 @@ function makeFleetCatalog(history, questions = []) {
   const { executeTool } = createChatToolCatalog({
     provider: makeFakeProvider(), scope: SCOPE, urlKey: URL_KEY,
     dispatchQueueStore: stores.dispatchQueueStore, agentStatusStore: stores.agentStatusStore,
-    sessionIsTerminal: (session) => (session.loops || []).some(l => l.stepStatus === 'done'), // LIN-4623: the step, not per-row
+    runIsTerminal: (session) => (session.loops || []).some(l => l.stepStatus === 'done'), // LIN-4623: the step, not per-row
     recordsStore: questionRecordsStore(questions),
   });
   return { executeTool, stores };
@@ -2026,7 +2026,7 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
     assert.ok(superseded.size > 0, 'the fixture must actually exercise supersession');
     let sawMultiLoop = false;
     for (const row of result.sessions) {
-      const session = sessions.find(s => s.sessionId === row.runId);
+      const session = sessions.find(s => s.runId === row.runId);
       const workLoops = session.loops || [];
       if (workLoops.length > 1) sawMultiLoop = true;
       // The lineage tail is the latest-DISPATCHED loop, which is not the same
@@ -2179,7 +2179,7 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
   test('projectActiveSession is exported and pure, so LIN-1951 reuses this shape', () => {
     const row = projectActiveSession(
       {
-        sessionId: 's1', seedIssue: 'LIN-9', tasksTouched: ['LIN-9'], dispatchedAt: T_FLEET_MID,
+        runId: 's1', seedIssue: 'LIN-9', tasksTouched: ['LIN-9'], dispatchedAt: T_FLEET_MID,
         loops: [{
           loopId: 's1', kind: 'autopilot', dispatchedAt: T_FLEET_MID, agentState: 'running',
           terminalStatus: null, wakeMarker: null, feedback: [{ message: 'hello', timestamp: T_FLEET_MID }],
@@ -2210,7 +2210,7 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
   test('LIN-3037: a decision-withdrawn stamp never becomes latestFeedback, even as the latest-timestamped entry', () => {
     const row = projectActiveSession(
       {
-        sessionId: 's2', seedIssue: 'LIN-9', tasksTouched: ['LIN-9'], dispatchedAt: T_FLEET_MID,
+        runId: 's2', seedIssue: 'LIN-9', tasksTouched: ['LIN-9'], dispatchedAt: T_FLEET_MID,
         loops: [{
           loopId: 's2', kind: 'autopilot', dispatchedAt: T_FLEET_MID, agentState: 'running',
           terminalStatus: null, wakeMarker: null,
@@ -2228,7 +2228,7 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
   test('LIN-3037: a decision-withdrawal-reversed stamp never becomes latestFeedback', () => {
     const row = projectActiveSession(
       {
-        sessionId: 's3', seedIssue: 'LIN-9', tasksTouched: ['LIN-9'], dispatchedAt: T_FLEET_MID,
+        runId: 's3', seedIssue: 'LIN-9', tasksTouched: ['LIN-9'], dispatchedAt: T_FLEET_MID,
         loops: [{
           loopId: 's3', kind: 'autopilot', dispatchedAt: T_FLEET_MID, agentState: 'running',
           terminalStatus: null, wakeMarker: null,
@@ -2253,7 +2253,7 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
     const opts = { superseded: new Set(), now: Date.now(), staleMs: RECENT_ACTIVITY_MS };
 
     const unstamped = projectActiveSession(
-      { sessionId: 's1', seedIssue: 'LIN-9', tasksTouched: [], dispatchedAt: T_FLEET_OLD, loops: [baseLoop] },
+      { runId: 's1', seedIssue: 'LIN-9', tasksTouched: [], dispatchedAt: T_FLEET_OLD, loops: [baseLoop] },
       opts
     );
     assert.strictEqual(unstamped.lifecycle, 'blocked');
@@ -2261,7 +2261,7 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
 
     const stamped = projectActiveSession(
       {
-        sessionId: 's1', seedIssue: 'LIN-9', tasksTouched: [], dispatchedAt: T_FLEET_OLD,
+        runId: 's1', seedIssue: 'LIN-9', tasksTouched: [], dispatchedAt: T_FLEET_OLD,
         // LIN-4623: a closer's stamp on the step's newest delivery stops the step (closed, no outcome of its own).
         loops: [{ ...baseLoop, bookkeeping: { at: T_FLEET_OLD, by: 'operator', reason: 'fossil' }, stepState: 'stopped', storedStepState: 'stopped', stepStatus: 'closed' }],
       },
@@ -2289,7 +2289,7 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
       feedback: [{ message: '[blocked] which option?', timestamp: T_FLEET_FRESH }],
       stepState: 'waiting', storedStepState: 'waiting', stepStatus: 'blocked', stepLastActivityAt: T_FLEET_FRESH,
     };
-    const session = { sessionId: 'g-root', seedIssue: 'LIN-741', tasksTouched: [], dispatchedAt: T_FLEET_OLD, loops: [answeringSibling, tailWithDecision] };
+    const session = { runId: 'g-root', seedIssue: 'LIN-741', tasksTouched: [], dispatchedAt: T_FLEET_OLD, loops: [answeringSibling, tailWithDecision] };
     const superseded = new Set();
     // The lineage's question was asked by its root run and has been answered (question records, LIN-4538).
     const questionStanding = new Map([['g-lineage', 'settled']]);
@@ -2335,7 +2335,7 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
       // LIN-4623: the Loop carries its step's state (lib/pipeline-loops.js `_stepFields`).
       stepState: 'waiting', storedStepState: 'waiting', stepStatus: 'blocked', stepLastActivityAt: T_FLEET_OLD,
     };
-    const session = { sessionId: 'solo-1', seedIssue: 'LIN-742', tasksTouched: [], dispatchedAt: T_FLEET_OLD, loops: [solo] };
+    const session = { runId: 'solo-1', seedIssue: 'LIN-742', tasksTouched: [], dispatchedAt: T_FLEET_OLD, loops: [solo] };
     const superseded = new Set();
     const questionStanding = new Map([['solo-1', 'settled']]);
 
@@ -2415,14 +2415,14 @@ describe('pass-4 fleet reads — review-ledger witnesses (LIN-2617)', () => {
   });
 
   test('projectActiveSession is total — an empty loop list returns a lane, never a TypeError', () => {
-    const row = projectActiveSession({ sessionId: 's0', seedIssue: null, loops: [] }, {
+    const row = projectActiveSession({ runId: 's0', seedIssue: null, loops: [] }, {
       superseded: new Set(), now: Date.now(), staleMs: RECENT_ACTIVITY_MS,
     });
     assert.strictEqual(row.lifecycle, 'unknown');
     assert.strictEqual(row.lastActivityAt, null);
     assert.strictEqual(row.runCount, 0);
     // Called with no ctx at all (LIN-1951's twin may), it still returns a row.
-    assert.doesNotThrow(() => projectActiveSession({ sessionId: 's0', loops: [] }));
+    assert.doesNotThrow(() => projectActiveSession({ runId: 's0', loops: [] }));
   });
 });
 

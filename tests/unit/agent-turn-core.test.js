@@ -62,7 +62,7 @@ function baseDeps(store, chatClient) {
     getProvider: () => ({}),
     getScope: () => ({}),
     buildCensusSeedText: () => 'CENSUS SEED',
-    sessionIsTerminal: () => false,
+    runIsTerminal: () => false,
     now: () => 1_700_000_000_000,
   };
 }

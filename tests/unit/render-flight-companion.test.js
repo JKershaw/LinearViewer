@@ -62,7 +62,7 @@ describe('renderFlightCompanionPage — LIN-2435 Commit 2: chat-thread render + 
   });
 
   // LIN-2670: purify.min.js < marked.min.js < flight-companion.js, in the
-  // session page's order (lib/render-session.js). Stricter than the
+  // session page's order (lib/render-run.js). Stricter than the
   // render-task-edit.test.js precedent, which pins marked-before-page-script
   // and purify-before-page-script but NOT purify-before-marked — this ticket's
   // own constraint is specifically purify-before-marked, so the chain below

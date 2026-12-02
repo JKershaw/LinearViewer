@@ -1,15 +1,15 @@
 /**
- * Sessions Section — shared client renderer.
+ * Runs Section — shared client renderer.
  *
- * Renders the "Dispatched Sessions" list (the loops for one issue) inside a
+ * Renders the "Dispatched Runs" list (the loops for one issue) inside a
  * container. Lazy-loaded when the Swipe accordion opens; fetches from
- * GET /workspace/:urlKey/api/sessions/:identifier and shows one of:
+ * GET /workspace/:urlKey/api/runs/:identifier and shows one of:
  *   - loading:  fetch in flight
  *   - empty:    issue has never been dispatched
- *   - list:     one or more sessions, newest-first, with feedback
+ *   - list:     one or more runs, newest-first, with feedback
  *   - error:    fetch failed (retryable)
  *
- * Exposed as a global `SessionsSection` since the Swipe page is a plain script
+ * Exposed as a global `RunsSection` since the Swipe page is a plain script
  * (no module loader / build step).
  */
 (function () {
@@ -42,7 +42,7 @@
   }
 
   // LIN-4622 (finding-342e6d4b): a row's glyph says the step-state rule's state for its run, the `state` the route sends
-  // beside the word (routes/workspace-api-run-evidence.js, the session states of lib/run-view.js), never the agent's own
+  // beside the word (routes/workspace-api-run-evidence.js, the run states of lib/run-view.js), never the agent's own
   // per-row report (`agentState`), so a finished run never shows the running glyph beside a finished word. Every way of
   // stopping takes the dim tone, as the run page gives a stopped row (lib/render-run-steps.js `PILL_OF_STATE`).
   const INDICATOR_OF_STATE = {
@@ -83,14 +83,14 @@
   // LIN-421); converges onto the shared "Behavior B" formatter.
   const relativeTime = window.relativeTime;
 
-  function sessionsUrl(urlKey, identifier) {
-    return `/workspace/${encodeURIComponent(urlKey)}/api/sessions/${encodeURIComponent(identifier)}`;
+  function runsUrl(urlKey, identifier) {
+    return `/workspace/${encodeURIComponent(urlKey)}/api/runs/${encodeURIComponent(identifier)}`;
   }
 
-  // on401:false — sessions errors (incl. 401) throw with .status/.body so the
+  // on401:false — runs errors (incl. 401) throw with .status/.body so the
   // inline renderer shows them, rather than redirecting to /logout.
-  async function fetchSessions(urlKey, identifier) {
-    return window.api(sessionsUrl(urlKey, identifier), { on401: false });
+  async function fetchRuns(urlKey, identifier) {
+    return window.api(runsUrl(urlKey, identifier), { on401: false });
   }
 
   function feedbackLine(f) {
@@ -99,7 +99,7 @@
     return `<div class="session-feedback-entry">${esc(f.message || '')}${timeHtml}</div>`;
   }
 
-  // LIN-4560 (finding-6ea68b77): a child agent's words (an entry naming its `agent`, the sessions read's sparse field)
+  // LIN-4560 (finding-6ea68b77): a child agent's words (an entry naming its `agent`, the runs read's sparse field)
   // are not the run's lines. Each child is one collapsed group, placed where its first line falls, its summary naming
   // the child and counting its lines, the same grouping the run page and Dispatch history draw (lib/transcript.js). The
   // run's own lines are drawn as before.
@@ -127,7 +127,7 @@
     return `<div class="session-feedback">${entries}</div>`;
   }
 
-  function renderHomeSession(s, opts) {
+  function renderHomeRun(s, opts) {
     const si = stateIndicator(s.state);
     // LIN-4103 beat 3: the row paints the server's label and word (the box's own words; the server decides the parked and
     // unanswered exceptions), so the list and the box name a run the same way. The client decides no word.
@@ -137,8 +137,8 @@
     const summaryHtml = s.agentSummary
       ? `<div class="session-summary">${esc(s.agentSummary)}</div>`
       : '';
-    // LIN-4024: the run's own page, the one link a session row has (the same href the Live Console's lane uses).
-    const runHref = window.runPageHref(opts.urlKey, s.sessionId);
+    // LIN-4024: the run's own page, the one link a run row has (the same href the Live Console's lane uses).
+    const runHref = window.runPageHref(opts.urlKey, s.runId);
     const runLink = runHref
       ? `<a class="session-run-link" data-testid="sessions-run-link" href="${esc(runHref)}">run ↗</a>`
       : '';
@@ -156,7 +156,7 @@
       </div>`;
   }
 
-  function renderSession(s) {
+  function renderRun(s) {
     const si = stateIndicator(s.state);
     const time = relativeTime(s.dispatchedAt);
     const summaryHtml = s.agentSummary
@@ -182,7 +182,7 @@
     if (opts.home) {
       return `
       <div class="sessions-header">
-        <span class="sessions-count-meta">${count} ${count === 1 ? 'session' : 'sessions'}</span>
+        <span class="sessions-count-meta">${count} ${count === 1 ? 'run' : 'runs'}</span>
         ${refresh}
       </div>`;
     }
@@ -198,37 +198,37 @@
       : '';
     return `
       <div class="sessions-header">
-        <span class="sessions-status-label">dispatched sessions</span>
+        <span class="sessions-status-label">dispatched runs</span>
         <span class="sessions-count-meta">${count}</span>
         ${taskLink}
         ${refresh}
       </div>`;
   }
 
-  function renderList(sessions, opts) {
-    if (!sessions || sessions.length === 0) {
+  function renderList(runs, opts) {
+    if (!runs || runs.length === 0) {
       return `
         ${header(0, opts)}
-        <div class="sessions-empty">No sessions yet. Dispatch a prompt to start one.</div>`;
+        <div class="sessions-empty">No runs yet. Dispatch a prompt to start one.</div>`;
     }
-    const rows = opts.home ? sessions.map(s => renderHomeSession(s, opts)) : sessions.map(renderSession);
-    return `${header(sessions.length, opts)}${rows.join('')}`;
+    const rows = opts.home ? runs.map(s => renderHomeRun(s, opts)) : runs.map(renderRun);
+    return `${header(runs.length, opts)}${rows.join('')}`;
   }
 
   function renderLoading(opts) {
     return `
       ${header('…', opts)}
-      <div class="sessions-empty sessions-loading">Loading sessions…</div>`;
+      <div class="sessions-empty sessions-loading">Loading runs…</div>`;
   }
 
   function renderError(message, opts) {
-    const label = opts && opts.home ? 'Sessions · could not load' : 'dispatched sessions · error';
+    const label = opts && opts.home ? 'Runs · could not load' : 'dispatched runs · error';
     return `
       <div class="sessions-header">
         <span class="sessions-status-label">${label}</span>
         <button type="button" class="sessions-refresh" data-sessions-refresh>↻ retry</button>
       </div>
-      <div class="sessions-empty sessions-error">${esc(message || 'Could not load sessions.')}</div>`;
+      <div class="sessions-empty sessions-error">${esc(message || 'Could not load runs.')}</div>`;
   }
 
   function applyState(container, html, state) {
@@ -245,11 +245,11 @@
   async function load(container, opts) {
     applyState(container, renderLoading(opts), 'loading');
     try {
-      const data = await fetchSessions(opts.urlKey, opts.identifier);
-      const sessions = Array.isArray(data.sessions) ? data.sessions : [];
-      applyState(container, renderList(sessions, { ...opts, taskParked: !!data.taskParked }), sessions.length ? 'list' : 'empty');
+      const data = await fetchRuns(opts.urlKey, opts.identifier);
+      const runs = Array.isArray(data.runs) ? data.runs : [];
+      applyState(container, renderList(runs, { ...opts, taskParked: !!data.taskParked }), runs.length ? 'list' : 'empty');
       // Self-heal the accordion header count from the authoritative fetch.
-      if (typeof opts.onCount === 'function') opts.onCount(sessions.length);
+      if (typeof opts.onCount === 'function') opts.onCount(runs.length);
     } catch (err) {
       applyState(container, renderError(err && err.message, opts), 'error');
     }
@@ -257,14 +257,14 @@
   }
 
   /**
-   * Initialise a sessions section inside the given container.
+   * Initialise a runs section inside the given container.
    *
    * @param {HTMLElement} container
    * @param {Object} opts
    * @param {string} opts.urlKey      - Workspace url key.
    * @param {string} opts.identifier  - Linear issue identifier (LIN-123) or id.
-   * @param {Function} [opts.onCount] - Called with the fetched session count.
-   * @param {boolean} [opts.home] - LIN-4024: Home's fold (sessions read as stage, state and time; no machine lines).
+   * @param {Function} [opts.onCount] - Called with the fetched run count.
+   * @param {boolean} [opts.home] - LIN-4024: Home's fold (runs read as stage, state and time; no machine lines).
    * @param {Object} [opts.stageWords] - LIN-4024: the stage words Home names each step by ("Build", not "impl").
    */
   function init(container, opts) {
@@ -273,5 +273,5 @@
     load(container, opts);
   }
 
-  window.SessionsSection = { init };
+  window.RunsSection = { init };
 })();

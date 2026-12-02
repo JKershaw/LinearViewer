@@ -25,7 +25,7 @@ import { readPrStatuses, closeOutNotReady } from '../../lib/close-out-readiness.
 import { createChatToolCatalog } from '../../lib/chat-tools.js';
 import { createTaskPageLoader } from '../../lib/task-page-loader.js';
 import { createPrStateStore, clearPrStateCache } from '../../lib/pr-state-store.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 import { getAllProviders } from '../../lib/providers/registry.js';
 import { unitIdForBinding } from '../../lib/connection-binding.js';
 import {
@@ -454,7 +454,7 @@ describe('readers: a Linear workspace reads with the minted token', () => {
       return createTaskPageLoader({
       recordsStore: LANDING,
         dispatchStore: {}, agentStatusStore: {},
-        readRunEvidence, prStateStore, installationTokenFor, enrichLoop, deriveSessionWaiting,
+        readRunEvidence, prStateStore, installationTokenFor, enrichLoop, deriveRunWaiting,
         getLoopsForIssue: async () => [],
         now: () => new Date('2026-10-19T12:00:00.000Z'),
       });

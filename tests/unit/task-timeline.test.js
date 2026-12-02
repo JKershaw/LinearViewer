@@ -110,7 +110,7 @@ describe('LIN-4393: one real task, session by session', () => {
     const html = renderTaskTimeline(lin4393());
     assert.match(html, /Kick-off · held/, 'the app\'s own stage word (stageLabel), as Stages says it');
     assert.match(html, /elapsed 1h 3m · worked 2m 22s · \$0\.84/);
-    assert.match(html, /8 sessions · total \$14\.75 · merged <time/);
+    assert.match(html, /8 steps · total \$14\.75 · merged <time/);
     assert.doesNotMatch(html, /\btook\b/, 'a lane never reuses Stages\' word');
     assert.equal((html.match(/data-testid="task-timeline-lane"/g) || []).length, 8);
     assert.equal((html.match(/data-testid="task-timeline-tick" data-role="wake"/g) || []).length, 5);
@@ -205,7 +205,7 @@ describe('LIN-4405 cases', () => {
     assert.match(html, /lineage cost \$9\.00, counted under LIN-9/);
     assert.match(html, /data-counted-under="LIN-9"/);
     assert.match(html, /continues outside this task/);
-    assert.match(html, /1 session · 1 counted under another task · total \$2\.00/);
+    assert.match(html, /1 step · 1 counted under another task · total \$2\.00/);
   });
 
   test('merges: de-duplicated by prUrl; an untimed merge falls back to the PR\'s time, else is said in words', () => {
@@ -277,9 +277,9 @@ describe('LIN-4405 cases', () => {
   test('no lineage at all reads as no sessions, never a $0 total', () => {
     const tl = taskTimeline({ sessions: [], now: atMin(0), totalUsd: null, pricedUsd: 0 });
     assert.deepEqual(tl.lanes, []);
-    assert.match(renderTaskTimeline(tl), /no sessions recorded/);
+    assert.match(renderTaskTimeline(tl), /no steps recorded/);
     assert.doesNotMatch(renderTaskTimeline(tl), /\$/);
-    assert.match(renderTaskTimeline({ error: true }), /sessions could not be read/);
+    assert.match(renderTaskTimeline({ error: true }), /steps could not be read/);
   });
 });
 
@@ -348,7 +348,7 @@ describe('createTimelineFragmentReader', () => {
     let fail = false;
     let release = null;
     const reader = createTimelineFragmentReader({
-      loadTaskState: async () => { calls.state += 1; return { model: { sessions: [{ loopId: 'x', open: true }, { loopId: 'y', open: false }] } }; },
+      loadTaskState: async () => { calls.state += 1; return { model: { attempts: [{ loopId: 'x', open: true }, { loopId: 'y', open: false }] } }; },
       readTaskTimeline: async ({ openItemIds }) => {
         calls.timeline += 1;
         if (release) await release;
@@ -399,7 +399,7 @@ describe('createTimelineFragmentReader', () => {
   });
 
   test('openItemIdsOf reads the open sessions of a page model', () => {
-    assert.deepEqual(openItemIdsOf({ sessions: [{ loopId: 'a', open: true }, { loopId: 'b', open: false }, { open: true }] }), ['a']);
+    assert.deepEqual(openItemIdsOf({ attempts: [{ loopId: 'a', open: true }, { loopId: 'b', open: false }, { open: true }] }), ['a']);
     assert.deepEqual(openItemIdsOf(null), []);
   });
 });

@@ -7,12 +7,12 @@
  *     waiting question's producer when the session waits, else its most recent
  *     run, so the card can say how long that stage has run.
  *
- * Built on the real `buildSessionPayload`, so these pin what the feed sends.
+ * Built on the real `buildRunPayload`, so these pin what the feed sends.
  * Run with: node --test tests/unit/observation-words.test.js
  */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSessionPayload } from '../../routes/dashboard-feed.js';
+import { buildRunPayload } from '../../routes/dashboard-feed.js';
 import { stageLabel } from '../../lib/run-view.js';
 import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 
@@ -34,7 +34,7 @@ const blocked = (over = {}) => loop({ wakeMarker: 'blocked', waitingMessage: '[b
 
 describe('stageWord and stageSince on a session (LIN-3983 PR 2)', () => {
   test('a waiting session names the stage of the run it waits on, from stageLabel', () => {
-    const p = buildSessionPayload({ sessionId: 'S', loops: [anchor(), blocked({ loopId: 'w', kind: 'plan-review', dispatchedAt: EARLIER })] }, WS, false);
+    const p = buildRunPayload({ sessionId: 'S', loops: [anchor(), blocked({ loopId: 'w', kind: 'plan-review', dispatchedAt: EARLIER })] }, WS, false);
     assert.equal(p.waiting, true);
     assert.equal(p.producerLoopId, 'w');
     assert.equal(p.stageWord, stageLabel('plan-review'));
@@ -42,7 +42,7 @@ describe('stageWord and stageSince on a session (LIN-3983 PR 2)', () => {
   });
 
   test('a running session names its most recent run', () => {
-    const p = buildSessionPayload({
+    const p = buildRunPayload({
       sessionId: 'S',
       loops: [anchor(), loop({ loopId: 'old', kind: 'research', dispatchedAt: EARLIER, resolvedAt: EARLIER }), loop({ loopId: 'now', kind: 'implementation', dispatchedAt: RECENT })]
     }, WS, false);
@@ -52,7 +52,7 @@ describe('stageWord and stageSince on a session (LIN-3983 PR 2)', () => {
   });
 
   test('a session with no run has no stage: both fields are null, not a placeholder', () => {
-    const p = buildSessionPayload({ sessionId: 'S', loops: [] }, WS, false);
+    const p = buildRunPayload({ sessionId: 'S', loops: [] }, WS, false);
     assert.equal(p.runs.length, 0);
     assert.equal(p.stageWord, null);
     assert.equal(p.stageSince, null);
@@ -61,7 +61,7 @@ describe('stageWord and stageSince on a session (LIN-3983 PR 2)', () => {
 
 describe('stageWord per run (LIN-3983 PR 2)', () => {
   test('each run carries its stage word, and an unlabelled run carries null', () => {
-    const p = buildSessionPayload({
+    const p = buildRunPayload({
       sessionId: 'S',
       loops: [anchor(), loop({ loopId: 'a', kind: 'implementation' }), loop({ loopId: 'b', kind: null })]
     }, WS, false);

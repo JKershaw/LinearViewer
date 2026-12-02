@@ -22,7 +22,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createTaskPageLoader, deriveHeader, buildTaskPageModel } from '../../lib/task-page-loader.js';
 import { createTaskPageRoutes } from '../../routes/task-page.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 import { registerProvider } from '../../lib/providers/registry.js';
 import '../../lib/providers/linear/index.js';
 import { stateBodyOf, stateIssue, failedStageLoop, STATE_NOW, STATE_URL_KEY } from '../fixtures/state-route.js';
@@ -45,7 +45,7 @@ describe('LIN-4071 — deriveHeader writes the sentence and nothing a reader tak
 
   test('the page model carries no status: a reader that wants the task state takes taskState or a gathered fact', () => {
     const model = buildTaskPageModel({
-      identifier: 'LIN-1', loops: [], ctx: null, enrichLoop, deriveSessionWaiting, now: STATE_NOW,
+      identifier: 'LIN-1', loops: [], ctx: null, enrichLoop, deriveRunWaiting, now: STATE_NOW,
     });
     assert.equal('status' in model, false, 'the page model still carries the ladder word `status`');
   });
@@ -104,7 +104,7 @@ async function privatePageOf({ issues, loops, task, writtenAt = STATE_NOW }) {
     fetchIssueComments: async () => [], fetchIssueFields: async () => null, fetchProjects: async () => ({ projects: [] }),
   });
   const loader = createTaskPageLoader({
-    dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveSessionWaiting,
+    dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveRunWaiting,
     getLoopsForIssue: async (_urlKey, id) => loops.filter((l) => l.issueIdentifier === id),
     getLoopsForIssues: async (_urlKey, ids) => loops.filter((l) => ids.includes(l.issueIdentifier)),
     now: () => STATE_NOW,

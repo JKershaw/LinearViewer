@@ -292,7 +292,7 @@ function chatExecutor(world) {
     scope: 'workspace-token-abc', urlKey: URL_KEY,
     dispatchQueueStore: world.dispatchStore,
     agentStatusStore: { listStatus: async () => ({ items: [], total: 0 }) },
-    sessionIsTerminal: (session) => (session.loops || []).some((l) => l.terminalStatus === 'done'),
+    runIsTerminal: (session) => (session.loops || []).some((l) => l.terminalStatus === 'done'),
     followUpEnabled: true,
     enqueueGuard: async () => null, // LIN-3383: the owner
     dispatchedBy: POSTER,

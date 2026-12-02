@@ -16,7 +16,7 @@ import { createTaskPageLoader } from '../../lib/task-page-loader.js';
 import { renderTaskPage, renderTaskPullRequest } from '../../lib/render-task-page.js';
 import { renderEvidence } from '../../lib/render-run-evidence.js';
 import { readRunEvidence } from '../../lib/run-evidence.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
 import { seededRecordsStore, ev } from '../helpers/records-scenario.js';
 import { before, after } from 'node:test';
@@ -107,7 +107,7 @@ function makeLoader({ ctx, brief = null, recap = null, events = [], loops = [loo
     prStateStore: null,
     readTaskRunFacts: async () => ({ stopAt, variant: 'standard' }),
     enrichLoop,
-    deriveSessionWaiting,
+    deriveRunWaiting,
     getLoopsForIssue: async () => loops,
     now: () => NOW,
   });

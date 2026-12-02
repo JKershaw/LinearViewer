@@ -3959,7 +3959,7 @@ a.context-node:hover { border-color: var(--text); background: var(--bg); }
 }
 
 /* ==========================================================================
-   Dispatched Sessions section (LIN-522) — shared SessionsSection module.
+   Dispatched Sessions section (LIN-522) — shared RunsSection module (public/runs.js).
    Swipe's on-card sessions list reads these same rules: swipe.css no longer
    repeats them (LIN-4015), so the tree view and Swipe read identically.
    ========================================================================== */
@@ -4084,7 +4084,7 @@ a.context-node:hover { border-color: var(--text); background: var(--bg); }
   opacity: 0.7;
 }
 
-/* LIN-4560: a child agent's lines in the Sessions fold, one collapsed group per child (public/sessions.js). Tokens only;
+/* LIN-4560: a child agent's lines in the Runs fold, one collapsed group per child (public/runs.js). Tokens only;
    a long unbroken agent name or line wraps rather than widening the fold. */
 .session-feedback-agent {
   min-width: 0;

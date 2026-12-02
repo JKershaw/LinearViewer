@@ -33,7 +33,7 @@ Area notes for `front-end-pages` in the registry. Format and rules: README.md.
   (`PARKED_WAIT_SHAPES`). A surface draws `what` and the age (`fmtAge`, `lib/time-words.js`), never its own regex, and a
   runner rewording moves that shape in the same ticket. Before LIN-4558 only "scheduled wakeup" matched, so a run waiting
   on a child read as working, and its lane dropped off Live Console because a wait line mints no heartbeat metric.
-- The run page is pinned byte for byte (`tests/unit/render-session-golden.test.js`). An optional fragment in a run row goes
+- The run page is pinned byte for byte (`tests/unit/render-run-golden.test.js`). An optional fragment in a run row goes
   on an existing template line, and an `id` only on the rows that need one: LIN-4558's first pass put an empty
   interpolation on its own line and an `id` on every row, and all 24 goldens moved.
 - A page sits in the frame by its place key: register it in `lib/places.js` (a place, or a drilled-in page with its

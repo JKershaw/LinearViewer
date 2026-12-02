@@ -79,7 +79,7 @@ function catalog({ stopped, personTurn }) {
     provider: {}, scope: SCOPE, urlKey: URL_KEY,
     dispatchQueueStore,
     agentStatusStore: { async listStatus() { return { items: [], total: 0 }; } },
-    sessionIsTerminal: (session) => (session.loops || []).some(l => l.terminalStatus === 'done'),
+    runIsTerminal: (session) => (session.loops || []).some(l => l.terminalStatus === 'done'),
     followUpEnabled: true,
     dispatchedBy: 'user-1',
     enqueueGuard: async () => null,

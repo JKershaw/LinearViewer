@@ -444,7 +444,7 @@ test.describe('Swipe Dispatched Sessions', () => {
     await expect(header.locator('.swipe-sessions-count')).toHaveText('[0]');
 
     await header.click();
-    await expect(page.locator('[data-accordion-body="sessions"] .sessions-empty')).toContainText('No sessions yet');
+    await expect(page.locator('[data-accordion-body="sessions"] .sessions-empty')).toContainText('No runs yet');
   });
 
   test('renders feedback on a session', async ({ page, localWorkerUrlKey }) => {

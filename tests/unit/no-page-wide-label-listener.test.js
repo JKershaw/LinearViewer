@@ -247,7 +247,7 @@ describe('Rule C: Harbour controls are captured before the first markdown render
   });
 
   test('page script order: common.js precedes the page script; the footer widget is deferred', () => {
-    for (const [file, page] of [['lib/render-task-page.js', '/task-page.js'], ['lib/render-session.js', '/session.js'], ['lib/render-flight-companion.js', '/flight-companion.js']]) {
+    for (const [file, page] of [['lib/render-task-page.js', '/task-page.js'], ['lib/render-run.js', '/session.js'], ['lib/render-flight-companion.js', '/flight-companion.js']]) {
       const m = read(file).match(/\[('\/[^\]]*\.js')[^\]]*\]/g) || [];
       const list = m.find((l) => l.includes(`'${page}'`));
       assert.ok(list, `${file} lists ${page}`);

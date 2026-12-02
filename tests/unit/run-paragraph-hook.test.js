@@ -29,15 +29,15 @@ const URL_KEY = 'ws-hook';
 const RUN_ID = 'run-1';
 
 /** A minimal reconstructed session whose loops drive `buildRunView`. */
-function makeSession({ sessionId = RUN_ID, steps = [], loops } = {}) {
+function makeSession({ runId = RUN_ID, steps = [], loops } = {}) {
   return sessionWithSteps({
-    sessionId,
+    runId,
     seedIssue: 'LIN-1',
     dispatchedAt: '2026-10-02T10:00:00.000Z',
     completedAt: null,
     loops: loops || steps.map((s, i) => ({
-      loopId: `${sessionId}-l${i}`,
-      lineageId: `${sessionId}-l${i}`,
+      loopId: `${runId}-l${i}`,
+      lineageId: `${runId}-l${i}`,
       kind: s.kind,
       terminalStatus: s.terminalStatus ?? null,
       iteration: 1,

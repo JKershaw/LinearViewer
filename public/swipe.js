@@ -395,7 +395,7 @@ function renderCard(direction) {
       </div>`);
   }
 
-  // Dispatched Sessions accordion (lazy loaded) - only when dispatch is enabled,
+  // Dispatched runs accordion (lazy loaded) - only when dispatch is enabled,
   // since no dispatch means no sessions can exist. Header shows the count baked
   // in server-side, so "[N]" is visible at a glance without opening.
   if (urlKey && dispatchEnabled) {
@@ -403,7 +403,7 @@ function renderCard(direction) {
     groups.work.push(`
       <div class="swipe-card-accordion">
         <div class="swipe-accordion-header" data-accordion="sessions">
-          <span class="swipe-accordion-toggle">▶</span> Dispatched Sessions <span class="swipe-sessions-count">[${count}]</span>
+          <span class="swipe-accordion-toggle">▶</span> Dispatched runs <span class="swipe-sessions-count">[${count}]</span>
         </div>
         <div class="swipe-accordion-body" data-accordion-body="sessions">
           <div class="sessions-section" data-sessions-placeholder="1"></div>
@@ -747,11 +747,11 @@ function handleAccordionClick(e) {
 
   if (type === 'sessions' && !isOpen) {
     const placeholder = body.querySelector('[data-sessions-placeholder="1"]');
-    if (placeholder && window.SessionsSection) {
+    if (placeholder && window.RunsSection) {
       placeholder.removeAttribute('data-sessions-placeholder');
       const issue = filteredIssues[currentIndex];
       if (issue && urlKey) {
-        window.SessionsSection.init(placeholder, {
+        window.RunsSection.init(placeholder, {
           urlKey,
           identifier: issue.identifier || issue.id,
           source: issue.source,

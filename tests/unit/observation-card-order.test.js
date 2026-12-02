@@ -16,7 +16,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { importWorld } from './helpers/import-world.js';
 import { loadCommonWindow } from '../fixtures/client-common.js';
-import { buildSessionPayload } from '../../routes/dashboard-feed.js';
+import { buildRunPayload } from '../../routes/dashboard-feed.js';
 
 const LIST_ID = 'obs-active';
 const EMPTY_ID = 'obs-active-empty';
@@ -69,7 +69,7 @@ function runningLoop(sessionId) {
 }
 
 // The feed payloads for these ids, in the order given.
-const sessions = (...ids) => ids.map((id) => buildSessionPayload({ sessionId: id, loops: [runningLoop(id)] }, WS, false));
+const sessions = (...ids) => ids.map((id) => buildRunPayload({ runId: id, loops: [runningLoop(id)] }, WS, false));
 
 test.describe('diffSessionList — card-list ordering (LIN-964)', () => {
   test('order is preserved across polls when nothing is expanded (baseline)', async (t) => {

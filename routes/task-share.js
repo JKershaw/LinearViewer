@@ -11,7 +11,7 @@
  *   GET /t/:token        — the guest task page (owner page, controls hidden)
  *   GET /t/:token/state  — held-facts repaint, the owner endpoint's JSON without the owner fields (LIN-4070 B2:
  *                          it reads the holder only; it is built with no refresh function and starts no fetch)
- *   GET /t/:token/timeline — the "Sessions on one clock" fragment without dollars (LIN-4405)
+ *   GET /t/:token/timeline — the "Steps on one clock" fragment without dollars (LIN-4405)
  *
  * Spend (LIN-4405, John's ruling on LIN-4395: "Owner and members see spend; guests see the picture without
  * dollars"). This is the one place a guest response takes something OUT of the model rather than leaving a fragment

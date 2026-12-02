@@ -12,7 +12,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHomeRowStates, createWaitingStanding } from '../../lib/home-row-states.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 import { questionRecordsOf, questionsFromLoops } from './helpers/question-records.js';
 import { buildHomeView } from '../../lib/home-view.js';
 import { homeRowsFor } from '../../lib/home-rows.js';
@@ -60,7 +60,7 @@ function assemblyWith({ loops = [], questions = questionsFromLoops(loops) } = {}
     dispatchStore: {},
     agentStatusStore: {},
     enrichLoop,
-    deriveSessionWaiting,
+    deriveRunWaiting,
     now: () => NOW,
     onError: () => {},
     waitingStanding: createWaitingStanding({

@@ -92,7 +92,7 @@ import { chatFailureFrameOf } from '../lib/openrouter-error.js';
 import { shouldMockAi } from '../lib/should-mock-ai.js';
 import { createChatToolCatalog as defaultCreateChatToolCatalog, CHAT_TOOL_RESULT_BUDGETS } from '../lib/chat-tools.js';
 import { buildFlightCompanionMessages } from '../lib/prompts/flight-companion-brief.js';
-import { sessionIsTerminal } from '../lib/run-loop-state.js';
+import { runIsTerminal } from '../lib/run-loop-state.js';
 import { resolveAiOperationModel } from '../lib/workspace-preferences.js';
 import { getProviderForWorkspace } from '../lib/providers/registry.js';
 import { getWorkspaceCallScope } from '../lib/workspace.js';
@@ -613,7 +613,7 @@ export function createFlightCompanionRoutes({
         deps: {
           observerStateStore, workspacePreferencesStore, recordsStore,
           dispatchQueueStore, agentStatusStore,
-          proxyTokenStore, sessionIsTerminal,
+          proxyTokenStore, runIsTerminal,
           chatClient, createToolCatalog,
           // LIN-4532 (finding-79815581): the person's canonical account, for the question read in list_pending_decisions.
           resolveCanonicalAccountId: accountStore ? (id) => accountStore.resolveCanonicalAccountId(id) : null,
@@ -777,7 +777,7 @@ export function createFlightCompanionRoutes({
         deps: {
           observerStateStore, workspacePreferencesStore, recordsStore,
           dispatchQueueStore, agentStatusStore,
-          proxyTokenStore, sessionIsTerminal,
+          proxyTokenStore, runIsTerminal,
           chatClient, createToolCatalog,
           // LIN-4532 (finding-79815581): the person's canonical account, for the question read in list_pending_decisions.
           resolveCanonicalAccountId: accountStore ? (id) => accountStore.resolveCanonicalAccountId(id) : null,
