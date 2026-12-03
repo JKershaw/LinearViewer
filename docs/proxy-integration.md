@@ -14,7 +14,7 @@ The API is **source-neutral**: it exposes one provider-backed contract (flat sha
 - Single-use token support (consumed after first request)
 - Full CRUD: issues, comments, relations, labels, cycles
 - Event audit logging (audit events are **retained for the life of the project**)
-- Rate limiting (60 requests/minute per credential once it has authenticated; per IP before that, LIN-4378)
+- Rate limiting (300 requests/minute per credential once it has authenticated, set by `PROXY_CREDENTIAL_RATE_LIMIT`; 60 per IP before that; LIN-4378, LIN-4656)
 - Workspace isolation (tokens are scoped to a single workspace)
 
 ## Quick Start
@@ -1116,7 +1116,7 @@ An auto-wake `free-tier` refusal stays a silent `200` without `freeTier`.
 receives (`token`/`tool`/`done`/`error` event types; `call`/`result`/`error`/`proposed`/
 `cap` tool phases) rather than one aggregated body.
 
-Rate-limited independently of the general 60/min proxy limiter: **30 turns/hour per
+Rate-limited independently of the general proxy limiter: **30 turns/hour per
 token**, **200 turns/day per workspace**. A 429 here means back off this endpoint
 specifically — it says nothing about the token's own health.
 
@@ -2459,7 +2459,7 @@ done
 ```
 
 Notes:
-- Detection latency is ~1–2s (the server's internal re-check interval), not "up to one sleep interval." One held request replaces many short polls — friendly to the 60/min rate limit.
+- Detection latency is ~1–2s (the server's internal re-check interval), not "up to one sleep interval." One held request replaces many short polls — friendly to the proxy rate limit.
 - A long hold may stream interior whitespace heartbeats inside the single `200` (same keepalive mechanism as `GET /recommend`); `JSON.parse` ignores them. Don't set a client timeout below ~60s when using `?wait`.
 - **Know why a response came back.** When you pass `?wait`, the body carries **`reason`** (`change` | `timeout` | `terminal`) and **`waitedMs`** (how long the server actually held). `change` = a status transition or new feedback arrived; `timeout` = the full window elapsed with nothing new; `terminal` = the item was already finished so there was no hold. This matters because during a quiet stretch (the worker is heads-down, no feedback) the snapshot is byte-identical call to call — `reason: "timeout"` with `waitedMs` near `wait×1000` is how you tell "the hold worked, the worker's just quiet" from a fast empty return. There's no need to time your own calls or wrap `?wait` in a tighter loop; just `do { ... } while (!terminal)`.
 - Re-polling an already-terminal item with `?wait` returns immediately (no hold), with `reason: "terminal"` and `waitedMs: 0` — re-verifying a finished item is free.
@@ -2752,7 +2752,7 @@ reads a summary as a person's comment, landed work or scan input.
 | 409 | `This run's task budget (N) has been reached` (`code: BUDGET_EXHAUSTED`, `bound: "tasks"`) | A dispatch stamped with a budgeted run's `sessionId` would be that run's `maxTasks + 1`th **distinct** task (creation endpoints only, same set as above). **Not retryable** — no `retryAfter`, the budget doesn't clear on a timer. Wind down in-flight work and report where the run stands. A dispatch continuing a task already inside the budget is never refused; unlike `DUPLICATE_DISPATCH`, `force: true` does not bypass it; a dispatch with no resolvable `sessionId` is admitted, not refused. See LIN-1751. |
 | 422 | `This workspace's provider does not support this` (`code: CAPABILITY_NOT_SUPPORTED`) | The workspace's backend cannot perform this operation. `capability` names the specific provider operation that is missing — sometimes the write itself (`createRelation`, `uploadFile`), sometimes an internal read the write depends on, sometimes a read a `GET` directly asked for (`viewer`, `issueDetail`, `projects`, `issues`, `search`, `states`, `labels`, `cycles`, `cycleDetail`, `relations`). **Never retryable, and never a 500** — branch on `code`, not on the `capability` value, and treat any value as "this backend can't do this". |
 | 422 | `Cannot resolve <kind> '<ref>'` | A symbolic reference (state / label / project / team) could not be resolved against this workspace's backend; `candidates` lists the accepted values when the ref was ambiguous or the vocabulary is small. **Never retryable** — fix the reference. |
-| 429 | `Too many proxy requests` | Rate limit exceeded (60/minute per credential). Carries `Retry-After` (seconds, at most 60) and `RateLimit-*` headers: wait that long before the next call. Also passes through the **provider's** own rate limit: a Jira or GitHub 429, and GitHub's secondary limit (a 403 whose message says "rate limit", reported here). No provider's 429 carries `retryable` yet, so back off using the standard delay |
+| 429 | `Too many proxy requests` | Rate limit exceeded (300/minute per authenticated credential, 60/minute per IP before it authenticates). Carries `Retry-After` (seconds, at most 60) and `RateLimit-*` headers: wait that long before the next call. Also passes through the **provider's** own rate limit: a Jira or GitHub 429, and GitHub's secondary limit (a 403 whose message says "rate limit", reported here). No provider's 429 carries `retryable` yet, so back off using the standard delay |
 | 500 | `Failed to ...` | Server error. Also every Jira, GitHub and GitHub Projects 5xx, and the provider's 400, 409 and 422. Those stay a 500 rather than being relayed (a provider 5xx passed through as 503 would tell the agent to re-authenticate), so they are not yet distinguishable from a Harbour fault (LIN-2040 follow-up) |
 | 502 | `Failed to ...` | Upstream write was rejected (the create/update did not land) |
 | 502 | `OpenRouter …` (`code: OPENROUTER_KEY_REJECTED` / `OPENROUTER_NO_CREDIT` / `OPENROUTER_MODEL_UNAVAILABLE` / `OPENROUTER_NO_PRIVATE_PROVIDER` / `OPENROUTER_REQUEST_REJECTED`, `provider: openrouter`, `retryable: false`) | OpenRouter refused a model call (recommend, recommend-and-dispatch, the companion turn). Harbour's AI credential or model, never the ticket; a person acts. See the recommend section (LIN-4615) |
@@ -2840,7 +2840,7 @@ curl -s -X POST -H "$AUTH" -H "Content-Type: application/json" \
 
     **Don't park on a single `401` snapshot — and the two `stage`s need opposite treatment (LIN-1938).** A `stage: "provider-lane"` `401` can be a transient upstream OAuth-refresh window (minutes, not permanent) — retry over 10-15 minutes (two attempts is enough) before concluding the workspace is genuinely disconnected, and if you still give up, record *both* observation timestamps (`T1`, `T2`) in the park message rather than a single snapshot; a worker that parks on one 401 during a five-minute blip has cost the whole session for nothing. A `stage: "proxy-token"` `401` is the opposite case: it is `retryable: false` and will not recover on its own no matter how long you wait — retrying it wastes the window instead of using it. Its only recovery today is an operator-minted replacement token (see `proxyTokenState`/`proxyTokenExpiredAt` above and LIN-2602/LIN-2603 for the tracked self-service work).
 
-6. **Respect rate limits** — 60 requests/minute per credential. On a 429, wait the `Retry-After` seconds before calling again; never retry in a tight loop.
+6. **Respect rate limits** — 300 requests/minute per credential once it has authenticated, 60 per IP before that. On a 429, wait the `Retry-After` seconds before calling again; never retry in a tight loop.
 
 7. **Use readWrite tokens sparingly** — prefer read-only tokens for monitoring and reporting. Only use readWrite when your agent needs to create or modify data.
 
@@ -2855,7 +2855,7 @@ curl -s -X POST -H "$AUTH" -H "Content-Type: application/json" \
 
 ## Rate Limits
 
-- **Consumer endpoints:** 60 requests per minute per credential (LIN-4378). The limiter runs before authentication, so a bearer that has not yet authenticated (a bootstrap exchange, a token's first request, a junk or revoked bearer) counts against its IP address; once a token has authenticated, its requests count against its own budget, so sessions sharing one host address no longer share one limit. A 429 carries `Retry-After` in seconds.
+- **Consumer endpoints:** 300 requests per minute per credential once it has authenticated (`PROXY_CREDENTIAL_RATE_LIMIT`, LIN-4656), 60 per IP address before that (LIN-4378). The limiter runs before authentication, so a bearer that has not yet authenticated (a bootstrap exchange, a token's first request, a junk or revoked bearer) counts against its IP address; once a token has authenticated, its requests count against its own budget, so sessions sharing one host address no longer share one limit. The server seeds its record of authenticated tokens from the token store at boot, so a valid token keeps its own budget across a deploy or restart; a token minted after boot still makes its first request on the IP budget. A 429 carries `Retry-After` in seconds.
 - **Token creation:** 10 tokens per 15 minutes per IP address
 - Rate limits are enforced before authentication (prevents DoS via auth failures)
 - Returns `429` with `Retry-After` header when exceeded

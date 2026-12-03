@@ -136,8 +136,8 @@ and a fresh session is dispatched into the same wall.
    "working" and started meaning "wedged or dead" — send a one-line liveness follow-up (`followUpTo`
    the dispatch id, with your `sessionId` carried on it — *"still working? report where things
    stand"*), and if it can't resume (`[failed] no live session to resume`) or stays silent after the
-   nudge, re-dispatch fresh or hand back. Keep any calls you do make spaced for the 60 req/min rate
-   limit. (The rest of your instruments are under *Your instruments* below — including why `done`
+   nudge, re-dispatch fresh or hand back. Keep any calls you do make spaced for the rate limit (300
+   req/min per token, 60 per address before it authenticates). (The rest of your instruments are under *Your instruments* below — including why `done`
    means "go look," not "finished.")
 
 4. **Cross-check — the step that earns its keep.** First read the worker's last message or two:
@@ -230,7 +230,7 @@ becoming a halt you didn't need — recognise these known quirks, don't debug th
   ticket naming the bound that was hit and the ledger** (sessions used, tasks touched, priced
   spend for worker + orchestrator), post the run summary, and stop — that is the run's clean,
   expected finish, not something to retry, work around, or count as a strike.
-- **Rate limit: 60 requests/minute per token.** Space your polls; on a 429, wait the `Retry-After` seconds before the next call.
+- **Rate limit: 300 requests/minute per token once it has authenticated; until then (a new token's first call, a bootstrap exchange, a missing or bad bearer) 60 requests/minute per client address.** Space your polls; on a 429, wait the `Retry-After` seconds before the next call.
 
 A broken signal in *your own* calls is a halt, not a puzzle: a network error, timeout, or 5xx
 from any verb — even after a retry or two — a response you can't parse, or an evidence source you

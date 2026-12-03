@@ -145,7 +145,7 @@ import { createDispatchRoutes } from './routes/dispatch.js'
 import { ConsumerHeartbeatStore } from './lib/consumer-heartbeat-store.js'
 import { createTaskModeRoutes } from './routes/task-mode.js'
 import { createPipelineMergeRecorder, createSessionWorkspaceIdResolver } from './lib/close-out-merges.js'
-import { createProxyRoutes, commentDedupe } from './routes/proxy.js'
+import { createProxyRoutes, commentDedupe, seedProvenCredentialsAtBoot } from './routes/proxy.js'
 import { requestUsageStoreFor } from './lib/request-usage-intake.js'
 import { requestUsageLoader as createRequestUsageLoader } from './lib/request-usage-loader.js'
 import { createProxyDefaultRoute } from './lib/settings-proxy-default.js'
@@ -512,6 +512,12 @@ const proxyEventsCollection = db.collection('proxy-events')
 const proxyTokenStore = new ProxyTokenStore({
   collection: proxyTokensCollection
 })
+
+// LIN-4656: the proxy limiter's proven-credential set lives in process, so a
+// restart would put every valid token back in its address's shared bucket until
+// it reached auth once. Seed it from the token store before listen; bounded and
+// non-fatal (a slow or failing store logs and boots with today's behaviour).
+await seedProvenCredentialsAtBoot({ proxyTokenStore })
 
 const proxyEventStore = new ProxyEventStore({
   collection: proxyEventsCollection

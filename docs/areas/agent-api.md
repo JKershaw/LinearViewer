@@ -4,11 +4,11 @@ Area notes for `agent-api` in the registry. Format and rules: README.md.
 
 ## Lessons
 
-- `proxyLimiter` runs before `authenticateProxyToken` on purpose, so its key may trust a
-  bearer only after auth has proved it (`provenCredentials` in `routes/proxy.js`); a key
-  from an unverified bearer gives each junk bearer a fresh bucket and floods reach the
-  token store (LIN-4378). The limiters skip under `NODE_ENV=test`, so a limiter
-  test drives the real chain with it flipped off, as
+- `proxyLimiter` runs before `authenticateProxyToken` on purpose, so its key trusts a
+  bearer only once auth or the boot seed from the token store proved it (`provenCredentials`
+  in `routes/proxy.js`, LIN-4656); a key from an unverified bearer gives each junk bearer a
+  fresh bucket and floods reach the token store (LIN-4378). Limiters skip under
+  `NODE_ENV=test`; a test flips it off, as
   `tests/unit/lin-4378-proxy-limiter-per-credential.test.js` does.
 - A recommend surface must not offer what the verb refuses: a rule for recommend-and-dispatch
   goes in `CODE_ROUTES` (`lib/code-routes.js`, iterated by `codeRouteOf` in `lib/openrouter.js`),
