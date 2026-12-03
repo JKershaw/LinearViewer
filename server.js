@@ -3940,7 +3940,7 @@ app.get('/workspace/:urlKey/swipe/:identifier?', workspaceFromUrl, async (req, r
       fetchAndPrepareProjects(workspace, teamId, null, null, { accountId: req.session.accountId }),
       getLoopsForWorkspace(workspace.urlKey, { dispatchStore: dispatchQueueStore, agentStatusStore, lean: true }).catch(() => [])
     ]);
-    const sessionCounts = buildRunCounts(allLoops);
+    const runCounts = buildRunCounts(allLoops);
     const isLocalhost = ['localhost', '127.0.0.1'].some(h => req.get('host')?.startsWith(h));
     const html = renderSwipePage(
       { projectTrees: trees, inProgressTrees, recentActivityTrees, organizationName },
@@ -3954,7 +3954,7 @@ app.get('/workspace/:urlKey/swipe/:identifier?', workspaceFromUrl, async (req, r
         customPrompts,
         initialIdentifier: req.params.identifier || null,
         isLocalhost,
-        sessionCounts,
+        runCounts,
         teams,
         selectedTeamId,
         proxyDefault: req.session.proxyDefault

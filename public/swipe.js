@@ -399,7 +399,7 @@ function renderCard(direction) {
   // since no dispatch means no sessions can exist. Header shows the count baked
   // in server-side, so "[N]" is visible at a glance without opening.
   if (urlKey && dispatchEnabled) {
-    const count = issue.sessionCount || 0;
+    const count = issue.runCount || 0;
     groups.work.push(`
       <div class="swipe-card-accordion">
         <div class="swipe-accordion-header" data-accordion="sessions">
@@ -759,7 +759,7 @@ function handleAccordionClick(e) {
             // Reconcile the header [N] with the authoritative fetch.
             const countEl = header.querySelector('.swipe-sessions-count');
             if (countEl) countEl.textContent = `[${n}]`;
-            issue.sessionCount = n;
+            issue.runCount = n;
           }
         });
       }

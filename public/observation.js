@@ -126,7 +126,7 @@ let archiveLoading = false;
 const loadedArchiveIds = new Set();         // runIds pulled in via load-more
 
 // Live data + view state preserved across polls.
-const runIndex = new Map();            // runId → session payload
+const runIndex = new Map();            // runId → run payload
 const activeCards = new Map();             // runId → <li>
 const recentCards = new Map();             // runId → <li>
 const expandedRuns = new Set();        // runId
@@ -145,7 +145,7 @@ const hydrationFetched = new Set();        // `${wsUrlKey}::${identifier}` (one 
 // overflow / hydration unavailable) still arrive as 'error'; a drill-down that
 // finds the touched task Done records the runId here so `displayStatus`
 // upgrades it. Persisted so the upgrade survives later polls that re-emit
-// 'error'. Sessions the server already resolved arrive as 'done-with-warning'
+// 'error'. Runs the server already resolved arrive as 'done-with-warning'
 // and never enter this set (the ensureHydration guard keys on 'error'), so the
 // two paths can't double-apply — the server value is the single source of truth.
 const warnedRuns = new Set();          // runId
@@ -574,7 +574,7 @@ function fillRunHead(li, s) {
       <div class="obs-session-side">
         ${statusPillHtml(pill.variant, pill.label, { warn: pill.warn })}
         ${updated}
-        ${runPageHref(s) ? `<a class="obs-session-open" href="${escapeHtml(runPageHref(s))}" aria-label="Open session page">open ↗</a>` : ''}
+        ${runPageHref(s) ? `<a class="obs-session-open" href="${escapeHtml(runPageHref(s))}" aria-label="Open run page">open ↗</a>` : ''}
       </div>
     </div>
     <span class="obs-session-summary">${renderSummaryLine(s)}</span>
@@ -689,7 +689,7 @@ function diffRunList(listId, emptyId, cardMap, runs) {
 function renderFeeds() {
   const runs = [...runIndex.values()].filter(passesFilter).filter(passesRunFilter);
   // One Active/Archive rule for every filter (LIN-631, LIN-3983), mirroring the
-  // server's splitRunsFeed: Active iff touched within 24h, else Archive,
+  // server's splitRunsFeed: Active iff touched within the server's window, else Archive,
   // regardless of terminal state. Old non-terminal runs land in Archive,
   // where the stale render branch still labels them.
   const active = runs.filter(inActiveTab);
@@ -1733,7 +1733,7 @@ function rulingHeadOf(anchor) {
 
 // Switch the active Observation tab (LIN-1194, extended LIN-1728).
 // The views carry different data sets entirely (Autopilot excludes
-// standalone; Sessions includes standalone but is running-only; Questions is
+// standalone; Runs includes standalone but is running-only; Questions is
 // the person's open questions), so the feed state is
 // reset before re-polling to keep them from bleeding together, and the
 // collapsed cards are torn down so a fresh poll rebuilds them for the new view.
@@ -1756,12 +1756,23 @@ function resetFeedState() {
 
 // Reflect the view and filter in the page: the tab strip, the one-line hint under
 // it, which section shows, and the filter buttons. Also the URL (writeViewToUrl).
-const VIEW_HINTS = {
-  'runs:autopilot': 'Autopilot runs touched in the last 24 hours. Older runs are in the archive below.',
-  'runs:standalone': 'Standalone runs, dispatched on their own rather than by autopilot, touched in the last 24 hours. Older ones are in the archive below.',
-  'runs:all': 'Every run touched in the last 24 hours. Older runs are in the archive below.',
-  questions: 'The questions asked of you, each with the task it is about. Answer or dismiss each one here.'
-};
+// The Active tab's window, in words, from the server's `activeTabWindowMs` (never a number written here).
+function activeWindowWords() {
+  const ms = observationData && observationData.activeTabWindowMs;
+  if (!Number.isFinite(ms) || ms <= 0) return 'recently';
+  const hours = Math.round(ms / 3600000);
+  return hours >= 1 ? `in the last ${hours === 1 ? 'hour' : hours + ' hours'}` : 'in the last few minutes';
+}
+function viewHint(key) {
+  const w = activeWindowWords();
+  const hints = {
+    'runs:autopilot': `Autopilot runs touched ${w}. Older runs are in the archive below.`,
+    'runs:standalone': `Standalone runs, dispatched on their own rather than by autopilot, touched ${w}. Older ones are in the archive below.`,
+    'runs:all': `Every run touched ${w}. Older runs are in the archive below.`,
+    questions: 'The questions asked of you, each with the task it is about. Answer or dismiss each one here.'
+  };
+  return hints[key] || '';
+}
 
 function syncViewChrome() {
   for (const tab of document.querySelectorAll('#obs-tabs [data-tab]')) {
@@ -1771,7 +1782,7 @@ function syncViewChrome() {
     tab.tabIndex = on ? 0 : -1;
   }
   const hint = document.getElementById('obs-view-hint');
-  if (hint) hint.textContent = VIEW_HINTS[currentView === 'runs' ? feedKey() : currentView] || '';
+  if (hint) hint.textContent = viewHint(currentView === 'runs' ? feedKey() : currentView);
 
   const runViews = document.getElementById('obs-session-views');
   const rulingsSection = document.getElementById('obs-rulings-section');
