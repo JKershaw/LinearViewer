@@ -106,7 +106,11 @@ describe('the read-only accessor (LIN-4068 D4, B2)', () => {
   test('the read-only holder exposes no way to fetch', () => {
     const c = clock();
     const holder = createTaskFactsHolder({ now: c.now });
-    assert.deepEqual(Object.keys(holder).sort(), ['ageOf', 'invalidate', 'read', 'write']);
+    // LIN-4648: the page copies live in the same holder; none of its accessors fetches either.
+    assert.deepEqual(Object.keys(holder).sort(), ['ageOf', 'clearWorkspace', 'countFor', 'dropPage', 'generationOf', 'invalidate', 'markChanged', 'pageStateOf', 'read', 'readPage', 'write', 'writePage']);
+    for (const name of Object.keys(holder)) {
+      assert.ok(!/\bfetch\w*\s*\(/.test(holder[name].toString()), `${name} makes no fetch`);
+    }
     const source = readFileSync(new URL('../../lib/task-facts-holder.js', import.meta.url), 'utf8');
     assert.ok(!/fetchWorkspaceIssues/.test(source), 'the holder never uses the active-binding, truncation-blind fetch');
   });

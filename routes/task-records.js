@@ -74,7 +74,7 @@ export async function readSessionTicket(req, ref) {
  */
 export function sessionTrackerFor(req) {
   const { provider, callScope } = resolveIssueBinding(req.workspace, null);
-  return trackerPortOf({ provider, scope: callScope });
+  return trackerPortOf({ provider, scope: callScope, changedBy: { urlKey: req.workspace.urlKey, accountId: req.session?.accountId ?? null, workspace: req.workspace } });
 }
 
 /**

@@ -180,7 +180,7 @@ import { rowDataByNodeKey } from './lib/task-board-view.js'
 import { createHomeRowStates, createWaitingStanding, gatherTaskStates } from './lib/home-row-states.js'
 import { waitingFragmentOf } from './lib/waiting-section.js'
 import { titlesFromIssues } from './lib/open-questions.js'
-import { createTaskFactsHolder, createTaskFactsRefresh } from './lib/task-facts-holder.js'
+import { createTaskFactsHolder, createTaskFactsRefresh, createPageCopyReader, createWorkspaceChangeHandler } from './lib/task-facts-holder.js'
 import { createWorkspaceIssuesMemo } from './lib/workspace-issues-memo.js'
 import { createKeyState } from './lib/key-state.js'
 import { registerKeyStateHolders } from './lib/key-state-holders.js'
@@ -188,6 +188,7 @@ import { createQuestionTaskTitles } from './lib/question-task-titles.js'
 import { createTaskDoneCache } from './lib/task-done-cache.js'
 import { dispatchGuardTaskDoneCache } from './lib/dispatch-factory.js'
 import { gatherHomeInputs, gatherHomePage, homeRowDataFor } from './lib/home-pipeline.js'
+import { setWorkspaceChangeListener } from './lib/tracker-changes.js'
 import { renderDashboardAfterRefresh as renderRefreshedDashboard } from './lib/dashboard-refresh.js'
 import { homeRowsFor, searchTasks, HOME_ROW_KINDS, SEARCH_MAX_LENGTH } from './lib/home-rows.js'
 import { renderSwimPage } from './lib/render-swim.js'
@@ -1771,126 +1772,18 @@ app.use(createOpenRouterAuthRoutes({ userPreferencesStore }))
  *
  * @param {import('./lib/workspace.js').Workspace} workspace - The workspace whose provider/token serve the reads
  * @param {string|null} teamId - Optional team ID to filter issues by
- * @returns {Promise<{trees, inProgressTrees, organizationName, teams, selectedTeamId, appliedAssigneeName}>} Prepared data for rendering. `appliedAssigneeName` is the assignee filter that was actually APPLIED to `trees` — null whenever no filter was requested, or a requested one matched nothing and degraded to unfiltered (LIN-2550).
+ * @param {Object} [opts] - LIN-4648 adds two: `readOnly` answers the raw read alone (`fetchRawProjects`), and `heldRead`
+ *   prepares a read already made, reading no provider (`prepareProjects`)
+ * @returns {Promise<{trees, inProgressTrees, organizationName, teams, selectedTeamId, truncated, failedTiers, raw, appliedAssigneeName}>} Prepared data for rendering. `failedTiers` and `raw` (LIN-4648): the provider tiers that failed, apart from caps, and the read this was prepared from. `appliedAssigneeName` is the assignee filter that was actually APPLIED to `trees` — null whenever no filter was requested, or a requested one matched nothing and degraded to unfiltered (LIN-2550).
  */
-async function fetchAndPrepareProjects(workspace, teamId = null, mockOverride = null, urlKey = null, { slim = false, assigneeName = null, accountId = null, degradeSecondary = false } = {}) {
-  // Fan out across ALL of the workspace's provider bindings and merge the
-  // results, rather than resolving a single provider (LIN-544). A legacy/Linear
-  // workspace has exactly one synthesized binding here, so the merge is a no-op
-  // and the output stays byte-identical (pinned by render.test.js parity test).
-  // The merge keys collision-safely on `<source>:<id>` inside buildForest, and
-  // the source badge is rendered downstream when >1 source is present.
-  const bindings = getBindingsForWorkspace(workspace);
-
-  // Org-level metadata (org name, team selector) comes from the primary
-  // (active) binding only — the merged dashboard still presents ONE workspace
-  // identity; only the issue/project lists fan out across sources.
-  let teams = [];
-  let organizationName = 'Projects';
-  const mergedProjects = [];
-  const mergedIssues = [];
-  // Whether ANY binding's read hit its provider-side cap (LIN-2006) — read off
-  // each binding's own result object, never off mergedIssues/issues after the
-  // push/filter below, which would silently drop an array-property flag the
-  // same way `.map()` does inside the provider.
-  let truncated = false;
-  // LIN-2025: the raw, unvalidated teamId is resolved against the PRIMARY
-  // binding's already-fetched team list (below) — graceful drop-to-unscoped
-  // on no match, byte-identical passthrough on a teamless provider's empty
-  // list (F1). Resolving only once, on the primary iteration, costs no extra
-  // round trip: every binding already fetches its own team list this loop.
-  let resolvedTeamId = teamId;
-  // LIN-4068: whether this fetch read a mock set (`mockOverride` or test-mode data), for the holder's write gate.
-  let stateMock = !!mockOverride;
-  // LIN-3774: sources left out because a secondary binding still failed after a
-  // re-mint, reported as `{ provider, scope }` for the dashboard notice.
-  const degradedSources = [];
-  // Org metadata and the team ref come from the first binding that loads — the
-  // first binding whenever nothing degrades, so a healthy workspace is unchanged.
-  let metadataTaken = false;
-
-  for (let i = 0; i < bindings.length; i++) {
-    const binding = bindings[i];
-    const isPrimary = !metadataTaken;
-    // LIN-3774: re-mint a secondary connection-backed token that is near expiry
-    // BEFORE the provider call below reads it (no-op for every other binding).
-    await secondaryRemint.ensureFresh(workspace, binding, accountId);
-    try {
-      const provider = getProvider(binding.provider);
-      // LIN-3124 PR3 (D15): read through the binding accessor so a
-      // connection-backed binding's credential (the per-request side-table) is
-      // served too. Legacy returns the same `binding.credentials` object, so this
-      // is byte-identical for every legacy binding.
-      const bindingToken = getBindingCredentials(binding)?.token;
-      // The per-call read scope: the bare token for Linear/local (byte-identical),
-      // or a { token, repo } credential for a GitHub App binding so the provider
-      // builds a request-time client from the installation token (LIN-713) — the
-      // boot client is never configured in production. Renamed from `bindingScope`
-      // (LIN-3240): the string `bindingScope` is now the row STAMP (`binding.scope`),
-      // a selection key only — never a credential.
-      const bindingCallScope = getBindingCallScope(binding);
-      // Use mock data in test mode to avoid hitting the provider API
-      const isTestMode = isHermeticTestToken(bindingToken);
-      // LIN-4068: a mock set is never held (the write gate refuses it), so the result says whether one was used.
-      if (isTestMode) stateMock = true;
-
-      // Fetch teams (primary binding only)
-      const bindingTeams = isTestMode
-        ? testMockTeams
-        : await provider.fetchTeams(bindingCallScope);
-
-      let bindingTeamId = resolvedTeamId;
-      if (isPrimary) {
-        bindingTeamId = matchTeamId(bindingTeams, teamId);
-      }
-
-      // Fetch projects and issues (filtered by team if specified).
-      // `slim` (LIN-442) is the homepage's description-trim: it only reaches the
-      // dashboard + its token-refresh retry, never swim/ship/swipe, which keep the
-      // full query.
-      let { organizationName: orgName, projects, issues, truncated: bindingTruncated } = isTestMode
-        ? (mockOverride || testMockData)
-        : await provider.fetchProjects(bindingCallScope, bindingTeamId, { slim });
-
-      // In test mode, manually filter issues by team
-      if (isTestMode && bindingTeamId) {
-        issues = issues.filter(i => i.team?.id === bindingTeamId);
-      }
-
-      if (isPrimary) {
-        resolvedTeamId = bindingTeamId;
-        teams = bindingTeams;
-        organizationName = orgName;
-        metadataTaken = true;
-      }
-      mergedProjects.push(...projects);
-      mergedIssues.push(...issues);
-      truncated = truncated || !!bindingTruncated;
-    } catch (error) {
-      // LIN-3774: tag the failure with its binding so handleUnauthorizedError can
-      // re-mint THAT binding (and not spend the active binding's refresh) and
-      // LIN-3775's error pages can name the source. Every binding is tagged,
-      // the active one included; only the handler's scope check decides routing.
-      if (error && typeof error === 'object') {
-        try { error.binding = { provider: binding.provider, scope: binding.scope, connectionId: binding.connectionId }; } catch { /* frozen error: stays untagged */ }
-      }
-      // Degrade instead of failing the page: only on the retry pass (which exists
-      // only because of a 401 and has already attempted a renewal), and only for a
-      // secondary (LIN-3790: any non-active binding, legacy and refresh-token kinds
-      // included; the active binding still rethrows). The first pass always
-      // rethrows, so a non-auth failure fails the page as it does today.
-      if (degradeSecondary && secondaryRemint.isSecondaryBinding(workspace, binding)) {
-        console.error(`Secondary ${binding.provider} source (${binding.scope}) failed after renewal attempt; rendering without it:`, error);
-        degradedSources.push({ provider: binding.provider, scope: binding.scope });
-        continue;
-      }
-      throw error;
-    }
-  }
-
-  // Multi-source workspace → render a per-task source badge (suppressed for a
-  // single-provider workspace so the Linear-only render stays byte-identical).
-  const showSource = bindings.length > 1;
+async function fetchAndPrepareProjects(workspace, teamId = null, mockOverride = null, urlKey = null, { slim = false, assigneeName = null, accountId = null, degradeSecondary = false, heldRead = null, readOnly = false } = {}) {
+  // LIN-4648: two steps, the provider read (`readProviders`, below) and the preparation over it, so a held read (the page
+  // copy, lib/task-facts-holder.js) can be prepared again for each page without a provider call. `readOnly` answers the
+  // raw read alone (`fetchRawProjects`); `heldRead` prepares a read already made (`prepareProjects`) and reads nothing.
+  // With neither, every caller sees exactly what it saw before.
+  const raw = heldRead || await readProviders();
+  if (readOnly) return raw;
+  const { teams, organizationName, projects: mergedProjects, issues: mergedIssues, selectedTeamId: resolvedTeamId, showSource, truncated, failedTiers, degradedSources, stateMock } = raw;
 
   // Defensive copy before the synthetic-group injections below (No Project,
   // Periodicals) push onto `projects`. In production `fetchProjects` returns a
@@ -2004,7 +1897,208 @@ async function fetchAndPrepareProjects(workspace, teamId = null, mockOverride = 
       return { project: { ...project, collapsed }, incomplete, completed, completedCount };
     });
 
-  return { trees, inProgressTrees, recentActivityTrees, organizationName, teams, selectedTeamId: resolvedTeamId, periodicalsEnabled, showSource, truncated, availableAssignees, appliedAssigneeName, degradedSources, stateIssues, stateMock };
+  // LIN-4648: `raw` is the read this was prepared from, so a caller that holds the read holds exactly what was prepared.
+  return { trees, inProgressTrees, recentActivityTrees, organizationName, teams, selectedTeamId: resolvedTeamId, periodicalsEnabled, showSource, truncated, failedTiers, raw, availableAssignees, appliedAssigneeName, degradedSources, stateIssues, stateMock };
+
+  /**
+   * LIN-4648: the provider fan-out alone, with no preparation: what a page copy holds. The result is read-only to every
+   * consumer (`prepareProjects` copies before it changes anything), because one held read is prepared for many pages.
+   *
+   * `failedTiers` is the list of provider tiers whose pass threw, merged across bindings, or null when a truncated binding
+   * did not say why it was truncated (every provider but Jira). `pageCopy` is whether every binding's provider declares
+   * that its read may be held (`provider.pageCopy`); a copy is held for nothing else.
+   *
+   * @returns {Promise<{teams: Array, organizationName: string, projects: Array, issues: Array, selectedTeamId: string|null,
+   *   showSource: boolean, truncated: boolean, failedTiers: string[]|null, degradedSources: Array, stateMock: boolean,
+   *   pageCopy: boolean}>}
+   */
+  async function readProviders() {
+    // Fan out across ALL of the workspace's provider bindings and merge the
+    // results, rather than resolving a single provider (LIN-544). A legacy/Linear
+    // workspace has exactly one synthesized binding here, so the merge is a no-op
+    // and the output stays byte-identical (pinned by render.test.js parity test).
+    // The merge keys collision-safely on `<source>:<id>` inside buildForest, and
+    // the source badge is rendered downstream when >1 source is present.
+    const bindings = getBindingsForWorkspace(workspace);
+
+    // Org-level metadata (org name, team selector) comes from the primary
+    // (active) binding only — the merged dashboard still presents ONE workspace
+    // identity; only the issue/project lists fan out across sources.
+    let teams = [];
+    let organizationName = 'Projects';
+    const mergedProjects = [];
+    const mergedIssues = [];
+    // Whether ANY binding's read hit its provider-side cap (LIN-2006) — read off
+    // each binding's own result object, never off mergedIssues/issues after the
+    // push/filter below, which would silently drop an array-property flag the
+    // same way `.map()` does inside the provider.
+    let truncated = false;
+    // LIN-4648: which tiers failed, as each binding reports it; null once a truncated binding gives no reason.
+    let failedTiers = [];
+    // LIN-4648: whether every binding's provider declares that its read may be held as a page copy. The same rule as
+    // `servesPageCopy` (which pages check before reading); computed here per binding, inside this function, because the
+    // unit tests that slice this function from server.js run it without the rest of the file.
+    let pageCopy = bindings.length > 0;
+    // LIN-2025: the raw, unvalidated teamId is resolved against the PRIMARY
+    // binding's already-fetched team list (below) — graceful drop-to-unscoped
+    // on no match, byte-identical passthrough on a teamless provider's empty
+    // list (F1). Resolving only once, on the primary iteration, costs no extra
+    // round trip: every binding already fetches its own team list this loop.
+    let resolvedTeamId = teamId;
+    // LIN-4068: whether this fetch read a mock set (`mockOverride` or test-mode data), for the holder's write gate.
+    let stateMock = !!mockOverride;
+    // LIN-3774: sources left out because a secondary binding still failed after a
+    // re-mint, reported as `{ provider, scope }` for the dashboard notice.
+    const degradedSources = [];
+    // Org metadata and the team ref come from the first binding that loads — the
+    // first binding whenever nothing degrades, so a healthy workspace is unchanged.
+    let metadataTaken = false;
+
+    for (let i = 0; i < bindings.length; i++) {
+      const binding = bindings[i];
+      const isPrimary = !metadataTaken;
+      // LIN-3774: re-mint a secondary connection-backed token that is near expiry
+      // BEFORE the provider call below reads it (no-op for every other binding).
+      await secondaryRemint.ensureFresh(workspace, binding, accountId);
+      try {
+        const provider = getProvider(binding.provider);
+        // LIN-3124 PR3 (D15): read through the binding accessor so a
+        // connection-backed binding's credential (the per-request side-table) is
+        // served too. Legacy returns the same `binding.credentials` object, so this
+        // is byte-identical for every legacy binding.
+        const bindingToken = getBindingCredentials(binding)?.token;
+        // The per-call read scope: the bare token for Linear/local (byte-identical),
+        // or a { token, repo } credential for a GitHub App binding so the provider
+        // builds a request-time client from the installation token (LIN-713) — the
+        // boot client is never configured in production. Renamed from `bindingScope`
+        // (LIN-3240): the string `bindingScope` is now the row STAMP (`binding.scope`),
+        // a selection key only — never a credential.
+        const bindingCallScope = getBindingCallScope(binding);
+        // Use mock data in test mode to avoid hitting the provider API
+        const isTestMode = isHermeticTestToken(bindingToken);
+        // LIN-4068: a mock set is never held (the write gate refuses it), so the result says whether one was used.
+        if (isTestMode) stateMock = true;
+
+        // Fetch teams (primary binding only)
+        const bindingTeams = isTestMode
+          ? testMockTeams
+          : await provider.fetchTeams(bindingCallScope);
+
+        let bindingTeamId = resolvedTeamId;
+        if (isPrimary) {
+          bindingTeamId = matchTeamId(bindingTeams, teamId);
+        }
+
+        // Fetch projects and issues (filtered by team if specified).
+        // `slim` (LIN-442) is the homepage's description-trim: it only reaches the
+        // dashboard + its token-refresh retry, never swim/ship/swipe, which keep the
+        // full query.
+        let { organizationName: orgName, projects, issues, truncated: bindingTruncated, failedTiers: bindingFailedTiers } = isTestMode
+          ? (mockOverride || testMockData)
+          : await provider.fetchProjects(bindingCallScope, bindingTeamId, { slim });
+
+        // In test mode, manually filter issues by team
+        if (isTestMode && bindingTeamId) {
+          issues = issues.filter(i => i.team?.id === bindingTeamId);
+        }
+
+        if (isPrimary) {
+          resolvedTeamId = bindingTeamId;
+          teams = bindingTeams;
+          organizationName = orgName;
+          metadataTaken = true;
+        }
+        mergedProjects.push(...projects);
+        mergedIssues.push(...issues);
+        truncated = truncated || !!bindingTruncated;
+        if (provider.pageCopy !== true) pageCopy = false;
+        if (Array.isArray(bindingFailedTiers)) {
+          if (failedTiers) failedTiers.push(...bindingFailedTiers);
+        } else if (bindingTruncated) {
+          failedTiers = null;
+        }
+      } catch (error) {
+        // LIN-3774: tag the failure with its binding so handleUnauthorizedError can
+        // re-mint THAT binding (and not spend the active binding's refresh) and
+        // LIN-3775's error pages can name the source. Every binding is tagged,
+        // the active one included; only the handler's scope check decides routing.
+        if (error && typeof error === 'object') {
+          try { error.binding = { provider: binding.provider, scope: binding.scope, connectionId: binding.connectionId }; } catch { /* frozen error: stays untagged */ }
+        }
+        // Degrade instead of failing the page: only on the retry pass (which exists
+        // only because of a 401 and has already attempted a renewal), and only for a
+        // secondary (LIN-3790: any non-active binding, legacy and refresh-token kinds
+        // included; the active binding still rethrows). The first pass always
+        // rethrows, so a non-auth failure fails the page as it does today.
+        if (degradeSecondary && secondaryRemint.isSecondaryBinding(workspace, binding)) {
+          console.error(`Secondary ${binding.provider} source (${binding.scope}) failed after renewal attempt; rendering without it:`, error);
+          degradedSources.push({ provider: binding.provider, scope: binding.scope });
+          continue;
+        }
+        throw error;
+      }
+    }
+
+    // Multi-source workspace → render a per-task source badge (suppressed for a
+    // single-provider workspace so the Linear-only render stays byte-identical).
+    const showSource = bindings.length > 1;
+
+    return {
+      teams, organizationName, projects: mergedProjects, issues: mergedIssues, selectedTeamId: resolvedTeamId, showSource,
+      truncated, failedTiers, degradedSources, stateMock, pageCopy,
+    };
+  }
+}
+
+/**
+ * LIN-4648: whether this workspace's pages may be served from a held copy: every binding's provider declares it
+ * (`provider.pageCopy`, Jira today). Any other workspace's pages read live, as they always have.
+ * @param {import('./lib/workspace.js').Workspace} workspace
+ */
+function servesPageCopy(workspace) {
+  const bindings = workspace ? getBindingsForWorkspace(workspace) : [];
+  if (bindings.length === 0) return false;
+  return bindings.every((binding) => {
+    try {
+      return getProvider(binding.provider)?.pageCopy === true;
+    } catch {
+      return false;
+    }
+  });
+}
+
+/**
+ * LIN-4648: the fetch a page in scope calls (Home, Backlog, `/api/home-rows` through lib/home-pipeline.js, and Search).
+ * Same arguments and result as `fetchAndPrepareProjects`. For a workspace that serves page copies, the raw read comes
+ * from the page reader (`readPageCopy`, lib/task-facts-holder.js `createPageCopyReader`) by the request's own entry key,
+ * and is prepared here for this page's assignee filter. Anything else (a mock set, a degraded retry, another provider)
+ * is the live read, unchanged. A result served from a copy is marked `fromCopy`, so the task-facts gate does not write
+ * an older read as if it were new.
+ */
+async function fetchPageProjects(workspace, teamId = null, mockOverride = null, urlKey = null, opts = {}) {
+  if (mockOverride || opts.degradeSecondary || !servesPageCopy(workspace)) {
+    return fetchAndPrepareProjects(workspace, teamId, mockOverride, urlKey, opts);
+  }
+  const { raw, source } = await readPageCopy({ workspace, teamId, accountId: opts.accountId ?? null, slim: !!opts.slim });
+  const prepared = await prepareProjects(raw, { urlKey, assigneeName: opts.assigneeName ?? null });
+  if (source !== 'live') prepared.fromCopy = true;
+  return prepared;
+}
+
+/**
+ * LIN-4648: the provider fan-out alone, with no preparation: what a page copy holds (`fetchAndPrepareProjects`'s
+ * `readProviders`). Read-only to every consumer, because one held read is prepared for many pages.
+ */
+function fetchRawProjects(workspace, teamId = null, mockOverride = null, { slim = false, accountId = null, degradeSecondary = false } = {}) {
+  return fetchAndPrepareProjects(workspace, teamId, mockOverride, null, { slim, accountId, degradeSecondary, readOnly: true });
+}
+
+/**
+ * LIN-4648: the preparation over one raw read (`fetchRawProjects`): the hidden-state drop, the assignee cut, the forests,
+ * the trees and the Periodicals flag. It never changes `raw` and reads no provider.
+ */
+function prepareProjects(raw, { urlKey = null, assigneeName = null } = {}) {
+  return fetchAndPrepareProjects(null, null, null, urlKey, { assigneeName, heldRead: raw });
 }
 
 /**
@@ -3396,6 +3490,15 @@ app.use(createTaskCreateRoutes({ workspaceFromUrl, getOpenRouterSource, getDeplo
 const taskFacts = createTaskFactsHolder()
 const refreshTaskFacts = createTaskFactsRefresh({ holder: taskFacts, fetchAndPrepareProjects })
 const writeTaskFacts = (urlKey, fetched, opts) => taskFacts.write(urlKey, fetched, opts)
+// LIN-4648: Home, Backlog, Search and "see more" read their tracker data through this reader (`fetchPageProjects`), from
+// the same holder, by entry key (urlKey, account, resolved team).
+const readPageCopy = createPageCopyReader({ holder: taskFacts, refresh: refreshTaskFacts, fetchRawProjects })
+// LIN-4648: a change made through Harbour (lib/tracker-changes.js, called after every successful tracker write) dirties
+// every page copy of the workspace, and refreshes one key only: the writer's own unscoped copy, under the writer's own
+// credential, when the write had the writer's workspace in hand (a session write). An agent API write holds a call scope,
+// not a workspace, so it only dirties: the next page anyone opens is a live read under their own credential, which
+// refreshes their copy (the plan's decision 7: the person's next page reads live after an agent write either way).
+setWorkspaceChangeListener(createWorkspaceChangeHandler({ holder: taskFacts, refresh: refreshTaskFacts, servesPageCopy }))
 // LIN-4168: the one per-key reset. Every seed seam calls it once per workspace it puts in the session. The holders it resets
 // (task facts among them, refilled from the new seed for LIN-4110) are registered in lib/key-state-holders.js.
 // LIN-4405: "Sessions on one clock". One reader over the task's own whole-life cost read (lib/task-cost-read.js) and
@@ -3439,7 +3542,8 @@ const homeRowStates = createHomeRowStates({
 })
 // LIN-4118: the server's reads for the shared Home-view gather (lib/home-pipeline.js). Built per call, so each route
 // reads these bindings when it runs.
-const homePipelineDeps = () => ({ fetchAndPrepareProjects, orderIssuesForSwipe, homeRowStates, writeTaskFacts })
+// LIN-4648: the pages' fetch is `fetchPageProjects`, which serves a held copy where the workspace's provider declares it.
+const homePipelineDeps = () => ({ fetchPageProjects, orderIssuesForSwipe, homeRowStates, writeTaskFacts })
 app.use(createTaskPageRoutes({
   workspaceFromUrl,
   getOpenRouterSource,
@@ -4406,7 +4510,9 @@ app.get('/workspace/:urlKey/search', workspaceFromUrl, async (req, res) => {
   try {
     // Every project, unfiltered and untrimmed (no `slim`: search matches descriptions too); urlKey null like the other
     // non-dashboard reads, so no Periodicals group is drawn in (searchTasks skips it either way).
-    const { trees } = await fetchAndPrepareProjects(workspace, null, null, null, { accountId: req.session.accountId });
+    // LIN-4648: through the page reader, so a Jira workspace's search is served from the account's unscoped copy (a
+    // provider that declares `pageCopy` ignores `slim`, so the copy Home holds is the read Search makes).
+    const { trees } = await fetchPageProjects(workspace, null, null, null, { accountId: req.session.accountId });
     res.send(renderSearchPage({ ...page, result: searchTasks({ q, trees }) }));
   } catch (error) {
     if (isAuthError(error)) return res.redirect(`/workspace/${encodeURIComponent(workspace.urlKey)}/`);

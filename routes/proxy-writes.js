@@ -62,6 +62,7 @@ import { personOfCredential } from '../lib/run-lineage.js';
 import { isRestrictedStamp, sameTicketKey, ISSUE_PATCH_FIELDS } from '../lib/stage-writes.js';
 import { jsonError } from '../lib/errors.js';
 import { parseFeedbackImage } from '../lib/attachment-upload.js';
+import { workspaceChanged } from '../lib/tracker-changes.js';
 
 const TRASHED_MESSAGE = 'Issue is trashed; refusing to modify a deleted issue';
 const BAD_ISSUE_ID = 'Invalid issue ID format';
@@ -198,7 +199,11 @@ export function createProxyWriteRoutes({
   /** The mapped catch: typed provider errors (where the route maps them), then the generic envelope. */
   function fail({ req, res, endpoint }, err, { failure, label, refs, partial }) {
     if (refs && refResolutionFailed(req, res, endpoint, err)) return;
-    if (partial && partialWriteFailed(req, res, endpoint, err)) return;
+    if (partial && partialWriteFailed(req, res, endpoint, err)) {
+      // LIN-4648: a partial write landed the issue, so the workspace did change.
+      workspaceChanged({ urlKey: req.proxyUrlKey, accountId: req.proxyCreatedBy ?? null });
+      return;
+    }
     const status = graphqlErrorStatus(err, req);
     logEvent(req, endpoint, status);
     console.error(`Proxy ${label} error:`, err.message);
@@ -314,6 +319,7 @@ export function createProxyWriteRoutes({
     const created = normalizeWritePayload(posted, 'comment');
     // A clear failure instead of a misleading 201 when the provider reports the write did not land.
     if (writeRejected(req, res, endpoint, created, 'Comment was not created')) return;
+    workspaceChanged({ urlKey: req.proxyUrlKey, accountId: req.proxyCreatedBy ?? null });
     remember?.(rememberCommentPoster(created, commentAuthorOf(req)));
     logEvent(req, endpoint, 201);
     res.status(201).json(created);
@@ -431,6 +437,7 @@ export function createProxyWriteRoutes({
 
     const created = normalizeWritePayload(await provider.createIssue(token, input), 'issue');
     if (writeRejected(req, res, endpoint, created, 'Issue was not created')) return;
+    workspaceChanged({ urlKey: req.proxyUrlKey, accountId: req.proxyCreatedBy ?? null });
     flattenIssue(created.issue);
     logEvent(req, endpoint, 201);
     res.status(201).json(created);
@@ -534,6 +541,7 @@ export function createProxyWriteRoutes({
 
     const updated = normalizeWritePayload(await provider.updateIssue(token, issueId, input), 'issue');
     if (writeRejected(req, res, endpoint, updated, 'Issue was not updated')) return;
+    workspaceChanged({ urlKey: req.proxyUrlKey, accountId: req.proxyCreatedBy ?? null });
     flattenIssue(updated.issue);
     logEvent(req, endpoint, 200);
     res.json(updated);
@@ -602,6 +610,7 @@ export function createProxyWriteRoutes({
       const updated = normalizeWritePayload(await provider.updateIssue(token, req.params.issueId, { description: next }), 'issue');
       // docs/proxy-integration.md: a write never answers a 2xx with a falsy success.
       if (writeRejected(req, res, endpoint, updated, 'Description was not updated')) return;
+      workspaceChanged({ urlKey: req.proxyUrlKey, accountId: req.proxyCreatedBy ?? null });
       flattenIssue(updated.issue);
       logEvent(req, endpoint, 200);
       res.json(updated);
@@ -693,6 +702,7 @@ export function createProxyWriteRoutes({
     if (refuseBadUuid(ctx, commentId, 'comment')) return;
     const deleted = await provider.deleteComment(token, commentId);
     if (writeRejected(req, res, endpoint, deleted, 'Comment was not deleted')) return;
+    workspaceChanged({ urlKey: req.proxyUrlKey, accountId: req.proxyCreatedBy ?? null });
     commentDedupeGenerations.bump(req.proxyUrlKey);
     logEvent(req, endpoint, 200);
     res.json(deleted);
@@ -709,6 +719,7 @@ export function createProxyWriteRoutes({
     if (refuseBadCommentBody(ctx, body)) return;
     const updated = normalizeWritePayload(await provider.updateComment(token, commentId, body), 'comment');
     if (writeRejected(req, res, endpoint, updated, 'Comment was not updated')) return;
+    workspaceChanged({ urlKey: req.proxyUrlKey, accountId: req.proxyCreatedBy ?? null });
     commentDedupeGenerations.bump(req.proxyUrlKey);
     logEvent(req, endpoint, 200);
     res.status(200).json(updated);
@@ -803,6 +814,7 @@ export function createProxyWriteRoutes({
     // The provider owns the blocked-by -> inverse-blocks sugar (ids swapped).
     const created = normalizeWritePayload(await provider.createRelation(token, issueId, { type, relatedIssueId }), 'issueRelation');
     if (writeRejected(req, res, endpoint, created, 'Relation was not created')) return;
+    workspaceChanged({ urlKey: req.proxyUrlKey, accountId: req.proxyCreatedBy ?? null });
     logEvent(req, endpoint, 201);
     res.status(201).json(created);
     // Seam 4 (LIN-3366): a `duplicate` relation may move the source issue to
@@ -822,6 +834,7 @@ export function createProxyWriteRoutes({
     if (refuseBadUuid(ctx, relationId, 'relation')) return;
     const removed = await provider.deleteRelation(token, relationId);
     if (writeRejected(req, res, endpoint, removed, 'Relation was not removed')) return;
+    workspaceChanged({ urlKey: req.proxyUrlKey, accountId: req.proxyCreatedBy ?? null });
     logEvent(req, endpoint, 200);
     res.json(removed);
   }));
@@ -852,6 +865,7 @@ export function createProxyWriteRoutes({
     if (denyIfMissingRead(provider, 'updateIssueLabels', req, res, endpoint)) return;
     const updated = await provider.updateIssueLabels(token, req.params.issueId, next);
     if (writeRejected(req, res, endpoint, updated, rejected)) return;
+    workspaceChanged({ urlKey: req.proxyUrlKey, accountId: req.proxyCreatedBy ?? null });
     flattenIssue(updated.issue);
     logEvent(req, endpoint, 200);
     res.json(updated);

@@ -36,6 +36,7 @@ import { commentDedupe, commentDedupeGenerations } from './proxy.js';
 import { isHermeticTestToken } from '../lib/should-mock-ai.js';
 import { refuseCapability } from './workspace-api-steps.js';
 import { postHarbourComment, repairHarbourCommentRecord, rememberCommentPoster, commentPosterOf, HARBOUR } from '../lib/harbour-comment-post.js';
+import { workspaceChanged } from '../lib/tracker-changes.js';
 
 
 // Normalize a provider write result to `{ success, issue }`. Linear returns that
@@ -248,6 +249,8 @@ export function registerIssueWriteRoutes(router, { workspaceFromUrl, harbourComm
     // original attempt and a LIN-2933 recovered retry, so a successful write
     // reaches this exactly once per request, on whichever attempt produced it.
     const finishCommentSuccess = async (commentCreate) => {
+      // LIN-4648: the workspace changed; the writer's own page copy refreshes under the writer's session credential.
+      workspaceChanged({ urlKey: workspace.urlKey, accountId: req.session?.accountId ?? null, workspace });
       commentDedupe.set(key, rememberCommentPoster(commentCreate, isTestMode ? HARBOUR : replyAuthor));
       return res.status(201).json(commentCreate);
     };
@@ -512,12 +515,20 @@ export function registerIssueWriteRoutes(router, { workspaceFromUrl, harbourComm
       if (declared.includes('priority') && priority !== undefined && isValidPriority(priority)) input.priority = priority;
 
       const created = answerIssueWrite(res, await provider.createIssue(token, input), 'Issue was not created');
-      if (created) res.status(201).json({ success: true, issue: created.issue });
+      if (created) {
+        workspaceChanged({ urlKey: req.workspace.urlKey, accountId: req.session?.accountId ?? null, workspace: req.workspace });
+        res.status(201).json({ success: true, issue: created.issue });
+      }
     } catch (err) {
       // A PartialWriteError (LIN-2012) gets the proxy lane's envelope (a landed create is
       // retryable:false). This lane has no logEvent audit line (unlike the proxy lane); the
       // provider's console.warn in lib/providers/jira/index.js covers it.
-      if (issueRefResolutionFailed(res, err) || answerPartialWrite(res, err)) return;
+      if (issueRefResolutionFailed(res, err)) return;
+      if (answerPartialWrite(res, err)) {
+        // LIN-4648: a partial write landed, so the workspace did change.
+        workspaceChanged({ urlKey: req.workspace.urlKey, accountId: req.session?.accountId ?? null, workspace: req.workspace });
+        return;
+      }
       // NAMED MONITOR (LIN-1579) for the createdBy stamp: a createdBy-related
       // Linear rejection (5xx/502) surfaces here as a caught error under this
       // exact message — grep server logs for "Workspace-api create issue error".
@@ -580,6 +591,7 @@ export function registerIssueWriteRoutes(router, { workspaceFromUrl, harbourComm
 
       const updated = answerIssueWrite(res, await provider.updateIssue(token, issueId, input), 'Issue was not updated');
       if (!updated) return;
+      workspaceChanged({ urlKey: req.workspace.urlKey, accountId: req.session?.accountId ?? null, workspace: req.workspace });
       res.json({ success: true, issue: updated.issue });
 
       // Seam 2 (LIN-3366): a state write may have made the ticket terminal.
@@ -602,7 +614,12 @@ export function registerIssueWriteRoutes(router, { workspaceFromUrl, harbourComm
       // A PartialWriteError (LIN-2012) gets the proxy lane's envelope (a landed create is
       // retryable:false). This lane has no logEvent audit line (unlike the proxy lane); the
       // provider's console.warn in lib/providers/jira/index.js covers it.
-      if (issueRefResolutionFailed(res, err) || answerPartialWrite(res, err)) return;
+      if (issueRefResolutionFailed(res, err)) return;
+      if (answerPartialWrite(res, err)) {
+        // LIN-4648: a partial write landed, so the workspace did change.
+        workspaceChanged({ urlKey: req.workspace.urlKey, accountId: req.session?.accountId ?? null, workspace: req.workspace });
+        return;
+      }
       console.error('Workspace-api update issue error:', err.message);
       return jsonError(res, 500, 'Failed to update issue');
     }

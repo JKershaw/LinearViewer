@@ -1344,7 +1344,7 @@ export function createProxyRoutes({ proxyTokenStore, proxyEventStore, agentStatu
   const recordsTrackerForRequest = async (req) => {
     const access = await resolveProviderAccess(req.proxyUrlKey, req.proxyCreatedBy, req);
     if (!access?.token || !access?.provider) throw new Error(`tracker unavailable: ${access?.reason || 'no access'}`);
-    return trackerPortOf({ provider: access.provider, scope: access.token });
+    return trackerPortOf({ provider: access.provider, scope: access.token, changedBy: { urlKey: req.proxyUrlKey, accountId: req.proxyCreatedBy ?? null } });
   };
   router.use(createProxyRecordsRoutes({ recordsStore, proxyLimiter, authenticateProxyToken, requireWriteScope, logEvent, readTicket: readRecordsTicket, askedText: askedOf, stageKinds: Object.keys(STAGE_KINDS), listPeople: listRecordPeople, tracker: recordsTrackerForRequest, changePrReaderFor }));
 
