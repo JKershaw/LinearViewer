@@ -49,6 +49,30 @@ test.describe('Jira provider (no test-token mock)', () => {
     await expect(page.locator('.running-section .line:has-text("Subtask of the in-progress task")').first()).toBeVisible();
   });
 
+  // LIN-4642 (review finding-3c8b567a): the user-facing claim, driven through the real Home and /backlog routes on the
+  // Jira harness: a task in Jira's 'Backlog' status (ENG-7, category `new`) reads as backlog, so it is not in Up next and
+  // sits in the Engineering project's Backlog fold, while the 'To Do' task (ENG-1) stays ready in Up next.
+  test('a Backlog-status task is in the project\'s Backlog fold and not in Up next; a To Do task is in Up next (LIN-4642)', async ({ page }) => {
+    await page.goto(DASHBOARD);
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator(SELECTORS.homeDesk.upNext)).toBeVisible();
+    const upNext = await page.locator(SELECTORS.homeDesk.upNextRows).evaluateAll((rows) => rows.map((r) => r.dataset.identifier));
+    expect(upNext, `Up next ${upNext}`).not.toContain('ENG-7');
+    expect(upNext, `Up next ${upNext}`).toContain('ENG-1');
+
+    await page.goto(`${DASHBOARD}backlog`);
+    await page.waitForLoadState('networkidle');
+    const controls = page.locator(SELECTORS.projectControls('Engineering'));
+    const fold = controls.locator('[data-testid="home-fold-backlog"]');
+    await expect(fold).toBeVisible();
+    await expect(fold).toContainText('backlog');
+    const project = page.locator(SELECTORS.project('Engineering'));
+    const row = project.locator('[data-testid="issue-line"][data-identifier="ENG-7"]');
+    await expect(row).toHaveCount(0);
+    await fold.click();
+    await expect(row).toHaveCount(1);
+  });
+
   // LIN-2011 review finding F1: the epic (ENG-0) used to surface BOTH as the
   // canonical project header AND as an ungrouped issue row in "No Project"
   // (its own canonical `project` is null — an epic has no epic parent).
