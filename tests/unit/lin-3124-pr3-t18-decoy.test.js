@@ -47,6 +47,7 @@ import { createGitHubAuthRoutes } from '../../routes/github-auth.js';
 import { AccountStore } from '../../lib/account-store.js';
 import { AccountWorkspaceStore } from '../../lib/account-workspace-store.js';
 import { withResolver } from './lin-3382-resolver-harness.js';
+import { readSessionRows } from '../../lib/session-codec.js';
 
 const SERVER_SRC = readFileSync(new URL('../../server.js', import.meta.url), 'utf8');
 const ACCT = 'acct-decoy';
@@ -144,6 +145,8 @@ describe('LIN-3124 T18 — decoy-token across every lane', () => {
         // call the resolver with no options, so the real predicate returns false.
         accountStore: { resolveCanonicalAccountId: async (id) => id },
         sessionsCollection: { find: () => ({ toArray: async () => [{ _id: 'sid', session: w.session }] }) },
+        // LIN-4660: server.js reads session rows through the codec; the real reader over the fake collection.
+        readSessionRows,
         workspaceTokenCache: { get: () => undefined, set: () => true },
         ownerCredentialStore: { get: async () => null },
         refreshOnResolveGate: { shouldAttempt: () => false },
@@ -201,9 +204,11 @@ describe('LIN-3124 T18 — decoy-token across every lane', () => {
     assert.ok(!JSON.stringify(row).includes(DECOY), 'no stray credential persisted');
     assert.ok(!JSON.stringify(row).includes('REAL-'), 'and no real one either');
     assert.equal(row.session.workspaces[0].bindings.every(b => typeof b.connectionId === 'string' && !('credentials' in b)), true);
-    // server.js's TTL-preserving persist path runs the same sanitizer.
+    // server.js's TTL-preserving persist path runs the same sanitizer: it writes
+    // through the session codec's writeSessionContent, whose encoder sanitizes
+    // (LIN-4660, lib/session-codec.js).
     const persistRow = sliceServerFunction('persistSessionRow');
-    assert.match(persistRow, /sanitizeSessionForPersist\(/);
+    assert.match(persistRow, /writeSessionContent\(/);
   });
 
   test('pending pre-establish copies are gone after a completed link, and no credential byte is persisted', async () => {

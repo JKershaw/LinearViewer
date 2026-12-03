@@ -25,6 +25,7 @@ import { createRejectedCredentialRegistry } from '../../lib/rejected-credentials
 import { CREDENTIAL_SOURCES, fingerprintCredential } from '../../lib/credential-diagnostics.js';
 import { CREDENTIAL_LIFECYCLE_EVENT_KINDS } from '../../lib/credential-lifecycle-events.js';
 import { workspaceTokenCacheKey as realWorkspaceTokenCacheKey } from '../../lib/workspace-token-cache.js';
+import { readSessionRows } from '../../lib/session-codec.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SERVER_SRC = readFileSync(join(__dirname, '../../server.js'), 'utf8');
@@ -251,6 +252,8 @@ async function runResolveWorkspaceAccess({
     // call the resolver with no options (options undefined), so the real
     // predicate returns false and the cache path is unchanged.
     sessionsCollection: { find: () => ({ toArray: async () => sessions }) },
+    // LIN-4660: server.js reads session rows through the codec; the real reader over the fake collection.
+    readSessionRows,
     workspaceTokenCache,
     ownerCredentialStore: { get: async () => null },
     refreshOnResolveGate: { shouldAttempt: () => false },
