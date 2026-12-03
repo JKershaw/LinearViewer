@@ -69,6 +69,24 @@ describe('LIN-3826 witness 1: the notice names an action that exists, per provid
     assert.equal(sourceNoticeRemedy('local', 'Local', '/x').kind, 'make-active');
     assert.equal(sourceNoticeRemedy('no-such-provider', 'X', '/x').kind, 'make-active');
   });
+
+  test('a provider whose add is blocked is never told to add it again (the add row is not listed, as addSourceRow)', async () => {
+    const { getProvider } = await import('../../lib/providers/registry.js');
+    const github = getProvider('github');
+    const real = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(github), 'addProvider')
+      || Object.getOwnPropertyDescriptor(github, 'addProvider');
+    const declared = github.addProvider;
+    Object.defineProperty(github, 'addProvider', { configurable: true, get: () => ({ ...declared, blockedBy: 'test' }) });
+    try {
+      assert.equal(sourceNoticeRemedy('github', 'GitHub Issues', '/x').kind, 'make-active');
+      const html = renderSettingsPage('Acme', { urlKey: 'acme', area: 'sources', providerBindings: [] });
+      assert.doesNotMatch(html, /data-testid="settings-provider-add-github"/, 'Settings lists no add row for it either');
+    } finally {
+      delete github.addProvider;
+      if (real && Object.prototype.hasOwnProperty.call(github, 'addProvider')) Object.defineProperty(github, 'addProvider', real);
+    }
+    assert.equal(sourceNoticeRemedy('github', 'GitHub Issues', '/x').kind, 'remove-and-add', 'restored');
+  });
 });
 
 describe('LIN-3826 witness 2: the control the notice names is on the Settings page it links to', () => {
