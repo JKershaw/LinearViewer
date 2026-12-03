@@ -1542,6 +1542,8 @@ GET /api/proxy/stack?limit={n}
 
 Returns a prioritized, deduplicated task list using the same ordering as the in-app swipe view (in-progress first, then project order, clustered by parent and blocking order).
 
+The response also says whether the read behind it was whole (LIN-4658): `truncated` is true when any list was cut or did not load; `cappedTiers` names the lists cut at their limit (on Jira: `in-progress` keeps the newest 2,000, `to-do` and `done` the newest 200 each, `epics` and `projects` the first 500, `mine` your newest 500 open tasks); `failedTiers` names the lists that did not load, or is `null` when a source was cut short without saying which list. A Jira site past 2,000 in-progress tasks answers 200 with the newest ones and `in-progress` in `cappedTiers`.
+
 ```json
 {
   "tasks": [
@@ -1559,7 +1561,11 @@ Returns a prioritized, deduplicated task list using the same ordering as the in-
       "blocksIds": []
     }
   ],
-  "total": 12
+  "total": 12,
+  "view": "full",
+  "truncated": false,
+  "cappedTiers": [],
+  "failedTiers": []
 }
 ```
 

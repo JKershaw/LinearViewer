@@ -38,6 +38,7 @@ import { buildHomeView } from '../../lib/home-view.js';
 import { renderDashboardAfterRefresh } from '../../lib/dashboard-refresh.js';
 import { readHaltForPoll, POLL_HALT_READ_TIMEOUT_MS } from '../../lib/poll-halt.js';
 import { gatherHomePage, homeRowDataFor } from '../../lib/home-pipeline.js';
+import { readCutOf } from '../../lib/components/read-notice.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SERVER_SRC = readFileSync(join(__dirname, '../../server.js'), 'utf8');
@@ -127,6 +128,8 @@ function baseContext(calls, appliedAssigneeName, assigneeState) {
     resolveRunControls: async () => ({ runControls: false, runSetup: false }),
     // LIN-3977: the post-401 Home render applies the promotion rule (server.js), so the real one is injected.
     liveConsoleOn,
+    // LIN-4658: the route passes the read's cut and failed lists through the real helper (lib/components/read-notice.js).
+    readCutOf,
     isAuthError: () => false,
     handleUnauthorizedError: async () => {},
     renderUpstreamAwareErrorPage: () => '<error/>',

@@ -127,6 +127,7 @@ import { renderPage, renderErrorPage, renderUpstreamAwareErrorPage, renderWorksp
 import { isAuthError, errorReference, clientErrorStatus, clientErrorMessage, badRequest, jsonError, serverError, unauthorized } from './lib/errors.js'
 import { renderSourceErrorPage } from './lib/render-pages.js'
 import { frameViewerContext } from './lib/components/frame.js'
+import { readCutOf } from './lib/components/read-notice.js'
 import { renderLandingPage } from './lib/render-landing.js'
 import { parseLandingPage } from './lib/parse-landing.js'
 import { refreshAccessToken, isDefinitiveRevocation, isTransientRefreshFailure } from './lib/token-refresh.js'
@@ -1285,6 +1286,8 @@ app.use(express.urlencoded({ extended: false }))
 // LIN-4024: the seeded Home measure posts a ~3,700-task workspace to the test seed route in one body. Under
 // NODE_ENV=test only that route takes the larger body; every other route keeps the 250kb limit.
 if (process.env.NODE_ENV === 'test') app.use('/test/set-local-session', express.json({ limit: '4mb' }))
+// LIN-4658: a Jira seed past the 2,000 in-progress cap is about 1 MB; the test seam alone takes it.
+if (process.env.NODE_ENV === 'test') app.use('/test/set-jira-session', express.json({ limit: '4mb' }))
 app.use(express.json({ limit: '250kb' }))
 
 // Session middleware configuration: no resave, no session until something is
@@ -1781,7 +1784,7 @@ app.use(createOpenRouterAuthRoutes({ userPreferencesStore }))
  * @param {string|null} teamId - Optional team ID to filter issues by
  * @param {Object} [opts] - LIN-4648 adds two: `readOnly` answers the raw read alone (`fetchRawProjects`), and `heldRead`
  *   prepares a read already made, reading no provider (`prepareProjects`)
- * @returns {Promise<{trees, inProgressTrees, organizationName, teams, selectedTeamId, truncated, failedTiers, raw, appliedAssigneeName}>} Prepared data for rendering. `failedTiers` and `raw` (LIN-4648): the provider tiers that failed, apart from caps, and the read this was prepared from. `appliedAssigneeName` is the assignee filter that was actually APPLIED to `trees` — null whenever no filter was requested, or a requested one matched nothing and degraded to unfiltered (LIN-2550).
+ * @returns {Promise<{trees, inProgressTrees, organizationName, teams, selectedTeamId, truncated, cappedTiers, failedTiers, raw, appliedAssigneeName}>} Prepared data for rendering. `failedTiers` and `raw` (LIN-4648): the provider tiers that failed, apart from caps, and the read this was prepared from. `cappedTiers` (LIN-4658): the tiers cut at their limit. `appliedAssigneeName` is the assignee filter that was actually APPLIED to `trees` — null whenever no filter was requested, or a requested one matched nothing and degraded to unfiltered (LIN-2550).
  */
 async function fetchAndPrepareProjects(workspace, teamId = null, mockOverride = null, urlKey = null, { slim = false, assigneeName = null, accountId = null, degradeSecondary = false, heldRead = null, readOnly = false } = {}) {
   // LIN-4648: two steps, the provider read (`readProviders`, below) and the preparation over it, so a held read (the page
@@ -1791,6 +1794,8 @@ async function fetchAndPrepareProjects(workspace, teamId = null, mockOverride = 
   const raw = heldRead || await readProviders();
   if (readOnly) return raw;
   const { teams, organizationName, projects: mergedProjects, issues: mergedIssues, selectedTeamId: resolvedTeamId, showSource, truncated, failedTiers, degradedSources, stateMock } = raw;
+  // LIN-4658: the lists the read cut at their limit (a held read made before LIN-4658 has none, so `[]`).
+  const cappedTiers = Array.isArray(raw.cappedTiers) ? raw.cappedTiers : [];
 
   // Defensive copy before the synthetic-group injections below (No Project,
   // Periodicals) push onto `projects`. In production `fetchProjects` returns a
@@ -1905,19 +1910,24 @@ async function fetchAndPrepareProjects(workspace, teamId = null, mockOverride = 
     });
 
   // LIN-4648: `raw` is the read this was prepared from, so a caller that holds the read holds exactly what was prepared.
-  return { trees, inProgressTrees, recentActivityTrees, organizationName, teams, selectedTeamId: resolvedTeamId, periodicalsEnabled, showSource, truncated, failedTiers, raw, availableAssignees, appliedAssigneeName, degradedSources, stateIssues, stateMock };
+  return { trees, inProgressTrees, recentActivityTrees, organizationName, teams, selectedTeamId: resolvedTeamId, periodicalsEnabled, showSource, truncated, cappedTiers, failedTiers, raw, availableAssignees, appliedAssigneeName, degradedSources, stateIssues, stateMock };
 
   /**
    * LIN-4648: the provider fan-out alone, with no preparation: what a page copy holds. The result is read-only to every
    * consumer (`prepareProjects` copies before it changes anything), because one held read is prepared for many pages.
    *
    * `failedTiers` is the list of provider tiers whose pass threw, merged across bindings, or null when a truncated binding
-   * did not say why it was truncated (every provider but Jira). `pageCopy` is whether every binding's provider declares
+   * did not say why it was truncated (every provider but Jira). `cappedTiers` (LIN-4658) is the list of tiers cut at their
+   * limit, merged the same way. With more than one binding each name carries its provider (`jira:to-do`), so the page's
+   * notice (lib/components/read-notice.js) can say which source it is about; with one it is the provider's bare name.
+   * Every provider read passes `allowCut: true` (LIN-4658): this read serves pages, and every page that prepares it draws
+   * the notice, so Jira's in-progress cap cuts and is named here instead of failing the page. The task-facts holder's
+   * write gate still refuses any cut read (lib/task-facts-holder.js `gateRefusalOf`). `pageCopy` is whether every binding's provider declares
    * that its read may be held (`provider.pageCopy`); a copy is held for nothing else.
    *
    * @returns {Promise<{teams: Array, organizationName: string, projects: Array, issues: Array, selectedTeamId: string|null,
-   *   showSource: boolean, truncated: boolean, failedTiers: string[]|null, degradedSources: Array, stateMock: boolean,
-   *   pageCopy: boolean}>}
+   *   showSource: boolean, truncated: boolean, cappedTiers: string[], failedTiers: string[]|null, degradedSources: Array,
+   *   stateMock: boolean, pageCopy: boolean}>}
    */
   async function readProviders() {
     // Fan out across ALL of the workspace's provider bindings and merge the
@@ -1942,6 +1952,10 @@ async function fetchAndPrepareProjects(workspace, teamId = null, mockOverride = 
     let truncated = false;
     // LIN-4648: which tiers failed, as each binding reports it; null once a truncated binding gives no reason.
     let failedTiers = [];
+    // LIN-4658: which tiers were cut at their limit, as each binding reports it.
+    const cappedTiers = [];
+    // LIN-4658: with more than one binding a tier name carries its provider, so the notice can say which source was cut.
+    const tierName = (provider, tier) => (bindings.length > 1 ? `${provider}:${tier}` : tier);
     // LIN-4648: whether every binding's provider declares that its read may be held as a page copy. The same rule as
     // `servesPageCopy` (which pages check before reading); computed here per binding, inside this function, because the
     // unit tests that slice this function from server.js run it without the rest of the file.
@@ -2000,9 +2014,10 @@ async function fetchAndPrepareProjects(workspace, teamId = null, mockOverride = 
         // `slim` (LIN-442) is the homepage's description-trim: it only reaches the
         // dashboard + its token-refresh retry, never swim/ship/swipe, which keep the
         // full query.
-        let { organizationName: orgName, projects, issues, truncated: bindingTruncated, failedTiers: bindingFailedTiers } = isTestMode
+        // LIN-4658: `allowCut`, because every reader of this read is a page that draws the notice (see the JSDoc above).
+        let { organizationName: orgName, projects, issues, truncated: bindingTruncated, failedTiers: bindingFailedTiers, cappedTiers: bindingCappedTiers } = isTestMode
           ? (mockOverride || testMockData)
-          : await provider.fetchProjects(bindingCallScope, bindingTeamId, { slim });
+          : await provider.fetchProjects(bindingCallScope, bindingTeamId, { slim, allowCut: true });
 
         // In test mode, manually filter issues by team
         if (isTestMode && bindingTeamId) {
@@ -2020,9 +2035,12 @@ async function fetchAndPrepareProjects(workspace, teamId = null, mockOverride = 
         truncated = truncated || !!bindingTruncated;
         if (provider.pageCopy !== true) pageCopy = false;
         if (Array.isArray(bindingFailedTiers)) {
-          if (failedTiers) failedTiers.push(...bindingFailedTiers);
+          if (failedTiers) failedTiers.push(...bindingFailedTiers.map((tier) => tierName(binding.provider, tier)).filter((name) => !failedTiers.includes(name)));
         } else if (bindingTruncated) {
           failedTiers = null;
+        }
+        if (Array.isArray(bindingCappedTiers)) {
+          cappedTiers.push(...bindingCappedTiers.map((tier) => tierName(binding.provider, tier)).filter((name) => !cappedTiers.includes(name)));
         }
       } catch (error) {
         // LIN-3774: tag the failure with its binding so handleUnauthorizedError can
@@ -2052,7 +2070,7 @@ async function fetchAndPrepareProjects(workspace, teamId = null, mockOverride = 
 
     return {
       teams, organizationName, projects: mergedProjects, issues: mergedIssues, selectedTeamId: resolvedTeamId, showSource,
-      truncated, failedTiers, degradedSources, stateMock, pageCopy,
+      truncated, cappedTiers, failedTiers, degradedSources, stateMock, pageCopy,
     };
   }
 }
@@ -3834,7 +3852,7 @@ app.get('/workspace/:urlKey/', workspaceFromUrl, async (req, res) => {
       assigneeName: assigneeState.resolvedAssigneeName,
       resolveFlags: () => requestFeatureFlags(req),
     });
-    const { recentActivityTrees, organizationName, teams, selectedTeamId, showSource, truncated, availableAssignees, appliedAssigneeName } = fetched;
+    const { recentActivityTrees, organizationName, teams, selectedTeamId, showSource, availableAssignees, appliedAssigneeName } = fetched;
     const isLocalhost = ['localhost', '127.0.0.1'].some(h => req.get('host')?.startsWith(h));
     // LIN-4104 D2: the filled run button, read once for this page load (never on the /state poll).
     const filledRung = await readFilledRung({ taskModeStore, accountStore, accountId: req.session?.accountId ?? null, urlKey: workspace.urlKey });
@@ -3868,7 +3886,8 @@ app.get('/workspace/:urlKey/', workspaceFromUrl, async (req, res) => {
       customPrompts,
       isLocalhost,
       showSource,
-      truncated,
+      // LIN-4658: the read's cut and failed lists, for the one notice (lib/components/read-notice.js).
+      ...readCutOf(fetched),
       topTaskId: homeTopTask ? nodeKey(homeTopTask) : null,
       topTaskWhy: homeTopTask ? homeTopTask.why : [],
       topTaskOnboarding: seedOnlyHome,
@@ -3937,7 +3956,7 @@ app.get('/workspace/:urlKey/backlog', workspaceFromUrl, async (req, res) => {
       assigneeName: assigneeState.resolvedAssigneeName,
       resolveFlags: () => requestFeatureFlags(req),
     });
-    const { recentActivityTrees, organizationName, teams, selectedTeamId, showSource, truncated, availableAssignees, appliedAssigneeName } = fetched;
+    const { recentActivityTrees, organizationName, teams, selectedTeamId, showSource, availableAssignees, appliedAssigneeName } = fetched;
     const isLocalhost = ['localhost', '127.0.0.1'].some(h => req.get('host')?.startsWith(h));
     // LIN-4104 D2: the filled run button, read once for this page load, as Home reads it.
     const filledRung = await readFilledRung({ taskModeStore, accountStore, accountId: req.session?.accountId ?? null, urlKey: workspace.urlKey });
@@ -3962,7 +3981,8 @@ app.get('/workspace/:urlKey/backlog', workspaceFromUrl, async (req, res) => {
       customPrompts,
       isLocalhost,
       showSource,
-      truncated,
+      // LIN-4658: the read's cut and failed lists, for the one notice (lib/components/read-notice.js).
+      ...readCutOf(fetched),
       topTaskId: homeTopTask ? nodeKey(homeTopTask) : null,
       topTaskWhy: homeTopTask ? homeTopTask.why : [],
       proxyDefault: req.session.proxyDefault
@@ -4100,10 +4120,11 @@ app.get('/workspace/:urlKey/swipe/:identifier?', workspaceFromUrl, async (req, r
     // each card's "Dispatched Sessions [N]" header (no per-card fetch). Counts
     // are non-critical — a store hiccup must never break the page, so fall back
     // to an empty map.
-    const [{ trees, inProgressTrees, recentActivityTrees, organizationName, teams, selectedTeamId }, allLoops] = await Promise.all([
+    const [fetched, allLoops] = await Promise.all([
       fetchAndPrepareProjects(workspace, teamId, null, null, { accountId: req.session.accountId }),
       getLoopsForWorkspace(workspace.urlKey, { dispatchStore: dispatchQueueStore, agentStatusStore, lean: true }).catch(() => [])
     ]);
+    const { trees, inProgressTrees, recentActivityTrees, organizationName, teams, selectedTeamId } = fetched;
     const runCounts = buildRunCounts(allLoops);
     const isLocalhost = ['localhost', '127.0.0.1'].some(h => req.get('host')?.startsWith(h));
     const html = renderSwipePage(
@@ -4121,7 +4142,9 @@ app.get('/workspace/:urlKey/swipe/:identifier?', workspaceFromUrl, async (req, r
         runCounts,
         teams,
         selectedTeamId,
-        proxyDefault: req.session.proxyDefault
+        proxyDefault: req.session.proxyDefault,
+        // LIN-4658: the read's cut and failed lists, for the one notice.
+        ...readCutOf(fetched)
       }
     );
     res.send(html);
@@ -4160,7 +4183,8 @@ app.get('/workspace/:urlKey/swim', workspaceFromUrl, async (req, res) => {
   try {
     // Use swim sample data if session flag is set (for E2E tests/screenshots)
     const mockOverride = req.session.swimSample ? swimSampleData : null;
-    const { trees, inProgressTrees, recentActivityTrees, organizationName, teams, selectedTeamId } = await fetchAndPrepareProjects(workspace, teamId, mockOverride, null, { accountId: req.session.accountId });
+    const fetched = await fetchAndPrepareProjects(workspace, teamId, mockOverride, null, { accountId: req.session.accountId });
+    const { trees, inProgressTrees, recentActivityTrees, organizationName, teams, selectedTeamId } = fetched;
     const html = renderSwimPage(
       { projectTrees: trees, inProgressTrees, recentActivityTrees, organizationName },
       {
@@ -4171,7 +4195,9 @@ app.get('/workspace/:urlKey/swim', workspaceFromUrl, async (req, res) => {
         workspace,
         featureFlags: await requestFeatureFlags(req),
         teams,
-        selectedTeamId
+        selectedTeamId,
+        // LIN-4658: the read's cut and failed lists, for the one notice.
+        ...readCutOf(fetched)
       }
     );
     res.send(html);
@@ -4220,8 +4246,8 @@ app.get('/workspace/:urlKey/ship', workspaceFromUrl, async (req, res) => {
     const mockOverride = req.session.shipSample ? shipDenseSampleData
       : req.session.swimSample ? swimSampleData
       : null;
-    const { trees, inProgressTrees, recentActivityTrees, organizationName, teams, selectedTeamId } =
-      await fetchAndPrepareProjects(workspace, teamId, mockOverride, null, { accountId: req.session.accountId });
+    const fetched = await fetchAndPrepareProjects(workspace, teamId, mockOverride, null, { accountId: req.session.accountId });
+    const { trees, inProgressTrees, recentActivityTrees, organizationName, teams, selectedTeamId } = fetched;
 
     // Orientation mode (LIN-301): a pure read of the newest saved roadmap report
     // that actually carries bearings (LIN-1228) — no LLM call on the ship side
@@ -4247,7 +4273,9 @@ app.get('/workspace/:urlKey/ship', workspaceFromUrl, async (req, res) => {
           ? { generatedAt: latestReport.generatedAt, northStar: latestReport.northStar, model: latestReport.model }
           : null,
         teams,
-        selectedTeamId
+        selectedTeamId,
+        // LIN-4658: the read's cut and failed lists, for the one notice.
+        ...readCutOf(fetched)
       }
     );
     res.send(html);
@@ -4315,9 +4343,12 @@ app.get('/workspace/:urlKey/roadmap', workspaceFromUrl, async (req, res) => {
     // on a genuine unfiltered roadmap load — deliberate and bounded.
     const teams = isTestMode ? testMockTeams : await provider.fetchTeams(scope);
     const resolvedTeamId = matchTeamId(teams, teamId);
-    const { organizationName, projects, issues } = isTestMode
+    // LIN-4658: `allowCut`, because this page draws the one notice from the read's lists (below): Jira's in-progress cap
+    // cuts and is named instead of failing the page.
+    const read = isTestMode
       ? testMockData
-      : await provider.fetchProjects(scope, resolvedTeamId);
+      : await provider.fetchProjects(scope, resolvedTeamId, { allowCut: true });
+    const { organizationName, projects, issues } = read;
 
     // Build roadmap model from deterministic layer
     const roadmapModel = buildRoadmapModel(projects, issues);
@@ -4333,7 +4364,9 @@ app.get('/workspace/:urlKey/roadmap', workspaceFromUrl, async (req, res) => {
         featureFlags,
         availableModels: suggestedModels(),
         teams,
-        selectedTeamId: resolvedTeamId
+        selectedTeamId: resolvedTeamId,
+        // LIN-4658: the read's cut and failed lists, for the one notice.
+        ...readCutOf(read)
       }
     );
     res.send(html);
@@ -4519,8 +4552,9 @@ app.get('/workspace/:urlKey/search', workspaceFromUrl, async (req, res) => {
     // non-dashboard reads, so no Periodicals group is drawn in (searchTasks skips it either way).
     // LIN-4648: through the page reader, so a Jira workspace's search is served from the account's unscoped copy (a
     // provider that declares `pageCopy` ignores `slim`, so the copy Home holds is the read Search makes).
-    const { trees } = await fetchPageProjects(workspace, null, null, null, { accountId: req.session.accountId });
-    res.send(renderSearchPage({ ...page, result: searchTasks({ q, trees }) }));
+    const fetched = await fetchPageProjects(workspace, null, null, null, { accountId: req.session.accountId });
+    // LIN-4658: the read's cut and failed lists, so a match the read did not reach is never missing without a word.
+    res.send(renderSearchPage({ ...page, workspace, ...readCutOf(fetched), result: searchTasks({ q, trees: fetched.trees }) }));
   } catch (error) {
     if (isAuthError(error)) return res.redirect(`/workspace/${encodeURIComponent(workspace.urlKey)}/`);
     console.error('Search error:', error);

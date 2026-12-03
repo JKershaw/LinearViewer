@@ -218,9 +218,12 @@ export const defaultJiraSeed = {
  * `page`. Shares the page's cookie jar so a subsequent page.goto is
  * authenticated. @returns {Promise<{urlKey, site, dashboard}>}
  */
-export async function seedJiraWorkspace(page, seed = defaultJiraSeed, { features, authType } = {}) {
+export async function seedJiraWorkspace(page, seed = defaultJiraSeed, { features, authType, own } = {}) {
   const data = { seed };
   if (features) data.features = features;
+  // LIN-4658: `own: true` gets a fake no other spec's reseed replaces, behind its own workspace, urlKey and account
+  // (routes/test.js). Drive navigation off the returned urlKey; count its requests with `/test/jira-requests?urlKey=`.
+  if (own) data.own = true;
   // LIN-1890 E6b: `authType: 'oauth'` seeds the binding shape the LIN-1890
   // landing bootstrap writes (Bearer access token + cloudId + a real finite
   // expiry) rather than Phase 1's Basic {email, apiToken}. Omitted, the fixture

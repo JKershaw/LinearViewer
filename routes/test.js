@@ -2137,6 +2137,11 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
   // walk mid-flight (finding-915f5fe5).
   let jiraDefaultFake = null;
   let jiraSignInFake = null;
+  // LIN-4658: fakes a seed asked to own (`own: true` on /test/set-jira-session), by the Basic credential's email, each with
+  // its own request count. Its workspace, urlKey, account and credential are its own too, so no other spec's reseed swaps
+  // its data and its seed (a site past the in-progress cap) never reaches another spec. The oldest go first.
+  const jiraOwnFakes = new Map();
+  const JIRA_OWN_FAKES_KEPT = 16;
 
   // LIN-1890 E6b — the seam ASSERTS the credential it is handed.
   //
@@ -2177,6 +2182,8 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
       if (credential.accessToken || credential.cloudId) {
         throw new Error(`jira fixture: a Basic call scope must NOT carry OAuth fields, got ${JSON.stringify(credential)}`);
       }
+      const own = jiraOwnFakes.get(credential.email);
+      if (own) return own.client;
     }
     return jiraDefaultFake;
   };
@@ -2209,9 +2216,31 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
         req.session.features = validated
       }
 
-      // LIN-4648 counts the seeded fake's calls (GET /test/jira-requests); each seed restarts the count.
-      jiraDefaultFake = countJiraRequests(createFakeJiraClient(seed));
-      jiraRequestCount = 0;
+      // LIN-4658: `own: true` seeds a fake no other seed replaces, behind its own workspace, urlKey, account and email.
+      const own = body.own === true;
+      const ownTag = own ? crypto.randomBytes(4).toString('hex') : null;
+      if (own && authType === 'oauth') throw new Error('an own jira fixture is Basic only');
+      const wsId = own ? crypto.randomUUID() : JIRA_WS_UUID;
+      const urlKey = own ? `${JIRA_WORKSPACE_URL_KEY}-${ownTag}` : JIRA_WORKSPACE_URL_KEY;
+      const email = own ? `own-${ownTag}@example.com` : JIRA_EMAIL;
+      if (own) {
+        const entry = { urlKey, count: 0, client: null };
+        const fake = createFakeJiraClient(seed);
+        entry.client = new Proxy(fake, {
+          get(target, prop) {
+            const value = target[prop];
+            if (typeof value !== 'function') return value;
+            return (...args) => { entry.count += 1; return value.apply(target, args); };
+          },
+        });
+        jiraOwnFakes.set(email, entry);
+        while (jiraOwnFakes.size > JIRA_OWN_FAKES_KEPT) jiraOwnFakes.delete(jiraOwnFakes.keys().next().value);
+        if (!jiraDefaultFake) jiraDefaultFake = countJiraRequests(createFakeJiraClient(defaultJiraSeed));
+      } else {
+        // LIN-4648 counts the seeded fake's calls (GET /test/jira-requests); each seed restarts the count.
+        jiraDefaultFake = countJiraRequests(createFakeJiraClient(seed));
+        jiraRequestCount = 0;
+      }
       installJiraFakes();
 
       // Jira Basic-auth binding shape (LIN-1885 beat 2): the credential is
@@ -2226,11 +2255,11 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
       // OAuth binding is the lie LIN-1887 removed), and no `email`.
       const credentials = authType === 'oauth'
         ? { token: JIRA_OAUTH_ACCESS_TOKEN, authType: 'oauth', cloudId: JIRA_CLOUD_ID, tokenExpiresAt: Date.now() + 3600_000 }
-        : { token: JIRA_API_TOKEN, email: JIRA_EMAIL, tokenExpiresAt: Number.MAX_SAFE_INTEGER };
+        : { token: JIRA_API_TOKEN, email, tokenExpiresAt: Number.MAX_SAFE_INTEGER };
       req.session.workspaces = [{
-        id: JIRA_WS_UUID,
+        id: wsId,
         name: 'Jira Workspace',
-        urlKey: JIRA_WORKSPACE_URL_KEY,
+        urlKey,
         provider: 'jira',
         bindings: [{
           provider: 'jira',
@@ -2242,22 +2271,23 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
         tokenExpiresAt: credentials.tokenExpiresAt,
         addedAt: Date.now(),
       }];
-      req.session.activeWorkspaceId = JIRA_WS_UUID;
+      req.session.activeWorkspaceId = wsId;
 
       // LIN-1329 fixture re-point: `jira` identity scope is the human's Jira
       // accountId (mirrors routes/jira-auth.js's real establishAccount call).
-      await establishAccount(req.session, accountStore, accountWorkspaceStore, 'jira', 'test-jira-account-id', {}, JIRA_WS_UUID);
+      await establishAccount(req.session, accountStore, accountWorkspaceStore, 'jira', own ? `test-jira-account-${ownTag}` : 'test-jira-account-id', {}, wsId);
       // Jira Basic is never connection-backed (ruling 04461f8f): the variant
       // requires the OAuth arm, and refuses rather than silently staying legacy.
       const connectionBacked = wantsConnectionBacked(req);
       if (connectionBacked) {
+        if (own) throw new Error('an own jira fixture is never connection-backed');
         if (authType !== 'oauth') throw new Error('a connection-backed jira fixture needs authType=oauth (Basic never converts)');
-        const conversion = await convertFixtureBinding(req, JIRA_WS_UUID, req.session.workspaces[0].bindings[0], JIRA_OAUTH_REFRESH_TOKEN);
+        const conversion = await convertFixtureBinding(req, wsId, req.session.workspaces[0].bindings[0], JIRA_OAUTH_REFRESH_TOKEN);
         if (!conversion.connectionBacked) throw new Error('connection-backed jira fixture did not convert');
       }
 
       await resetSessionKeys(req);
-      req.session.save(() => res.json({ ok: true, urlKey: JIRA_WORKSPACE_URL_KEY, site: JIRA_SITE, ...(connectionBacked ? { connectionBacked } : {}) }));
+      req.session.save(() => res.json({ ok: true, urlKey, site: JIRA_SITE, ...(connectionBacked ? { connectionBacked } : {}) }));
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
@@ -2265,7 +2295,13 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
   router.get('/test/set-jira-session', setJiraSession);
   router.post('/test/set-jira-session', setJiraSession);
   // LIN-4648: how many calls the provider has made to the seeded fake Jira since the last seed.
-  router.get('/test/jira-requests', (req, res) => res.json({ count: jiraRequestCount }));
+  // LIN-4658: `?urlKey=` answers an own seed's count (by its workspace's urlKey) instead of the default fake's.
+  router.get('/test/jira-requests', (req, res) => {
+    const urlKey = typeof req.query.urlKey === 'string' ? req.query.urlKey : null;
+    const own = urlKey ? [...jiraOwnFakes.values()].find((entry) => entry.urlKey === urlKey) : null;
+    if (urlKey && !own) return res.status(404).json({ error: `no own jira seed for ${urlKey}` });
+    res.json({ count: own ? own.count : jiraRequestCount });
+  });
 
   // LIN-4637: seed the fake the real Jira OAuth sign-in reads (POST `{ seed }`, else defaultJiraSeed), and nothing else:
   // no session, no workspace, no per-key reset, and every other spec's default fake left as it is. A spec that drives

@@ -860,13 +860,11 @@ describe('capability-aware rendering (LIN-177 S3)', () => {
 
     const withNotice = renderBacklogPage([], [], [], 'Test', { ...opts, truncated: true });
     assert.ok(withNotice.includes('truncation-notice'), 'notice present when truncated is on');
-    // The `truncated` boolean this page receives is sourced ONLY from
-    // provider.fetchProjects()'s issues.truncated (jira/index.js:1123) — the
-    // sibling projects.truncated (listAllProjects) is a separate, unfixed
-    // .map()-destroys-the-flag site routed to LIN-2015. The copy must not
-    // claim broader coverage than the signal actually carries (plan-review
-    // correction 2): say "issues", not "projects or issues".
-    assert.ok(withNotice.includes('issues could not be loaded'), 'copy names issues specifically');
+    // LIN-4658: a bare `truncated` with no lists (a source that gives no reason) draws the one notice's own sentence for
+    // a cut it cannot name, and the old "results cap" sentence is gone. The named words are pinned in
+    // tests/unit/lin-4658-read-notice.test.js.
+    assert.ok(withNotice.includes('data-testid="read-notice-unexplained"'), 'a cut no list explains says so');
+    assert.ok(!withNotice.includes('results cap'), 'the old sentence is gone');
     assert.ok(!withNotice.includes('projects or issues'), 'copy must not claim project coverage the boolean does not carry');
 
     const withoutNotice = renderBacklogPage([], [], [], 'Test', { ...opts, truncated: false });
@@ -891,7 +889,7 @@ describe('capability-aware rendering (LIN-177 S3)', () => {
     // LIN-4552: one small line, not the truncation box.
     assert.match(degraded, /<p class="source-notice" data-testid="dashboard-source-notice"/, 'one line');
     assert.ok(!degraded.includes('truncation-notice'), 'not the truncation box');
-    assert.ok(!degraded.includes('issues could not be loaded'), 'the truncation copy is not reused');
+    assert.ok(!degraded.includes('data-testid="read-notice"'), 'the read notice is not reused');
 
     const escaped = renderBacklogPage([], [], [], 'Test', { ...opts, degradedSources: [{ provider: 'github', scope: '<img src=x onerror=alert(1)>' }] });
     assert.ok(!escaped.includes('<img src=x'), 'scope is escaped');

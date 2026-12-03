@@ -33,3 +33,8 @@ Area notes for `web-routes` in the registry. Format and rules: README.md.
 - The Jira fake behind the test seams is process-wide, and spec files run in parallel, so another file's reseed can
   swap it mid-test. A spec that drives the real Jira sign-in seeds `/test/seed-jira-sign-in` (the sign-in cloud's own
   fake, which no other seed replaces), never `/test/set-jira-session` (`routes/test.js`, LIN-4637).
+- A page that draws tracker tasks takes Jira's cut read (`fetchProjects(scope, teamId, { allowCut: true })`, or through
+  `fetchAndPrepareProjects` in `server.js`, which always passes it) and draws the one notice from its read
+  (`renderReadNotice` and `readCutOf`, `lib/components/read-notice.js`); never words of its own. A reader that cannot show
+  the cut leaves `allowCut` off and fails loudly past the cap. `tests/unit/lin-4658-allow-cut-scan.test.js` fails any
+  `allowCut` caller it does not list: a new page joins its list with what it draws (LIN-4658).
