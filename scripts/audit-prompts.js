@@ -9,6 +9,7 @@
  */
 
 import { PROMPT_TEMPLATES, PROMPT_CATEGORIES, CATEGORY_DISPLAY_NAMES } from '../lib/prompt-templates.js';
+import { decodeTicketText } from '../lib/prompt-formatters.js';
 
 // Mock issue data for generating sample prompts
 const mockIssue = {
@@ -84,7 +85,8 @@ function generateSamplePrompt(key, template) {
     issueVariant.labels = ['bug'];
   }
 
-  return template.generate(issueVariant, mockContext);
+  // A template body runs no capability pass, so it decodes its own ticket text (LIN-4666).
+  return decodeTicketText(template.generate(issueVariant, mockContext));
 }
 
 /**
