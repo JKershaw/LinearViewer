@@ -28,6 +28,7 @@ import { publicOrigin } from '../lib/public-origin.js';
 import { buildMockPromptInput } from '../lib/workspace-api-mocks.js';
 import { isHermeticTestToken } from '../lib/should-mock-ai.js';
 import { failureOf } from './workspace-api-steps.js';
+import { resolveOwnerMintRefusal } from '../lib/owner-mint-refusals.js';
 
 /**
  * Send a generated prompt as JSON (default) or as a downloadable markdown
@@ -80,17 +81,34 @@ const autopilotTitle = (stepper) => (stepper ? 'Autopilot (stepped)' : 'Autopilo
  * @param {Object} deps.promptTraceStore - Debug/eval trace store (optional; 503-free empty read when absent)
  * @param {Object} deps.customPromptsStore - Custom prompt template CRUD store
  */
-export function createPromptsRoutes({ workspaceFromUrl, promptTraceStore, customPromptsStore, recordsStore = null }) {
+export function createPromptsRoutes({ workspaceFromUrl, promptTraceStore, customPromptsStore, recordsStore = null, workspaceOwnerCheck = null }) {
   const router = Router();
 
   /**
    * List captured prompt traces for the workspace (debug/eval harness read
-   * path). Session-auth only and workspace-scoped — these are content-bearing
-   * records (rendered ticket content + model output), deliberately NOT
-   * exposed on the proxy token-auth surface and never fed to /kpis.
+   * path). Session-auth only, workspace-scoped and OWNER-ONLY (LIN-4638) —
+   * these are content-bearing records (rendered ticket content + model
+   * output), deliberately NOT exposed on the proxy token-auth surface and
+   * never fed to /kpis.
+   *
+   * The owner gate runs first, before any store read, through the one hoisted
+   * seam (`workspaceOwnerCheck`, server.js) and the shared owner refusal
+   * vocabulary: a member 403 TRACES_OWNER_ONLY, an ownerless workspace 409
+   * WORKSPACE_OWNER_UNSET, no account on the session 503 GRANT_OWNERLESS, an
+   * absent or failing seam 503 OWNER_CHECK_UNAVAILABLE. It never skips the
+   * check: an absent seam refuses.
    * @route GET /workspace/:urlKey/api/prompt-traces
    */
   router.get('/workspace/:urlKey/api/prompt-traces', workspaceFromUrl, async (req, res) => {
+    const refusal = await resolveOwnerMintRefusal({
+      ownerCheck: workspaceOwnerCheck,
+      workspaceId: req.workspace?.id,
+      accountId: req.session?.accountId,
+      ownerOnlyCode: 'TRACES_OWNER_ONLY'
+    });
+    if (refusal) {
+      return jsonError(res, refusal.status, refusal.error, { code: refusal.code, category: refusal.category, retryable: refusal.retryable });
+    }
     if (!promptTraceStore) {
       return res.json({ items: [], total: 0, providerContext: EMPTY_PROVIDER_CONTEXT });
     }

@@ -19,12 +19,14 @@ import { renderSettingsPage } from '../../lib/render-settings.js';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const ALL_AREAS = AREAS.map(a => a.id);
 
-const SETTINGS = [...Object.keys(FEATURE_DEFAULTS), ...WORKSPACE_FEATURE_KEYS, 'proxyDefault', 'theme', 'consent'];
+// LIN-4638: `traceRetention` (how long prompt traces are kept) is a named workspace preference, not a feature flag.
+const SETTINGS = [...Object.keys(FEATURE_DEFAULTS), ...WORKSPACE_FEATURE_KEYS, 'proxyDefault', 'theme', 'consent', 'traceRetention'];
 
 // How each setting shows on its area's page.
 const MARKER = (key) => {
   if (key === 'theme') return 'data-testid="settings-theme"';
   if (key === 'consent') return 'data-testid="settings-openrouter-consent-status"';
+  if (key === 'traceRetention') return 'data-testid="settings-trace-retention"';
   return `data-testid="settings-toggle-${key}"`;
 };
 

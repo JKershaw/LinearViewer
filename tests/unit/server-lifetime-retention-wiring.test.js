@@ -111,3 +111,34 @@ describe('evidence-store evictors are deleted (LIN-3163 B)', () => {
     }
   });
 });
+
+// LIN-4638: prompt traces are kept forever unless a workspace's owner sets a shorter time.
+// The one delete is scoped (a workspace and a cutoff), and the sweep that calls it is armed
+// as its own optional block; with no setting it deletes nothing (the witnesses are in
+// tests/unit/lin-4638-trace-retention.test.js, on real MangoDB).
+describe('prompt-trace retention is opt-in per workspace (LIN-4638)', () => {
+  test('the scoped delete deletes nothing without a workspace or a cutoff', async () => {
+    const calls = [];
+    const store = new PromptTraceStore({ collection: { deleteMany: async (q) => { calls.push(q); return { deletedCount: 99 }; } } });
+    for (const [urlKey, cutoff] of [[undefined, new Date()], ['', new Date()], ['acme', undefined], ['acme', 'yesterday']]) {
+      assert.equal(await store.deleteOlderThan(urlKey, cutoff), 0);
+    }
+    assert.deepEqual(calls, [], 'no deleteMany reaches the collection without both');
+    const cutoff = new Date('2026-01-01T00:00:00Z');
+    await store.deleteOlderThan('acme', cutoff);
+    assert.deepEqual(calls, [{ urlKey: 'acme', timestamp: { $lt: cutoff } }], 'the one delete is scoped to a workspace');
+  });
+
+  test('server.js hands the hourly run the sweep over the preferences and trace stores', () => {
+    const start = SERVER_SRC.indexOf('createHourlyCleanupRun({');
+    assert.ok(start > 0);
+    const call = SERVER_SRC.slice(start, SERVER_SRC.indexOf('cleanupTimer = setInterval', start));
+    assert.match(call, /sweepTraceRetention: \(\) => sweepTraceRetention\(\{ workspacePreferencesStore, promptTraceStore \}\)/);
+  });
+
+  test('the run with no sweep wired is unchanged (the block is optional)', async () => {
+    const h = harness();
+    await h.run();
+    assert.deepEqual(h.errors, []);
+  });
+});

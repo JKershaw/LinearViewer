@@ -7,6 +7,7 @@
  *   GET  /workspace/:urlKey/settings/:area                   one area (lib/settings-areas.js)
  *   POST /workspace/:urlKey/settings/workspace-features      periodic reviews and agents-can-change-models; asks why, logs, Undo
  *   POST /workspace/:urlKey/settings/running/halt            pause / stop / resume; OWNER-ONLY
+ *   POST /workspace/:urlKey/settings/health/trace-retention  how long prompt traces are kept; OWNER-ONLY (LIN-4638)
  *   POST /workspace/:urlKey/settings/change-log/:source/:id/undo
  *
  * Halt is a request the runner honours, so both halt writers here
@@ -39,7 +40,9 @@ import { runnableGuard } from '../lib/model-routing-edit.js';
 import { readModelsHistory } from '../lib/model-routing-history.js';
 import { HALT_MODES, HALT_MODE_ERROR } from '../lib/workspace-halt.js';
 import { CREDENTIAL_DEAD_VERDICT } from '../lib/credential-state.js';
-import { badRequest, serverError } from '../lib/errors.js';
+import { badRequest, serverError, jsonError } from '../lib/errors.js';
+import { resolveOwnerMintRefusal } from '../lib/owner-mint-refusals.js';
+import { readTraceRetentionDays, parseTraceRetentionChoice } from '../lib/prompt-trace-retention.js';
 
 /**
  * Provider-action notice from the redirect's query (LIN-634/LIN-2803).
@@ -91,7 +94,8 @@ const CHANGE_ERRORS = {
   not_found: 'That change is not in the log.',
   not_undoable: 'That change cannot be undone.',
   already_undone: 'That change was already undone.',
-  log_failed: 'The change was saved but its log entry was not. Check the Change log.'
+  log_failed: 'The change was saved but its log entry was not. Check the Change log.',
+  retention_invalid: 'That is not one of the choices for keeping prompt traces. Nothing was changed.'
 };
 
 /**
@@ -194,6 +198,33 @@ export function createSettingsRouter(deps) {
     }
   }
 
+  // LIN-4638: how long this workspace keeps its prompt traces, null for forever. A failed read
+  // answers {} (getWorkspacePreferences), which is forever: the fail-safe toward keeping.
+  async function readTraceRetention(urlKey) {
+    if (!workspacePreferencesStore) return null;
+    const prefs = await workspacePreferencesStore.getWorkspacePreferences(urlKey);
+    return readTraceRetentionDays(prefs?.traceRetentionDays);
+  }
+
+  // The owner gate for both trace-retention writers (the save and the undo of its log entry).
+  // A shorter time deletes traces, so only the owner may set it, through the ONE hoisted seam;
+  // fail-closed when it is absent.
+  const traceRetentionRefusal = (req) => resolveOwnerMintRefusal({
+    ownerCheck: workspaceOwnerCheck,
+    workspaceId: req.workspace.id,
+    accountId: req.session?.accountId,
+    ownerOnlyCode: 'TRACE_RETENTION_OWNER_ONLY'
+  });
+  const sendOwnerRefusal = (res, refusal) => jsonError(res, refusal.status, refusal.error, { code: refusal.code, category: refusal.category, retryable: refusal.retryable });
+
+  /** The only place this router writes trace retention. Gates itself first; returns the refusal, or null once written. */
+  async function writeTraceRetention(req, days) {
+    const refusal = await traceRetentionRefusal(req);
+    if (refusal) return refusal;
+    await workspacePreferencesStore.setTraceRetentionDays(req.workspace.urlKey, days);
+    return null;
+  }
+
   async function readChangeRows(urlKey) {
     const [workspaceRows, modelRows] = await Promise.all([
       workspaceChangeLogStore ? workspaceChangeLogStore.getLog(urlKey, { limit: 50 }).catch(() => []) : [],
@@ -282,7 +313,9 @@ export function createSettingsRouter(deps) {
     // Heavy reads only for the page that shows them.
     let llmStats = null;
     let providerContextSummary = null;
+    let traceRetentionDays = null;
     if (bodyAreaId === 'health') {
+      traceRetentionDays = await readTraceRetention(workspace.urlKey);
       // Settings › Health's calls: the window's docs, summed by the one calls read (LIN-4179); a null cost stays unpriced.
       llmStats = callsSurfaceOf(llmCallLogStore?.listInHorizon ? await llmCallLogStore.listInHorizon(workspace.urlKey) : []);
       // Provider-context disclosure (LIN-2357): a null providerUi on a recorded
@@ -390,7 +423,7 @@ export function createSettingsRouter(deps) {
       isOwner,
       running: { runSetup: isOwner && !hasRunner, hasRunner, lastPoll, haltMode },
       keys,
-      health: { problems, lastPoll },
+      health: { problems, lastPoll, traceRetentionDays },
       changeLogRows: changeRows,
       viewerAccountId: req.session?.accountId || null,
       // Gate the GitHub add affordance on the SAME shared predicate the
@@ -496,6 +529,42 @@ export function createSettingsRouter(deps) {
   });
 
   // -------------------------------------------------------------------------
+  // How long prompt traces are kept (LIN-4638). OWNER-ONLY: a shorter time
+  // deletes this workspace's older traces within the hour, and that cannot be
+  // undone. Order: the owner gate first (a member is refused before the value
+  // or the reason is looked at), then the value, then the reason, then the one
+  // key write, then the change-log row with the reason.
+  // -------------------------------------------------------------------------
+  router.post('/workspace/:urlKey/settings/health/trace-retention', workspaceFromUrl, async (req, res) => {
+    const workspace = req.workspace;
+    const early = await traceRetentionRefusal(req);
+    if (early) return sendOwnerRefusal(res, early);
+
+    const days = parseTraceRetentionChoice(req.body?.days);
+    if (days === undefined) return res.redirect(backTo(workspace, 'health', { error: 'retention_invalid' }));
+    const reason = reasonOf(req);
+    if (!reasonOk(reason)) return res.redirect(backTo(workspace, 'health', { error: 'reason' }));
+    if (!workspacePreferencesStore?.setTraceRetentionDays) return serverError.json(res, 'Failed to save trace retention');
+
+    const before = await readTraceRetention(workspace.urlKey);
+    if (before === days) return res.redirect(backTo(workspace, 'health'));
+    try {
+      const refusal = await writeTraceRetention(req, days);
+      if (refusal) return sendOwnerRefusal(res, refusal);
+    } catch (err) {
+      console.error('Trace retention (Settings) error:', err.message);
+      return serverError.json(res, 'Failed to save trace retention');
+    }
+    try {
+      await workspaceChangeLogStore.record({ urlKey: workspace.urlKey, setting: 'traceRetention', reason, actor: actorOf(req), from: before, to: days });
+    } catch (err) {
+      console.error('workspace-change-log: the setting changed but its log entry could not be written', err);
+      return res.redirect(backTo(workspace, 'health', { error: 'log_failed' }));
+    }
+    return res.redirect(backTo(workspace, 'health', { changed: '1' }));
+  });
+
+  // -------------------------------------------------------------------------
   // Undo, for either log. `source=model` goes to ModelRoutingStore.undo
   // unchanged (it refuses on a conflict). `source=workspace` undoes a
   // periodicals change (any member) or a halt change (OWNER-ONLY: undoing a
@@ -531,6 +600,11 @@ export function createSettingsRouter(deps) {
       const refusal = await haltRefusal(req);
       if (refusal) return sendRunnerRefusal(res, refusal);
     }
+    // LIN-4638: undoing to a shorter retention deletes traces, so it is the owner's too.
+    if (entry.setting === 'traceRetention') {
+      const refusal = await traceRetentionRefusal(req);
+      if (refusal) return sendOwnerRefusal(res, refusal);
+    }
     if (!reasonOk(reason)) return toLog('reason');
 
     // Each logged setting's write and read: the halt, and a workspace feature switch. A retired
@@ -543,6 +617,13 @@ export function createSettingsRouter(deps) {
           if (refusal) throw new ChangeLogError('NOT_UNDOABLE', refusal.error);
         },
         read: () => readHaltMode(workspace.urlKey)
+      },
+      traceRetention: {
+        apply: async (value) => {
+          const refusal = await writeTraceRetention(req, readTraceRetentionDays(value));
+          if (refusal) throw new ChangeLogError('NOT_UNDOABLE', refusal.error);
+        },
+        read: () => readTraceRetention(workspace.urlKey)
       }
     };
     const applyValue = sinks[entry.setting]?.apply || (async (value) => {
