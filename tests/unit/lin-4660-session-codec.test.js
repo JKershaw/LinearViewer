@@ -192,7 +192,9 @@ describe('W6b (identity encoder): headless refreshers persist through the real p
     assert.match(SERVER_SRC, /loadSessions: \(\) => readSessionRows\(sessionsCollection, \{ includeExpired: true \}\)/);
   });
 
-  const ORIGINAL_EXPIRES = new Date(Date.parse('2026-12-20T00:00:00Z'));
+  // Relative to the clock, never a calendar date: CI also runs the suite with the clock shifted (+400d), and a fixed
+  // date would read as expired there, so `get` would rightly return null.
+  const ORIGINAL_EXPIRES = new Date(Date.now() + 17 * 86_400_000);
   const FRESH_EXPIRY = Date.now() + 3_600_000;
 
   async function seedLegacyGitHubRow() {
