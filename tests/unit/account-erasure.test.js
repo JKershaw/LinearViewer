@@ -591,6 +591,13 @@ describe('classification: owned alone only without any foreign sighting', () => 
     assert.strictEqual(statusOf(await planOf(db, 'full'), 'ws-acme'), 'shared');
   });
 
+  // LIN-4643: the remembered assignee is a person's name kept under a workspace key, so it is a sighting too.
+  test('a foreign workspace key in the remembered-assignee map makes it Shared', async () => {
+    const { db } = await fresh();
+    await db.collection('user-preferences').updateOne({ _id: BYSTANDER.accountId }, { $set: { 'preferences.selectedAssigneeByWorkspace': { acme: 'Some Person' } } });
+    assert.strictEqual(statusOf(await planOf(db, 'full'), 'ws-acme'), 'shared');
+  });
+
   test('a token label in suggestedBy is not a person; the erased constant is never a sighting', async () => {
     const { db } = await fresh();
     await db.collection('dismissal-suggestions').insertOne({ _id: 'label', urlKey: 'acme', suggestedBy: SENTINELS.label });

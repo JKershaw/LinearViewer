@@ -8,32 +8,21 @@
  * instead of disappearing. Stored per {user, workspace} under a new sibling key
  * `favoriteCustomPrompts`, mirroring `recentCustomPrompts` /
  * `selectedTeamByWorkspace`. Exercises the real UserPreferencesStore against an
- * in-memory mock of the MongoDB/MangoDB collection surface.
+ * real MangoDB collection
+ * (tests/fixtures/mango-tmpdir.js).
  */
-import { test, describe, beforeEach } from 'node:test';
+import { test, describe, before, after, beforeEach } from 'node:test';
+import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
 import assert from 'node:assert';
 import { UserPreferencesStore, MAX_FAVORITE_PROMPTS } from '../../lib/user-preferences.js';
 
-// Minimal in-memory mock of the collection surface the store uses.
-function createMockCollection() {
-  const docs = [];
-  return {
-    _docs: docs,
-    async findOne(query) {
-      const doc = docs.find(d => d._id === query._id);
-      return doc ? { ...doc, preferences: { ...doc.preferences } } : null;
-    },
-    async updateOne(query, update, options = {}) {
-      let doc = docs.find(d => d._id === query._id);
-      if (!doc) {
-        if (!options.upsert) return { matchedCount: 0 };
-        doc = { _id: query._id, ...(update.$setOnInsert || {}) };
-        docs.push(doc);
-      }
-      Object.assign(doc, update.$set || {});
-      return { matchedCount: 1 };
-    },
-  };
+// The real engine (LIN-4643): the team write is a dotted `$set`/`$unset` on one map entry, which an inline double
+// applying `Object.assign(doc, update.$set)` would store as a literal dotted key.
+const harness = createMangoTmpdir('lin-1011-');
+before(() => harness.connect());
+after(() => harness.close());
+function createCollection() {
+  return harness.freshDb().collection('user-preferences');
 }
 
 const USER_ID = 'linear-user-abc';
@@ -43,7 +32,7 @@ describe('UserPreferencesStore favourite prompts (LIN-1011)', () => {
   let store;
 
   beforeEach(() => {
-    store = new UserPreferencesStore({ collection: createMockCollection() });
+    store = new UserPreferencesStore({ collection: createCollection() });
   });
 
   test('getFavoritePrompts returns empty array when nothing is stored', async () => {

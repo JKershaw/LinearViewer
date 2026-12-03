@@ -136,7 +136,8 @@ async function seed(db) {
     { _id: 'cp2', urlKey: 'slug-0a1b2c3d' },
     { _id: 'cp3', urlKey: 'k-live-only' },
     { _id: 'cp4', urlKey: 'k-stale-only' },
-    { _id: 'cp5', urlKey: 'k-actor-prefs' }
+    { _id: 'cp5', urlKey: 'k-actor-prefs' },
+    { _id: 'cp6', urlKey: 'k-actor-assignee' }
   ]);
   // LIN-3381 review: every class-C shape the no-holder count must reach.
   await db.collection('run-proposals').insertOne({ _id: 'rp1', urlKey: 'k-src-field' });
@@ -148,7 +149,7 @@ async function seed(db) {
   await db.collection('recap-cache').insertOne({ _id: 'github:k-src-recap:issue-uuid' });
   // class-B actors: close-out-events and the user-preferences maps
   await db.collection('close-out-events').insertOne({ _id: 'co1', urlKey: 'k-actor-closeout', accountId: X });
-  await db.collection('user-preferences').insertOne({ _id: X, preferences: { selectedTeamByWorkspace: { 'k-actor-prefs': 'team-1' } } });
+  await db.collection('user-preferences').insertOne({ _id: X, preferences: { selectedTeamByWorkspace: { 'k-actor-prefs': 'team-1' }, selectedAssigneeByWorkspace: { 'k-actor-assignee': 'Some Person' } } });
   await db.collection('workspace-halt').insertOne({ _id: 'k-halt-only' });
   // parse witnesses: composite ids whose key is HELD (k-collision) must not add a no-holder key
   await db.collection('harbour-comments').insertOne({ _id: 'k-collision::c2' });
@@ -299,9 +300,10 @@ describe('dry-run-urlkey-duplicates (LIN-3381 S1.1)', () => {
 
   test('no-holder keys are bucketed disjointly, with the S1.2 residual separate', () => {
     const { buckets, s1_2Residual, total } = report.keysWithNoHolder;
-    // actorOnly: k-actor-only (dispatch-history), k-actor-closeout (close-out-events.accountId), k-actor-prefs (user-preferences map key)
-    assert.deepStrictEqual(buckets, { liveSession: 1, staleSession: 1, actorOnly: 3, dataOnly: 13 });
-    assert.strictEqual(total, 18);
+    // actorOnly: k-actor-only (dispatch-history), k-actor-closeout (close-out-events.accountId), k-actor-prefs (user-preferences
+    // team map key), k-actor-assignee (user-preferences assignee map key, LIN-4643)
+    assert.deepStrictEqual(buckets, { liveSession: 1, staleSession: 1, actorOnly: 4, dataOnly: 13 });
+    assert.strictEqual(total, 19);
     // data-only: k-data-only, slug-0a1b2c3d, k-halt-only, k-ownerless (token with no owner), plus one key seeded ONLY in each of
     // run-proposals (field), local-issues (scope), workspace-preferences (_id), harbour-comments (_id prefix),
     // observer-state (sweep and companion ids), brief-cache and recap-cache (workspace id prefix of the _id),
