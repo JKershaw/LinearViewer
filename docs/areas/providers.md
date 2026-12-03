@@ -51,8 +51,13 @@
   with `issue: B`. So a Jira link takes its type's OUTWARD phrase on either side, never the inward one, which would
   reverse it on an inverse relation (the LIN-4645 plan's own example did). `jiraIssueLinks` in
   `lib/providers/jira/index.js` is the one mapper. (LIN-4645.)
-- A Jira status reads through one function, `jiraStatusToType` in `lib/providers/jira/index.js`: the category decides,
-  and the status name and the issue's resolution refine only within it (backlog in To Do, canceled or duplicate in
-  Done). The issue read, completedAt and `states()` all call it, so the status menu and an agent's `stateId` can never
-  disagree with what Home shows. Words that mean backlog or canceled live once, in `lib/providers/status-words.js`,
-  shared with GitHub Projects. A census test fails on a second reader of `statusCategory`. (LIN-4642.)
+- A Jira read narrowed to one person after the fact misses their older tasks: the site-wide passes keep only the newest
+  200. `_epicsForProjects` adds a `mine` pass (`assignee = currentUser()`, open only) so their own are read in full. A
+  cut pass is named in `cappedTiers`, a thrown one in `failedTiers`, never both; read the cap off the raw array before
+  any map (`lib/providers/jira/index.js`). (LIN-4657.)
+- A test stub that routes Jira passes by JQL substring must test `assignee = currentUser()` first: the `mine` JQL
+  carries `statusCategory != "Done"`, which misses `statusCategory = "Done"` only by its `!`, and a looser match would
+  answer it as the done pass (`tests/unit/lin-4657-jira-own-tasks.test.js` `routingStub`). (LIN-4657.)
+- A Jira status maps in one place, `jiraStatusToType` (`lib/providers/jira/index.js`): category first, refined only
+  within it by the status name and the resolution. The issue read, completedAt and `states()` all call it. Backlog and
+  canceled words live once, in `lib/providers/status-words.js`. (LIN-4642.)

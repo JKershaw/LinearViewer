@@ -215,7 +215,7 @@ describe('LIN-4642 acceptance: a Jira project with Backlog and Won\'t Do, read t
 });
 
 describe('LIN-4642 census: statusCategory is read in one place', () => {
-  test('lib/providers/jira/index.js reads statusCategory only inside jiraStatusToType and the tier-JQL builder', () => {
+  test('lib/providers/jira/index.js reads statusCategory only inside jiraStatusToType and the JQL builders', () => {
     const src = readFileSync(join(__dirname, '../../lib/providers/jira/index.js'), 'utf8');
     // Drop comments so prose about the category is not counted as a read.
     const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
@@ -226,7 +226,8 @@ describe('LIN-4642 census: statusCategory is read in one place', () => {
       const last = [...code.slice(0, m.index).matchAll(DEFINITION)].pop();
       readers.add(last ? (last[1] || last[2]) : '(module scope)');
     }
-    assert.deepEqual([...readers].sort(), ['jiraStatusToType', 'tierJql'],
+    // tierJql / mineTierJql (LIN-4657) write a JQL clause; they never map a status.
+    assert.deepEqual([...readers].sort(), ['jiraStatusToType', 'mineTierJql', 'tierJql'],
       'a new reader of statusCategory would map Jira statuses a second way; route it through jiraStatusToType');
   });
 });
