@@ -1054,14 +1054,16 @@ describe('streamChat reasoning wire body (LIN-1000)', () => {
 
   test('WITHOUT a reasoning option the wire body is byte-identical to today', async () => {
     const body = await captureBody({});
-    // Byte-identical to the pre-LIN-1000 body: a bare max_tokens, no reasoning key.
+    // Byte-identical to the pre-LIN-1000 body: a bare max_tokens, no reasoning key. LIN-4639
+    // moved this pin on purpose: the data policy (`provider`) is the body's last field.
     const expected = JSON.stringify({
       model: DEFAULT_MODEL,
       messages: [{ role: 'user', content: 'hi' }],
       temperature: 0.3,
       max_tokens: 3000,
       stream: true,
-      usage: { include: true }
+      usage: { include: true },
+      provider: { zdr: true, data_collection: 'deny' }
     });
     assert.strictEqual(body, expected);
     assert.ok(!/"reasoning"/.test(body), 'omitted ⇒ no reasoning field on the wire');

@@ -10,7 +10,7 @@
 import { badRequest, jsonError } from '../lib/errors.js';
 import { freeTierRefusalBlock } from '../lib/chat-request.js';
 import { truncationFailureOf } from '../lib/openrouter.js';
-import { openRouterFailureOf } from '../lib/openrouter-error.js';
+import { openRouterReplyOf } from '../lib/openrouter-error.js';
 import { isValidIssueId, resolveIssueBinding } from '../lib/workspace.js';
 
 /**
@@ -28,11 +28,8 @@ import { isValidIssueId, resolveIssueBinding } from '../lib/workspace.js';
  */
 export function failureOf(error, fallbackMessage, { notFound: hasNotFoundArm = true, openRouter: hasOpenRouterArm = false } = {}) {
   if (error.response?.status === 401) return [401, 'Token expired or invalid'];
-  const openRouter = openRouterFailureOf(error);
-  if (openRouter) {
-    const { error: sentence, ...facts } = openRouter.body;
-    return [openRouter.status, sentence, facts];
-  }
+  const openRouter = openRouterReplyOf(error);
+  if (openRouter) return openRouter;
   if (hasNotFoundArm && error.message?.includes('not found')) return [404, error.message];
   // LIN-4358: a cut-off model answer is its own failure, named as such, whatever the arms.
   const truncated = truncationFailureOf(error);

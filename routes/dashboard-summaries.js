@@ -21,14 +21,19 @@ import { resolveChatCredential, checkFreeTierGate, freeTierRefusalBlock } from '
 import { resolveAiOperationModel } from '../lib/workspace-preferences.js';
 import { generateRunSummary, parseRunSummaryResponse } from '../lib/run-summary.js';
 import { truncationFailureOf } from '../lib/openrouter.js';
+import { openRouterReplyOf } from '../lib/openrouter-error.js';
 import { hashLoop } from '../lib/run-summary-cache.js';
 import { generateSessionSummary, parseSessionSummaryResponse, childLoops } from '../lib/session-summary.js';
 import { hashRun } from '../lib/session-summary-cache.js';
 import { loopActivityMs } from './dashboard-run-state.js';
 
-// A summary that could not be generated: a cut-off answer says so (LIN-4358: nothing was cached),
-// anything else is a 502 with the handler's own message. One arm for both summary handlers.
+// A summary that could not be generated: an OpenRouter failure says which class (LIN-4639: a
+// data-policy refusal must read as one, not as a bare failure), a cut-off answer says so
+// (LIN-4358: nothing was cached), anything else is a 502 with the handler's own message. One
+// arm for both summary handlers.
 function summaryFailure(res, error, message) {
+  const openRouter = openRouterReplyOf(error);
+  if (openRouter) return jsonError(res, ...openRouter);
   const truncated = truncationFailureOf(error);
   if (truncated) return jsonError(res, ...truncated);
   return jsonError(res, 502, message);

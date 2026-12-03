@@ -1630,7 +1630,7 @@ GET /api/proxy/issues/{identifier}/recommend
 
 Returns an AI-generated prompt recommendation. Requires an OpenRouter key (the token creator's OAuth connection, or the server's `OPENROUTER_API_KEY`); returns `503` when neither is configured. It calls an LLM and can exceed 25s — the server streams keepalive whitespace inside a single `200`, so don't set a client timeout below ~60s.
 
-**When OpenRouter fails the call (LIN-4615).** This route and `POST /recommend-and-dispatch` answer an OpenRouter refusal or failure with its class, derived from OpenRouter's HTTP status (never its message text), and never `404 Issue not found`:
+**When OpenRouter fails the call (LIN-4615).** This route and `POST /recommend-and-dispatch` answer an OpenRouter refusal or failure with its class, derived from OpenRouter's HTTP status (never its message text, except the one data-policy class below), and never `404 Issue not found`:
 
 ```json
 { "error": "OpenRouter rejected Harbour's API key (HTTP 401). Reconnect OpenRouter or replace the key; the ticket is not at fault.",
@@ -1642,10 +1642,13 @@ Returns an AI-generated prompt recommendation. Requires an OpenRouter key (the t
 | 401, 403 | 502 | `OPENROUTER_KEY_REJECTED` | `key-rejected` | `false` |
 | 402 | 502 | `OPENROUTER_NO_CREDIT` | `no-credit` | `false` |
 | 404 | 502 | `OPENROUTER_MODEL_UNAVAILABLE` | `model-unavailable` | `false` |
+| 404 or 503 whose body names the data policy (LIN-4639) | 502 | `OPENROUTER_NO_PRIVATE_PROVIDER` | `no-private-provider` | `false` |
 | other 4xx | 502 | `OPENROUTER_REQUEST_REJECTED` | `request-rejected` | `false` |
 | 429 | 503 | `OPENROUTER_RATE_LIMITED` | `rate-limited` | `true` |
 | timeout / abort | 503 | `OPENROUTER_TIMEOUT` | `timeout` | `true` |
 | 5xx | 503 | `OPENROUTER_UPSTREAM_ERROR` | `upstream-error` | `true` |
+
+**The data policy (LIN-4639).** Every OpenRouter request Harbour makes carries `provider: { zdr: true, data_collection: "deny" }` (`OPENROUTER_DATA_POLICY`, `lib/openrouter.js`): only zero-data-retention endpoints that never train on prompts are used (a provider may still keep a prompt for abuse checks). It is always on, with no setting or free-tier exemption. A model no such provider serves is refused, never served elsewhere, and answers `OPENROUTER_NO_PRIVATE_PROVIDER`: choose another model. This is the one class read from the body as well as the status, because OpenRouter answers it as a 404 or a 503; every other 404 and 503 keeps its status class.
 
 502 `OPENROUTER_*` = Harbour's AI credential or model is broken, the ticket is fine; 404 `Issue not found` = the ticket. Key on `code`. The upstream body and the key are never in the reply (they go to the server log), so a 402's "can only afford N tokens" is no longer in the response. Two changes from before: a 402 or 401 used to answer `503 AI service temporarily unavailable` with the upstream text in `detail` (a 401 whose body said "not found" answered `404 Issue not found`); it now answers 502 as above, and `detail` is gone. A rate limit answers 503, not 429, so it is not mistaken for this proxy's own per-token 429. The missing-key `503` (no key configured) is unchanged. The Flight Companion and Task Chat turns send the same `code` and sentence in their SSE `error` frame (`{ message, code, provider, reason, upstreamStatus, retryable }`), and the proxy turn's JSON reply answers the same 502/503 body instead of a bare `500`; every other failure there is still `Failed to generate a response`.
 
@@ -2752,7 +2755,7 @@ reads a summary as a person's comment, landed work or scan input.
 | 429 | `Too many proxy requests` | Rate limit exceeded (60/minute per credential). Carries `Retry-After` (seconds, at most 60) and `RateLimit-*` headers: wait that long before the next call. Also passes through the **provider's** own rate limit: a Jira or GitHub 429, and GitHub's secondary limit (a 403 whose message says "rate limit", reported here). No provider's 429 carries `retryable` yet, so back off using the standard delay |
 | 500 | `Failed to ...` | Server error. Also every Jira, GitHub and GitHub Projects 5xx, and the provider's 400, 409 and 422. Those stay a 500 rather than being relayed (a provider 5xx passed through as 503 would tell the agent to re-authenticate), so they are not yet distinguishable from a Harbour fault (LIN-2040 follow-up) |
 | 502 | `Failed to ...` | Upstream write was rejected (the create/update did not land) |
-| 502 | `OpenRouter …` (`code: OPENROUTER_KEY_REJECTED` / `OPENROUTER_NO_CREDIT` / `OPENROUTER_MODEL_UNAVAILABLE` / `OPENROUTER_REQUEST_REJECTED`, `provider: openrouter`, `retryable: false`) | OpenRouter refused a model call (recommend, recommend-and-dispatch, the companion turn). Harbour's AI credential or model, never the ticket; a person acts. See the recommend section (LIN-4615) |
+| 502 | `OpenRouter …` (`code: OPENROUTER_KEY_REJECTED` / `OPENROUTER_NO_CREDIT` / `OPENROUTER_MODEL_UNAVAILABLE` / `OPENROUTER_NO_PRIVATE_PROVIDER` / `OPENROUTER_REQUEST_REJECTED`, `provider: openrouter`, `retryable: false`) | OpenRouter refused a model call (recommend, recommend-and-dispatch, the companion turn). Harbour's AI credential or model, never the ticket; a person acts. See the recommend section (LIN-4615) |
 | 503 | `Workspace not available` | Workspace access token expired or unavailable |
 | 503 | `OpenRouter …` (`code: OPENROUTER_RATE_LIMITED` / `OPENROUTER_TIMEOUT` / `OPENROUTER_UPSTREAM_ERROR`, `provider: openrouter`, `retryable: true`) | OpenRouter's side of a model call failed in a way that may pass on a retry. Back off and retry (LIN-4615) |
 | 503 | `Token check unavailable` (`code: PROXY_TOKEN_STORE_UNAVAILABLE`, `retryable: true`) | Harbour's token store failed while checking your bearer (LIN-3699), so it could not say whether the token is good. **Back off and retry the same token**; nothing to re-authenticate. Distinct from `Workspace not available` above. On `POST /token` only a pre-consume failure is a 503; once the bootstrap is spent the answer is the 401 |
