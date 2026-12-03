@@ -124,3 +124,14 @@ test('a selection in the run block survives two polls (the poll writes that bloc
   await poll(page);
   expect(await selection(page)).toBe(picked);
 });
+
+test('the Go slot is not rewritten by a byte-identical poll', async ({ page, localWorkerUrlKey: urlKey }) => {
+  // The poll carries headerHtml on every tick (routes/task-page.js), so paintGo runs every 10s; its `unchangedSkips` check is
+  // what leaves the slot alone. The run-block witness cannot see it: that selection sits outside the Go slot.
+  await openWaitingTask(page, urlKey);
+  await page.evaluate(() => { window.__go = document.querySelector('[data-go-slot]'); });
+  expect(await page.evaluate(() => window.__go !== null)).toBe(true);
+  await poll(page);
+  await poll(page);
+  expect(await page.evaluate(() => window.__go.isConnected && document.querySelector('[data-go-slot]') === window.__go)).toBe(true);
+});

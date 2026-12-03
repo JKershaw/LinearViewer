@@ -180,4 +180,19 @@ describe('LIN-4246 — the opened task\'s repaint keeps a card only while it hol
     assert.equal(h.document.querySelector('[data-run-slot]'), run, 'the run block is the same node');
     assert.equal(run.isConnected, true, 'and still in the document');
   });
+  test('LIN-4261: a running Go polled twice with the same headerHtml keeps its slot node, and the next unchanged state paint leaves the run block alone', async (t) => {
+    // Witness: drop the `unchangedSkips && html === written.go` return in paintGo and the Go slot is a new node (red). The
+    // `written.run` follow in paintGo is witnessed by the e2e run-block selection (tests/e2e/lin-4261-idle-card-poll.spec.js).
+    const same = cardHtml('d-LOCAL-S', 'Which way?');
+    const body = () => ({ ...stateWithCard(same), headerHtml: '<span data-testid="go-header">Running: Build</span>' });
+    const h = await mountWithCard(t, body());
+    await h.poll(body());
+    const go = h.document.querySelector('[data-go-slot]');
+    const run = h.document.querySelector('[data-run-slot]');
+    assert.ok(go, 'Home draws the Go slot');
+    await h.poll(body());
+    assert.equal(h.document.querySelector('[data-go-slot]'), go, 'the Go slot is the same node');
+    assert.equal(go.isConnected, true, 'and still in the document');
+    assert.equal(h.document.querySelector('[data-run-slot]'), run, 'the run block is the same node');
+  });
 });

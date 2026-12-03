@@ -944,8 +944,8 @@ function init(container, opts) {
   // `startRun` does its own fresh read at press time (LIN-3446).
   let pollTimer = null;
   let pollFailures = 0;
-  // LIN-4261: the markup each poll-painted slot was last written from whole; null when unknown (none yet, a full render(), or
-  // a state write that kept the old card), so the next paint writes. A poll writes a slot only when its markup changed: a
+  // LIN-4261: the markup each poll-painted slot was last written from whole; null when unknown (none yet, or a state write
+  // that kept the old card; render() records what it just wrote), so the next paint writes. A poll writes a slot only when its markup changed: a
   // write detaches every node in the slot, and a detached node takes the reader's text selection with it (the DOM's range
   // removal steps) and an idle question card is bound again, so an unchanged poll must leave the slot alone.
   const written = { state: null, run: null, go: null };
