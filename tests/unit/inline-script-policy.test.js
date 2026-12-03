@@ -77,6 +77,14 @@ describe('rendered inline code is covered by APP_CSP', () => {
     assertCovered('repo picker', html);
   });
 
+  test('GitHub repo picker (LIN-3192): no onsubmit, submit-once form, loads form-behaviours.js', () => {
+    const html = renderGitHubRepoSelectPage([{ slug: 'o/r', name: 'r', private: false }], { formAction: '/connect/github/held/bind' });
+    assertCovered('repo picker submit-once', html);
+    assert.ok(!/onsubmit=/i.test(html), 'no inline onsubmit');
+    assert.match(html, /<form[^>]*data-submit-once/);
+    assert.ok(html.includes('src="/form-behaviours.js"'));
+  });
+
   test('settings page: no model-pricing script (retired with the forms, LIN-3855); every inline script is covered', () => {
     const html = renderSettingsPage('Acme', {
       urlKey: 'acme', workspaces: [], availableModels: SUGGESTED_MODELS,
