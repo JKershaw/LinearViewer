@@ -15,6 +15,10 @@
   the fields it asks for. The Jira fake's searches now answer the same way, so a test seeding a field
   the search does not request sees it absent. Before this, the fake returned every field and hid that
   priority was never requested. (LIN-4641, `lib/providers/jira/fake-client.js` `searchResultIssue`.)
+- A provider that sets `priorityLabel` reads the names from `PRIORITY_LABELS` in
+  `lib/providers/models.js`, the same copy Home and the edit forms read. Do not add another list.
+  A provider with its own priority scale maps onto the 0-4 number, and the name follows from it.
+  (LIN-4641, `jiraPriorityToHarbour`.)
 - A Jira create chooses the epic field from its own project's create screen, never from the
   tenant's field list. `parent` if the screen lists it, else Epic Link if it does; a screen with
   neither is refused 422 before the create. A field that exists on the tenant can still be absent
