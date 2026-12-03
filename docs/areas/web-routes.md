@@ -21,4 +21,5 @@ Area notes for `web-routes` in the registry. Format and rules: README.md.
 - A request value (`?error=`, a param, a body field) used as a key into a message or lookup table is read own-property
   only (`Object.hasOwn`), through one reader per table: `?error=constructor` once drew `function Object() { [native
   code] }` on Settings, because `routes/settings.js` indexed its table directly in two places. Now `changeErrorText`
-  is the only read (LIN-3589). `routes/auth.js` still indexes its OAuth error table directly.
+  is the only read (LIN-3589). `routes/auth.js` (its OAuth error table) and
+  `lib/components/dispatch-no-job.js` (`noJobNoticeOf`, `?no_job_error=` and `?no_job=`) still index their tables directly.
