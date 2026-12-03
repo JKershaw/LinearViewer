@@ -161,10 +161,13 @@ describe('LIN-4657 witness: ?assignee=me works on Jira', () => {
     ]
     const client = createFakeJiraClient({ projects: [ENG], issues, myself: ME })
     const provider = new JiraProvider({ clientFactory: () => client, site: SITE })
-    const context = vm.createContext({ console: { error() {} } })
+    // LIN-4644: on Jira, `me` is the name stored from `/myself` at sign-in (LIN-4493), never viewer(), whose call scope is
+    // the workspace credential's holder (tests/unit/lin-4644-me-for-jira.test.js). The stub is that stored name.
+    const context = vm.createContext({ console: { error() {} }, storedPersonNameOf: async () => ME.displayName })
     const resolveAssigneeSelection = vm.runInContext(`${sliceResolveAssigneeSelection()}\nresolveAssigneeSelection`, context)
 
-    const state = await resolveAssigneeSelection({ query: { assignee: 'me' } }, provider, scope)
+    const req = { query: { assignee: 'me' }, session: { accountId: 'acc-mina' }, workspace: { urlKey: 'acme' } }
+    const state = await resolveAssigneeSelection(req, provider, scope)
     assert.deepEqual({ ...state }, { selectedAssignee: 'me', resolvedAssigneeName: ME.displayName })
 
     // The page's in-memory cut (fetchAndPrepareProjects) keeps tasks whose assignee.name is the resolved name.
