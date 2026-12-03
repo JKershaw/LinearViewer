@@ -21,7 +21,7 @@ import { buildRoadmapOrientationMessages, serializeOrientationCandidates, countO
 import { resolveReasoningBudget, streamChat, isSuggestedModel } from '../lib/openrouter.js';
 // LIN-4639: an OpenRouter failure (a data-policy refusal included) reaches the reader by its
 // class; any other error keeps each frame's own generic wording.
-import { chatFailureFrameOf, openRouterFailureOf, openRouterReplyOf } from '../lib/openrouter-error.js';
+import { chatFailureFrameOf, openRouterReplyOf } from '../lib/openrouter-error.js';
 import { getCachedCatalogModel } from '../lib/openrouter-catalog.js';
 import { resolveAiOperationModel } from '../lib/workspace-preferences.js';
 import { getFeatureFlags } from '../lib/feature-defaults.js';
@@ -797,10 +797,6 @@ export function createRoadmapRoutes({ workspaceFromUrl, freeTierStore, userPrefe
       }
     } catch (error) {
       console.error('Roadmap generate stream error:', error);
-      // Each layer and the orientation catch their own model failures, so none reaches here
-      // today; if one ever does, the reader sees its class on the digest slot (the page's
-      // top), not a stream that just ends (LIN-4639). Other errors keep the old log-only path.
-      if (openRouterFailureOf(error)) sendSSE(res, 'layer-error', { layer: 'digest', ...chatFailureFrameOf(error) });
     } finally {
       sendSSE(res, 'done', {});
       res.end();
