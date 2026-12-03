@@ -20,11 +20,11 @@ import assert from 'node:assert';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { assertNoPATInProduction } from '../../lib/pat-session.js';
+import { freePort, waitFor } from './helpers/server-boot.js';
+import { assertNoPATInProduction, patToken } from '../../lib/pat-session.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const REFUSAL = /LINEAR_ACCESS_TOKEN must not be set when NODE_ENV=production/;
@@ -59,6 +59,20 @@ describe('assertNoPATInProduction (LIN-4073)', () => {
 
   test('production is keyed on strict NODE_ENV === "production", like the LIN-619 guard', () => {
     assert.doesNotThrow(() => assertNoPATInProduction({ NODE_ENV: 'Production', LINEAR_ACCESS_TOKEN: TOKEN }));
+  });
+});
+
+describe('patToken: the one "PAT mode is on" test (LIN-4073)', () => {
+  test('any non-empty value is the token; unset or empty is null', () => {
+    assert.strictEqual(patToken({ LINEAR_ACCESS_TOKEN: TOKEN }), TOKEN);
+    assert.strictEqual(patToken({ LINEAR_ACCESS_TOKEN: '  ' }), '  ');
+    assert.strictEqual(patToken({ LINEAR_ACCESS_TOKEN: '' }), null);
+    assert.strictEqual(patToken({}), null);
+  });
+
+  test('server.js reads PAT mode only through patToken, so the guard and its readers cannot disagree', () => {
+    const src = readFileSync(join(ROOT, 'server.js'), 'utf8');
+    assert.doesNotMatch(src, /process\.env\.LINEAR_ACCESS_TOKEN/);
   });
 });
 
@@ -152,23 +166,5 @@ async function bootAndProbe(env) {
       child.kill();
       await once(child, 'exit');
     }
-  }
-}
-
-// Asks the OS for a free loopback port, then releases it for the server to bind.
-async function freePort() {
-  const probe = createServer();
-  probe.listen(0, '127.0.0.1');
-  await once(probe, 'listening');
-  const { port } = probe.address();
-  await new Promise(resolve => probe.close(resolve));
-  return port;
-}
-
-async function waitFor(predicate, timeoutMs, describeFailure) {
-  const deadline = Date.now() + timeoutMs;
-  while (!predicate()) {
-    if (Date.now() > deadline) throw new Error(describeFailure());
-    await new Promise(resolve => setTimeout(resolve, 100));
   }
 }

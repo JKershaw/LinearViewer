@@ -135,7 +135,7 @@ import { refreshJiraAccessToken, isJiraOAuthConfigured } from './lib/providers/j
 import { createWorkspaceRoutes } from './routes/workspace.js'
 import { createHeldConnectionRoutes } from './routes/held-connection.js'
 import { createAccountMergeRoutes } from './routes/account-merge.js'
-import { createEnsurePATSession, assertNoPATInProduction } from './lib/pat-session.js'
+import { createEnsurePATSession, assertNoPATInProduction, patToken } from './lib/pat-session.js'
 import { createEmailAuthRoutes, accountHomeRedirect } from './routes/email-auth.js'
 import { createEmailTransport } from './lib/email-transport.js'
 import { MagicLinkStore, MAGIC_LINK_COLLECTION } from './lib/email-auth.js'
@@ -289,7 +289,7 @@ if (process.env.NODE_ENV !== 'test') {
 }
 
 // Personal Access Token mode: auto-authenticate without OAuth
-if (process.env.LINEAR_ACCESS_TOKEN) {
+if (patToken()) {
   console.log('PAT mode: LINEAR_ACCESS_TOKEN is set. Users will be auto-authenticated.');
 }
 
@@ -1333,6 +1333,7 @@ function getOpenRouterSource(req) {
 // PAT (Personal Access Token) Auto-Login Middleware
 // =============================================================================
 // When LINEAR_ACCESS_TOKEN is set and the user has no session, auto-create one.
+// Local development only: production refuses to boot with the token set (LIN-4073).
 
 // LIN-3382 (S1.2 of LIN-2954): the ONE urlKey resolver every workspace-creation
 // path asks for a workspace key. Built once here, ABOVE the PAT middleware, and
@@ -2436,7 +2437,7 @@ app.get('/', (req, res) => {
 
   // Show setup notice on localhost when nothing is configured
   const isLocalhost = ['localhost', '127.0.0.1'].some(h => req.get('host')?.startsWith(h))
-  const hasNoAuth = !process.env.LINEAR_ACCESS_TOKEN && oauthEnvVars.some(v => !process.env[v])
+  const hasNoAuth = !patToken() && oauthEnvVars.some(v => !process.env[v])
   const setupNotice = (isLocalhost && hasNoAuth) ? 'setup' : null
 
   // Unauthenticated users see the bespoke Harbour showcase landing (LIN-980).
