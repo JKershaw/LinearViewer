@@ -40,8 +40,8 @@ import { runnableGuard } from '../lib/model-routing-edit.js';
 import { readModelsHistory } from '../lib/model-routing-history.js';
 import { HALT_MODES, HALT_MODE_ERROR } from '../lib/workspace-halt.js';
 import { CREDENTIAL_DEAD_VERDICT } from '../lib/credential-state.js';
-import { badRequest, serverError, jsonError } from '../lib/errors.js';
-import { resolveOwnerMintRefusal } from '../lib/owner-mint-refusals.js';
+import { badRequest, serverError } from '../lib/errors.js';
+import { resolveOwnerMintRefusal, sendOwnerRefusal } from '../lib/owner-mint-refusals.js';
 import { readTraceRetentionDays, parseTraceRetentionChoice } from '../lib/prompt-trace-retention.js';
 
 /**
@@ -215,7 +215,6 @@ export function createSettingsRouter(deps) {
     accountId: req.session?.accountId,
     ownerOnlyCode: 'TRACE_RETENTION_OWNER_ONLY'
   });
-  const sendOwnerRefusal = (res, refusal) => jsonError(res, refusal.status, refusal.error, { code: refusal.code, category: refusal.category, retryable: refusal.retryable });
 
   /** The only place this router writes trace retention. Gates itself first; returns the refusal, or null once written. */
   async function writeTraceRetention(req, days) {

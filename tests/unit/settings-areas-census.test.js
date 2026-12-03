@@ -1,7 +1,7 @@
 /**
  * LIN-3846 census: every setting and every settings route is placed in exactly one area, and
  * the test fails on one that is placed nowhere. Settings = every FEATURE_DEFAULTS and
- * WORKSPACE_FEATURE_KEYS key, plus the +proxy default, the theme and consent. Routes = the
+ * WORKSPACE_FEATURE_KEYS key, plus the +proxy default, the theme, consent and trace retention (LIN-4638). Routes = the
  * enumeration `grep -rnE "(app|router)\.(get|post)\(['\"]/(workspace/:urlKey/)?(settings|auth/openrouter)"
  * server.js lib routes`.
  *

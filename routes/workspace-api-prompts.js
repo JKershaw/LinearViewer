@@ -4,8 +4,9 @@
  *
  * Handles /workspace/:urlKey/api/prompt-traces (read-only debug/eval trace
  * listing) and /workspace/:urlKey/api/prompts/custom (CRUD for
- * user-authored custom prompt templates). Both groups are simple store
- * pass-throughs with no owning helpers of their own.
+ * user-authored custom prompt templates). Both groups are store
+ * pass-throughs with no owning helpers of their own; the trace listing is
+ * owner-only (LIN-4638), gated through the shared owner refusal vocabulary.
  *
  * Also hosts the prompt-generation routes (LIN-3842: moved from
  * workspace-api.js): GET /api/prompt/:issueId/:labelName and both
@@ -28,7 +29,7 @@ import { publicOrigin } from '../lib/public-origin.js';
 import { buildMockPromptInput } from '../lib/workspace-api-mocks.js';
 import { isHermeticTestToken } from '../lib/should-mock-ai.js';
 import { failureOf } from './workspace-api-steps.js';
-import { resolveOwnerMintRefusal } from '../lib/owner-mint-refusals.js';
+import { resolveOwnerMintRefusal, sendOwnerRefusal } from '../lib/owner-mint-refusals.js';
 
 /**
  * Send a generated prompt as JSON (default) or as a downloadable markdown
@@ -106,9 +107,7 @@ export function createPromptsRoutes({ workspaceFromUrl, promptTraceStore, custom
       accountId: req.session?.accountId,
       ownerOnlyCode: 'TRACES_OWNER_ONLY'
     });
-    if (refusal) {
-      return jsonError(res, refusal.status, refusal.error, { code: refusal.code, category: refusal.category, retryable: refusal.retryable });
-    }
+    if (refusal) return sendOwnerRefusal(res, refusal);
     if (!promptTraceStore) {
       return res.json({ items: [], total: 0, providerContext: EMPTY_PROVIDER_CONTEXT });
     }
