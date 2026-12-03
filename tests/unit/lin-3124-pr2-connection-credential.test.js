@@ -261,7 +261,7 @@ describe('LIN-3124 PR2 T9/T10/T11/T13 — connection-credential seam', () => {
     // Past-grace marker: no exchange, EXPIRED.
     const { connectionStore: cs2, ownerCredentialStore: ocs2 } = stores();
     const seeded = await seedLinearConnection(cs2, ocs2, { refreshToken: 'R-old' });
-    await ocs2.markSpendIntentByConnection(seeded.connectionId, 'R-old');
+    await ocs2.markSpendIntentByConnection(seeded.connectionId, await ocs2.getByConnection(seeded.connectionId));
     await ocs2.collection.updateOne(
       { _id: seeded.connectionId },
       { $set: { 'pendingSpend.attemptedAt': new Date(Date.now() - 31 * 60 * 1000) } }
@@ -281,8 +281,8 @@ describe('LIN-3124 PR2 T9/T10/T11/T13 — connection-credential seam', () => {
     const { connectionStore, ownerCredentialStore } = stores();
     const { accountId, connectionId } = await seedLinearConnection(connectionStore, ownerCredentialStore);
 
-    // The exchange lands a concurrent winner's record before we try to CAS on R0,
-    // so `putIfRefreshTokenByConnection` misses.
+    // The exchange lands a concurrent winner's record before we try to CAS on the stamp we read,
+    // so `putIfUnchangedByConnection` misses.
     const exchange = async () => {
       await ownerCredentialStore.putByConnection(connectionId, {
         accountId, provider: 'linear', token: 'tokW', refreshToken: 'winner', tokenExpiresAt: Date.now() + 3600_000

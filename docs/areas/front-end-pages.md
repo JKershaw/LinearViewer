@@ -11,7 +11,7 @@ Area notes for `front-end-pages` in the registry. Format and rules: README.md.
   (`tests/unit/task-timeline-page.test.js`) is the gate.
 - The task page's desktop grid (`public/task-page.css`, ≥1024px) places every child by `grid-area`. A new section needs
   its own area in the template, or it renders at the top of the page (LIN-4405).
-- A landing band (`lib/render-landing.js`) is named beyond its renderer: its `data-testid`, `.lx-*` classes in `public/landing.css`, specs, `public/llms.txt`, the architecture docs and `tests/screenshots/pages/`. Grep its old name in comments too (LIN-4487 left two).
+- A landing band (`lib/render-landing.js`) is named beyond its renderer: its `data-testid`, `.lx-*` classes in `public/landing.css`, specs, `public/llms.txt`, the architecture docs, `tests/screenshots/pages/` and comments (LIN-4487 left two). Dropping a `@media` width edits `docs/architecture/ui-pieces.md` (LIN-4649).
 - An open question record reaches a page through one reader, `openQuestionsFor` (`lib/open-questions.js`), and one card,
   `renderQuestionRecordCard` (`lib/question-record-card.js`); a new surface uses both and loads `public/question-records.js`
   as a module, never a second card or handler (LIN-4532). A question's `in` is its task RECORD id, not the ticket: a page

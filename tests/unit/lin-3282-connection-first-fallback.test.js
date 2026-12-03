@@ -60,7 +60,7 @@ function legacyBinding(provider, scope, token, expiresAt = now() + HOUR) {
 
 function accessWith({ connections = [], row, records = {}, refresh = async () => null, gateAllows = true } = {}) {
   return createConnectionAccess({
-    connectionStore: { readConnectionsByReferent: async () => connections, mirrorCredentialIfToken: async () => true },
+    connectionStore: { readConnectionsByReferent: async () => connections, mirrorCredentialIfUnchanged: async () => true },
     ownerCredentialStore: { getByConnection: async (id) => records[id] ?? null },
     refreshConnection: refresh,
     resolveCanonicalAccountId: async (id) => id,

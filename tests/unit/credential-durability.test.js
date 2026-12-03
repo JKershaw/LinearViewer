@@ -4,7 +4,7 @@
  * L4.2's mirror-into-every-live-row (rotation retirement of stale mirrors).
  *
  * Block A drives `OwnerCredentialStore`'s spend-intent marker methods
- * (`markSpendIntent`/`clearSpendIntent`) and `putIfRefreshToken`'s implicit
+ * (`markSpendIntent`/`clearSpendIntent`) and `putIfUnchanged`'s implicit
  * clear, against a real Mango collection.
  * Block B drives `doOwnerRefresh`/`refreshOwnerCredential`
  * (lib/workspace-token-refresh.js) with fake IO — the fault-injection case
@@ -64,10 +64,14 @@ describe('OwnerCredentialStore spend-intent marker (LIN-2235, Block A — behavi
     const store = freshStore();
     await store.put('acct-1', 'acme', { provider: 'linear', token: 'T0', refreshToken: 'R0', tokenExpiresAt: NOW + FAR_FUTURE_MS });
 
-    await store.markSpendIntent('acct-1', 'acme', 'linear', 'R0');
+    const read = await store.get('acct-1', 'acme', 'linear');
+    await store.markSpendIntent('acct-1', 'acme', 'linear', read);
 
     const record = await store.get('acct-1', 'acme', 'linear');
-    assert.equal(record.pendingSpend.refreshToken, 'R0');
+    // LIN-4659: the marker names the record's revision stamp, never a token copy.
+    assert.equal(record.pendingSpend.stamp, read.stamp);
+    assert.equal(record.pendingSpend.refreshToken, undefined, 'no copy of the token in the marker');
+    assert.equal(record.stamp, read.stamp, 'marking spend intent never changes the stamp');
     assert.ok(record.pendingSpend.attemptedAt instanceof Date);
     // The rest of the record is untouched — this is a targeted field write.
     assert.equal(record.token, 'T0');
@@ -77,7 +81,7 @@ describe('OwnerCredentialStore spend-intent marker (LIN-2235, Block A — behavi
   test('clearSpendIntent resolves the marker without touching sibling fields', async () => {
     const store = freshStore();
     await store.put('acct-1', 'acme', { provider: 'linear', token: 'T0', refreshToken: 'R0', tokenExpiresAt: NOW + FAR_FUTURE_MS });
-    await store.markSpendIntent('acct-1', 'acme', 'linear', 'R0');
+    await store.markSpendIntent('acct-1', 'acme', 'linear', await store.get('acct-1', 'acme', 'linear'));
 
     await store.clearSpendIntent('acct-1', 'acme', 'linear');
 
@@ -86,12 +90,13 @@ describe('OwnerCredentialStore spend-intent marker (LIN-2235, Block A — behavi
     assert.equal(record.refreshToken, 'R0');
   });
 
-  test('a landed putIfRefreshToken write always clears pendingSpend as part of the same atomic write', async () => {
+  test('a landed putIfUnchanged write always clears pendingSpend as part of the same atomic write', async () => {
     const store = freshStore();
     await store.put('acct-1', 'acme', { provider: 'linear', token: 'T0', refreshToken: 'R0', tokenExpiresAt: NOW + FAR_FUTURE_MS });
-    await store.markSpendIntent('acct-1', 'acme', 'linear', 'R0');
+    const read = await store.get('acct-1', 'acme', 'linear');
+    await store.markSpendIntent('acct-1', 'acme', 'linear', read);
 
-    const won = await store.putIfRefreshToken('acct-1', 'acme', 'R0', {
+    const won = await store.putIfUnchanged('acct-1', 'acme', read, {
       provider: 'linear', token: 'T1', refreshToken: 'R1', tokenExpiresAt: NOW + FAR_FUTURE_MS
     });
     assert.ok(won);
@@ -103,7 +108,7 @@ describe('OwnerCredentialStore spend-intent marker (LIN-2235, Block A — behavi
 
   test('markSpendIntent/clearSpendIntent complete without throwing against a record that does not exist (a miss is harmless, mirroring the store\'s no-throw convention — see put/delete)', async () => {
     const store = freshStore();
-    assert.equal(await store.markSpendIntent('nobody', 'acme', 'linear', 'R0'), true);
+    assert.equal(await store.markSpendIntent('nobody', 'acme', 'linear', { stamp: 'never-written' }), true);
     assert.equal(await store.clearSpendIntent('nobody', 'acme', 'linear'), true);
     assert.equal(await store.get('nobody', 'acme', 'linear'), null, 'and, crucially, does NOT create a record — no upsert');
   });
@@ -114,7 +119,7 @@ describe('OwnerCredentialStore spend-intent marker (LIN-2235, Block A — behavi
 // ---------------------------------------------------------------------------
 
 // A minimal stateful fake mirroring OwnerCredentialStore's relevant surface
-// (get/putIfRefreshToken/markSpendIntent/clearSpendIntent), in the same style
+// (get/putIfUnchanged/markSpendIntent/clearSpendIntent), in the same style
 // as tests/unit/workspace-token-refresh.test.js's own fakeStore — kept local
 // rather than imported so this file stays self-contained (that file's fake
 // is not exported).
@@ -123,15 +128,15 @@ function fakeJournalStore(seed) {
   const putCalls = [];
   return {
     async get() { return record; },
-    async putIfRefreshToken(accountId, urlKey, expected, next) {
-      if (!record || record.refreshToken !== expected) return false;
+    async putIfUnchanged(accountId, urlKey, observed, next) {
+      if (!record || record.refreshToken !== observed?.refreshToken) return false;
       putCalls.push(next);
       record = { ...next, pendingSpend: null };
       return true;
     },
-    async markSpendIntent(accountId, urlKey, provider, spentRefreshToken) {
+    async markSpendIntent(accountId, urlKey, provider, observed) {
       if (!record) return false;
-      record = { ...record, pendingSpend: { refreshToken: spentRefreshToken, attemptedAt: new Date() } };
+      record = { ...record, pendingSpend: { stamp: observed?.stamp ?? null, attemptedAt: new Date() } };
       return true;
     },
     async clearSpendIntent() {
@@ -151,10 +156,10 @@ describe('doOwnerRefresh spend-intent detection (LIN-2235, Block B — fault inj
 
     // First attempt: the Linear exchange succeeds, but the CAS write itself
     // "crashes" (an uncaught throw simulates the process dying before
-    // putIfRefreshToken can run) — doOwnerRefresh's own code never wraps this
+    // putIfUnchanged can run) — doOwnerRefresh's own code never wraps this
     // window in a try/catch, so nothing resolves the marker `markSpendIntent`
     // set moments earlier. We can't literally kill the process, so the crash
-    // is simulated by making putIfRefreshToken itself throw, uncaught by any
+    // is simulated by making putIfUnchanged itself throw, uncaught by any
     // of doOwnerRefresh's own try/catch blocks (there is none around that call).
     const okExchange = async (refreshToken) => {
       assert.equal(refreshToken, 'R0');
@@ -162,7 +167,7 @@ describe('doOwnerRefresh spend-intent detection (LIN-2235, Block B — fault inj
     };
     const crashingStore = {
       ...store,
-      async putIfRefreshToken() { throw new Error('simulated process death mid-flight (CAS write never lands)'); },
+      async putIfUnchanged() { throw new Error('simulated process death mid-flight (CAS write never lands)'); },
     };
 
     await assert.rejects(
@@ -170,7 +175,7 @@ describe('doOwnerRefresh spend-intent detection (LIN-2235, Block B — fault inj
       /simulated process death/
     );
     // The marker is still set — nothing in that call resolved it.
-    assert.equal(store._current().pendingSpend.refreshToken, 'R0');
+    assert.ok(store._current().pendingSpend, 'the marker is still set');
     assert.equal(store._current().refreshToken, 'R0', 'the durable record itself was never rotated — the crash happened before the CAS write');
 
     _resetInflightForTests();

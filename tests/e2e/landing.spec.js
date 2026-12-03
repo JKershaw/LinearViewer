@@ -1,14 +1,12 @@
 import { test, expect } from '@playwright/test';
 import { SELECTORS } from '../helpers.js';
 
-// LIN-980 (UI audit G): the unauthenticated home page is a bespoke Harbour
-// showcase — a Harbour-focused top area, fake-data glimpses of real surfaces
-// (observation feed, swim board, grounded prompt), a providers strip, and a
-// distinct Lighthouse section — composed on D's shared header nav and the shared
-// design system. It is NO LONGER rendered through render.js's project-tree
-// renderer (the old landing was marketing copy dressed as a fake projects tree).
+// LIN-980 (UI audit G) made the unauthenticated home page a bespoke page, NOT
+// rendered through render.js's project-tree renderer. LIN-4649 trimmed it to the
+// harbour.cat brand hero with its sign-in buttons, three short steps, the agent
+// hand-off block and links to the Archive, the Library and Lighthouse.
 
-test.describe('Landing Page (bespoke showcase)', () => {
+test.describe('Landing Page', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
     await page.evaluate(() => localStorage.clear());
@@ -26,10 +24,10 @@ test.describe('Landing Page (bespoke showcase)', () => {
   test('does NOT render the fake project-tree landing', async ({ page }) => {
     await page.goto('/');
     // The old landing rendered content/landing.md through the tree renderer.
-    // The showcase replaces it — no project rows on the home page.
+    // The bespoke page replaces it — no project rows on the home page.
     await expect(page.locator('.project-header')).toHaveCount(0);
     await expect(page.locator('.project')).toHaveCount(0);
-    await expect(page.locator('.landing-showcase')).toBeVisible();
+    await expect(page.locator('.landing-main')).toBeVisible();
   });
 
   test('drops the shared top bar on the homepage — hero is the sole sign-in path (LIN-1508)', async ({ page }) => {
@@ -107,64 +105,30 @@ test.describe('Landing Page (bespoke showcase)', () => {
     expect(parity.jira).toEqual(parity.github);
   });
 
-  test('shows the showcase sections', async ({ page }) => {
+  test('shows the trimmed page: the steps, then the Archive, Library and Lighthouse links (LIN-4649)', async ({ page }) => {
     await page.goto('/');
-    for (const id of ['landing-loop', 'landing-observation', 'landing-swim', 'landing-prompt', 'landing-try', 'landing-providers', 'landing-lighthouse']) {
-      await expect(page.locator(`[data-testid="${id}"]`)).toBeVisible();
+    const steps = page.locator('[data-testid="landing-steps"] li');
+    await expect(steps).toHaveCount(3);
+    for (const [id, href] of [['archive', '/archive/2'], ['library', '/library'], ['lighthouse', 'https://lighthouse.harbour.cat']]) {
+      await expect(page.locator(`[data-testid="landing-${id}-link"]`)).toBeVisible();
+      await expect(page.locator(`[data-testid="landing-${id}-link"]`)).toHaveAttribute('href', href);
     }
-  });
-
-  test('"try it yourself" section grounds its claim in the pricing rate card, scoped to writing prompts (LIN-1161, LIN-3995)', async ({ page }) => {
-    await page.goto('/');
-    const tryIt = page.locator('[data-testid="landing-try"]');
-    await expect(tryIt).toBeVisible();
-    // Not a hardcoded second price: the section renders the live per-1M-token
-    // rate from formatModelPricing(DEFAULT_MODEL), the same figure Settings shows.
-    await expect(tryIt).toContainText(/\$\d+\.\d{2} in \/ \$\d+\.\d{2} out per 1M tokens/);
-    await expect(tryIt).toContainText(/OpenRouter/);
-    await expect(tryIt).toContainText(/under \$1/);
-    // LIN-3995: plain words, no internal product name or dispatch mechanism
-    await expect(tryIt).not.toContainText(/AI Generated Prompts|autopilot dispatch/i);
-    // Honesty guardrail: never claims the whole product runs for under $1, and
-    // never says a user must pay to try (the playwright env unsets the free-tier
-    // key, so this exercises the BYOK-lead copy fork).
-    await expect(tryIt).not.toContainText(/run Harbour for/i);
-    await expect(tryIt).not.toContainText(/must pay/i);
-  });
-
-  test('observation glimpse renders run-status pills of real surfaces', async ({ page }) => {
-    await page.goto('/');
-    const obs = page.locator('[data-testid="landing-observation"]');
-    // Illustrative session feed: running / done / queued run-status pills.
-    await expect(obs.locator('.status-pill--running')).toBeVisible();
-    await expect(obs.locator('.status-pill--done')).toBeVisible();
-    await expect(obs.locator('.status-pill--queued')).toBeVisible();
-    // Per-run progress track is present.
-    await expect(obs.locator('.lx-run').first()).toBeVisible();
-  });
-
-  test('Lighthouse is a distinct band linking lighthouse.harbour.cat (LIN-4487)', async ({ page }) => {
-    await page.goto('/');
-    const lighthouse = page.locator('[data-testid="landing-lighthouse"]');
-    await expect(lighthouse).toBeVisible();
-    await expect(lighthouse.locator('.lx-section__title')).toHaveText('Lighthouse');
-    const lighthouseLink = lighthouse.locator('a[href="https://lighthouse.harbour.cat"]');
-    await expect(lighthouseLink).toBeVisible();
-    // The public landing no longer names Harbour OS or links os.harbour.cat.
+    // Nothing of the old page is left: tests/unit/render-landing.test.js allow-lists every landing-* test id, so a
+    // removed section's id there fails; no count-0 check on the old ids here, as one can never fail again.
+    const text = await page.locator('body').innerText();
+    expect(text).not.toMatch(/\$|OpenRouter|free tier/i);
+    // The public landing names no Harbour OS and links no os.harbour.cat (LIN-4487).
     await expect(page.locator('a[href="https://os.harbour.cat"]')).toHaveCount(0);
   });
 
-  // LIN-4568: the landing draws the footer every page shares; the previews it used to name sit beside the swim glimpse.
-  test('the footer is the one every page shares, and the previews are linked from the swim section', async ({ page }) => {
+  // LIN-4568: the landing draws the footer every page shares. LIN-4649 took the swim section, and with it the
+  // landing's links to the signed-out Swim and Swipe previews, off the page; the public frame's band links them.
+  test('the footer is the one every page shares, and the landing links no preview', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator(SELECTORS.nav.footer)).toBeVisible();
     await expect(page.locator(SELECTORS.nav.footerLink('source'))).toHaveAttribute('href', 'https://github.com/JKershaw/LinearViewer');
     await expect(page.locator(SELECTORS.nav.footer)).not.toContainText('previews');
-    const swim = page.locator('[data-testid="landing-swim"]');
-    await expect(swim.locator('[data-testid="landing-preview-swim"]')).toHaveAttribute('href', '/swim');
-    await expect(swim.locator('[data-testid="landing-preview-swipe"]')).toHaveAttribute('href', '/swipe');
-    await swim.locator('[data-testid="landing-preview-swipe"]').click();
-    await expect(page).toHaveURL(/\/swipe$/);
+    await expect(page.locator('main a[href="/swim"], main a[href="/swipe"]')).toHaveCount(0);
   });
 
   test('the email-enabled server renders "Continue with email" in the hero (LIN-1892)', async ({ page }) => {
@@ -191,32 +155,13 @@ test.describe('Landing Page (bespoke showcase)', () => {
     await expect(page.locator('a.logout')).not.toBeVisible();
   });
 
-  // LIN-3345 (Part B of LIN-3342): the Library is discoverable from the homepage.
-  test('renders the Library section above the Archive, linking to /library', async ({ page }) => {
+  // LIN-3345: the Library is discoverable from the homepage; LIN-4649 made it one link, after the Archive.
+  test('the three links run Archive, Library, Lighthouse, and the two on this server resolve', async ({ page, request }) => {
     await page.goto('/');
-    const library = page.locator('[data-testid="landing-library"]');
-    await expect(library).toBeVisible();
-    await expect(library.locator('h2')).toContainText(/work behind harbour/i);
-    await expect(library.locator('[data-testid="landing-library-link"]')).toHaveAttribute('href', '/library');
-
-    // Immediately above the Archive section.
-    const order = await page.evaluate(() => {
-      const lib = document.querySelector('[data-testid="landing-library"]');
-      const archive = document.querySelector('[data-testid="landing-archive"]');
-      return lib && archive ? lib.compareDocumentPosition(archive) : 0;
-    });
-    // DOCUMENT_POSITION_FOLLOWING === 4
-    expect(order & 4).toBe(4);
-  });
-
-  test('every Library link resolves, and the Library does not lead with the Archive edition (LIN-3980)', async ({ page, request }) => {
-    await page.goto('/');
-    const hrefs = await page.locator('[data-testid="landing-library"] a.lx-library__link').evaluateAll(els => els.map(e => e.getAttribute('href')));
-    expect(hrefs).toHaveLength(5);
-    for (const href of hrefs) expect(href).toMatch(/^\/library\//);
-    const archive = await page.locator('[data-testid="landing-archive-link"]').getAttribute('href');
-    expect(hrefs).not.toContain(archive);
-    for (const href of [...hrefs, archive]) {
+    const ids = await page.locator('main a[data-testid$="-link"]').evaluateAll((els) => els.map((e) => e.dataset.testid));
+    expect(ids).toEqual(['landing-archive-link', 'landing-library-link', 'landing-lighthouse-link']);
+    for (const id of ['landing-archive-link', 'landing-library-link']) {
+      const href = await page.locator(`[data-testid="${id}"]`).getAttribute('href');
       const res = await request.get(href);
       expect(res.status(), href).toBe(200);
     }
@@ -248,12 +193,11 @@ test.describe('Footer Library link (LIN-3345)', () => {
 test.describe('Landing Page (dark scheme)', () => {
   test.use({ colorScheme: 'dark' });
 
-  test('section titles remain light on the dark background', async ({ page }) => {
+  test('section text remains light on the dark background', async ({ page }) => {
     await page.goto('/');
-    // landing-try (LIN-1161) introduces its own text-on-surface pairing
-    // (the --green-dim eyebrow), so it is checked alongside landing-loop.
-    for (const id of ['landing-loop', 'landing-try']) {
-      const title = page.locator(`[data-testid="${id}"] .lx-section__title`);
+    // LIN-4649: the steps, the agent block's title and a link title are the page's own text-on-surface pairings.
+    for (const selector of ['[data-testid="landing-steps"] li', '[data-testid="landing-agent-prompt"] .lx-section__title', '.lx-link__title']) {
+      const title = page.locator(selector).first();
       await expect(title).toBeVisible();
       const luminance = await title.evaluate((el) => {
         const m = getComputedStyle(el).color.match(/\d+/g).map(Number);
@@ -265,9 +209,10 @@ test.describe('Landing Page (dark scheme)', () => {
   });
 });
 
-// LIN-3980 Done-when: the first screen and the end of the page carry the same
-// sign-in options. The 3002 twin is the server with GitHub, Jira and email all
-// configured (Linear is always offered), so the four-option case runs there.
+// LIN-3980 Done-when: the first screen carries every sign-in option. The 3002 twin
+// is the server with GitHub, Jira and email all configured (Linear is always
+// offered), so the four-option case runs there. (LIN-4649 removed the second
+// copy of the buttons at the end of the page, with the "Try it yourself" section.)
 test.describe('Landing with all four sign-in options (LIN-3980)', () => {
   test.use({ baseURL: 'http://localhost:3002' });
 
@@ -286,15 +231,5 @@ test.describe('Landing with all four sign-in options (LIN-3980)', () => {
     }
     // The Linear ink resolves through --on-brand (white on the deep-teal light --brand, LIN-4009), not a raw hex.
     expect(await linear.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(255, 255, 255)');
-  });
-
-  test('"Try it yourself" offers the hero\'s sign-in buttons, with the same hrefs and labels', async ({ page }) => {
-    await page.goto('/');
-    const signIn = (scope) => page.locator(`${scope} a.landing-cta`).evaluateAll((els) =>
-      els.map((e) => [e.dataset.testid, e.getAttribute('href'), e.textContent.trim()]));
-    const hero = await signIn('[data-testid="landing-hero"]');
-    const tryRow = await signIn('[data-testid="landing-try"]');
-    expect(hero.map(([id]) => id)).toEqual(['landing-cta-linear', 'landing-cta-github', 'landing-cta-jira', 'landing-cta-email']);
-    expect(tryRow.map(([id, href, label]) => [id.replace('landing-try-cta-', 'landing-cta-'), href, label])).toEqual(hero);
   });
 });

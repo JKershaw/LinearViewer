@@ -1,9 +1,9 @@
 import http from 'node:http';
 import { test, expect } from '../fixtures/test-base.js';
 
-// LIN-4085: the agent prompt under the hero sign-in buttons on `/`. Browser witnesses for
-// what the unit tests cannot see: the copy button puts the prompt on the clipboard, the
-// block sits under the Linear CTA, the page does not scroll sideways at 320px, and without
+// LIN-4085: the agent prompt under the hero sign-in buttons on `/` (after the short steps since
+// LIN-4649). Browser witnesses for what the unit tests cannot see: the copy button puts the
+// prompt on the clipboard (landing-copy.js still works without app.js), the block sits under the Linear CTA, the page does not scroll sideways at 320px, and without
 // JS there is a selectable prompt and no dead button.
 
 const BLOCK = '[data-testid="landing-agent-prompt"]';
@@ -11,7 +11,7 @@ const TEXT = '[data-testid="landing-agent-prompt-text"]';
 const COPY = '[data-testid="landing-agent-prompt-copy"]';
 
 test.describe('Landing agent prompt (LIN-4085)', () => {
-  test('sits directly under the hero sign-in buttons', async ({ page }) => {
+  test('sits under the hero sign-in buttons, right after the short steps (LIN-4649)', async ({ page }) => {
     await page.goto('/');
     await page.waitForLoadState('networkidle');
     const linear = await page.locator('[data-testid="landing-cta-linear"]').boundingBox();
@@ -19,12 +19,13 @@ test.describe('Landing agent prompt (LIN-4085)', () => {
     expect(linear).not.toBeNull();
     expect(block).not.toBeNull();
     expect(block.y).toBeGreaterThan(linear.y + linear.height);
-    // Nothing else sits between the two: the block is the first section of the showcase.
-    const between = await page.evaluate(() => {
+    // Only the three steps sit between the two: the block is the page's second section.
+    const before = await page.evaluate(() => {
       const block = document.querySelector('[data-testid="landing-agent-prompt"]');
-      return block.previousElementSibling?.tagName ?? null;
+      const prev = block.previousElementSibling;
+      return [prev?.dataset.testid ?? null, prev?.previousElementSibling?.tagName ?? null];
     });
-    expect(between).toBe(null);
+    expect(before).toEqual(['landing-steps', null]);
   });
 
   test('the copy button puts the origin-filled prompt on the clipboard', async ({ page, context, baseURL }) => {

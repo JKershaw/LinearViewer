@@ -311,12 +311,12 @@ test.describe('Landing Page Interactions', () => {
     await page.evaluate(() => localStorage.clear());
   });
 
-  // LIN-980: the unauthenticated landing is now a bespoke Harbour showcase, NOT
+  // LIN-980: the unauthenticated landing is a bespoke page (trimmed in LIN-4649), NOT
   // the fake project-tree. The former tree-interaction tests here (collapse /
   // expand / project-header collapse / details-vs-prompts toggle) exercised a
   // structure that no longer exists on the landing; the tree's collapse/expand
   // behaviour is fully covered by the authenticated `Interactive Features`
-  // describe above. The showcase composition itself is covered by
+  // describe above. The landing's composition itself is covered by
   // tests/e2e/landing.spec.js. What remains meaningful here: the landing offers
   // no issue-mutation affordances.
   test('Create task link is NOT visible on landing page', async ({ page }) => {
@@ -327,7 +327,7 @@ test.describe('Landing Page Interactions', () => {
 
   test('no prompt-generation affordances on the landing', async ({ page }) => {
     await page.reload();
-    // The showcase is a static marketing surface — no per-issue prompt toggles.
+    // The landing is a static page — no per-issue prompt toggles.
     await expect(page.locator('.detail-toggle[data-toggle="prompts"]')).toHaveCount(0);
     await expect(page.locator('.line.expandable')).toHaveCount(0);
   });

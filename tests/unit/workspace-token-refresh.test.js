@@ -107,28 +107,31 @@ function fakeStore(seed = {}) {
       calls.push({ accountId, urlKey, credential });
       records.set(`${accountId}::${urlKey}::${credential.provider || 'linear'}`, credential);
     },
-    // LIN-1546: optimistic CAS. Models the real store — writes (and records the
-    // landed write into `calls`, so the existing "the durable write landed"
-    // assertions keep observing it) ONLY when the stored refreshToken still
-    // equals `expected`; a miss returns false and records nothing.
-    async putIfRefreshToken(accountId, urlKey, expected, next) {
+    // LIN-1546: optimistic CAS. Models the real store on a row with no stamp
+    // yet (LIN-4659: this fake never mints one, so the store's unstamped-row
+    // rule applies — the stored refreshToken must still equal the observed
+    // record's) — writes (and records the landed write into `calls`, so the
+    // existing "the durable write landed" assertions keep observing it) ONLY on
+    // a match; a miss returns false and records nothing. The stamp rule itself
+    // is witnessed on a real engine in tests/unit/lin-4659-revision-stamp-cas.test.js.
+    async putIfUnchanged(accountId, urlKey, observed, next) {
       const key = `${accountId}::${urlKey}::${next.provider || 'linear'}`;
       const current = records.get(key);
-      if (!current || current.refreshToken !== expected) return false;
+      if (!current || current.refreshToken !== observed?.refreshToken) return false;
       calls.push({ accountId, urlKey, credential: { ...next, pendingSpend: null } });
       records.set(key, { ...next, pendingSpend: null });
       return true;
     },
     // LIN-2235 (L4.1): mirrors the real store's `pendingSpend` marker —
-    // written before the exchange, cleared by a landed `putIfRefreshToken`
+    // written before the exchange, cleared by a landed `putIfUnchanged`
     // (above) or an explicit `clearSpendIntent` (below) — so fault-injection
     // specs can exercise `doOwnerRefresh`'s spend-intent detection against
     // this same fake rather than needing a real Mango store.
-    async markSpendIntent(accountId, urlKey, provider, spentRefreshToken) {
+    async markSpendIntent(accountId, urlKey, provider, observed) {
       const key = `${accountId}::${urlKey}::${provider || 'linear'}`;
       const current = records.get(key);
       if (!current) return false;
-      records.set(key, { ...current, pendingSpend: { refreshToken: spentRefreshToken, attemptedAt: new Date() } });
+      records.set(key, { ...current, pendingSpend: { stamp: observed?.stamp ?? null, attemptedAt: new Date() } });
       return true;
     },
     async clearSpendIntent(accountId, urlKey, provider) {
@@ -979,7 +982,7 @@ describe('refreshOwnerCredential (LIN-1546, Block F — race-safe rotation)', ()
           ? { provider: 'linear', scope: 'org-1', token: 'stale', refreshToken: 'R0', tokenExpiresAt: NOW + PAST_MS }
           : { provider: 'linear', scope: 'org-1', token: 'access-R1', refreshToken: 'R1', tokenExpiresAt: NOW + FAR_FUTURE_MS };
       },
-      async putIfRefreshToken() { throw new Error('must not be called — the refresh itself failed with invalid_grant'); },
+      async putIfUnchanged() { throw new Error('must not be called — the refresh itself failed with invalid_grant'); },
       async markSpendIntent() { return true; },
       async clearSpendIntent() { return true; },
     };
@@ -1011,8 +1014,8 @@ describe('refreshOwnerCredential (LIN-1546, Block F — race-safe rotation)', ()
           ? { provider: 'linear', scope: 'org-1', token: 'stale', refreshToken: 'R0', tokenExpiresAt: NOW + PAST_MS }
           : { provider: 'linear', scope: 'org-1', token: 'access-relogin', refreshToken: 'R_relogin', tokenExpiresAt: NOW + FAR_FUTURE_MS };
       },
-      async putIfRefreshToken(accountId, urlKey, expected) {
-        this.casAttempts.push(expected);
+      async putIfUnchanged(accountId, urlKey, observed) {
+        this.casAttempts.push(observed?.refreshToken);
         return false; // stored refreshToken is no longer R0 → CAS miss (fail safe)
       },
       async markSpendIntent() { return true; },
@@ -1022,7 +1025,7 @@ describe('refreshOwnerCredential (LIN-1546, Block F — race-safe rotation)', ()
 
     const result = await refreshOwnerCredential({ ownerAccountId: 'account-A', urlKey: 'acme', refreshAccessToken, store });
 
-    assert.deepEqual(store.casAttempts, ['R0'], 'the CAS is witnessed on the token we actually read');
+    assert.deepEqual(store.casAttempts, ['R0'], 'the CAS is witnessed on the record we actually read');
     assert.equal(result.token, 'access-relogin', 'converges on the re-login token, not our own now-orphaned refresh');
     assert.equal(result.refreshToken, 'R_relogin');
   });
@@ -1036,7 +1039,7 @@ describe('refreshOwnerCredential (LIN-1546, Block F — race-safe rotation)', ()
         // genuine revocation, not a race.
         return { provider: 'linear', scope: 'org-1', token: 'stale', refreshToken: 'R_dead', tokenExpiresAt: NOW + PAST_MS };
       },
-      async putIfRefreshToken() { throw new Error('must not be called — the refresh failed'); },
+      async putIfUnchanged() { throw new Error('must not be called — the refresh failed'); },
       async delete() { throw new Error('the seam must never delete — deletes live in the human catches (LIN-1545)'); },
       async markSpendIntent() { return true; },
       async clearSpendIntent() { return true; },
@@ -1063,7 +1066,7 @@ describe('refreshOwnerCredential (LIN-1546, Block F — race-safe rotation)', ()
           ? { provider: 'linear', scope: 'org-1', token: 'stale', refreshToken: 'R0', tokenExpiresAt: NOW + PAST_MS }
           : null; // a concurrent disconnect deleted it (or a store blip) before our CAS
       },
-      async putIfRefreshToken() { return false; },
+      async putIfUnchanged() { return false; },
       async markSpendIntent() { return true; },
       async clearSpendIntent() { return true; },
     };
@@ -1084,7 +1087,7 @@ describe('refreshOwnerCredential (LIN-1546, Block F — race-safe rotation)', ()
     let getCount = 0;
     const store = {
       async get() { getCount++; return { provider: 'linear', scope: 'org-1', token: 'stale', refreshToken: 'R0', tokenExpiresAt: NOW + PAST_MS }; },
-      async putIfRefreshToken() { throw new Error('must not be called'); },
+      async putIfUnchanged() { throw new Error('must not be called'); },
       async markSpendIntent() { return true; },
       async clearSpendIntent() { return true; },
     };
@@ -1350,7 +1353,7 @@ describe('refreshOwnerCredential (LIN-2097, Block H — freeze + non-live bounda
           ? { provider: 'linear', scope: 'org-1', token: 'stale', refreshToken: 'R0', tokenExpiresAt: NOW + PAST_MS }
           : { provider: 'linear', scope: 'org-1', token: 'access-relogin', refreshToken: 'R_relogin', tokenExpiresAt: NOW + PAST_MS };
       },
-      async putIfRefreshToken() { return false; }, // CAS miss — the record was replaced under us
+      async putIfUnchanged() { return false; }, // CAS miss — the record was replaced under us
       async markSpendIntent() { return true; },
       async clearSpendIntent() { return true; },
     };

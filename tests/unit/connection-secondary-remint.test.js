@@ -44,8 +44,8 @@ function rig({ remintThrows = false, remintNull = false } = {}) {
     getByConnection: async (id) => owner[id] ?? null,
     markSpendIntentByConnection: async () => {},
     clearSpendIntentByConnection: async () => {},
-    putIfRefreshTokenByConnection: async (id, attempted, record) => {
-      if (owner[id]?.refreshToken !== attempted) return false;
+    putIfUnchangedByConnection: async (id, observed, record) => {
+      if (owner[id]?.refreshToken !== observed?.refreshToken) return false;
       owner[id] = record;
       return true;
     },

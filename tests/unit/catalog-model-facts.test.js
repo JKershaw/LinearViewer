@@ -23,7 +23,6 @@ import { buildModelOptions, getModelCatalog, _seedCatalogFromBodyForTests } from
 import { DISPATCH_MODEL_SUGGESTIONS, DISPATCH_CLAUDE_ALIAS_MODELS } from '../../lib/model-routing-harnesses.js';
 import { resolveRoadmapModelOverride } from '../../routes/workspace-api-roadmap.js';
 import { resolveTurnModelOverride } from '../../routes/flight-companion.js';
-import { renderLandingPage } from '../../lib/render-landing.js';
 import { seedPinnedCatalog, clearCatalog, PINNED_CATALOG_BODY } from './helpers/pinned-catalog.js';
 
 // A model no Harbour list has ever named, in the live /models shape (8 Nov 2026).
@@ -166,10 +165,5 @@ describe('a cold catalog: honest unknowns, nothing invented', () => {
     assert.deepEqual(planCallBudget({ model: 'openai/gpt-6.1-sol', maxTokens: 3000 }), { maxTokens: 3000, reasoning: undefined, proseTokens: 3000, headroom: 0 });
     assert.deepEqual(suggestedModels()[0], { id: DEFAULT_MODEL, name: 'gpt-5.4-mini', pricing: null });
   });
-
-  test('the landing page renders without a price line rather than an invented one', () => {
-    const html = renderLandingPage({});
-    assert.ok(html.includes('data-testid="landing-try"'));
-    assert.doesNotMatch(html, /per 1M tokens/);
-  });
+  // The landing's "Try it" price line left with LIN-4649; tests/unit/render-landing.test.js pins that / shows no price.
 });

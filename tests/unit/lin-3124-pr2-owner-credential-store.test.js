@@ -112,19 +112,22 @@ describe('LIN-3124 PR2 T8 — OwnerCredentialStore connection-keyed records', ()
     assert.strictEqual((await store.getByConnection(connectionId)).refreshToken, 'connection');
   });
 
-  test('putIfRefreshTokenByConnection: the CAS loser converges and never deletes', async () => {
+  test('putIfUnchangedByConnection: the CAS loser converges and never deletes', async () => {
     const store = freshStore();
     const acct = randomUUID();
     const connectionId = connectionIdFor(acct, 'jira', 'site');
     await store.putByConnection(connectionId, sampleCredential({ refreshToken: 'r0' }));
+    // Two entrants read the same record (LIN-4659: the CAS matches its stamp).
+    const readByA = await store.getByConnection(connectionId);
+    const readByB = await store.getByConnection(connectionId);
 
     assert.strictEqual(
-      await store.putIfRefreshTokenByConnection(connectionId, 'r0', sampleCredential({ refreshToken: 'r1' })),
+      await store.putIfUnchangedByConnection(connectionId, readByA, sampleCredential({ refreshToken: 'r1' })),
       true
     );
-    // A second entrant still holding r0 loses the CAS.
+    // A second entrant still holding the r0 read loses the CAS.
     assert.strictEqual(
-      await store.putIfRefreshTokenByConnection(connectionId, 'r0', sampleCredential({ refreshToken: 'rX' })),
+      await store.putIfUnchangedByConnection(connectionId, readByB, sampleCredential({ refreshToken: 'rX' })),
       false
     );
 
@@ -133,9 +136,10 @@ describe('LIN-3124 PR2 T8 — OwnerCredentialStore connection-keyed records', ()
     assert.ok(converged, 'a lost CAS never deletes the record');
 
     // A landed rotation clears any spend-intent marker.
-    await store.markSpendIntentByConnection(connectionId, 'r1');
+    const current = await store.getByConnection(connectionId);
+    await store.markSpendIntentByConnection(connectionId, current);
     assert.ok((await store.getByConnection(connectionId)).pendingSpend);
-    await store.putIfRefreshTokenByConnection(connectionId, 'r1', sampleCredential({ refreshToken: 'r2' }));
+    await store.putIfUnchangedByConnection(connectionId, current, sampleCredential({ refreshToken: 'r2' }));
     assert.strictEqual((await store.getByConnection(connectionId)).pendingSpend, null);
   });
 
@@ -144,8 +148,12 @@ describe('LIN-3124 PR2 T8 — OwnerCredentialStore connection-keyed records', ()
     const connectionId = 'acct::jira::site';
     await store.putByConnection(connectionId, sampleCredential());
 
-    assert.strictEqual(await store.markSpendIntentByConnection(connectionId, 'r1'), true);
-    assert.deepStrictEqual((await store.getByConnection(connectionId)).pendingSpend.refreshToken, 'r1');
+    const read = await store.getByConnection(connectionId);
+    assert.strictEqual(await store.markSpendIntentByConnection(connectionId, read), true);
+    const marked = await store.getByConnection(connectionId);
+    assert.strictEqual(marked.pendingSpend.stamp, read.stamp, 'the marker names the stamp read (LIN-4659)');
+    assert.strictEqual(marked.pendingSpend.refreshToken, undefined, 'and carries no copy of the token');
+    assert.strictEqual(marked.stamp, read.stamp, 'marking never changes the stamp');
 
     assert.strictEqual(await store.clearSpendIntentByConnection(connectionId), true);
     assert.strictEqual((await store.getByConnection(connectionId)).pendingSpend, null);
@@ -166,13 +174,15 @@ describe('LIN-3124 PR2 T8 — OwnerCredentialStore connection-keyed records', ()
     await store.put(acct, urlKey, sampleCredential({ provider: 'jira', refreshToken: 'staged-r' }));
     const connectionId = connectionIdFor(acct, 'jira', urlKey);
 
-    assert.strictEqual(await store.copyToConnection(acct, urlKey, 'jira', connectionId), true);
+    const staged = await store.get(acct, urlKey, 'jira');
+    assert.deepStrictEqual(await store.copyToConnection(acct, urlKey, 'jira', connectionId), { stamp: staged.stamp },
+      'on success it returns the staged record\'s expectation: its stamp (LIN-4659)');
 
     assert.strictEqual((await store.getByConnection(connectionId)).refreshToken, 'staged-r');
     assert.strictEqual((await store.get(acct, urlKey, 'jira')).refreshToken, 'staged-r', 'staged record untouched');
 
-    // Idempotent: a second copy is still true and leaves one connection record.
-    assert.strictEqual(await store.copyToConnection(acct, urlKey, 'jira', connectionId), true);
+    // Idempotent: a second copy still succeeds and leaves one connection record.
+    assert.ok(await store.copyToConnection(acct, urlKey, 'jira', connectionId));
     assert.strictEqual((await store.collection.find({ connectionId }).toArray()).length, 1);
   });
 
@@ -184,25 +194,25 @@ describe('LIN-3124 PR2 T8 — OwnerCredentialStore connection-keyed records', ()
     assert.strictEqual(await store.getByConnection(connectionId), null);
   });
 
-  test('finalizePromotion is a compare-and-delete: only the copied token is deleted', async () => {
+  test('finalizePromotion is a compare-and-delete: only the staged record as copied is deleted', async () => {
     const store = freshStore();
     const acct = randomUUID();
     const urlKey = `acme-${randomUUID().slice(0, 8)}`;
     await store.put(acct, urlKey, sampleCredential({ provider: 'jira', refreshToken: 'R1' }));
     const connectionId = connectionIdFor(acct, 'jira', urlKey);
-    await store.copyToConnection(acct, urlKey, 'jira', connectionId);
+    const staged = await store.copyToConnection(acct, urlKey, 'jira', connectionId);
 
     // A staged record that a later flow overwrote with its own grant must not be
-    // deleted by this promotion's finalize.
+    // deleted by this promotion's finalize (another promotion's expectation).
     assert.strictEqual(
-      await store.finalizePromotion(acct, urlKey, 'jira', { connectionId, copiedRefreshToken: 'R-other' }),
+      await store.finalizePromotion(acct, urlKey, 'jira', { connectionId, staged: { stamp: 'another-promotion' } }),
       false
     );
-    assert.ok(await store.get(acct, urlKey, 'jira'), 'a mismatched staged token must survive');
+    assert.ok(await store.get(acct, urlKey, 'jira'), 'a mismatched staged record must survive');
 
     // The matching case deletes it, leaving the connection record.
     assert.strictEqual(
-      await store.finalizePromotion(acct, urlKey, 'jira', { connectionId, copiedRefreshToken: 'R1' }),
+      await store.finalizePromotion(acct, urlKey, 'jira', { connectionId, staged }),
       true
     );
     assert.strictEqual(await store.get(acct, urlKey, 'jira'), null);
@@ -210,7 +220,7 @@ describe('LIN-3124 PR2 T8 — OwnerCredentialStore connection-keyed records', ()
 
     // Idempotent: the staged record is already gone.
     assert.strictEqual(
-      await store.finalizePromotion(acct, urlKey, 'jira', { connectionId, copiedRefreshToken: 'R1' }),
+      await store.finalizePromotion(acct, urlKey, 'jira', { connectionId, staged }),
       false
     );
   });
@@ -220,9 +230,10 @@ describe('LIN-3124 PR2 T8 — OwnerCredentialStore connection-keyed records', ()
     const acct = randomUUID();
     const urlKey = `acme-${randomUUID().slice(0, 8)}`;
     await store.put(acct, urlKey, sampleCredential({ provider: 'jira', refreshToken: 'R1' }));
+    const staged = await store.get(acct, urlKey, 'jira');
 
     assert.strictEqual(
-      await store.finalizePromotion(acct, urlKey, 'jira', { connectionId: connectionIdFor(acct, 'jira', urlKey), copiedRefreshToken: 'R1' }),
+      await store.finalizePromotion(acct, urlKey, 'jira', { connectionId: connectionIdFor(acct, 'jira', urlKey), staged: { stamp: staged.stamp } }),
       false
     );
     assert.ok(await store.get(acct, urlKey, 'jira'), 'the staged record must survive when finalize is a no-op');
@@ -238,12 +249,12 @@ describe('LIN-3124 PR2 T8 — OwnerCredentialStore connection-keyed records', ()
 
     assert.strictEqual(await store.getByConnection('c'), null);
     assert.strictEqual(await store.putByConnection('c', sampleCredential()), false);
-    assert.strictEqual(await store.putIfRefreshTokenByConnection('c', 'r', sampleCredential()), false);
-    assert.strictEqual(await store.markSpendIntentByConnection('c', 'r'), false);
+    assert.strictEqual(await store.putIfUnchangedByConnection('c', { stamp: 's' }, sampleCredential()), false);
+    assert.strictEqual(await store.markSpendIntentByConnection('c', { stamp: 's' }), false);
     assert.strictEqual(await store.clearSpendIntentByConnection('c'), false);
     assert.strictEqual(await store.deleteByConnection('c'), false);
     assert.strictEqual(await store.copyToConnection('a', 'u', 'jira', 'c'), false);
-    assert.strictEqual(await store.finalizePromotion('a', 'u', 'jira', { connectionId: 'c', copiedRefreshToken: 'r' }), false);
+    assert.strictEqual(await store.finalizePromotion('a', 'u', 'jira', { connectionId: 'c', staged: { stamp: 's' } }), false);
   });
 
   // B2 (LIN-3124 PR2 review): a connection-keyed record must carry no `urlKey`,
@@ -255,7 +266,7 @@ describe('LIN-3124 PR2 T8 — OwnerCredentialStore connection-keyed records', ()
     const connectionId = connectionIdFor(acct, 'jira', urlKey);
 
     await store.put(acct, urlKey, sampleCredential({ provider: 'jira', refreshToken: 'r' }));
-    assert.strictEqual(await store.copyToConnection(acct, urlKey, 'jira', connectionId), true);
+    assert.ok(await store.copyToConnection(acct, urlKey, 'jira', connectionId));
 
     // The record must not carry `urlKey`.
     const copied = await store.getByConnection(connectionId);

@@ -173,18 +173,20 @@ describe('owner-credential-store', () => {
   });
 
   // -------------------------------------------------------------------------
-  // putIfRefreshToken — optimistic CAS (LIN-1546, S3). Against the same REAL
+  // putIfUnchanged — optimistic CAS (LIN-1546, S3). Against the same REAL
   // MangoDB instance, since the whole point is the atomic conditional write.
   // -------------------------------------------------------------------------
 
-  // OC9 — CAS WIN
-  test('putIfRefreshToken writes when the stored refreshToken still matches the witness (CAS win) and returns true', async () => {
+  // OC9 — CAS WIN (LIN-4659: the witness is the stamp of the record read)
+  test('putIfUnchanged writes when the stored record still carries the stamp read (CAS win), returns true and mints a new stamp', async () => {
     const store = freshStore();
     const accountId = randomUUID();
     const urlKey = `acme-${randomUUID().slice(0, 8)}`;
     await store.put(accountId, urlKey, sampleCredential({ token: 'access-0', refreshToken: 'R0' }));
+    const read = await store.get(accountId, urlKey);
+    assert.ok(read.stamp, 'put mints a stamp');
 
-    const won = await store.putIfRefreshToken(accountId, urlKey, 'R0', {
+    const won = await store.putIfUnchanged(accountId, urlKey, read, {
       provider: 'linear', scope: 'org-1', token: 'access-1', refreshToken: 'R1', tokenExpiresAt: Date.now() + 3600_000,
     });
     assert.strictEqual(won, true);
@@ -193,18 +195,21 @@ describe('owner-credential-store', () => {
     assert.strictEqual(fetched.refreshToken, 'R1', 'the rotated refreshToken must win');
     assert.strictEqual(fetched.token, 'access-1', 'the rotated access token lands too');
     assert.ok(fetched.createdAt instanceof Date, 'createdAt is preserved (no upsert re-init)');
+    assert.ok(fetched.stamp && fetched.stamp !== read.stamp, 'the winning write mints a fresh stamp');
   });
 
   // OC10 — CAS LOSE (witness no longer matches — a concurrent winner rotated it)
-  test('putIfRefreshToken does NOT write when the stored refreshToken has changed (CAS lose) and returns false, leaving the winner\'s record intact', async () => {
+  test('putIfUnchanged does NOT write when the stored record has changed (CAS lose) and returns false, leaving the winner\'s record intact', async () => {
     const store = freshStore();
     const accountId = randomUUID();
     const urlKey = `acme-${randomUUID().slice(0, 8)}`;
-    // The durable record already holds the WINNER's rotated token R1.
+    await store.put(accountId, urlKey, sampleCredential({ token: 'access-0', refreshToken: 'R0' }));
+    const loserRead = await store.get(accountId, urlKey);
+    // The durable record then takes the WINNER's rotated token R1.
     await store.put(accountId, urlKey, sampleCredential({ token: 'access-winner', refreshToken: 'R1' }));
 
-    // A race loser still holding the spent R0 tries to write its own R_loser.
-    const won = await store.putIfRefreshToken(accountId, urlKey, 'R0', {
+    // A race loser still holding its R0 read tries to write its own R_loser.
+    const won = await store.putIfUnchanged(accountId, urlKey, loserRead, {
       provider: 'linear', scope: 'org-1', token: 'access-loser', refreshToken: 'R_loser', tokenExpiresAt: Date.now() + 3600_000,
     });
     assert.strictEqual(won, false, 'the loser must not win the CAS');
@@ -215,12 +220,12 @@ describe('owner-credential-store', () => {
   });
 
   // OC11 — CAS on a MISSING record: no upsert, returns false, never creates one
-  test('putIfRefreshToken on a missing record returns false and does NOT create one (no upsert)', async () => {
+  test('putIfUnchanged on a missing record returns false and does NOT create one (no upsert)', async () => {
     const store = freshStore();
     const accountId = randomUUID();
     const urlKey = `acme-${randomUUID().slice(0, 8)}`;
 
-    const won = await store.putIfRefreshToken(accountId, urlKey, 'R0', {
+    const won = await store.putIfUnchanged(accountId, urlKey, { stamp: 'from-a-deleted-record' }, {
       provider: 'linear', scope: 'org-1', token: 'access-1', refreshToken: 'R1', tokenExpiresAt: Date.now() + 3600_000,
     });
     assert.strictEqual(won, false);
@@ -229,20 +234,22 @@ describe('owner-credential-store', () => {
     assert.strictEqual(fetched, null, 'a CAS miss must never resurrect/create a record');
   });
 
-  // OC12 — guards: missing accountId/urlKey/expectedRefreshToken all fail safe (no throw, no write)
-  test('putIfRefreshToken guards on accountId/urlKey/expectedRefreshToken (all fail safe, no throw)', async () => {
+  // OC12 — guards: missing accountId/urlKey/witness all fail safe (no throw, no write)
+  test('putIfUnchanged guards on accountId/urlKey/witness (all fail safe, no throw)', async () => {
     const store = freshStore();
     const accountId = randomUUID();
     const urlKey = `acme-${randomUUID().slice(0, 8)}`;
     await store.put(accountId, urlKey, sampleCredential({ refreshToken: 'R0' }));
+    const read = await store.get(accountId, urlKey);
     const next = { provider: 'linear', scope: 'org-1', token: 't', refreshToken: 'R1', tokenExpiresAt: Date.now() + 3600_000 };
 
-    assert.strictEqual(await store.putIfRefreshToken(null, urlKey, 'R0', next), false);
-    assert.strictEqual(await store.putIfRefreshToken(accountId, null, 'R0', next), false);
+    assert.strictEqual(await store.putIfUnchanged(null, urlKey, read, next), false);
+    assert.strictEqual(await store.putIfUnchanged(accountId, null, read, next), false);
     // A missing/empty witness must be refused as a safe miss — never treated as
     // an unconditional write masquerading as a CAS.
-    assert.strictEqual(await store.putIfRefreshToken(accountId, urlKey, null, next), false);
-    assert.strictEqual(await store.putIfRefreshToken(accountId, urlKey, '', next), false);
+    assert.strictEqual(await store.putIfUnchanged(accountId, urlKey, null, next), false);
+    assert.strictEqual(await store.putIfUnchanged(accountId, urlKey, {}, next), false);
+    assert.strictEqual(await store.putIfUnchanged(accountId, urlKey, { stamp: '', refreshToken: '' }, next), false);
 
     // None of the guarded calls wrote anything — the seeded R0 is intact.
     const fetched = await store.get(accountId, urlKey);

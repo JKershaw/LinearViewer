@@ -158,8 +158,10 @@ describe('LIN-3124 PR3 N1 + D4', () => {
     test('spend-intent past the reuse grace: REFRESH_FAIL spend-intent-past-grace, no exchange', async () => {
       const { connectionStore, ownerCredentialStore } = stores();
       const ids = await seed(connectionStore, ownerCredentialStore);
+      // LIN-4659: a marker is honoured only against the record's own stamp.
+      const { stamp } = await ownerCredentialStore.getByConnection(ids.connectionId);
       await ownerCredentialStore.collection.updateOne({ _id: ids.connectionId }, {
-        $set: { pendingSpend: { refreshToken: 'R0', attemptedAt: new Date(Date.now() - LINEAR_REFRESH_TOKEN_REUSE_GRACE_MS - 1000) } }
+        $set: { pendingSpend: { stamp, attemptedAt: new Date(Date.now() - LINEAR_REFRESH_TOKEN_REUSE_GRACE_MS - 1000) } }
       });
       const { events, store } = eventRecorder();
       let exchanged = 0;

@@ -65,7 +65,7 @@ Test servers in `tests/unit` bind `127.0.0.1` explicitly (`app.listen(0, '127.0.
 
 ## Key Behaviors
 
-- Unauthenticated users see the landing page (`/`): a plain definition, sign-in buttons and product glimpses, not a project tree
+- Unauthenticated users see the landing page (`/`): brand, sign-in, three steps, Archive/Library/Lighthouse links; no tree
 - Home's Running and recently moved section shows the in-progress issues across projects, then the last day's recent rows; Up next lists the 5 highest-ranked ready unstarted tasks, one per epic (LIN-4113, ranked by LIN-4139)
 - Click issue line → toggle details (description, assignee, dates, labels)
 - Click ▼ arrow → collapse/expand children
