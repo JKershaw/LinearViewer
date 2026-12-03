@@ -820,6 +820,8 @@ Response includes full context: description, comments, children, parent, relatio
 
 **Complete, or flagged (LIN-4322).** `children`, `comments`, `relations`, and `inverseRelations` are each read whole, up to 1,000 items per list (requested `orderBy: createdAt`; the route returns comments oldest first). A list that reaches that cap is cut, and the response says so: a top-level `truncated` object names each cut list, e.g. `"truncated": { "comments": true }`. The key is absent when every list is complete, so a response without `truncated` is a complete one. A cut list is never returned as if it were whole.
 
+**Jira-backed workspaces (LIN-4645).** `children` are the issue's native subtasks, up to 500 (a cut list is flagged the same way, `"truncated": { "children": true }`); `comments` are every comment, with `user.id` the author's Jira account id; `relations`/`inverseRelations` are its issue links (see Get Issue Relations for how `type` reads); an epic parent is the issue's `project`, not its `parent`.
+
 ##### Attachments
 
 The task and each comment may carry an `attachments` array. It is **omitted entirely** when there is nothing attached (never an empty `[]`), so an issue with no attachments is byte-identical to the legacy shape. Each entry is source-neutral:
@@ -1017,6 +1019,8 @@ Response:
 `relations` and `inverseRelations` are plain arrays — the same flat convention as `relations` on `/issues/{id}` and `labels`/`children`/`comments` across the read endpoints. `relatedIssue` is the target of an outgoing relation; `issue` is the source of an inverse one (e.g. the issue that blocks this one). Each entry's `id` is the relation's own id — pass it to the delete-relation endpoint below.
 
 Both lists are read whole, up to 1,000 each (LIN-4322). A list cut at that cap is named in a top-level `truncated` object beside `trashed` (e.g. `"truncated": { "inverseRelations": true }`); the key is absent when both lists are complete.
+
+On a **Jira-backed workspace** (LIN-4645) the lists are the issue's links. `type` always reads from source to target, as above: a Blocks, Duplicate or Relates link is `blocks`, `duplicate` or `related`, and any other link type keeps its outward phrase (a Cloners link is `clones`), so an inverse `clones` with `issue: ENG-6` means ENG-6 clones this issue. Jira link ids cannot be deleted through this API yet.
 
 #### Get Task Brief
 

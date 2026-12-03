@@ -283,8 +283,9 @@ describe('LIN-2804 — workspace-scoped idiom (getProvider(workspace.provider)?.
 // `resolveProviderAccess` on this lane — there is no issue to look up, so
 // `req.resolvedProvider` is never stamped and `resolvedProviderUi(req)` reads
 // `null`. Per the `!== false` convention that is FULL CAPABILITY, so a
-// GitHub-Projects/Jira-backed workspace's general/goal-only dispatch still
-// renders the unconditional `/issues/{id}`/`/search` hints — the defect class
+// GitHub-Projects-backed workspace's general/goal-only dispatch (and a Jira one,
+// for `/search`; Jira serves `/issues/{id}` since LIN-4645) still renders the
+// unconditional `/issues/{id}`/`/search` hints — the defect class
 // this ticket exists to remove is NOT closed on this one lane. These tests pin
 // TODAY'S documented boundary (not the fix) so a future change to either
 // direction is visible rather than silently inherited.

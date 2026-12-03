@@ -330,6 +330,9 @@ describe('JiraProvider capability profile', () => {
     assert.equal(p.supports('fetchRecommendationContext'), true, 'LIN-1910 — recap/brief/recommend/task-chat')
     assert.equal(p.supports('fetchIssueFields'), true, 'backs the dashboard lazy per-issue detail load, LIN-442')
     assert.equal(p.supports('fetchProjectsList'), true, 'LIN-1886 Step 2')
+    // LIN-4645: the agent API's issue and relations reads.
+    assert.equal(p.supports('issueDetail'), true)
+    assert.equal(p.supports('relations'), true)
     // LIN-4451: createIssue is implemented (the project is the team, the epic is projectId).
     assert.equal(p.supports('createIssue'), true)
     assert.equal(p.supports('updateIssue'), true)
@@ -357,11 +360,11 @@ describe('JiraProvider capability profile', () => {
     assert.equal(p.ui.priority, false, 'priority is unmapped (D3) — the edit form must hide the control')
   })
 
-  test('ui.issueDetail / .relations / .search are all false (LIN-2804 review Finding 1) — no dispatch-prompt read hint should assume Jira has any of the three', () => {
+  test('ui.issueDetail / .relations are true (LIN-4645) and .search stays false (LIN-2804 review Finding 1) — the copied prompt names exactly the reads Jira serves', () => {
     const p = new JiraProvider({ site: SITE })
-    assert.equal(p.ui.issueDetail, false, 'issueDetail() is not implemented')
-    assert.equal(p.ui.relations, false, 'relations() is not implemented')
-    assert.equal(p.ui.search, false, 'search() is not implemented — the brief+search fallback must not be offered to Jira')
+    assert.equal(p.ui.issueDetail, true, 'issueDetail() is implemented (LIN-4645)')
+    assert.equal(p.ui.relations, true, 'relations() is implemented (LIN-4645)')
+    assert.equal(p.ui.search, false, 'search() is not implemented — the /search hint must not be offered to Jira')
   })
 
   test('ui.displayName is "Jira", not the lowercase machine name (LIN-1885 research trap)', () => {
