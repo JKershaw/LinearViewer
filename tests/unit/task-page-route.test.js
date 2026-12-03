@@ -25,7 +25,7 @@ import { createTaskPageRoutes } from '../../routes/task-page.js';
 import { createTaskCreateRoutes } from '../../routes/task-create.js';
 import { createTaskEditRoutes } from '../../routes/task-edit.js';
 import { createTaskPageLoader } from '../../lib/task-page-loader.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 import { questionRecordsOf, questionsFromLoops } from './helpers/question-records.js';
 import { registerProvider } from '../../lib/providers/registry.js';
 import { heldTaskFacts, heldLoaderDeps } from '../fixtures/held-task-facts.js';
@@ -75,7 +75,7 @@ function makeLoader({ loops = [STORED_LOOP], calls = null, issues = [ISSUE_CTX.i
     dispatchStore: {},
     agentStatusStore: {},
     enrichLoop,
-    deriveSessionWaiting,
+    deriveRunWaiting,
     recordsStore: questionRecordsOf(questionsFromLoops(loops).map((q) => ({ ...q, to: 'person:acct-1' }))),
     getLoopsForIssue: async () => loops,
     getLoopsForIssues: async () => loops,
@@ -241,11 +241,12 @@ describe('GET /workspace/:urlKey/api/task/:identifier/state', () => {
     // `queued`, `action` and `canStop` beside the unchanged fields. LIN-4071: `attention` is the subtask line (null when none),
     // the gather's words, and `status` is the gathered state's projection. The key set is pinned on purpose: change it here.
     // LIN-4616: `subtasksHtml` is the subtasks block and its done-of-total line (empty here: the task has no subtasks).
-    assert.deepEqual(Object.keys(res.jsonBody).sort(), ['attention', 'headerHtml', 'homeStatusHtml', 'live', 'questionHtml', 'sessions', 'status', 'stripHtml', 'subtasksHtml', 'taskState', 'trackHtml']);
+    // LIN-4617 (finding-071a00da): the summary block is `attempts` (it was `sessions`): the task page lists attempts, not sessions.
+    assert.deepEqual(Object.keys(res.jsonBody).sort(), ['attempts', 'attention', 'headerHtml', 'homeStatusHtml', 'live', 'questionHtml', 'status', 'stripHtml', 'subtasksHtml', 'taskState', 'trackHtml']);
     assert.equal(res.jsonBody.subtasksHtml, '', 'a task with no subtasks draws no subtasks block');
     assert.equal(res.jsonBody.taskState.state, 'running', 'the decided state reads the same running session the row would');
     // LIN-4103 beat 2: the summary has no `next` field (no guessed step); `offered` is the failed-stage fact only.
-    assert.deepEqual(Object.keys(res.jsonBody.sessions).sort(), ['action', 'busy', 'canStop', 'count', 'excluded', 'last', 'offered', 'queued', 'runWords', 'running']);
+    assert.deepEqual(Object.keys(res.jsonBody.attempts).sort(), ['action', 'busy', 'canStop', 'count', 'excluded', 'last', 'offered', 'queued', 'runWords', 'running']);
     assert.equal(res.jsonBody.questionHtml, '');
     // LIN-4010 review: a running task has no Home line (the running box names it once); the key stays, empty.
     assert.equal(res.jsonBody.homeStatusHtml, '', 'a running task\'s Home line is empty: the running box says it');

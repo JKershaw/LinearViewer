@@ -38,11 +38,11 @@ async function seedLiveRun(page, urlKey) {
   return { workerId, post };
 }
 
-async function sessionIdOf(page, urlKey) {
+async function runIdOfLoop(page, urlKey) {
   const body = await (await page.request.get(`/workspace/${urlKey}/api/dashboard/sessions`)).json();
-  const seeded = [...(body.active || []), ...(body.recent || [])].find((s) => String(s.sessionId || '').length > 0);
+  const seeded = [...(body.active || []), ...(body.recent || [])].find((s) => String(s.runId || '').length > 0);
   expect(seeded, JSON.stringify(body.counts)).toBeTruthy();
-  return seeded.sessionId;
+  return seeded.runId;
 }
 
 /** Counts page loads, so a spec can show the new entry arrived without one. */
@@ -62,7 +62,7 @@ test.describe('LIN-4560: live transcripts without a reload', () => {
     const { workerId, post } = await seedLiveRun(page, workerUrlKey);
     await post({ message: 'first words', kind: 'assistant-text' });
     await post({ message: 'Searching lib/.', kind: 'agent-text', agent: 'a1b2c3' });
-    const sessionId = await sessionIdOf(page, workerUrlKey);
+    const sessionId = await runIdOfLoop(page, workerUrlKey);
     await page.goto(`/workspace/${workerUrlKey}/observation/run/${encodeURIComponent(sessionId)}`);
     const loads = countLoads(page);
     const run = page.locator(`[data-testid="session-run"][data-loop-id="${workerId}"]`);
@@ -127,7 +127,7 @@ test.describe('LIN-4560: live transcripts without a reload', () => {
     // Written raw onto the stored document, as rows were before intake masking (LIN-4556).
     await seedHistoryFeedback(page, workerUrlKey, workerId, [{ kind: 'assistant-text', message: `the token was ${secret} in .env` }]);
 
-    const sessionId = await sessionIdOf(page, workerUrlKey);
+    const sessionId = await runIdOfLoop(page, workerUrlKey);
     await page.goto(`/workspace/${workerUrlKey}/observation/run/${encodeURIComponent(sessionId)}`);
     const run = page.locator(`[data-testid="session-run"][data-loop-id="${workerId}"]`);
     await run.locator('[data-testid="session-run-toggle"]').click();

@@ -228,8 +228,8 @@ test.describe("a new user's Home says no idle and no No sessions yet (LIN-4010)"
 
     await expect(block.locator('[data-testid="opened-task-copy-state"]')).toContainText('No prompt copied from here yet.');
     await expect(block).not.toContainText('idle');
-    await expect(block).not.toContainText('No sessions yet');
-    await expect(page.locator('body')).not.toContainText('No sessions yet');
+    await expect(block).not.toContainText('No runs yet');
+    await expect(page.locator('body')).not.toContainText('No runs yet');
   });
 });
 

@@ -12,7 +12,7 @@ import { createHomeRowStates, gatherTaskStates } from '../../lib/home-row-states
 import { buildSubtreeIndex } from '../../lib/subtree-index.js';
 import { rowDataByNodeKey } from '../../lib/task-board-view.js';
 import { inReadWindow } from '../../lib/read-horizon.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 import { nodeKey } from '../../lib/tree.js';
 import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 
@@ -50,7 +50,7 @@ const issue = (identifier, type, parent = null, over = {}) => ({
 async function homeOf({ issues, loops }) {
   const windowed = (ls) => ls.filter((l) => inReadWindow(l.dispatchedAt, NOW));
   const homeRowStates = createHomeRowStates({
-    getLoopsForWorkspace: async () => windowed(loops), dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveSessionWaiting, now: () => NOW,
+    getLoopsForWorkspace: async () => windowed(loops), dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveRunWaiting, now: () => NOW,
   });
   const home = await homeRowStates({ urlKey: URL_KEY, issues, runControls: true });
   return home;
@@ -109,11 +109,11 @@ describe('LIN-4069: Home reads the one gather', () => {
       issue('G-3', 'started', 'C-3'),
     ];
     const loops = [running('G-3', 'implementation', daysAgo(0, 10))];
-    const whole = gatherTaskStates({ issues, loops, at: NOW, enrichLoop, deriveSessionWaiting });
+    const whole = gatherTaskStates({ issues, loops, at: NOW, enrichLoop, deriveRunWaiting });
     assert.equal(whole.states.get('P-3').state, 'running', 'the whole set: the parent sees the running grandchild');
     // The mutation: the index built after a filter that keeps only the matched task and its ancestor.
     const filtered = issues.filter((i) => i.identifier !== 'G-3');
-    const mutated = gatherTaskStates({ issues: filtered, loops, at: NOW, enrichLoop, deriveSessionWaiting });
+    const mutated = gatherTaskStates({ issues: filtered, loops, at: NOW, enrichLoop, deriveRunWaiting });
     assert.notEqual(mutated.states.get('P-3').state, 'running', 'with the grandchild filtered out, the parent cannot see it: the witness detects a post-filter index');
   });
 
@@ -126,8 +126,8 @@ describe('LIN-4069: Home reads the one gather', () => {
       done('T-7', 'research', daysAgo(40)),
     ];
     const windowedInput = boundary.filter((l) => inReadWindow(l.dispatchedAt, NOW));
-    const fromWhole = gatherTaskStates({ issues, loops: boundary, at: NOW, enrichLoop, deriveSessionWaiting }).states;
-    const fromWindow = gatherTaskStates({ issues, loops: windowedInput, at: NOW, enrichLoop, deriveSessionWaiting }).states;
+    const fromWhole = gatherTaskStates({ issues, loops: boundary, at: NOW, enrichLoop, deriveRunWaiting }).states;
+    const fromWindow = gatherTaskStates({ issues, loops: windowedInput, at: NOW, enrichLoop, deriveRunWaiting }).states;
     for (const id of ['T-7', 'T-8']) {
       assert.equal(fromWhole.get(id).state, fromWindow.get(id).state, `${id} state`);
       assert.deepEqual(fromWhole.get(id).action, fromWindow.get(id).action, `${id} action`);

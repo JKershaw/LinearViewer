@@ -264,8 +264,8 @@ const LOOP_ROWS = [
     true]
 ];
 
-// [name, input session, expected sessionIsTerminal(session)]
-// LIN-4622: `sessionIsTerminal` is the step-state rule's run state now (lib/run-view.js `runStatesOfSession`), which reads
+// [name, input session, expected runIsTerminal(session)]
+// LIN-4622: `runIsTerminal` is the step-state rule's run state now (lib/run-view.js `statesOfRun`), which reads
 // a run's own markers and stamps, never the agent-status `agentState`. Three rows that ended by `agentState` alone (no
 // marker, no stamp) read not ended (were true): 'anchor terminal', 'anchorless all terminal' and 'autopilot loop id
 // differs from sessionId'. Every other row reads as captured.
@@ -321,7 +321,7 @@ const CENSUS_ROWS = [
   ['undefined doc', undefined,
     'CURRENT CENSUS: not available yet for this workspace (no sweep has run).'],
   ['empty doc', {},
-    'CURRENT CENSUS (authoritative — these numbers are ground truth; narrate them, never recompute or restate them differently):\n  working: 0\n  silent: 0\n  blocked: 0\n  terminal: 0\n  queued: 0\n  resolved: 0\n  unknown: 0\n  attention items: 0\n  census revision: undefined\nVOCABULARY: these lanes count dispatch loops (runs) — not sessions (one session spans several loops) and not tasks. "silent" and "terminal" include historical bookkeeping. "blocked" means parked waiting on a human: alive, not dead.'],
+    'CURRENT CENSUS (authoritative — these numbers are ground truth; narrate them, never recompute or restate them differently):\n  working: 0\n  silent: 0\n  blocked: 0\n  terminal: 0\n  queued: 0\n  resolved: 0\n  unknown: 0\n  attention items: 0\n  census revision: undefined\nVOCABULARY: these lanes count dispatch deliveries — not runs (one run spans several deliveries) and not tasks. "silent" and "terminal" include historical bookkeeping. "blocked" means parked waiting on a human: alive, not dead.'],
   ['empty attention', {
       rev: 'r1',
       state: {
@@ -329,7 +329,7 @@ const CENSUS_ROWS = [
         attention: []
       }
     },
-    'CURRENT CENSUS (authoritative — these numbers are ground truth; narrate them, never recompute or restate them differently):\n  working: 1\n  silent: 2\n  blocked: 0\n  terminal: 30\n  queued: 4\n  resolved: 5\n  unknown: 6\n  attention items: 0\n  census revision: r1\nVOCABULARY: these lanes count dispatch loops (runs) — not sessions (one session spans several loops) and not tasks. "silent" and "terminal" include historical bookkeeping. "blocked" means parked waiting on a human: alive, not dead.'],
+    'CURRENT CENSUS (authoritative — these numbers are ground truth; narrate them, never recompute or restate them differently):\n  working: 1\n  silent: 2\n  blocked: 0\n  terminal: 30\n  queued: 4\n  resolved: 5\n  unknown: 6\n  attention items: 0\n  census revision: r1\nVOCABULARY: these lanes count dispatch deliveries — not runs (one run spans several deliveries) and not tasks. "silent" and "terminal" include historical bookkeeping. "blocked" means parked waiting on a human: alive, not dead.'],
   ['attention rows full', {
       rev: 'r2',
       state: {
@@ -352,7 +352,7 @@ const CENSUS_ROWS = [
         ]
       }
     },
-    'CURRENT CENSUS (authoritative — these numbers are ground truth; narrate them, never recompute or restate them differently):\n  working: 1\n  silent: 2\n  blocked: 3\n  terminal: 4\n  queued: 5\n  resolved: 6\n  unknown: 7\n  attention items: 2\nATTENTION ROWS (each is a real run — name the task, never just the count):\n  - LIN-1 · blocked · stage review · since 2026-02-01T00:00:00Z · loop L1\n  - LIN-2 · silent · stage impl · since 2026-02-02T00:00:00Z · loop L2\n  census revision: r2\nVOCABULARY: these lanes count dispatch loops (runs) — not sessions (one session spans several loops) and not tasks. "silent" and "terminal" include historical bookkeeping. "blocked" means parked waiting on a human: alive, not dead.'],
+    'CURRENT CENSUS (authoritative — these numbers are ground truth; narrate them, never recompute or restate them differently):\n  working: 1\n  silent: 2\n  blocked: 3\n  terminal: 4\n  queued: 5\n  resolved: 6\n  unknown: 7\n  attention items: 2\nATTENTION ROWS (each is a real delivery — name the task, never just the count):\n  - LIN-1 · blocked · stage review · since 2026-02-01T00:00:00Z · loop L1\n  - LIN-2 · silent · stage impl · since 2026-02-02T00:00:00Z · loop L2\n  census revision: r2\nVOCABULARY: these lanes count dispatch deliveries — not runs (one run spans several deliveries) and not tasks. "silent" and "terminal" include historical bookkeeping. "blocked" means parked waiting on a human: alive, not dead.'],
   ['rows missing since, lane, stage, issue', {
       rev: 'r3',
       state: {
@@ -365,7 +365,7 @@ const CENSUS_ROWS = [
         ]
       }
     },
-    'CURRENT CENSUS (authoritative — these numbers are ground truth; narrate them, never recompute or restate them differently):\n  working: 0\n  silent: 0\n  blocked: 0\n  terminal: 0\n  queued: 0\n  resolved: 0\n  unknown: 0\n  attention items: 4\nATTENTION ROWS (each is a real run — name the task, never just the count):\n  - LIN-1 · blocked · stage review · since unknown · loop L1\n  - LIN-2 · unknown lane · stage impl · since 2026-02-02T00:00:00Z · loop L2\n  - LIN-3 · silent · stage unknown · since 2026-02-03T00:00:00Z · loop L3\n  - (no task) · silent · stage x · since 2026-02-04T00:00:00Z · loop L4\n  census revision: r3\nVOCABULARY: these lanes count dispatch loops (runs) — not sessions (one session spans several loops) and not tasks. "silent" and "terminal" include historical bookkeeping. "blocked" means parked waiting on a human: alive, not dead.'],
+    'CURRENT CENSUS (authoritative — these numbers are ground truth; narrate them, never recompute or restate them differently):\n  working: 0\n  silent: 0\n  blocked: 0\n  terminal: 0\n  queued: 0\n  resolved: 0\n  unknown: 0\n  attention items: 4\nATTENTION ROWS (each is a real delivery — name the task, never just the count):\n  - LIN-1 · blocked · stage review · since unknown · loop L1\n  - LIN-2 · unknown lane · stage impl · since 2026-02-02T00:00:00Z · loop L2\n  - LIN-3 · silent · stage unknown · since 2026-02-03T00:00:00Z · loop L3\n  - (no task) · silent · stage x · since 2026-02-04T00:00:00Z · loop L4\n  census revision: r3\nVOCABULARY: these lanes count dispatch deliveries — not runs (one run spans several deliveries) and not tasks. "silent" and "terminal" include historical bookkeeping. "blocked" means parked waiting on a human: alive, not dead.'],
   ['rows without loopId, null rows dropped', {
       rev: 'r4',
       state: {
@@ -379,7 +379,7 @@ const CENSUS_ROWS = [
         ]
       }
     },
-    'CURRENT CENSUS (authoritative — these numbers are ground truth; narrate them, never recompute or restate them differently):\n  working: 0\n  silent: 0\n  blocked: 0\n  terminal: 0\n  queued: 0\n  resolved: 0\n  unknown: 0\n  attention items: 1\nATTENTION ROWS (each is a real run — name the task, never just the count):\n  - LIN-1 · unknown lane · stage unknown · since unknown · loop L1\n  census revision: r4\nVOCABULARY: these lanes count dispatch loops (runs) — not sessions (one session spans several loops) and not tasks. "silent" and "terminal" include historical bookkeeping. "blocked" means parked waiting on a human: alive, not dead.'],
+    'CURRENT CENSUS (authoritative — these numbers are ground truth; narrate them, never recompute or restate them differently):\n  working: 0\n  silent: 0\n  blocked: 0\n  terminal: 0\n  queued: 0\n  resolved: 0\n  unknown: 0\n  attention items: 1\nATTENTION ROWS (each is a real delivery — name the task, never just the count):\n  - LIN-1 · unknown lane · stage unknown · since unknown · loop L1\n  census revision: r4\nVOCABULARY: these lanes count dispatch deliveries — not runs (one run spans several deliveries) and not tasks. "silent" and "terminal" include historical bookkeeping. "blocked" means parked waiting on a human: alive, not dead.'],
   ['truncated', {
       rev: 'r5',
       state: {
@@ -388,7 +388,7 @@ const CENSUS_ROWS = [
         attention: [{ loopId: 'L1', issue: 'LIN-1', lane: 'working', stage: 's', since: 't' }]
       }
     },
-    'CURRENT CENSUS (authoritative — these numbers are ground truth; narrate them, never recompute or restate them differently):\n  working: 9\n  silent: 0\n  blocked: 0\n  terminal: 0\n  queued: 0\n  resolved: 0\n  unknown: 0\n  attention items: 1 (list truncated)\nATTENTION ROWS (each is a real run — name the task, never just the count):\n  - LIN-1 · working · stage s · since t · loop L1\n  census revision: r5\nVOCABULARY: these lanes count dispatch loops (runs) — not sessions (one session spans several loops) and not tasks. "silent" and "terminal" include historical bookkeeping. "blocked" means parked waiting on a human: alive, not dead.'],
+    'CURRENT CENSUS (authoritative — these numbers are ground truth; narrate them, never recompute or restate them differently):\n  working: 9\n  silent: 0\n  blocked: 0\n  terminal: 0\n  queued: 0\n  resolved: 0\n  unknown: 0\n  attention items: 1 (list truncated)\nATTENTION ROWS (each is a real delivery — name the task, never just the count):\n  - LIN-1 · working · stage s · since t · loop L1\n  census revision: r5\nVOCABULARY: these lanes count dispatch deliveries — not runs (one run spans several deliveries) and not tasks. "silent" and "terminal" include historical bookkeeping. "blocked" means parked waiting on a human: alive, not dead.'],
   ['stale attention fields', {
       rev: 'r6',
       state: {
@@ -398,9 +398,9 @@ const CENSUS_ROWS = [
         staleAttentionThresholdMs: 604800000
       }
     },
-    'CURRENT CENSUS (authoritative — these numbers are ground truth; narrate them, never recompute or restate them differently):\n  working: 1\n  silent: 0\n  blocked: 0\n  terminal: 0\n  queued: 0\n  resolved: 0\n  unknown: 0\n  attention items: 0\n  +313 silent / blocked rows older than 7d, not listed (folded by the census, NOT in the attention rows above — a short attention list can mean a calm fleet or a fossilised one, and this is which)\n  census revision: r6\nVOCABULARY: these lanes count dispatch loops (runs) — not sessions (one session spans several loops) and not tasks. "silent" and "terminal" include historical bookkeeping. "blocked" means parked waiting on a human: alive, not dead.'],
+    'CURRENT CENSUS (authoritative — these numbers are ground truth; narrate them, never recompute or restate them differently):\n  working: 1\n  silent: 0\n  blocked: 0\n  terminal: 0\n  queued: 0\n  resolved: 0\n  unknown: 0\n  attention items: 0\n  +313 silent / blocked rows older than 7d, not listed (folded by the census, NOT in the attention rows above — a short attention list can mean a calm fleet or a fossilised one, and this is which)\n  census revision: r6\nVOCABULARY: these lanes count dispatch deliveries — not runs (one run spans several deliveries) and not tasks. "silent" and "terminal" include historical bookkeeping. "blocked" means parked waiting on a human: alive, not dead.'],
   ['stale attention count without threshold', { rev: 'r7', state: { lanes: { working: 1 }, attention: [], staleAttentionCount: 5 } },
-    'CURRENT CENSUS (authoritative — these numbers are ground truth; narrate them, never recompute or restate them differently):\n  working: 1\n  silent: 0\n  blocked: 0\n  terminal: 0\n  queued: 0\n  resolved: 0\n  unknown: 0\n  attention items: 0\n  +5 silent / blocked rows older than the staleness threshold, not listed (folded by the census, NOT in the attention rows above — a short attention list can mean a calm fleet or a fossilised one, and this is which)\n  census revision: r7\nVOCABULARY: these lanes count dispatch loops (runs) — not sessions (one session spans several loops) and not tasks. "silent" and "terminal" include historical bookkeeping. "blocked" means parked waiting on a human: alive, not dead.'],
+    'CURRENT CENSUS (authoritative — these numbers are ground truth; narrate them, never recompute or restate them differently):\n  working: 1\n  silent: 0\n  blocked: 0\n  terminal: 0\n  queued: 0\n  resolved: 0\n  unknown: 0\n  attention items: 0\n  +5 silent / blocked rows older than the staleness threshold, not listed (folded by the census, NOT in the attention rows above — a short attention list can mean a calm fleet or a fossilised one, and this is which)\n  census revision: r7\nVOCABULARY: these lanes count dispatch deliveries — not runs (one run spans several deliveries) and not tasks. "silent" and "terminal" include historical bookkeeping. "blocked" means parked waiting on a human: alive, not dead.'],
   ['stale attention zero', {
       rev: 'r8',
       state: {
@@ -410,9 +410,9 @@ const CENSUS_ROWS = [
         staleAttentionThresholdMs: 1000
       }
     },
-    'CURRENT CENSUS (authoritative — these numbers are ground truth; narrate them, never recompute or restate them differently):\n  working: 1\n  silent: 0\n  blocked: 0\n  terminal: 0\n  queued: 0\n  resolved: 0\n  unknown: 0\n  attention items: 0\n  census revision: r8\nVOCABULARY: these lanes count dispatch loops (runs) — not sessions (one session spans several loops) and not tasks. "silent" and "terminal" include historical bookkeeping. "blocked" means parked waiting on a human: alive, not dead.'],
+    'CURRENT CENSUS (authoritative — these numbers are ground truth; narrate them, never recompute or restate them differently):\n  working: 1\n  silent: 0\n  blocked: 0\n  terminal: 0\n  queued: 0\n  resolved: 0\n  unknown: 0\n  attention items: 0\n  census revision: r8\nVOCABULARY: these lanes count dispatch deliveries — not runs (one run spans several deliveries) and not tasks. "silent" and "terminal" include historical bookkeeping. "blocked" means parked waiting on a human: alive, not dead.'],
   ['attention not an array', { rev: 'r9', state: { lanes: {}, attention: 'nope' } },
-    'CURRENT CENSUS (authoritative — these numbers are ground truth; narrate them, never recompute or restate them differently):\n  working: 0\n  silent: 0\n  blocked: 0\n  terminal: 0\n  queued: 0\n  resolved: 0\n  unknown: 0\n  attention items: 0\n  census revision: r9\nVOCABULARY: these lanes count dispatch loops (runs) — not sessions (one session spans several loops) and not tasks. "silent" and "terminal" include historical bookkeeping. "blocked" means parked waiting on a human: alive, not dead.']
+    'CURRENT CENSUS (authoritative — these numbers are ground truth; narrate them, never recompute or restate them differently):\n  working: 0\n  silent: 0\n  blocked: 0\n  terminal: 0\n  queued: 0\n  resolved: 0\n  unknown: 0\n  attention items: 0\n  census revision: r9\nVOCABULARY: these lanes count dispatch deliveries — not runs (one run spans several deliveries) and not tasks. "silent" and "terminal" include historical bookkeeping. "blocked" means parked waiting on a human: alive, not dead.']
 ];
 
 // The route files and the new lib modules expose the same bindings: the three
@@ -421,14 +421,14 @@ const CENSUS_ROWS = [
 test('route exports are the lib exports (identity, not copies)', () => {
   assert.strictEqual(dashboard.enrichLoop, runLoopState.enrichLoop);
   assert.strictEqual(dashboard.isTerminalLoop, runLoopState.isTerminalLoop);
-  assert.strictEqual(dashboard.sessionIsTerminal, runLoopState.sessionIsTerminal);
+  assert.strictEqual(dashboard.runIsTerminal, runLoopState.runIsTerminal);
   assert.strictEqual(flightCompanion.buildCensusSeedText, censusSeed.buildCensusSeedText);
 });
 
 test('run-loop-state exports only the three step readers (LIN-4623: the per-row rule is deleted)', () => {
   // LIN-4623: `TERMINAL_AGENT_STATES`, `MARKER_TO_AGENT_STATE`, `effectiveAgentState`, `loopIsTerminal`, `loopIsWaiting`
   // and the Live console's per-row fallback (`rowLoopIsRunning`, `rowLoopEnd`, LIN-4621) are deleted.
-  assert.deepStrictEqual(Object.keys(runLoopState).sort(), ['enrichLoop', 'isTerminalLoop', 'sessionIsTerminal']);
+  assert.deepStrictEqual(Object.keys(runLoopState).sort(), ['enrichLoop', 'isTerminalLoop', 'runIsTerminal']);
 });
 
 // LIN-4623: the captured rows the step-state rule reads differently, each with the rule's answer and why. Every other
@@ -478,12 +478,12 @@ test('enrichLoop(null) is a loop that has not ended (LIN-4623: it threw on the p
   assert.deepStrictEqual(dashboard.enrichLoop(undefined), { completedAt: null });
 });
 
-test('sessionIsTerminal matches the captured literals, row by row', async (t) => {
+test('runIsTerminal matches the captured literals, row by row', async (t) => {
   for (const [name, session, expected] of SESSION_ROWS) {
     await t.test(name, () => {
       const viewed = session && Array.isArray(session.loops) ? { ...session, loops: withSteps(session.loops) } : session;
-      assert.strictEqual(runLoopState.sessionIsTerminal(viewed), expected);
-      assert.strictEqual(dashboard.sessionIsTerminal(viewed), expected);
+      assert.strictEqual(runLoopState.runIsTerminal(viewed), expected);
+      assert.strictEqual(dashboard.runIsTerminal(viewed), expected);
     });
   }
 });

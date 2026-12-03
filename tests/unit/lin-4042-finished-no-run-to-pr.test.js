@@ -20,7 +20,7 @@ import { promptSectionWorld } from './helpers/prompt-section-world.js';
 // setImmediate, not setTimeout: a world given `timers` collects setTimeout, and it is the page's global and the test's.
 const flush = () => new Promise((r) => setImmediate(r));
 
-// The state body, the way /state sends it (routes/task-page.js): the sessions block is the server's, tracker-free.
+// The state body, the way /state sends it (routes/task-page.js): the attempts block is the server's, tracker-free.
 // `stateBody` may be a function, read on each /state call (a poll after the first read sees the next body, LIN-4048).
 // `timers`, when given, collects the client's timers instead of running them: the run poll (10s) is fired by the test.
 // `quota` is the GET /api/dispatch/quota body (LIN-4048 review): a free-tier caller's allowance, read at load.
@@ -67,9 +67,9 @@ const HOME = {
 };
 
 // The server's decision for a task with nothing running: `action` is what `mainActionOf` chose from /state (tracker-free).
-const stateWith = (sessions) => ({
+const stateWith = (attempts) => ({
   status: 'idle', live: false, headerHtml: '', stripHtml: '', homeStatusHtml: '',
-  sessions: { count: 0, next: null, last: null, offered: null, excluded: [], queued: null, busy: false, action: null, canStop: false, running: null, ...sessions },
+  attempts: { count: 0, next: null, last: null, offered: null, excluded: [], queued: null, busy: false, action: null, canStop: false, running: null, ...attempts },
 });
 
 /** The `/state` body the server sends for a Done task (`LIN-42`) whose last stage failed, with `children` in its held tree. */
@@ -101,7 +101,7 @@ const DONE_ROW = () => rowRecordOf({ stateType: 'completed', decided: { action: 
 describe('LIN-4042 — a finished task on Home offers no run', () => {
   test('a Done task paints no Run to PR button, from the body the server really sends (its action is null)', async (t) => {
     const { body } = await doneBody({ children: [] });
-    assert.equal(body.sessions.action.kind, 'none', 'the server decides the no-run action for a finished task (LIN-4042)');
+    assert.equal(body.attempts.action.kind, 'none', 'the server decides the no-run action for a finished task (LIN-4042)');
     const html = await paint(t, body, { row: DONE_ROW() });
     assert.doesNotMatch(html, /Run to PR/, 'a finished task has nothing to run');
     assert.doesNotMatch(html, /data-action="go"/, 'no go button on a finished task');
@@ -151,7 +151,7 @@ describe('LIN-4042 — a finished task on Home offers no run', () => {
 
   test('a finished container (Done parent with an open subtask) offers no run, from the server body (LIN-4042 review ledger 2)', async (t) => {
     const { body } = await doneBody({ children: [stateIssue('LIN-43', 'unstarted', { parent: 'LIN-42' })] });
-    assert.equal(body.sessions.action.kind, 'none', 'a finished container offers no run on /state');
+    assert.equal(body.attempts.action.kind, 'none', 'a finished container offers no run on /state');
     const html = await paint(t, body, { row: DONE_ROW() });
     assert.doesNotMatch(html, /data-action="go"/);
     assert.doesNotMatch(html, /Run to PR/);
@@ -252,7 +252,7 @@ describe('LIN-4048 — a finished task on the task page and Swipe shows no run c
   const RUNNING = { loopId: 'loop-1', kind: 'implementation', label: 'Build', state: 'running', since: '2026-10-30T10:00:00.000Z', target: 'cli' };
   const QUEUED = { loopId: 'q-1', kind: 'implementation', label: 'Build', state: 'queued', target: 'cli' };
   // A `/state` body for a Done task with a run held: the server's `none` decision plus the live run (spike B, LIN-4048).
-  const doneHeld = (sessions) => ({ ...stateWith({ action: NO_RUN, busy: true, canStop: true, ...sessions }), status: 'running', live: true });
+  const doneHeld = (attempts) => ({ ...stateWith({ action: NO_RUN, busy: true, canStop: true, ...attempts }), status: 'running', live: true });
   const TASK = { surface: 'task' };
 
   // Paint the mount, then deliver the poll's next /state body and repaint. Returns both HTML snapshots.

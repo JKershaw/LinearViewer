@@ -149,8 +149,8 @@ describe('the workspace scope (LIN-3983 PR 2)', () => {
   test('the waiting block ignores the scope: a question in another workspace is still a candidate for it', async () => {
     const world = await makeWorld();
     await pressScope(world, 'current');
-    // compactWaitSessions reads every session it is given, never the scope.
-    const rows = world.page.compactWaitSessions([{ sessionId: 's', workspaceUrlKey: 'other', workspaceName: 'Other', status: 'waiting', waitingLoopIds: ['p'], producerLoopId: 'p', waitingMessage: '[blocked] hi' }], new Set());
+    // compactWaitRuns reads every session it is given, never the scope.
+    const rows = world.page.compactWaitRuns([{ sessionId: 's', workspaceUrlKey: 'other', workspaceName: 'Other', status: 'waiting', waitingLoopIds: ['p'], producerLoopId: 'p', waitingMessage: '[blocked] hi' }], new Set());
     assert.equal(rows.length, 1);
     assert.equal(rows[0].workspaceUrlKey, 'other');
   });

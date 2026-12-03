@@ -16,7 +16,7 @@
  */
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { createTaskPageLoader, buildTaskPageModel, sessionMessage, buildTaskStages, deriveHeader, deriveReadyHeader, fmtWhen } from '../../lib/task-page-loader.js';
+import { createTaskPageLoader, buildTaskPageModel, attemptMessage, buildTaskStages, deriveHeader, deriveReadyHeader, fmtWhen } from '../../lib/task-page-loader.js';
 import { DISPATCH_KINDS } from '../../lib/prompt-templates.js';
 import { ROW_ONLY_KINDS } from '../../lib/dispatch-fields.js';
 import { ORCHESTRATION_KINDS } from '../../lib/effort-readout.js';
@@ -24,7 +24,7 @@ import { stageLabel } from '../../lib/run-view.js';
 import { STATE_ORDER } from '../../lib/providers/models.js';
 import { isTerminalState } from '../../lib/providers/state-map.js';
 import { readRunEvidence } from '../../lib/run-evidence.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 import { DispatchQueueStore } from '../../lib/dispatch-store.js';
 import { AgentStatusStore } from '../../lib/agent-status-store.js';
 import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
@@ -122,7 +122,7 @@ function loaderWith({ loops = [], getLoops = null, evidence = undefined, prState
     readRunEvidence: evidence === undefined ? readRunEvidence : evidence,
     prStateStore,
     enrichLoop,
-    deriveSessionWaiting,
+    deriveRunWaiting,
     getLoopsForIssue: getLoops || (async () => loops),
     now: () => NOW,
   });
@@ -165,11 +165,11 @@ describe('task page loader: what it reads', () => {
     const { provider } = spyProvider({ ctx: ctxFor('LIN-50') });
     const { loader } = loaderWith({ loops: [review1, impl, review2] });
     const { model } = await loader.loadTaskPage({ urlKey: 'ws', identifier: 'LIN-50', access: { provider, callScope: 'tok' } });
-    assert.deepEqual(model.sessions.map(s => s.loopId), ['r1', 'i1', 'r2'], 'same lineage, three rows');
+    assert.deepEqual(model.attempts.map(s => s.loopId), ['r1', 'i1', 'r2'], 'same lineage, three rows');
     // LIN-4622: one state per step (the step-state rule). r2 was taken into r1's step after its [done], so the step is
     // working again, on every row of it (P1's traced change: a rework after [done] is working); was done, done, running.
-    assert.deepEqual(model.sessions.map(s => s.state), ['running', 'running', 'running']);
-    assert.deepEqual(model.sessions.map(s => s.open), [true, true, true], 'a working step\'s rows start open');
+    assert.deepEqual(model.attempts.map(s => s.state), ['running', 'running', 'running']);
+    assert.deepEqual(model.attempts.map(s => s.open), [true, true, true], 'a working step\'s rows start open');
   });
 
   test('getLoopsForIssue is asked for the whole history (horizon:"all")', async () => {
@@ -198,11 +198,11 @@ describe('task page loader: unbounded history through the real store', () => {
     await db.collection('dispatch-history').updateOne({ _id: old._id }, { $set: { dispatchedAt: aged } });
     const fresh = await dispatchStore.addItem('ws', { prompt: 'p', promptName: 'implementation', kind: 'implementation', issueIdentifier: 'LIN-50', issueTitle: 'Stored title' });
 
-    const loader = createTaskPageLoader({ recordsStore: EMPTY, dispatchStore, agentStatusStore, enrichLoop, deriveSessionWaiting, now: () => NOW });
+    const loader = createTaskPageLoader({ recordsStore: EMPTY, dispatchStore, agentStatusStore, enrichLoop, deriveRunWaiting, now: () => NOW });
     const { provider } = spyProvider({ ctx: ctxFor('LIN-50') });
     const { model } = await loader.loadTaskPage({ urlKey: 'ws', identifier: 'LIN-50', access: { provider, callScope: 'tok' } });
-    assert.deepEqual(model.sessions.map(s => s.loopId), [String(old._id), String(fresh._id)], 'oldest-first, the aged row included');
-    assert.deepEqual(model.sessions.map(s => s.state), ['running', 'queued']);
+    assert.deepEqual(model.attempts.map(s => s.loopId), [String(old._id), String(fresh._id)], 'oldest-first, the aged row included');
+    assert.deepEqual(model.attempts.map(s => s.state), ['running', 'queued']);
   });
 });
 
@@ -262,7 +262,7 @@ describe('task page loader: the canonical identifier', () => {
     assert.equal(calls[0].id, ISSUE_UUID, 'the tracker is asked by what the URL carried');
     assert.deepEqual(seen, ['LIN-9'], 'sessions are stored by identifier, so they are read by the canonical one');
     assert.equal(model.identifier, 'LIN-9');
-    assert.equal(model.sessions.length, 1);
+    assert.equal(model.attempts.length, 1);
   });
 });
 
@@ -273,20 +273,20 @@ describe('deriveHeader: one sentence per branch, live facts first, then finished
   const tracker = (type) => ({ state: { name: type, type }, finishedAt: '2026-10-05T12:00:00.000Z' });
   const noWait = { waiting: false, message: null };
   const cases = [
-    ['completed, with a stale running row: the live row says its sentence (LIN-4071 D2)', { sessions: [s('running', 'review')], waiting: noWait, tracker: tracker('completed') }, 'Review running for 58m.'],
-    ['done (completed) with nothing running', { sessions: [], waiting: noWait, tracker: tracker('completed') }, 'Finished 1 day ago.'],
-    ['done (canceled)', { sessions: [], waiting: noWait, tracker: tracker('canceled') }, 'Cancelled 1 day ago.'],
-    ['done (duplicate): closed work, read as canceled (LIN-276)', { sessions: [], waiting: noWait, tracker: tracker('duplicate') }, 'Cancelled 1 day ago.'],
-    ['waiting beats running; message cut to one line, marker dropped', { sessions: [s('running', 'review')], waiting: { waiting: true, message: '[blocked] Which API?\nmore detail' }, tracker: tracker('started') }, 'Which API?'],
-    ['running', { sessions: [s('done', 'plan'), s('running', 'implementation')], waiting: noWait, tracker: tracker('started') }, 'Build running for 58m.'],
-    ['queued only', { sessions: [s('done', 'plan'), s('queued', 'review')], waiting: noWait, tracker: tracker('started') }, 'Review queued, waiting for a worker.'],
-    ['failed after a session (LIN-3991)', { sessions: [s('failed', 'review')], waiting: noWait, tracker: tracker('started') }, 'Last run: Review failed 1 hour ago · the only run'],
-    ['nothing yet', { sessions: [], waiting: noWait, tracker: tracker('unstarted') }, 'No sessions yet.'],
-    ['ready PR with nothing running: waiting on the person', { sessions: [s('done', 'review')], waiting: noWait, tracker: tracker('started'), closeOut: { status: 'ready', pr: { number: 41 } } }, 'Approved. PR #41 is ready to merge.'],
-    ['a running session beats ready', { sessions: [s('done', 'review'), s('running', 'close-out')], waiting: noWait, tracker: tracker('started'), closeOut: { status: 'ready', pr: { number: 41 } } }, 'Close-out running for 58m.'],
-    ['a not-ready close-out stays idle', { sessions: [s('done', 'review')], waiting: noWait, tracker: tracker('started'), closeOut: { status: 'not-ready', pr: { number: 41 } } }, 'Last run: Review finished 1 hour ago · the only run'],
-    ['tracker not read (the state endpoint): never finished, no suffix', { sessions: [s('done', 'close-out')], waiting: noWait, tracker: null }, 'Last run: Close-out finished 1 hour ago · the only run'],
-    ['unknown kind falls back to stepKindWord', { sessions: [s('running', 'brand-new-kind')], waiting: noWait, tracker: null }, 'Brand-new-kind running for 58m.'],
+    ['completed, with a stale running row: the live row says its sentence (LIN-4071 D2)', { attempts: [s('running', 'review')], waiting: noWait, tracker: tracker('completed') }, 'Review running for 58m.'],
+    ['done (completed) with nothing running', { attempts: [], waiting: noWait, tracker: tracker('completed') }, 'Finished 1 day ago.'],
+    ['done (canceled)', { attempts: [], waiting: noWait, tracker: tracker('canceled') }, 'Cancelled 1 day ago.'],
+    ['done (duplicate): closed work, read as canceled (LIN-276)', { attempts: [], waiting: noWait, tracker: tracker('duplicate') }, 'Cancelled 1 day ago.'],
+    ['waiting beats running; message cut to one line, marker dropped', { attempts: [s('running', 'review')], waiting: { waiting: true, message: '[blocked] Which API?\nmore detail' }, tracker: tracker('started') }, 'Which API?'],
+    ['running', { attempts: [s('done', 'plan'), s('running', 'implementation')], waiting: noWait, tracker: tracker('started') }, 'Build running for 58m.'],
+    ['queued only', { attempts: [s('done', 'plan'), s('queued', 'review')], waiting: noWait, tracker: tracker('started') }, 'Review queued, waiting for a worker.'],
+    ['failed after a session (LIN-3991)', { attempts: [s('failed', 'review')], waiting: noWait, tracker: tracker('started') }, 'Last run: Review failed 1 hour ago · the only run'],
+    ['nothing yet', { attempts: [], waiting: noWait, tracker: tracker('unstarted') }, 'No runs yet.'],
+    ['ready PR with nothing running: waiting on the person', { attempts: [s('done', 'review')], waiting: noWait, tracker: tracker('started'), closeOut: { status: 'ready', pr: { number: 41 } } }, 'Approved. PR #41 is ready to merge.'],
+    ['a running session beats ready', { attempts: [s('done', 'review'), s('running', 'close-out')], waiting: noWait, tracker: tracker('started'), closeOut: { status: 'ready', pr: { number: 41 } } }, 'Close-out running for 58m.'],
+    ['a not-ready close-out stays idle', { attempts: [s('done', 'review')], waiting: noWait, tracker: tracker('started'), closeOut: { status: 'not-ready', pr: { number: 41 } } }, 'Last run: Review finished 1 hour ago · the only run'],
+    ['tracker not read (the state endpoint): never finished, no suffix', { attempts: [s('done', 'close-out')], waiting: noWait, tracker: null }, 'Last run: Close-out finished 1 hour ago · the only run'],
+    ['unknown kind falls back to stepKindWord', { attempts: [s('running', 'brand-new-kind')], waiting: noWait, tracker: null }, 'Brand-new-kind running for 58m.'],
   ];
   for (const [name, input, sentence] of cases) {
     test(name, () => {
@@ -301,10 +301,10 @@ describe('one finished rule: isTerminalState (LIN-3656)', () => {
   const ctxOf = (type) => ({ issue: { id: 'u1', identifier: 'LIN-50', title: 't', state: { name: type, type } }, parent: null, children: [], comments: [], stateTransitions: [] });
   for (const type of Object.keys(STATE_ORDER)) {
     test(`${type}: finished and guesses follow isTerminalState`, () => {
-      const model = buildTaskPageModel({ identifier: 'LIN-50', loops: [], ctx: ctxOf(type), enrichLoop, deriveSessionWaiting, now: NOW });
+      const model = buildTaskPageModel({ identifier: 'LIN-50', loops: [], ctx: ctxOf(type), enrichLoop, deriveRunWaiting, now: NOW });
       assert.equal(model.finished, isTerminalState(type));
       // LIN-4071: the finished sentence is written exactly when the tracker says finished (the ladder's word is gone).
-      const header = deriveHeader({ sessions: [], tracker: { state: { type }, finishedAt: null }, now: NOW });
+      const header = deriveHeader({ attempts: [], tracker: { state: { type }, finishedAt: null }, now: NOW });
       assert.equal(/^(Finished|Cancelled)\b/.test(header.sentence), isTerminalState(type));
     });
   }
@@ -319,32 +319,32 @@ describe('session rows', () => {
     const model = buildTaskPageModel({
       identifier: 'LIN-50',
       loops: [loop({ loopId: 'c', historyStatus: 'cancelled', agentState: 'complete' }), loop({ loopId: 'a', agentState: 'complete' })],
-      enrichLoop, deriveSessionWaiting, now: NOW,
+      enrichLoop, deriveRunWaiting, now: NOW,
     });
-    assert.deepEqual(model.sessions.map(s => s.state), ['cancelled', 'running']);
-    assert.deepEqual(model.sessions.map(s => s.loop.stepState), ['stopped', 'working'], 'the face reads the same step state');
+    assert.deepEqual(model.attempts.map(s => s.state), ['cancelled', 'running']);
+    assert.deepEqual(model.attempts.map(s => s.loop.stepState), ['stopped', 'working'], 'the face reads the same step state');
     assert.equal(model.live, true);
   });
 
   test('a blocked row is open and waiting until a follow-up supersedes it', () => {
     const blocked = loop({ loopId: 'b1', wakeMarker: 'blocked', waitingMessage: '[blocked] need a key', feedback: [{ message: '[blocked] need a key' }] });
-    const solo = buildTaskPageModel({ identifier: 'LIN-50', loops: [blocked], enrichLoop, deriveSessionWaiting, now: NOW });
-    assert.equal(solo.sessions[0].state, 'waiting');
-    assert.equal(solo.sessions[0].open, true);
-    assert.equal(solo.sessions[0].message, 'need a key', 'marker stripped');
+    const solo = buildTaskPageModel({ identifier: 'LIN-50', loops: [blocked], enrichLoop, deriveRunWaiting, now: NOW });
+    assert.equal(solo.attempts[0].state, 'waiting');
+    assert.equal(solo.attempts[0].open, true);
+    assert.equal(solo.attempts[0].message, 'need a key', 'marker stripped');
     assert.equal(solo.sentence, 'need a key', 'the wait names its own sentence');
 
-    const followed = buildTaskPageModel({ identifier: 'LIN-50', loops: [blocked, done({ loopId: 'f1', followUpTo: 'b1' })], enrichLoop, deriveSessionWaiting, now: NOW });
+    const followed = buildTaskPageModel({ identifier: 'LIN-50', loops: [blocked, done({ loopId: 'f1', followUpTo: 'b1' })], enrichLoop, deriveRunWaiting, now: NOW });
     // LIN-4622: the follow-up is a delivery of b1's step, and its [done] ended the step: b1 reads the step's state (was
     // `continued`, worded done). Still not waiting and not running.
-    assert.equal(followed.sessions[0].state, 'done', 'superseded: its step ended when the follow-up finished, not waiting and not running');
-    assert.equal(followed.sessions[0].loop.stepState, 'done', 'the face reads it too');
+    assert.equal(followed.attempts[0].state, 'done', 'superseded: its step ended when the follow-up finished, not waiting and not running');
+    assert.equal(followed.attempts[0].loop.stepState, 'done', 'the face reads it too');
     assert.notEqual(followed.sentence, 'need a key', 'a replied-to block never drives the header');
   });
 
-  describe('sessionMessage: the [blocked] question shows only while waiting (LIN-3504)', () => {
+  describe('attemptMessage: the [blocked] question shows only while waiting (LIN-3504)', () => {
     const question = { loopId: 'b1', wakeMarker: 'blocked', waitingMessage: '[blocked] need a key', feedback: [{ message: '[blocked] need a key' }] };
-    const msgs = (loops) => buildTaskPageModel({ identifier: 'LIN-50', loops, enrichLoop, deriveSessionWaiting, now: NOW }).sessions;
+    const msgs = (loops) => buildTaskPageModel({ identifier: 'LIN-50', loops, enrichLoop, deriveRunWaiting, now: NOW }).attempts;
 
     test('waiting: shows the question', () => {
       const [s] = msgs([loop(question)]);
@@ -384,14 +384,14 @@ describe('session rows', () => {
       assert.equal(s.message, null);
     });
 
-    test('sessionMessage never falls back to waitingMessage', () => {
-      assert.equal(sessionMessage(loop({ waitingMessage: '[blocked] stale' }), 'done'), null);
+    test('attemptMessage never falls back to waitingMessage', () => {
+      assert.equal(attemptMessage(loop({ waitingMessage: '[blocked] stale' }), 'done'), null);
     });
   });
 
-  describe('sessionMessage: the [pending] line shows only while parked (LIN-3513)', () => {
+  describe('attemptMessage: the [pending] line shows only while parked (LIN-3513)', () => {
     const parked = { loopId: 'p1', feedback: [{ message: '[pending] waiting on CI' }] };
-    const msgs = (loops) => buildTaskPageModel({ identifier: 'LIN-50', loops, enrichLoop, deriveSessionWaiting, now: NOW }).sessions;
+    const msgs = (loops) => buildTaskPageModel({ identifier: 'LIN-50', loops, enrichLoop, deriveRunWaiting, now: NOW }).attempts;
 
     test('running and parked: shows the line', () => {
       const [s] = msgs([loop(parked)]);
@@ -431,14 +431,14 @@ describe('session rows', () => {
       const [s] = msgs([loop({ ...parked, agentState: 'waiting' })]);
       assert.equal(s.state, 'running');
       assert.equal(s.message, 'waiting on CI');
-      assert.equal(sessionMessage(loop(parked), 'waiting'), 'waiting on CI');
+      assert.equal(attemptMessage(loop(parked), 'waiting'), 'waiting on CI');
     });
 
     test('direct: only a running state keeps the line', () => {
       for (const state of ['queued', 'continued', 'done', 'failed', 'closed', 'cancelled', 'expired', 'aborted']) {
-        assert.equal(sessionMessage(loop(parked), state), null, state);
+        assert.equal(attemptMessage(loop(parked), state), null, state);
       }
-      assert.equal(sessionMessage(loop(parked), 'running'), 'waiting on CI');
+      assert.equal(attemptMessage(loop(parked), 'running'), 'waiting on CI');
     });
   });
 
@@ -448,19 +448,19 @@ describe('session rows', () => {
       loops: [done({ loopId: 'p', kind: 'plan' }), done({ loopId: 'i', kind: 'implementation' }), done({ loopId: 'r', kind: 'review' }), done({ loopId: 'w', kind: 'wake' })],
       ctx: ctxFor('LIN-50'),
       evidence: { state: { status: 'ready', pr: { url: 'https://github.com/a/b/pull/1' } } },
-      enrichLoop, deriveSessionWaiting, now: NOW,
+      enrichLoop, deriveRunWaiting, now: NOW,
     });
     assert.equal(model.evidence.state.pr.url, 'https://github.com/a/b/pull/1');
-    assert.deepEqual(model.sessions.filter(s => 'evidenceHost' in s), [], 'no session carries the old slot flag');
+    assert.deepEqual(model.attempts.filter(s => 'evidenceHost' in s), [], 'no session carries the old slot flag');
   });
 
   test('[evidence] links are http(s) only', () => {
     const model = buildTaskPageModel({
       identifier: 'LIN-50',
       loops: [done({ telemetry: { producedArtifacts: [{ url: 'https://example.com/pr/1', label: 'PR' }, { url: 'javascript:alert(1)', label: 'x' }] } })],
-      enrichLoop, deriveSessionWaiting, now: NOW,
+      enrichLoop, deriveRunWaiting, now: NOW,
     });
-    assert.deepEqual(model.sessions[0].links, [{ url: 'https://example.com/pr/1', label: 'PR' }]);
+    assert.deepEqual(model.attempts[0].links, [{ url: 'https://example.com/pr/1', label: 'PR' }]);
   });
 });
 
@@ -475,7 +475,7 @@ describe('description and comments (LIN-3340)', () => {
       identifier: 'LIN-50',
       loops: [done()],
       ctx: ctxFor('LIN-50', { comments, description: 'The **description**.' }),
-      enrichLoop, deriveSessionWaiting, now: NOW,
+      enrichLoop, deriveRunWaiting, now: NOW,
     });
     assert.equal(model.description, 'The **description**.');
     assert.deepEqual(model.comments, [
@@ -485,7 +485,7 @@ describe('description and comments (LIN-3340)', () => {
   });
 
   test('no description and no comments is null/empty, not an error', () => {
-    const model = buildTaskPageModel({ identifier: 'LIN-50', loops: [], ctx: ctxFor('LIN-50'), enrichLoop, deriveSessionWaiting, now: NOW });
+    const model = buildTaskPageModel({ identifier: 'LIN-50', loops: [], ctx: ctxFor('LIN-50'), enrichLoop, deriveRunWaiting, now: NOW });
     assert.equal(model.description, null);
     assert.deepEqual(model.comments, []);
   });
@@ -565,7 +565,7 @@ describe('buildTaskStages (LIN-3356)', () => {
       sess('b4', 'implementation', 'done', 65, 80),
     ], { trackerType: 'completed' });
     assert.deepEqual(kinds(stages), ['implementation', 'review', 'implementation']);
-    assert.equal(stages[0].attempts, 3);
+    assert.equal(stages[0].attemptCount, 3);
     assert.deepEqual(stages[0].checkIns.map(c => c.loopId), ['w1', 'abort', 'w2']);
     assert.equal(stages[0].id, 'b1', 'keyed by the first session, stable when an attempt is added');
     assert.equal(stages[0].state, 'done', 'the LAST session decides');
@@ -579,7 +579,7 @@ describe('buildTaskStages (LIN-3356)', () => {
       sess('b2', 'implementation', 'running', 50),
     ], { trackerType: 'started' });
     assert.equal(two.startedAt, at(50), 'the second attempt, not the failed first');
-    assert.equal(two.attempts, 2);
+    assert.equal(two.attemptCount, 2);
     const untaken = sess('b2', 'implementation', 'queued', 50);
     untaken.loop = { takenAt: null, dispatchedAt: at(45) };
     const [fallback] = buildTaskStages([sess('b1', 'implementation', 'failed', 0, 10), untaken], { trackerType: 'started' });
@@ -618,7 +618,7 @@ describe('buildTaskStages (LIN-3356)', () => {
   test('a task of only orchestration rows keeps them as stages', () => {
     const stages = buildTaskStages([sess('c1', 'custom', 'done', 0, 3), sess('c2', 'custom', 'done', 4, 6)], { trackerType: 'completed' });
     assert.deepEqual(kinds(stages), ['custom'], 'two consecutive same-kind rows are one stage of two attempts');
-    assert.equal(stages[0].attempts, 2);
+    assert.equal(stages[0].attemptCount, 2);
     assert.equal(stages[0].checkIns.length, 0);
   });
 
@@ -632,7 +632,7 @@ describe('buildTaskStages (LIN-3356)', () => {
         assert.equal(alone[0].checkIns.length, 1, `${kind}: as a check-in`);
       } else if (kind === 'review') {
         assert.equal(alone.length, 1, 'review + review is one stage');
-        assert.equal(alone[0].attempts, 2);
+        assert.equal(alone[0].attemptCount, 2);
       } else {
         assert.equal(alone.length, 2, `${kind}: forms a stage`);
         assert.equal(alone[0].kind, kind);
@@ -662,7 +662,7 @@ describe('buildTaskStages (LIN-3356)', () => {
   });
 
   test('the model carries stages (no ahead stages: nothing ran, nothing is drawn, LIN-4103)', () => {
-    const model = buildTaskPageModel({ identifier: 'LIN-50', loops: [], ctx: ctxFor('LIN-50'), enrichLoop, deriveSessionWaiting, now: NOW });
+    const model = buildTaskPageModel({ identifier: 'LIN-50', loops: [], ctx: ctxFor('LIN-50'), enrichLoop, deriveRunWaiting, now: NOW });
     assert.equal(model.stages.length, 0);
   });
 });
@@ -687,7 +687,7 @@ describe('LIN-4621: a step with two deliveries asks with the delivery that asked
   test('the earlier delivery\'s summary does not replace the [blocked] question in the sentence or the card', () => {
     const a = { ...base, loopId: 'a', dispatchedAt: '2026-10-06T10:00:00.000Z', takenAt: '2026-10-06T10:01:00.000Z', resolvedAt: '2026-10-06T10:01:00.000Z', agentSummary: 'earlier summary text', wakeMarker: null, waitingMessage: null, feedback: [{ message: 'progress', timestamp: '2026-10-06T10:05:00.000Z' }] };
     const b = { ...base, loopId: 'b', dispatchedAt: '2026-10-06T10:10:00.000Z', takenAt: '2026-10-06T10:11:00.000Z', resolvedAt: '2026-10-06T10:11:00.000Z', wakeMarker: 'blocked', waitingMessage: '[blocked] need a key', feedback: [{ message: '[blocked] need a key', timestamp: '2026-10-06T10:12:00.000Z' }] };
-    const m = buildTaskPageModel({ identifier: 'LIN-50', loops: [a, b], enrichLoop, deriveSessionWaiting, now: new Date('2026-10-06T10:20:00.000Z') });
+    const m = buildTaskPageModel({ identifier: 'LIN-50', loops: [a, b], enrichLoop, deriveRunWaiting, now: new Date('2026-10-06T10:20:00.000Z') });
     assert.match(m.sentence, /need a key/);
     assert.doesNotMatch(m.sentence, /earlier summary text/);
     assert.match(String(m.question && m.question.waitingMessage), /need a key/);

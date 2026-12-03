@@ -25,23 +25,23 @@ const sess = (kind, state, over = {}) => ({
 
 describe('LIN-3991 — the header sentence says the failed stage (the page status is the gather\'s, LIN-4071)', () => {
   test('a failed first and only stage reads failed', () => {
-    const header = deriveHeader({ sessions: [sess('review', 'failed', { message: 'tests red' })], waiting: noWait, tracker: null, now: NOW });
+    const header = deriveHeader({ attempts: [sess('review', 'failed', { message: 'tests red' })], waiting: noWait, tracker: null, now: NOW });
     assert.equal(header.sentence, 'Last run: Review failed 30 minutes ago: tests red · the only run');
   });
 
   test('a cancelled stage (an Undo) is not a failure and does not read failed', () => {
-    const header = deriveHeader({ sessions: [sess('review', 'cancelled')], waiting: noWait, tracker: null, now: NOW });
+    const header = deriveHeader({ attempts: [sess('review', 'cancelled')], waiting: noWait, tracker: null, now: NOW });
     assert.doesNotMatch(header.sentence, /failed/);
   });
 
   test('a merge-ready task still reads ready over a failed stage, so the first poll agrees with the load', () => {
     const closeOut = { status: 'ready', pr: { number: 41 } };
-    const header = deriveHeader({ sessions: [sess('review', 'failed')], waiting: noWait, tracker: null, closeOut, now: NOW });
+    const header = deriveHeader({ attempts: [sess('review', 'failed')], waiting: noWait, tracker: null, closeOut, now: NOW });
     assert.deepEqual(header, { sentence: 'Approved. PR #41 is ready to merge.', sentenceAt: null });
   });
 
-  test('a task with no runs stays idle beside "No sessions yet."', () => {
-    assert.deepEqual(deriveHeader({ sessions: [], waiting: noWait, tracker: null, now: NOW }), { sentence: 'No sessions yet.', sentenceAt: null });
+  test('a task with no runs stays idle beside "No runs yet."', () => {
+    assert.deepEqual(deriveHeader({ attempts: [], waiting: noWait, tracker: null, now: NOW }), { sentence: 'No runs yet.', sentenceAt: null });
   });
 });
 
@@ -53,7 +53,7 @@ describe('LIN-3991 — the rendered pill says failed, in the error colour', () =
   });
 
   test('the idle pill is unchanged for a task with no runs', () => {
-    const html = renderTaskStatus({ sentence: 'No sessions yet.' });
+    const html = renderTaskStatus({ sentence: 'No runs yet.' });
     assert.match(html, /status-pill--queued task-status-pill[^>]*>(<span[^>]*><\/span>)idle</);
   });
 });

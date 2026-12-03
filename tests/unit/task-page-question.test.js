@@ -23,7 +23,7 @@ import { bodyOf } from './helpers/task-page-body.js';
 import { buildTaskPageModel } from '../../lib/task-page-loader.js';
 import { gatherTaskStates } from '../../lib/home-row-states.js';
 import { pageStatusOf } from '../../lib/task-state.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 import { standingOfLoops, openQuestionRowsOf } from './helpers/question-records.js';
 import { rulingStandingFromQuestions } from '../../lib/ruling-standing.js';
 import { NOW, PAGE_OPTIONS, loop } from './helpers/task-page-loop.js';
@@ -42,14 +42,14 @@ const bareBlocked = (over) => loop({ loopId: 'impl-2', wakeMarker: 'blocked', wa
 const STATES = new WeakMap();
 const stateOf = (loops, { ctx = null, ruling = standingOfLoops(loops, { urlKey: URL_KEY }) }) => {
   const type = ctx?.issue?.state?.type ?? 'started';
-  return gatherTaskStates({ roots: [{ issue: { identifier: 'LIN-50', state: { type } }, children: [] }], loops, ruling, at: NOW, enrichLoop, deriveSessionWaiting }).states.get('LIN-50');
+  return gatherTaskStates({ roots: [{ issue: { identifier: 'LIN-50', state: { type } }, children: [] }], loops, ruling, at: NOW, enrichLoop, deriveRunWaiting }).states.get('LIN-50');
 };
 
 // The page-load path (LIN-4038): the loader gives the model the workspace's question standing.
 // LIN-4538: the question section reads question records (questionRecords, routes/task-page.js); the standing reads the same questions.
 function model(loops, { ruling = standingOfLoops(loops, { urlKey: URL_KEY }), questionRecords = openQuestionRowsOf(loops), ...over } = {}) {
   const m = buildTaskPageModel({
-    identifier: 'LIN-50', loops, ctx: null, enrichLoop, deriveSessionWaiting, ruling, now: NOW, ...over,
+    identifier: 'LIN-50', loops, ctx: null, enrichLoop, deriveRunWaiting, ruling, now: NOW, ...over,
   });
   m.questionRecords = questionRecords;
   STATES.set(m, stateOf(loops, { ctx: over.ctx ?? null, ruling }));

@@ -2,27 +2,27 @@
  * Observation Page Client-Side Logic (LIN-595).
  *
  * The first-class autopilot Observation page. The poll source is the Mongo-only
- * sessionId-grouped feed (/api/dashboard/sessions) — the LIN-591 session spine, a
+ * runId-grouped feed (/api/dashboard/sessions) — the LIN-591 run spine, a
  * seed/epic with its descended + spun-off tasks — NOT the older per-task issue
  * grouping. Everything below is presentation:
  *
  * - Status banner: one at-a-glance line (active / done / errors), refreshed each poll.
- * - Level 1: a feed of ACTIVE sessions; a collapsible ARCHIVE of completed sessions
+ * - Level 1: a feed of ACTIVE runs; a collapsible ARCHIVE of completed runs
  *   (with a count) below. Both sorted by most-recent activity (server-sorted).
- * - Level 2 session card (collapsed): status pill, run id + seed task title, the
+ * - Level 2 run card (collapsed): status pill, run id + seed task title, the
  *   one-sentence summary (LIN-592), runtime + model (LIN-594), and a per-worker-run
  *   progress bar (the live segment pulses). Expanding shows a status line + the
  *   Level-3 body.
- * - Level 3 body (drill-down): the tasks the session touched, each with its
+ * - Level 3 body (drill-down): the tasks the run touched, each with its
  *   relationship neighborhood (session-context, LIN-593) and best-effort live
- *   Linear state (lazy hydration); under each task its worker-session tree, where
+ *   Linear state (lazy hydration); under each task its worker-run tree, where
  *   a node shows phase / recap / metric chips and expands to the activity log,
  *   produced-artifact links, and next steps (run-summary + telemetry, LIN-594).
  * - Workspace chips: pure client-side filter over already-merged data (no refetch).
  *
- * Cost contract (LIN-595): the poll never spends an LLM call. Session AND per-run
+ * Cost contract (LIN-595): the poll never spends an LLM call. Run AND per-run
  * summaries are fetched lazily, once each, and never auto-generated (we peek
- * `?cachedOnly=1`); a live session's status line is the endpoint's cheap,
+ * `?cachedOnly=1`); a live run's status line is the endpoint's cheap,
  * generation-free proxy. LLM generation happens only on an explicit button. Linear
  * hydration and the relationship graph are drill-down-only — never on the feed poll.
  *
@@ -34,7 +34,7 @@
  * common.js globals it reads are in place before its DOMContentLoaded listener (`init`) runs.
  */
 
-import { fmtDuration } from '../lib/time-words.js';
+import { fmtDuration, activeWindowWords } from '../lib/time-words.js';
 import { renderQuestionRecordCard } from '../lib/question-record-card.js';
 import { holdsCard } from './question-records.js';
 import { taskPageHref } from '../lib/task-page-href.js';
@@ -47,11 +47,11 @@ let visibilityHandler = null;
 const POLL_MS = 5000;
 const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// Active vs Archive split (LIN-631): recency-only, mirrored EXACTLY from the
-// server (routes/dashboard-session-state.js ACTIVE_WINDOW_MS + the recentlyActive
-// predicate), so both sides bucket a session the same way. LIN-4622: a display
-// window only; whether a run is idle is the server's (`stale`, 15 minutes).
-const ACTIVE_WINDOW_MS = 24 * 60 * 60 * 1000; // 24h
+// Active vs Archive split (LIN-631): recency-only, by the server's window
+// (routes/dashboard-run-state.js ACTIVE_TAB_WINDOW_MS, sent as the page's
+// `activeTabWindowMs`), so both sides bucket a run the same way. LIN-4622: a
+// display window only; whether a run is idle is the server's (`stale`, 15
+// minutes). LIN-4617: the page keeps no copy of the constant.
 const ARCHIVE_PAGE_SIZE = 30;               // archive "load more" page size
 
 // LIN-2184 (H5, beat 4): the feed card's decision-case excerpt budget. The
@@ -94,7 +94,7 @@ let archiveOpen = false;
 const VIEWS = ['runs', 'questions'];
 // Which runs the feed shows (LIN-3983). 'autopilot' is the default and reads the
 // cheap materialized feed; 'standalone' and 'all' read the sessions source
-// (`?view=sessions`, live) and filter on each session's `standalone` flag.
+// (`?view=sessions`, live) and filter on each run's `standalone` flag.
 const FILTERS = ['autopilot', 'standalone', 'all'];
 let currentView = 'runs';
 let currentFilter = 'autopilot';
@@ -111,7 +111,7 @@ let openLoopIds = null;
 // The last rulings payload this page painted, so a view change repaints it at once.
 let lastRulings = null;
 // Standalone waiting runs the feed does not carry under the autopilot filter
-// (decision 8, LIN-3983): sessionId → session, from the sessions source, read on
+// (decision 8, LIN-3983): runId → run, from the sessions source, read on
 // its own slower timer so the feed's 5 s poll never pays for it.
 const standaloneWaitSupplement = new Map();
 const SUPPLEMENT_POLL_MS = 30000;
@@ -119,39 +119,39 @@ let supplementId = null;
 
 // Archive pagination state (LIN-631). The live poll always refreshes the first
 // page (offset 0); "load more" requests subsequent offsets and those extra
-// sessions persist across polls instead of being clobbered by the next refresh.
+// runs persist across polls instead of being clobbered by the next refresh.
 let archiveTotal = 0;                       // server-reported full archive size
 let archiveOffset = ARCHIVE_PAGE_SIZE;      // next offset to request via load-more
 let archiveLoading = false;
-const loadedArchiveIds = new Set();         // sessionIds pulled in via load-more
+const loadedArchiveIds = new Set();         // runIds pulled in via load-more
 
 // Live data + view state preserved across polls.
-const sessionIndex = new Map();            // sessionId → session payload
-const activeCards = new Map();             // sessionId → <li>
-const recentCards = new Map();             // sessionId → <li>
-const expandedSessions = new Set();        // sessionId
-const summaryState = new Map();            // sessionId → { live, outcome, statusLine, pending }
-const summaryFetched = new Set();          // sessionId already peeked/fetched this session sig
-const knownSessions = new Set();           // sessionId (for new-row animation)
+const runIndex = new Map();            // runId → run payload
+const activeCards = new Map();             // runId → <li>
+const recentCards = new Map();             // runId → <li>
+const expandedRuns = new Set();        // runId
+const summaryState = new Map();            // runId → { live, outcome, statusLine, pending }
+const summaryFetched = new Set();          // runId already peeked/fetched this session sig
+const knownRuns = new Set();           // runId (for new-row animation)
 
 // ─── Level-3 drill-down state (LIN-595 Session B) ───────────────────────────────
-// All lazy and drill-down-only: nothing here is fetched until a session is opened.
-const contextState = new Map();            // sessionId → { pending, graph, error }
-const contextFetched = new Set();          // sessionId (context fetched once per drill-in)
+// All lazy and drill-down-only: nothing here is fetched until a run is opened.
+const contextState = new Map();            // runId → { pending, graph, error }
+const contextFetched = new Set();          // runId (context fetched once per drill-in)
 const hydrationState = new Map();          // `${wsUrlKey}::${identifier}` → { state, labels, url, hydrated }
 const hydrationFetched = new Set();        // `${wsUrlKey}::${identifier}` (one Linear hit per task per drill-in)
 // RESIDUAL drill-in fallback for the server-owned `done-with-warning` (LIN-749/
-// LIN-1258): terminal+error sessions the server did NOT hydrate this poll (cap-
+// LIN-1258): terminal+error runs the server did NOT hydrate this poll (cap-
 // overflow / hydration unavailable) still arrive as 'error'; a drill-down that
-// finds the touched task Done records the sessionId here so `displayStatus`
+// finds the touched task Done records the runId here so `displayStatus`
 // upgrades it. Persisted so the upgrade survives later polls that re-emit
-// 'error'. Sessions the server already resolved arrive as 'done-with-warning'
+// 'error'. Runs the server already resolved arrive as 'done-with-warning'
 // and never enter this set (the ensureHydration guard keys on 'error'), so the
 // two paths can't double-apply — the server value is the single source of truth.
-const warnedSessions = new Set();          // sessionId
-const runSummaryState = new Map();         // loopId → { pending, outcome, next, error }
-const runSummaryFetched = new Set();       // loopId (peeked once per run signature)
-const expandedRuns = new Set();            // loopId (worker-node drill-down)
+const warnedRuns = new Set();          // runId
+const segmentSummaryState = new Map();         // loopId → { pending, outcome, next, error }
+const segmentSummaryFetched = new Set();       // loopId (peeked once per run signature)
+const expandedSegments = new Set();            // loopId (worker-node drill-down)
 
 const PROVENANCE_LABEL = { seed: 'seed', descended: 'descended', 'spun-off': 'spun-off' };
 
@@ -159,14 +159,14 @@ const PROVENANCE_LABEL = { seed: 'seed', descended: 'descended', 'spun-off': 'sp
 //
 // The theme's run-status StatusPill/SegmentBar own exactly four colours
 // (running=amber, done=green, error=red, queued=slate). The live page carries
-// six session statuses and five run states, so both are mapped down here — the
+// six run statuses and five run states, so both are mapped down here — the
 // SINGLE source of truth reused by the pill, the progress bar, and the workspace
 // health dot, so a card and a chip can never disagree. No 5th colour is minted:
 // `done-with-warning` stays a `done` pill plus an additive ⚠ marker, `stale`
 // borrows the inert slate/queued treatment, and non-terminal `waiting` lands in
 // the amber running-family with its own title (never colour-alone vs queued-slate).
 
-// Session status (routes/dashboard.js deriveSessionStatus) → pill variant + label. The labels are
+// Run status (routes/dashboard.js deriveRunStatus) → pill variant + label. The labels are
 // the task page's own words (lib/render-task-page.js STATUS_PILL: done / waiting / running / failed /
 // idle), so one state is named the same on both pages. `waiting` lands in the amber running-family
 // with its own label; the label carries the meaning, never colour alone. `warn` adds the ⚠ marker.
@@ -174,7 +174,7 @@ const PROVENANCE_LABEL = { seed: 'seed', descended: 'descended', 'spun-off': 'sp
 // stand in only for a payload that carries none, and they are the shared words (lib/state-words.js, a shared leaf), never
 // spelled here (finding-8dfdc4b3, lesson LIN-4552). `stopped` is a run the step-state rule says stopped. `stale` (idle)
 // is a recency flag, not a state (`IDLE_WORD`).
-const SESSION_PILL = {
+const RUN_PILL = {
   'in-progress':       { variant: 'running', label: STATE_WORDS.working },
   waiting:             { variant: 'running', label: STATE_WORDS['needs-you'] },
   done:                { variant: 'done',    label: STATE_WORDS.done },
@@ -188,7 +188,7 @@ const SESSION_PILL = {
 // `AGENT_STATE_OF_STEP`; LIN-4623 deleted the per-row effectiveAgentState it named) → segment cell + phase-node state.
 // LIN-4622: the server decides it from the step-state rule and sends the word (`words`); `stopped` is a run the rule
 // shows stopped (a quiet one under a finished run), never running.
-const RUN_STATE = {
+const SEGMENT_STATE = {
   queued:   { state: 'queued',  label: STATE_WORDS.queued },
   running:  { state: 'running', label: STATE_WORDS.working,  live: true },
   waiting:  { state: 'running', label: STATE_WORDS['needs-you'], live: true },
@@ -201,8 +201,8 @@ const RUN_STATE = {
 // label sits beside it, so state is never conveyed by glyph/colour alone).
 const NODE_GLYPH = { done: '✓', error: '✕', running: '◐', queued: '○' };
 
-function runState(agentState, words = null) {
-  const m = RUN_STATE[agentState] || { state: 'queued', label: agentState || STATE_WORDS.queued };
+function segmentState(agentState, words = null) {
+  const m = SEGMENT_STATE[agentState] || { state: 'queued', label: agentState || STATE_WORDS.queued };
   return words ? { ...m, label: words } : m;
 }
 
@@ -224,18 +224,18 @@ function isDoneState(state) {
 // rendered status is resolved (every render site routes through it).
 //
 // The server now OWNS `done-with-warning` (LIN-1258): its bounded feed hydration
-// feeds a real `taskDone` into `deriveSessionStatus`, so an eligible errored-
-// terminal session already arrives as `status === 'done-with-warning'` on the
+// feeds a real `taskDone` into `deriveRunStatus`, so an eligible errored-
+// terminal run already arrives as `status === 'done-with-warning'` on the
 // `/api/dashboard/sessions` payload — and it passes through here UNCHANGED (the
 // server value is authoritative; this function never downgrades or recomputes
 // it). The one client upgrade below is now a RESIDUAL FALLBACK only: it fires
-// solely for sessions the server did NOT hydrate this poll (cap-overflow beyond
+// solely for runs the server did NOT hydrate this poll (cap-overflow beyond
 // FEED_HYDRATION_CAP, or hydration unavailable), which still arrive as 'error',
-// and only after a drill-in recorded the touched-task Done in `warnedSessions`.
+// and only after a drill-in recorded the touched-task Done in `warnedRuns`.
 // Because that branch keys on `status === 'error'`, a server `done-with-warning`
 // skips it — so there is exactly one source of truth, never a double upgrade.
 function displayStatus(s) {
-  if (s.terminal && s.status === 'error' && warnedSessions.has(s.sessionId)) {
+  if (s.terminal && s.status === 'error' && warnedRuns.has(s.runId)) {
     return 'done-with-warning';
   }
   return s.status;
@@ -290,23 +290,25 @@ function feedShowsSeveralWorkspaces() {
   return (observationData?.workspaces || []).filter((w) => isVisibleWs(w.urlKey)).length > 1;
 }
 
-function passesFilter(session) {
-  return isVisibleWs(session.workspaceUrlKey);
+function passesFilter(run) {
+  return isVisibleWs(run.workspaceUrlKey);
 }
 
-// Recency-only Active/Archive predicate (LIN-631) — mirrors the server
-// (routes/dashboard.js recentlyActive) exactly: Active iff touched within 24h,
-// regardless of terminal state.
-function isRecentlyActive(session) {
-  const t = Date.parse(session.lastActivity);
-  return Number.isFinite(t) && (Date.now() - t) <= ACTIVE_WINDOW_MS;
+// Recency-only Active/Archive predicate (LIN-631), the server's rule
+// (routes/dashboard-feed.js inActiveTabAt) over the server's window: the Active
+// tab iff touched within `activeTabWindowMs`, regardless of terminal state. A
+// display window, not a notion of activity (LIN-4617).
+function inActiveTab(run) {
+  const windowMs = observationData && observationData.activeTabWindowMs;
+  const t = Date.parse(run.lastActivity);
+  return Number.isFinite(t) && Number.isFinite(windowMs) && (Date.now() - t) <= windowMs;
 }
 
 // The runs filter (LIN-3983). Autopilot is the feed without standalone runs;
 // standalone is only those; all is every run the source carries.
-function passesRunFilter(session) {
-  if (currentFilter === 'standalone') return !!session.standalone;
-  if (currentFilter === 'autopilot') return !session.standalone;
+function passesRunFilter(run) {
+  if (currentFilter === 'standalone') return !!run.standalone;
+  if (currentFilter === 'autopilot') return !run.standalone;
   return true;
 }
 
@@ -318,20 +320,15 @@ function feedKey() {
   return currentFilter === 'autopilot' ? 'runs:autopilot' : 'runs:sessions';
 }
 
-function shortSessionId(id) {
-  const s = String(id || '');
-  return s.length > 8 ? s.slice(0, 8) : s;
-}
-
-// Per-session page link (LIN-1019). The feed expands sessions in place, but the
-// human follow-up reply box (LIN-1004) lives ONLY on the dedicated session
+// Per-run page link (LIN-1019). The feed expands runs in place, but the
+// human follow-up reply box (LIN-1004) lives ONLY on the dedicated run
 // route — so a "waiting on you" card was a dead end with no click-path to reply.
-// Link to the session's OWN workspace: the feed is cross-workspace merged and the
-// :sessionId route 404s a cross-workspace id. Returns '' when either key is
+// Link to the run's OWN workspace: the feed is cross-workspace merged and the
+// :runId route 404s a cross-workspace id. Returns '' when either key is
 // missing so the affordance drops out rather than pointing at a broken URL.
-function sessionHref(s) {
+function runPageHref(s) {
   const ws = s && s.workspaceUrlKey;
-  const id = s && s.sessionId;
+  const id = s && s.runId;
   if (!ws || !id) return '';
   return `/workspace/${encodeURIComponent(ws)}/observation/run/${encodeURIComponent(id)}`;
 }
@@ -345,28 +342,28 @@ function formatRuntime(runtime) {
 
 // A signature that changes when anything the card displays changes — drives
 // minimal re-render and gates the one-time summary fetch.
-function sessionSignature(s) {
-  return [displayStatus(s), s.runCount, s.lastActivity,
-    s.runs.map(r => `${r.loopId}:${r.agentState}`).join(',')].join('|');
+function runSignature(s) {
+  return [displayStatus(s), s.segmentCount, s.lastActivity,
+    s.segments.map(r => `${r.loopId}:${r.agentState}`).join(',')].join('|');
 }
 
-// ─── Session cards (Level 2) ──────────────────────────────────────────────────
+// ─── Run cards (Level 2) ──────────────────────────────────────────────────
 
 // The worker-run progress bar: one equal cell per run, from the shared segment bar (`window.renderSegmentBar`),
 // with the count in words beside it (LIN-3983 PR 2). The feed carries no stages, so a cell is a run.
 function renderProgressBar(s) {
-  if (!s.runs.length) {
+  if (!s.segments.length) {
     return `<div class="obs-progress-row">${window.renderSegmentBar({
       segments: [{ state: 'empty', title: 'no worker runs yet' }], ariaLabel: 'no worker runs yet', className: 'obs-progress'
     })}</div>`;
   }
-  const segments = s.runs.map(r => {
-    const m = runState(r.agentState, r.words);
+  const segments = s.segments.map(r => {
+    const m = segmentState(r.agentState, r.words);
     const title = `${r.issueIdentifier || 'run'}${r.stageWord ? ' · ' + r.stageWord : ''} — ${m.label}`;
     return { state: m.state, title, live: m.live };
   });
-  const total = s.runCount || s.runs.length;
-  const done = s.runs.filter(isTerminalRun).length;
+  const total = s.segmentCount || s.segments.length;
+  const done = s.segments.filter(isTerminalSegment).length;
   const words = `${done} of ${total} ${total === 1 ? 'run' : 'runs'} finished`;
   return `<div class="obs-progress-row">${window.renderSegmentBar({ segments, ariaLabel: words, className: 'obs-progress' })}`
     + `<span class="obs-progress-count">${escapeHtml(words)}</span></div>`;
@@ -420,8 +417,8 @@ function renderWaitingSummary(s) {
   const caseHtml = excerpt && excerpt !== sentence
     ? ` <span class="obs-summary-decision-excerpt">${escapeHtml(excerpt)}</span>`
     : '';
-  // The direct path out of the dead-end (LIN-1019): a reply CTA straight to the session page.
-  const href = sessionHref(s);
+  // The direct path out of the dead-end (LIN-1019): a reply CTA straight to the run page.
+  const href = runPageHref(s);
   const reply = href ? ` <a class="obs-summary-reply" href="${escapeHtml(href)}">reply →</a>` : '';
   return `<span class="obs-summary-line obs-summary-waiting">${escapeHtml(sentence)}${caseHtml}${reply}</span>`;
 }
@@ -429,27 +426,27 @@ function renderWaitingSummary(s) {
 // One sentence per card, saying what the run is doing, and never the pill's own words (LIN-3983 PR 2):
 // the state is the pill, the summary says the rest.
 function renderSummaryLine(s) {
-  const st = summaryState.get(s.sessionId);
+  const st = summaryState.get(s.runId);
   if (st && st.pending) return `<span class="obs-summary-line obs-summary-pending">summarising…</span>`;
   if (st && st.outcome) return `<span class="obs-summary-line">${escapeHtml(st.outcome)}</span>`;
-  // Staleness takes precedence over the "live" status line so an idle session (quiet for 15 minutes, LIN-4622) is
+  // Staleness takes precedence over the "live" status line so an idle run (quiet for 15 minutes, LIN-4622) is
   // not shown as a live one (Bug 3, LIN-608).
   if (s.stale) return `<span class="obs-summary-line obs-summary-dim">No activity for over 15 minutes</span>`;
   // "Waiting on you" (LIN-1005) beats the generic live status line — it is the
-  // "this session needs you" signal — but sits under stale to match the server's
-  // deriveSessionStatus ordering (an idle session is not shown as waiting).
+  // "this run needs you" signal — but sits under stale to match the server's
+  // deriveRunStatus ordering (an idle run is not shown as waiting).
   if (s.waiting) return renderWaitingSummary(s);
   // LIN-2244: parked on a wait (LIN-4558: a child run, a sub-agent, a background task or a scheduled wakeup), in the
   // same words as the run page and Live Console: what it waits on, when the runner's lines say. Checked before the
   // status-line branches so a stale-looking line can't paper over a genuinely stalled wait.
-  const parkedWait = sessionParkedWait(s);
+  const parkedWait = runParkedWait(s);
   if (parkedWait) {
     const head = parkedWait.what ? `Waiting on ${parkedWait.what}` : 'Waiting';
     return `<span class="obs-summary-line obs-summary-parked">${escapeHtml(head)} · since ${escapeHtml(relativeTime(parkedWait.since))}</span>`;
   }
   if (!s.terminal) return runningSummary(s, st);
   // Terminal but no cached summary → offer to generate (explicit spend only). A failed run says where it stopped first.
-  const gen = `<button type="button" class="obs-summary-gen" data-session="${escapeHtml(s.sessionId)}">summarise this session</button>`;
+  const gen = `<button type="button" class="obs-summary-gen" data-session="${escapeHtml(s.runId)}">summarise this run</button>`;
   if (displayStatus(s) === 'error') {
     return `<span class="obs-summary-line obs-summary-dim">${escapeHtml(stageNoun(s))}, last activity ${escapeHtml(relativeTime(s.lastActivity))}</span> ${gen}`;
   }
@@ -458,31 +455,31 @@ function renderSummaryLine(s) {
 
 /**
  * LIN-2243: a worker-lane's ticket walk lives on its ONE run's telemetry
- * (`runs[].ticketWalk`) — session-level aggregation is inert on this lean
- * feed for the same pre-existing reason `resources`/`model` are (the session
+ * (`segments[].ticketWalk`) — run-level aggregation is inert on this lean
+ * feed for the same pre-existing reason `resources`/`model` are (the run
  * assembly re-flattens `loop.feedback`, which the lean projection already
  * dropped). Read it off the run instead of `s.ticketWalk` so the card works
  * on the feed poll, not just on a full (non-lean) read.
  *
- * @param {Object} s - session payload
+ * @param {Object} s - run payload
  * @returns {Array|null}
  */
 function laneTicketWalk(s) {
-  const run = (s.runs || []).find(r => Array.isArray(r.ticketWalk) && r.ticketWalk.length);
-  return run ? run.ticketWalk : null;
+  const segment = (s.segments || []).find(r => Array.isArray(r.ticketWalk) && r.ticketWalk.length);
+  return segment ? segment.ticketWalk : null;
 }
 
 /**
  * LIN-2244: same lean-feed reasoning as `laneTicketWalk` above — a run's own
  * `parkedWait` (built from raw feedback before the lean drop) is what's
- * reliable on this feed, not a session-level field.
+ * reliable on this feed, not a run-level field.
  *
- * @param {Object} s - session payload
+ * @param {Object} s - run payload
  * @returns {{since: string|null, latest: string|null}|null}
  */
-function sessionParkedWait(s) {
-  const run = (s.runs || []).find(r => r.parkedWait);
-  return run ? run.parkedWait : null;
+function runParkedWait(s) {
+  const segment = (s.segments || []).find(r => r.parkedWait);
+  return segment ? segment.parkedWait : null;
 }
 
 /**
@@ -524,14 +521,14 @@ function multiWorkspace() {
   return (observationData?.workspaces || []).length > 1;
 }
 
-function fillSessionHead(li, s) {
+function fillRunHead(li, s) {
   const status = displayStatus(s);
-  const known = SESSION_PILL[status] || { variant: 'queued', label: status || '' };
+  const known = RUN_PILL[status] || { variant: 'queued', label: status || '' };
   // LIN-4622: the server's word for the run's state; a client-side done-with-warning upgrade keeps its own.
   const pill = s.stateWords && status === s.status && status !== 'stale' ? { ...known, label: s.stateWords } : known;
   // A card is named by its task, else by its goal's stand-in: never by its id (LIN-3983 PR 2). The
   // payload carries no goal, so an untitled run reads "Untitled run" and says when it started.
-  // LIN-4555: a run dispatched on its own has no anchor, so the feed sends no seedIssue (lib/pipeline-loops.js _assembleSession);
+  // LIN-4555: a run dispatched on its own has no anchor, so the feed sends no seedIssue (lib/pipeline-loops.js _assembleRun);
   // the one task it touched is still its task. Without this the card put the TITLE in the identifier cell (mono, the face for
   // machine facts) and showed no identifier at all.
   const touched = Array.isArray(s.tasksTouched) ? s.tasksTouched : [];
@@ -577,7 +574,7 @@ function fillSessionHead(li, s) {
       <div class="obs-session-side">
         ${statusPillHtml(pill.variant, pill.label, { warn: pill.warn })}
         ${updated}
-        ${sessionHref(s) ? `<a class="obs-session-open" href="${escapeHtml(sessionHref(s))}" aria-label="Open session page">open ↗</a>` : ''}
+        ${runPageHref(s) ? `<a class="obs-session-open" href="${escapeHtml(runPageHref(s))}" aria-label="Open run page">open ↗</a>` : ''}
       </div>
     </div>
     <span class="obs-session-summary">${renderSummaryLine(s)}</span>
@@ -589,21 +586,21 @@ function fillSessionHead(li, s) {
 // Disclosure control (LIN-928, design §7): the header is no longer the toggle —
 // a dedicated control below the meta/progress row owns expand/collapse, with NO
 // caret on the header. The count is the real number of worker runs the card will
-// render (one node per run in `runsByTask`), not a flattened phase list. The
+// render (one node per run in `segmentsByTask`), not a flattened phase list. The
 // show/hide label swaps via the `.is-open` class (CSS), so this markup is
 // expansion-state-agnostic and re-renders cleanly on every poll.
 function renderDisclosure(s) {
-  const n = s.runs.length;
+  const n = s.segments.length;
   const show = n ? `Show run detail · ${n} run${n === 1 ? '' : 's'}` : 'Show run detail';
   return `<button type="button" class="obs-disc" data-testid="obs-session-disclosure" aria-expanded="false">`
     + `<span class="obs-disc-show">${escapeHtml(show)}</span>`
     + `<span class="obs-disc-hide">Hide run detail</span></button>`;
 }
 
-function makeSessionCard(s) {
+function makeRunCard(s) {
   const li = document.createElement('li');
   li.className = 'obs-session';
-  li.dataset.session = s.sessionId;
+  li.dataset.session = s.runId;
   // The whole head is the toggle target (LIN-944), widening the reach of the
   // `.obs-disc` control so the entire collapsed card face is tappable (a touch
   // win on mobile). `.obs-disc` stays rendered as the labelled, keyboard-focusable
@@ -623,90 +620,90 @@ function makeSessionCard(s) {
     // interactive control except `.obs-disc` (which is the intended affordance).
     // Today the only such control is `.obs-summary-gen` (also self-stopPropagation).
     if (e.target.closest('button:not(.obs-disc), a[href]')) return;
-    toggleSession(s.sessionId);
+    toggleRun(s.runId);
   });
   // Delegated Level-3 interactions inside the body (re-rendered on every poll, so
   // per-node listeners would leak — delegate once on the stable body element).
   body.addEventListener('click', (e) => {
     const gen = e.target.closest('.obs-run-gen');
-    if (gen) { e.stopPropagation(); generateRunSummary(s.sessionId, gen.dataset.loop); return; }
+    if (gen) { e.stopPropagation(); generateSegmentSummary(s.runId, gen.dataset.loop); return; }
     const workerHead = e.target.closest('.obs-worker-head');
-    if (workerHead) { toggleRun(s.sessionId, workerHead.dataset.loop); }
+    if (workerHead) { toggleSegment(s.runId, workerHead.dataset.loop); }
   });
   return li;
 }
 
-function applySessionState(li, s) {
+function applyRunState(li, s) {
   li.dataset.status = displayStatus(s);
-  const expanded = expandedSessions.has(s.sessionId);
+  const expanded = expandedRuns.has(s.runId);
   // The disclosure control (not the head) owns the expanded state (LIN-928).
   const disc = li.querySelector('.obs-disc');
   if (disc) disc.setAttribute('aria-expanded', expanded ? 'true' : 'false');
   li.classList.toggle('is-open', expanded);
   const body = li.querySelector('.obs-session-body');
   body.hidden = !expanded;
-  if (expanded && body.dataset.sig !== sessionSignature(s)) {
-    renderSessionBody(body, s);
+  if (expanded && body.dataset.sig !== runSignature(s)) {
+    renderRunBody(body, s);
   }
 }
 
-function diffSessionList(listId, emptyId, cardMap, sessions) {
+function diffRunList(listId, emptyId, cardMap, runs) {
   const list = document.getElementById(listId);
   const empty = document.getElementById(emptyId);
   if (!list) return;
 
-  const nextKeys = new Set(sessions.map(s => s.sessionId));
+  const nextKeys = new Set(runs.map(s => s.runId));
   for (const [key, el] of cardMap) {
     if (!nextKeys.has(key)) { el.remove(); cardMap.delete(key); }
   }
 
-  for (const s of sessions) {
-    let el = cardMap.get(s.sessionId);
+  for (const s of runs) {
+    let el = cardMap.get(s.runId);
     const isNew = !el;
-    if (!el) { el = makeSessionCard(s); cardMap.set(s.sessionId, el); }
-    fillSessionHead(el, s);
+    if (!el) { el = makeRunCard(s); cardMap.set(s.runId, el); }
+    fillRunHead(el, s);
     wireSummaryGen(el, s);
-    applySessionState(el, s);
+    applyRunState(el, s);
     // Q5 (LIN-783): freeze list position while a card is being read. Every poll
     // otherwise re-appends cards, so a card could jump mid-read as its activity
     // ranking changes. LIN-964: freeze the WHOLE list — not just the expanded
     // card — while any card is expanded. Skipping only the expanded card actually
     // *caused* the reorder: re-appending every other card around it floated the
     // expanded card to the top on the next poll. Freezing every already-placed
-    // card while `expandedSessions.size > 0` holds the visible order stable;
+    // card while `expandedRuns.size > 0` holds the visible order stable;
     // genuinely new cards still append (and animate) at the end, and the removal
     // loop above still runs, so a card that ends can still leave.
-    const frozen = !isNew && expandedSessions.size > 0 && el.parentNode === list;
+    const frozen = !isNew && expandedRuns.size > 0 && el.parentNode === list;
     if (!frozen) list.appendChild(el);
-    if (isNew && !knownSessions.has(s.sessionId) && !REDUCED_MOTION) {
+    if (isNew && !knownRuns.has(s.runId) && !REDUCED_MOTION) {
       el.classList.add('cell-new');
       setTimeout(() => el.classList.remove('cell-new'), 1200);
     }
-    knownSessions.add(s.sessionId);
+    knownRuns.add(s.runId);
     maybeFetchSummary(s);
   }
 
-  if (empty) empty.classList.toggle('hidden', sessions.length > 0);
+  if (empty) empty.classList.toggle('hidden', runs.length > 0);
 }
 
 function renderFeeds() {
-  const sessions = [...sessionIndex.values()].filter(passesFilter).filter(passesRunFilter);
+  const runs = [...runIndex.values()].filter(passesFilter).filter(passesRunFilter);
   // One Active/Archive rule for every filter (LIN-631, LIN-3983), mirroring the
-  // server's splitSessionsFeed: Active iff touched within 24h, else Archive,
-  // regardless of terminal state. Old non-terminal sessions land in Archive,
+  // server's splitRunsFeed: Active iff touched within the server's window, else Archive,
+  // regardless of terminal state. Old non-terminal runs land in Archive,
   // where the stale render branch still labels them.
-  const active = sessions.filter(isRecentlyActive);
-  const recent = sessions.filter(s => !isRecentlyActive(s));
-  diffSessionList('obs-active', 'obs-active-empty', activeCards, active);
-  diffSessionList('obs-recent', 'obs-recent-empty', recentCards, recent);
+  const active = runs.filter(inActiveTab);
+  const recent = runs.filter(s => !inActiveTab(s));
+  diffRunList('obs-active', 'obs-active-empty', activeCards, active);
+  diffRunList('obs-recent', 'obs-recent-empty', recentCards, recent);
 
   // Active-section eyebrow live count (LIN-929): design §3.4/§8 reads
-  // `Active · N running`. N is the number of Active sessions whose pill resolves
-  // to the running variant — the SAME session→pill map the cards and chip-health
+  // `Active · N running`. N is the number of Active runs whose pill resolves
+  // to the running variant — the SAME run→pill map the cards and chip-health
   // dot use (single source of truth), so the eyebrow can never disagree with the
   // feed below it.
   const running = active.filter(
-    s => ((SESSION_PILL[displayStatus(s)] || {}).variant) === 'running'
+    s => ((RUN_PILL[displayStatus(s)] || {}).variant) === 'running'
   ).length;
   const runningN = document.querySelector('#obs-active-count .obs-active-count-n');
   if (runningN) runningN.textContent = String(running);
@@ -720,9 +717,9 @@ function renderFeeds() {
 }
 
 // Q6 (LIN-783): a filter chip's dot reports its workspace's HEALTH — the worst
-// live status among that workspace's sessions — not the filter's on/off state
+// live status among that workspace's runs — not the filter's on/off state
 // (which the chip's own `is-on` class already shows). Derived client-side from
-// the already-merged feed via the SAME session→state map the pills use (single
+// the already-merged feed via the SAME run→state map the pills use (single
 // source of truth), so a chip can never disagree with a card. No new fetch.
 const HEALTH_RANK = { error: 3, running: 2, done: 1, queued: 0 };
 
@@ -730,8 +727,8 @@ function updateChipHealth() {
   const chips = document.getElementById('obs-chips');
   if (!chips) return;
   const worst = new Map(); // workspaceUrlKey → pill variant
-  for (const s of sessionIndex.values()) {
-    const variant = (SESSION_PILL[displayStatus(s)] || {}).variant || 'queued';
+  for (const s of runIndex.values()) {
+    const variant = (RUN_PILL[displayStatus(s)] || {}).variant || 'queued';
     const cur = worst.get(s.workspaceUrlKey);
     if (cur == null || (HEALTH_RANK[variant] || 0) > (HEALTH_RANK[cur] || 0)) {
       worst.set(s.workspaceUrlKey, variant);
@@ -742,7 +739,7 @@ function updateChipHealth() {
     if (!dot) continue;
     const variant = worst.get(chip.dataset.ws);
     if (variant) { dot.dataset.state = variant; dot.title = `workspace health: ${variant}`; }
-    else { delete dot.dataset.state; dot.title = 'no sessions'; }
+    else { delete dot.dataset.state; dot.title = 'no runs'; }
   }
 }
 
@@ -755,7 +752,7 @@ function updateLoadMore() {
   btn.textContent = archiveLoading ? 'loading…' : 'load more';
 }
 
-// ─── Session body (expanded — Level 3 drill-down) ───────────────────────────────
+// ─── Run body (expanded — Level 3 drill-down) ───────────────────────────────
 //
 // Composes three reused, drill-down-only sources into the progressive-disclosure
 // spec (LIN-595): the deterministic session-context relationship graph (tasks
@@ -764,9 +761,9 @@ function updateLoadMore() {
 // telemetry evidence (LIN-594) and an on-demand run-summary recap. No parallel
 // data path: every fetch targets an endpoint Session A already shipped.
 
-function renderSessionBody(body, s) {
-  body.dataset.sig = sessionSignature(s);
-  const st = summaryState.get(s.sessionId);
+function renderRunBody(body, s) {
+  body.dataset.sig = runSignature(s);
+  const st = summaryState.get(s.runId);
   const statusLine = (st && (st.statusLine || st.outcome)) || s.statusLine;
 
   body.innerHTML = `
@@ -776,12 +773,12 @@ function renderSessionBody(body, s) {
 }
 
 // Objective / Related eyebrow block (LIN-928, design §4.6). `Objective` is the
-// session's seed goal (`seedTitle`), stated in full at the top of the detail —
+// run's seed goal (`seedTitle`), stated in full at the top of the detail —
 // the header title truncates, so this is the complementary full-text home for
 // the goal, and it deliberately never reprints the id (design §4 id-once). No
-// session-level `Related` list is synthesised here: `Related` stays aligned with
+// run-level `Related` list is synthesised here: `Related` stays aligned with
 // the real per-task relationship rendering (`renderRelationships`, one level
-// down), honouring the session→tasks→worker-runs IA over the mock's flat model.
+// down), honouring the run→tasks→worker-runs IA over the mock's flat model.
 function renderObjective(s) {
   const objective = s.seedTitle && String(s.seedTitle).trim();
   if (!objective) return '';
@@ -793,10 +790,10 @@ function renderObjective(s) {
   return `<p class="obs-objective"><span class="obs-body-lbl">objective</span> ${escapeHtml(objective)}</p>`;
 }
 
-// Group a session's worker runs by the task they ran against.
-function runsByTask(s) {
+// Group a run's worker runs by the task they ran against.
+function segmentsByTask(s) {
   const groups = new Map();
-  for (const r of s.runs) {
+  for (const r of s.segments) {
     const key = r.issueIdentifier || '—';
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(r);
@@ -805,7 +802,7 @@ function runsByTask(s) {
 }
 
 // Group a task's worker runs into lineages (LIN-1487): a multi-wake lineage
-// folds into one visual unit at RENDER time, mirroring the session page's
+// folds into one visual unit at RENDER time, mirroring the run page's
 // `groupLoopsByLineage` (S2b). The key is `r.lineageId ?? r.loopId` — NEVER raw
 // `r.lineageId`: a null/undefined lineage (stale docs materialized before the
 // field existed; pre-LIN-1468 dispatch rows that never carried a stepId)
@@ -813,12 +810,12 @@ function runsByTask(s) {
 // `undefined` key into a bogus mega-group. The fallback degrades those to a
 // lineage-of-one, which renders exactly as today. Order is preserved and a
 // lineage's runs move together at first-seen position. This groups PRESENTATION
-// only — `s.runs` stays N entries, so `sessionSignature` and every per-run-keyed
+// only — `s.segments` stays N entries, so `runSignature` and every per-run-keyed
 // client site keep reading the unfolded runs.
-function runsByLineage(runs) {
+function segmentsByLineage(segments) {
   const order = [];
   const byLineage = new Map();
-  for (const r of runs) {
+  for (const r of segments) {
     const key = r.lineageId ?? r.loopId;
     if (!byLineage.has(key)) { byLineage.set(key, []); order.push(key); }
     byLineage.get(key).push(r);
@@ -849,10 +846,10 @@ function taskOrder(s, groups) {
 }
 
 function renderTasks(s) {
-  const ctx = contextState.get(s.sessionId);
-  const groups = runsByTask(s);
+  const ctx = contextState.get(s.runId);
+  const groups = segmentsByTask(s);
   const order = taskOrder(s, groups);
-  if (!order.length) return `<p class="obs-dim">No tasks recorded for this session yet.</p>`;
+  if (!order.length) return `<p class="obs-dim">No tasks recorded for this run yet.</p>`;
 
   // Index context task-nodes by identifier (case-insensitive) for the merge.
   const ctxByIdent = new Map();
@@ -874,9 +871,9 @@ function renderTasks(s) {
   return `<div class="obs-tasks">${ctxNote}${blocks}</div>`;
 }
 
-function renderTaskBlock(s, ident, node, runs) {
+function renderTaskBlock(s, ident, node, segments) {
   const root = node && node.root;
-  const title = (root && root.title) || (runs[0] && runs[0].issueTitle) || '';
+  const title = (root && root.title) || (segments[0] && segments[0].issueTitle) || '';
   const provenance = node && node.provenance;
   const prov = provenance
     ? `<span class="obs-prov" data-prov="${escapeHtml(provenance)}">${escapeHtml(PROVENANCE_LABEL[provenance] || provenance)}</span>`
@@ -899,11 +896,11 @@ function renderTaskBlock(s, ident, node, runs) {
   // tracker link above (never a retarget). The source rides on the task's runs
   // (routes/dashboard.js projects it, sparse); without it the link is plain —
   // it resolves to the workspace's active provider, exactly as the Edit link does.
-  const sourceRun = runs.find(r => r && r.issueSource) || runs[0] || {};
+  const sourceSegment = segments.find(r => r && r.issueSource) || segments[0] || {};
   const taskHref = taskPageHref({
     urlKey: s.workspaceUrlKey,
     identifier: ident,
-    source: sourceRun.issueSource
+    source: sourceSegment.issueSource
   });
   const taskPageLinkHtml = taskHref
     ? ` <a class="obs-task-page task-page-link" data-testid="obs-task-page-link" href="${escapeHtml(taskHref)}">task page ↗</a>`
@@ -917,10 +914,10 @@ function renderTaskBlock(s, ident, node, runs) {
   // keeps its own `data-loop`/state/chips, and the rail-trim classes are stamped
   // over the FLAT rendered order (`groups.flat()`) so there is exactly one
   // rail-start and one rail-end per task block, regardless of grouping.
-  const groups = runsByLineage(runs);
+  const groups = segmentsByLineage(segments);
   const rendered = groups.flat();
   let seq = 0;
-  const runsHtml = rendered.length
+  const segmentsHtml = rendered.length
     ? `<ul class="obs-worker-tree">${groups.map(group => {
         const nodes = group.map(r => renderWorkerNode(r, railClassAt(seq++, rendered.length))).join('');
         return group.length === 1
@@ -936,7 +933,7 @@ function renderTaskBlock(s, ident, node, runs) {
         ${stateChip}${labelChips}
       </div>
       ${node ? renderRelationships(node) : ''}
-      ${runsHtml}
+      ${segmentsHtml}
     </div>`;
 }
 
@@ -967,15 +964,15 @@ function renderRelationships(node) {
   return bits.length ? `<div class="obs-rels">${bits.join('')}</div>` : '';
 }
 
-// ─── Worker-session node (one run) ──────────────────────────────────────────────
+// ─── Worker node (one segment) ──────────────────────────────────────────────
 
-function workerPhase(run) {
-  if (run.kind === 'autopilot') return 'autopilot';
-  return run.stage || run.promptName || run.kind || 'run';
+function workerPhase(segment) {
+  if (segment.kind === 'autopilot') return 'autopilot';
+  return segment.stage || segment.promptName || segment.kind || 'run';
 }
 
-function isTerminalRun(run) {
-  return run.agentState === 'complete' || run.agentState === 'error' || run.agentState === 'stopped';
+function isTerminalSegment(segment) {
+  return segment.agentState === 'complete' || segment.agentState === 'error' || segment.agentState === 'stopped';
 }
 
 // Pick the richest tool-activity figure across a run's heartbeats.
@@ -989,38 +986,38 @@ function toolActivity(metrics) {
   return best;
 }
 
-function renderChips(run) {
+function renderChips(segment) {
   const chips = [];
-  const rt = formatRuntime(run.runtime);
+  const rt = formatRuntime(segment.runtime);
   if (rt) chips.push(`<span class="obs-chip-metric">${escapeHtml(rt)}</span>`);
   // Prefer the server-precomputed peak (the feed ships only the metrics tail now);
   // fall back to scanning the tail for older payloads.
-  const tools = run.toolPeak != null ? run.toolPeak : toolActivity(run.metrics);
+  const tools = segment.toolPeak != null ? segment.toolPeak : toolActivity(segment.metrics);
   if (tools != null) chips.push(`<span class="obs-chip-metric">${tools} tool${tools === 1 ? '' : 's'}</span>`);
-  const arts = Array.isArray(run.producedArtifacts) ? run.producedArtifacts.length : 0;
+  const arts = Array.isArray(segment.producedArtifacts) ? segment.producedArtifacts.length : 0;
   if (arts) chips.push(`<span class="obs-chip-metric">${arts} link${arts === 1 ? '' : 's'}</span>`);
   return chips.length ? `<span class="obs-chips-metric">${chips.join('')}</span>` : '';
 }
 
-function renderRecapLine(run) {
-  const rs = runSummaryState.get(run.loopId);
+function renderRecapLine(segment) {
+  const rs = segmentSummaryState.get(segment.loopId);
   if (rs && rs.pending) return `<span class="obs-worker-recap obs-dim">summarising…</span>`;
   if (rs && rs.outcome) return `<span class="obs-worker-recap">${escapeHtml(rs.outcome)}</span>`;
-  if (run.agentSummary) return `<span class="obs-worker-recap">${escapeHtml(run.agentSummary)}</span>`;
-  if (!isTerminalRun(run)) return `<span class="obs-worker-recap obs-dim">◐ running…</span>`;
+  if (segment.agentSummary) return `<span class="obs-worker-recap">${escapeHtml(segment.agentSummary)}</span>`;
+  if (!isTerminalSegment(segment)) return `<span class="obs-worker-recap obs-dim">◐ running…</span>`;
   return `<span class="obs-worker-recap obs-dim">—</span>`;
 }
 
-function renderWorkerNode(run, railClass = '') {
-  const m = runState(run.agentState, run.words);
+function renderWorkerNode(segment, railClass = '') {
+  const m = segmentState(segment.agentState, segment.words);
   const glyph = NODE_GLYPH[m.state] || '○';
-  const expanded = expandedRuns.has(run.loopId);
-  const detail = expanded ? renderWorkerDetail(run) : '';
-  const loop = escapeHtml(String(run.loopId));
+  const expanded = expandedSegments.has(segment.loopId);
+  const detail = expanded ? renderWorkerDetail(segment) : '';
+  const loop = escapeHtml(String(segment.loopId));
   // Q2 (LIN-783): surface Harbour's existing per-issue `iteration` as the mockup's
   // "attempt N" — no third vocabulary term, just a friendlier label for the count.
-  const attempt = run.iteration != null
-    ? `<span class="obs-worker-attempt">attempt ${escapeHtml(String(run.iteration))}</span>` : '';
+  const attempt = segment.iteration != null
+    ? `<span class="obs-worker-attempt">attempt ${escapeHtml(String(segment.iteration))}</span>` : '';
   // Indeterminate "livebar" shimmer (LIN-933): the collapsed running-row's
   // in-flight affordance (mockup's `running && !open`). Decorative + aria-hidden
   // — the run's state is already conveyed textually by `.obs-worker-state`. Only
@@ -1036,13 +1033,13 @@ function renderWorkerNode(run, railClass = '') {
         <span class="obs-worker-caret" aria-hidden="true">▸</span>
         <span class="obs-worker-main">
           <span class="obs-worker-line">
-            <span class="obs-worker-phase">${escapeHtml(workerPhase(run))}</span>
+            <span class="obs-worker-phase">${escapeHtml(workerPhase(segment))}</span>
             ${attempt}
             <span class="obs-worker-state" data-state="${escapeHtml(m.state)}">${escapeHtml(m.label)}</span>
           </span>
           ${livebar}
-          ${renderRecapLine(run)}
-          ${renderChips(run)}
+          ${renderRecapLine(segment)}
+          ${renderChips(segment)}
         </span>
       </button>
       ${detail ? `<div class="obs-worker-body">${detail}</div>` : ''}
@@ -1051,8 +1048,8 @@ function renderWorkerNode(run, railClass = '') {
 
 // Activity log (net-new pattern): each heartbeat is a row of tool chips with a
 // right-aligned duration column, replacing the old flat mono `ran` list.
-function renderActivityLog(run) {
-  const metrics = Array.isArray(run.metrics) ? run.metrics : [];
+function renderActivityLog(segment) {
+  const metrics = Array.isArray(segment.metrics) ? segment.metrics : [];
   if (metrics.length) {
     const lines = metrics.slice(-6).map(m => {
       const breakdown = m.breakdown ? Object.entries(m.breakdown) : [];
@@ -1076,8 +1073,8 @@ function renderActivityLog(run) {
     }).join('');
     return `<div class="obs-detail-block"><span class="obs-body-lbl">activity</span><ul class="obs-acts">${lines}</ul></div>`;
   }
-  if (run.agentSummary) {
-    return `<div class="obs-detail-block"><span class="obs-body-lbl">activity</span> <span class="obs-detail-text">${escapeHtml(run.agentSummary)}</span></div>`;
+  if (segment.agentSummary) {
+    return `<div class="obs-detail-block"><span class="obs-body-lbl">activity</span> <span class="obs-detail-text">${escapeHtml(segment.agentSummary)}</span></div>`;
   }
   return `<div class="obs-detail-block obs-dim"><span class="obs-body-lbl">activity</span> no activity recorded</div>`;
 }
@@ -1098,8 +1095,8 @@ function classifyArtifact(a) {
 // Produced-artifacts list (net-new pattern): icon-led links out to the evidence
 // (PR / file) a run produced. PRs get a branch glyph + mono handle; other
 // evidence renders as a plain external link (§6.4).
-function renderArtifacts(run) {
-  const arts = Array.isArray(run.producedArtifacts) ? run.producedArtifacts : [];
+function renderArtifacts(segment) {
+  const arts = Array.isArray(segment.producedArtifacts) ? segment.producedArtifacts : [];
   if (!arts.length) return '';
   const items = arts.map(a => {
     const href = escapeHtml(a.url);
@@ -1115,12 +1112,12 @@ function renderArtifacts(run) {
 // Error-as-direction box (net-new pattern): a failed run leads with its cause,
 // shows how long it ran, and offers a "view log" link to the produced evidence
 // (presentation-only — no retry endpoint exists, so no dead control is shown).
-function renderErrorBox(run) {
-  if (run.agentState !== 'error') return '';
-  const rs = runSummaryState.get(run.loopId);
-  const cause = (rs && rs.outcome) || run.agentSummary || 'This run ended with an error.';
-  const rt = formatRuntime(run.runtime);
-  const log = (Array.isArray(run.producedArtifacts) ? run.producedArtifacts : []).find(a => a && a.url);
+function renderErrorBox(segment) {
+  if (segment.agentState !== 'error') return '';
+  const rs = segmentSummaryState.get(segment.loopId);
+  const cause = (rs && rs.outcome) || segment.agentSummary || 'This run ended with an error.';
+  const rt = formatRuntime(segment.runtime);
+  const log = (Array.isArray(segment.producedArtifacts) ? segment.producedArtifacts : []).find(a => a && a.url);
   const viewLog = log
     ? `<a class="obs-err-action" href="${escapeHtml(log.url)}" target="_blank" rel="noopener">view log ↗</a>` : '';
   const meta = [rt ? `<span class="obs-error-rt">ran ${escapeHtml(rt)}</span>` : '', viewLog].filter(Boolean).join('');
@@ -1130,99 +1127,99 @@ function renderErrorBox(run) {
     </div>`;
 }
 
-function renderNext(run) {
-  const rs = runSummaryState.get(run.loopId);
+function renderNext(segment) {
+  const rs = segmentSummaryState.get(segment.loopId);
   if (rs && rs.next) {
     return `<div class="obs-detail-block"><span class="obs-body-lbl">next</span> <span class="obs-detail-text">${escapeHtml(rs.next)}</span></div>`;
   }
   // A terminal run with no cached recap → offer an explicit, cost-aware generate
   // (a poll/drill-in never auto-spends an LLM call).
-  if (isTerminalRun(run) && !(rs && (rs.outcome || rs.next || rs.pending))) {
-    return `<div class="obs-detail-block"><button type="button" class="obs-run-gen" data-loop="${escapeHtml(String(run.loopId))}">summarise this run</button></div>`;
+  if (isTerminalSegment(segment) && !(rs && (rs.outcome || rs.next || rs.pending))) {
+    return `<div class="obs-detail-block"><button type="button" class="obs-run-gen" data-loop="${escapeHtml(String(segment.loopId))}">summarise this run</button></div>`;
   }
   return '';
 }
 
-function renderWorkerDetail(run) {
-  return `${renderErrorBox(run)}${renderActivityLog(run)}${renderArtifacts(run)}${renderNext(run)}`;
+function renderWorkerDetail(segment) {
+  return `${renderErrorBox(segment)}${renderActivityLog(segment)}${renderArtifacts(segment)}${renderNext(segment)}`;
 }
 
 // ─── Expand / collapse + lazy drill-down loaders ────────────────────────────────
 
-function toggleSession(sessionId) {
-  if (expandedSessions.has(sessionId)) expandedSessions.delete(sessionId);
-  else expandedSessions.add(sessionId);
-  const el = activeCards.get(sessionId) || recentCards.get(sessionId);
-  const s = sessionIndex.get(sessionId);
-  if (el && s) applySessionState(el, s);
-  if (s && expandedSessions.has(sessionId)) ensureSessionDetail(s);
+function toggleRun(runId) {
+  if (expandedRuns.has(runId)) expandedRuns.delete(runId);
+  else expandedRuns.add(runId);
+  const el = activeCards.get(runId) || recentCards.get(runId);
+  const s = runIndex.get(runId);
+  if (el && s) applyRunState(el, s);
+  if (s && expandedRuns.has(runId)) ensureRunDetail(s);
 }
 
-function toggleRun(sessionId, loopId) {
-  if (expandedRuns.has(loopId)) expandedRuns.delete(loopId);
-  else expandedRuns.add(loopId);
-  const s = sessionIndex.get(sessionId);
+function toggleSegment(runId, loopId) {
+  if (expandedSegments.has(loopId)) expandedSegments.delete(loopId);
+  else expandedSegments.add(loopId);
+  const s = runIndex.get(runId);
   if (!s) return;
-  if (expandedRuns.has(loopId)) {
-    const run = s.runs.find(r => String(r.loopId) === String(loopId));
-    if (run) ensureRunSummary(s, run);
+  if (expandedSegments.has(loopId)) {
+    const segment = s.segments.find(r => String(r.loopId) === String(loopId));
+    if (segment) ensureSegmentSummary(s, segment);
   }
-  repaintSessionBody(sessionId);
+  repaintRunBody(runId);
 }
 
 // Re-render a card's head + accent from current state (LIN-749) — used when a
-// drill-down hydration upgrades the session to done-with-warning, which changes
+// drill-down hydration upgrades the run to done-with-warning, which changes
 // the pill/accent in the collapsed head, not just the open body.
-function refreshSessionCard(sessionId) {
-  const s = sessionIndex.get(sessionId);
-  const el = activeCards.get(sessionId) || recentCards.get(sessionId);
+function refreshRunCard(runId) {
+  const s = runIndex.get(runId);
+  const el = activeCards.get(runId) || recentCards.get(runId);
   if (!s || !el) return;
-  fillSessionHead(el, s);
+  fillRunHead(el, s);
   wireSummaryGen(el, s);
-  applySessionState(el, s);
+  applyRunState(el, s);
 }
 
-// Re-render only an open session's body from current state (after a lazy fetch).
-function repaintSessionBody(sessionId) {
-  const s = sessionIndex.get(sessionId);
-  const el = activeCards.get(sessionId) || recentCards.get(sessionId);
+// Re-render only an open run's body from current state (after a lazy fetch).
+function repaintRunBody(runId) {
+  const s = runIndex.get(runId);
+  const el = activeCards.get(runId) || recentCards.get(runId);
   if (!s || !el) return;
   const body = el.querySelector('.obs-session-body');
-  if (body && !body.hidden) renderSessionBody(body, s);
+  if (body && !body.hidden) renderRunBody(body, s);
 }
 
 // On drill-in: lazily load the relationship graph + best-effort live Linear
 // state. Both are drill-down-only (never on the feed poll) and fetched once.
-function ensureSessionDetail(s) {
-  ensureSessionContext(s);
+function ensureRunDetail(s) {
+  ensureRunContext(s);
   ensureHydration(s);
 }
 
-/** Test seam (LIN-2712): the drill-down context state for a session ({ pending, graph, error }), or undefined. */
-function getContextState(sessionId) {
-  return contextState.get(sessionId);
+/** Test seam (LIN-2712): the drill-down context state for a run ({ pending, graph, error }), or undefined. */
+function getContextState(runId) {
+  return contextState.get(runId);
 }
 
-async function ensureSessionContext(s) {
-  if (contextFetched.has(s.sessionId)) return;
-  contextFetched.add(s.sessionId);
+async function ensureRunContext(s) {
+  if (contextFetched.has(s.runId)) return;
+  contextFetched.add(s.runId);
   const urlKey = observationData?.urlKey;
   if (!urlKey) return;
-  contextState.set(s.sessionId, { pending: true, graph: null, error: false });
-  repaintSessionBody(s.sessionId);
+  contextState.set(s.runId, { pending: true, graph: null, error: false });
+  repaintRunBody(s.runId);
   try {
-    const res = await fetch(`/workspace/${encodeURIComponent(urlKey)}/api/dashboard/session-context/${encodeURIComponent(s.sessionId)}`);
+    const res = await fetch(`/workspace/${encodeURIComponent(urlKey)}/api/dashboard/session-context/${encodeURIComponent(s.runId)}`);
     if (!res.ok) throw new Error('context ' + res.status);
     const data = await res.json();
     // LIN-2712: a failure inside a keepalive-committed 200 is a failed read (window.flushedFailureStatus, common.js).
     const flushed = window.flushedFailureStatus(data);
     if (flushed !== null) throw new Error('context ' + flushed);
-    contextState.set(s.sessionId, { pending: false, graph: data.graph || null, error: false });
+    contextState.set(s.runId, { pending: false, graph: data.graph || null, error: false });
   } catch {
-    contextState.set(s.sessionId, { pending: false, graph: null, error: true });
-    contextFetched.delete(s.sessionId); // allow a retry on the next drill-in
+    contextState.set(s.runId, { pending: false, graph: null, error: true });
+    contextFetched.delete(s.runId); // allow a retry on the next drill-in
   }
-  repaintSessionBody(s.sessionId);
+  repaintRunBody(s.runId);
 }
 
 async function ensureHydration(s) {
@@ -1240,16 +1237,16 @@ async function ensureHydration(s) {
       if (data && data.hydrated) {
         hydrationState.set(key, { hydrated: true, state: data.state || null, labels: data.labels || [], url: data.url || null });
         // Terminal-boundary upgrade (LIN-749) — now a RESIDUAL FALLBACK behind the
-        // server-owned feed hydration (LIN-1258): only sessions the server did not
+        // server-owned feed hydration (LIN-1258): only runs the server did not
         // hydrate this poll still arrive as 'error', so this drill-down seam covers
-        // them. The `s.status === 'error'` guard means a session the server already
+        // them. The `s.status === 'error'` guard means a run the server already
         // resolved to 'done-with-warning' is skipped here (no double upgrade).
         // Refresh the card head/accent (not just the body) so the pill updates.
-        if (!warnedSessions.has(s.sessionId) && s.terminal && s.status === 'error' && isDoneState(data.state)) {
-          warnedSessions.add(s.sessionId);
-          refreshSessionCard(s.sessionId);
+        if (!warnedRuns.has(s.runId) && s.terminal && s.status === 'error' && isDoneState(data.state)) {
+          warnedRuns.add(s.runId);
+          refreshRunCard(s.runId);
         }
-        repaintSessionBody(s.sessionId);
+        repaintRunBody(s.runId);
       }
     } catch { /* best-effort: a hydration miss still leaves the Mongo-sourced detail */ }
   }
@@ -1258,75 +1255,75 @@ async function ensureHydration(s) {
 // Peek a terminal worker run's cached run-summary (outcome + next) without
 // spending — mirrors the session-summary cost contract. Active runs are skipped
 // (the endpoint 409s; the recap falls back to the run's own agentSummary).
-async function ensureRunSummary(s, run) {
-  const loopId = run.loopId;
-  if (!isTerminalRun(run) || runSummaryFetched.has(loopId)) return;
-  runSummaryFetched.add(loopId);
+async function ensureSegmentSummary(s, segment) {
+  const loopId = segment.loopId;
+  if (!isTerminalSegment(segment) || segmentSummaryFetched.has(loopId)) return;
+  segmentSummaryFetched.add(loopId);
   const urlKey = observationData?.urlKey;
   if (!urlKey) return;
   try {
     const res = await fetch(`/workspace/${encodeURIComponent(urlKey)}/api/dashboard/run-summary/${encodeURIComponent(loopId)}?cachedOnly=1`);
     if (res.status !== 200) return; // 204 miss → leave the "summarise this run" affordance
     const data = await res.json();
-    storeRunSummary(loopId, data);
-    repaintSessionBody(s.sessionId);
+    storeSegmentSummary(loopId, data);
+    repaintRunBody(s.runId);
   } catch { /* best-effort */ }
 }
 
-function storeRunSummary(loopId, data) {
+function storeSegmentSummary(loopId, data) {
   const summary = (data && data.summary) || {};
-  runSummaryState.set(loopId, { pending: false, outcome: summary.outcome || '', next: summary.next || '', error: false });
+  segmentSummaryState.set(loopId, { pending: false, outcome: summary.outcome || '', next: summary.next || '', error: false });
 }
 
-async function generateRunSummary(sessionId, loopId) {
+async function generateSegmentSummary(runId, loopId) {
   const urlKey = observationData?.urlKey;
   if (!urlKey) return;
-  runSummaryState.set(loopId, { pending: true, outcome: '', next: '', error: false });
-  repaintSessionBody(sessionId);
+  segmentSummaryState.set(loopId, { pending: true, outcome: '', next: '', error: false });
+  repaintRunBody(runId);
   try {
     const data = await window.api(
       `/workspace/${encodeURIComponent(urlKey)}/api/dashboard/run-summary/${encodeURIComponent(loopId)}`,
       { method: 'POST', on401: false }
     );
-    storeRunSummary(loopId, data);
+    storeSegmentSummary(loopId, data);
   } catch {
-    runSummaryState.delete(loopId);
-    runSummaryFetched.delete(loopId);
+    segmentSummaryState.delete(loopId);
+    segmentSummaryFetched.delete(loopId);
   }
-  repaintSessionBody(sessionId);
+  repaintRunBody(runId);
 }
 
-// ─── Session summary (lazy, cost-aware) ───────────────────────────────────────
+// ─── Run summary (lazy, cost-aware) ───────────────────────────────────────
 
-// Peek a TERMINAL session's cached one-sentence summary, once. Live/stale
-// sessions are deliberately NOT fetched here: their status line is served on the
+// Peek a TERMINAL run's cached one-sentence summary, once. Live/stale
+// runs are deliberately NOT fetched here: their status line is served on the
 // feed (s.statusLine), so there is no per-poll request for them. This was the
-// memory crash — a running session's signature changes every poll (lastActivity
+// memory crash — a running run's signature changes every poll (lastActivity
 // advances on each heartbeat), so the old code re-fetched every 5s and each
-// fetch re-scanned the whole workspace; multiplied by every active session it
-// exhausted memory within minutes. Terminal sessions don't churn, so the peek
+// fetch re-scanned the whole workspace; multiplied by every active run it
+// exhausted memory within minutes. Terminal runs don't churn, so the peek
 // fires once and never auto-spends an LLM call (?cachedOnly=1).
 async function maybeFetchSummary(s) {
   if (!s.terminal) return;
 
-  const sig = s.sessionId + '|' + sessionSignature(s);
+  const sig = s.runId + '|' + runSignature(s);
   if (summaryFetched.has(sig)) return;
   summaryFetched.add(sig);
 
   const urlKey = observationData?.urlKey;
   if (!urlKey) return;
   try {
-    const res = await fetch(`/workspace/${encodeURIComponent(urlKey)}/api/dashboard/session-summary/${encodeURIComponent(s.sessionId)}?cachedOnly=1`);
+    const res = await fetch(`/workspace/${encodeURIComponent(urlKey)}/api/dashboard/session-summary/${encodeURIComponent(s.runId)}?cachedOnly=1`);
     if (res.status !== 200) return; // 204 = terminal but uncached → leave the affordance
     const data = await res.json();
-    storeSummary(s.sessionId, data);
-    repaintSession(s.sessionId);
+    storeSummary(s.runId, data);
+    repaintRun(s.runId);
   } catch { /* best-effort */ }
 }
 
-function storeSummary(sessionId, data) {
+function storeSummary(runId, data) {
   const summary = data && data.summary ? data.summary : {};
-  summaryState.set(sessionId, {
+  summaryState.set(runId, {
     live: !!data.live,
     outcome: summary.outcome || '',
     statusLine: summary.statusLine || '',
@@ -1336,37 +1333,37 @@ function storeSummary(sessionId, data) {
 
 function wireSummaryGen(li, s) {
   const btn = li.querySelector('.obs-summary-gen');
-  if (btn) btn.addEventListener('click', (e) => { e.stopPropagation(); generateSummary(s.sessionId); });
+  if (btn) btn.addEventListener('click', (e) => { e.stopPropagation(); generateSummary(s.runId); });
 }
 
-async function generateSummary(sessionId) {
+async function generateSummary(runId) {
   const urlKey = observationData?.urlKey;
   if (!urlKey) return;
-  summaryState.set(sessionId, { pending: true, outcome: '', statusLine: '', live: false });
-  repaintSession(sessionId);
+  summaryState.set(runId, { pending: true, outcome: '', statusLine: '', live: false });
+  repaintRun(runId);
   try {
     const data = await window.api(
-      `/workspace/${encodeURIComponent(urlKey)}/api/dashboard/session-summary/${encodeURIComponent(sessionId)}`,
+      `/workspace/${encodeURIComponent(urlKey)}/api/dashboard/session-summary/${encodeURIComponent(runId)}`,
       { method: 'POST', on401: false }
     );
-    storeSummary(sessionId, data);
+    storeSummary(runId, data);
   } catch {
-    summaryState.delete(sessionId);
-    summaryFetched.delete(sessionId + '|' + (sessionIndex.get(sessionId) ? sessionSignature(sessionIndex.get(sessionId)) : ''));
+    summaryState.delete(runId);
+    summaryFetched.delete(runId + '|' + (runIndex.get(runId) ? runSignature(runIndex.get(runId)) : ''));
   }
-  repaintSession(sessionId);
+  repaintRun(runId);
 }
 
-// Re-render just the head (and body if open) of one session after its summary
+// Re-render just the head (and body if open) of one run after its summary
 // state changes, without waiting for the next poll.
-function repaintSession(sessionId) {
-  const s = sessionIndex.get(sessionId);
-  const el = activeCards.get(sessionId) || recentCards.get(sessionId);
+function repaintRun(runId) {
+  const s = runIndex.get(runId);
+  const el = activeCards.get(runId) || recentCards.get(runId);
   if (!s || !el) return;
-  fillSessionHead(el, s);
+  fillRunHead(el, s);
   wireSummaryGen(el, s);
   const body = el.querySelector('.obs-session-body');
-  if (body && !body.hidden) renderSessionBody(body, s);
+  if (body && !body.hidden) renderRunBody(body, s);
 }
 
 // ─── Polling ──────────────────────────────────────────────────────────────────
@@ -1375,13 +1372,13 @@ function repaintSession(sessionId) {
 // filter but autopilot reads the sessions source (`?view=sessions`); autopilot
 // omits it (byte-identical legacy URL). Extra query params (offset/limit for
 // archive pagination) are appended by the caller.
-function sessionsUrl(urlKey, extra = '') {
+function runsFeedUrl(urlKey, extra = '') {
   const view = currentFilter === 'autopilot' ? '' : 'view=sessions';
   const qs = [view, extra].filter(Boolean).join('&');
   return `/workspace/${encodeURIComponent(urlKey)}/api/dashboard/sessions${qs ? '?' + qs : ''}`;
 }
 
-async function pollSessions() {
+async function pollRuns() {
   const urlKey = observationData?.urlKey;
   if (!urlKey) return;
   // Snapshot the feed this poll was issued for, so a late response that lands
@@ -1389,7 +1386,7 @@ async function pollSessions() {
   // wrong feed.
   const pollKey = feedKey();
   try {
-    const res = await fetch(sessionsUrl(urlKey));
+    const res = await fetch(runsFeedUrl(urlKey));
     // Parse once, best-effort (a non-2xx body may not be JSON), then branch once on the settled status:
     // LIN-2712, a failure inside a keepalive-committed 200 reads as the same failure before the flush.
     const data = await res.json().catch(() => null);
@@ -1407,12 +1404,12 @@ async function pollSessions() {
     // The poll is authoritative for Active + the first archive page. Extra
     // archive pages pulled in via "load more" (loadedArchiveIds) persist across
     // polls; everything else not in this poll is dropped (LIN-631).
-    const fresh = new Set([...active, ...recent].map(s => String(s.sessionId)));
-    for (const id of [...sessionIndex.keys()]) {
+    const fresh = new Set([...active, ...recent].map(s => String(s.runId)));
+    for (const id of [...runIndex.keys()]) {
       if (fresh.has(id) || loadedArchiveIds.has(id)) continue;
-      sessionIndex.delete(id);
+      runIndex.delete(id);
     }
-    for (const s of [...active, ...recent]) sessionIndex.set(String(s.sessionId), s);
+    for (const s of [...active, ...recent]) runIndex.set(String(s.runId), s);
 
     renderFeeds();
     renderWaitingBlock();
@@ -1425,22 +1422,22 @@ async function pollSessions() {
 
 // Pull the next archive page (LIN-631). Offset-based: the live poll owns the
 // first page, so we request from archiveOffset onward and merge — these extra
-// sessions are tagged in loadedArchiveIds so the next poll won't evict them.
+// runs are tagged in loadedArchiveIds so the next poll won't evict them.
 async function loadMoreArchive() {
   const urlKey = observationData?.urlKey;
   if (!urlKey || archiveLoading || archiveOffset >= archiveTotal) return;
   archiveLoading = true;
   updateLoadMore();
   try {
-    const res = await fetch(sessionsUrl(urlKey, `offset=${archiveOffset}&limit=${ARCHIVE_PAGE_SIZE}`));
+    const res = await fetch(runsFeedUrl(urlKey, `offset=${archiveOffset}&limit=${ARCHIVE_PAGE_SIZE}`));
     if (!res.ok) return;
     const data = await res.json();
     if (window.flushedFailureStatus(data) !== null) return; // LIN-2712: a flushed failure is a failed read
     const page = Array.isArray(data.recent) ? data.recent : [];
     archiveTotal = Number.isFinite(data.recentTotal) ? data.recentTotal : archiveTotal;
     for (const s of page) {
-      const id = String(s.sessionId);
-      sessionIndex.set(id, s);
+      const id = String(s.runId);
+      runIndex.set(id, s);
       loadedArchiveIds.add(id);
     }
     archiveOffset += page.length;
@@ -1479,14 +1476,14 @@ function startPolling() {
 
 // Dispatch to the right poll for the active tab (LIN-1728: the Questions tab reads
 // a different endpoint entirely, not /sessions with a `?view=` discriminator —
-// a question row is not a session).
+// a question row is not a run).
 function pollCurrentView() {
   if (currentView === 'questions') return pollRulings();
   // The runs view makes two reads per tick: the feed, and the questions that feed
   // the waiting line. The rulings read is not awaited, so the feed's own timing
   // is unchanged by it.
   pollRulings();
-  return pollSessions();
+  return pollRuns();
 }
 
 // ─── Waiting line (LIN-3983, LIN-4553) ──────────────────────────────────────
@@ -1497,22 +1494,22 @@ function stripFeedbackMarkers(text) {
   return String(text || '').replace(/\[(?:blocked|done|working)\]/g, '').replace(/\s+/g, ' ').trim();
 }
 
-// The waiting runs the waiting line counts beside the questions. A session qualifies
+// The waiting runs the waiting line counts beside the questions. A run qualifies
 // on its status (`waiting`, so an idle run never does, LIN-608) and when one of
 // its waiting loops is not an open question, since the question count already
 // speaks for the rest. Pure: the rulings list is not an input.
 //
-// @param {Array<Object>} sessions - the feed's session payloads
+// @param {Array<Object>} runs - the feed's run payloads
 // @param {Set<string>} openIds - the rulings response's openLoopIds
-// @returns {Array<{sessionId, workspaceUrlKey, title}>}
-function compactWaitSessions(sessions, openIds) {
+// @returns {Array<{runId, workspaceUrlKey, title}>}
+function compactWaitRuns(runs, openIds) {
   const rows = [];
-  for (const s of sessions) {
+  for (const s of runs) {
     if (!s || s.status !== 'waiting') continue;
     const waits = Array.isArray(s.waitingLoopIds) ? s.waitingLoopIds : [];
     if (!waits.some(id => !openIds.has(id))) continue;
     rows.push({
-      sessionId: s.sessionId,
+      runId: s.runId,
       workspaceUrlKey: s.workspaceUrlKey,
       title: s.seedTitle || 'Untitled run'
     });
@@ -1520,13 +1517,13 @@ function compactWaitSessions(sessions, openIds) {
   return rows;
 }
 
-// Every session the line may judge: the loaded feed (under every filter), plus
+// Every run the line may judge: the loaded feed (under every filter), plus
 // the standalone waits read on the autopilot filter. The loaded feed wins on a
 // shared id, since it is the fresher read.
-function waitingSessions() {
+function waitingRunPool() {
   const byId = new Map();
-  for (const s of standaloneWaitSupplement.values()) byId.set(String(s.sessionId), s);
-  for (const s of sessionIndex.values()) byId.set(String(s.sessionId), s);
+  for (const s of standaloneWaitSupplement.values()) byId.set(String(s.runId), s);
+  for (const s of runIndex.values()) byId.set(String(s.runId), s);
   return [...byId.values()];
 }
 
@@ -1541,7 +1538,7 @@ function waitingLineWords({ questions, runs }) {
   return {
     questions: questions > 0 ? `${plural(questions, 'question', 'questions')} waiting →` : '',
     runs: runs.length > 0 ? `${plural(runs.length, 'run', 'runs')} waiting →` : '',
-    runHref: runs.length === 1 ? (sessionHref(runs[0]) || null) : null
+    runHref: runs.length === 1 ? (runPageHref(runs[0]) || null) : null
   };
 }
 
@@ -1556,7 +1553,7 @@ function renderWaitingBlock() {
   const sep = document.getElementById('obs-waiting-sep');
 
   const questions = (lastRulings || []).filter(r => r?.kind === 'question').length;
-  const runs = openLoopIds === null ? [] : compactWaitSessions(waitingSessions(), openLoopIds);
+  const runs = openLoopIds === null ? [] : compactWaitRuns(waitingRunPool(), openLoopIds);
   const words = waitingLineWords({ questions, runs });
   section.hidden = !words.questions && !words.runs;
   if (questionsLink) {
@@ -1591,7 +1588,7 @@ async function pollWaitingSupplement() {
     if (window.flushedFailureStatus(data) !== null) return; // LIN-2712: a flushed failure is a failed read too
     standaloneWaitSupplement.clear();
     for (const s of Array.isArray(data.active) ? data.active : []) {
-      if (s.standalone) standaloneWaitSupplement.set(String(s.sessionId), s);
+      if (s.standalone) standaloneWaitSupplement.set(String(s.runId), s);
     }
     renderWaitingBlock();
   } catch (e) {
@@ -1736,7 +1733,7 @@ function rulingHeadOf(anchor) {
 
 // Switch the active Observation tab (LIN-1194, extended LIN-1728).
 // The views carry different data sets entirely (Autopilot excludes
-// standalone; Sessions includes standalone but is running-only; Questions is
+// standalone; Runs includes standalone but is running-only; Questions is
 // the person's open questions), so the feed state is
 // reset before re-polling to keep them from bleeding together, and the
 // collapsed cards are torn down so a fresh poll rebuilds them for the new view.
@@ -1748,9 +1745,9 @@ function resetFeedState() {
   for (const el of recentCards.values()) el.remove();
   activeCards.clear();
   recentCards.clear();
-  sessionIndex.clear();
-  expandedSessions.clear();
-  knownSessions.clear();
+  runIndex.clear();
+  expandedRuns.clear();
+  knownRuns.clear();
   loadedArchiveIds.clear();
   archiveTotal = 0;
   archiveOffset = ARCHIVE_PAGE_SIZE;
@@ -1759,12 +1756,16 @@ function resetFeedState() {
 
 // Reflect the view and filter in the page: the tab strip, the one-line hint under
 // it, which section shows, and the filter buttons. Also the URL (writeViewToUrl).
-const VIEW_HINTS = {
-  'runs:autopilot': 'Autopilot runs touched in the last 24 hours. Older runs are in the archive below.',
-  'runs:standalone': 'Standalone runs, dispatched on their own rather than by autopilot, touched in the last 24 hours. Older ones are in the archive below.',
-  'runs:all': 'Every run touched in the last 24 hours. Older runs are in the archive below.',
-  questions: 'The questions asked of you, each with the task it is about. Answer or dismiss each one here.'
-};
+function viewHint(key) {
+  const w = activeWindowWords(observationData && observationData.activeTabWindowMs);
+  const hints = {
+    'runs:autopilot': `Autopilot runs touched ${w}. Older runs are in the archive below.`,
+    'runs:standalone': `Standalone runs, dispatched on their own rather than by autopilot, touched ${w}. Older ones are in the archive below.`,
+    'runs:all': `Every run touched ${w}. Older runs are in the archive below.`,
+    questions: 'The questions asked of you, each with the task it is about. Answer or dismiss each one here.'
+  };
+  return hints[key] || '';
+}
 
 function syncViewChrome() {
   for (const tab of document.querySelectorAll('#obs-tabs [data-tab]')) {
@@ -1774,11 +1775,11 @@ function syncViewChrome() {
     tab.tabIndex = on ? 0 : -1;
   }
   const hint = document.getElementById('obs-view-hint');
-  if (hint) hint.textContent = VIEW_HINTS[currentView === 'runs' ? feedKey() : currentView] || '';
+  if (hint) hint.textContent = viewHint(currentView === 'runs' ? feedKey() : currentView);
 
-  const sessionViews = document.getElementById('obs-session-views');
+  const runViews = document.getElementById('obs-session-views');
   const rulingsSection = document.getElementById('obs-rulings-section');
-  if (sessionViews) sessionViews.hidden = currentView !== 'runs';
+  if (runViews) runViews.hidden = currentView !== 'runs';
   if (rulingsSection) rulingsSection.hidden = currentView !== 'questions';
 
   for (const btn of document.querySelectorAll('#obs-filter [data-filter]')) {
@@ -1969,38 +1970,38 @@ function setObservationData(d) { observationData = d; }
 export {
     renderActivityLog, renderArtifacts, classifyArtifact, renderObjective,
     // LIN-964: expose the card-list ordering seam so the expand-then-poll
-    // stable-order regression can drive the real `diffSessionList` (with the
+    // stable-order regression can drive the real `diffRunList` (with the
     // heavy per-card DOM helpers stubbed) instead of re-porting the logic.
-    diffSessionList, expandedSessions,
+    diffRunList, expandedRuns,
     // LIN-1487: expose the lineage-fold seam so the fold, the repaint signature's
     // invariance to it, the rail-trim classes, and the deliberate cross-issue
     // split (renderTasks groups by issue BEFORE the fold) are unit-testable
     // without a DOM.
-    sessionSignature, runsByLineage, renderTaskBlock, renderTasks,
+    runSignature, segmentsByLineage, renderTaskBlock, renderTasks,
     // LIN-2184 (H5, beat 4): expose the feed card's decision-excerpt seam
     // (and its budget constant) so the truncation acceptance test asserts
     // against the constant, not a hard-coded copy of its value.
     renderSummaryLine, excerptDecisionCase, DECISION_EXCERPT_CHARS,
-    // LIN-2934 (L3): expose the session-head renderer itself, so the
+    // LIN-2934 (L3): expose the run-head renderer itself, so the
     // Observation "n of N" budget chip is asserted against the actual
-    // rendered markup fillSessionHead produces, not only the taskPosition
+    // rendered markup fillRunHead produces, not only the taskPosition
     // JSON payload feeding it.
-    fillSessionHead,
+    fillRunHead,
     // The rulings list and its question rows (LIN-4532, LIN-4541), and the page-data seam.
     renderRulings, setObservationData, initControls,
-    // LIN-2243: expose the worker-lane ticket-walk seam (read off runs[], since
-    // the session-level field is inert on this lean feed) for unit testing.
+    // LIN-2243: expose the worker-lane ticket-walk seam (read off segments[], since
+    // the run-level field is inert on this lean feed) for unit testing.
     laneTicketWalk, ticketProgressText,
     // LIN-2244: expose the parked-wait seam (same lean-feed reasoning) for
     // unit testing.
-    sessionParkedWait,
+    runParkedWait,
     // LIN-3983, LIN-4553: the waiting line's pure rule and words, the view/filter URL contract, and
     // the poll/switch seams the view model is unit-tested through.
-    compactWaitSessions, waitingLineWords, stripFeedbackMarkers, viewFromParams, scopeFromParams, renderWaitingBlock,
-    pollCurrentView, pollRulings, pollWaitingSupplement, switchView, setFilter, sessionsUrl, feedKey, rulingsUrl,
+    compactWaitRuns, waitingLineWords, stripFeedbackMarkers, viewFromParams, scopeFromParams, renderWaitingBlock,
+    pollCurrentView, pollRulings, pollWaitingSupplement, switchView, setFilter, runsFeedUrl, feedKey, rulingsUrl,
     getOpenLoopIds, setOpenLoopIds,
-    lastRulingsRef, standaloneWaitSupplement, sessionIndex,
+    lastRulingsRef, standaloneWaitSupplement, runIndex,
     // LIN-2712: the drill-down context read and the archive page read, so a failure inside a keepalive-committed 200 is
     // witnessed on each raw reader of an armed route.
-    ensureSessionContext, getContextState, loadMoreArchive,
+    ensureRunContext, getContextState, loadMoreArchive,
 };

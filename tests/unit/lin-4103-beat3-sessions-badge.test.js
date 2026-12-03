@@ -6,10 +6,10 @@
  * Witnesses:
  *  - R-A `isRunKind` is true for a stage kind and false for the queue records the brief names (`custom` is the
  *    "Prompt" record, `autopilot`/`wake`/`periodical` are orchestration rows);
- *  - R-B `runSessionsOf` returns the box's sessions for runs only (no queue record reaches the list or the count);
+ *  - R-B `runAttemptsOf` returns the box's sessions for runs only (no queue record reaches the list or the count);
  *  - R-C the Sessions route lists runs only, and each row carries the box's stage label and state word;
  *  - R-D a waiting run reads "needs you" in the list and in the strip (one vocabulary, the product's);
- *  - R-E `sessionSummaryOf().count` counts runs only (the box's "N sessions" agrees with the list);
+ *  - R-E `attemptSummaryOf().count` counts runs only (the box's "N sessions" agrees with the list);
  *  - R-F the 30-day boundary of the list: a run dispatched 30 days minus a minute is in the window; 30 days plus a minute is
  *    history (guard: the boundary is already in `inReadWindow`; this pins it on the list).
  */
@@ -21,16 +21,16 @@ import { findRouteLayer } from './lib/route-layer.js';
 import * as runView from '../../lib/run-view.js';
 import * as taskLoader from '../../lib/task-page-loader.js';
 const { ORCHESTRATION_KINDS } = runView;
-const { buildTaskPageModel, sessionSummaryOf } = taskLoader;
+const { buildTaskPageModel, attemptSummaryOf } = taskLoader;
 const isRunKind = (k) => runView.isRunKind(k);
-const runSessionsOf = (...a) => taskLoader.runSessionsOf(...a);
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+const runAttemptsOf = (...a) => taskLoader.runAttemptsOf(...a);
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 import { escapeHtml } from '../../lib/utils/html.js';
 import { renderStageStrip } from '../../lib/render-task-page.js';
 import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 
 const NOW = new Date('2026-11-01T10:06:00.000Z');
-const PATH = '/workspace/:urlKey/api/sessions/:identifier';
+const PATH = '/workspace/:urlKey/api/runs/:identifier';
 
 before(() => { process.env.NODE_ENV = 'test'; });
 
@@ -66,14 +66,14 @@ describe('R-A isRunKind: a stage kind is a run; the queue records are not', () =
 
 // ─── R-B ──────────────────────────────────────────────────────────────────────
 
-describe('R-B runSessionsOf: the box\'s sessions, for runs only', () => {
+describe('R-B runAttemptsOf: the box\'s sessions, for runs only', () => {
   test('a Prompt record and an autopilot anchor are dropped; the implementation run is kept, with its box label', () => {
     const loops = [
       doneLoop('implementation', { loopId: 'run-1', lineageId: 'run-1' }),
       doneLoop('custom', { loopId: 'prompt-1', lineageId: 'prompt-1', promptName: 'Prompt' }),
       doneLoop('autopilot', { loopId: 'ap-1', lineageId: 'ap-1' }),
     ];
-    const runs = runSessionsOf(loops, { enrichLoop, now: NOW });
+    const runs = runAttemptsOf(loops, { enrichLoop, now: NOW });
     assert.deepEqual(runs.map((s) => s.loopId), ['run-1']);
     assert.equal(runs[0].label, 'Build', 'the box label for implementation');
     assert.equal(runs[0].state, 'done');
@@ -120,9 +120,9 @@ describe('R-C the Sessions route lists runs only, with the box\'s label and stat
       item('wake-1', 2, { kind: 'wake', promptName: 'wake' }),
     ], { statuses: [{ dispatchId: 'run-1', taskIdentifier: 'LIN-7', status: 'completed', issueIdentifier: 'LIN-7', timestamp: minutesAgo(4) }] });
     assert.equal(res.statusCode, 200);
-    assert.deepEqual(res.jsonBody.sessions.map((s) => s.kind), ['implementation'], 'only the run is listed');
-    assert.equal(res.jsonBody.sessions[0].label, 'Build');
-    assert.equal(res.jsonBody.sessions[0].state, 'done');
+    assert.deepEqual(res.jsonBody.runs.map((s) => s.kind), ['implementation'], 'only the run is listed');
+    assert.equal(res.jsonBody.runs[0].label, 'Build');
+    assert.equal(res.jsonBody.runs[0].state, 'done');
   });
 });
 
@@ -134,8 +134,8 @@ describe('R-D a waiting run reads "needs you" in the list, as in the strip', () 
       [item('run-w', 5, { status: 'taken', feedback: [{ message: '[blocked] which key?', timestamp: minutesAgo(4) }] })],
       { statuses: [{ dispatchId: 'run-w', taskIdentifier: 'LIN-7', status: 'blocked', issueIdentifier: 'LIN-7', timestamp: minutesAgo(4) }] },
     );
-    assert.equal(res.jsonBody.sessions[0].state, 'waiting');
-    assert.equal(res.jsonBody.sessions[0].word, 'needs you', 'the word the list paints is the server\'s, the strip\'s word');
+    assert.equal(res.jsonBody.runs[0].state, 'waiting');
+    assert.equal(res.jsonBody.runs[0].word, 'needs you', 'the word the list paints is the server\'s, the strip\'s word');
   });
 });
 
@@ -145,12 +145,12 @@ describe('R-F the list\'s 30-day boundary (guard: inReadWindow already pins it; 
 
   test('a run 30 days minus a minute ago is inside the window: not history', async () => {
     const res = await callRoute([item('edge-in', DAYS30_MIN - 1)]);
-    assert.equal(res.jsonBody.sessions[0].historical, false);
+    assert.equal(res.jsonBody.runs[0].historical, false);
   });
 
   test('a run 30 days plus a minute ago is history: dated, and not a question', async () => {
     const res = await callRoute([item('edge-out', DAYS30_MIN + 1)]);
-    assert.equal(res.jsonBody.sessions[0].historical, true);
+    assert.equal(res.jsonBody.runs[0].historical, true);
     assert.equal(Number.isFinite(MINUTE), true);
   });
 });
@@ -163,9 +163,9 @@ describe('R-E the box\'s session count counts runs only, so it agrees with the l
       identifier: 'LIN-7',
       loops: [doneLoop('implementation', { loopId: 'run-1', lineageId: 'run-1' }), doneLoop('autopilot', { loopId: 'ap-1', lineageId: 'ap-1' })],
       ctx: { issue: { identifier: 'LIN-7', title: 'T', state: { type: 'started' } }, parent: null, children: [] },
-      enrichLoop, deriveSessionWaiting, ruling: null, now: NOW,
+      enrichLoop, deriveRunWaiting, ruling: null, now: NOW,
     });
-    assert.equal(sessionSummaryOf(model).count, 1);
+    assert.equal(attemptSummaryOf(model).count, 1);
   });
 });
 
@@ -179,7 +179,7 @@ describe('R-D the strip names a waiting run in the same words as the list', () =
     const model = buildTaskPageModel({
       identifier: 'LIN-7', loops: [blocked],
       ctx: { issue: { identifier: 'LIN-7', title: 'T', state: { type: 'started' } }, parent: null, children: [] },
-      enrichLoop, deriveSessionWaiting, ruling: null, now: NOW,
+      enrichLoop, deriveRunWaiting, ruling: null, now: NOW,
     });
     assert.equal(model.stages[0].state, 'waiting', 'the fixture is a waiting run');
     const html = renderStageStrip(model, { now: NOW });

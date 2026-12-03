@@ -1,10 +1,10 @@
 /**
- * LIN-4405 (part 2 of LIN-4395): "Sessions on one clock" on the task page, end to end.
+ * LIN-4405 (part 2 of LIN-4395): "Steps on one clock" on the task page, end to end.
  *
  * Witnesses:
  *  - the loader: `loadTaskPage` sets `model.timeline` from the injected reader, with the page model's open ids, the
  *    close-out events its merged-by read already holds (one events read, not two) and the PR status's merge time;
- *    `loadTaskState` never calls it (a quiet poll does no cost read); a failed read renders "sessions could not be
+ *    `loadTaskState` never calls it (a quiet poll does no cost read); a failed read renders "steps could not be
  *    read" and the page still loads; a loader built without a reader draws no section;
  *  - builder note 9: the task page itself, for a task whose only lineage is 40 days old, through the real dispatch
  *    store, the real cost read and the real renderer, shows its session;
@@ -23,7 +23,7 @@ import { createTaskTimelineReader, createTimelineFragmentReader, taskTimeline, m
 import { renderTaskTimeline } from '../../lib/render-task-timeline.js';
 import { createTaskShareRoutes } from '../../routes/task-share.js';
 import { createTaskPageRoutes } from '../../routes/task-page.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 import { DispatchQueueStore } from '../../lib/dispatch-store.js';
 import { AgentStatusStore } from '../../lib/agent-status-store.js';
 import { NO_REQUEST_RECORDS } from '../fixtures/request-usage-loader.js';
@@ -56,7 +56,7 @@ function loop(over = {}) {
 
 /** The LIN-4393 timeline: a real, priced task. */
 const pricedTimeline = () => taskTimeline({
-  sessions: LIN_4393_SESSIONS, merges: mergeMarksOf({ events: LIN_4393_MERGE_EVENTS }), now: LIN_4393_NOW, totalUsd: LIN_4393_PRICED_USD, pricedUsd: LIN_4393_PRICED_USD,
+  steps: LIN_4393_SESSIONS, merges: mergeMarksOf({ events: LIN_4393_MERGE_EVENTS }), now: LIN_4393_NOW, totalUsd: LIN_4393_PRICED_USD, pricedUsd: LIN_4393_PRICED_USD,
 });
 
 /** A dollar figure as the formatter writes one (`$0.84`, `<$0.01`). */
@@ -68,7 +68,7 @@ describe('the loader: the page load reads the timeline, the poll never does', ()
     const events = [{ by: 'person', merged: true, prUrl: PR_URL, prMergedAt: null }];
     let eventReads = 0;
     const loader = createTaskPageLoader({
-      dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveSessionWaiting,
+      dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveRunWaiting,
       getLoopsForIssue: async () => [loop({ loopId: 'open-1' }), loop({ loopId: 'done-1', terminalStatus: 'done', terminalCompletedAt: '2026-11-10T10:30:00.000Z' })],
       readRunEvidence: async () => ({ closeOut: { status: 'merged', pr: { url: PR_URL, number: 41, merged: true, mergedAt: '2026-11-10T11:00:00Z' } } }),
       closeOutEventsStore: { async listForIssue() { eventReads += 1; return events; } },
@@ -88,7 +88,7 @@ describe('the loader: the page load reads the timeline, the poll never does', ()
   test('loadTaskState never calls the reader, and its model has no timeline', async () => {
     let calls = 0;
     const loader = createTaskPageLoader({
-      dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveSessionWaiting,
+      dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveRunWaiting,
       getLoopsForIssue: async () => [loop()], readTaskTimeline: async () => { calls += 1; return {}; }, now: () => NOW,
     });
     const { model } = await loader.loadTaskState({ urlKey: 'ws', identifier: 'LIN-50' });
@@ -96,9 +96,9 @@ describe('the loader: the page load reads the timeline, the poll never does', ()
     assert.equal('timeline' in model, false);
   });
 
-  test('a failed read renders "sessions could not be read" and the page still loads', async () => {
+  test('a failed read renders "steps could not be read" and the page still loads', async () => {
     const loader = createTaskPageLoader({
-      dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveSessionWaiting,
+      dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveRunWaiting,
       getLoopsForIssue: async () => [loop()], readTaskTimeline: async () => { throw new Error('store down'); }, now: () => NOW,
     });
     const error = console.error;
@@ -107,8 +107,8 @@ describe('the loader: the page load reads the timeline, the poll never does', ()
       const { model } = await loader.loadTaskPage({ urlKey: 'ws', identifier: 'LIN-50', access: provider() });
       assert.deepEqual(model.timeline, { error: true });
       const html = renderTaskPage(model, { urlKey: 'ws', now: NOW });
-      assert.match(html, /Sessions on one clock/);
-      assert.match(html, /sessions could not be read/);
+      assert.match(html, /Steps on one clock/);
+      assert.match(html, /steps could not be read/);
       assert.match(html, /data-testid="task-page-track-mount"/, 'the rest of the page is there');
     } finally {
       console.error = error;
@@ -116,7 +116,7 @@ describe('the loader: the page load reads the timeline, the poll never does', ()
   });
 
   test('a loader built without a reader carries no timeline and draws no section', async () => {
-    const loader = createTaskPageLoader({ dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveSessionWaiting, getLoopsForIssue: async () => [loop()], now: () => NOW });
+    const loader = createTaskPageLoader({ dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveRunWaiting, getLoopsForIssue: async () => [loop()], now: () => NOW });
     const { model } = await loader.loadTaskPage({ urlKey: 'ws', identifier: 'LIN-50', access: provider() });
     assert.equal('timeline' in model, false);
     assert.doesNotMatch(renderTaskPage(model, { urlKey: 'ws', now: NOW }), /task-timeline/);
@@ -137,17 +137,17 @@ describe('builder note 9: a task whose only lineage is 40 days old shows its ses
     await db.collection('dispatch-history').updateOne({ _id: old._id }, { $set: { dispatchedAt: new Date(NOW.getTime() - 40 * DAY_MS) } });
 
     const readTaskTimeline = createTaskTimelineReader({ dispatchQueueStore: dispatchStore, requestUsageLoader: NO_REQUEST_RECORDS, now: () => NOW });
-    const loader = createTaskPageLoader({ dispatchStore, agentStatusStore, enrichLoop, deriveSessionWaiting, readTaskTimeline, now: () => NOW });
+    const loader = createTaskPageLoader({ dispatchStore, agentStatusStore, enrichLoop, deriveRunWaiting, readTaskTimeline, now: () => NOW });
     const { model } = await loader.loadTaskPage({ urlKey: 'ws', identifier: 'LIN-50', access: provider() });
     const html = renderTaskPage(model, { urlKey: 'ws', now: NOW });
 
-    assert.match(html, /<h2 class="section-header">Sessions on one clock<\/h2>/);
+    assert.match(html, /<h2 class="section-header">Steps on one clock<\/h2>/);
     const lanes = [...html.matchAll(/<li class="tl-lane"[^>]*>/g)].map(m => m[0]);
     assert.equal(lanes.length, 1, 'its one session is drawn');
     assert.match(lanes[0], /data-kind="research"/);
     assert.match(lanes[0], /data-lane-id="[^"]+"/);
     assert.match(lanes[0], /data-times="unknown"/, 'no request records: working times unknown, never a guessed bar');
-    assert.match(html, /1 session/);
+    assert.match(html, /1 step/);
   });
 });
 
@@ -164,7 +164,7 @@ describe('the owner/member fragment', () => {
 
   test('returns the timeline with spend, through the shared reader, with open ids from the state read', async () => {
     const asked = [];
-    const loader = { async loadTaskPage() { return {}; }, async loadTaskState(args) { asked.push(args); return { model: { sessions: [{ loopId: 'x', open: true }] } }; } };
+    const loader = { async loadTaskPage() { return {}; }, async loadTaskState(args) { asked.push(args); return { model: { attempts: [{ loopId: 'x', open: true }] } }; } };
     const reads = [];
     const timelineFragment = createTimelineFragmentReader({ loadTaskState: (a) => loader.loadTaskState(a), readTaskTimeline: async (args) => { reads.push(args); return pricedTimeline(); }, now: () => NOW });
     const { base, close } = await build({ loader, timelineFragment });
@@ -204,7 +204,7 @@ describe('the guest: no dollars in any of the three responses', () => {
   async function build() {
     const pageModel = {
       identifier: 'LIN-50', title: 'Build the task page', issueId: ISSUE_UUID, tracker: null, status: 'done', sentence: 'Merged.',
-      live: false, sessions: [], stages: [], brief: null, recap: null, evidence: null, details: null, timeline: pricedTimeline(),
+      live: false, attempts: [], stages: [], brief: null, recap: null, evidence: null, details: null, timeline: pricedTimeline(),
     };
     const pristine = structuredClone(pageModel);
     const loader = {
@@ -238,7 +238,7 @@ describe('the guest: no dollars in any of the three responses', () => {
     const { base, close, pageModel, pristine } = await build();
     try {
       const page = await (await fetch(`${base}/t/${TOKEN}`)).text();
-      assert.match(page, /Sessions on one clock/);
+      assert.match(page, /Steps on one clock/);
       // LIN-4494: the guest page has no Records section. The guest route takes no records store at all (routes/task-share.js),
       // so there is no path to a record to witness; the renderer's refusal to draw one for a guest is pinned in
       // lin-4494-records-pages.test.js.
@@ -286,7 +286,7 @@ describe('the guest: no dollars in any of the three responses', () => {
       costUsd: 1, durationMs: dur * MIN, dispatches, telemetry: true, incomplete: false, ...extra,
     });
     const tl = taskTimeline({
-      sessions: [
+      steps: [
         s('priced', 'plan', 0, 5, [d('priced', 'plan', 0, 1, 4)], { costUsd: 2 }),
         s('partial', 'implementation', 6, 5, [d('partial', 'implementation', 6, 7, 10)], { costUsd: null, incomplete: true }),
         s('silent', 'review', 12, 5, [d('silent', 'review', 12, 13, 15, { costUsd: null })], { costUsd: null, telemetry: false }),
@@ -341,7 +341,7 @@ describe('LIN-4622 — a running lane says what its step is doing, in STATE_WORD
   test('a lane still running by the open ids whose step waits on you says "needs you"; a stopped lane says no running word', async () => {
     const { STEP_STATE_WORDS } = await import('../../lib/step-state.js');
     const tl = taskTimeline({
-      sessions: [session('asks', 'implementation', 0), session('quiet', 'review', 6)],
+      steps: [session('asks', 'implementation', 0), session('quiet', 'review', 6)],
       openItemIds: ['asks'], openStates: new Map([['asks', 'waiting']]), now: at(20),
     });
     const html = renderTaskTimeline(tl);

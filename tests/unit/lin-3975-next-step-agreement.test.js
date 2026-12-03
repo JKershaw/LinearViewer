@@ -12,8 +12,8 @@
  */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { createTaskPageLoader, sessionSummaryOf } from '../../lib/task-page-loader.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { createTaskPageLoader, attemptSummaryOf } from '../../lib/task-page-loader.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 // Side-effect import: the shared nav resolves the legacy default provider.
 import '../../lib/providers/linear/index.js';
 import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
@@ -54,7 +54,7 @@ function stage(loopId, kind, terminalStatus, minutesAgo) {
 
 function loaderFor(loops) {
   return createTaskPageLoader({
-    dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveSessionWaiting,
+    dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveRunWaiting,
     getLoopsForIssue: async () => loops, now: () => NOW,
   });
 }
@@ -79,8 +79,8 @@ describe('LIN-3975 — the poll and the page name the same next step', () => {
       stage('l-build', 'implementation', 'done', 60),
     ]);
     assert.equal(page.nextStep, null, 'no guessed step after Build');
-    assert.equal(sessionSummaryOf(state).offered, null, 'the poll offers nothing either');
-    assert.deepEqual(sessionSummaryOf(state).offered, page.nextStep, 'the same answer: nothing offered');
+    assert.equal(attemptSummaryOf(state).offered, null, 'the poll offers nothing either');
+    assert.deepEqual(attemptSummaryOf(state).offered, page.nextStep, 'the same answer: nothing offered');
   });
 
   test('a failed Review: both say Review again (failed), so the poll never repaints "idle" beside a page that offers it', async () => {
@@ -91,11 +91,11 @@ describe('LIN-3975 — the poll and the page name the same next step', () => {
     ]);
     assert.equal(page.nextStep.kind, 'review');
     assert.equal(page.nextStep.failed, true);
-    assert.deepEqual(sessionSummaryOf(state).offered, page.nextStep);
+    assert.deepEqual(attemptSummaryOf(state).offered, page.nextStep);
   });
 
   test('a task with no attempts: both offer the first step, the same way', async () => {
     const { page, state } = await bothReads([]);
-    assert.equal(sessionSummaryOf(state).offered?.kind ?? null, page.nextStep?.kind ?? null);
+    assert.equal(attemptSummaryOf(state).offered?.kind ?? null, page.nextStep?.kind ?? null);
   });
 });

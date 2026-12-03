@@ -57,7 +57,7 @@ export const FOLD_IMPORTERS = {
  * module that builds it; a cost figure is read through lib/cost-read.js, never from a loop's telemetry.
  * `buildSessionTelemetry` is NOT a usage reader: a session carries no usage since LIN-4136 (session-telemetry.js
  * `_assembleTelemetry`, `withUsage` false), so it is not listed and is left in place (its runtime, metrics, artifacts
- * and model feed lib/pipeline-loops.js `_assembleSession`).
+ * and model feed lib/pipeline-loops.js `_assembleRun`).
  */
 export const TELEMETRY_USAGE_ALLOW = ['lib/session-telemetry.js'];
 const TELEMETRY_USAGE = /\btelemetry\??\.usage\b/;

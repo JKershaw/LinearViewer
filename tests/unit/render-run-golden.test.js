@@ -1,13 +1,13 @@
 /**
  * LIN-3311 — owner golden pin for the run page.
  *
- * Byte-parity characterisation of `renderSessionPage` over the existing
- * render-session fixtures (plus every close-out-box state and the PR-line
+ * Byte-parity characterisation of `renderRunPage` over the existing
+ * render-run fixtures (plus every close-out-box state and the PR-line
  * branches). The golden file was captured at the PRE-change commit
  * (`b35d1d8c`), before any renderer parameter existed, so every later change
  * must keep the owner page identical to it. If a case legitimately changes,
  * regenerate deliberately with
- * `UPDATE_RENDER_SESSION_GOLDEN=1 node --test tests/unit/render-session-golden.test.js`
+ * `UPDATE_RENDER_RUN_GOLDEN=1 node --test tests/unit/render-run-golden.test.js`
  * and say why in the commit — never by widening an assertion.
  *
  * LIN-4564 (LIN-4342 piece 3): the run page moved onto the frame (lib/components/frame.js). The golden was regenerated
@@ -37,27 +37,27 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { renderSessionPage as renderSessionPage__unplumbed, renderPrLine } from '../../lib/render-session.js';
+import { renderRunPage as renderSessionPage__unplumbed, renderPrLine } from '../../lib/render-run.js';
 import { prStateCopy } from '../../lib/pr-state-copy.js';
 import { NO_REQUEST_RECORDS, withDefaults } from '../fixtures/request-usage-loader.js';
 import { renderSessionPageOf } from '../fixtures/cost-read-cores.js';
 import { sessionWithSteps } from '../fixtures/legacy-loop-step.js';
 // LIN-4201: these tests read snapshot-only lineages, so they pass "no request records" explicitly (plumbing only).
-const renderSessionPage = renderSessionPageOf;
+const renderRunPage = renderSessionPageOf;
 
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const GOLDEN_PATH = join(__dirname, '../fixtures/render-session-golden.json');
-const UPDATE = process.env.UPDATE_RENDER_SESSION_GOLDEN === '1';
+const GOLDEN_PATH = join(__dirname, '../fixtures/render-run-golden.json');
+const UPDATE = process.env.UPDATE_RENDER_RUN_GOLDEN === '1';
 
 const NOW = '2026-07-04T10:10:00.000Z';
 const OPTIONS = { now: NOW, deployInfo: { version: 'golden', commit: 'golden' }, featureFlags: {} };
 
-// ── Fixtures (copied from tests/unit/render-session.test.js, test lines only) ─
+// ── Fixtures (copied from tests/unit/render-run.test.js, test lines only) ─
 
 function fixtureSession(overrides = {}) {
   return {
-    sessionId: 'sess-abc',
+    runId: 'sess-abc',
     seedIssue: 'LIN-900',
     tasksTouched: ['LIN-900', 'LIN-901'],
     dispatchedAt: '2026-07-04T10:00:00.000Z',
@@ -196,28 +196,28 @@ function waitingSession() {
 const base = { urlKey: 'ws-a' };
 
 const CASES = {
-  'not-found': () => ({ session: null, sessionId: 'nope', urlKey: 'ws-a' }),
-  'plain-terminal': () => ({ ...base, session: fixtureSession(), sessionTerminal: true }),
-  'can-reply-terminal': () => ({ ...base, session: fixtureSession(), canReply: true, sessionTerminal: true }),
+  'not-found': () => ({ run: null, runId: 'nope', urlKey: 'ws-a' }),
+  'plain-terminal': () => ({ ...base, run: fixtureSession(), runTerminal: true }),
+  'can-reply-terminal': () => ({ ...base, run: fixtureSession(), canReply: true, runTerminal: true }),
   // LIN-4537: was 'anchor-title-and-context'; the brief/recap context it also pinned is retired.
   'anchor-title': () => ({
     ...base,
-    session: fixtureSession(),
+    run: fixtureSession(),
     anchorIssueTitle: 'A distinct <title> & more',
-    sessionTerminal: true,
+    runTerminal: true,
   }),
   'credential-dead-token': () => {
     const session = fixtureSession();
     session.loops[0].agentTokenId = 'tok-1';
     session.loops[0].agentTokenLabel = 'dispatch-<bootstrap>';
-    return { ...base, session, sessionTerminal: true, credentialByToken: { 'tok-1': 'credential_dead' } };
+    return { ...base, run: session, runTerminal: true, credentialByToken: { 'tok-1': 'credential_dead' } };
   },
   // LIN-4538 (P7a): the waiting session's open question is its record card (the decision rows are retired from the run page).
   'waiting-with-question-card': () => {
     const session = waitingSession();
     return {
       ...base,
-      session,
+      run: session,
       canReply: true,
       waiting: true,
       waitingMessage: 'need a decision',
@@ -228,32 +228,32 @@ const CASES = {
   },
   // LIN-4532 (P2b): an open question record this run asked the person, pinned as its card beside the Steps (answerable: the run is parked).
   'question-records-pinned': () => ({
-    ...base, session: fixtureSession({ sessionId: 'sess-abc' }), sessionTerminal: true,
+    ...base, run: fixtureSession({ runId: 'sess-abc' }), runTerminal: true,
     questionRecords: [{
       questionId: 'q-7', asks: 'Keep the old route?', options: ['keep', 'drop'], recommended: 'drop', ifUnanswered: 'keep it',
       taskId: 'task-901', ticket: 'LIN-901', runId: 'sess-abc', askedAt: '2026-10-06T09:00:00.000Z', state: 'resumable', reason: null, interactive: true,
     }],
   }),
-  'running-no-pr-state': () => ({ ...base, session: fixtureSession({ completedAt: null, loops: [costLoop({ loopId: 'r1', terminalStatus: null })] }) }),
-  'pr-state-open': () => ({ ...base, session: fixtureSession(), sessionTerminal: true, prState: { state: 'open', number: 12, checks: 'passing' } }),
-  'pr-state-merged': () => ({ ...base, session: fixtureSession(), sessionTerminal: true, prState: { state: 'merged', number: 12, checks: null } }),
-  'pr-state-unknown': () => ({ ...base, session: fixtureSession(), sessionTerminal: true, prState: { state: 'unknown', number: null, checks: null } }),
-  'pr-state-none': () => ({ ...base, session: fixtureSession(), sessionTerminal: true, prState: { state: 'none', number: null, checks: null } }),
-  'pr-line-hostile-ids': () => ({ ...base, urlKey: 'ws "a"&<b>', session: fixtureSession({ sessionId: 'sess/<x>&"y"' }) }),
-  'paragraph-and-evidence-ready': () => ({ ...base, session: fixtureSession(), sessionTerminal: true, runParagraph: '  The run <did> a thing & finished.  ', runEvidence: runEvidenceFixture() }),
-  'evidence-guest-closeout': () => ({ ...base, session: fixtureSession(), sessionTerminal: true, runEvidence: runEvidenceFixture({ closeOut: { ...closeOut('ready'), owner: false } }) }),
-  'closeout-not-ready': () => ({ ...base, session: fixtureSession(), sessionTerminal: true, runEvidence: runEvidenceFixture({ closeOut: closeOut('not-ready', { message: 'no runner is set up for this workspace yet' }) }) }),
-  'closeout-merged-elsewhere': () => ({ ...base, session: fixtureSession(), sessionTerminal: true, runEvidence: runEvidenceFixture({ closeOut: closeOut('merged', { message: 'the pull request is already merged' }) }) }),
-  'closeout-partial': () => ({ ...base, session: fixtureSession(), sessionTerminal: true, runEvidence: runEvidenceFixture({ closeOut: closeOut('partial', { message: 'PR #12 merged · 1 more PR open' }) }) }),
-  'closeout-closed': () => ({ ...base, session: fixtureSession(), sessionTerminal: true, runEvidence: runEvidenceFixture({ closeOut: closeOut('closed', { message: 'the pull request was closed without merging' }) }) }),
-  'closeout-unknown': () => ({ ...base, session: fixtureSession(), sessionTerminal: true, runEvidence: runEvidenceFixture({ closeOut: closeOut('unknown', { message: 'the pull request could not be read — not checked' }) }) }),
-  'closeout-multiple-prs': () => ({ ...base, session: fixtureSession(), sessionTerminal: true, runEvidence: runEvidenceFixture({ closeOut: { owner: true, status: 'multiple-prs', pr: null, message: 'more than one PR: close each out on GitHub or with run this step' } }) }),
-  'closeout-no-pr': () => ({ ...base, session: fixtureSession(), sessionTerminal: true, runEvidence: runEvidenceFixture({ closeOut: { owner: true, status: 'no-pr', pr: null, message: null } }) }),
-  'closeout-stepped-variant': () => ({ ...base, session: fixtureSession(), sessionTerminal: true, runEvidence: runEvidenceFixture({ closeOut: closeOut('ready', { variant: 'stepped', stopAt: null }) }) }),
+  'running-no-pr-state': () => ({ ...base, run: fixtureSession({ completedAt: null, loops: [costLoop({ loopId: 'r1', terminalStatus: null })] }) }),
+  'pr-state-open': () => ({ ...base, run: fixtureSession(), runTerminal: true, prState: { state: 'open', number: 12, checks: 'passing' } }),
+  'pr-state-merged': () => ({ ...base, run: fixtureSession(), runTerminal: true, prState: { state: 'merged', number: 12, checks: null } }),
+  'pr-state-unknown': () => ({ ...base, run: fixtureSession(), runTerminal: true, prState: { state: 'unknown', number: null, checks: null } }),
+  'pr-state-none': () => ({ ...base, run: fixtureSession(), runTerminal: true, prState: { state: 'none', number: null, checks: null } }),
+  'pr-line-hostile-ids': () => ({ ...base, urlKey: 'ws "a"&<b>', run: fixtureSession({ runId: 'sess/<x>&"y"' }) }),
+  'paragraph-and-evidence-ready': () => ({ ...base, run: fixtureSession(), runTerminal: true, runParagraph: '  The run <did> a thing & finished.  ', runEvidence: runEvidenceFixture() }),
+  'evidence-guest-closeout': () => ({ ...base, run: fixtureSession(), runTerminal: true, runEvidence: runEvidenceFixture({ closeOut: { ...closeOut('ready'), owner: false } }) }),
+  'closeout-not-ready': () => ({ ...base, run: fixtureSession(), runTerminal: true, runEvidence: runEvidenceFixture({ closeOut: closeOut('not-ready', { message: 'no runner is set up for this workspace yet' }) }) }),
+  'closeout-merged-elsewhere': () => ({ ...base, run: fixtureSession(), runTerminal: true, runEvidence: runEvidenceFixture({ closeOut: closeOut('merged', { message: 'the pull request is already merged' }) }) }),
+  'closeout-partial': () => ({ ...base, run: fixtureSession(), runTerminal: true, runEvidence: runEvidenceFixture({ closeOut: closeOut('partial', { message: 'PR #12 merged · 1 more PR open' }) }) }),
+  'closeout-closed': () => ({ ...base, run: fixtureSession(), runTerminal: true, runEvidence: runEvidenceFixture({ closeOut: closeOut('closed', { message: 'the pull request was closed without merging' }) }) }),
+  'closeout-unknown': () => ({ ...base, run: fixtureSession(), runTerminal: true, runEvidence: runEvidenceFixture({ closeOut: closeOut('unknown', { message: 'the pull request could not be read — not checked' }) }) }),
+  'closeout-multiple-prs': () => ({ ...base, run: fixtureSession(), runTerminal: true, runEvidence: runEvidenceFixture({ closeOut: { owner: true, status: 'multiple-prs', pr: null, message: 'more than one PR: close each out on GitHub or with run this step' } }) }),
+  'closeout-no-pr': () => ({ ...base, run: fixtureSession(), runTerminal: true, runEvidence: runEvidenceFixture({ closeOut: { owner: true, status: 'no-pr', pr: null, message: null } }) }),
+  'closeout-stepped-variant': () => ({ ...base, run: fixtureSession(), runTerminal: true, runEvidence: runEvidenceFixture({ closeOut: closeOut('ready', { variant: 'stepped', stopAt: null }) }) }),
   'priced-lineage': () => ({
     ...base,
-    sessionTerminal: true,
-    session: fixtureSession({
+    runTerminal: true,
+    run: fixtureSession({
       loops: [
         costLoop({ loopId: 'r1', lineageId: 'R', iteration: 1, telemetry: { runtime: { ms: 1000 }, model: 'claude-opus-4-8', usage: { harness: 'claude-code', model: 'claude-opus-4-8', costUsd: 5 } } }),
         costLoop({ loopId: 'r2', lineageId: 'R', iteration: 2, followUpTo: 'r1', telemetry: { runtime: { ms: 1000 }, model: 'claude-opus-4-8', usage: { harness: 'claude-code', model: 'claude-opus-4-8', costUsd: 7 }, resources: { peakRssBytes: 512 * 1024 * 1024 } } }),
@@ -263,8 +263,8 @@ const CASES = {
   'stepped-with-proposals': () => ({
     ...base,
     canReply: true,
-    session: fixtureSession({
-      sessionId: 'stepped-1',
+    run: fixtureSession({
+      runId: 'stepped-1',
       completedAt: null,
       loops: [
         costLoop({ loopId: 'l1', lineageId: 'L', kind: 'plan', iteration: 1, target: 'cli' }),
@@ -283,8 +283,8 @@ const CASES = {
 // view, tests/fixtures/legacy-loop-step.js), since the page reads only the step.
 function renderCase(name) {
   const input = CASES[name]();
-  const session = sessionWithSteps(input.session);
-  return renderSessionPage({ ...input, session }, OPTIONS);
+  const session = sessionWithSteps(input.run);
+  return renderRunPage({ ...input, run: session }, OPTIONS);
 }
 
 if (UPDATE) {
@@ -293,7 +293,7 @@ if (UPDATE) {
   writeFileSync(GOLDEN_PATH, JSON.stringify(out, null, 2) + '\n');
 }
 
-describe('render-session golden pin (LIN-3311, owner page byte-identity)', () => {
+describe('render-run golden pin (LIN-3311, owner page byte-identity)', () => {
   const golden = existsSync(GOLDEN_PATH) ? JSON.parse(readFileSync(GOLDEN_PATH, 'utf8')) : {};
 
   test('the case set matches the golden file exactly (no silent add/drop)', () => {

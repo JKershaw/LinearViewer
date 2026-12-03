@@ -15,7 +15,7 @@
 import { Router } from 'express';
 import { keepaliveError } from '../lib/errors.js';
 import { armKeepalive } from '../lib/http-keepalive.js';
-import { connectedWorkspaces } from './dashboard-session-state.js';
+import { connectedWorkspaces } from './dashboard-run-state.js';
 import { openQuestionsFor, titlesFromIssues } from '../lib/open-questions.js';
 import { readRulingStanding } from '../lib/ruling-standing.js';
 import { personAccountIdOf } from './task-records.js';

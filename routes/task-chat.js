@@ -27,10 +27,10 @@ import { createChatToolCatalog } from '../lib/chat-tools.js';
 import { deriveFollowUpDispatch } from '../lib/follow-up-dispatch.js';
 import { runAgentTurn } from '../lib/agent-turn.js';
 import { resolveRunnerOwnerRefusal } from '../lib/runner-owner-gate.js';
-import { readSessionById } from '../lib/dispatch-session-read.js';
+import { readRunById } from '../lib/dispatch-session-read.js';
 import { isTerminalState } from '../lib/providers/state-map.js';
 import { UUID_REGEX } from '../lib/dispatch-validation.js';
-import { sessionIsTerminal } from './dashboard.js';
+import { runIsTerminal } from './dashboard.js';
 import { resolveIssueBinding, isValidIssueId, getWorkspaceCallScope } from '../lib/workspace.js';
 import { isHermeticTestToken, shouldMockAi } from '../lib/should-mock-ai.js';
 import { getProvider, getProviderForWorkspace } from '../lib/providers/registry.js';
@@ -485,7 +485,7 @@ export function createTaskChatRoutes({ workspaceFromUrl, freeTierStore, workspac
     }
     if (runScoped) {
       try {
-        const found = await readSessionById(workspace.urlKey, rawRunId, { dispatchStore: dispatchQueueStore, agentStatusStore });
+        const found = await readRunById(workspace.urlKey, rawRunId, { dispatchStore: dispatchQueueStore, agentStatusStore });
         if (!found) {
           return notFound.json(res, `Run ${rawRunId} not found in this workspace`);
         }
@@ -506,8 +506,8 @@ export function createTaskChatRoutes({ workspaceFromUrl, freeTierStore, workspac
       if (rawRunId && proposal.runId !== rawRunId) {
         throw new Error(`Proposal targets session ${proposal.runId}, not this run`);
       }
-      const session = await readSessionById(workspace.urlKey, proposal.runId, { dispatchStore: dispatchQueueStore, agentStatusStore });
-      if (!session) throw new Error(`Session ${proposal.runId} not found`);
+      const session = await readRunById(workspace.urlKey, proposal.runId, { dispatchStore: dispatchQueueStore, agentStatusStore });
+      if (!session) throw new Error(`Run ${proposal.runId} not found`);
       // The turn's task: the context's identifier, else the path's (the page posts the identifier it shows).
       if (!rawRunId && propose && !(session.tasksTouched || []).includes(context.issue?.identifier || issueId)) {
         throw new Error(`Proposal targets session ${proposal.runId}, which does not touch this task`);
@@ -546,12 +546,12 @@ export function createTaskChatRoutes({ workspaceFromUrl, freeTierStore, workspac
           if (runScoped || propose) {
             try {
               await persistProposal(proposal);
-              sendSSE(res, 'tool', { phase: 'proposed', iteration: 1, name: 'send_follow_up', result: `proposed a follow-up to session ${proposal.runId}` });
+              sendSSE(res, 'tool', { phase: 'proposed', iteration: 1, name: 'send_follow_up', result: `proposed a follow-up to run ${proposal.runId}` });
             } catch (err) {
               sendSSE(res, 'tool', { phase: 'error', iteration: 1, name: 'send_follow_up', error: err.message });
             }
           } else {
-            sendSSE(res, 'tool', { phase: 'result', iteration: 1, name: 'send_follow_up', result: `queued a follow-up to session ${followUp.runId}` });
+            sendSSE(res, 'tool', { phase: 'result', iteration: 1, name: 'send_follow_up', result: `queued a follow-up to run ${followUp.runId}` });
           }
         } else if (related) {
           sendSSE(res, 'tool', { phase: 'call', iteration: 1, name: 'lookup_task', arguments: { issueId: related.identifier } });
@@ -684,7 +684,7 @@ export function createTaskChatRoutes({ workspaceFromUrl, freeTierStore, workspac
           // LIN-1073: session read-model + the gated follow-up write.
           dispatchQueueStore,
           agentStatusStore,
-          sessionIsTerminal,
+          runIsTerminal,
           // LIN-1139: thread the workspace prefs store so a tool-driven follow-up
           // resolves model/harness through the shared dispatch factory.
           workspacePreferencesStore,

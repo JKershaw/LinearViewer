@@ -108,7 +108,7 @@ function makeRecordingResolver(userPreferencesStore) {
 // Minimal dispatchQueueStore fake for recommend-and-dispatch — mirrors the
 // canonical shape lib/dispatch-store.js's addItem returns (the fields the
 // route reads back: _id, kind, promptName, issueIdentifier, target,
-// dispatchedAt). Exposes no findRecentFreshDispatch/countDistinctTasksForSession/
+// dispatchedAt). Exposes no findRecentFreshDispatch/countDistinctTasksForRun/
 // getItemStatus, so createDispatchItem's optional guards fail open (documented
 // intent in lib/dispatch-factory.js) rather than needing to be modeled here.
 function makeDispatchQueueStore() {

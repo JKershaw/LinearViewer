@@ -14,7 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readCost, lineageRecords } from '../../lib/cost-read.js';
 import { buildRunView } from '../../lib/run-view.js';
-import { renderSessionPage } from '../../lib/render-session.js';
+import { renderRunPage } from '../../lib/render-run.js';
 import { readModelsHistory } from '../../lib/model-routing-history.js';
 import { collectKpiStats } from '../../lib/kpi-stats.js';
 import { requestUsageLoader } from '../../lib/request-usage-loader.js';
@@ -79,7 +79,7 @@ describe('W1: the read is pure over the source it receives, and loads once', () 
     const loop = (loopId, hoursAgo) => ({
       loopId, lineageId: loopId, kind: 'implementation', dispatchedAt: at(hoursAgo), feedback: [], terminalStatus: 'done',
     });
-    const session = { sessionId: 's', seedIssue: 'LIN-1', loops: [loop('L1', 5), loop('L2', 2)] };
+    const session = { runId: 's', seedIssue: 'LIN-1', loops: [loop('L1', 5), loop('L2', 2)] };
     const source = loaderOver([
       { stepId: 'L1', itemId: 'L1', requestId: 'a1', at: at(5), harness: 'claude-code', model: 'claude-opus-5-5', inputTokens: 1, costUsd: 0.1 },
       { stepId: 'L2', itemId: 'L2', requestId: 'b1', at: at(2), harness: 'claude-code', model: 'claude-opus-5-5', inputTokens: 1, costUsd: 0.5 },
@@ -128,7 +128,7 @@ describe('W2: the guards: a missing source, the old shape, and a missing urlKey 
   // Fails at HEAD: the message is "buildRunView: requestRows is required".
   test('buildRunView without a requestSource throws a TypeError that names it', async () => {
     await assert.rejects(
-      async () => buildRunView({ sessionId: 's', loops: [] }, { now: NOW }),
+      async () => buildRunView({ runId: 's', loops: [] }, { now: NOW }),
       { name: 'TypeError', message: /buildRunView: requestSource is required/ }
     );
   });
@@ -150,12 +150,12 @@ describe('W2: the guards: a missing source, the old shape, and a missing urlKey 
     );
   });
 
-  // Fails at HEAD: renderSessionPage builds the view itself and throws "buildRunView: requestRows is required".
-  test('renderSessionPage requires runView for a live session; it does not build the view itself', () => {
-    const session = { sessionId: 's1', seedIssue: 'LIN-1', loops: [] };
+  // Fails at HEAD: renderRunPage builds the view itself and throws "buildRunView: requestRows is required".
+  test('renderRunPage requires runView for a live session; it does not build the view itself', () => {
+    const session = { runId: 's1', seedIssue: 'LIN-1', loops: [] };
     assert.throws(
-      () => renderSessionPage({ session, sessionId: 's1' }, {}),
-      { name: 'TypeError', message: /renderSessionPage: runView is required/ }
+      () => renderRunPage({ run: session, runId: 's1' }, {}),
+      { name: 'TypeError', message: /renderRunPage: runView is required/ }
     );
   });
 });

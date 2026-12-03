@@ -151,7 +151,7 @@ describe('trimSessionBudget — successful trims', () => {
 describe('trimSessionBudget — notifies the materialized feed on success (LIN-2934 S2/R6)', () => {
   const drain = () => new Promise(resolve => setImmediate(resolve));
 
-  test('a successful trim on a QUEUED anchor fires onWrite with sessionId = the anchor id', async () => {
+  test('a successful trim on a QUEUED anchor fires onWrite with runId = the anchor id', async () => {
     const calls = [];
     const store = new DispatchQueueStore({
       collection: createMockCollection(),
@@ -165,11 +165,11 @@ describe('trimSessionBudget — notifies the materialized feed on success (LIN-2
     assert.equal(result.ok, true);
     await drain();
 
-    assert.deepEqual(calls, [{ urlKey: 'acme', sessionId: created._id, issueIdentifier: 'LIN-1' }],
+    assert.deepEqual(calls, [{ urlKey: 'acme', runId: created._id, issueIdentifier: 'LIN-1' }],
       'the trim must notify the materializer for this anchor, not stay silent until an unrelated write');
   });
 
-  test('a successful trim on an ARCHIVED anchor fires onWrite with sessionId = the anchor id', async () => {
+  test('a successful trim on an ARCHIVED anchor fires onWrite with runId = the anchor id', async () => {
     const calls = [];
     const store = new DispatchQueueStore({
       collection: createMockCollection(),
@@ -184,7 +184,7 @@ describe('trimSessionBudget — notifies the materialized feed on success (LIN-2
     assert.equal(result.ok, true);
     await drain();
 
-    assert.deepEqual(calls, [{ urlKey: 'acme', sessionId: created._id, issueIdentifier: 'LIN-2' }],
+    assert.deepEqual(calls, [{ urlKey: 'acme', runId: created._id, issueIdentifier: 'LIN-2' }],
       'the trim must notify the materializer for the ARCHIVED anchor too, not only a still-queued one');
   });
 

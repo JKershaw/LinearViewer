@@ -46,11 +46,11 @@ async function seedWideRun(page, urlKey) {
   }
 }
 
-async function sessionIdOf(page, urlKey) {
+async function runIdOfLoop(page, urlKey) {
   const body = await (await page.request.get(`/workspace/${urlKey}/api/dashboard/sessions`)).json();
-  const seeded = [...(body.active || []), ...(body.recent || [])].find((s) => String(s.sessionId || '').length > 0);
+  const seeded = [...(body.active || []), ...(body.recent || [])].find((s) => String(s.runId || '').length > 0);
   expect(seeded, JSON.stringify(body.counts)).toBeTruthy();
-  return seeded.sessionId;
+  return seeded.runId;
 }
 
 /** What sticks out of a 390px viewport: the document's sideways scroll, and every transcript box past the right edge. */
@@ -89,7 +89,7 @@ test.describe('LIN-4560: the transcript at 390px, light and dark', () => {
 
   for (const theme of ['light', 'dark']) {
     test(`run page (${theme}): no sideways overflow with a long token, a code block and an opened child thread`, async ({ page, workerUrlKey }, testInfo) => {
-      const sessionId = await sessionIdOf(page, workerUrlKey);
+      const sessionId = await runIdOfLoop(page, workerUrlKey);
       await page.goto(`/workspace/${workerUrlKey}/observation/run/${encodeURIComponent(sessionId)}`);
       await page.waitForLoadState('networkidle');
       await setTheme(page, theme);

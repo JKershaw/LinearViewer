@@ -14,7 +14,7 @@ import { AgentStatusStore } from '../../lib/agent-status-store.js';
 import { getLoopsForIssues, getLoopsForIssue } from '../../lib/pipeline-loops.js';
 import { gatherTaskStates } from '../../lib/home-row-states.js';
 import { inReadWindow } from '../../lib/read-horizon.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 
 const shape = (loops) => loops.map((l) => [l.loopId, l.issueIdentifier, l.agentState, l.kind]).sort((a, b) => a[0].localeCompare(b[0]));
 
@@ -119,8 +119,8 @@ describe('the 30-day boundary: the windowed subtree read and the whole-life read
     const whole = (await Promise.all(['T-7', 'T-8'].map((id) => getLoopsForIssue('acme', id, { ...stores, horizon: 'all' })))).flat();
     assert.ok(whole.length > windowed.length, 'the whole-life read holds the 31-day rows the window drops');
 
-    const fromWindowed = gatherTaskStates({ issues, loops: windowed, at: new Date(NOW), enrichLoop, deriveSessionWaiting }).states;
-    const fromWhole = gatherTaskStates({ issues, loops: whole, at: new Date(NOW), enrichLoop, deriveSessionWaiting }).states;
+    const fromWindowed = gatherTaskStates({ issues, loops: windowed, at: new Date(NOW), enrichLoop, deriveRunWaiting }).states;
+    const fromWhole = gatherTaskStates({ issues, loops: whole, at: new Date(NOW), enrichLoop, deriveRunWaiting }).states;
     for (const id of ['T-7', 'T-8']) {
       assert.equal(fromWindowed.get(id).state, fromWhole.get(id).state, `${id} state`);
       assert.deepEqual(fromWindowed.get(id).action, fromWhole.get(id).action, `${id} action`);

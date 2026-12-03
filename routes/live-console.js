@@ -9,7 +9,7 @@
  *   - lean dispatch loops  → currently-working lanes (with live heartbeats),
  *     [evidence] artifacts and the moments each run records about itself
  *     (started / finished / failed / waiting on you) as stream events, and
- *   - the session ledger's run id per loop, so every row can link to its run.
+ *   - the run ledger's run id per loop, so every row can link to its run.
  *
  *   GET /workspace/:urlKey/live-console              — page shell (gated)
  *   GET /workspace/:urlKey/api/live-console/events   — feed (JSON)
@@ -31,7 +31,7 @@ import { requestFeatureFlags } from '../lib/run-controls.js';
 import {
   buildConsoleEvents, buildConsoleFeed, DEFAULT_PAGE_SIZE, FOLD_SKEW_MS, isLaneMember, pageEvents, snapPulseWindowMs,
 } from '../lib/live-console.js';
-import { getLoopsForWorkspace, sessionIdByLoop } from '../lib/pipeline-loops.js';
+import { getLoopsForWorkspace, runIdByLoop } from '../lib/pipeline-loops.js';
 import { computeSupersededLoopIds } from '../lib/loop-supersede.js';
 import { collectAgentTokenIds, foldCredentialIndex } from '../lib/credential-state.js';
 
@@ -219,7 +219,7 @@ export function createLiveConsoleRoutes({ workspaceFromUrl, agentStatusStore, di
           loops,
           derivedSinceMs: now - HISTORY_WINDOW_MS,
           superseded,
-          sessionIdByLoop: sessionIdByLoop(loops, { now: new Date(now) }),
+          runIdByLoop: runIdByLoop(loops, { now: new Date(now) }),
         });
         const { page, hasMore, oldestTs } = pageEvents(events, { before, pageSize });
         return res.json({ events: page, hasMore: hasMore || statusRead.sourceHasMore, oldestTs });
@@ -242,7 +242,7 @@ export function createLiveConsoleRoutes({ workspaceFromUrl, agentStatusStore, di
       // LIN-3977: one superseded set and one run-id index per poll, built from the
       // loops the route already holds (CPU only, no further read).
       const superseded = computeSupersededLoopIds(loops);
-      const sessionIds = sessionIdByLoop(loops, { now: new Date(now) });
+      const runIds = runIdByLoop(loops, { now: new Date(now) });
 
       // Depends on `loops`, so it runs after the read above rather than inside
       // the Promise.all — it is the empty-set short-circuit that keeps the
@@ -264,7 +264,7 @@ export function createLiveConsoleRoutes({ workspaceFromUrl, agentStatusStore, di
         sourceTotal: statusRead.sourceTotal,
         credentialByToken,
         pulseWindowMs,
-        sessionIdByLoop: sessionIds,
+        runIdByLoop: runIds,
         superseded,
         derivedSinceMs: now - FEED_WINDOW_MS,
       });

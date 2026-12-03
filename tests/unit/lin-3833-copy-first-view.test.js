@@ -12,7 +12,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { TaskModeStore, copyKindOf } from '../../lib/task-mode-store.js';
 import { renderPage } from '../../lib/render.js';
-import { serverSessions, serverRow } from '../fixtures/task-decision.js';
+import { serverAttempts, serverRow } from '../fixtures/task-decision.js';
 import { promptSectionWorld } from './helpers/prompt-section-world.js';
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -20,7 +20,7 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 /** A PromptSection world (the imported module). `stateBody` is what the state endpoint answers (null for no read). */
 async function load(t, { stateBody = null } = {}) {
   // LIN-4016: the state body is the server's: its `sessions` carry the decision the browser reads.
-  if (stateBody && stateBody.sessions) stateBody = { ...stateBody, sessions: serverSessions(stateBody.sessions) };
+  if (stateBody && stateBody.attempts) stateBody = { ...stateBody, attempts: serverAttempts(stateBody.attempts) };
   const calls = { api: [] };
   const window = {
     escapeHtml: (s) => (s == null ? '' : String(s)),
@@ -72,7 +72,7 @@ describe('LIN-3833 — the copy-first step comes from the task\'s status alone',
   }
 
   test('no run, model, cost, stage or session element is rendered to a copy-first viewer', async (t) => {
-    const { PromptSection, makeContainer } = await load(t, { stateBody: { live: false, status: 'idle', headerHtml: '<p class="task-sentence">No sessions yet.</p>', trackHtml: '<div class="task-track">stages</div>', sessions: { count: 0, last: null, running: null } } });
+    const { PromptSection, makeContainer } = await load(t, { stateBody: { live: false, status: 'idle', headerHtml: '<p class="task-sentence">No sessions yet.</p>', trackHtml: '<div class="task-track">stages</div>', attempts: { count: 0, last: null, running: null } } });
     const c = makeContainer();
     PromptSection.init(c, homeOpts());
     await flush();
@@ -116,7 +116,7 @@ describe('LIN-3833 — once written, the prompt is copied, bounded and keyed', (
 
 describe('LIN-3833 — the state block: the task\'s own sentence, and what was last copied', () => {
   test('a copy-first state block says the tracker word and what was copied, with no session words (LIN-4010)', async (t) => {
-    const { PromptSection, makeContainer } = await load(t, { stateBody: { live: false, status: 'idle', headerHtml: '<p class="task-sentence">No sessions yet.</p>', trackHtml: '<div class="task-track">stages</div>', sessions: { count: 0, last: null, running: null } } });
+    const { PromptSection, makeContainer } = await load(t, { stateBody: { live: false, status: 'idle', headerHtml: '<p class="task-sentence">No sessions yet.</p>', trackHtml: '<div class="task-track">stages</div>', attempts: { count: 0, last: null, running: null } } });
     const c = makeContainer();
     PromptSection.init(c, homeOpts());
     await flush();
@@ -126,7 +126,7 @@ describe('LIN-3833 — the state block: the task\'s own sentence, and what was l
   });
 
   test('Swipe keeps its own card: no state block, no copy-first view', async (t) => {
-    const { PromptSection, calls, makeContainer } = await load(t, { stateBody: { live: false, status: 'idle', headerHtml: '<p class="task-sentence">Nothing yet.</p>', sessions: { count: 0, last: null, running: null } } });
+    const { PromptSection, calls, makeContainer } = await load(t, { stateBody: { live: false, status: 'idle', headerHtml: '<p class="task-sentence">Nothing yet.</p>', attempts: { count: 0, last: null, running: null } } });
     const c = makeContainer();
     PromptSection.init(c, homeOpts({ surface: 'swipe' }));
     await flush();

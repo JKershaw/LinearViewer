@@ -30,7 +30,7 @@ function noTokenWorld() {
   deps.freeTierStore = { tryUse: spy.wrap('tryUse', async () => ({ allowed: true })) };
   deps.getWorkspaceOpenRouterKey = spy.wrap('getWorkspaceOpenRouterKey', async () => null);
   const store = {};
-  for (const method of ['addItem', 'expandCascadeAborts', 'listItems', 'listHistory', 'getItemStatus', 'getGrantDeclaration', 'countDistinctTasksForSession', 'findRecentFreshDispatch']) {
+  for (const method of ['addItem', 'expandCascadeAborts', 'listItems', 'listHistory', 'getItemStatus', 'getGrantDeclaration', 'countDistinctTasksForRun', 'findRecentFreshDispatch']) {
     store[method] = spy.wrap(method, async () => (method === 'listHistory' ? { items: [], total: 0 } : method === 'listItems' ? [] : null));
   }
   deps.dispatchQueueStore = store;

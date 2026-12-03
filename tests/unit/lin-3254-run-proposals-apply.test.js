@@ -17,7 +17,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import crypto from 'node:crypto';
 import { createDashboardRoutes as createDashboardRoutes__unplumbed } from '../../routes/dashboard.js';
-import { renderSessionPage as renderSessionPage__unplumbed } from '../../lib/render-session.js';
+import { renderRunPage as renderSessionPage__unplumbed } from '../../lib/render-run.js';
 import { RunProposalsStore } from '../../lib/run-proposals-store.js';
 import { getRunsForWorkspace } from '../../lib/pipeline-loops.js';
 import { InMemoryRunSummaryCacheStore } from '../../lib/run-summary-cache.js';
@@ -26,7 +26,7 @@ import { NO_REQUEST_RECORDS, withDefaults } from '../fixtures/request-usage-load
 import { renderSessionPageOf } from '../fixtures/cost-read-cores.js';
 // LIN-4201: these tests read snapshot-only lineages, so they pass "no request records" explicitly (plumbing only).
 const createDashboardRoutes = withDefaults(createDashboardRoutes__unplumbed, 0, { requestUsageLoader: NO_REQUEST_RECORDS });
-const renderSessionPage = renderSessionPageOf;
+const renderRunPage = renderSessionPageOf;
 
 
 const URL_KEY = 'acme';
@@ -245,7 +245,7 @@ describe('LIN-3254 — run proposal Apply', () => {
       dispatchStore,
       agentStatusStore: { listStatus: async () => ({ items: [], total: 0 }) },
     });
-    const session = sessions.find(s => s.sessionId === RUN_ID);
+    const session = sessions.find(s => s.runId === RUN_ID);
     assert.ok(session, 'the run still reconstructs');
     const followUpLoop = session.loops.find(l => l.loopId === 'disp-new-1');
     assert.ok(followUpLoop, 'the dispatched follow-up appears in the run\'s own lineage');
@@ -377,7 +377,7 @@ describe('LIN-3254 — run proposal Decline', () => {
 
 function fixtureSession() {
   return {
-    sessionId: RUN_ID,
+    runId: RUN_ID,
     seedIssue: 'TEST-1',
     tasksTouched: ['TEST-1'],
     dispatchedAt: T_DISPATCHED,
@@ -399,9 +399,9 @@ function fixtureSession() {
 }
 
 function renderProposals(proposals, canReply) {
-  return renderSessionPage({
-    session: fixtureSession(),
-    sessionId: RUN_ID,
+  return renderRunPage({
+    run: fixtureSession(),
+    runId: RUN_ID,
     urlKey: URL_KEY,
     issueContext: [],
     canReply,
@@ -448,7 +448,7 @@ describe('LIN-3254 — run page proposal block', () => {
     // it. It renders in the always-visible canReply-gated region instead. One
     // loop only, so the only `session-run-body` in the page is this run's own.
     const session = {
-      sessionId: RUN_ID,
+      runId: RUN_ID,
       seedIssue: 'TEST-1',
       tasksTouched: ['TEST-1'],
       dispatchedAt: T_DISPATCHED,
@@ -460,9 +460,9 @@ describe('LIN-3254 — run page proposal block', () => {
         terminalStatus: 'done', terminalCompletedAt: T_DONE, feedback: [], telemetry: null,
       }],
     };
-    const html = renderSessionPage({
-      session,
-      sessionId: RUN_ID,
+    const html = renderRunPage({
+      run: session,
+      runId: RUN_ID,
       urlKey: URL_KEY,
       issueContext: [],
       canReply: true,

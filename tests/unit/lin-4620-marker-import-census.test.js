@@ -7,8 +7,10 @@
  * those parsers without being listed below, or imports a parser its entry does not list.
  *
  * The allowlist is a ratchet. P1 took it from the imports at HEAD (an acorn parse of every tracked file, not a
- * guess); P2 to P4 shrink it as each consumer moves onto the rule, and the task closes with only the owner
- * module left. An entry that no longer imports what it lists fails too, so the list can only shrink to fit.
+ * guess); P2 to P4 shrank it as each consumer moved onto the rule. It now holds only the rule's owner
+ * (`lib/step-state.js`) and the event and measurement owners, each with its reason: they read a marker as an event or
+ * a measure, never to decide whether a step or run has finished. An entry that no longer imports what it lists fails
+ * too, so the list can only shrink to fit.
  *
  * Scope: tracked `.js`/`.mjs`/`.cjs` files outside `tests/` and `experiments/`. Tests read the parsers to pin
  * them. `experiments/` holds frozen replay copies of old modules (some import absolute `file://` snapshot
@@ -57,7 +59,7 @@ const OWNERS = Object.freeze({
  * lib/run-loop-state.js (its per-row rule is deleted; it reads the step), lib/run-liveness.js (it reads the step),
  * lib/recent-runs.js (each stage run reads its step), routes/dispatch.js's transcript-watch face (it reads the step view)
  * and task-page-loader's `derivePendingPark` (the step's `parked`). P2 had already taken lib/live-console.js off, and P3
- * routes/dashboard-feed.js, public/sessions.js and public/observation.js.
+ * routes/dashboard-feed.js, public/runs.js and public/observation.js.
  *
  * EVENT_OWNERS: modules that read a status marker as an EVENT (the entry just posted, a wait's text, the end of a written
  * record) or as a MEASUREMENT of the raw evidence, never to decide whether a step or run has finished. Deciding that is
@@ -97,7 +99,7 @@ const EVENT_OWNERS = Object.freeze({
   'lib/run-view.js': { names: ['wakeMarkerOf'],
     why: 'dates the run page\'s waiting clock: when the step\'s `[blocked]` was posted and by which delivery, an event; whether the step waits is the rule\'s (`stepStatesOf`, LIN-4622)' },
   'lib/task-page-loader.js': { names: ['WAKE_FEEDBACK_REGEX', 'findWakeEvent', 'isWaitingWakeMarker'],
-    why: 'picks which line a task-page session shows: the text of its last wake event with the marker stripped (an event\'s text), hidden once the step has moved on; the session\'s state is the rule\'s (`sessionStateOf`)' },
+    why: 'picks which line a task-page session shows: the text of its last wake event with the marker stripped (an event\'s text), hidden once the step has moved on; the session\'s state is the rule\'s (`attemptStateOf`)' },
   'scripts/false-live-rows.js': { names: ['isLineageClosingTerminal'],
     why: 'an audit instrument: measures posts after a row\'s own end and checks closer stamps against the evidence they cite' },
   'scripts/lin3014/lib/equivalence-core.mjs': { names: ['feedbackWithHarvestedAbort', 'findTerminalFeedback'],

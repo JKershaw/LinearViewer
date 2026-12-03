@@ -1,7 +1,7 @@
 /**
  * LIN-3013: the Swipe route's session-count read — its `getLoopsForWorkspace`
  * call in server.js — must pass `lean: true`. Its result feeds only
- * `buildSessionCounts(allLoops)`, which reads two fields per loop
+ * `buildRunCounts(allLoops)`, which reads two fields per loop
  * (`issueIdentifier`, and `kind` since LIN-2907, both present on a lean loop), so once Phase 3 (LIN-3011) landed a
  * digest-backed lean read, there is no longer any reason for this read to
  * carry `feedback`/`promptText`.
@@ -18,7 +18,7 @@
  * `getLoopsForWorkspace` call site in the file (of which there are several;
  * see lib/pipeline-loops.js's callers) picking it up instead.
  *
- * The runtime behavioral witness — that `buildSessionCounts` produces
+ * The runtime behavioral witness — that `buildRunCounts` produces
  * identical output whether the underlying read was lean or not, across
  * aborted/harvested/parked/decision rows — lives in
  * tests/unit/pipeline-loops.test.js (the "LIN-3013" describe block).

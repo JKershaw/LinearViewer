@@ -55,8 +55,8 @@ describe('fix 1: a sync throw acts as a rejection, a plain return as its value',
   const reject = async () => { throw new Error('async read failure'); };
 
   test('run-row read: sync throw = rejection (the run reads as absent)', async () => {
-    const thrown = makeStore({ getItemStatus: syncThrow, countDistinctTasksForSession: async () => ({ count: 0 }) });
-    const rejected = makeStore({ getItemStatus: reject, countDistinctTasksForSession: async () => ({ count: 0 }) });
+    const thrown = makeStore({ getItemStatus: syncThrow, countDistinctTasksForRun: async () => ({ count: 0 }) });
+    const rejected = makeStore({ getItemStatus: reject, countDistinctTasksForRun: async () => ({ count: 0 }) });
     await dispatch(thrown).promise;
     await dispatch(rejected).promise;
     assert.equal(thrown.calls.addItem, 1);
@@ -91,8 +91,8 @@ describe('fix 1: a sync throw acts as a rejection, a plain return as its value',
 
   test('count read: with no maxTasks the count is never read, so a sync throw and a rejection both admit (LIN-4528)', async () => {
     let reads = 0;
-    const thrown = makeStore({ getItemStatus: async () => ({}), countDistinctTasksForSession: () => { reads++; return syncThrow(); } });
-    const rejected = makeStore({ getItemStatus: async () => ({}), countDistinctTasksForSession: async () => { reads++; return reject(); } });
+    const thrown = makeStore({ getItemStatus: async () => ({}), countDistinctTasksForRun: () => { reads++; return syncThrow(); } });
+    const rejected = makeStore({ getItemStatus: async () => ({}), countDistinctTasksForRun: async () => { reads++; return reject(); } });
     await dispatch(thrown).promise;
     await dispatch(rejected).promise;
     assert.equal(thrown.calls.addItem, 1);
@@ -126,7 +126,7 @@ describe('fix 1: a sync throw acts as a rejection, a plain return as its value',
       ['a rejection', async () => { throw new Error('count failure'); }]
     ]) {
       test(`${label} from the count -> 409 BUDGET_EXHAUSTED, count null, no mint, no row`, async () => {
-        const store = makeStore({ getItemStatus: runRow, countDistinctTasksForSession: count });
+        const store = makeStore({ getItemStatus: runRow, countDistinctTasksForRun: count });
         const { promise, finalizedCount } = dispatch(store);
         await assert.rejects(promise, (err) => {
           assert.equal(err.status, 409);
@@ -141,13 +141,13 @@ describe('fix 1: a sync throw acts as a rejection, a plain return as its value',
     }
 
     test('a count at the maxTasks bound for a new task still refuses', async () => {
-      const store = makeStore({ getItemStatus: runRow, countDistinctTasksForSession: async () => ({ count: 3, alreadyCounted: false }) });
+      const store = makeStore({ getItemStatus: runRow, countDistinctTasksForRun: async () => ({ count: 3, alreadyCounted: false }) });
       await assert.rejects(dispatch(store).promise, (err) => err.budgetExhausted?.count === 3);
       assert.equal(store.calls.addItem, 0);
     });
 
     test('the same count for an already-counted task admits', async () => {
-      const store = makeStore({ getItemStatus: runRow, countDistinctTasksForSession: async () => ({ count: 3, alreadyCounted: true }) });
+      const store = makeStore({ getItemStatus: runRow, countDistinctTasksForRun: async () => ({ count: 3, alreadyCounted: true }) });
       await dispatch(store).promise;
       assert.equal(store.calls.addItem, 1);
     });
@@ -155,7 +155,7 @@ describe('fix 1: a sync throw acts as a rejection, a plain return as its value',
     test('WITNESS (LIN-4528): a legacy taskDispatches of 30 is ignored: a declared-budget fresh session is admitted', async () => {
       // Kept on purpose: `taskDispatches` is the field the removed per-task cap read. It refused
       // here (TASK_SESSION_RUNAWAY) before the change and admits after it. No current store returns it.
-      const store = makeStore({ getItemStatus: runRow, countDistinctTasksForSession: async () => ({ count: 1, alreadyCounted: true, taskDispatches: 30 }) });
+      const store = makeStore({ getItemStatus: runRow, countDistinctTasksForRun: async () => ({ count: 1, alreadyCounted: true, taskDispatches: 30 }) });
       await dispatch(store).promise;
       assert.equal(store.calls.addItem, 1);
     });
@@ -165,7 +165,7 @@ describe('fix 1: a sync throw acts as a rejection, a plain return as its value',
 describe('fix 2: a count resolving undefined is unreadable, like null', () => {
   test('with no maxTasks the count is never read: admitted, no TypeError, no budgetPosition (LIN-4528)', async () => {
     let reads = 0;
-    const store = makeStore({ getItemStatus: async () => ({}), countDistinctTasksForSession: async () => { reads++; return undefined; } });
+    const store = makeStore({ getItemStatus: async () => ({}), countDistinctTasksForRun: async () => { reads++; return undefined; } });
     await dispatch(store).promise;
     assert.equal(store.calls.addItem, 1);
     assert.equal(store.calls.item.budgetPosition, undefined);
@@ -173,7 +173,7 @@ describe('fix 2: a count resolving undefined is unreadable, like null', () => {
   });
 
   test('with maxTasks declared it fails closed: 409 BUDGET_EXHAUSTED, count null, no mint', async () => {
-    const store = makeStore({ getItemStatus: async () => ({ maxTasks: 2 }), countDistinctTasksForSession: async () => undefined });
+    const store = makeStore({ getItemStatus: async () => ({ maxTasks: 2 }), countDistinctTasksForRun: async () => undefined });
     const { promise, finalizedCount } = dispatch(store);
     await assert.rejects(promise, (err) => err.budgetExhausted?.code === BUDGET_EXHAUSTED_CODE && err.budgetExhausted.count === null);
     assert.equal(finalizedCount(), 0);

@@ -10,7 +10,7 @@
  *
  * LIN-4560: the page is a native ES module that draws each run's transcript through the one transcript look
  * (lib/transcript.js) from the server's transcript entries (lib/dispatch-transcript.js, which marks a stamp `quiet`).
- * So this suite draws the page as the server renders it (renderSessionPage), with the real common.js run first in the
+ * So this suite draws the page as the server renders it (renderRunPage), with the real common.js run first in the
  * same realm (tests/unit/helpers/import-world.js) and session.js imported over it: the shipped server half, leaf and page
  * together, never a source slice. Until LIN-4560 it ran slices of the classic script in a vm.
  *
@@ -224,7 +224,7 @@ describe('LIN-4559 run page: each child agent is its own collapsible thread unde
       liveItems: [], agentStatusEntries: [], lean: false, now: new Date(T0 + 600000),
       historyItems: [{
         id: 'loop-1', issueIdentifier: 'TEST-1', dispatchedAt: at(0), resolvedAt: at(1), status: 'taken', kind: 'implementation',
-        feedback: [own('Handed off.', 1), child('a1b2c3', '[done] found 3 call sites', 2)], sessionId: null, runId: null,
+        feedback: [own('Handed off.', 1), child('a1b2c3', '[done] found 3 call sites', 2)], runId: null, runId: null,
         followUpTo: null, promptName: 'implementation', prompt: 'p', issueId: 'uuid-1', issueTitle: 'Seed task', issueUrl: null,
         dispatchedBy: 'tester', target: 'cli', repo: 'LinearViewer', bookkeeping: null, stepId: 'loop-1', abort: false, abortTo: null
       }]

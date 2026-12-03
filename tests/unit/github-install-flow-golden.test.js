@@ -57,7 +57,7 @@ const GOLDEN_PATH = join(__dirname, '../fixtures/github-install-flow-golden.json
 const GOLDEN = JSON.parse(readFileSync(GOLDEN_PATH, 'utf8'));
 // LIN-4567: a deliberate change to the pages these routers render (the public frame, LIN-4342 piece 6) regenerates the
 // fixture with `UPDATE_GITHUB_INSTALL_FLOW_GOLDEN=1 node scripts/run-unit-tests.mjs tests/unit/github-install-flow-golden.test.js`,
-// as the render-session golden does. The branch keys and count stay fixed; only bodies are rewritten. Review the diff.
+// as the render-run golden does. The branch keys and count stay fixed; only bodies are rewritten. Review the diff.
 const UPDATE = process.env.UPDATE_GITHUB_INSTALL_FLOW_GOLDEN === '1';
 const updated = {};
 

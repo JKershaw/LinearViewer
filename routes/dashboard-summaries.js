@@ -2,7 +2,7 @@
  * The on-demand summary routes (LIN-3742 split of routes/dashboard.js):
  *
  *   GET|POST /workspace/:urlKey/api/dashboard/run-summary/:loopId       — cached, on-demand short run summary
- *   GET|POST /workspace/:urlKey/api/dashboard/session-summary/:sessionId — cached session rollup (terminal); cheap latest-child statusLine proxy when live (LIN-592)
+ *   GET|POST /workspace/:urlKey/api/dashboard/session-summary/:runId — cached run rollup (terminal); cheap latest-child statusLine proxy when live (LIN-592)
  *
  * TWO handlers on purpose, each with its own free-tier gate call and its own
  * model clamp. A shared summary pipeline would fold the two gate call sites and
@@ -15,7 +15,7 @@
 import { Router } from 'express';
 import { badRequest, jsonError, notFound, serverError, serviceUnavailable } from '../lib/errors.js';
 import { getLoopsForWorkspace, getLoopsForIssue, getRunsForWorkspace } from '../lib/pipeline-loops.js';
-import { enrichLoop, sessionIsTerminal } from '../lib/run-loop-state.js';
+import { enrichLoop, runIsTerminal } from '../lib/run-loop-state.js';
 import { isEndedState, stepStateOfLoop } from '../lib/step-state.js';
 import { resolveChatCredential, checkFreeTierGate, freeTierRefusalBlock } from '../lib/chat-request.js';
 import { resolveAiOperationModel } from '../lib/workspace-preferences.js';
@@ -23,8 +23,8 @@ import { generateRunSummary, parseRunSummaryResponse } from '../lib/run-summary.
 import { truncationFailureOf } from '../lib/openrouter.js';
 import { hashLoop } from '../lib/run-summary-cache.js';
 import { generateSessionSummary, parseSessionSummaryResponse, childLoops } from '../lib/session-summary.js';
-import { hashSession } from '../lib/session-summary-cache.js';
-import { loopActivityMs } from './dashboard-session-state.js';
+import { hashRun } from '../lib/session-summary-cache.js';
+import { loopActivityMs } from './dashboard-run-state.js';
 
 // A summary that could not be generated: a cut-off answer says so (LIN-4358: nothing was cached),
 // anything else is a 502 with the handler's own message. One arm for both summary handlers.
@@ -166,40 +166,40 @@ async function handleRunSummary(ctx, req, res, { force }) {
   return generateRunSummaryReply(ctx, req, res, { loop, inputHash });
 }
 
-// ─── On-demand session rollup summary (cached; LIN-592) ───────────────────────
+// ─── On-demand run rollup summary (cached; LIN-592) ───────────────────────
 //
-// Rolls a whole autopilot session (orchestrator + spawned workers across one or
+// Rolls a whole autopilot run (orchestrator + spawned workers across one or
 // more tasks) into a one-sentence outcome + present-tense statusLine. Mirrors
-// handleRunSummary, with two session-specific decisions:
+// handleRunSummary, with two run-specific decisions:
 //
-//   (a) Terminal-session gate. The session record carries no terminal flag and
+//   (a) Terminal-run gate. The run record carries no terminal flag and
 //       completedAt is non-null as soon as ANY loop is terminal — not "the
-//       session is done." Whether the run has ended is the step-state rule's
-//       run state (LIN-4622: `sessionIsTerminal`, lib/run-loop-state.js over
-//       lib/run-view.js `runStatesOfSession`). Only an ended run is generated
+//       run is done." Whether the run has ended is the step-state rule's
+//       run state (LIN-4622: `runIsTerminal`, lib/run-loop-state.js over
+//       lib/run-view.js `statesOfRun`). Only an ended run is generated
 //       and cached.
 //
-//   (b) Live statusLine honesty. A live session is NEVER generated or cached.
+//   (b) Live statusLine honesty. A live run is NEVER generated or cached.
 //       Instead it returns a cheap proxy: the latest finished child's cached
 //       run-summary.outcome (run-summary exists only for terminal children, so
 //       the truly-latest in-flight child usually has none). This lags the
 //       in-flight child — a named, accepted proxy, surfaced as live:true +
 //       statusLineSource:'latest-completed-child', not misrepresented as live.
 
-// The run gate (sessionIsTerminal) lives in lib/run-loop-state.js (LIN-3717) and a run's
+// The run gate (runIsTerminal) lives in lib/run-loop-state.js (LIN-3717) and a run's
 // own end is its step's (`stepStateOfLoop`, lib/step-state.js, LIN-4622), so the
 // background precompute shares the exact same gate (LIN-632).
 
-// The cheap live proxy for an in-progress session's status line. Deterministic:
+// The cheap live proxy for an in-progress run's status line. Deterministic:
 // never an LLM call (the cost contract). Bug 2 (LIN-608): a freshly-started
-// session has no terminal child and no cached run-summary, so the old
+// run has no terminal child and no cached run-summary, so the old
 // terminal-only filter returned '' forever and the card showed a permanent
 // "◐ working…" placeholder. We now fall back to the latest child's own
 // agentSummary/heartbeat — including a still-running child — so live work shows
 // real status. The richest signal is still preferred: the latest *terminal*
 // child's cached run-summary outcome wins when present.
-async function liveStatusLine({ runSummaryCacheStore }, session, urlKey) {
-  const children = childLoops(session)
+async function liveStatusLine({ runSummaryCacheStore }, run, urlKey) {
+  const children = childLoops(run)
     .map(enrichLoop)
     .sort((a, b) => loopActivityMs(b) - loopActivityMs(a));
   if (!children.length) return { statusLine: '', loopId: null };
@@ -222,10 +222,10 @@ async function liveStatusLine({ runSummaryCacheStore }, session, urlKey) {
 
 // Cached child run-summary outcomes for the generation context (no per-child
 // generation — only what is already cached for terminal children).
-async function gatherChildOutcomes({ runSummaryCacheStore }, session, urlKey) {
+async function gatherChildOutcomes({ runSummaryCacheStore }, run, urlKey) {
   const out = {};
   if (!runSummaryCacheStore) return out;
-  for (const loop of childLoops(session)) {
+  for (const loop of childLoops(run)) {
     if (!isEndedState(stepStateOfLoop(loop).state)) continue;
     const cached = await runSummaryCacheStore.get(urlKey, loop.loopId);
     if (cached?.summary?.outcome) out[loop.loopId] = cached.summary.outcome;
@@ -233,12 +233,12 @@ async function gatherChildOutcomes({ runSummaryCacheStore }, session, urlKey) {
   return out;
 }
 
-// Find one session by id: materialized read-model point-read (LIN-632) →
+// Find one run by id: materialized read-model point-read (LIN-632) →
 // issue-scoped point-read (LIN-1022) → whole-workspace reconstruction.
 //
 // The whole-workspace read is gated behind !isPeek. The Observation page fires
 // one session-summary?cachedOnly=1 PEEK per terminal card — including cards for
-// stale/expired sessionIds no longer in the 30-day window (getItemStatus NULL,
+// stale/expired runIds no longer in the 30-day window (getItemStatus NULL,
 // no scoped rows, absent from the whole-ws build). Paying the 30-day
 // reconstruction on each such peek — merely to 404 or serve a rollup — is what
 // fanned into the mass H12 (LIN-1022; measured 337s per whole-ws read on prod).
@@ -247,28 +247,28 @@ async function gatherChildOutcomes({ runSummaryCacheStore }, session, urlKey) {
 // "terminal but uncached → leave the affordance". Only a non-peek request
 // (force/POST generate, or a GET that will actually spend an LLM call) pays the
 // whole-workspace fallback — single, deliberate, and the only path that
-// reconstructs a genuinely inference-grouped historical session.
-async function findSessionForSummary({ observationSessionsStore, pointReadSession, loopDeps }, urlKey, sessionId, isPeek) {
-  let session = null;
+// reconstructs a genuinely inference-grouped historical run.
+async function findRunForRollup({ observationSessionsStore, pointReadRun, loopDeps }, urlKey, runId, isPeek) {
+  let run = null;
   if (observationSessionsStore) {
-    session = await observationSessionsStore.getSession(urlKey, sessionId);
+    run = await observationSessionsStore.getRun(urlKey, runId);
   }
-  if (!session) {
-    session = await pointReadSession(urlKey, sessionId);
+  if (!run) {
+    run = await pointReadRun(urlKey, runId);
   }
-  if (!session && !isPeek) {
-    const sessions = await getRunsForWorkspace(urlKey, loopDeps);
-    session = sessions.find(s => String(s.sessionId) === String(sessionId)) || null;
+  if (!run && !isPeek) {
+    const runs = await getRunsForWorkspace(urlKey, loopDeps);
+    run = runs.find(s => String(s.runId) === String(runId)) || null;
   }
-  return session;
+  return run;
 }
 
-// The credential, gate, model and generation tail of a session summary (the
-// session twin of generateRunSummaryReply, with its own gate and its own clamp).
-async function generateSessionSummaryReply(ctx, req, res, { session, inputHash }) {
+// The credential, gate, model and generation tail of a run summary (the
+// run twin of generateRunSummaryReply, with its own gate and its own clamp).
+async function generateRunRollupReply(ctx, req, res, { run, inputHash }) {
   const { sessionSummaryCacheStore, freeTierStore, workspacePreferencesStore } = ctx;
   const workspace = req.workspace;
-  const { sessionId } = req.params;
+  const { runId } = req.params;
 
   // Resolve the OpenRouter key: user OAuth → env (via streamChat default) → free tier.
   const { apiKey, isFreeTier } = resolveChatCredential({ sessionApiKey: req.session.openRouterApiKey });
@@ -285,46 +285,46 @@ async function generateSessionSummaryReply(ctx, req, res, { session, inputHash }
   }
 
   try {
-    const childOutcomes = await gatherChildOutcomes(ctx, session, workspace.urlKey);
+    const childOutcomes = await gatherChildOutcomes(ctx, run, workspace.urlKey);
     const selectedModel = await resolveAiOperationModel({ urlKey: workspace.urlKey, workspacePreferencesStore, opKind: 'session-summary', forceDefault: isFreeTier });
-    const { summary, model } = await generateSessionSummary(session, { apiKey, model: selectedModel, childOutcomes, callMeta: { urlKey: workspace.urlKey } });
-    await sessionSummaryCacheStore.put(workspace.urlKey, sessionId, { inputHash, summary, model });
-    res.json({ status: 'fresh', sessionId, live: false, summary, model, generatedAt: new Date().toISOString() });
+    const { summary, model } = await generateSessionSummary(run, { apiKey, model: selectedModel, childOutcomes, callMeta: { urlKey: workspace.urlKey } });
+    await sessionSummaryCacheStore.put(workspace.urlKey, runId, { inputHash, summary, model });
+    res.json({ status: 'fresh', runId, live: false, summary, model, generatedAt: new Date().toISOString() });
   } catch (error) {
     console.error('Dashboard session-summary generation error:', error);
-    summaryFailure(res, error, 'Could not generate the session summary');
+    summaryFailure(res, error, 'Could not generate the run summary');
   }
 }
 
-async function handleSessionSummary(ctx, req, res, { force }) {
+async function handleRunRollup(ctx, req, res, { force }) {
   const { sessionSummaryCacheStore } = ctx;
   if (!sessionSummaryCacheStore) {
-    return serviceUnavailable.json(res, 'Session summary store unavailable');
+    return serviceUnavailable.json(res, 'Run summary store unavailable');
   }
 
   const workspace = req.workspace;
-  const { sessionId } = req.params;
-  if (!sessionId) return badRequest.json(res, 'sessionId is required');
+  const { runId } = req.params;
+  if (!runId) return badRequest.json(res, 'runId is required');
 
   const isPeek = !force && isCachedOnly(req);
-  let session;
+  let run;
   try {
-    session = await findSessionForSummary(ctx, workspace.urlKey, sessionId, isPeek);
+    run = await findRunForRollup(ctx, workspace.urlKey, runId, isPeek);
   } catch (error) {
     console.error('Dashboard session-summary lookup error:', error);
-    return serverError.json(res, 'Could not load the session');
+    return serverError.json(res, 'Could not load the run');
   }
-  if (!session) {
+  if (!run) {
     // Peek miss → cheap 204 (mirrors the cache-miss 204 below); else 404.
-    return isPeek ? res.status(204).end() : notFound.json(res, 'Session not found');
+    return isPeek ? res.status(204).end() : notFound.json(res, 'Run not found');
   }
 
-  // Live session: cheap proxy statusLine only, no generation, no caching.
-  if (!sessionIsTerminal(session)) {
-    const { statusLine, loopId } = await liveStatusLine(ctx, session, workspace.urlKey);
+  // Live run: cheap proxy statusLine only, no generation, no caching.
+  if (!runIsTerminal(run)) {
+    const { statusLine, loopId } = await liveStatusLine(ctx, run, workspace.urlKey);
     return res.json({
       status: 'live',
-      sessionId,
+      runId,
       live: true,
       summary: { outcome: '', statusLine, highlights: [] },
       statusLineSource: loopId ? 'latest-completed-child' : 'none',
@@ -334,27 +334,27 @@ async function handleSessionSummary(ctx, req, res, { force }) {
     });
   }
 
-  const inputHash = hashSession(session);
+  const inputHash = hashRun(run);
 
   // Cache check (skip on force/POST).
   if (!force) {
-    const cached = await sessionSummaryCacheStore.get(workspace.urlKey, sessionId);
+    const cached = await sessionSummaryCacheStore.get(workspace.urlKey, runId);
     if (cached && cached.inputHash === inputHash) {
-      return res.json({ status: 'cached', sessionId, live: false, summary: cached.summary, model: cached.model, generatedAt: cached.generatedAt });
+      return res.json({ status: 'cached', runId, live: false, summary: cached.summary, model: cached.model, generatedAt: cached.generatedAt });
     }
-    // Peek mode: "is there a cached session summary?" without paying to generate.
+    // Peek mode: "is there a cached run summary?" without paying to generate.
     if (isCachedOnly(req)) {
       return res.status(204).end();
     }
   }
 
   if (isTestMock()) {
-    const summary = buildTestSessionSummary(session);
-    await sessionSummaryCacheStore.put(workspace.urlKey, sessionId, { inputHash, summary, model: 'test-mock' });
-    return res.json({ status: 'fresh', sessionId, live: false, summary, model: 'test-mock', generatedAt: new Date().toISOString() });
+    const summary = buildTestRunRollup(run);
+    await sessionSummaryCacheStore.put(workspace.urlKey, runId, { inputHash, summary, model: 'test-mock' });
+    return res.json({ status: 'fresh', runId, live: false, summary, model: 'test-mock', generatedAt: new Date().toISOString() });
   }
 
-  return generateSessionSummaryReply(ctx, req, res, { session, inputHash });
+  return generateRunRollupReply(ctx, req, res, { run, inputHash });
 }
 
 /**
@@ -378,15 +378,15 @@ export function buildTestSummary(loop) {
 }
 
 /**
- * Deterministic session summary for test mode — derived from the session record,
+ * Deterministic run summary for test mode — derived from the run record,
  * no AI. Exported for unit tests (LIN-592).
  */
-export function buildTestSessionSummary(session) {
-  const tasks = Array.isArray(session?.tasksTouched) ? session.tasksTouched : [];
+export function buildTestRunRollup(run) {
+  const tasks = Array.isArray(run?.tasksTouched) ? run.tasksTouched : [];
   const n = tasks.length;
   const plural = n === 1 ? '' : 's';
   return parseSessionSummaryResponse(JSON.stringify({
-    outcome: `Session ${session?.sessionId || 'unknown'} completed across ${n} task${plural}${tasks.length ? ` (${tasks.join(', ')})` : ''}`,
+    outcome: `Run ${run?.runId || 'unknown'} completed across ${n} task${plural}${tasks.length ? ` (${tasks.join(', ')})` : ''}`,
     statusLine: `Wrapping up ${n} task${plural}`,
     highlights: tasks.slice(0, 4).map(t => `Touched ${t}`)
   }));
@@ -412,11 +412,11 @@ export function createDashboardSummariesRoutes(ctx) {
   router.post('/workspace/:urlKey/api/dashboard/run-summary/:loopId', workspaceFromUrl, (req, res, next) =>
     handleRunSummary(ctx, req, res, { force: true }).catch(next));
 
-  router.get('/workspace/:urlKey/api/dashboard/session-summary/:sessionId', workspaceFromUrl, (req, res, next) =>
-    handleSessionSummary(ctx, req, res, { force: false }).catch(next));
+  router.get('/workspace/:urlKey/api/dashboard/session-summary/:runId', workspaceFromUrl, (req, res, next) =>
+    handleRunRollup(ctx, req, res, { force: false }).catch(next));
 
-  router.post('/workspace/:urlKey/api/dashboard/session-summary/:sessionId', workspaceFromUrl, (req, res, next) =>
-    handleSessionSummary(ctx, req, res, { force: true }).catch(next));
+  router.post('/workspace/:urlKey/api/dashboard/session-summary/:runId', workspaceFromUrl, (req, res, next) =>
+    handleRunRollup(ctx, req, res, { force: true }).catch(next));
 
   return router;
 }

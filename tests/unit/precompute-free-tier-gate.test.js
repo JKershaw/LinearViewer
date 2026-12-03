@@ -16,7 +16,7 @@ const createRunParagraphPrecompute = withDefaults(createRunParagraphPrecompute__
 
 
 const URL_KEY = 'ws-gate';
-const SESSION = { sessionId: 's1' };
+const SESSION = { runId: 's1' };
 const DENIAL = { allowed: false, reason: 'limit', remaining: 0, limit: 50, resetsAt: 'x' };
 
 function spyStore(result) {
@@ -44,7 +44,7 @@ function summaryPath({ freeTierStore, cached = null }) {
   const pre = createSessionSummaryPrecompute({
     sessionSummaryStore: { get: async () => cached, put: async (...a) => { puts.push(a[2]); } },
     isTerminal: () => true,
-    hashSessionFn: () => 'h',
+    hashRunFn: () => 'h',
     childLoopsFn: () => [],
     freeTierStore,
     generateSummary: async () => { generated.push(1); return { summary: 's', model: 'm' }; }

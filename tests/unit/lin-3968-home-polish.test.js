@@ -15,8 +15,8 @@ import assert from 'node:assert/strict';
 import { buildTaskStages, nextStepOf, buildRowStates } from '../../lib/task-page-loader.js';
 import { renderStageStrip } from '../../lib/render-task-page.js';
 import { renderPage } from '../../lib/render.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
-import { serverSessions, serverRow } from '../fixtures/task-decision.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
+import { serverAttempts, serverRow } from '../fixtures/task-decision.js';
 import { promptSectionWorld } from './helpers/prompt-section-world.js';
 
 // LIN-4119: the project sections are the backlog page's. A test that asserts them renders through this, which is
@@ -112,7 +112,7 @@ describe('LIN-3968 — a row says its state wherever it sits, not only In Progre
   test('a project row with a running stage carries its words', () => {
     const roots = [node('P-1')];
     const rowStates = buildRowStates({
-      roots, loopsByIdentifier: new Map([['P-1', [loop()]]]), enrichLoop, deriveSessionWaiting, now: NOW,
+      roots, loopsByIdentifier: new Map([['P-1', [loop()]]]), enrichLoop, deriveRunWaiting, now: NOW,
     });
     const html = renderBacklogPage([{ project: { id: 'proj-1', name: 'Alpha', content: null }, incomplete: roots, completed: [], completedCount: 0 }], [], [], 'Test', {
       urlKey: 'acme', workspace: { urlKey: 'acme', provider: 'linear' }, rowStates,
@@ -126,7 +126,7 @@ describe('LIN-3968 — a row says its state wherever it sits, not only In Progre
 /** A PromptSection world (the imported module). `events` is the SSE stream the recommend route answers with. */
 async function load(t, { stateBody = null, events = [] } = {}) {
   // LIN-4016: the state body is the server's: its `sessions` carry the decision the browser reads.
-  if (stateBody && stateBody.sessions) stateBody = { ...stateBody, sessions: serverSessions(stateBody.sessions) };
+  if (stateBody && stateBody.attempts) stateBody = { ...stateBody, attempts: serverAttempts(stateBody.attempts) };
   const window = {
     escapeHtml: (s) => (s == null ? '' : String(s)),
     stripCodeBlockWrapper: (s) => s,
@@ -222,7 +222,7 @@ describe('LIN-3968 — copy-first: the streamed prompt says which task it is for
 });
 
 describe('LIN-3968 — run control: one step at a time, a failed stage offered again', () => {
-  const state = (sessions) => ({ status: 'idle', live: false, headerHtml: '', stripHtml: '', sessions: { count: 1, last: null, running: null, next: null, offered: null, ...sessions } });
+  const state = (attempts) => ({ status: 'idle', live: false, headerHtml: '', stripHtml: '', attempts: { count: 1, last: null, running: null, next: null, offered: null, ...attempts } });
 
   test('while a stage runs, no other step is offered as an action', async (t) => {
     const busy = state({

@@ -58,7 +58,7 @@ Area notes for `llm-and-prompts` in the registry. Format and rules: README.md.
   signals, labels, grounding, contract, intent, catalogue line and verb-override entry follow from it, and
   `tests/unit/lin-4467-stage-kind-record.test.js` fails on a missing field. The public catalogue is generated
   (`node scripts/gen-llms-catalogue.mjs`). A kind in `SPINE` (`lib/run-view.js`) also moves the run page's "n of N", the
-  session and task-page goldens (`UPDATE_RENDER_SESSION_GOLDEN=1`, `UPDATE_RENDER_TASK_PAGE_GOLDEN=1`) and the
+  session and task-page goldens (`UPDATE_RENDER_RUN_GOLDEN=1`, `UPDATE_RENDER_TASK_PAGE_GOLDEN=1`) and the
   E2E count pins; read the golden diff before accepting it (LIN-4437).
 - `formatCiGateCheck` (`lib/prompt-formatters.js`) renders in implementation, review and close-out;
   `formatLocalTestRule` in each prompt that pushes code, not review. A stage rule gets its own formatter. Prove the others unchanged by rendering every

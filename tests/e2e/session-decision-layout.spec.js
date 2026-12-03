@@ -23,7 +23,7 @@ import { seedHistoryFeedback } from '../fixtures/history-feedback.js';
 // flow, then real feedback posts (never a store poke). Feedback ORDER is
 // load-bearing — correlateDecisionCase (lib/pipeline-loops.js) takes only
 // the maximal contiguous `assistant-text` run immediately preceding the
-// `decision` entry, and deriveSessionWaiting (routes/dashboard.js) needs the
+// `decision` entry, and deriveRunWaiting (routes/dashboard.js) needs the
 // `[blocked]` marker for `waitingMessage` — so every seed here posts exactly:
 // 2x assistant-text (the second carrying an unbroken long token, the
 // case-chunk-overflow fixture), 1x decision, 1x bare [blocked].
@@ -160,7 +160,7 @@ async function discoverSessionId(page) {
       { timeout: 10000, message: 'no decision-bearing waiting session appeared in the feed' }
     )
     .not.toBeNull();
-  return seeded.sessionId;
+  return seeded.runId;
 }
 
 // Each test gets its own fresh seed (clearRuns + reseed), consistent with

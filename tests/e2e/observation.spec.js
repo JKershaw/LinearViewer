@@ -429,7 +429,7 @@ test.describe('Autopilot Observation page (first-class)', () => {
       await expect(livebar).toHaveCount(1);
 
       // LIN-3198: the 5s feed poll rebuilds the card body (public/observation.js
-      // renderFeeds/applySessionState), so a single `getComputedStyle` read can
+      // renderFeeds/applyRunState), so a single `getComputedStyle` read can
       // land on a node the poll just detached — which reports animationName ''
       // in Chromium. Read through `expect.poll` instead: the locator re-resolves
       // each attempt, so a rebuilt node is picked up. `expect.poll` awaits the
@@ -527,7 +527,7 @@ test.describe('Autopilot Observation page (first-class)', () => {
   // LIN-1487 (S2c) T5 — the repaint-freeze regression guard.
   //
   // A multi-wake lineage folds into ONE visual unit in the feed, but the runs
-  // stay unfolded and `sessionSignature` keeps mapping over the unfolded runs, so
+  // stay unfolded and `runSignature` keeps mapping over the unfolded runs, so
   // a per-run agentState transition INSIDE a folded lineage must still repaint the
   // open card. The hazard the plan names: had the fold collapsed the run term in
   // the signature, this transition would be invisible and the open card would
@@ -536,7 +536,7 @@ test.describe('Autopilot Observation page (first-class)', () => {
   // The mechanism is forced. A real feedback POST advances `lastActivity`, itself
   // a signature term, so the card would repaint for an UNRELATED reason and pass
   // green against the very defect the test exists to catch. So the sessions feed
-  // is fully mocked with `lastActivity`, `status` and `runCount` byte-identical
+  // is fully mocked with `lastActivity`, `status` and `segmentCount` byte-identical
   // across both polls — the ONLY term that can move the signature is the run term
   // the fold would destroy. Poll #2 is forced immediately via `visibilitychange`
   // (the page's own handler) rather than waiting out the 5s cadence.
@@ -546,7 +546,7 @@ test.describe('Autopilot Observation page (first-class)', () => {
 
       // One session, one task, TWO wakes sharing a lineage (stepId-derived
       // lineageId) → they fold into one `.obs-lineage` unit. Pinned across polls:
-      // status/runCount/lastActivity. Only run 'wake-1' moves: running → complete.
+      // status/segmentCount/lastActivity. Only run 'wake-1' moves: running → complete.
       const LAST_ACTIVITY = new Date(Date.now() - 60 * 1000).toISOString(); // recent → Active
       const runBase = (loopId, agentState) => ({
         loopId, lineageId: 'lineage-root', issueIdentifier: 'LIN-1487', issueTitle: 'Feed fold',
@@ -556,12 +556,12 @@ test.describe('Autopilot Observation page (first-class)', () => {
       });
       const feed = (wake1State) => ({
         active: [{
-          sessionId: 'sess-fold-e2e', workspaceUrlKey: URL_KEY, workspaceName: 'Test',
+          runId: 'sess-fold-e2e', workspaceUrlKey: URL_KEY, workspaceName: 'Test',
           seedIssue: 'LIN-1486', seedTitle: 'Fold session', tasksTouched: ['LIN-1487'],
           status: 'in-progress', terminal: false, stale: false, standalone: false, taken: true,
           waiting: false, waitingMessage: null,
-          runCount: 2,
-          runs: [runBase('wake-1', wake1State), runBase('wake-2', 'complete')],
+          segmentCount: 2,
+          segments: [runBase('wake-1', wake1State), runBase('wake-2', 'complete')],
           recentKind: null, dispatchedAt: LAST_ACTIVITY, completedAt: null,
           lastActivity: LAST_ACTIVITY, runtime: null, model: null,
         }],
@@ -598,7 +598,7 @@ test.describe('Autopilot Observation page (first-class)', () => {
       // LIN-4622: the segment words are STATE_WORDS' ("working", "done"; were "running", "complete").
       await expect(wake1.locator('.obs-worker-state')).toHaveText('working');
 
-      // Advance the feed and force poll #2. lastActivity/status/runCount are
+      // Advance the feed and force poll #2. lastActivity/status/segmentCount are
       // unchanged, so the signature moves ONLY on wake-1's agentState.
       advanced = true;
       await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));

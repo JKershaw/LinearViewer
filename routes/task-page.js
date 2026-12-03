@@ -4,13 +4,13 @@
  *   GET /workspace/:urlKey/task/:identifier            — the owner's task page
  *   GET /workspace/:urlKey/api/task/:identifier/state  — stored-data repaint
  *   GET /workspace/:urlKey/api/task/:identifier/proposals — the owner's staged chat proposals (LIN-3975)
- *   GET /workspace/:urlKey/api/task/:identifier/timeline — the "Sessions on one clock" fragment (LIN-4405)
+ *   GET /workspace/:urlKey/api/task/:identifier/timeline — the "Steps on one clock" fragment (LIN-4405)
  *
  * A DRILL-DOWN page, like `/task/:issueId/edit` and the run page: no feature
  * flag, no view-tier entry, a back link, and a 404 body for an unknown id.
  * Like task-edit, the page needs its tracker read: the tracker not knowing the
  * task is the 404 page and any other tracker failure is a try-again page (503),
- * whatever sessions are stored — there is no stored-only page (John's
+ * whatever attempts are stored — there is no stored-only page (John's
  * no-fallback decision, LIN-3329 close-out).
  *
  * MOUNT ORDER IS LOAD-BEARING. `ISSUE_ID_REGEX` accepts `new`, so this router
@@ -31,7 +31,7 @@
 
 import { Router } from 'express';
 import { renderErrorPage } from '../lib/render.js';
-import { sessionSummaryOf } from '../lib/task-page-loader.js';
+import { attemptSummaryOf } from '../lib/task-page-loader.js';
 import { rowRecordOf } from '../lib/task-board-view.js';
 import { pageStatusOf } from '../lib/task-state.js';
 import { isHiddenState } from '../lib/providers/state-map.js';
@@ -63,12 +63,12 @@ function queryValue(value) {
 }
 
 /**
- * The state poll's `sessions` block (LIN-3833, LIN-4068 D7). The task's own summary, with `action` and `busy` from the
- * gather. `busy` is the gather's own fact (LIN-4104 D1: own sessions unended, or any subtask's subtree busy), the same one
+ * The state poll's `attempts` block (LIN-3833, LIN-4068 D7). The task's own summary, with `action` and `busy` from the
+ * gather. `busy` is the gather's own fact (LIN-4104 D1: own attempts unended, or any subtask's subtree busy), the same one
  * the row's action reads, so the opened box holds its step line back exactly where the row holds its action.
  */
-function sessionsOfState(model, taskState, runWords = null) {
-  const summary = sessionSummaryOf(model, { container: taskState.container === true });
+function attemptsOfState(model, taskState, runWords = null) {
+  const summary = attemptSummaryOf(model, { container: taskState.container === true });
   // LIN-4104 D4: the running line's words, for a Run-control run (null otherwise: the box keeps "Running now").
   return { ...summary, busy: taskState.busy === true, action: taskState.action, runWords };
 }
@@ -140,7 +140,7 @@ export function createTaskPageRoutes({ workspaceFromUrl, getOpenRouterSource, ge
   // either). A proposal carries its first line as its reason; the prompt itself stays in the store.
   const pendingProposalsOf = async (urlKey, model) => {
     if (!runProposalsStore) return [];
-    const runIds = [...new Set((model.sessions || []).map(s => s.runId).filter(Boolean))];
+    const runIds = [...new Set((model.attempts || []).map(s => s.runId).filter(Boolean))];
     const lists = await Promise.all(runIds.map(runId => runProposalsStore.list(urlKey, runId).catch(() => [])));
     return lists.flat()
       .filter(p => p && p.status === 'proposed')
@@ -231,7 +231,7 @@ export function createTaskPageRoutes({ workspaceFromUrl, getOpenRouterSource, ge
       // LIN-4616: the poll's subtask links carry the task's provider kind, as the page's own links do.
       const pollQuery = binding.source ? [...stateQuery, `source=${encodeURIComponent(binding.source)}`] : stateQuery;
       const stateUrl = `/workspace/${encodeURIComponent(workspace.urlKey)}/api/task/${encodeURIComponent(model.identifier)}/state${pollQuery.length ? `?${pollQuery.join('&')}` : ''}`;
-      // LIN-4405: the timeline fragment, re-read by the page script while a session runs.
+      // LIN-4405: the timeline fragment, re-read by the page script while an attempt runs.
       const timelineUrl = timelineFragment
         ? `/workspace/${encodeURIComponent(workspace.urlKey)}/api/task/${encodeURIComponent(model.identifier)}/timeline${stateQuery.length ? `?${stateQuery.join('&')}` : ''}`
         : '';
@@ -301,7 +301,7 @@ export function createTaskPageRoutes({ workspaceFromUrl, getOpenRouterSource, ge
           incomplete,
           trackHtml: renderTaskTrack(model, { now: now(), urlKey: workspace.urlKey, runLinks: true }),
           stripHtml: renderStageStrip(model, { now: now() }),
-          sessions: { ...sessionSummaryOf(model), next: null, offered: null, busy: true, action: null },
+          attempts: { ...attemptSummaryOf(model), next: null, offered: null, busy: true, action: null },
         });
       }
       // LIN-4024: the question card carries an answer box, so only the owner gets one. Whether it shows at all is
@@ -323,9 +323,9 @@ export function createTaskPageRoutes({ workspaceFromUrl, getOpenRouterSource, ge
         trackHtml: renderTaskTrack(model, { now: now(), urlKey: workspace.urlKey, runLinks: true }),
         // LIN-3968: the one-row stage strip Home's opened task pastes; the task page keeps trackHtml.
         stripHtml: renderStageStrip(model, { now: now() }),
-        // LIN-3833: the sessions the state block and the run control read (count, last, running). LIN-4068 D7: the
+        // LIN-3833: the attempts the state block and the run control read (count, last, running). LIN-4068 D7: the
         // action is the gather's (busy includes a running subtree), so it is not recomputed here.
-        sessions: sessionsOfState(model, taskState, runWords),
+        attempts: attemptsOfState(model, taskState, runWords),
         // LIN-4016: the task's decided state, with its main action (the gather's, LIN-4068).
         taskState,
         // LIN-4071: the subtask line the opened task names (a subtask that needs you, else a failed one): the gather's words,
@@ -369,8 +369,8 @@ export function createTaskPageRoutes({ workspaceFromUrl, getOpenRouterSource, ge
     }
   });
 
-  // LIN-4405: "Sessions on one clock" as a fragment, for the owner and members (both see spend, John's ruling on
-  // LIN-4395). Stored facts only: the open sessions come from the state read (`loadTaskState`, no tracker, no GitHub)
+  // LIN-4405: "Steps on one clock" as a fragment, for the owner and members (both see spend, John's ruling on
+  // LIN-4395). Stored facts only: the open attempts come from the state read (`loadTaskState`, no tracker, no GitHub)
   // and the timeline from the task's own cost read, through the single-flight short cache the guest route shares
   // (`timelineFragment`), so open tabs share one read. The `/state` reply is untouched: its keys stay as pinned.
   router.get('/workspace/:urlKey/api/task/:identifier/timeline', workspaceFromUrl, async (req, res) => {
@@ -388,7 +388,7 @@ export function createTaskPageRoutes({ workspaceFromUrl, getOpenRouterSource, ge
       return res.json({ timelineHtml: renderTaskTimeline(timeline) });
     } catch (error) {
       console.error('Task page timeline error:', error.message);
-      return jsonError(res, 500, 'Could not read the sessions');
+      return jsonError(res, 500, 'Could not read the steps');
     }
   });
 

@@ -45,7 +45,7 @@ function buildApp(captured) {
 }
 
 // LIN-2934 R4/M10: the addItem-only `buildApp` above never wires
-// `countDistinctTasksForSession`/`getItemStatus`, so the dispatch-factory
+// `countDistinctTasksForRun`/`getItemStatus`, so the dispatch-factory
 // budget guard fail-opens (skips) by construction — every test above proves
 // validation/persistence, never that the guard actually enforces or that the
 // 201 echoes `budgetPosition` end to end. This variant wires a REAL

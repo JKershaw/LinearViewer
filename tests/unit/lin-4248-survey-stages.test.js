@@ -17,7 +17,7 @@ import {
   getSelectableStages, formatStageOptions, isValidDispatchKind, deriveDispatchKind, DISPATCH_KINDS
 } from '../../lib/prompt-templates.js';
 import { routeStage, parseRouteDecision } from '../../lib/stage-router.js';
-import { sessionSummaryOf } from '../../lib/task-page-loader.js';
+import { attemptSummaryOf } from '../../lib/task-page-loader.js';
 import { STAGE_INTENT } from '../../lib/prompts/stage-intent.js';
 import { COMPLETION_SIGNALS } from '../../lib/completion-signals.js';
 import { BUCKET_OF_KIND } from '../../lib/wall-clock-summary.js';
@@ -69,7 +69,7 @@ describe('LIN-4248 Survey templates: registry and routing', () => {
   });
 
   test('the "Another step" summary lists both Surveys as excluded', () => {
-    const { excluded } = sessionSummaryOf({ sessions: [], guesses: [] });
+    const { excluded } = attemptSummaryOf({ sessions: [], guesses: [] });
     for (const kind of SURVEYS) assert.ok(excluded.includes(kind), kind);
   });
 

@@ -148,7 +148,7 @@ function initAttachmentImages(content) {
 /**
  * Lazy-mount a shared on-card section (Context / Dispatched Sessions) on
  * first expand of its nested toggle. LIN-522: mirrors public/swipe.js,
- * reusing the view-agnostic ContextSection / SessionsSection modules. The issue
+ * reusing the view-agnostic ContextSection / RunsSection modules. The issue
  * identifier and workspace url key are read from the toggle's data
  * attributes (set server-side in lib/render.js).
  * @param {'context'|'sessions'} type - Which section to mount
@@ -170,10 +170,10 @@ function loadLazySection(type, toggle, content) {
 
   if (type === 'sessions') {
     const placeholder = content.querySelector('[data-sessions-placeholder="1"]')
-    if (placeholder && window.SessionsSection) {
+    if (placeholder && window.RunsSection) {
       placeholder.removeAttribute('data-sessions-placeholder')
       // LIN-4024: Home's fold reads as sessions, with the stage words the opened task names its steps by.
-      window.SessionsSection.init(placeholder, { urlKey, identifier, source, home: true, stageWords: (window.__HOME_PROMPT_OPTS__ || {}).stageWords })
+      window.RunsSection.init(placeholder, { urlKey, identifier, source, home: true, stageWords: (window.__HOME_PROMPT_OPTS__ || {}).stageWords })
     }
   } else if (type === 'context') {
     const placeholder = content.querySelector('[data-context-placeholder="1"]')

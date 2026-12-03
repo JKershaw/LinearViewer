@@ -193,7 +193,7 @@ import { homeRowsFor, searchTasks, HOME_ROW_KINDS, SEARCH_MAX_LENGTH } from './l
 import { renderSwimPage } from './lib/render-swim.js'
 import { renderShipPage } from './lib/render-ship.js'
 import { createCollectiveRoutes } from './routes/collective.js'
-import { createDashboardRoutes, sessionIsTerminal, enrichLoop, deriveSessionWaiting } from './routes/dashboard.js'
+import { createDashboardRoutes, runIsTerminal, enrichLoop, deriveRunWaiting } from './routes/dashboard.js'
 import { readRunEvidence } from './lib/run-evidence.js'
 import { createPrStateStore } from './lib/pr-state-store.js'
 import { createSessionsFeedCache } from './lib/sessions-feed-cache.js'
@@ -218,7 +218,7 @@ import { createRunnerSetupRoutes } from './routes/runner-setup.js'
 import { createShipBiscuitRoutes } from './routes/ship-biscuit.js'
 import { yapClientFromEnv } from './lib/yap-client.js'
 import { getLoopsForWorkspace } from './lib/pipeline-loops.js'
-import { buildSessionCounts } from './lib/sessions-view.js'
+import { buildRunCounts } from './lib/runs-view.js'
 import { renderRoadmapPage } from './lib/render-roadmap.js'
 import { buildRoadmapModel } from './lib/roadmap.js'
 import { renderProxyPage } from './lib/render-proxy.js'
@@ -546,8 +546,8 @@ const observationMaterializer = createObservationMaterializer({
 // reset can drop the cached feed and not race a stale pre-seed payload (LIN-799).
 const sessionsFeedCache = createSessionsFeedCache()
 // Fire-and-forget recompute on every feed-relevant dispatch/status write.
-dispatchQueueStore.onWrite = ({ urlKey, sessionId, issueIdentifier }) =>
-  observationMaterializer.rebuildForWrite(urlKey, { sessionId, issueIdentifier })
+dispatchQueueStore.onWrite = ({ urlKey, runId, issueIdentifier }) =>
+  observationMaterializer.rebuildForWrite(urlKey, { runId, issueIdentifier })
 agentStatusStore.onWrite = ({ urlKey, issueIdentifier }) =>
   observationMaterializer.rebuildForWrite(urlKey, { issueIdentifier })
 
@@ -600,7 +600,7 @@ const requestUsageLoader = createRequestUsageLoader(requestUsageStore)
 const precomputeRunParagraph = createRunParagraphPrecompute({
   runParagraphStore,
   requestUsageLoader,
-  isTerminal: sessionIsTerminal,
+  isTerminal: runIsTerminal,
   resolveModel: precomputeResolveModel,
   freeTierStore // LIN-3875: the hourly free-tier gate on the shared free key
 })
@@ -617,7 +617,7 @@ const precomputeRunParagraph = createRunParagraphPrecompute({
 // lib/session-materializer-precompute.js so it is testable (review R2).
 const precomputeSessionSummary = createSessionSummaryPrecompute({
   sessionSummaryStore: sessionSummaryCacheStore,
-  isTerminal: sessionIsTerminal,
+  isTerminal: runIsTerminal,
   runSummaryStore: runSummaryCacheStore,
   resolveModel: precomputeResolveModel,
   freeTierStore // LIN-3875
@@ -3384,7 +3384,7 @@ app.use(createTaskCreateRoutes({ workspaceFromUrl, getOpenRouterSource, getDeplo
 // session oldest-first, details. A drill-down, no feature flag.
 // MUST mount after createTaskCreateRoutes: ISSUE_ID_REGEX accepts `new`, so
 // `/task/:identifier` would otherwise swallow `/task/new`.
-// `deriveSessionWaiting` is injected (a lib/ loader must not import a route),
+// `deriveRunWaiting` is injected (a lib/ loader must not import a route),
 // and `enrichLoop` (lib/run-loop-state.js) beside it.
 // LIN-4068 D4: the workspace issue set `/state` and the task page read, held per urlKey. Home's fetches write it through
 // the holder's gate. The loader gets the holder's READ side only; the refresh trigger goes to the private task-page
@@ -3415,7 +3415,7 @@ registerKeyStateHolders(keyState, {
   timelineFragment,
   questionTaskTitles,
 });
-const taskPageLoader = createTaskPageLoader({ dispatchStore: dispatchQueueStore, agentStatusStore, readRunEvidence, prStateStore, installationTokenFor, closeOutEventsStore, recordsStore, enrichLoop, deriveSessionWaiting, taskFacts: { read: taskFacts.read }, gatherTaskStates, readTaskTimeline })
+const taskPageLoader = createTaskPageLoader({ dispatchStore: dispatchQueueStore, agentStatusStore, readRunEvidence, prStateStore, installationTokenFor, closeOutEventsStore, recordsStore, enrichLoop, deriveRunWaiting, taskFacts: { read: taskFacts.read }, gatherTaskStates, readTaskTimeline })
 // LIN-3833 / LIN-4016: Home's row states, assembled once for all three Home routes (lib/home-row-states.js): one lean
 // loop read for the workspace, grouped by task. A viewer who sees no sessions (copy-first, no `runControls`) reads
 // nothing and gets the tracker words alone. The states cover the Recent and project rows too, so a subtask that needs
@@ -3430,7 +3430,7 @@ const waitingStanding = createWaitingStanding({
   listPeople: (urlKey) => listWorkspacePeople(urlKey), questionTaskTitles,
 })
 const homeRowStates = createHomeRowStates({
-  getLoopsForWorkspace, dispatchStore: dispatchQueueStore, agentStatusStore, enrichLoop, deriveSessionWaiting,
+  getLoopsForWorkspace, dispatchStore: dispatchQueueStore, agentStatusStore, enrichLoop, deriveRunWaiting,
   waitingStanding,
 })
 // LIN-4118: the server's reads for the shared Home-view gather (lib/home-pipeline.js). Built per call, so each route
@@ -3940,7 +3940,7 @@ app.get('/workspace/:urlKey/swipe/:identifier?', workspaceFromUrl, async (req, r
       fetchAndPrepareProjects(workspace, teamId, null, null, { accountId: req.session.accountId }),
       getLoopsForWorkspace(workspace.urlKey, { dispatchStore: dispatchQueueStore, agentStatusStore, lean: true }).catch(() => [])
     ]);
-    const sessionCounts = buildSessionCounts(allLoops);
+    const runCounts = buildRunCounts(allLoops);
     const isLocalhost = ['localhost', '127.0.0.1'].some(h => req.get('host')?.startsWith(h));
     const html = renderSwipePage(
       { projectTrees: trees, inProgressTrees, recentActivityTrees, organizationName },
@@ -3954,7 +3954,7 @@ app.get('/workspace/:urlKey/swipe/:identifier?', workspaceFromUrl, async (req, r
         customPrompts,
         initialIdentifier: req.params.identifier || null,
         isLocalhost,
-        sessionCounts,
+        runCounts,
         teams,
         selectedTeamId,
         proxyDefault: req.session.proxyDefault

@@ -3,7 +3,7 @@
  * LIN-522.
  *
  * The Dispatched Sessions section reuses the view-agnostic client module
- * (public/sessions.js) already proven on the swipe surface. Here we verify the
+ * (public/runs.js) already proven on the swipe surface. Here we verify the
  * tree-view integration: it is a nested toggle inside the per-issue Details
  * block, lazy-mounted on first expand (mirroring the Comments lazy-load), and
  * the existing Details/Comments content is unaffected. Brief and Recap were
@@ -119,7 +119,7 @@ test.describe('Tree view: Dispatched Sessions (LIN-522)', () => {
     const toggle = details.locator('.detail-toggle[data-toggle="sessions"]');
     const content = details.locator('.detail-content[data-content="sessions"]');
     await expect(toggle).toBeVisible();
-    await expect(toggle).toContainText('Sessions');
+    await expect(toggle).toContainText('Runs');
 
     await toggle.click();
     await expect(content).not.toHaveClass(/hidden/);
@@ -137,6 +137,6 @@ test.describe('Tree view: Dispatched Sessions (LIN-522)', () => {
     const content = details.locator('.detail-content[data-content="sessions"]');
 
     await toggle.click();
-    await expect(content.locator('.sessions-empty')).toContainText('No sessions yet');
+    await expect(content.locator('.sessions-empty')).toContainText('No runs yet');
   });
 });

@@ -4,12 +4,12 @@
  *
  * The page is *anchored* to one workspace for auth/rail but *operates* over
  * every connected workspace in `session.workspaces`: it merges the cheap
- * per-workspace Loop / session reads (pure Mongo, no Linear API) into one
+ * per-workspace Loop / run reads (pure Mongo, no Linear API) into one
  * cross-workspace feed.
  *
  *   GET      /workspace/:urlKey/observation                        — page shell (first-class, no flag)
  *   GET      /workspace/:urlKey/dashboard                          — 302 → /observation (retired flag)
- *   GET      /workspace/:urlKey/api/dashboard/sessions             — sessionId-grouped feed (observation poll source; LIN-595)
+ *   GET      /workspace/:urlKey/api/dashboard/sessions             — run-grouped feed (observation poll source; LIN-595)
  *   GET      /workspace/:urlKey/api/dashboard/loops                — merged cross-workspace runs (flat poll source)
  *   GET      /workspace/:urlKey/api/dashboard/rulings              — the person's open questions (ambient count + rulings tab; LIN-1728, LIN-4532, LIN-4541)
  *   GET      /workspace/:urlKey/escalation-kpis                    — operator-facing escalation KPI audit page (LIN-1736; rate, time-to-response, false-escalation, unanswered age); ?windowDays= (default 30), ?targetPerDay= (optional)
@@ -17,8 +17,8 @@
  *   GET      /workspace/:urlKey/effort-readout                     — operator-facing per-kind effort x cost x duration x survived-the-next-gate read-out (LIN-2641); URL-only, unflagged and unlinked
  *   GET      /workspace/:urlKey/api/effort-readout                 — the same read-out as JSON
  *   GET|POST /workspace/:urlKey/api/dashboard/run-summary/:loopId  — cached, on-demand short run summary
- *   GET|POST /workspace/:urlKey/api/dashboard/session-summary/:sessionId — cached session rollup (terminal); cheap latest-child statusLine proxy when live (LIN-592)
- *   GET      /workspace/:urlKey/api/dashboard/session-context/:sessionId — deterministic tasks-touched + relationship graph (LIN-593)
+ *   GET|POST /workspace/:urlKey/api/dashboard/session-summary/:runId — cached run rollup (terminal); cheap latest-child statusLine proxy when live (LIN-592)
+ *   GET      /workspace/:urlKey/api/dashboard/session-context/:runId — deterministic tasks-touched + relationship graph (LIN-593)
  *   GET      /workspace/:urlKey/api/dashboard/hydrate/:urlKey2/:identifier — lazy Linear hydration (drill-down only)
  *
  * Performance rule (LIN-509/595): the live feed reads Loops from Mongo only — it
@@ -39,12 +39,12 @@ import { resolveRunnerOwnerRefusal, sendRunnerRefusal } from '../lib/runner-owne
 import { dispatchSessionFollowUp } from '../lib/follow-up-dispatch.js';
 import { dispatchQueueLimiter } from './dispatch.js';
 import { renderObservationPage as renderObservationPageImpl } from '../lib/render-observation.js';
-import { renderSessionPage } from '../lib/render-session.js';
+import { renderRunPage } from '../lib/render-run.js';
 import { buildRunView } from '../lib/run-view.js';
 import { isEndedState } from '../lib/step-state.js';
 import { runPageHref } from '../lib/task-page-href.js';
 import { requireRequestUsageLoader } from '../lib/request-usage-loader.js';
-import { pointReadSession as pointReadSessionFor, readSessionById } from '../lib/dispatch-session-read.js';
+import { pointReadRun as pointReadRunFor, readRunById } from '../lib/dispatch-session-read.js';
 import { resolveIssueBinding } from '../lib/workspace.js';
 import { readRunEvidence, landingPrRefs } from '../lib/run-evidence.js';
 import { landingOfTicket } from '../lib/records/landing.js';
@@ -52,11 +52,11 @@ import { createPrStateStore, resolveRunPrRef } from '../lib/pr-state-store.js';
 import { resolvePrReadToken } from '../lib/github-pr-status.js';
 import { prStateCopy } from '../lib/pr-state-copy.js';
 import { readTaskRunFacts } from '../lib/task-run-facts.js';
-// LIN-3717: the loop/session terminal checks live in lib/run-loop-state.js (Runs &
+// LIN-3717: the loop/run terminal checks live in lib/run-loop-state.js (Runs &
 // dispatch, decided by the dispatch terminal markers). The three formerly exported
 // names are re-exported here so server.js and routes/task-chat.js keep resolving them.
-import { isTerminalLoop, enrichLoop, sessionIsTerminal } from '../lib/run-loop-state.js';
-export { isTerminalLoop, sessionIsTerminal, enrichLoop };
+import { isTerminalLoop, enrichLoop, runIsTerminal } from '../lib/run-loop-state.js';
+export { isTerminalLoop, runIsTerminal, enrichLoop };
 import { createSessionsFeedCache } from '../lib/sessions-feed-cache.js';
 import { createTaskDoneCache } from '../lib/task-done-cache.js';
 import { requestFeatureFlags } from '../lib/run-controls.js';
@@ -69,13 +69,13 @@ import { mergeLoopsFor, createDashboardFeedRoutes } from './dashboard-feed.js';
 import { createDashboardRulingsRoutes } from './dashboard-rulings.js';
 import { createDashboardKpisRoutes } from './dashboard-kpis.js';
 import { createDashboardEffortRoutes } from './dashboard-effort.js';
-import { createDashboardSummariesRoutes, buildTestSummary, buildTestSessionSummary } from './dashboard-summaries.js';
+import { createDashboardSummariesRoutes, buildTestSummary, buildTestRunRollup } from './dashboard-summaries.js';
 import { createDashboardDrilldownRoutes } from './dashboard-drilldown.js';
-import { deriveSessionWaiting, settleWithConcurrency, isStandaloneSession, deriveSessionStatus } from './dashboard-session-state.js';
+import { deriveRunWaiting, settleWithConcurrency, isStandaloneRun, deriveRunStatus } from './dashboard-run-state.js';
 import { openQuestionsForRun, titlesFromIssues } from '../lib/open-questions.js';
 import { personAccountIdOf } from './task-records.js';
 import { isPassKind } from '../lib/records/pass-kind.js';
-export { settleWithConcurrency, isStandaloneSession, deriveSessionStatus, deriveSessionWaiting, buildTestSummary, buildTestSessionSummary };
+export { settleWithConcurrency, isStandaloneRun, deriveRunStatus, deriveRunWaiting, buildTestSummary, buildTestRunRollup };
 
 
 // PR-state cache + upstream budget (LIN-3251) live in `lib/pr-state-store.js`
@@ -84,14 +84,14 @@ export { settleWithConcurrency, isStandaloneSession, deriveSessionStatus, derive
 export { primePrStateCache, clearPrStateCache, prStateUpstreamFetchCount } from '../lib/pr-state-store.js';
 
 /**
- * `[evidence]` telemetry URLs across a session's runs — the corroborating (never
+ * `[evidence]` telemetry URLs across a run's runs — the corroborating (never
  * sole) PR-URL source the run-evidence model takes (LIN-3247/LIN-3251).
- * @param {Object|null} session
+ * @param {Object|null} run
  * @returns {string[]}
  */
-function collectRunEvidenceUrls(session) {
+function collectRunEvidenceUrls(run) {
   const urls = [];
-  const loops = Array.isArray(session && session.loops) ? session.loops : [];
+  const loops = Array.isArray(run && run.loops) ? run.loops : [];
   for (const loop of loops) {
     const feedback = Array.isArray(loop && loop.feedback) ? loop.feedback : [];
     for (const entry of feedback) {
@@ -107,7 +107,7 @@ function collectRunEvidenceUrls(session) {
  * The latest `kind: 'assistant-text'` message on a loop, or null. LIN-3252 S2.7:
  * a bare `[blocked]` loop has no `decisionCase` (that correlation needs a
  * decision entry), so its card's "why is Harbour asking?" falls back to what the
- * worker was last saying. Pure; reads the non-lean session's `feedback[]`.
+ * worker was last saying. Pure; reads the non-lean run's `feedback[]`.
  *
  * @param {Object} loop
  * @returns {string|null}
@@ -128,7 +128,7 @@ function latestAssistantText(loop) {
 // proxyTokenStore, ownerCheck })` sees exactly what the caller passed). The cache
 // factories are lazy: they run only when the dependency is absent, once per call.
 const DEP_DEFAULTS = {
-  // Durable materialized sessions read-model (LIN-623); null ⇒ live path (byte-identical legacy behaviour).
+  // Durable materialized runs read-model (LIN-623); null ⇒ live path (byte-identical legacy behaviour).
   observationSessionsStore: () => null,
   // Materializer used to backfill a workspace on a read-miss (LIN-623).
   observationMaterializer: () => null,
@@ -138,7 +138,7 @@ const DEP_DEFAULTS = {
   runParagraphStore: () => null,
   recordsStore: () => null,
   // LIN-1588: the proxy-event store, source of Beat 1's per-token credential
-  // verdict. Read ONLY by the per-session page (a page load, never the feed
+  // verdict. Read ONLY by the per-run page (a page load, never the feed
   // poll). Default null → the credential line degrades to `unknown`, which is
   // also its ordinary rendering, so an unwired test sees no behaviour change.
   proxyEventStore: () => null,
@@ -149,7 +149,7 @@ const DEP_DEFAULTS = {
   sessionsFeedCache: createSessionsFeedCache,
   // Touched-task done-state TTL cache (LIN-1258): 60s, keyed `${wsUrlKey}::${identifier}`.
   // Under the LIN-617 feed-output cache: when the feed refreshes and re-runs
-  // mergeSessions, an eligible session's touched tasks are served from here instead
+  // mergeRuns, an eligible run's touched tasks are served from here instead
   // of re-reading the backend every ~5s. Injectable (like sessionsFeedCache) so a
   // test can supply an injectable-clock cache and drive the cross-TTL boundary
   // directly (LIN-1259, item 2 hardening).
@@ -200,18 +200,18 @@ function resolveDeps(deps) {
 }
 
 /**
- * LIN-4494: the account of the session's latest ended run, from the records store. Mapped session -> row -> run: each
+ * LIN-4494: the account of the run's latest ended run, from the records store. Mapped run -> row -> run: each
  * loop's id is its dispatch row's id, and the row names its run (lib/run-identity.js `passIdFor`): a row that starts
- * a run is its own run, and a follow-up or wake row belongs to the run it resumes (its `passId`). A session made only
+ * a run is its own run, and a follow-up or wake row belongs to the run it resumes (its `passId`). A run made only
  * of follow-up rows therefore reads the run those rows carry on, not nothing.
  * @param {object} recordsStore
  * @param {(urlKey: string, id: string) => Promise<object|null>} readRow - the dispatch history row by id (its `_id`, `kind`
  *   and `passId`), as lib/dispatch-store.js `rowForRunRecords` reads it
  * @returns {Promise<string|null>}
  */
-export async function readRunAccount(recordsStore, readRow, urlKey, session) {
+export async function readRunAccount(recordsStore, readRow, urlKey, run) {
   if (!recordsStore || typeof readRow !== 'function') return null;
-  const loopIds = [...new Set((Array.isArray(session?.loops) ? session.loops : []).map((l) => l?.loopId).filter(Boolean))];
+  const loopIds = [...new Set((Array.isArray(run?.loops) ? run.loops : []).map((l) => l?.loopId).filter(Boolean))];
   if (!loopIds.length) return null;
   const rows = await Promise.all(loopIds.map((id) => readRow(urlKey, id).catch(() => null)));
   const runIds = [...new Set(rows.filter(Boolean).map((row) => passIdFor({ kind: row.kind ?? null, id: String(row._id), resumedPassId: (row?.passId || null), followUpTo: row.followUpTo ?? null })).filter(Boolean))];
@@ -225,10 +225,10 @@ export async function readRunAccount(recordsStore, readRow, urlKey, session) {
 
 /**
  * @param {Object} deps
- * @param {Function} deps.workspaceFromUrl        - middleware: session + req.workspace
+ * @param {Function} deps.workspaceFromUrl        - middleware: run + req.workspace
  * @param {Object}   deps.dispatchQueueStore       - dispatch store (listItems/listHistory)
  * @param {Object}   deps.agentStatusStore             - agent status store
- * @param {Object}   [deps.observationSessionsStore]   - durable materialized sessions read-model (LIN-623); when present the feed reads it instead of replaying logs. Null ⇒ live path (byte-identical legacy behaviour).
+ * @param {Object}   [deps.observationSessionsStore]   - durable materialized runs read-model (LIN-623); when present the feed reads it instead of replaying logs. Null ⇒ live path (byte-identical legacy behaviour).
  * @param {Object}   [deps.observationMaterializer]    - materializer used to backfill a workspace on a read-miss (LIN-623)
  * @param {Object}   deps.runSummaryCacheStore     - run-summary cache store
  * @param {Object}   deps.sessionSummaryCacheStore - session-summary cache store (LIN-592)
@@ -300,12 +300,12 @@ export function createDashboardRoutes(deps) {
 
   /**
    * Resolve a run id to its seed issue + the run's `[evidence]` telemetry URLs.
-   * The same non-lean point-read the page uses; null when the session is gone.
+   * The same non-lean point-read the page uses; null when the run is gone.
    */
   async function defaultLoadRun(urlKey, runId) {
-    const session = await loadSessionWithTranscript(urlKey, runId);
-    if (!session) return null;
-    return { issueIdentifier: session.seedIssue || null, evidenceUrls: collectRunEvidenceUrls(session) };
+    const run = await loadRunWithTranscript(urlKey, runId);
+    if (!run) return null;
+    return { issueIdentifier: run.seedIssue || null, evidenceUrls: collectRunEvidenceUrls(run) };
   }
 
   // The shared closures the route modules take by argument (they never import
@@ -313,25 +313,25 @@ export function createDashboardRoutes(deps) {
   // dependency, so the feed, rulings and run page all see the very same
   // `sessionsFeedCache`.
   const mergeLoops = (workspaces) => mergeLoopsFor(workspaces, loopDeps);
-  const ctx = { ...resolved, loopDeps, mergeLoops, pointReadSession };
+  const ctx = { ...resolved, loopDeps, mergeLoops, pointReadRun };
 
   router.use(createDashboardFeedRoutes(ctx));
 
-  // Dedicated per-session page (LIN-1003, Phase 1 of LIN-950). The Observation
+  // Dedicated per-run page (LIN-1003, Phase 1 of LIN-950). The Observation
   // in-feed drill-down promoted to a server-rendered page with its own URL.
   // Mounted under `workspaceFromUrl` so cookie-session auth + cross-workspace
   // isolation (unknown urlKey → 404) are inherited for free.
   //
   // Read-only + additive. The page needs the NON-lean transcript (`feedback[]`),
-  // which the lean `observationSessionsStore.getSession` point-read drops
+  // which the lean `observationSessionsStore.getRun` point-read drops
   // (pipeline-loops.js: `feedback: lean ? [] : feedback`). The original build read
   // it from the NON-lean whole-workspace `getRunsForWorkspace(...).find(...)`,
   // which transferred every dispatch-history row's full `feedback[]` for the whole
-  // 30-day workspace just to render ONE session — ~147s of history-read on
-  // `linearviewer`, tripping Heroku's 30s H12 (LIN-1021). `loadSessionWithTranscript`
-  // instead learns the session's issue set from tiny `{urlKey,sessionId}`-indexed
+  // 30-day workspace just to render ONE run — ~147s of history-read on
+  // `linearviewer`, tripping Heroku's 30s H12 (LIN-1021). `loadRunWithTranscript`
+  // instead learns the run's issue set from tiny `{urlKey,runId}`-indexed
   // projected reads and rebuilds NON-lean over ONLY those issues via
-  // `getRunsForIssues` (LIN-623), so the read scales with one session, not the
+  // `getRunsForIssues` (LIN-623), so the read scales with one run, not the
   // whole workspace.
   // LIN-4622: the run page's URL names the run (docs/architecture/runs-and-steps.md). The old `/observation/session/:id`
   // redirects to it, the query string kept (a `#fragment` never reaches the server; the browser carries it across the
@@ -346,8 +346,7 @@ export function createDashboardRoutes(deps) {
   router.get('/workspace/:urlKey/observation/run/:runId', workspaceFromUrl, async (req, res, next) => {
     try {
       const workspace = req.workspace;
-      // The run record still names its id `sessionId` until the renames (R1 to R3).
-      const { runId: sessionId } = req.params;
+      const { runId } = req.params;
 
       const pageOptions = {
         deployInfo: getDeployInfo(),
@@ -357,29 +356,29 @@ export function createDashboardRoutes(deps) {
         featureFlags: await requestFeatureFlags(req)
       };
 
-      if (!sessionId) {
-        return res.status(404).send(renderSessionPage({ session: null, sessionId: '', urlKey: workspace.urlKey }, pageOptions));
+      if (!runId) {
+        return res.status(404).send(renderRunPage({ run: null, runId: '', urlKey: workspace.urlKey }, pageOptions));
       }
 
-      // The local half (LIN-3311): session, run view, stored
+      // The local half (LIN-3311): run, run view, stored
       // paragraph — Mongo only, no request input. Everything below that reads
       // `req` or is owner-only stays in this route.
-      const local = await loadRunLocal(workspace.urlKey, sessionId);
+      const local = await loadRunLocal(workspace.urlKey, runId);
       if (!local) {
-        return res.status(404).send(renderSessionPage({ session: null, sessionId, urlKey: workspace.urlKey }, pageOptions));
+        return res.status(404).send(renderRunPage({ run: null, runId, urlKey: workspace.urlKey }, pageOptions));
       }
-      const { session, anchorLoop, anchorIssueTitle, runView, runParagraph } = local;
+      const { run, anchorLoop, anchorIssueTitle, runView, runParagraph } = local;
 
-      // Session-level "waiting on user" banner (LIN-1005): the SAME rollup the
-      // observation feed uses, computed here over the non-lean session's enriched
+      // Run-level "waiting on user" banner (LIN-1005): the SAME rollup the
+      // observation feed uses, computed here over the non-lean run's enriched
       // loops so the page and the feed agree. The banner directs the human to the
-      // Phase 2 follow-up box. Terminal-gated identically to `buildSessionPayload`
-      // (a finished session is never waiting, even with a lingering blocked worker).
-      const enrichedLoops = (Array.isArray(session.loops) ? session.loops : []).map(enrichLoop);
+      // Phase 2 follow-up box. Terminal-gated identically to `buildRunPayload`
+      // (a finished run is never waiting, even with a lingering blocked worker).
+      const enrichedLoops = (Array.isArray(run.loops) ? run.loops : []).map(enrichLoop);
       // LIN-4622: the run has ended when the step-state rule says so (the run view's `runState`, lib/step-state.js).
-      const sessionTerminal = isEndedState(runView.runState);
-      const { waiting: rawWaiting, message: rawWaitingMessage, producerLoopId, decision, decisionCase } = deriveSessionWaiting(enrichedLoops);
-      const waiting = !sessionTerminal && rawWaiting;
+      const runTerminal = isEndedState(runView.runState);
+      const { waiting: rawWaiting, message: rawWaitingMessage, producerLoopId, decision, decisionCase } = deriveRunWaiting(enrichedLoops);
+      const waiting = !runTerminal && rawWaiting;
       const waitingMessage = waiting ? rawWaitingMessage : null;
 
 
@@ -392,7 +391,7 @@ export function createDashboardRoutes(deps) {
         const titlesOf = titlesFromIssues(enrichedLoops.map((l) => ({ identifier: l.issueIdentifier, title: l.issueTitle })));
         // LIN-4553: a run dispatched without its task's title is titled by one bounded tracker read (lib/question-task-titles.js).
         const lookupTitles = questionTaskTitles ? (tickets) => questionTaskTitles.titlesFor(workspace, tickets) : null;
-        return openQuestionsForRun({ recordsStore, dispatchStore: dispatchQueueStore, urlKey: workspace.urlKey, accountId, runId: session.sessionId, titlesOf, lookupTitles, listPeople });
+        return openQuestionsForRun({ recordsStore, dispatchStore: dispatchQueueStore, urlKey: workspace.urlKey, accountId, runId: run.runId, titlesOf, lookupTitles, listPeople });
       })().catch(() => []);
 
       // Per-run inline reply (LIN-1004/LIN-1133; LIN-1163 removed the page-level
@@ -403,33 +402,33 @@ export function createDashboardRoutes(deps) {
       const anchorTarget = (anchorLoop && anchorLoop.target) || null;
       const canReply = !NON_SESSION_TARGETS.includes(anchorTarget);
 
-      // Per-session credential state (LIN-1588, Beat 2). One bounded, single-
+      // Per-run credential state (LIN-1588, Beat 2). One bounded, single-
       // workspace Mongo read on a PAGE-LOAD path — never the feed poll, whose
       // no-LLM/no-fan-out cost contract is untouched — and skipped entirely when
-      // no run in this session carries a credential identity (the ordinary case
+      // no run in this run carries a credential identity (the ordinary case
       // per LIN-1585). The verdict itself is Beat 1's, computed inside
       // `listCredentialHealth`; nothing here re-derives it.
-      const credentialByToken = await readSessionCredentials(workspace.urlKey, session);
+      const credentialByToken = await readRunCredentials(workspace.urlKey, run);
 
       // LIN-3254: the run's proposals, newest-first. Empty when the feature's
       // store is unwired; never a page-load failure.
       const proposals = runProposalsStore
-        ? await runProposalsStore.list(workspace.urlKey, sessionId)
+        ? await runProposalsStore.list(workspace.urlKey, runId)
         : [];
 
       // LIN-3247/3248: the evidence fragment + close-out box mounted at the top
-      // of the session page, guarded to the one mount point in that page.
+      // of the run page, guarded to the one mount point in that page.
       // Skipped when the reader is not wired (tests, and any deployment without
       // the module), and fail-open: a read error renders no evidence rather than
       // a broken page. The run's `stopAt` comes off the seed issue's rows, then
-      // the sessionId hop to the parent run row (LIN-3725); its variant comes off
+      // the runId hop to the parent run row (LIN-3725); its variant comes off
       // the seed issue's own kickoff row only (P1a/P1b): a standard run's box
       // carries the seam-guard promise, a stepped run's does not (N2).
       //
-      // `runFacts` (a dispatch-row read) and `runnerReady` (a session feature
+      // `runFacts` (a dispatch-row read) and `runnerReady` (a run feature
       // flag) are owner inputs read here and handed to the external half.
-      const runFacts = await readRunFacts(dispatchQueueStore, workspace.urlKey, session.seedIssue);
-      const runEvidence = await readRunExternal(workspace, session, {
+      const runFacts = await readRunFacts(dispatchQueueStore, workspace.urlKey, run.seedIssue);
+      const runEvidence = await readRunExternal(workspace, run, {
         asked: anchorIssueTitle,
         viewerIsOwner: true,
         runFacts,
@@ -452,10 +451,10 @@ export function createDashboardRoutes(deps) {
       } : null;
 
       // LIN-4494: the run's account (its final assistant text, lib/run-records.js), read from the run records of this
-      // session's own rows. A follow-up or wake row reads the run it resumes (`readRunAccount`, via `passIdFor`).
-      const runAccount = recordsStore ? await readRunAccount(recordsStore, (urlKey, id) => dispatchQueueStore.rowForRunRecords(urlKey, id), workspace.urlKey, session) : null;
-      const html = renderSessionPage(
-        { session, sessionId, waiting, waitingMessage, producerLoopId, decision, decisionCase, questionRecords, producer, urlKey: workspace.urlKey, canReply, sessionTerminal, credentialByToken, anchorIssueTitle, runView, proposals, runEvidence, runParagraph, runAccount },
+      // run's own rows. A follow-up or wake row reads the run it resumes (`readRunAccount`, via `passIdFor`).
+      const runAccount = recordsStore ? await readRunAccount(recordsStore, (urlKey, id) => dispatchQueueStore.rowForRunRecords(urlKey, id), workspace.urlKey, run) : null;
+      const html = renderRunPage(
+        { run, runId, waiting, waitingMessage, producerLoopId, decision, decisionCase, questionRecords, producer, urlKey: workspace.urlKey, canReply, runTerminal, credentialByToken, anchorIssueTitle, runView, proposals, runEvidence, runParagraph, runAccount },
         pageOptions
       );
       res.send(html);
@@ -521,7 +520,7 @@ export function createDashboardRoutes(deps) {
 
   /**
    * Apply a run proposal (LIN-3254): dispatch the STORED prompt to the run's
-   * lineage tail. Session-auth + the shared dispatch limiter; the request body
+   * lineage tail. Run-auth + the shared dispatch limiter; the request body
    * is ignored entirely (a client-supplied prompt is never trusted).
    *
    * Ordering: the compare-and-set `proposed → applied` runs FIRST as the
@@ -544,10 +543,10 @@ export function createDashboardRoutes(deps) {
     try {
       const proposal = await runProposalsStore.get(workspace.urlKey, runId, id);
       if (!proposal) return jsonError(res, 404, `Proposal ${id} not found`);
-      // The run's session, scoped to THIS workspace — another workspace's run
+      // The run's run, scoped to THIS workspace — another workspace's run
       // is refused before anything is claimed or dispatched.
-      const session = await loadSessionWithTranscript(workspace.urlKey, runId);
-      if (!session) return jsonError(res, 404, `Run ${runId} not found`);
+      const run = await loadRunWithTranscript(workspace.urlKey, runId);
+      if (!run) return jsonError(res, 404, `Run ${runId} not found`);
 
       // LIN-3383 / LIN-3254: a refusal decidable without dispatching happens
       // BEFORE the claim, so a non-owner never flips the row to `applied` (an
@@ -628,7 +627,7 @@ export function createDashboardRoutes(deps) {
   });
 
   /**
-   * Resolve the credential verdicts for the tokens THIS session's runs carry
+   * Resolve the credential verdicts for the tokens THIS run's runs carry
    * (LIN-1588, Beat 2 of LIN-1577).
    *
    * Reuse by call: the rule lives in Beat 1's `listCredentialHealth`
@@ -636,8 +635,8 @@ export function createDashboardRoutes(deps) {
    * result to the `tokenId → verdict` index the renderer resolves against.
    *
    * Skipped entirely when no run carries a non-null `agentTokenId` — per
-   * LIN-1585 that is ~99.86% of sessions — so the common page load pays nothing.
-   * Beat 1's own 15-minute window is used unwidened: a session older than it has
+   * LIN-1585 that is ~99.86% of runs — so the common page load pays nothing.
+   * Beat 1's own 15-minute window is used unwidened: a run older than it has
    * no recent evidence, and `unknown` is the honest answer for that, not a
    * reason to ask a longer question.
    *
@@ -645,68 +644,68 @@ export function createDashboardRoutes(deps) {
    * failing the page: the credential line is a diagnostic, not the content.
    *
    * @param {string} urlKey
-   * @param {Object} session - the non-lean reconstructed session
+   * @param {Object} run - the non-lean reconstructed run
    * @returns {Promise<Object<string, string>>} tokenId → verdict
    */
-  async function readSessionCredentials(urlKey, session) {
+  async function readRunCredentials(urlKey, run) {
     if (!proxyEventStore) return {};
-    const loops = Array.isArray(session && session.loops) ? session.loops : [];
+    const loops = Array.isArray(run && run.loops) ? run.loops : [];
     if (!collectAgentTokenIds(loops).size) return {};
     try {
       const { tokens } = await proxyEventStore.listCredentialHealth(urlKey);
       return foldCredentialIndex(tokens || []);
     } catch (err) {
-      console.error('Session page credential-health read failed:', err.message);
+      console.error('Run page credential-health read failed:', err.message);
       return {};
     }
   }
 
   /**
    * The run page's LOCAL half (LIN-3311): everything the page
-   * model needs that is Mongo-only and request-free — the NON-lean session
+   * model needs that is Mongo-only and request-free — the NON-lean run
    * (LIN-1021 point-read), the anchor loop and its
    * title, the run view, and the stored run paragraph. No tracker or GitHub
    * read, no `req`, no owner-only input, so it also runs as a cheap local probe.
    *
    * @param {string} urlKey
-   * @param {string} sessionId
+   * @param {string} runId
    * @param {{ now?: Date|string|number }} [opts] - the run view's clock
-   * @returns {Promise<null|{ session: Object, anchorLoop: (Object|null), anchorIssueTitle: (string|null), runView: Object, paragraph: (Object|null), runParagraph: (string|null) }>}
-   *   null when the session is gone; `paragraph` is the stored record
+   * @returns {Promise<null|{ run: Object, anchorLoop: (Object|null), anchorIssueTitle: (string|null), runView: Object, paragraph: (Object|null), runParagraph: (string|null) }>}
+   *   null when the run is gone; `paragraph` is the stored record
    *   (`{ paragraph, inputHash, final, … }`), `runParagraph` its text.
    */
-  async function loadRunLocal(urlKey, sessionId, { now = new Date() } = {}) {
+  async function loadRunLocal(urlKey, runId, { now = new Date() } = {}) {
     // NON-lean, issue-scoped point-read (LIN-1021) — the transcript needs
-    // `feedback[]`, but scoped to this session's issues, not the whole workspace.
-    const session = await loadSessionWithTranscript(urlKey, sessionId);
-    if (!session) return null;
+    // `feedback[]`, but scoped to this run's issues, not the whole workspace.
+    const run = await loadRunWithTranscript(urlKey, runId);
+    if (!run) return null;
 
-    const anchorLoop = findAnchorLoop(session) || (session.loops && session.loops[0]) || null;
+    const anchorLoop = findAnchorLoop(run) || (run.loops && run.loops[0]) || null;
     const anchorIssueTitle = (anchorLoop && anchorLoop.issueTitle) || null;
 
     // The run view model is built ONCE here (the renderer only formats it). LIN-4201 / LIN-4226: buildRunView loads the
-    // session's lineages' request records through the one loader, so a lineage with records shows its records figure.
+    // run's lineages' request records through the one loader, so a lineage with records shows its records figure.
     const requestSource = requireRequestUsageLoader(requestUsageLoader, 'run page');
-    const runView = await buildRunView(session, { now, requestSource, urlKey });
+    const runView = await buildRunView(run, { now, requestSource, urlKey });
 
     // The stored run paragraph (LIN-3253, S3): ONE read-only lookup, never a
     // generation. A miss — or an unwired store — renders nothing.
     const paragraph = runParagraphStore
-      ? ((await runParagraphStore.get(urlKey, sessionId)) || null)
+      ? ((await runParagraphStore.get(urlKey, runId)) || null)
       : null;
 
-    return { session, anchorLoop, anchorIssueTitle, runView, paragraph, runParagraph: paragraph?.paragraph || null };
+    return { run, anchorLoop, anchorIssueTitle, runView, paragraph, runParagraph: paragraph?.paragraph || null };
   }
 
   /**
    * The run page's EXTERNAL half (LIN-3311, S2a; was LIN-3247's
-   * `readSessionRunEvidence`): the tracker evidence and the PR state the
+   * `readRunRunEvidence`): the tracker evidence and the PR state the
    * evidence model folds in, through the injected `readRunEvidence`
    * (lib/run-evidence.js) so the route stays free of the reader's internals and
    * tests can skip it. Skipped (null) when the reader is unwired or the run has
    * no seed issue; fail-open: any error renders no evidence, never a broken page.
    *
-   * `[evidence]` telemetry URLs from the session's runs are passed as the
+   * `[evidence]` telemetry URLs from the run's runs are passed as the
    * corroborating source only — the reader never lets them be the sole PR-URL
    * source (S1).
    *
@@ -716,7 +715,7 @@ export function createDashboardRoutes(deps) {
    * `variant: 'unknown'`, not ready).
    *
    * @param {Object} workspace
-   * @param {Object} session
+   * @param {Object} run
    * @param {Object} [opts]
    * @param {string|null} [opts.asked] - the "asked" line (the anchor title); falls back to the seed
    * @param {boolean} [opts.viewerIsOwner=false]
@@ -724,24 +723,24 @@ export function createDashboardRoutes(deps) {
    * @param {boolean} [opts.runnerReady=false]
    * @returns {Promise<Object|null>}
    */
-  async function readRunExternal(workspace, session, {
+  async function readRunExternal(workspace, run, {
     asked = null,
     viewerIsOwner = false,
     runFacts = null,
     runnerReady = false
   } = {}) {
-    if (!readRunEvidenceFn || !session || !session.seedIssue) return null;
+    if (!readRunEvidenceFn || !run || !run.seedIssue) return null;
     const facts = runFacts || {};
     try {
-      const evidenceUrls = collectRunEvidenceUrls(session);
+      const evidenceUrls = collectRunEvidenceUrls(run);
       const { provider, callScope } = resolveIssueBinding(workspace, null);
       return await readRunEvidenceFn({
-        issueIdentifier: session.seedIssue,
+        issueIdentifier: run.seedIssue,
         provider,
         callScope,
         viewerIsOwner: !!viewerIsOwner,
         evidenceUrls,
-        asked: asked || session.seedIssue,
+        asked: asked || run.seedIssue,
         urlKey: workspace.urlKey,
         workspaceId: workspace.id,
         installationTokenFor,
@@ -752,14 +751,14 @@ export function createDashboardRoutes(deps) {
         recordsStore,
       });
     } catch (err) {
-      console.error('Session page run-evidence read failed:', err.message);
+      console.error('Run page run-evidence read failed:', err.message);
       return null;
     }
   }
 
   /**
    * The run's boundary facts for the close-out box, off its own dispatch row(s)
-   * (LIN-3248), then the sessionId hop for `stopAt` (LIN-3725). `stopAt: 'pr'`
+   * (LIN-3248), then the runId hop for `stopAt` (LIN-3725). `stopAt: 'pr'`
    * is P1a's run fact; the run variant is the row's
    * own persisted `variant` field (`resolveRunVariant`, never `promptName`), so
    * N2's copy can be chosen at render time. Fail-open to the safe defaults:
@@ -772,7 +771,7 @@ export function createDashboardRoutes(deps) {
    */
   async function readRunFacts(store, urlKey, issueIdentifier) {
     // LIN-3725: the same read as the task page, so the two agree on `stopAt`
-    // (own rows first, then the sessionId hop to the parent run row). The hop
+    // (own rows first, then the runId hop to the parent run row). The hop
     // lifts `stopAt` only: `variant` stays the seed issue's own kickoff row.
     // (`await` keeps this frame on the async stack for the test's facts-read probe.)
     return await readTaskRunFacts({ store, urlKey, issueIdentifier, hopVariant: false });
@@ -784,42 +783,42 @@ export function createDashboardRoutes(deps) {
   });
 
   /**
-   * Load ONE reconstructed session WITH its non-lean transcript (`feedback[]`)
+   * Load ONE reconstructed run WITH its non-lean transcript (`feedback[]`)
    * without paying for a whole-workspace reconstruction (LIN-1021).
    *
    * The page can't use the lean read-model point-read (it drops `feedback[]`),
    * and the whole-workspace non-lean read transfers every dispatch-history row's
    * feedback for 30 days (~147s on `linearviewer` → H12). Instead:
    *
-   *   1. Derive the session's issue set cheaply. A `sessionId`-first session is,
-   *      by `buildRuns`' grouping, exactly {the root dispatch (id===sessionId)}
-   *      ∪ {dispatches stamped `sessionId===sessionId`}. Both are `{urlKey,sessionId}`-
+   *   1. Derive the run's issue set cheaply. A `reportsTo`-grouped run is,
+   *      by `buildRuns`' grouping, exactly {the root dispatch (id===runId)}
+   *      ∪ {dispatches stamped `reportsTo===runId`}. Both are `{urlKey,reportsTo}`-
    *      indexed reads, and we project to `issueIdentifier` only — a few tiny rows.
    *   2. Rebuild NON-lean over ONLY those issues via `getRunsForIssues` (LIN-623,
    *      issue-scoped/index-backed), which reuses the SAME builders as the live
-   *      reconstruction, so the rebuilt session is faithful (verified: it reproduces
+   *      reconstruction, so the rebuilt run is faithful (verified: it reproduces
    *      the whole-workspace build's loop set exactly).
    *   3. Fall back to the full non-lean reconstruction only when the issue-scoped
-   *      rebuild can't produce the session — a historical inference-grouped session
-   *      (no explicit `sessionId` stamps) or one whose loops carry no `issueIdentifier`.
+   *      rebuild can't produce the run — a historical inference-grouped run
+   *      (no explicit `reportsTo` stamps) or one whose loops carry no `issueIdentifier`.
    *      Correct-but-slow, and the same degradation the sibling session-summary/
    *      context paths accept on a point-read miss; the common case never hits it.
    *
    * @param {string} urlKey
-   * @param {string} sessionId
-   * @returns {Promise<Object|null>} the non-lean session, or null if not found
+   * @param {string} runId
+   * @returns {Promise<Object|null>} the non-lean run, or null if not found
    */
-  async function loadSessionWithTranscript(urlKey, sessionId) {
-    // Point read, then (historical inference-grouped or no-issue session) the full read.
-    return readSessionById(urlKey, sessionId, loopDeps);
+  async function loadRunWithTranscript(urlKey, runId) {
+    // Point read, then (historical inference-grouped or no-issue run) the full read.
+    return readRunById(urlKey, runId, loopDeps);
   }
 
   /**
-   * Issue-scoped point-read of ONE session by id (LIN-1022): the shared path now
+   * Issue-scoped point-read of ONE run by id (LIN-1022): the shared path now
    * lives in lib/dispatch-session-read.js (LIN-3812); this binds the dashboard's deps.
    */
-  function pointReadSession(urlKey, sessionId) {
-    return pointReadSessionFor(urlKey, sessionId, loopDeps);
+  function pointReadRun(urlKey, runId) {
+    return pointReadRunFor(urlKey, runId, loopDeps);
   }
 
   router.use(createDashboardRulingsRoutes(ctx));

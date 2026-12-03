@@ -28,10 +28,10 @@ import { callsSurfaceOf } from '../../lib/cost-read-calls.js';
 
 const NOW = Date.UTC(2026, 6, 9, 12, 0, 0); // 2026-07-09T12:00:00Z, fixed clock
 
-function sessionAt(id, offsetDays, extra = {}) {
+function runAt(id, offsetDays, extra = {}) {
   const ts = new Date(NOW - offsetDays * 86400000).toISOString();
   return {
-    sessionId: id,
+    runId: id,
     seedIssue: extra.seedIssue || 'LIN-1',
     tasksTouched: extra.tasksTouched || ['LIN-1'],
     dispatchedAt: ts,
@@ -99,7 +99,7 @@ describe('windowRange', () => {
 
 describe('buildEditionModel — quiet window honesty', () => {
   test('empty sources → isQuiet with zero slices', () => {
-    const m = buildEditionModel({ window: 'week', now: NOW, sessions: [], agentStatusItems: [], llmStats: null });
+    const m = buildEditionModel({ window: 'week', now: NOW, runs: [], agentStatusItems: [], llmStats: null });
     assert.strictEqual(m.isQuiet, true);
     assert.strictEqual(m.sources.length, 0);
     assert.strictEqual(m.counts.total, 0);
@@ -109,14 +109,14 @@ describe('buildEditionModel — quiet window honesty', () => {
   test('a status entry with an empty summary carries no news (no article feedstock)', () => {
     const m = buildEditionModel({
       window: 'week', now: NOW,
-      sessions: [], agentStatusItems: [statusAt('s1', 1, { summary: '   ' })], llmStats: null
+      runs: [], agentStatusItems: [statusAt('s1', 1, { summary: '   ' })], llmStats: null
     });
     assert.strictEqual(m.isQuiet, true);
   });
 
   test('weather (llm stats) alone does NOT make a window loud', () => {
     const m = buildEditionModel({
-      window: 'week', now: NOW, sessions: [], agentStatusItems: [],
+      window: 'week', now: NOW, runs: [], agentStatusItems: [],
       llmStats: callsSurfaceOf([1, 2, 3, 4, 5].map(() => ({ feature: 'recap', model: 'm', cost: 0.004, totalTokens: 10, timestamp: NOW })))
     });
     assert.strictEqual(m.isQuiet, true, 'numbers are a sidebar, not news');
@@ -130,7 +130,7 @@ describe('buildEditionModel — quiet window honesty', () => {
       { feature: 'review', model: 'm', cost: null, totalTokens: 50, timestamp: NOW },
     ]);
     // A quiet window's grounding text stops before the numbers (existing behaviour), so the window carries one session.
-    const m = buildEditionModel({ window: 'week', now: NOW, sessions: [sessionAt('in', 2)], agentStatusItems: [], llmStats });
+    const m = buildEditionModel({ window: 'week', now: NOW, runs: [runAt('in', 2)], agentStatusItems: [], llmStats });
     const text = formatEditionContext(m);
     assert.match(text, /By the numbers: 2 AI call\(s\), \$0\.0300, 1 not priced, 150 token\(s\)\./);
   });
@@ -140,15 +140,15 @@ describe('buildEditionModel — window filtering', () => {
   test('sources outside the window are excluded', () => {
     const m = buildEditionModel({
       window: 'week', now: NOW,
-      sessions: [sessionAt('in', 2), sessionAt('out', 20)],
+      runs: [runAt('in', 2), runAt('out', 20)],
       agentStatusItems: [], llmStats: null
     });
     const ids = m.sources.map(s => s.id);
-    assert.deepStrictEqual(ids, ['session:in']);
+    assert.deepStrictEqual(ids, ['run:in']);
   });
 
   test('a month window includes what a week window excludes', () => {
-    const input = { now: NOW, sessions: [sessionAt('s', 20)], agentStatusItems: [], llmStats: null };
+    const input = { now: NOW, runs: [runAt('s', 20)], agentStatusItems: [], llmStats: null };
     assert.strictEqual(buildEditionModel({ ...input, window: 'week' }).sources.length, 0);
     assert.strictEqual(buildEditionModel({ ...input, window: 'month' }).sources.length, 1);
   });
@@ -158,7 +158,7 @@ describe('buildEditionModel — determinism & addressability (§B)', () => {
   const input = {
     window: 'month', now: NOW,
     workspaceName: 'Acme',
-    sessions: [sessionAt('sess-b', 3), sessionAt('sess-a', 3)], // equal timestamp → id tiebreak
+    runs: [runAt('sess-b', 3), runAt('sess-a', 3)], // equal timestamp → id tiebreak
     agentStatusItems: [statusAt('st-1', 1), statusAt('st-2', 5)],
     llmStats: { totalCalls: 3, totalCost: 0.01, totalTokens: 900, byFeature: [{ feature: 'recommend', calls: 3, cost: 0.01 }] }
   };
@@ -172,14 +172,14 @@ describe('buildEditionModel — determinism & addressability (§B)', () => {
     const ids = m.sources.map(s => s.id);
     assert.strictEqual(new Set(ids).size, ids.length, 'no duplicate ids');
     // Stable, addressable id scheme.
-    assert.ok(ids.includes('session:sess-a'));
+    assert.ok(ids.includes('run:sess-a'));
     assert.ok(ids.includes('status:st-1'));
   });
 
   test('equal-timestamp slices are ordered by id (stable tiebreak)', () => {
     const m = buildEditionModel(input);
-    const sessionIds = m.sources.filter(s => s.kind === 'session').map(s => s.id);
-    assert.deepStrictEqual(sessionIds, ['session:sess-a', 'session:sess-b']);
+    const runIds = m.sources.filter(s => s.kind === 'run').map(s => s.id);
+    assert.deepStrictEqual(runIds, ['run:sess-a', 'run:sess-b']);
   });
 
   test('each source snapshots content by value, not a bare id (grounding survives TTL)', () => {
@@ -187,9 +187,9 @@ describe('buildEditionModel — determinism & addressability (§B)', () => {
     for (const s of m.sources) {
       assert.ok(s.snapshot && typeof s.snapshot === 'object', `${s.id} carries a snapshot`);
     }
-    const session = m.sources.find(s => s.kind === 'session');
-    assert.ok(Array.isArray(session.snapshot.beats) && session.snapshot.beats.length > 0);
-    assert.match(session.snapshot.beats[0].summary, /Did the work/);
+    const run = m.sources.find(s => s.kind === 'run');
+    assert.ok(Array.isArray(run.snapshot.beats) && run.snapshot.beats.length > 0);
+    assert.match(run.snapshot.beats[0].summary, /Did the work/);
     const status = m.sources.find(s => s.kind === 'status');
     assert.match(status.snapshot.summary, /root cause/);
   });
@@ -205,12 +205,12 @@ describe('formatEditionContext', () => {
   test('lists every source by its exact id so the editor can reference it', () => {
     const m = buildEditionModel({
       window: 'week', now: NOW,
-      sessions: [sessionAt('sess-1', 1)],
+      runs: [runAt('sess-1', 1)],
       agentStatusItems: [statusAt('st-9', 1)],
       llmStats: null
     });
     const ctx = formatEditionContext(m);
-    assert.match(ctx, /id: session:sess-1/);
+    assert.match(ctx, /id: run:sess-1/);
     assert.match(ctx, /id: status:st-9/);
   });
 });
@@ -248,14 +248,14 @@ describe('buildEditionModel — roadmap report-history source (LIN-1212)', () =>
   });
 
   test('the roadmap source is counted and makes an otherwise-quiet window loud', () => {
-    const m = buildEditionModel({ window: 'week', now: NOW, sessions: [], agentStatusItems: [], roadmapReport: roadmapReportAt('rep-fresh', 1) });
+    const m = buildEditionModel({ window: 'week', now: NOW, runs: [], agentStatusItems: [], roadmapReport: roadmapReportAt('rep-fresh', 1) });
     assert.strictEqual(m.counts.roadmap, 1);
     assert.strictEqual(m.isQuiet, false);
     assert.ok(m.counts.total >= 1);
   });
 
   test('quiet-window honesty: a STALE (out-of-window) report never flips isQuiet loud', () => {
-    const m = buildEditionModel({ window: 'week', now: NOW, sessions: [], agentStatusItems: [], roadmapReport: roadmapReportAt('rep-old', 20) });
+    const m = buildEditionModel({ window: 'week', now: NOW, runs: [], agentStatusItems: [], roadmapReport: roadmapReportAt('rep-old', 20) });
     assert.strictEqual(m.isQuiet, true, 'a report generated before the window must not force a loud edition');
     assert.strictEqual(m.counts.roadmap, 0);
     assert.ok(!m.sources.some(s => s.kind === 'roadmap'));
@@ -270,7 +270,7 @@ describe('buildEditionModel — roadmap report-history source (LIN-1212)', () =>
   test('absent (null/omitted) report leaves the existing edition byte-identical (regression floor)', () => {
     const base = {
       window: 'week', now: NOW, workspaceName: 'WS',
-      sessions: [sessionAt('s1', 1)],
+      runs: [runAt('s1', 1)],
       agentStatusItems: [statusAt('st1', 1)],
       llmStats: { totalCalls: 2, totalCost: 0.01, totalTokens: 100, byFeature: [] },
     };
@@ -308,16 +308,16 @@ describe('buildEditionModel — junk timestamps (LIN-3456 characterization)', ()
   test('a source with an unparseable timestamp sorts as epoch 0: after every dated source', () => {
     const m = buildEditionModel({
       window: 'month', now: NOW,
-      sessions: [
+      runs: [
         // dispatchedAt is in the window (so it is admitted); completedAt wins the
         // source timestamp and is junk.
-        sessionAt('s-junk', 1, { completedAt: 'not-a-date' }),
-        sessionAt('s-old', 20),
-        sessionAt('s-new', 2),
+        runAt('s-junk', 1, { completedAt: 'not-a-date' }),
+        runAt('s-old', 20),
+        runAt('s-new', 2),
       ],
     });
     const order = m.sources.map(x => x.id);
-    assert.deepStrictEqual(order, ['session:s-new', 'session:s-old', 'session:s-junk']);
+    assert.deepStrictEqual(order, ['run:s-new', 'run:s-old', 'run:s-junk']);
   });
 });
 
@@ -479,11 +479,11 @@ describe('buildEditionModel — landed work leads (LIN-4500)', () => {
     const m = buildEditionModel({
       ...WEEK,
       merges: [mergeAt('LIN-60', 6)],
-      sessions: [sessionAt('new', 0.5)],
+      runs: [runAt('new', 0.5)],
       agentStatusItems: [statusAt('st-new', 0.1)],
     });
     assert.strictEqual(m.sources[0].id, 'landed:LIN-60');
-    assert.deepStrictEqual(m.sources.slice(1).map(s => s.kind), ['status', 'session']);
+    assert.deepStrictEqual(m.sources.slice(1).map(s => s.kind), ['status', 'run']);
     assert.strictEqual(m.counts.landed, 1);
   });
 
@@ -544,7 +544,7 @@ describe('buildEditionModel — landed work leads (LIN-4500)', () => {
   test('omitted vs empty landed inputs leave the edition byte-identical (regression pin)', () => {
     const base = {
       ...WEEK, workspaceName: 'WS',
-      sessions: [sessionAt('s1', 1)],
+      runs: [runAt('s1', 1)],
       agentStatusItems: [statusAt('st1', 1)],
       llmStats: { totalCalls: 2, totalCost: 0.01, totalTokens: 100, byFeature: [] },
     };
@@ -556,10 +556,10 @@ describe('buildEditionModel — landed work leads (LIN-4500)', () => {
       ...WEEK,
       merges: [mergeAt('LIN-90', 1)],
       issues: [issueAt('LIN-90', { stateType: 'completed', completedOffsetDays: 1 })],
-      sessions: [sessionAt('s1', 1)],
+      runs: [runAt('s1', 1)],
       agentStatusItems: [statusAt('st1', 1)],
     });
-    assert.deepStrictEqual(m.counts, { landed: 1, sessions: 1, status: 1, roadmap: 0, total: 3 });
+    assert.deepStrictEqual(m.counts, { landed: 1, runs: 1, status: 1, roadmap: 0, total: 3 });
   });
 
   test('a merge with a junk timestamp or a completion with a junk date never makes a landed item', () => {

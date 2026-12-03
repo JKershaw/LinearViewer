@@ -9,7 +9,7 @@
  * them after stripping the known exemptions (`scripts/lin3014/lib/exemptions.mjs`).
  *
  * READ-ONLY: reuses the app's own `getLoopsForWorkspace`/`getRunsForWorkspace`
- * (lib/pipeline-loops.js) and `buildSessionCounts` (lib/sessions-view.js) —
+ * (lib/pipeline-loops.js) and `buildRunCounts` (lib/runs-view.js) —
  * never a re-implementation of loop/session construction — so this can only
  * ever measure equivalence against what the app actually does, not a model
  * of it that could drift.
@@ -28,7 +28,7 @@
 import { MongoClient } from 'mongodb';
 import { DispatchQueueStore } from '../../lib/dispatch-store.js';
 import { getLoopsForWorkspace, getRunsForWorkspace, __internal as pipelineInternal } from '../../lib/pipeline-loops.js';
-import { buildSessionCounts } from '../../lib/sessions-view.js';
+import { buildRunCounts } from '../../lib/runs-view.js';
 import { assertSafeConnection, isLoopbackHost, loadCredential } from './lib/guard.mjs';
 import {
   classifyRow,
@@ -169,9 +169,9 @@ async function main() {
     console.log(`full loop comparison: ${loopChecked}/${allLoopIds.size} compared, ${loopFailures} failure(s)`);
     failures += loopFailures;
 
-    // Swipe buildSessionCounts equivalence: same row set, no exemptions.
-    const countsResult = compareSessionCounts(buildSessionCounts(leanLoops), buildSessionCounts(baselineLoops));
-    console.log(`swipe buildSessionCounts equal: ${countsResult.equal}`);
+    // Swipe buildRunCounts equivalence: same row set, no exemptions.
+    const countsResult = compareSessionCounts(buildRunCounts(leanLoops), buildRunCounts(baselineLoops));
+    console.log(`swipe buildRunCounts equal: ${countsResult.equal}`);
     if (!countsResult.equal) { console.log(`  ${countsResult.message}`); failures++; }
 
     // Sessions vs the PRE-DIGEST LEAN baseline (beat 3 correction, `299efc16`

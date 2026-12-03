@@ -387,7 +387,7 @@ export async function runReplay(corpusOverride, { readRecords = false } = {}) {
     out.S12 = await collectWorkspaceKpis({ collections: workspaceKpiCollections(corpus), urlKey: URL_KEY, now, requestUsageLoader });
 
     // S13: the run page's loops for one session, grouped by lineage, with each lineage's cost.
-    const runSession = { sessionId: 'replay-main', seedIssue: 'LIN-1', loops: sessionLoops(corpus) };
+    const runSession = { runId: 'replay-main', seedIssue: 'LIN-1', loops: sessionLoops(corpus) };
     out.S13 = await buildRunView(runSession, { now, requestSource: requestUsageLoader, urlKey: URL_KEY });
 
     // The mixed-harness tally over the whole 30-day window (uncapped), as the plan asks.

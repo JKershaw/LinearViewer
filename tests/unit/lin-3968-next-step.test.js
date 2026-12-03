@@ -6,14 +6,14 @@
  * again too, but is not a failure and does not need you (LIN-3968 ruling, option a); a later success of the same
  * stage clears it; `closed` is bookkeeping, not failure (LIN-3364); no step is offered while any
  * session runs or waits; the task page (`buildTaskPageModel`), the row words (`buildRowStates`)
- * and the state block (`sessionSummaryOf`) all read the one `nextStepOf` result.
+ * and the state block (`attemptSummaryOf`) all read the one `nextStepOf` result.
  *
  * Run with: node --test tests/unit/lin-3968-next-step.test.js
  */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { nextStepOf, buildTaskStages, deriveHeader, buildRowStates, sessionSummaryOf } from '../../lib/task-page-loader.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { nextStepOf, buildTaskStages, deriveHeader, buildRowStates, attemptSummaryOf } from '../../lib/task-page-loader.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 import { needsAPerson } from '../../lib/task-state.js';
 import { withStep } from '../fixtures/legacy-loop-step.js';
 
@@ -104,7 +104,7 @@ describe('LIN-3968 — the header says what failed, and the state block offers t
   const noWait = { waiting: false, message: null };
 
   test('idle after a failed Review names the failure and its message', () => {
-    const input = { sessions: [s('plan', 'done'), s('review', 'failed', { message: 'tests red' })], waiting: noWait, tracker: { state: { name: 'In Progress', type: 'started' }, finishedAt: null } };
+    const input = { attempts: [s('plan', 'done'), s('review', 'failed', { message: 'tests red' })], waiting: noWait, tracker: { state: { name: 'In Progress', type: 'started' }, finishedAt: null } };
     // LIN-4106: a failure that is the last run reads "Last run:" and counts the runs.
     assert.deepEqual(deriveHeader({ ...input, now: NOW }), { sentence: 'Last run: Review failed 30 minutes ago: tests red · all 2 runs', sentenceAt: '2026-10-25T13:30:00.000Z' });
   });
@@ -112,21 +112,21 @@ describe('LIN-3968 — the header says what failed, and the state block offers t
   // LIN-3991 changed this: the pill reads failed now (the same predicate as the row and count). It stays
   // off `waiting`, which would suppress Go.
   test('the sentence says the failure, not a wait: a wait would suppress Go (the page status is the gather\'s)', () => {
-    const input = { sessions: [s('review', 'failed')], waiting: noWait, tracker: null, now: NOW };
+    const input = { attempts: [s('review', 'failed')], waiting: noWait, tracker: null, now: NOW };
     assert.match(deriveHeader(input).sentence, /^Last run: Review failed/);
   });
 
   test('a running stage says how long it has run, in relative words', () => {
-    const input = { sessions: [s('implementation', 'running', { loop: { takenAt: '2026-10-25T13:54:00.000Z', dispatchedAt: '2026-10-25T13:50:00.000Z' } })], waiting: noWait, tracker: null, now: NOW };
+    const input = { attempts: [s('implementation', 'running', { loop: { takenAt: '2026-10-25T13:54:00.000Z', dispatchedAt: '2026-10-25T13:50:00.000Z' } })], waiting: noWait, tracker: null, now: NOW };
     assert.deepEqual(deriveHeader(input), { sentence: 'Build running for 6m.', sentenceAt: '2026-10-25T13:54:00.000Z' });
   });
 
-  test('sessionSummaryOf offers the failed stage again, and nothing while one runs', () => {
+  test('attemptSummaryOf offers the failed stage again, and nothing while one runs', () => {
     const failed = { sessions: [s('plan', 'done'), s('review', 'failed')], guesses: ['review', 'close-out'], nextStep: nextStepOf([s('plan', 'done'), s('review', 'failed')], 'started') };
-    assert.equal(sessionSummaryOf(failed).offered.kind, 'review');
-    assert.equal(sessionSummaryOf(failed).offered.failed, true);
+    assert.equal(attemptSummaryOf(failed).offered.kind, 'review');
+    assert.equal(attemptSummaryOf(failed).offered.failed, true);
     const running = { sessions: [s('plan', 'done'), s('implementation', 'running')], guesses: ['review', 'close-out'], nextStep: null };
-    assert.equal(sessionSummaryOf(running).offered, null);
+    assert.equal(attemptSummaryOf(running).offered, null);
   });
 });
 
@@ -144,8 +144,8 @@ describe('LIN-3968 — row words: a failed stage needs you, and says which stage
     issue: { id: `id-${identifier}`, identifier, title: identifier, state: { name: 'In Progress', type: 'started' } },
     children: [], depth: 0,
   });
-  const states = (loops, sessionsVisible = true) => buildRowStates({
-    roots: [node('LIN-60')], loopsByIdentifier: new Map([['LIN-60', loops]]), enrichLoop, deriveSessionWaiting, now: NOW, sessionsVisible,
+  const states = (loops, attemptsVisible = true) => buildRowStates({
+    roots: [node('LIN-60')], loopsByIdentifier: new Map([['LIN-60', loops]]), enrichLoop, deriveRunWaiting, now: NOW, attemptsVisible,
   });
 
   test('a failed Review says "Review failed", counts as needing you, and ranks first', () => {

@@ -195,7 +195,7 @@ test.describe('LIN-3975 — the task page moves the task on', () => {
         status: 200,
         contentType: 'text/event-stream',
         body: renderSSEFrames([
-          ['tool', { phase: 'proposed', iteration: 1, name: 'send_follow_up', result: 'proposed a follow-up to session run-9' }],
+          ['tool', { phase: 'proposed', iteration: 1, name: 'send_follow_up', result: 'proposed a follow-up to run run-9' }],
           ['token', { token: 'I staged a follow-up.' }],
           ['done', {}],
         ]),

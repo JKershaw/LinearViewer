@@ -40,7 +40,7 @@ import { rowRecordOf } from '../../lib/task-board-view.js';
 import { renderTaskStatus } from '../../lib/render-task-page.js';
 import { createWorkspaceApiRoutes } from '../../routes/workspace-api.js';
 import { findRouteLayer } from './lib/route-layer.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 import { heldTaskFacts, heldLoaderDeps } from '../fixtures/held-task-facts.js';
 import { stateBodyOf, stateIssue } from '../fixtures/state-route.js';
 import { registerProvider } from '../../lib/providers/registry.js';
@@ -82,7 +82,7 @@ const holding = (issues, writtenAt = NOW) => heldTaskFacts({ issues, now: writte
 /** The loader over a stored set of loops and a held set, wired the way server.js wires it. */
 function loaderOver({ loops, holder }) {
   return createTaskPageLoader({
-    dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveSessionWaiting,
+    dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveRunWaiting,
     getLoopsForIssue: async (_urlKey, identifier) => loops.filter((l) => l.issueIdentifier === identifier),
     getLoopsForIssues: async (_urlKey, ids) => loops.filter((l) => ids.includes(l.issueIdentifier)),
     now: () => NOW,
@@ -92,7 +92,7 @@ function loaderOver({ loops, holder }) {
 
 /** Home's row states for the set: the gather over the same held index and the same stored loops. */
 function rowsOf(issues, loops) {
-  return gatherTaskStates({ issues, loops, at: NOW, enrichLoop, deriveSessionWaiting }).states;
+  return gatherTaskStates({ issues, loops, at: NOW, enrichLoop, deriveRunWaiting }).states;
 }
 
 /** A provider whose tracker read answers `ctx`; returns the access the page load takes. */
@@ -150,8 +150,8 @@ describe('LIN-4070 D1-D3 — the row, /state and the page-load record agree', ()
       const own = c.loops.filter((l) => l.issueIdentifier === c.task);
       const { model } = await loader.loadTaskState({ urlKey: URL_KEY, identifier: c.task });
       const fold = await foldOf({ task: c.task, loops: own, loadTaskState: (args) => loader.loadTaskState(args) });
-      assert.equal(fold.sessions.length, own.length, 'the fold lists every session the task has (the fixture is the witness)');
-      assert.equal(fold.sessions.length, model.sessions.length, 'All N: the fold lists the whole life the state read counts');
+      assert.equal(fold.runs.length, own.length, 'the fold lists every session the task has (the fixture is the witness)');
+      assert.equal(fold.runs.length, model.attempts.length, 'All N: the fold lists the whole life the state read counts');
       const page = await loader.loadTaskPage({ urlKey: URL_KEY, identifier: c.task, access: providerAnswering(ctx) });
       const srv = await shareServer({ holder, loops: c.loops, ctx, task: c.task });
       try {
@@ -193,7 +193,7 @@ describe('LIN-4070 D1-D3 — the row, /state and the page-load record agree', ()
     const issues = [issue('LIN-90', 'started')];
     const { model, taskState } = await loaderOver({ loops: [failedLoop('LIN-90', 45)], holder: holding(issues) })
       .loadTaskState({ urlKey: URL_KEY, identifier: 'LIN-90' });
-    assert.equal(model.sessions.length, 1, 'the whole-life history lists the old session');
+    assert.equal(model.attempts.length, 1, 'the whole-life history lists the old session');
     assert.equal(taskState.state, 'todo', 'the state reads the 30-day window only: never run, no guessed next (LIN-4103)');
   });
 
@@ -274,7 +274,7 @@ describe('LIN-4070 — no poll calls a provider; the private state read starts o
     const res = await stateCall(router, 'LIN-140');
     assert.equal(res.jsonBody.incomplete, 'cold');
     assert.equal('taskState' in res.jsonBody, false, 'no taskState');
-    assert.equal(res.jsonBody.sessions.action, null, 'no run is offered');
+    assert.equal(res.jsonBody.attempts.action, null, 'no run is offered');
     assert.equal(calls.length, 1, 'one refresh started');
     await stateCall(router, 'LIN-140');
     assert.equal(calls.length, 1, 'the in-flight refresh is single-flight: a second poll starts nothing');
@@ -282,7 +282,7 @@ describe('LIN-4070 — no poll calls a provider; the private state read starts o
 
   test('the loader alone starts nothing: a cold read names the reason and calls no fetcher', async () => {
     const loader = createTaskPageLoader({
-      dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveSessionWaiting,
+      dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveRunWaiting,
       getLoopsForIssue: async () => [], getLoopsForIssues: async () => [], now: () => NOW,
     });
     const { incomplete, taskState } = await loader.loadTaskState({ urlKey: URL_KEY, identifier: 'LIN-141' });
@@ -297,12 +297,12 @@ describe('LIN-4070 — no poll calls a provider; the private state read starts o
     const router = privateRouter({ holder: holding(issues), refresh: () => ({ started: false, reason: 'fresh' }), loops: [loop('LIN-211')] });
     const res = await stateCall(router, 'LIN-210');
     assert.equal(res.jsonBody.taskState.state, 'running');
-    assert.equal(res.jsonBody.sessions.busy, true, 'busy includes the running subtree (the gather\'s busy)');
-    assert.equal(res.jsonBody.sessions.action?.kind, 'busy', 'no run offer while busy');
+    assert.equal(res.jsonBody.attempts.busy, true, 'busy includes the running subtree (the gather\'s busy)');
+    assert.equal(res.jsonBody.attempts.action?.kind, 'busy', 'no run offer while busy');
     const cold = privateRouter({ holder: holding(issues, new Date(NOW.getTime() - 10 * 60 * 1000)), refresh: () => ({ started: false, reason: 'fresh' }) });
     const coldRes = await stateCall(cold, 'LIN-210');
     assert.equal(coldRes.jsonBody.incomplete, 'cold');
-    assert.equal(coldRes.jsonBody.sessions.busy, true, 'a cold reply holds the step line back');
+    assert.equal(coldRes.jsonBody.attempts.busy, true, 'a cold reply holds the step line back');
   });
 
   // The real trigger (LIN-4070 review): the set is 30 s old, so it is fresh under the 2-minute age rule. Only the urgent
@@ -318,7 +318,7 @@ describe('LIN-4070 — no poll calls a provider; the private state read starts o
     const res = await stateCall(router, 'LIN-151');
     assert.equal(res.jsonBody.incomplete, 'task-missing');
     assert.equal('taskState' in res.jsonBody, false, 'no taskState');
-    assert.equal(res.jsonBody.sessions.action, null, 'no run is offered');
+    assert.equal(res.jsonBody.attempts.action, null, 'no run is offered');
     assert.equal(fetched.length, 1, 'exactly one refresh starts');
     await stateCall(router, 'LIN-151');
     assert.equal(fetched.length, 1, 'a second poll inside the attempt floor starts nothing');
@@ -499,7 +499,7 @@ async function foldOf({ task, loops, loadTaskState }) {
     agentStatusStore: { listStatus: async () => ({ items: [] }) },
     loadTaskState,
   });
-  const layer = findRouteLayer(router, 'get', '/workspace/:urlKey/api/sessions/:identifier');
+  const layer = findRouteLayer(router, 'get', '/workspace/:urlKey/api/runs/:identifier');
   const req = { workspace: { urlKey: URL_KEY }, params: { urlKey: URL_KEY, identifier: task }, query: {} };
   const res = { statusCode: 200, jsonBody: null, status(code) { this.statusCode = code; return this; }, json(body) { this.jsonBody = body; return this; } };
   await layer.route.stack[layer.route.stack.length - 1].handle(req, res, (err) => { if (err) throw err; });

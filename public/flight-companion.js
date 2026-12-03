@@ -1241,7 +1241,7 @@ function foldReadout(el) {
 // lib/openrouter.js:1588-1607). Reuses the label already rendered at call
 // time rather than recomputing from the result event, which carries no
 // `arguments` at all — recomputing here would silently drop call-time
-// specifics (e.g. which issueId list_task_sessions was asked for). A
+// specifics (e.g. which issueId list_task_runs was asked for). A
 // result with no matching call (defensive only — the wire always pairs
 // them within one turn) is a no-op.
 function settleToolCall(data, toolLis) {

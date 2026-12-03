@@ -164,7 +164,7 @@
   .sess-page.task-page > .task-stages { grid-area: stages; }
   /* LIN-4494: the Records section sits under the run line. */
   .sess-page.task-page > .task-records { grid-area: records; }
-  /* LIN-4405: "Sessions on one clock" sits beneath the Stages. */
+  /* LIN-4405: "Steps on one clock" sits beneath the Stages. */
   .sess-page.task-page > .task-timeline { grid-area: timeline; }
   .sess-page.task-page > .task-pr-section { grid-area: pr; }
   .sess-page.task-page > .task-docs { grid-area: docs; }
@@ -197,7 +197,7 @@ a.task-stage-run:hover { text-decoration: underline; }
 .task-description .section-header { font-size: var(--font-size-lg); }
 .task-md h2, .task-md h3 { font-size: var(--font-size-lg); }
 
-/* ── Sessions on one clock (LIN-4405) ──────────────────────────────────────
+/* ── Steps on one clock (LIN-4405) ──────────────────────────────────────
    Every position is a percentage the server computed (lib/task-timeline.js);
    nothing here measures. Phone first: the label sits above a full-width
    track, on the same clock as every other lane. From 600px a label column

@@ -10,7 +10,7 @@
  * has no such default (lib/request-usage-loader.js NO_REQUEST_RECORDS is the named source the async entries take).
  */
 import { readCostOverRecords, lineageRecordsOverRecords, lineageFigureOf as lineageFigureOf__core } from '../../lib/cost-read.js';
-import { renderSessionPage as renderSessionPage__core } from '../../lib/render-session.js';
+import { renderRunPage as renderSessionPage__core } from '../../lib/render-run.js';
 import { buildRunViewOverRecords } from '../../lib/run-view.js';
 import { groupDispatchLineages } from '../../lib/step-groups.js';
 import { computeTerminalMarkedTaskCost as computeTerminalMarkedTaskCost__core, terminalMarkedTaskCostDetail as terminalMarkedTaskCostDetail__core } from '../../lib/terminal-marked-task-cost.js';
@@ -70,12 +70,12 @@ export function lineageFigureOfOf(rows, { requestRows = NO_RECORDS_ON_PURPOSE } 
 }
 
 /**
- * `renderSessionPage` with the run view the route would pass (LIN-4226: the page never builds the view itself). The
+ * `renderRunPage` with the run view the route would pass (LIN-4226: the page never builds the view itself). The
  * view is built through the pure core from the session and the records the test holds; a page with `runView` given
  * uses that view, and a 404 page (no session) needs none.
  */
 export function renderSessionPageOf(data = {}, options = {}) {
   const { requestRows = NO_RECORDS_ON_PURPOSE, ...rest } = options;
-  const runView = data.runView ?? (data.session ? buildRunViewOverRecords(data.session, { now: options.now, records: requestRows }) : null);
+  const runView = data.runView ?? (data.run ? buildRunViewOverRecords(data.run, { now: options.now, records: requestRows }) : null);
   return renderSessionPage__core({ ...data, runView }, rest);
 }

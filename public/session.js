@@ -73,7 +73,7 @@ function sendSave(opts, btn, textarea, feedback, thread) {
 
 // ── Per-run expand/collapse toggle (LIN-1133; LIN-1163 whole-card click) ───
 // Clicking anywhere on the card toggles it (mirrors the Observation-page
-// model, observation.js's makeSessionCard), not just the head — but a click
+// model, observation.js's makeRunCard), not just the head — but a click
 // on an interactive descendant (reply textarea/send button, transcript link)
 // must not collapse the card out from under the user. The head stays the
 // keyboard affordance (role="button", tabindex, Enter/Space) and owns
@@ -105,7 +105,7 @@ function initRunToggles() {
 }
 
 // ── Per-run transcript rendering (LIN-1133; LIN-1309 chat bubbles; LIN-4560 one look) ──
-// Each transcript is a `.chat-thread` (see lib/render-session.js) whose escaped
+// Each transcript is a `.chat-thread` (see lib/render-run.js) whose escaped
 // `data-feedback` JSON holds the server's transcript entries
 // (lib/dispatch-transcript.js: masked, with blocked/waiting/quiet decided there).
 // The items are drawn by the one transcript look, lib/transcript.js, which
@@ -295,7 +295,7 @@ function initInlineReplies() {
       if (!textarea || !btn) return;
 
       // LIN-2154: issueless gate, keyed on data-issue-identifier (matching
-      // renderRun's own "(no task)" definition, lib/render-session.js) — an
+      // renderRun's own "(no task)" definition, lib/render-run.js) — an
       // issueless run has nothing to durably record a comment against. Save
       // is hidden; Save-and-continue (the `btn` below) degrades to the
       // pre-existing dispatch-only behavior. The write target prefers the
@@ -539,7 +539,7 @@ function closeOutContext(capturedBox, capturedReply) {
   var issueIdentifier = (reply && reply.getAttribute('data-issue-identifier'))
     || box.getAttribute('data-issue-identifier') || '';
   // LIN-3126 residual: the issue's own source, read off the run page's own
-  // stamp (lib/render-session.js's inline reply box, from the loop's dispatch
+  // stamp (lib/render-run.js's inline reply box, from the loop's dispatch
   // row) so the close-out dispatch resolves the issue's provider, not the
   // workspace's active one. Absent → undefined, so the dispatch body stays
   // byte-identical (window.dispatchPrompt omits an absent source).

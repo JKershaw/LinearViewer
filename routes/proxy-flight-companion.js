@@ -36,7 +36,7 @@ import { streamChat as defaultStreamChat, streamChatWithTools as defaultStreamCh
 import { chatFailureFrameOf, openRouterFailureOf, CHAT_FAILURE_MESSAGE } from '../lib/openrouter-error.js';
 import { createChatToolCatalog as defaultCreateChatToolCatalog } from '../lib/chat-tools.js';
 import { buildCensusSeedText } from '../lib/flight-companion-census-seed.js';
-import { sessionIsTerminal } from '../lib/run-loop-state.js';
+import { runIsTerminal } from '../lib/run-loop-state.js';
 import { armKeepalive } from '../lib/http-keepalive.js';
 import { jsonError, keepaliveError } from '../lib/errors.js';
 import { CHAT_MESSAGE_MAX_LENGTH, resolveChatCredential, isAiUnavailable } from '../lib/chat-request.js';
@@ -270,7 +270,7 @@ export function createProxyFlightCompanionRoutes({
             dispatchQueueStore,
             agentStatusStore,
             proxyTokenStore,
-            sessionIsTerminal,
+            runIsTerminal,
             chatClient,
             createToolCatalog,
             getProvider: () => provider,

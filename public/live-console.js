@@ -390,7 +390,7 @@
     const labelEl = div.firstElementChild;
     if (labelEl) {
       labelEl.textContent = label;
-      const runHref = window.runPageHref(run.workspaceUrlKey, run.sessionId);
+      const runHref = window.runPageHref(run.workspaceUrlKey, run.runId);
       if (runHref) labelEl.setAttribute('href', runHref);
       else labelEl.removeAttribute('href');
     }
@@ -1325,7 +1325,7 @@
     if (lane.title) title.setAttribute('title', lane.title);
     else title.removeAttribute('title');
     li.querySelector('.lc-lane-title-sep').hidden = !lane.title;
-    const runHref = window.runPageHref(lane.workspaceUrlKey, lane.sessionId);
+    const runHref = window.runPageHref(lane.workspaceUrlKey, lane.runId);
     const run = li.querySelector('.lc-lane-run');
     if (runHref) {
       run.setAttribute('href', runHref);
@@ -1360,8 +1360,8 @@
     }
     // LIN-4558: a wait on a dispatched child run links the child's own run page.
     const childEl = li.querySelector('.lc-lane-child');
-    const childHref = !lane.waiting && lane.parkedWait && lane.parkedWait.childSessionId
-      ? window.runPageHref(lane.workspaceUrlKey, lane.parkedWait.childSessionId)
+    const childHref = !lane.waiting && lane.parkedWait && lane.parkedWait.childRunId
+      ? window.runPageHref(lane.workspaceUrlKey, lane.parkedWait.childRunId)
       : '';
     if (childHref) {
       childEl.setAttribute('href', childHref);
@@ -1424,7 +1424,7 @@
   // LIN-4035 (one link rule): the identifier always names the task. It links to the
   // task page, with the event's own `issueSource` so a mixed-kind workspace opens the
   // right binding, or it is plain text when there is no task page. The run is a
-  // separate link, labelled "run ↗", when the row has a session. The title is text
+  // separate link, labelled "run ↗", when the row has a run. The title is text
   // only (esc): clipped on desktop, hidden under 560px, and kept in the task link's
   // title and aria-label either way.
   function eventRowHtml(ev, isNew) {
@@ -1439,7 +1439,7 @@
       else taskHtml = `<span class="lc-event-task">${esc(ev.task)}</span>`;
       if (ev.title) titleHtml = `<span class="lc-event-title-sep" aria-hidden="true">·</span><span class="lc-event-title" data-testid="live-console-event-title" title="${esc(ev.title)}">${esc(ev.title)}</span>`;
     }
-    const runHref = window.runPageHref(ev.workspaceUrlKey, ev.sessionId);
+    const runHref = window.runPageHref(ev.workspaceUrlKey, ev.runId);
     const runHtml = runHref ? `<a class="lc-event-run" href="${esc(runHref)}" title="${esc(`open the run for ${ev.task || 'this activity'}`)}">run ↗</a>` : '';
     // A plain word for what happened (`actionWord`); the raw kind never shows.
     const word = ev.actionWord || ev.action;

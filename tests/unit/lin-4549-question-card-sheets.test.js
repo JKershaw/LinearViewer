@@ -37,7 +37,7 @@ const DRAWERS = {
     fragments: { 'server.js': 'lib/render.js' }, // GET /workspace/:urlKey/api/home-waiting, merged into Home's section.
     notDrawnOn: [{ list: ['/style.css'], why: 'the signed-out landing page, the other branch of the same renderer' }],
   },
-  'lib/render-session.js': { pages: ['lib/render-session.js'] },
+  'lib/render-run.js': { pages: ['lib/render-run.js'] },
   'lib/render-task-page.js': { pages: ['lib/render-task-page.js'] },
   'public/observation.js': { pages: ['lib/render-observation.js'] },
   'public/flight-companion.js': { pages: ['lib/render-flight-companion.js'] },

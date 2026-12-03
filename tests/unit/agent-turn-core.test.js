@@ -62,7 +62,7 @@ function baseDeps(store, chatClient) {
     getProvider: () => ({}),
     getScope: () => ({}),
     buildCensusSeedText: () => 'CENSUS SEED',
-    sessionIsTerminal: () => false,
+    runIsTerminal: () => false,
     now: () => 1_700_000_000_000,
   };
 }
@@ -311,7 +311,7 @@ describe('LIN-2631: hop usage is summed onto the final done', () => {
       deps: baseDeps(store, scriptedClient([
         ['tool', { phase: 'call', id: 'c1', name: 'get_stack' }],
         ['tool', { phase: 'result', id: 'c1', name: 'get_stack', usage: { prompt_tokens: 100, completion_tokens: 20 } }],
-        ['tool', { phase: 'result', id: 'c2', name: 'get_session', usage: { prompt_tokens: 40, completion_tokens: 10 } }],
+        ['tool', { phase: 'result', id: 'c2', name: 'get_run', usage: { prompt_tokens: 40, completion_tokens: 10 } }],
         ['done', { finishReason: 'stop', usage: { prompt_tokens: 7, completion_tokens: 3 } }],
       ])),
     });
@@ -1273,7 +1273,7 @@ describe('LIN-3362: hop text, concurrent reads and the zone reach the model call
     await run(c, { turnKind: 'user-initiated', message: 'hi', liveHopText: true, concurrentReads: true });
     assert.strictEqual(c.opts.emitHopText, true);
     assert.ok(c.opts.concurrentTools instanceof Set);
-    assert.ok(c.opts.concurrentTools.has('get_session'));
+    assert.ok(c.opts.concurrentTools.has('get_run'));
     assert.ok(!c.opts.concurrentTools.has('send_follow_up'));
     assert.ok(!c.opts.concurrentTools.has('remember'));
   });

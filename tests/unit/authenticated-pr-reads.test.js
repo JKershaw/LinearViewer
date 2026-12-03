@@ -24,7 +24,7 @@ import { createPrStateStore, prStateUpstreamFetchCount, clearPrStateCache } from
 import { createTaskPageLoader } from '../../lib/task-page-loader.js';
 import { readRunEvidence } from '../../lib/run-evidence.js';
 import { renderTaskPullRequest } from '../../lib/render-task-page.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 import { createWorkspaceApiRoutes } from '../../routes/workspace-api.js';
 import { findRouteLayer } from './lib/route-layer.js';
 import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
@@ -242,7 +242,7 @@ describe('task page loader', () => {
     return createTaskPageLoader({
       recordsStore: LANDING,
       dispatchStore: {}, agentStatusStore: {},
-      readRunEvidence, prStateStore, enrichLoop, deriveSessionWaiting,
+      readRunEvidence, prStateStore, enrichLoop, deriveRunWaiting,
       getLoopsForIssue: async () => [],
       now: () => NOW,
     });

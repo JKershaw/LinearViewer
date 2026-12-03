@@ -1,8 +1,8 @@
 /**
  * LIN-3975 (PR 2, review finding 1): an attempt's run link must open a run page that shows the attempt.
  *
- * The task page links each attempt to the session the session ledger assigns it (`sessionIdOf`). That id is
- * only useful if `readSessionById` resolves it to a session that contains the attempt. A wake row on issue B
+ * The task page links each attempt to the session the session ledger assigns it (`runIdOfLoop`). That id is
+ * only useful if `readRunById` resolves it to a session that contains the attempt. A wake row on issue B
  * that continues a run on issue A carries A's `runId` but no `sessionId` stamp, so the point read
  * (which scopes by the root's issue and `sessionId` stamps) never reads issue B, and the wake is dropped.
  *
@@ -11,9 +11,9 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { DispatchQueueStore } from '../../lib/dispatch-store.js';
-import { readSessionById } from '../../lib/dispatch-session-read.js';
-import { getLoopsForIssue, getLoopsForWorkspace, sessionIdByLoop } from '../../lib/pipeline-loops.js';
-import { sessionIdOf } from '../../lib/live-console.js';
+import { readRunById } from '../../lib/dispatch-session-read.js';
+import { getLoopsForIssue, getLoopsForWorkspace, runIdByLoop } from '../../lib/pipeline-loops.js';
+import { runIdOfLoop } from '../../lib/live-console.js';
 import { runIdsOf } from '../../lib/task-page-loader.js';
 import { inReadWindow, readHorizonStart } from '../../lib/read-horizon.js';
 import { createMockCollection } from '../fixtures/mock-collection.js';
@@ -36,7 +36,7 @@ async function taken(store, over) {
   return row;
 }
 
-describe('LIN-3975 — readSessionById resolves a run link to a session that shows the attempt', () => {
+describe('LIN-3975 — readRunById resolves a run link to a session that shows the attempt', () => {
   test('a wake on issue B that continues a run on issue A is in the session the link opens', async () => {
     const { store, deps } = world();
     const anchor = await taken(store, { kind: 'implementation', issueIdentifier: 'LIN-A' });
@@ -47,7 +47,7 @@ describe('LIN-3975 — readSessionById resolves a run link to a session that sho
       runId: anchor._id,
     });
 
-    const session = await readSessionById(URL_KEY, anchor._id, deps);
+    const session = await readRunById(URL_KEY, anchor._id, deps);
 
     assert.ok(session, 'the run resolves');
     const loopIds = new Set(session.loops.map(l => l.loopId));
@@ -58,20 +58,20 @@ describe('LIN-3975 — readSessionById resolves a run link to a session that sho
 
 /**
  * Every link the task page draws for one issue must open a run page that shows that attempt, and the
- * link must be the id Live Console links to (`sessionIdOf` over the workspace loops). `runIdsOf` is the
- * production path; `readSessionById` is the run page's own resolve.
+ * link must be the id Live Console links to (`runIdOfLoop` over the workspace loops). `runIdsOf` is the
+ * production path; `readRunById` is the run page's own resolve.
  */
 async function assertLinksResolve(deps, issue, now) {
   const taskLoops = await getLoopsForIssue(URL_KEY, issue, deps);
   const links = runIdsOf(URL_KEY, taskLoops, now);
   const workspaceLoops = (await getLoopsForWorkspace(URL_KEY, deps)).map(l => ({ ...l, workspaceUrlKey: URL_KEY }));
-  const liveConsoleIds = sessionIdByLoop(workspaceLoops, { now });
+  const liveConsoleIds = runIdByLoop(workspaceLoops, { now });
   assert.ok(taskLoops.length > 0, `${issue} has attempts`);
   for (const lp of taskLoops) {
     const runId = links.get(lp.loopId);
     assert.ok(runId, `${issue} attempt ${lp.loopId} has a link`);
-    assert.equal(runId, sessionIdOf({ ...lp, workspaceUrlKey: URL_KEY }, liveConsoleIds), `${issue} attempt ${lp.loopId} links to the Live Console run`);
-    const run = await readSessionById(URL_KEY, runId, deps);
+    assert.equal(runId, runIdOfLoop({ ...lp, workspaceUrlKey: URL_KEY }, liveConsoleIds), `${issue} attempt ${lp.loopId} links to the Live Console run`);
+    const run = await readRunById(URL_KEY, runId, deps);
     assert.ok(run, `${issue} attempt ${lp.loopId}: the run page resolves ${runId}`);
     assert.ok(run.loops.some(l => l.loopId === lp.loopId), `${issue} attempt ${lp.loopId} is in the run it links to`);
   }
@@ -140,14 +140,14 @@ describe('LIN-3975 — a chain that straddles the read window: the in-window att
     const links = runIdsOf(URL_KEY, taskLoops, now);
     assert.equal(links.get(child._id), root._id, 'the in-window attempt links to the chain root\'s run');
     assert.equal(links.has(root._id), false, 'the aged-out root attempt is not linked');
-    const run = await readSessionById(URL_KEY, links.get(child._id), deps);
+    const run = await readRunById(URL_KEY, links.get(child._id), deps);
     assert.ok(run, 'the run the link opens resolves');
     assert.ok(run.loops.some(l => l.loopId === child._id), 'and it shows the attempt');
     // Live Console's own read is the workspace's: the attempt is the loop it reads (`loopId`), not the store row.
     const workspaceLoops = (await getLoopsForWorkspace(URL_KEY, deps)).map(l => ({ ...l, workspaceUrlKey: URL_KEY }));
     const childLoop = workspaceLoops.find(l => l.loopId === child._id);
     assert.ok(childLoop, 'Live Console reads the attempt');
-    assert.equal(links.get(child._id), sessionIdOf(childLoop, sessionIdByLoop(workspaceLoops, { now })), 'the same id Live Console links to');
+    assert.equal(links.get(child._id), runIdOfLoop(childLoop, runIdByLoop(workspaceLoops, { now })), 'the same id Live Console links to');
   }
 
   test('same issue: the root and the child are both on LIN-5', async () => {

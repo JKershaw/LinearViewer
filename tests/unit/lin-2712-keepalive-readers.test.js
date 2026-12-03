@@ -38,8 +38,8 @@ const ARMED = {
       readers: ['public/common.js: ReplyDelivery.postDispatch'], witness: 'reply-delivery-contract.test.js' },
   ],
   'routes/dashboard-drilldown.js': [
-    { route: 'GET /workspace/:urlKey/api/dashboard/session-context/:sessionId', browser: 'raw',
-      readers: ['public/observation.js: ensureSessionContext', 'public/context.js: initSession (window.api)'],
+    { route: 'GET /workspace/:urlKey/api/dashboard/session-context/:runId', browser: 'raw',
+      readers: ['public/observation.js: ensureRunContext', 'public/context.js: initSession (window.api)'],
       witness: 'observation-waiting-block.test.js' },
   ],
   'routes/dashboard-effort.js': [
@@ -47,7 +47,7 @@ const ARMED = {
   ],
   'routes/dashboard-feed.js': [
     { route: 'GET /workspace/:urlKey/api/dashboard/sessions', browser: 'raw',
-      readers: ['public/observation.js: pollSessions', 'public/observation.js: loadMoreArchive', 'public/observation.js: pollWaitingSupplement'],
+      readers: ['public/observation.js: pollRuns', 'public/observation.js: loadMoreArchive', 'public/observation.js: pollWaitingSupplement'],
       witness: 'observation-waiting-block.test.js' },
     { route: 'GET /workspace/:urlKey/api/dashboard/loops', browser: 'none' },
   ],

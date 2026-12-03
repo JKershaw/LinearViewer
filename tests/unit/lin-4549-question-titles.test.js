@@ -102,7 +102,7 @@ describe('LIN-4549 — Home (lib/home-row-states.js): the questions carry titles
     await ask('LIN-1');
     const deps = {
       getLoopsForWorkspace: async () => [], dispatchStore: dispatch, agentStatusStore: { getAll: async () => [] }, enrichLoop: (l) => l,
-      deriveSessionWaiting: () => ({ waiting: false }), recordsStore: records, canonicalAccountId: async (id) => id,
+      deriveRunWaiting: () => ({ waiting: false }), recordsStore: records, canonicalAccountId: async (id) => id,
     };
     const waitingStanding = createWaitingStanding(deps);
     const page = await createHomeRowStates({ ...deps, waitingStanding })({ urlKey: URL_KEY, issues: ISSUES, runControls: true, accountId: OWNER });

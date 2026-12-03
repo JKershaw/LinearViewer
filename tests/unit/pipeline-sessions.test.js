@@ -118,7 +118,7 @@ describe('explicit sessionId grouping (multi-task / spin-off)', () => {
 
     assert.strictEqual(sessions.length, 1);
     const s = sessions[0];
-    assert.strictEqual(s.sessionId, SESSION_ID);
+    assert.strictEqual(s.runId, SESSION_ID);
     assert.strictEqual(s.seedIssue, EPIC);
     assert.strictEqual(s.loops.length, 4); // orchestrator + 3 workers
     // All touched tasks attached, seed first.
@@ -176,8 +176,8 @@ describe('inference fallback over an injected issue graph', () => {
     // The ap-1 autopilot session's loop set is the regression pin — unchanged by
     // the LIN-1194 standalone pass (find it by id; it is no longer sessions[0]
     // now that the excluded workers form their own sessions).
-    const s = sessions.find(x => x.sessionId === SESSION_ID);
-    assert.strictEqual(s.sessionId, SESSION_ID); // stable id == orchestrator loopId
+    const s = sessions.find(x => x.runId === SESSION_ID);
+    assert.strictEqual(s.runId, SESSION_ID); // stable id == orchestrator loopId
     assert.strictEqual(s.seedIssue, EPIC);
     const ids = s.loops.map(l => l.loopId).sort();
     assert.deepStrictEqual(ids, ['ap-1', 'w1', 'w2']);
@@ -187,8 +187,8 @@ describe('inference fallback over an injected issue graph', () => {
     // end) are claimed by no autopilot session, so they now reconstruct as their
     // OWN standalone single-loop sessions keyed by their dispatch id — never
     // absorbed into ap-1, and no longer silently dropped.
-    assert.ok(sessions.find(x => x.sessionId === 'w3' && x.loops.length === 1), 'unrelated worker → standalone session');
-    assert.ok(sessions.find(x => x.sessionId === 'w4' && x.loops.length === 1), 'out-of-window worker → standalone session');
+    assert.ok(sessions.find(x => x.runId === 'w3' && x.loops.length === 1), 'unrelated worker → standalone session');
+    assert.ok(sessions.find(x => x.runId === 'w4' && x.loops.length === 1), 'out-of-window worker → standalone session');
   });
 
   test('without an issue graph, inference attaches only the seed issue\'s own loops', () => {
@@ -198,11 +198,11 @@ describe('inference fallback over an injected issue graph', () => {
       worker('w2', CHILD, '2026-06-22T11:00:00.000Z')  // descendant, but no graph → cannot attach
     ]);
     const sessions = buildRuns(loops, { now: NOW });
-    const s = sessions.find(x => x.sessionId === SESSION_ID);
+    const s = sessions.find(x => x.runId === SESSION_ID);
     assert.deepStrictEqual(s.loops.map(l => l.loopId).sort(), ['ap-1', 'w1']);
     // LIN-1194: w2 (a descendant, unreachable without an injected graph) is
     // unclaimed → its own standalone session, not silently dropped.
-    assert.ok(sessions.find(x => x.sessionId === 'w2' && x.loops.length === 1), 'ungraphed descendant → standalone session');
+    assert.ok(sessions.find(x => x.runId === 'w2' && x.loops.length === 1), 'ungraphed descendant → standalone session');
   });
 
   test('a worker stamped for another session is never stolen by inference', () => {
@@ -213,9 +213,9 @@ describe('inference fallback over an injected issue graph', () => {
     const sessions = buildRuns(loops, { issueGraph: ISSUE_GRAPH, now: NOW });
     // w1 is a descendant in window, but explicitly owned by 'other-session', so
     // the ap-1 session must not absorb it — w1 forms its own orphan session.
-    const apSession = sessions.find(s => s.sessionId === SESSION_ID);
+    const apSession = sessions.find(s => s.runId === SESSION_ID);
     assert.deepStrictEqual(apSession.loops.map(l => l.loopId), ['ap-1']);
-    const other = sessions.find(s => s.sessionId === 'other-session');
+    const other = sessions.find(s => s.runId === 'other-session');
     assert.deepStrictEqual(other.loops.map(l => l.loopId), ['w1']);
   });
 });
@@ -280,7 +280,7 @@ describe('taskPosition (LIN-2934)', () => {
       worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { reportsTo: 'orphaned-session' })
     ]);
     const sessions = buildRuns(loops, { now: NOW });
-    const s = sessions.find(x => x.sessionId === 'orphaned-session');
+    const s = sessions.find(x => x.runId === 'orphaned-session');
     assert.strictEqual(s.taskPosition, null);
   });
 });
@@ -296,7 +296,7 @@ describe('orphan sessionId group (orchestrator absent)', () => {
     const sessions = buildRuns(loops, { now: NOW });
 
     assert.strictEqual(sessions.length, 1);
-    assert.strictEqual(sessions[0].sessionId, 'ghost');
+    assert.strictEqual(sessions[0].runId, 'ghost');
     assert.strictEqual(sessions[0].seedIssue, null);
     assert.strictEqual(sessions[0].loops.length, 2);
   });
@@ -312,7 +312,7 @@ describe('standalone single-loop sessions (LIN-1194)', () => {
     const sessions = buildRuns(loops, { now: NOW });
     assert.strictEqual(sessions.length, 1);
     const s = sessions[0];
-    assert.strictEqual(s.sessionId, 'm1');            // keyed by its own loopId
+    assert.strictEqual(s.runId, 'm1');            // keyed by its own loopId
     assert.strictEqual(s.loops.length, 1);
     assert.strictEqual(s.loops[0].loopId, 'm1');
     assert.deepStrictEqual(s.tasksTouched, [UNRELATED]);
@@ -323,7 +323,7 @@ describe('standalone single-loop sessions (LIN-1194)', () => {
       worker('m1', UNRELATED, '2026-06-22T11:00:00.000Z', { target: 'web' })
     ]);
     const sessions = buildRuns(loops, { now: NOW });
-    assert.deepStrictEqual(sessions.map(s => s.sessionId), ['m1']);
+    assert.deepStrictEqual(sessions.map(s => s.runId), ['m1']);
   });
 
   test('dash/local standalone dispatches are NOT emitted (no live session identity, V1)', () => {
@@ -343,7 +343,7 @@ describe('standalone single-loop sessions (LIN-1194)', () => {
     const sessions = buildRuns(loops, { now: NOW });
     // Exactly one session (the autopilot one); w1 is claimed, not standalone.
     assert.strictEqual(sessions.length, 1);
-    assert.strictEqual(sessions[0].sessionId, SESSION_ID);
+    assert.strictEqual(sessions[0].runId, SESSION_ID);
     assert.strictEqual(sessions[0].loops.length, 2);
   });
 
@@ -354,14 +354,14 @@ describe('standalone single-loop sessions (LIN-1194)', () => {
     ]);
     const sessions = buildRuns(loops, { now: NOW });
     assert.strictEqual(sessions.length, 1);
-    assert.strictEqual(sessions[0].sessionId, 'ghost'); // orphan group, keyed by sessionId
+    assert.strictEqual(sessions[0].runId, 'ghost'); // orphan group, keyed by sessionId
   });
 
   test('an autopilot orchestrator alone is its own session, never a standalone', () => {
     const loops = loopsFrom([orchestrator()]);
     const sessions = buildRuns(loops, { now: NOW });
     assert.strictEqual(sessions.length, 1);
-    assert.strictEqual(sessions[0].sessionId, SESSION_ID);
+    assert.strictEqual(sessions[0].runId, SESSION_ID);
   });
 });
 
@@ -390,7 +390,7 @@ describe('follow-up thread stitching by followUpTo (LIN-1292)', () => {
 
     assert.strictEqual(sessions.length, 1);
     const s = sessions[0];
-    assert.strictEqual(s.sessionId, 'orig'); // keyed by the root anchor's loopId, not the reply's
+    assert.strictEqual(s.runId, 'orig'); // keyed by the root anchor's loopId, not the reply's
     assert.deepStrictEqual(s.loops.map(l => l.loopId).sort(), ['orig', 'reply1']);
   });
 
@@ -404,7 +404,7 @@ describe('follow-up thread stitching by followUpTo (LIN-1292)', () => {
 
     assert.strictEqual(sessions.length, 1);
     const s = sessions[0];
-    assert.strictEqual(s.sessionId, 'a');
+    assert.strictEqual(s.runId, 'a');
     assert.deepStrictEqual(s.loops.map(l => l.loopId).sort(), ['a', 'b', 'c']);
   });
 
@@ -416,7 +416,7 @@ describe('follow-up thread stitching by followUpTo (LIN-1292)', () => {
     const sessions = buildRuns(loops, { now: NOW });
 
     assert.strictEqual(sessions.length, 1);
-    assert.strictEqual(sessions[0].sessionId, 'reply1'); // pass 3 standalone, not silently dropped
+    assert.strictEqual(sessions[0].runId, 'reply1'); // pass 3 standalone, not silently dropped
     assert.strictEqual(sessions[0].loops.length, 1);
   });
 
@@ -430,9 +430,9 @@ describe('follow-up thread stitching by followUpTo (LIN-1292)', () => {
     ]);
     const sessions = buildRuns(loops, { now: NOW });
 
-    const s = sessions.find(x => x.sessionId === SESSION_ID);
+    const s = sessions.find(x => x.runId === SESSION_ID);
     assert.deepStrictEqual(s.loops.map(l => l.loopId).sort(), ['ap-1', 'reply1', 'w1']);
-    assert.strictEqual(sessions.find(x => x.sessionId === 'reply1'), undefined, 'the follow-up must not also appear standalone');
+    assert.strictEqual(sessions.find(x => x.runId === 'reply1'), undefined, 'the follow-up must not also appear standalone');
   });
 
   test('a stitched loop is never double-emitted as its own standalone session', () => {
@@ -479,7 +479,7 @@ describe('durable-group follow-up stitch by runId (LIN-1341)', () => {
 
     assert.strictEqual(sessions.length, 1);
     const s = sessions[0];
-    assert.strictEqual(s.sessionId, 'orig');
+    assert.strictEqual(s.runId, 'orig');
     assert.deepStrictEqual(s.loops.map(l => l.loopId).sort(), ['orig', 'reply1']);
   });
 
@@ -493,7 +493,7 @@ describe('durable-group follow-up stitch by runId (LIN-1341)', () => {
 
     assert.strictEqual(sessions.length, 1);
     const s = sessions[0];
-    assert.strictEqual(s.sessionId, 'a');
+    assert.strictEqual(s.runId, 'a');
     assert.deepStrictEqual(s.loops.map(l => l.loopId).sort(), ['a', 'b', 'c']);
   });
 
@@ -513,7 +513,7 @@ describe('durable-group follow-up stitch by runId (LIN-1341)', () => {
 
     assert.strictEqual(sessions.length, 1);
     const s = sessions[0];
-    assert.strictEqual(s.sessionId, 'a');
+    assert.strictEqual(s.runId, 'a');
     assert.deepStrictEqual(s.loops.map(l => l.loopId).sort(), ['a', 'b', 'c']);
     assert.strictEqual(s.completedAt, '2026-06-22T11:20:00.000Z');
   });
@@ -529,9 +529,9 @@ describe('durable-group follow-up stitch by runId (LIN-1341)', () => {
     ]);
     const sessions = buildRuns(loops, { now: NOW });
 
-    const s = sessions.find(x => x.sessionId === SESSION_ID);
+    const s = sessions.find(x => x.runId === SESSION_ID);
     assert.deepStrictEqual(s.loops.map(l => l.loopId).sort(), ['ap-1', 'reply1', 'w1']);
-    assert.strictEqual(sessions.find(x => x.sessionId === 'reply1'), undefined, 'the follow-up must not also appear standalone');
+    assert.strictEqual(sessions.find(x => x.runId === 'reply1'), undefined, 'the follow-up must not also appear standalone');
   });
 
   test('two stamped follow-ups whose root aged out of the window coalesce into ONE anchorless continuation (approved "root aged out" behavior)', () => {
@@ -545,7 +545,7 @@ describe('durable-group follow-up stitch by runId (LIN-1341)', () => {
     const sessions = buildRuns(loops, { now: NOW });
 
     assert.strictEqual(sessions.length, 1, 'both followers coalesce into one session, not two standalone ones');
-    assert.strictEqual(sessions[0].sessionId, 'ghost-original');
+    assert.strictEqual(sessions[0].runId, 'ghost-original');
     assert.strictEqual(sessions[0].seedIssue, null, 'anchorless — the root loop itself is not present');
     assert.deepStrictEqual(sessions[0].loops.map(l => l.loopId).sort(), ['reply1', 'reply2']);
   });
@@ -559,7 +559,7 @@ describe('durable-group follow-up stitch by runId (LIN-1341)', () => {
     const sessions = buildRuns(loops, { now: NOW });
 
     assert.strictEqual(sessions.length, 1);
-    assert.strictEqual(sessions[0].sessionId, 'reply1');
+    assert.strictEqual(sessions[0].runId, 'reply1');
     assert.strictEqual(sessions[0].loops.length, 1);
   });
 
@@ -594,7 +594,7 @@ describe('deploy-boundary straddle merge (LIN-1393)', () => {
     const sessions = buildRuns(loops, { now: NOW });
 
     assert.strictEqual(sessions.length, 1, 'the whole chain must land in ONE session, not split into {a} and {b,c}');
-    assert.strictEqual(sessions[0].sessionId, 'a');
+    assert.strictEqual(sessions[0].runId, 'a');
     assert.deepStrictEqual(sessions[0].loops.map(l => l.loopId).sort(), ['a', 'b', 'c']);
   });
 
@@ -608,7 +608,7 @@ describe('deploy-boundary straddle merge (LIN-1393)', () => {
     const sessions = buildRuns(loops, { now: NOW });
 
     assert.strictEqual(sessions.length, 1);
-    assert.strictEqual(sessions[0].sessionId, 'a');
+    assert.strictEqual(sessions[0].runId, 'a');
     assert.deepStrictEqual(sessions[0].loops.map(l => l.loopId).sort(), ['a', 'b', 'b2', 'd']);
   });
 
@@ -625,7 +625,7 @@ describe('deploy-boundary straddle merge (LIN-1393)', () => {
     const sessions = buildRuns(loops, { now: NOW });
 
     assert.strictEqual(sessions.length, 1, 'no separate session should be seeded at root a');
-    const s = sessions.find(x => x.sessionId === SESSION_ID);
+    const s = sessions.find(x => x.runId === SESSION_ID);
     assert.ok(s, 'the straddle must merge into the existing autopilot session');
     assert.deepStrictEqual(s.loops.map(l => l.loopId).sort(), ['a', 'ap-1', 'b', 'c']);
   });
@@ -669,7 +669,7 @@ describe('getRunsForWorkspace', () => {
     };
     const sessions = await getRunsForWorkspace('ws', deps);
     assert.strictEqual(sessions.length, 1);
-    assert.strictEqual(sessions[0].sessionId, SESSION_ID);
+    assert.strictEqual(sessions[0].runId, SESSION_ID);
     assert.deepStrictEqual(sessions[0].tasksTouched, [EPIC, CHILD, SPAWNED]);
   });
 

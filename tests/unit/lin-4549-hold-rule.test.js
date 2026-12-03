@@ -22,7 +22,7 @@ import * as QR from '../../public/question-records.js';
 import { createFakeDom } from './helpers/fake-dom.js';
 import { importWorld } from './helpers/import-world.js';
 import { promptSectionWorld } from './helpers/prompt-section-world.js';
-import { serverSessions, serverRow } from '../fixtures/task-decision.js';
+import { serverAttempts, serverRow } from '../fixtures/task-decision.js';
 
 // LIN-4551: each ask carries a second paragraph, so the card has its full-ask fold (a one-sentence ask has none).
 const row = (asks = 'Which way?') => ({
@@ -143,7 +143,7 @@ const flush = () => new Promise((r) => setImmediate(r));
 const flushN = async (n) => { for (let i = 0; i < n; i++) await flush(); };
 const stateWith = (questionHtml) => ({
   status: 'running', live: true, homeStatusHtml: '', headerHtml: '', questionHtml,
-  sessions: serverSessions({ count: 1, running: RUNNING, next: null, last: null, offered: null, busy: true, excluded: [] }),
+  attempts: serverAttempts({ count: 1, running: RUNNING, next: null, last: null, offered: null, busy: true, excluded: [] }),
 });
 const recordCard = (asks) => renderQuestionRecordCard(row(asks), { urlKey: 'acme' });
 

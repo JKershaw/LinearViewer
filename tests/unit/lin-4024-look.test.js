@@ -8,14 +8,14 @@
  * from the page options and the rows a fold fetches (the real `homePromptOpts` and `mergeHomeRowOpts` from public/app.js).
  *
  * The placeholders are the server's own (`renderDetailsContent`, layout home), drawn on the shared fake DOM; app.js is
- * imported as the module it is (LIN-4463 piece 5), and the Sessions fold runs from public/sessions.js through loadWorld.
+ * imported as the module it is (LIN-4463 piece 5), and the Sessions fold runs from public/runs.js through loadWorld.
  */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { rowDataByNodeKey } from '../../lib/task-board-view.js';
 import { buildRowStates } from '../../lib/task-page-loader.js';
 import { nodeKey } from '../../lib/tree.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 import { renderDetailsContent } from '../../lib/render.js';
 import { loadWorld } from './helpers/client-world.js';
 import { importWorld } from './helpers/import-world.js';
@@ -27,7 +27,7 @@ const node = (identifier, children = []) => ({
 });
 
 /** The gather's row states over `roots` (the same build Home reads), so a record's container fact is decided, not guessed. */
-const statesOver = (roots) => buildRowStates({ roots, loopsByIdentifier: new Map(), enrichLoop, deriveSessionWaiting, now: new Date('2026-10-31T12:00:00.000Z') });
+const statesOver = (roots) => buildRowStates({ roots, loopsByIdentifier: new Map(), enrichLoop, deriveRunWaiting, now: new Date('2026-10-31T12:00:00.000Z') });
 /** Whether a row record says it is a container: its decided action is Run to PR as a container (LIN-4071). */
 const isContainer = (record) => record.action?.container === true;
 
@@ -94,23 +94,23 @@ describe('the Home mount — each opened row gets its decision record and the st
   });
 });
 
-describe('the Sessions fold on Home reads as sessions (public/sessions.js)', () => {
+describe('the Sessions fold on Home reads as sessions (public/runs.js)', () => {
   const flush = () => new Promise((r) => setTimeout(r, 0));
 
   // Loads the real renderer into a world; `api` answers the sessions read.
   function load(sessions, opts) {
     const world = loadWorld({
-      scripts: ['sessions.js'],
+      scripts: ['runs.js'],
       window: {
         escapeHtml: (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]),
         relativeTime: () => '3m ago',
         taskPageHref: () => '/workspace/acme/task/LIN-42',
         runPageHref: (urlKey, sessionId) => (urlKey && sessionId ? `/workspace/${urlKey}/observation/run/${sessionId}` : ''),
-        api: async () => ({ sessions }),
+        api: async () => ({ runs: sessions }),
       },
     });
     const container = world.makeContainer();
-    world.window.SessionsSection.init(container, { urlKey: 'acme', identifier: 'LIN-42', ...opts });
+    world.window.RunsSection.init(container, { urlKey: 'acme', identifier: 'LIN-42', ...opts });
     return flush().then(flush).then(() => container.innerHTML);
   }
 
@@ -127,7 +127,7 @@ describe('the Sessions fold on Home reads as sessions (public/sessions.js)', () 
 
   test('Home: stage word, state word and time; no prompt name, iteration, [blocked] tag or decision JSON', async () => {
     const html = await load([SESSION], { home: true, stageWords: { implementation: 'Build' } });
-    assert.equal(html.includes('dispatched sessions'), false, 'no machine label');
+    assert.equal(html.includes('dispatched runs'), false, 'no machine label');
     assert.match(html, /session-stage">Build</, 'the stage word names the step');
     assert.match(html, /session-state-word">running</);
     assert.equal(html.includes('Prompt'), false, 'the prompt name is not shown');
@@ -140,15 +140,15 @@ describe('the Sessions fold on Home reads as sessions (public/sessions.js)', () 
   });
 
   test('Home: each session links to its run page, by the session id the route sends; no link without one', async () => {
-    const linked = await load([{ ...SESSION, sessionId: 'sess-7' }], { home: true, urlKey: 'acme' });
+    const linked = await load([{ ...SESSION, runId: 'sess-7' }], { home: true, urlKey: 'acme' });
     assert.match(linked, /<a class="session-run-link" data-testid="sessions-run-link" href="\/workspace\/acme\/observation\/run\/sess-7">run ↗<\/a>/);
-    const unlinked = await load([{ ...SESSION, sessionId: null }], { home: true, urlKey: 'acme' });
+    const unlinked = await load([{ ...SESSION, runId: null }], { home: true, urlKey: 'acme' });
     assert.equal(unlinked.includes('session-run-link'), false, 'a run with no session id has no link to draw');
   });
 
   test('Swipe keeps its own fold, with the machine label and the prompt name (its bytes are unchanged)', async () => {
     const html = await load([SESSION], {});
-    assert.match(html, /dispatched sessions/);
+    assert.match(html, /dispatched runs/);
     assert.match(html, /Prompt/);
   });
 });

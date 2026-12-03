@@ -156,7 +156,7 @@ entry is not independently guarded beyond gates 7 and 8.
 * `GET /workspace/:urlKey/api/dispatch/history` (session auth) returns
   `listHistoryWithBodies` (`withLineage`, LIN-2122) wholesale, so it carries the field;
   the stamp never changes `status` or `outcome`.
-* `lib/chat-tools.js` — a second `classifyLoop` consumer. `projectActiveSession`
+* `lib/chat-tools.js` — a second `classifyLoop` consumer. `projectActiveRun`
   (`:833` calls `classifyLoop` per loop) folds the per-loop lanes into two
   human-facing signals: `lifecycle` and `waitingOnHuman` (`:876`,
   `[...laneByLoopId.values()].includes('blocked')`). A stamped row now
@@ -190,7 +190,7 @@ reader re-reads `.bookkeeping`. A stamped row now also:
 
 Deliberately unchanged: `lib/observer-efficacy-signal.js` (closing a row is not a human
 answering a `[blocked]` wake) and the display-only readers that only mention the markers
-(`lib/render-session.js`, `lib/run-paragraph.js`, `lib/sessions-view.js`,
+(`lib/render-run.js`, `lib/run-paragraph.js`, `lib/runs-view.js`,
 `lib/chat-tools.js` `latestLoopMarker`; the ruling predicate that was here retired, LIN-4541).
 
 The stamp is written by `stampBookkeeping` (one row, no notify), and in bulk by

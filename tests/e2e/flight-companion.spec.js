@@ -1544,14 +1544,14 @@ test.describe('LIN-3361: expandable grouped tool rows, folded decisions and read
     await openPage(page);
     await mockTurn(page, {
       toolFrames: [
-        toolCall('a', 'list_task_sessions', { issueId: 'LIN-9' }),
-        toolResult('a', 'list_task_sessions', { sessions: [{ issueIdentifier: 'LIN-9' }] }),
+        toolCall('a', 'list_task_runs', { issueId: 'LIN-9' }),
+        toolResult('a', 'list_task_runs', { runs: [{ issueIdentifier: 'LIN-9' }] }),
       ],
     });
     await tick(page);
     const row = page.locator('.chat-tool-row');
     await expect(row).toHaveCount(1);
-    await expect(row.locator('summary')).toHaveText('↳ checked sessions for LIN-9');
+    await expect(row.locator('summary')).toHaveText('↳ checked runs for LIN-9');
     await expect(row.locator('.chat-tool-args')).toBeHidden();
     await row.locator('summary').click();
     await expect(row.locator('.chat-tool-args')).toContainText('"issueId": "LIN-9"');
@@ -1563,8 +1563,8 @@ test.describe('LIN-3361: expandable grouped tool rows, folded decisions and read
     await openPage(page);
     await mockTurn(page, {
       toolFrames: [
-        toolCall('a', 'get_stack', {}), toolCall('b', 'list_active_sessions', {}), toolCall('c', 'get_session', { runId: 's1' }),
-        toolResult('a', 'get_stack', {}), toolResult('b', 'list_active_sessions', []), toolResult('c', 'get_session', {}),
+        toolCall('a', 'get_stack', {}), toolCall('b', 'list_active_runs', {}), toolCall('c', 'get_run', { runId: 's1' }),
+        toolResult('a', 'get_stack', {}), toolResult('b', 'list_active_runs', []), toolResult('c', 'get_run', {}),
         ['tool', { phase: 'proposed', id: 'p', name: 'send_follow_up', result: JSON.stringify({ proposed: true, runId: 'sess-1', prompt: 'go' }) }],
         toolCall('d', 'get_stack', {}), toolResult('d', 'get_stack', {}),
       ],
@@ -1675,8 +1675,8 @@ test.describe('LIN-3361: expandable grouped tool rows, folded decisions and read
     await openPage(page);
     await mockTurn(page, {
       toolFrames: [
-        toolCall('a', 'list_task_sessions', { issueId: 'LIN-3361' }),
-        toolResult('a', 'list_task_sessions', { sessions: [{ issueIdentifier: 'LIN-3361' }] }),
+        toolCall('a', 'list_task_runs', { issueId: 'LIN-3361' }),
+        toolResult('a', 'list_task_runs', { runs: [{ issueIdentifier: 'LIN-3361' }] }),
       ],
       token: bootReadout('And LIN-9999 which no tool ever returned.'),
     });

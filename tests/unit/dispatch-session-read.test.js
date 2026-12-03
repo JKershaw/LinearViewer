@@ -6,7 +6,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { DispatchQueueStore } from '../../lib/dispatch-store.js';
-import { readSessionById, pointReadSession } from '../../lib/dispatch-session-read.js';
+import { readRunById, pointReadRun } from '../../lib/dispatch-session-read.js';
 import { createMockCollection } from '../fixtures/mock-collection.js';
 
 const URL_KEY = 'acme';
@@ -35,41 +35,41 @@ async function autopilotSession(store) {
   return anchor._id;
 }
 
-describe('readSessionById', () => {
-  test('finds a stamped session by the issue-scoped point read, never the whole-workspace one', async () => {
+describe('readRunById', () => {
+  test('finds a stamped run by the issue-scoped point read, never the whole-workspace one', async () => {
     const { store, deps, reads } = world();
-    const sessionId = await autopilotSession(store);
+    const runId = await autopilotSession(store);
     reads.length = 0;
 
-    const session = await readSessionById(URL_KEY, sessionId, deps);
+    const run = await readRunById(URL_KEY, runId, deps);
 
-    assert.equal(session.sessionId, sessionId);
-    assert.deepEqual(new Set(session.loops.map(l => l.issueIdentifier)), new Set(['LIN-1', 'LIN-2']));
+    assert.equal(run.runId, runId);
+    assert.deepEqual(new Set(run.loops.map(l => l.issueIdentifier)), new Set(['LIN-1', 'LIN-2']));
     // LIN-3975: a runId read is scoped too (the wake-on-another-issue read).
     const scoped = (opts) => opts?.issueIdentifier || opts?.reportsTo || opts?.runId; // LIN-4624: the new filter names
     assert.ok(reads.every(([name, opts]) => name !== 'listHistory' || scoped(opts)), 'every history read is scoped');
     assert.ok(!reads.some(([name, opts]) => ['listItems', 'listHistory', 'listHistoryWithBodies', 'listItemsWithPrompt'].includes(name) && !scoped(opts)));
   });
 
-  test('the session is the non-lean build (raw feedback intact)', async () => {
+  test('the run is the non-lean build (raw feedback intact)', async () => {
     const { store, deps } = world();
-    const sessionId = await autopilotSession(store);
-    await store.addFeedback(sessionId, URL_KEY, { message: '[working] on it' }, 't');
-    const session = await readSessionById(URL_KEY, sessionId, deps);
-    const anchorLoop = session.loops.find(l => l.loopId === sessionId);
+    const runId = await autopilotSession(store);
+    await store.addFeedback(runId, URL_KEY, { message: '[working] on it' }, 't');
+    const run = await readRunById(URL_KEY, runId, deps);
+    const anchorLoop = run.loops.find(l => l.loopId === runId);
     assert.equal(anchorLoop.feedback.length, 1);
     assert.equal(anchorLoop.promptText.startsWith('anchor'), true);
   });
 
   test('an unknown id is null; fallback:false never pays the whole-workspace read', async () => {
     const { deps, reads } = world();
-    assert.equal(await readSessionById(URL_KEY, 'nope', deps), null);
+    assert.equal(await readRunById(URL_KEY, 'nope', deps), null);
     reads.length = 0;
-    assert.equal(await readSessionById(URL_KEY, 'nope', deps, { fallback: false }), null);
+    assert.equal(await readRunById(URL_KEY, 'nope', deps, { fallback: false }), null);
     assert.ok(!reads.some(([name]) => name === 'listHistoryWithBodies' || name === 'listItemsWithPrompt'));
   });
 
-  test('a session the point read cannot reach is found by the fallback, and not with fallback:false', async () => {
+  test('a run the point read cannot reach is found by the fallback, and not with fallback:false', async () => {
     const { store, queue, history, deps } = world();
     const loose = await store.addItem(URL_KEY, { prompt: 'standalone', issueIdentifier: 'LIN-9' });
     await store.takeItem(loose._id, URL_KEY, 't');
@@ -79,10 +79,10 @@ describe('readSessionById', () => {
     // A store with no point read of the root (the defensive case): nothing to scope by.
     const blind = { ...deps, dispatchStore: new Proxy(deps.dispatchStore, { get: (t, p) => (p === 'getItemStatus' ? undefined : t[p]) }) };
 
-    assert.equal(await pointReadSession(URL_KEY, loose._id, blind), null);
-    assert.equal(await readSessionById(URL_KEY, loose._id, blind, { fallback: false }), null);
-    const viaFallback = await readSessionById(URL_KEY, loose._id, blind);
+    assert.equal(await pointReadRun(URL_KEY, loose._id, blind), null);
+    assert.equal(await readRunById(URL_KEY, loose._id, blind, { fallback: false }), null);
+    const viaFallback = await readRunById(URL_KEY, loose._id, blind);
     assert.ok(viaFallback, 'the fallback keeps today\'s found result');
-    assert.equal(String(viaFallback.sessionId), String(loose._id));
+    assert.equal(String(viaFallback.runId), String(loose._id));
   });
 });

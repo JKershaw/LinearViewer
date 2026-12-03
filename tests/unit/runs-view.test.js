@@ -1,16 +1,16 @@
 /**
- * Unit tests for lib/sessions-view.js — the pure adapters that turn pipeline
+ * Unit tests for lib/runs-view.js — the pure adapters that turn pipeline
  * Loop records into the Swipe "Dispatched Sessions" shape.
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSessionCounts, toSessionView } from '../../lib/sessions-view.js';
+import { buildRunCounts, toRunView } from '../../lib/runs-view.js';
 
-describe('buildSessionCounts', () => {
+describe('buildRunCounts', () => {
   it('returns an empty object for empty / non-array input', () => {
-    assert.deepEqual(buildSessionCounts([]), {});
-    assert.deepEqual(buildSessionCounts(null), {});
-    assert.deepEqual(buildSessionCounts(undefined), {});
+    assert.deepEqual(buildRunCounts([]), {});
+    assert.deepEqual(buildRunCounts(null), {});
+    assert.deepEqual(buildRunCounts(undefined), {});
   });
 
   it('counts loops per issueIdentifier', () => {
@@ -19,7 +19,7 @@ describe('buildSessionCounts', () => {
       { issueIdentifier: 'LIN-1', kind: 'review' },
       { issueIdentifier: 'LIN-2', kind: 'research' }
     ];
-    assert.deepEqual(buildSessionCounts(loops), { 'LIN-1': 2, 'LIN-2': 1 });
+    assert.deepEqual(buildRunCounts(loops), { 'LIN-1': 2, 'LIN-2': 1 });
   });
 
   it('skips records without an identifier', () => {
@@ -29,13 +29,13 @@ describe('buildSessionCounts', () => {
       { foo: 'bar', kind: 'implementation' },
       null
     ];
-    assert.deepEqual(buildSessionCounts(loops), { 'LIN-1': 1 });
+    assert.deepEqual(buildRunCounts(loops), { 'LIN-1': 1 });
   });
 });
 
-describe('toSessionView', () => {
+describe('toRunView', () => {
   it('returns null for a null loop', () => {
-    assert.equal(toSessionView(null), null);
+    assert.equal(toRunView(null), null);
   });
 
   it('projects the fields the accordion needs and drops promptText', () => {
@@ -62,7 +62,7 @@ describe('toSessionView', () => {
       agentStatus: 'completed',
       feedback: []
     };
-    const view = toSessionView(loop);
+    const view = toRunView(loop);
     assert.equal(view.promptText, undefined);
     assert.equal(view.issueId, undefined);
     assert.equal(view.agentStatus, undefined);
@@ -87,7 +87,7 @@ describe('toSessionView', () => {
         'garbage'
       ]
     };
-    const view = toSessionView(loop);
+    const view = toRunView(loop);
     assert.deepEqual(view.feedback, [
       { message: 'looks good', timestamp: '2026-01-01T00:00:00.000Z' },
       { message: '', timestamp: '2026-01-02T00:00:00.000Z' },
@@ -97,7 +97,7 @@ describe('toSessionView', () => {
   });
 
   it('defaults missing optional fields to null and feedback to []', () => {
-    const view = toSessionView({ loopId: 'd3', iteration: 1 });
+    const view = toRunView({ loopId: 'd3', iteration: 1 });
     assert.equal(view.promptName, null);
     assert.equal(view.stage, null);
     assert.equal(view.stepState, 'working', 'LIN-4623: a taken loop with nothing posted reads working by the rule');
@@ -107,7 +107,7 @@ describe('toSessionView', () => {
 
   // LIN-2184 (H5, beat 5): the ticket's fifth named acceptance test. H3
   // derives decision/decisionCase onto the loop (LIN-2182) and feedback
-  // entries now carry a real `kind` (S2's `[decision]` entries); toSessionView
+  // entries now carry a real `kind` (S2's `[decision]` entries); toRunView
   // is explicitly OUT OF SCOPE for this ticket and its dropping of both is
   // INTENTIONAL — this is a regression guard proving that exclusion
   // deliberately (byte-identical output with/without the fields present),
@@ -137,8 +137,8 @@ describe('toSessionView', () => {
       decisionCase: ['Considered the schema diff.']
     };
 
-    const viewWith = toSessionView(withDecision);
-    const viewWithout = toSessionView(base);
+    const viewWith = toRunView(withDecision);
+    const viewWithout = toRunView(base);
     assert.deepEqual(viewWith, viewWithout, 'presence of decision/decisionCase must not change the projected view at all');
 
     assert.ok(!('decision' in viewWith), 'decision is dropped from the top-level view');
@@ -164,7 +164,7 @@ describe('toSessionView', () => {
         { message: 'another real line', timestamp: '2026-08-01T00:02:00.000Z' }
       ]
     };
-    const view = toSessionView(loop);
+    const view = toRunView(loop);
     assert.deepEqual(view.feedback, [
       { message: 'a real feedback line', timestamp: '2026-08-01T00:00:00.000Z' },
       { message: 'another real line', timestamp: '2026-08-01T00:02:00.000Z' }
@@ -184,7 +184,7 @@ describe('toSessionView', () => {
         { message: 'another real line', timestamp: '2026-08-01T00:02:00.000Z' }
       ]
     };
-    const view = toSessionView(loop);
+    const view = toRunView(loop);
     assert.deepEqual(view.feedback, [
       { message: 'a real feedback line', timestamp: '2026-08-01T00:00:00.000Z' },
       { message: 'another real line', timestamp: '2026-08-01T00:02:00.000Z' }
@@ -201,7 +201,7 @@ describe('toSessionView', () => {
         { message: 'another real line', timestamp: '2026-08-01T00:02:00.000Z' }
       ]
     };
-    const view = toSessionView(loop);
+    const view = toRunView(loop);
     assert.deepEqual(view.feedback, [
       { message: 'a real feedback line', timestamp: '2026-08-01T00:00:00.000Z' },
       { message: 'another real line', timestamp: '2026-08-01T00:02:00.000Z' }

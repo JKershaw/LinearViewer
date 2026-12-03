@@ -8,7 +8,7 @@
  *   - the chat tool `list_pending_decisions` returns the open questions in `questions`, with their ids, so the model and the Flight
  *     Companion answer through the one question route; a person with none gets the result unchanged (no `questions` key);
  *   - a task page's question section draws a question record card for a task with no ruling, and nothing when there is none;
- *   - a run page pins the question records its own run asked (golden: tests/unit/render-session-golden.test.js).
+ *   - a run page pins the question records its own run asked (golden: tests/unit/render-run-golden.test.js).
  *
  * The stores are real (the records store and the dispatch store over the mango harness), as in lin-4532-open-questions.test.js.
  */
@@ -103,7 +103,7 @@ describe('Home: Waiting on you draws the open question cards and counts them (LI
 
     const homeStates = createHomeRowStates({
       getLoopsForWorkspace: async () => [], dispatchStore: dispatch, agentStatusStore: null, taskDecisionsStore: NO_RULINGS,
-      shelvedRulingsStore: NO_RULINGS, enrichLoop: (l) => l, deriveSessionWaiting: () => ({ waiting: false }), waitingStanding: standing,
+      shelvedRulingsStore: NO_RULINGS, enrichLoop: (l) => l, deriveRunWaiting: () => ({ waiting: false }), waitingStanding: standing,
     });
     const states = await homeStates({ urlKey: URL_KEY, issues: [], runControls: true, accountId: OWNER });
     assert.equal(states.rulingCount, 1, 'the count and the badge include the open question');
@@ -175,7 +175,7 @@ describe('the chat tool: list_pending_decisions carries the open questions (LIN-
     const { executors } = createChatToolCatalog({
       provider: { name: 'fake' }, scope: 'scope', urlKey: URL_KEY,
       recordsStore: records, dispatchQueueStore: dispatch, agentStatusStore: { async listStatus() { return { items: [], total: 0 }; } },
-      sessionIsTerminal: () => false, dispatchedBy, resolveCanonicalAccountId,
+      runIsTerminal: () => false, dispatchedBy, resolveCanonicalAccountId,
     });
     return executors.list_pending_decisions;
   }

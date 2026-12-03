@@ -17,11 +17,11 @@ import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
 import { seededRecordsStore, ev } from '../helpers/records-scenario.js';
 import assert from 'node:assert/strict';
 import { createTaskPageLoader } from '../../lib/task-page-loader.js';
-import { renderTaskPage, renderTaskPullRequest, sessionsLine } from '../../lib/render-task-page.js';
+import { renderTaskPage, renderTaskPullRequest, attemptsLine } from '../../lib/render-task-page.js';
 import { renderEvidence } from '../../lib/render-run-evidence.js';
 import { readRunEvidence, closeOutSummaryFor } from '../../lib/run-evidence.js';
 import { deriveCloseOutState } from '../../lib/run-closeout-state.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 import { withStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 
 const NOW = new Date('2026-10-08T21:00:00.000Z');
@@ -111,7 +111,7 @@ function makeLoader({ ctx, events = [], loops = [loop()], stopAt = 'pr', records
     prStateStore: null,
     readTaskRunFacts: async () => ({ stopAt, variant: 'standard' }),
     enrichLoop,
-    deriveSessionWaiting,
+    deriveRunWaiting,
     getLoopsForIssue: async () => loops,
     now: () => NOW,
   });
@@ -167,7 +167,7 @@ describe('the witness: a guest reads a finished, merged task', () => {
     assert.match(html, /as reported in the close-out <time class="task-time"[^>]*datetime="2026-10-08T18:11:00\.000Z"/);
 
     // 4. the sessions line says what it counts, and the parts sum to the total
-    const line = sessionsLine(model);
+    const line = attemptsLine(model);
     const m = line.match(/^(\d+) across (\d+) stages? \((.+?)\)(?:, plus (\d+) check-ins?)?$/);
     assert.ok(m, `sessions line shape: ${line}`);
     const total = Number(m[1]);
@@ -176,7 +176,7 @@ describe('the witness: a guest reads a finished, merged task', () => {
     const checkIns = m[4];
     const sum = parts.split(', ').reduce((n, p) => n + Number(p.split(' ')[0]), 0);
     assert.equal(sum, total, `parts of "${line}" sum to the total`);
-    const barSessions = model.stages.filter(s => s.state !== 'ahead').reduce((n, s) => n + s.sessions.length, 0);
+    const barSessions = model.stages.filter(s => s.state !== 'ahead').reduce((n, s) => n + s.attempts.length, 0);
     assert.equal(total, barSessions);
     assert.equal(stages, model.stages.filter(s => s.state !== 'ahead').length);
     // LIN-4622: every way of stopping (the expired row, the aborted review) is worded stopped (STATE_WORDS); was "1 expired".
@@ -291,7 +291,7 @@ describe('B4 owner load: a press merge reads as a close-out merge (review F1)', 
       closeOutEventsStore: { async listForIssue() { return PRESS; } },
       readRunEvidence: async () => ({ closeOut: partial, ledger: null, state: { pr: partial.pr } }),
       prStateStore: null, readTaskRunFacts: async () => ({ stopAt: 'pr', variant: 'standard' }),
-      enrichLoop, deriveSessionWaiting, getLoopsForIssue: async () => [loop()], now: () => NOW,
+      enrichLoop, deriveRunWaiting, getLoopsForIssue: async () => [loop()], now: () => NOW,
     });
     const access = { provider: { async fetchRecommendationContext() { return ctxFor({ stateType: 'started' }); } }, callScope: 'tok' };
     const { model } = await loader.loadTaskPage({ urlKey: 'ws', identifier: 'LIN-51', access, viewerIsOwner: true });
@@ -365,21 +365,21 @@ describe('not finished stays on today\'s banner', () => {
 });
 
 describe('B6 sessions line', () => {
-  const mk = (state, extra = {}) => ({ state, sessions: [{ state }], checkIns: [], ...extra });
+  const mk = (state, extra = {}) => ({ state, attempts: [{ state }], checkIns: [], ...extra });
   // LIN-4622: the states the page can speak are the step-state rule's, worded from STATE_WORDS (`STAGE_STATE_WORD`): a
   // session being worked reads working, and every way of stopping (aborted, cancelled, expired, closed, stopped) reads
   // stopped. `continued` is no longer a state (a delivery reads its step's state).
   test('every state the page can speak is counted; the parts sum to the total', () => {
     const states = ['done', 'running', 'queued', 'waiting', 'failed', 'aborted', 'cancelled', 'expired', 'closed', 'stopped', 'something-new'];
-    const line = sessionsLine({ stages: states.map(s => mk(s)) });
+    const line = attemptsLine({ stages: states.map(s => mk(s)) });
     assert.match(line, /^11 across 11 stages \(/);
     assert.match(line, /5 stopped/, 'every way of stopping reads stopped');
     for (const w of ['1 done', '1 working', '1 queued', '1 needs you', '1 failed', '1 something-new']) assert.ok(line.includes(w), `${w} in "${line}"`);
   });
   test('zero stages omits the row (LIN-4103: no usual stage is ever a stage here)', () => {
-    assert.equal(sessionsLine({ stages: [] }), null);
+    assert.equal(attemptsLine({ stages: [] }), null);
   });
   test('check-ins are named separately', () => {
-    assert.match(sessionsLine({ stages: [mk('done', { checkIns: [{}, {}] })] }), /^1 across 1 stage \(1 done\), plus 2 check-ins$/);
+    assert.match(attemptsLine({ stages: [mk('done', { checkIns: [{}, {}] })] }), /^1 across 1 stage \(1 done\), plus 2 check-ins$/);
   });
 });

@@ -14,7 +14,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { escapeHtml } from '../../lib/utils/html.js';
-import { serverSessions, serverRow } from '../fixtures/task-decision.js';
+import { serverAttempts, serverRow } from '../fixtures/task-decision.js';
 import { promptSectionWorld } from './helpers/prompt-section-world.js';
 import { focusInCard } from '../../public/question-records.js';
 
@@ -37,7 +37,7 @@ const flushN = async (n) => { for (let i = 0; i < n; i++) await flush(); };
 function stateWithCard(questionHtml) {
   return {
     status: 'running', live: true, homeStatusHtml: '', headerHtml: '', questionHtml,
-    sessions: serverSessions({ count: 1, running: RUNNING, next: null, last: null, offered: null, busy: true, excluded: [] }),
+    attempts: serverAttempts({ count: 1, running: RUNNING, next: null, last: null, offered: null, busy: true, excluded: [] }),
   };
 }
 
@@ -153,7 +153,7 @@ describe('LIN-4293: the paintState no-slot fallback keeps the card once, not twi
 function idleBody({ busy }) {
   return {
     status: 'idle', live: false, homeStatusHtml: '', headerHtml: '', stripHtml: '', questionHtml: null,
-    sessions: serverSessions({ count: busy ? 1 : 0, running: null, next: null, last: null, offered: null, busy, excluded: [] }),
+    attempts: serverAttempts({ count: busy ? 1 : 0, running: null, next: null, last: null, offered: null, busy, excluded: [] }),
   };
 }
 

@@ -14,7 +14,7 @@
  *
  * These exercise the real seams: the terminal-marker classifier
  * (lib/dispatch-terminal.js), loop reconstruction (_buildLoops), session
- * terminality (routes/dashboard.js sessionIsTerminal), and the store expansion.
+ * terminality (routes/dashboard.js runIsTerminal), and the store expansion.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -27,7 +27,7 @@ import {
 } from '../../lib/dispatch-terminal.js';
 import { __internal as pipeline } from '../../lib/pipeline-loops.js';
 import { stepStateOfLoop } from '../../lib/step-state.js';
-import { sessionIsTerminal } from '../../routes/dashboard.js';
+import { runIsTerminal } from '../../routes/dashboard.js';
 import { DispatchQueueStore } from '../../lib/dispatch-store.js';
 import { createMockCollection } from '../fixtures/mock-collection.js';
 
@@ -108,7 +108,7 @@ test('dashboard: a run carrying only a [skipped] marker reads as ended (terminal
     sessionId: 'sess-1',
     loops: [{ loopId: 'sess-1', kind: 'autopilot', source: 'history', historyStatus: 'taken', feedback: skippedFeedback }]
   };
-  assert.equal(sessionIsTerminal(session), true);
+  assert.equal(runIsTerminal(session), true);
 });
 
 // ── (d) Cascade emits ordinary UNFORCED aborts (non-regression) ───────────────

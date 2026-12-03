@@ -11,7 +11,7 @@
  * identifier expression — either `href="..."` or a `.href = ...` assignment)
  * yields these hits, each mapped to its verdict:
  *
- *   lib/render-session.js:665   chat deep-link (a different page)      allow-list
+ *   lib/render-run.js:665   chat deep-link (a different page)      allow-list
  *   public/swim.js:2449         Swim popover link (out of scope)        allow-list
  *   public/swipe.js:290,304     Swipe blocking links (out of scope)     allow-list
  *   public/swipe.js:321,336     Swipe relation links (out of scope)     allow-list
@@ -49,7 +49,7 @@ const CLASS1_GREP = "git grep -l -E 'identifier|issueIdentifier|seedIssue|issueT
  * an entry covers every flagged line in its file that contains it. */
 const ALLOW_LIST = [
   {
-    file: 'lib/render-session.js',
+    file: 'lib/render-run.js',
     snippet: 'task-chat?task=',
     reason: 'LIN-3254 run-chat deep-link — links to task chat, a different page from the task page',
   },
@@ -183,7 +183,7 @@ describe('task-page link guard (LIN-3331)', () => {
   test('the enumeration is the real Class 1 set (a known member is present)', () => {
     const files = class1Files();
     assert.ok(files.includes('lib/render.js'), 'the Home renderer is in the enumerated set');
-    assert.ok(files.includes('lib/render-session.js'), 'the run page renderer is in the enumerated set');
+    assert.ok(files.includes('lib/render-run.js'), 'the run page renderer is in the enumerated set');
   });
 
   // The value-level scan misses a hand-built template literal

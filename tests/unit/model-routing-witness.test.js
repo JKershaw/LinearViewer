@@ -340,7 +340,7 @@ describe('witness: the store answers as the resolvers did at 6ea1371e', () => {
               freeTierStore: { tryUse: async () => ({ allowed: true }) }, // LIN-3875: the free cell must pass the gate to reach the model
               generateSummary: async (_s, opts) => { called.push(opts.model); return { summary: {}, model: opts.model }; }
             });
-            await pre(fx.urlKey, { sessionId: 's' }, { apiKey: 'k', isFreeTier });
+            await pre(fx.urlKey, { runId: 's' }, { apiKey: 'k', isFreeTier });
             // What the on-demand route resolves for the same inputs: the new side must agree.
             const expected = await resolveAiOperationModel({ urlKey: fx.urlKey, workspacePreferencesStore: fx.preferencesStore, opKind: 'session-summary', forceDefault: isFreeTier });
             const cell = `precompute/session-summary/${name}/free=${isFreeTier}/freeModel=${freeModel}`;

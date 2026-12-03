@@ -15,7 +15,7 @@ import { loadWorld } from './helpers/client-world.js';
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-const PATH = '/workspace/:urlKey/api/sessions/:identifier';
+const PATH = '/workspace/:urlKey/api/runs/:identifier';
 
 before(() => { process.env.NODE_ENV = 'test'; });
 
@@ -56,7 +56,7 @@ describe('LIN-4016 — the sessions route says whether a waiting session sits on
     const reads = [];
     const loadTaskState = async (args) => { reads.push(args); return { taskState: { state: 'parked' } }; };
     const res = await callRoute(loadTaskState, blockedSession());
-    assert.equal(res.jsonBody.sessions[0].stepState, 'waiting'); // LIN-4623: the step state (the per-row agentState is deleted)
+    assert.equal(res.jsonBody.runs[0].stepState, 'waiting'); // LIN-4623: the step state (the per-row agentState is deleted)
     assert.equal(res.jsonBody.taskParked, true);
     assert.deepEqual(reads, [{ urlKey: 'ws', identifier: 'LIN-7' }]);
   });
@@ -71,8 +71,8 @@ describe('LIN-4016 — the sessions route says whether a waiting session sits on
     const loadTaskState = async () => { throw new Error('ruling store down'); };
     const res = await callRoute(loadTaskState, blockedSession());
     assert.equal(res.statusCode, 200);
-    assert.equal(res.jsonBody.sessions.length, 1);
-    assert.equal(res.jsonBody.sessions[0].stepState, 'waiting'); // LIN-4623: the step state (the per-row agentState is deleted)
+    assert.equal(res.jsonBody.runs.length, 1);
+    assert.equal(res.jsonBody.runs[0].stepState, 'waiting'); // LIN-4623: the step state (the per-row agentState is deleted)
     assert.equal(res.jsonBody.taskParked, false);
   });
 
@@ -86,27 +86,27 @@ describe('LIN-4016 — the sessions route says whether a waiting session sits on
     const res = await callRoute(loadTaskState, stores);
     // LIN-4623: the step state; a row whose stored status is the legacy word `done` reads done by the rule (it read
     // running before: the per-row agentState took no stored word). Either way nothing waits, so nothing is read.
-    assert.equal(res.jsonBody.sessions[0].stepState, 'done');
+    assert.equal(res.jsonBody.runs[0].stepState, 'done');
     assert.equal(res.jsonBody.taskParked, false);
     assert.equal(reads, 0);
   });
 });
 
-// The fold's word for a waiting session: the browser reads the route's flag and paints it (public/sessions.js).
+// The fold's word for a waiting session: the browser reads the route's flag and paints it (public/runs.js).
 async function foldWordFor(data) {
-  const world = loadWorld({ window: { escapeHtml, relativeTime: () => '', runPageHref: () => null, api: async () => data }, scripts: ['sessions.js'] });
+  const world = loadWorld({ window: { escapeHtml, relativeTime: () => '', runPageHref: () => null, api: async () => data }, scripts: ['runs.js'] });
   const container = world.makeContainer();
-  world.window.SessionsSection.init(container, { urlKey: 'acme', identifier: 'LIN-7', home: true, stageWords: {} });
+  world.window.RunsSection.init(container, { urlKey: 'acme', identifier: 'LIN-7', home: true, stageWords: {} });
   await flush(); await flush();
   return /<span class="session-state-word">([^<]*)<\/span>/.exec(container.innerHTML)?.[1] ?? null;
 }
 
-const waitingSession = { sessionId: 's-1', agentState: 'waiting', stage: 'implementation', dispatchedAt: null, feedback: [] };
+const waitingSession = { runId: 's-1', agentState: 'waiting', stage: 'implementation', dispatchedAt: null, feedback: [] };
 
 // LIN-4103 beat 3: the server decides the word a row paints (`sessions[].word`); the fold paints it and decides nothing.
 describe('LIN-4016 — the sessions route decides the word the fold paints', () => {
   const waitingStores = () => blockedSession();
-  const parked = async (loadTaskState) => (await callRoute(loadTaskState, waitingStores())).jsonBody.sessions[0].word;
+  const parked = async (loadTaskState) => (await callRoute(loadTaskState, waitingStores())).jsonBody.runs[0].word;
 
   test('a waiting session on a parked task reads "parked"', async () => {
     assert.equal(await parked(async () => ({ taskState: { state: 'parked' } })), 'parked');
@@ -121,11 +121,11 @@ describe('LIN-4016 — the sessions route decides the word the fold paints', () 
   test('a running session reads "working" whatever the park flag says', async () => {
     const stores = { dispatchQueueStore: { async listItems() { return []; }, async listHistory() { return { items: [{ ...item('d-9', 5), status: 'taken' }] }; } }, agentStatusStore: { async listStatus() { return { items: [] }; } } };
     const res = await callRoute(async () => ({ taskState: { state: 'parked' } }), stores);
-    assert.equal(res.jsonBody.sessions[0].word, 'working');
+    assert.equal(res.jsonBody.runs[0].word, 'working');
   });
 
   test('the fold paints the word it is given (the client decides no word)', async () => {
-    assert.equal(await foldWordFor({ sessions: [{ ...waitingSession, word: 'parked' }], taskParked: false }), 'parked');
+    assert.equal(await foldWordFor({ runs: [{ ...waitingSession, word: 'parked' }], taskParked: false }), 'parked');
   });
 });
 
@@ -139,8 +139,8 @@ describe('LIN-4070 — the sessions route reads the whole life and words history
   test('a waiting session older than the read window is history: flagged, listed, and never asked as a question', async () => {
     const reads = [];
     const res = await callRoute(async (args) => { reads.push(args); return { taskState: { state: 'parked' } }; }, oldBlockedSession());
-    assert.equal(res.jsonBody.sessions.length, 1, 'the whole life lists it (All N equals the list)');
-    assert.equal(res.jsonBody.sessions[0].historical, true);
+    assert.equal(res.jsonBody.runs.length, 1, 'the whole life lists it (All N equals the list)');
+    assert.equal(res.jsonBody.runs[0].historical, true);
     assert.equal(res.jsonBody.taskParked, false);
     assert.equal(reads.length, 0, 'no state read: nothing in the window waits');
   });
@@ -182,16 +182,16 @@ describe('LIN-4560 — the Sessions fold groups a child agent\'s words under its
 
   test('the route keeps the agent a child\'s entry names; the run\'s own entries carry none', async () => {
     const res = await callRoute(async () => ({ taskState: { state: 'needs-you' } }), withFeedback());
-    const feedback = res.jsonBody.sessions[0].feedback;
+    const feedback = res.jsonBody.runs[0].feedback;
     assert.deepEqual(feedback.map((f) => f.agent ?? null), [null, 'a1b2c3', null, 'a1b2c3']);
     assert.deepEqual(Object.keys(feedback[0]), ['message', 'timestamp'], 'the run\'s own entry keeps its shape');
   });
 
   test('the fold draws the child\'s lines as one collapsed group at its first line, the run\'s lines as before', async () => {
     const res = await callRoute(async () => ({ taskState: { state: 'needs-you' } }), withFeedback());
-    const world = loadWorld({ window: { escapeHtml, relativeTime: () => '', runPageHref: () => null, api: async () => res.jsonBody }, scripts: ['sessions.js'] });
+    const world = loadWorld({ window: { escapeHtml, relativeTime: () => '', runPageHref: () => null, api: async () => res.jsonBody }, scripts: ['runs.js'] });
     const container = world.makeContainer();
-    world.window.SessionsSection.init(container, { urlKey: 'acme', identifier: 'LIN-7', home: true, stageWords: {} });
+    world.window.RunsSection.init(container, { urlKey: 'acme', identifier: 'LIN-7', home: true, stageWords: {} });
     await flush(); await flush();
     const fold = container.querySelector('.session-feedback');
     assert.deepEqual(fold.children.map((el) => el.getAttribute('data-testid') || el.className), ['session-feedback-entry', 'sessions-agent-group', 'session-feedback-entry']);
@@ -205,10 +205,10 @@ describe('LIN-4560 — the Sessions fold groups a child agent\'s words under its
   });
 
   test('an agent name is escaped in the summary and the attribute', async () => {
-    const data = { sessions: [{ ...waitingSession, word: 'running', feedback: [{ message: 'hi', timestamp: null, agent: 'a"><b>x</b>' }] }], taskParked: false };
-    const world = loadWorld({ window: { escapeHtml, relativeTime: () => '', runPageHref: () => null, api: async () => data }, scripts: ['sessions.js'] });
+    const data = { runs: [{ ...waitingSession, word: 'running', feedback: [{ message: 'hi', timestamp: null, agent: 'a"><b>x</b>' }] }], taskParked: false };
+    const world = loadWorld({ window: { escapeHtml, relativeTime: () => '', runPageHref: () => null, api: async () => data }, scripts: ['runs.js'] });
     const container = world.makeContainer();
-    world.window.SessionsSection.init(container, { urlKey: 'acme', identifier: 'LIN-7', home: true, stageWords: {} });
+    world.window.RunsSection.init(container, { urlKey: 'acme', identifier: 'LIN-7', home: true, stageWords: {} });
     await flush(); await flush();
     const group = container.querySelector('[data-testid="sessions-agent-group"]');
     assert.equal(group.querySelector('summary b'), null);
@@ -235,13 +235,13 @@ describe('LIN-4560 — the Sessions fold masks a row stored before intake maskin
       agentStatusStore: { async listStatus() { return { items: [] }; } },
     };
     const res = await callRoute(async () => ({ taskState: { state: 'needs-you' } }), stores);
-    const feedback = res.jsonBody.sessions[0].feedback;
+    const feedback = res.jsonBody.runs[0].feedback;
     assert.equal(feedback[0].message, 'a clean line');
     assert.ok(!JSON.stringify(res.jsonBody).includes(FIXTURE_SECRETS.githubPat), 'the secret never leaves the route');
     assert.ok(feedback[1].message.includes(MASK));
-    const world = loadWorld({ window: { escapeHtml, relativeTime: () => '', runPageHref: () => null, api: async () => res.jsonBody }, scripts: ['sessions.js'] });
+    const world = loadWorld({ window: { escapeHtml, relativeTime: () => '', runPageHref: () => null, api: async () => res.jsonBody }, scripts: ['runs.js'] });
     const container = world.makeContainer();
-    world.window.SessionsSection.init(container, { urlKey: 'acme', identifier: 'LIN-7', home: true, stageWords: {} });
+    world.window.RunsSection.init(container, { urlKey: 'acme', identifier: 'LIN-7', home: true, stageWords: {} });
     await flush(); await flush();
     assert.ok(container.innerHTML.includes(MASK) && !container.innerHTML.includes(FIXTURE_SECRETS.githubPat));
   });
@@ -264,15 +264,15 @@ async function readSessionsList(identifier, { home }) {
   const res = { statusCode: 200, body: null, status(c) { this.statusCode = c; return this; }, json(b) { this.body = b; return this; } };
   await getHandler(router, 'get', PATH)({ workspace: { urlKey: URL_KEY }, params: { urlKey: URL_KEY, identifier }, query: {} }, res, (err) => { if (err) throw err; });
   assert.equal(res.statusCode, 200);
-  const world = loadWorld({ window: { escapeHtml, relativeTime: () => '', runPageHref: () => null, taskPageHref: () => '#', api: async () => res.body }, scripts: ['sessions.js'] });
+  const world = loadWorld({ window: { escapeHtml, relativeTime: () => '', runPageHref: () => null, taskPageHref: () => '#', api: async () => res.body }, scripts: ['runs.js'] });
   const container = world.makeContainer();
-  world.window.SessionsSection.init(container, { urlKey: URL_KEY, identifier, home, stageWords: {} });
+  world.window.RunsSection.init(container, { urlKey: URL_KEY, identifier, home, stageWords: {} });
   for (let i = 0; i < 4; i++) await flush();
   // One entry per session, in the order the route sends them.
   const entries = [...container.innerHTML.matchAll(/<div class="session-entry" data-agent-state="([^"]*)">\s*<div class="session-header">\s*<span class="session-state ([^"]*)">/g)]
     .map(m => ({ attr: m[1], css: m[2] }));
-  assert.equal(entries.length, res.body.sessions.length, 'one entry per session');
-  return res.body.sessions.map((s, i) => ({ loopId: s.loopId, state: s.state, ...entries[i] }));
+  assert.equal(entries.length, res.body.runs.length, 'one entry per session');
+  return res.body.runs.map((s, i) => ({ loopId: s.loopId, state: s.state, ...entries[i] }));
 }
 
 describe('LIN-4622 — the Dispatched Sessions glyph says the rule\'s state (finding-342e6d4b)', () => {

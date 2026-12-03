@@ -23,7 +23,7 @@ import { validateTaskModeEvent } from '../../lib/task-mode-store.js';
 import { renderTaskPage, renderNextLine } from '../../lib/render-task-page.js';
 import { buildPromptOpts } from '../../lib/render-prompt-opts.js';
 import { escapeHtml } from '../../lib/utils/html.js';
-import { serverSessions, serverRow } from '../fixtures/task-decision.js';
+import { serverAttempts, serverRow } from '../fixtures/task-decision.js';
 import { readSheets } from '../helpers/css-rules.js';
 import { promptSectionWorld } from './helpers/prompt-section-world.js';
 
@@ -77,7 +77,7 @@ const esc = (s) => escapeHtml(s);
  */
 async function load(t, { opened = null, lastCopy = null, prompt = null, fetch = null, reply = null, rateLimit = false, calls = [], preview = null } = {}) {
   // LIN-4016: the opened task's sessions are the server's (the decision the browser reads).
-  if (opened && opened.sessions) opened = { ...opened, sessions: serverSessions(opened.sessions) };
+  if (opened && opened.attempts) opened = { ...opened, attempts: serverAttempts(opened.attempts) };
   const window = {
     escapeHtml: esc,
     stripCodeBlockWrapper: (s) => s,
@@ -153,28 +153,28 @@ async function mount(t, surface, over = {}, loadOver = {}) {
 
 describe('LIN-3975 — the task surface shows the run control, not the state block', () => {
   test('with a next step: the main action is Run <step>, and there is no state block', async (t) => {
-    const c = await mount(t, 'task', {}, { opened: { status: 'idle', live: false, headerHtml: '<p class="task-status">HEADER</p>', sessions: PLAN_NEXT } });
+    const c = await mount(t, 'task', {}, { opened: { status: 'idle', live: false, headerHtml: '<p class="task-status">HEADER</p>', attempts: PLAN_NEXT } });
     assert.match(c.innerHTML, /data-testid="opened-task-go"[^>]*data-action="run-step-next"[^>]*>Run Plan</);
     assert.equal(c.innerHTML.includes('data-state-slot'), false, 'no state block on the task surface');
     assert.equal(c.innerHTML.includes('HEADER'), false, 'the top answer already carries the task sentence');
   });
 
   test('while a stage runs: the running line has no watch link and no repeated sentence', async (t) => {
-    const c = await mount(t, 'task', {}, { opened: { status: 'running', live: true, headerHtml: '<p class="task-status">RUNNING SENTENCE</p>', sessions: RUNNING } });
+    const c = await mount(t, 'task', {}, { opened: { status: 'running', live: true, headerHtml: '<p class="task-status">RUNNING SENTENCE</p>', attempts: RUNNING } });
     assert.match(c.innerHTML, /data-testid="opened-task-started"/);
     assert.equal(c.innerHTML.includes('opened-task-started-link'), false, 'no watch link on the task page itself');
     assert.equal(c.innerHTML.includes('RUNNING SENTENCE'), false, 'the running sentence is the top answer\'s, not repeated');
   });
 
   test('the same running state on Home keeps its watch link, in the running box (LIN-4010)', async (t) => {
-    const c = await mount(t, 'home', {}, { opened: { status: 'running', live: true, headerHtml: '<p>RUN</p>', sessions: RUNNING } });
+    const c = await mount(t, 'home', {}, { opened: { status: 'running', live: true, headerHtml: '<p>RUN</p>', attempts: RUNNING } });
     assert.match(c.innerHTML, /data-testid="opened-task-watch"/);
     assert.equal(c.innerHTML.includes('data-testid="opened-task-started-link"'), false, 'the Go slot does not repeat it');
   });
 
   test('copy-first (no runner): the copy view carries the last-copy line in its own slot', async (t) => {
     const lastCopy = { label: 'Plan', kind: 'plan', at: new Date().toISOString() };
-    const c = await mount(t, 'task', { dispatchEnabled: false }, { opened: { status: 'idle', live: false, headerHtml: '', sessions: PLAN_NEXT }, lastCopy });
+    const c = await mount(t, 'task', { dispatchEnabled: false }, { opened: { status: 'idle', live: false, headerHtml: '', attempts: PLAN_NEXT }, lastCopy });
     assert.match(c.innerHTML, /data-testid="opened-task-write"/, 'the copy-first view writes the prompt');
     assert.match(c.innerHTML, /data-last-copy-slot/);
     assert.match(c.innerHTML, /You copied the Plan prompt/, 'the last copy is read back in the view itself');
@@ -182,7 +182,7 @@ describe('LIN-3975 — the task surface shows the run control, not the state blo
   });
 
   test('swipe keeps its own card: no run control, no task-surface markup', async (t) => {
-    const c = await mount(t, 'swipe', {}, { opened: { status: 'idle', live: false, headerHtml: '', sessions: PLAN_NEXT } });
+    const c = await mount(t, 'swipe', {}, { opened: { status: 'idle', live: false, headerHtml: '', attempts: PLAN_NEXT } });
     assert.equal(c.innerHTML.includes('opened-task-go--main'), false);
     assert.equal(c.innerHTML.includes('data-state-slot'), false);
   });
@@ -207,7 +207,7 @@ function model(over = {}) {
     live: false,
     finished: false,
     question: null,
-    sessions: [],
+    attempts: [],
     // LIN-4103 beat 2: a never-run task offers no guessed step (`nextStep` is the failed stage only, so null here).
     nextStep: null,
     stages: [],
@@ -440,10 +440,10 @@ async function everyPhase(t) {
     }
     phases.push({ name, marker, html: c.innerHTML, own: new Set((c.getAttribute('class') || '').split(/\s+/).filter(Boolean)) });
   };
-  const idle = { status: 'idle', live: false, headerHtml: '', sessions: PLAN_NEXT };
+  const idle = { status: 'idle', live: false, headerHtml: '', attempts: PLAN_NEXT };
   const copyFirst = { dispatchEnabled: false };
   await run('run idle', /data-testid="opened-task-go"/, 'task', {}, { opened: idle });
-  await run('run running', /data-testid="opened-task-started"/, 'task', {}, { opened: { status: 'running', live: true, headerHtml: '', sessions: RUNNING } });
+  await run('run running', /data-testid="opened-task-started"/, 'task', {}, { opened: { status: 'running', live: true, headerHtml: '', attempts: RUNNING } });
   await run('run generating', /generating…/, 'task', {}, { opened: idle, prompt: hangs }, [{ action: 'see-prompt' }]);
   await run('run error', /prompt · error/, 'task', {}, { opened: idle, prompt: fails }, [{ action: 'see-prompt' }]);
   await run('run fresh', /data-prompt-body/, 'task', {}, { opened: idle, prompt: prompt }, [{ action: 'see-prompt' }]);
@@ -522,7 +522,7 @@ describe('LIN-3975 — a staged chat proposal is applied or declined from the ru
   const PROPOSAL = { id: 'prop-1', runId: 'run-9', reason: 'Please post a status update.' };
 
   async function mountWithProposal(t, calls) {
-    const world = await load(t, { opened: { status: 'idle', live: false, headerHtml: '', sessions: PLAN_NEXT }, calls });
+    const world = await load(t, { opened: { status: 'idle', live: false, headerHtml: '', attempts: PLAN_NEXT }, calls });
     const c = world.makeContainer();
     world.PromptSection.init(c, { ...BASE, surface: 'task', proposals: [PROPOSAL] });
     await flush();
@@ -567,7 +567,7 @@ describe('LIN-3975 — a staged chat proposal is applied or declined from the ru
   // LIN-3975 (finding 1): a fold turn proposes after the page loaded. The run control is handed the list again and
   // lists it in place, with no reload; the same handle clears it when the list empties.
   test('a proposal staged after mount is listed in place by setProposals, and cleared the same way', async (t) => {
-    const world = await load(t, { opened: { status: 'idle', live: false, headerHtml: '', sessions: PLAN_NEXT }, calls: [] });
+    const world = await load(t, { opened: { status: 'idle', live: false, headerHtml: '', attempts: PLAN_NEXT }, calls: [] });
     const c = world.makeContainer();
     const handle = world.PromptSection.init(c, { ...BASE, surface: 'task', proposals: [] });
     await flush();

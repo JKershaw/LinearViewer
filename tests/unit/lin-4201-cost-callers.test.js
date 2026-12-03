@@ -143,7 +143,7 @@ describe('the workspace KPIs (S12)', () => {
 });
 
 describe('the run paragraph precompute (S13\'s third entry path)', () => {
-  const session = { sessionId: 's1', loops: [{ loopId: 'root-1', lineageId: 'root-1' }, { loopId: 'f-1', lineageId: 'root-1' }, { loopId: 'other', lineageId: null }] };
+  const session = { runId: 's1', loops: [{ loopId: 'root-1', lineageId: 'root-1' }, { loopId: 'f-1', lineageId: 'root-1' }, { loopId: 'other', lineageId: null }] };
 
   test('builds the run view from the session lineages\' records', async () => {
     // LIN-4226: the hook hands the view the source and the urlKey; the view loads the lineages' records through it.

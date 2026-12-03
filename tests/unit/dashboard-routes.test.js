@@ -14,7 +14,7 @@
  */
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert';
-import { buildTestSummary, buildTestSessionSummary, deriveSessionStatus } from '../../routes/dashboard.js';
+import { buildTestSummary, buildTestRunRollup, deriveRunStatus } from '../../routes/dashboard.js';
 import { NOW_ISO, createDashboardRoutes, makeStores, findRouteLayer, getHandler, makeReqRes, makeRouter, recordsStoreOfChanges } from '../fixtures/dashboard-router.js';
 import { createSessionsFeedCache } from '../../lib/sessions-feed-cache.js';
 import { InMemoryRunSummaryCacheStore } from '../../lib/run-summary-cache.js';
@@ -30,6 +30,7 @@ import { endOpenQuestionsOfTicket } from '../../lib/records/question-facts.js';
 import { REAP_INACTIVITY_MS } from '../../lib/run-liveness.js';
 import { withStepViewByRule } from '../fixtures/step-view-stub.js';
 import { withStep } from '../fixtures/legacy-loop-step.js';
+import { ACTIVE_TAB_WINDOW_MS } from '../../routes/dashboard-run-state.js';
 
 // A timestamp safely past the record window (SD's 7-day REAP_INACTIVITY_MS), so the fixture is `gone`.
 const PAST_REAP_WINDOW_ISO = () => new Date(Date.now() - REAP_INACTIVITY_MS - 24 * 60 * 60 * 1000).toISOString();
@@ -42,7 +43,7 @@ const OLD_ISO = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString();
 // Active. Tests that only care about a session's payload (not its bucket) look
 // it up across both lists.
 function findSession(body, id) {
-  return [...(body.active || []), ...(body.recent || [])].find(s => s.sessionId === id);
+  return [...(body.active || []), ...(body.recent || [])].find(s => s.runId === id);
 }
 
 // ─── Mock dispatch/agentStatus stores ──────────────────────────────────────────────
@@ -495,21 +496,21 @@ describe('GET /api/dashboard/sessions', () => {
     assert.equal(body.recent.length, 1, 'the old terminal session is in the archive');
 
     const live = body.active[0];
-    assert.equal(live.sessionId, 'sess-2');
+    assert.equal(live.runId, 'sess-2');
     assert.equal(live.status, 'in-progress');
     assert.equal(live.terminal, false);
     assert.equal(live.workspaceUrlKey, 'ws-b');
     assert.equal(live.workspaceName, 'Beta');
 
     const done = body.recent[0];
-    assert.equal(done.sessionId, 'sess-1');
+    assert.equal(done.runId, 'sess-1');
     assert.equal(done.status, 'done');
     assert.equal(done.terminal, true);
     assert.equal(done.seedIssue, 'LIN-100');
     assert.deepEqual(done.tasksTouched, ['LIN-100', 'LIN-101']);
     // One worker run → one progress-bar segment (the anchor is excluded).
-    assert.equal(done.runCount, 1);
-    assert.equal(done.runs[0].issueIdentifier, 'LIN-101');
+    assert.equal(done.segmentCount, 1);
+    assert.equal(done.segments[0].issueIdentifier, 'LIN-101');
     // Telemetry runtime is attached (LIN-594).
     assert.ok(done.runtime, 'session carries a runtime telemetry block');
   });
@@ -529,7 +530,7 @@ describe('GET /api/dashboard/sessions', () => {
     await handler(req, res);
 
     assert.equal(res.statusCode, 200);
-    const live = res.jsonBody.active.find(s => s.sessionId === 'sess-4');
+    const live = res.jsonBody.active.find(s => s.runId === 'sess-4');
     assert.ok(live);
     assert.strictEqual(live.taskPosition, null);
   });
@@ -559,7 +560,7 @@ describe('GET /api/dashboard/sessions', () => {
     await handler(req, res);
 
     assert.equal(res.statusCode, 200);
-    const live = res.jsonBody.active.find(s => s.sessionId === 'sess-g');
+    const live = res.jsonBody.active.find(s => s.runId === 'sess-g');
     assert.ok(live, 'expected the general (seedIssue-less) run to surface on the payload at all');
     assert.strictEqual(live.seedIssue, null, 'sanity: this really is the unscoped shape, not a scoped run in disguise');
     assert.deepEqual(live.taskPosition, { count: 1, maxTasks: 3 });
@@ -591,12 +592,12 @@ describe('GET /api/dashboard/sessions', () => {
     await handler(req, res);
 
     assert.equal(res.statusCode, 200);
-    const live = res.jsonBody.active.find(s => s.sessionId === 'sess-g7');
+    const live = res.jsonBody.active.find(s => s.runId === 'sess-g7');
     assert.ok(live, 'expected the general run to surface on the payload');
     assert.equal(live.seedTitle, 'Title LIN-501', 'must skip the title-less anchor and use the first worker\'s title');
   });
 
-  // LIN-2934 (S7, documented/accepted side effect): `sessionIsTerminal`
+  // LIN-2934 (S7, documented/accepted side effect): `runIsTerminal`
   // (routes/dashboard.js) already preferred anchor-loop terminality over an
   // all-loops-terminal fallback — but before R1 a general run had NO anchor
   // loop at all, so it always took the all-loops-terminal (wait for every
@@ -657,7 +658,7 @@ describe('GET /api/dashboard/sessions', () => {
     assert.equal(res.statusCode, 200);
     const sess = findSession(res.jsonBody, 'sess-r');
     assert.ok(sess, 'session is present');
-    const run = sess.runs.find(r => r.loopId === 'w-rich');
+    const run = sess.segments.find(r => r.loopId === 'w-rich');
     assert.ok(run, 'worker run is present');
     // Recap fallback + evidence/metrics for the Level-3 node.
     assert.equal(run.agentSummary, 'all done');
@@ -673,7 +674,7 @@ describe('GET /api/dashboard/sessions', () => {
   // were the one link in the dispatch → telemetry → projection → render chain
   // with no test. Pins that `telemetry.resources` survives to the feed at both
   // levels, and that it degrades to null rather than undefined when absent.
-  test('a kind:"resources" feedback entry reaches the runs[] projection; the session-level one stays inert under lean', async () => {
+  test('a kind:"resources" feedback entry reaches the segments[] projection; the session-level one stays inert under lean', async () => {
     const resourcesPayload = {
       peakRssBytes: 536870912,
       hostMemAvailableBytes: 2147483648,
@@ -709,15 +710,15 @@ describe('GET /api/dashboard/sessions', () => {
     const sess = findSession(res.jsonBody, 'sess-res');
     assert.ok(sess, 'session is present');
 
-    // Per-run widening (routes/dashboard.js runs[] projection). This is the one
+    // Per-run widening (routes/dashboard-feed.js segments[] projection). This is the one
     // that carries data: per-loop telemetry is built from the raw feedback
     // BEFORE the lean drop (lib/pipeline-loops.js), so it survives the feed.
-    const run = sess.runs.find(r => r.loopId === 'w-res');
+    const run = sess.segments.find(r => r.loopId === 'w-res');
     assert.ok(run, 'worker run is present');
     assert.deepEqual(run.resources, resourcesPayload, 'run projects telemetry.resources');
 
     // Session-level widening (routes/dashboard.js session projection) is a NO-OP
-    // on this feed, and not because of anything LIN-1789 did. `_assembleSession`
+    // on this feed, and not because of anything LIN-1789 did. `_assembleRun`
     // builds session telemetry by re-flattening `loop.feedback`, which the lean
     // feed has already emptied (LIN-622) — so every feedback-DERIVED session
     // field is null here. `model` is null for the identical reason (pinned
@@ -746,12 +747,12 @@ describe('GET /api/dashboard/sessions', () => {
     const sess = findSession(res.jsonBody, 'sess-nores');
     assert.ok(sess, 'session is present');
     assert.equal(sess.resources, null, 'session resources is null, not undefined');
-    const run = sess.runs.find(r => r.loopId === 'w-nores');
+    const run = sess.segments.find(r => r.loopId === 'w-nores');
     assert.ok(run, 'worker run is present');
     assert.equal(run.resources, null, 'run resources is null, not undefined');
   });
 
-  // ─── ticketWalk reaches the runs[] projection (LIN-2243) ─────────────────────
+  // ─── ticketWalk reaches the segments[] projection (LIN-2243) ─────────────────────
   // Same shape as the resources widening above: per-run telemetry is built from
   // raw feedback BEFORE the lean drop, so a worker-lane's [ticket] markers
   // survive to the feed on the run; the session-level field is inert on the
@@ -783,14 +784,14 @@ describe('GET /api/dashboard/sessions', () => {
     const sess = findSession(res.jsonBody, 'sess-lane');
     assert.ok(sess, 'session is present');
 
-    const run = sess.runs.find(r => r.loopId === 'w-lane');
+    const run = sess.segments.find(r => r.loopId === 'w-lane');
     assert.ok(run, 'lane worker run is present');
     assert.deepEqual(run.ticketWalk.map(w => [w.identifier, w.state]), [['LIN-2242', 'done'], ['LIN-2243', 'started']]);
 
     assert.equal(sess.ticketWalk, null, 'session-level ticketWalk is inert on the lean feed, same as resources/model');
   });
 
-  // ─── parkedWait reaches the runs[] projection (LIN-2244) ────────────────────
+  // ─── parkedWait reaches the segments[] projection (LIN-2244) ────────────────────
   test('a worker currently parked on a scheduled-wakeup wait projects parkedWait on its run', async () => {
     const parkedWorker = {
       id: 'w-parked', reportsTo: 'sess-parked', issueIdentifier: 'LIN-2244', issueTitle: 'Parked worker',
@@ -815,7 +816,7 @@ describe('GET /api/dashboard/sessions', () => {
     assert.equal(res.statusCode, 200);
     const sess = findSession(res.jsonBody, 'sess-parked');
     assert.ok(sess, 'session is present');
-    const run = sess.runs.find(r => r.loopId === 'w-parked');
+    const run = sess.segments.find(r => r.loopId === 'w-parked');
     assert.ok(run, 'parked worker run is present');
     assert.deepEqual(run.parkedWait, { since: NOW_ISO, latest: NOW_ISO, what: 'a scheduled wakeup' });
   });
@@ -835,7 +836,7 @@ describe('GET /api/dashboard/sessions', () => {
 
     assert.equal(res.statusCode, 200);
     const sess = findSession(res.jsonBody, 'sess-noparked');
-    const run = sess.runs.find(r => r.loopId === 'w-noparked');
+    const run = sess.segments.find(r => r.loopId === 'w-noparked');
     assert.ok(run, 'worker run is present');
     assert.equal(run.parkedWait, null, 'run parkedWait is null, not undefined');
   });
@@ -855,13 +856,13 @@ describe('GET /api/dashboard/sessions', () => {
 
     assert.equal(res.statusCode, 200);
     const sess = findSession(res.jsonBody, 'sess-notick');
-    const run = sess.runs.find(r => r.loopId === 'w-notick');
+    const run = sess.segments.find(r => r.loopId === 'w-notick');
     assert.ok(run, 'worker run is present');
     assert.equal(run.ticketWalk, null, 'run ticketWalk is null, not undefined');
   });
 
-  // ─── issue binding pair reaches the runs[] projection (LIN-3331) ────────────
-  test('runs[] carries issueSource when stamped, sparsely when not', async () => {
+  // ─── issue binding pair reaches the segments[] projection (LIN-3331) ────────────
+  test('segments[] carries issueSource when stamped, sparsely when not', async () => {
     const stamped = { ...workerHistoryItem('w-bind', 'LIN-3331', 'sess-bind'), issueSource: 'linear' };
     const plain = workerHistoryItem('w-plain', 'LIN-3332', 'sess-bind');
     const perWorkspace = {
@@ -878,10 +879,10 @@ describe('GET /api/dashboard/sessions', () => {
 
     assert.equal(res.statusCode, 200);
     const sess = findSession(res.jsonBody, 'sess-bind');
-    const bound = sess.runs.find(r => r.loopId === 'w-bind');
+    const bound = sess.segments.find(r => r.loopId === 'w-bind');
     assert.equal(bound.issueSource, 'linear');
     // Sparse: an unstamped run adds NO key (byte-identical row shape).
-    const bare = sess.runs.find(r => r.loopId === 'w-plain');
+    const bare = sess.segments.find(r => r.loopId === 'w-plain');
     assert.ok(!('issueSource' in bare), 'no issueSource key when unstamped');
   });
 
@@ -905,7 +906,7 @@ describe('GET /api/dashboard/sessions', () => {
     await handler(req, res);
 
     assert.equal(res.statusCode, 200);
-    const s = res.jsonBody.active.find(x => x.sessionId === 'sess-live');
+    const s = res.jsonBody.active.find(x => x.runId === 'sess-live');
     assert.ok(s, 'live session is active');
     assert.equal(s.terminal, false);
     assert.equal(s.statusLine, 'wiring the new route', 'live status line is served on the feed');
@@ -955,7 +956,7 @@ describe('GET /api/dashboard/sessions', () => {
 
     assert.equal(res.statusCode, 200);
     const sess = findSession(res.jsonBody, 'sess-long');
-    const run = sess.runs.find(r => r.loopId === 'w-long');
+    const run = sess.segments.find(r => r.loopId === 'w-long');
     assert.ok(run, 'worker run present');
     assert.equal(run.metrics.length, 6, 'metrics trimmed to the recent tail');
     assert.equal(run.toolPeak, 10, 'peak tool count precomputed across ALL heartbeats');
@@ -972,7 +973,7 @@ describe('GET /api/dashboard/sessions', () => {
   // still report the true peak — only reachable by reading `l.toolPeak`
   // (the digest's own, always-full-window figure), never by recomputing
   // `peakToolCount` over the (now genuinely trimmed) `metrics` list.
-  test('L4: runs[].toolPeak reads the digest peak even when it falls outside the retained metrics window (routes/dashboard.js:720)', async () => {
+  test('L4: segments[].toolPeak reads the digest peak even when it falls outside the retained metrics window (routes/dashboard.js:720)', async () => {
     const oldPeakBeat = { message: '[working] 50 tools/1s · alive', timestamp: new Date(Date.now() - 7 * 60 * 60 * 1000).toISOString() };
     const recentBeats = [];
     for (let i = 1; i <= 9; i++) {
@@ -997,7 +998,7 @@ describe('GET /api/dashboard/sessions', () => {
 
     assert.equal(res.statusCode, 200);
     const sess = findSession(res.jsonBody, 'sess-trimmed');
-    const run = sess.runs.find(r => r.loopId === 'w-trimmed');
+    const run = sess.segments.find(r => r.loopId === 'w-trimmed');
     assert.ok(run, 'worker run present');
     // Sanity: prove retention genuinely trimmed the old peak beat out of the
     // served metrics tail, so a pass below can't come from "nothing was
@@ -1006,16 +1007,16 @@ describe('GET /api/dashboard/sessions', () => {
     assert.equal(run.toolPeak, 50, 'toolPeak must still be exact — read from the digest, not recomputed over the (now-trimmed) metrics list');
   });
 
-  // ─── Lineage identity survives into the runs[] projection (LIN-1487, T1) ─────
+  // ─── Lineage identity survives into the segments[] projection (LIN-1487, T1) ─────
   // LIN-1477 pins `lineageId` DERIVATION (lib/pipeline-loops.js). This pins the
-  // one novel thing S2c adds: the derived id reaches the FEED's runs[] projection
+  // one novel thing S2c adds: the derived id reaches the FEED's segments[] projection
   // so the client can fold on it. Two workers sharing a stepId must project
   // the same lineageId; a worker with no stepId projects lineageId === its
   // own loopId (never null), matching pipeline-loops' `stepId ?? loopId`.
-  test('runs[] carries lineageId — shared stepId folds to one id; absent → loopId (LIN-1487)', async () => {
+  test('segments[] carries lineageId — shared stepId folds to one id; absent → loopId (LIN-1487)', async () => {
     // Two workers in one session sharing a lineage (same stepId), plus a
     // third standalone worker with no stepId. All three are children of the
-    // autopilot anchor, so all three enter runs[].
+    // autopilot anchor, so all three enter segments[].
     const wA = {
       id: 'w-a', reportsTo: 'sess-fold', stepId: 'lineage-root', issueIdentifier: 'LIN-901',
       issueTitle: 'Wake 1', promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO,
@@ -1049,9 +1050,9 @@ describe('GET /api/dashboard/sessions', () => {
     assert.equal(res.statusCode, 200);
     const sess = findSession(res.jsonBody, 'sess-fold');
     assert.ok(sess, 'session present');
-    // Invariant: the fold is presentation-only — runs[] keeps N entries.
-    assert.equal(sess.runCount, 3, 'runs[] stays unfolded — three worker runs');
-    const byId = id => sess.runs.find(r => r.loopId === id);
+    // Invariant: the fold is presentation-only — segments[] keeps N entries.
+    assert.equal(sess.segmentCount, 3, 'segments[] stays unfolded — three worker runs');
+    const byId = id => sess.segments.find(r => r.loopId === id);
     const a = byId('w-a'), b = byId('w-b'), solo = byId('w-solo');
     assert.ok(a && b && solo, 'all three runs projected');
     // Shared stepId → identical lineageId (this is what the client groups on).
@@ -1190,7 +1191,7 @@ describe('GET /api/dashboard/sessions', () => {
   test('a terminal session with a lingering blocked worker is done, NOT waiting (session-level terminal gate)', async () => {
     // The SESSION-level precedence gap (LIN-1005 review): the autopilot ANCHOR
     // finished (agentStatus completed → session terminal), but a SEPARATE worker
-    // loop is still [blocked] with no later [done]. `deriveSessionWaiting` unions
+    // loop is still [blocked] with no later [done]. `deriveRunWaiting` unions
     // across all loops and would report the worker as waiting; the emitted flag
     // must be gated on SESSION terminality so a finished session is never waiting.
     // LIN-4622: "lingering" in the step-state rule's terms is an unfinished worker quiet for longer than 15 minutes
@@ -1221,7 +1222,7 @@ describe('GET /api/dashboard/sessions', () => {
   test('a reply after a [blocked] worker clears the session-level waiting state (LIN-1341 RC2)', async () => {
     // The block-then-replied bug: a worker posts [blocked], then a human follow-up
     // reply (no reportsTo of its own, only followUpTo) resumes and completes
-    // cleanly. Before RC2, deriveSessionWaiting unioned across ALL loops, so the
+    // cleanly. Before RC2, deriveRunWaiting unioned across ALL loops, so the
     // superseded [blocked] loop kept the whole session waiting forever.
     const blockedWorker = {
       id: 'w-br', reportsTo: 'sess-br', issueIdentifier: 'LIN-451', issueTitle: 'Blocked worker',
@@ -1249,7 +1250,7 @@ describe('GET /api/dashboard/sessions', () => {
   });
 
   // ── LIN-2184 (H5, beat 2): decision/decisionCase projection widenings ────────
-  test('LIN-2184: the per-run runs[] entry surfaces decision/decisionCase (H3 loop-level fields, widened through)', async () => {
+  test('LIN-2184: the per-segment segments[] entry surfaces decision/decisionCase (H3 loop-level fields, widened through)', async () => {
     const decisionWorker = {
       id: 'w-dec', reportsTo: 'sess-dec', issueIdentifier: 'LIN-461', issueTitle: 'Decision worker',
       promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken',
@@ -1269,8 +1270,8 @@ describe('GET /api/dashboard/sessions', () => {
     assert.equal(res.statusCode, 200);
     const s = findSession(res.jsonBody, 'sess-dec');
     assert.ok(s, 'session is present');
-    const run = s.runs.find(r => r.loopId === 'w-dec');
-    assert.ok(run, 'the decision-bearing run is in runs[]');
+    const run = s.segments.find(r => r.loopId === 'w-dec');
+    assert.ok(run, 'the decision-bearing run is in segments[]');
     assert.deepEqual(run.decision, { decision_id: 'd-461', question: 'Proceed?' });
     assert.deepEqual(run.decisionCase, ['Considered the schema diff.']);
   });
@@ -1345,12 +1346,12 @@ describe('GET /api/dashboard/sessions', () => {
     await handler(req, res);
 
     assert.equal(res.statusCode, 200);
-    const s = res.jsonBody.recent.find(x => x.sessionId === 'sess-stale');
+    const s = res.jsonBody.recent.find(x => x.runId === 'sess-stale');
     assert.ok(s, 'stale session lands in the archive, not Active');
     assert.equal(s.stale, true);
     assert.equal(s.status, 'stale');
     assert.equal(s.terminal, false, 'stale is derived, never a terminal mutation');
-    assert.ok(!res.jsonBody.active.some(x => x.sessionId === 'sess-stale'), 'stale session is not in Active');
+    assert.ok(!res.jsonBody.active.some(x => x.runId === 'sess-stale'), 'stale session is not in Active');
   });
 
   test('recent child activity un-stales an otherwise-old session (stays Active)', async () => {
@@ -1365,7 +1366,7 @@ describe('GET /api/dashboard/sessions', () => {
     await handler(req, res);
 
     assert.equal(res.statusCode, 200);
-    const s = res.jsonBody.active.find(x => x.sessionId === 'sess-fresh');
+    const s = res.jsonBody.active.find(x => x.runId === 'sess-fresh');
     assert.ok(s, 'a later heartbeat keeps the session in Active');
     assert.equal(s.stale, false);
     assert.equal(s.status, 'in-progress');
@@ -1388,10 +1389,10 @@ describe('GET /api/dashboard/sessions', () => {
     await handler(req, res);
 
     assert.equal(res.statusCode, 200);
-    const inActive = res.jsonBody.active.find(x => x.sessionId === 'sess-rt');
+    const inActive = res.jsonBody.active.find(x => x.runId === 'sess-rt');
     assert.ok(inActive, 'a terminal session within 24h shows in Active');
     assert.equal(inActive.terminal, true, 'it is still terminal — only its bucket changed');
-    assert.ok(!res.jsonBody.recent.some(x => x.sessionId === 'sess-rt'), 'it is not in the archive');
+    assert.ok(!res.jsonBody.recent.some(x => x.runId === 'sess-rt'), 'it is not in the archive');
   });
 
   test('recentKind surfaces the most-recently-active run kind (LIN-631)', async () => {
@@ -1432,8 +1433,8 @@ describe('GET /api/dashboard/sessions', () => {
     const r2 = makeReqRes({ session, query: { offset: '2', limit: '2' } });
     await handler(r2.req, r2.res);
     assert.equal(r2.res.jsonBody.recent.length, 2, 'second page honours offset+limit');
-    const ids1 = new Set(r1.res.jsonBody.recent.map(s => s.sessionId));
-    assert.ok(r2.res.jsonBody.recent.every(s => !ids1.has(s.sessionId)), 'pages do not overlap');
+    const ids1 = new Set(r1.res.jsonBody.recent.map(s => s.runId));
+    assert.ok(r2.res.jsonBody.recent.every(s => !ids1.has(s.runId)), 'pages do not overlap');
   });
 
   test('one failing workspace store does not blank the whole feed', async () => {
@@ -1495,8 +1496,8 @@ describe('GET /api/dashboard/sessions', () => {
     await handler(second.req, second.res);
     assert.equal(second.res.statusCode, 200);
     assert.deepEqual(
-      second.res.jsonBody.recent.map(s => s.sessionId),
-      first.res.jsonBody.recent.map(s => s.sessionId),
+      second.res.jsonBody.recent.map(s => s.runId),
+      first.res.jsonBody.recent.map(s => s.runId),
       'second poll returns the same feed'
     );
     assert.equal(historyReads, 1, 'second poll within TTL is served from cache (no re-scan)');
@@ -1530,7 +1531,7 @@ describe('lineage-aware activity clock (LIN-1477)', () => {
     await handler(req, res);
 
     assert.equal(res.statusCode, 200);
-    const s = res.jsonBody.active.find(x => x.sessionId === 'sess-lineage');
+    const s = res.jsonBody.active.find(x => x.runId === 'sess-lineage');
     assert.ok(s, 'the lineage heartbeat keeps the session in Active, not Archive');
     assert.equal(s.stale, false, 'not marked stale while its lineage is beating (LIN-1469 C3)');
     assert.equal(s.status, 'in-progress');
@@ -1554,10 +1555,10 @@ describe('lineage-aware activity clock (LIN-1477)', () => {
     await handler(req, res);
 
     assert.equal(res.statusCode, 200);
-    const s = res.jsonBody.recent.find(x => x.sessionId === 'sess-lineage-2');
+    const s = res.jsonBody.recent.find(x => x.runId === 'sess-lineage-2');
     assert.ok(s, 'no rescue: session lands in the archive');
     assert.equal(s.stale, true, 'a lineage with no recent beat still goes stale — proves the wiring reads timestamps, not just sibling presence');
-    assert.ok(!res.jsonBody.active.some(x => x.sessionId === 'sess-lineage-2'));
+    assert.ok(!res.jsonBody.active.some(x => x.runId === 'sess-lineage-2'));
   });
 
   // LIN-2182 review ledger 1. The two tests above pin the lineage clock against a
@@ -1591,9 +1592,9 @@ describe('lineage-aware activity clock (LIN-1477)', () => {
     await handler(req, res);
 
     assert.equal(res.statusCode, 200);
-    assert.ok(!res.jsonBody.active.some(x => x.sessionId === 'sess-lineage-3'),
+    assert.ok(!res.jsonBody.active.some(x => x.runId === 'sess-lineage-3'),
       'decision prose must not float the activity clock into the Active bucket');
-    const s = res.jsonBody.recent.find(x => x.sessionId === 'sess-lineage-3');
+    const s = res.jsonBody.recent.find(x => x.runId === 'sess-lineage-3');
     assert.ok(s, 'the session lands in the archive, as it would with no late entry at all');
     assert.equal(s.stale, true, 'still stale — a question awaiting a human is not activity');
   });
@@ -1689,11 +1690,11 @@ describe('descendant recency rollup (LIN-1314)', () => {
     await handler(req, res);
 
     assert.equal(res.statusCode, 200);
-    const parent = res.jsonBody.active.find(s => s.sessionId === 'sess-p2');
+    const parent = res.jsonBody.active.find(s => s.runId === 'sess-p2');
     assert.ok(parent, 'the parent stays in Active thanks to the active grandchild');
     assert.equal(parent.stale, false);
     assert.equal(parent.status, 'in-progress');
-    assert.ok(!res.jsonBody.recent.some(s => s.sessionId === 'sess-p2'), 'the parent is not archived');
+    assert.ok(!res.jsonBody.recent.some(s => s.runId === 'sess-p2'), 'the parent is not archived');
   });
 
   test('a session with no descendant sessions is left byte-identical (no-op path)', async () => {
@@ -1774,7 +1775,7 @@ describe('GET /api/dashboard/sessions — materialized read-model (LIN-623)', ()
     const router = createDashboardRoutes({
       workspaceFromUrl: (req, res, next) => next(),
       ...throwingStores,
-      observationSessionsStore: { async findByWorkspace(urlKey) { return urlKey === 'ws-a' ? { sessions, backfilledAt: new Date() } : { sessions: [], backfilledAt: null }; } },
+      observationSessionsStore: { async findByWorkspace(urlKey) { return urlKey === 'ws-a' ? { runs: sessions, backfilledAt: new Date() } : { runs: [], backfilledAt: null }; } },
       observationMaterializer: { backfillWorkspace() { throw new Error('no backfill on a hit'); } },
       runSummaryCacheStore: new InMemoryRunSummaryCacheStore(),
       sessionSummaryCacheStore: new InMemorySessionSummaryCacheStore(),
@@ -1788,7 +1789,7 @@ describe('GET /api/dashboard/sessions — materialized read-model (LIN-623)', ()
     assert.equal(res.statusCode, 200);
     assert.equal(res.jsonBody.counts.total, 1, 'served the derived session without reading the live stores');
     const all = [...res.jsonBody.active, ...res.jsonBody.recent];
-    assert.equal(all[0].sessionId, 'sess-a');
+    assert.equal(all[0].runId, 'sess-a');
     assert.equal(all[0].workspaceUrlKey, 'ws-a');
   });
 
@@ -1819,7 +1820,7 @@ describe('GET /api/dashboard/sessions — materialized read-model (LIN-623)', ()
     const router = createDashboardRoutes({
       workspaceFromUrl: (req, res, next) => next(),
       ...throwingStores, // proves the Autopilot feed reads the materialized store, not live
-      observationSessionsStore: { async findByWorkspace(urlKey) { return urlKey === 'ws-a' ? { sessions, backfilledAt: new Date() } : { sessions: [], backfilledAt: null }; } },
+      observationSessionsStore: { async findByWorkspace(urlKey) { return urlKey === 'ws-a' ? { runs: sessions, backfilledAt: new Date() } : { runs: [], backfilledAt: null }; } },
       observationMaterializer: { backfillWorkspace() { throw new Error('no backfill on a hit'); } },
       runSummaryCacheStore: new InMemoryRunSummaryCacheStore(),
       sessionSummaryCacheStore: new InMemorySessionSummaryCacheStore(),
@@ -1833,7 +1834,7 @@ describe('GET /api/dashboard/sessions — materialized read-model (LIN-623)', ()
     assert.equal(res.statusCode, 200);
     const all = [...res.jsonBody.active, ...res.jsonBody.recent];
     assert.equal(all.length, 1, 'the default Autopilot feed renders the drip-fed thread as one card, not three');
-    assert.equal(all[0].sessionId, 'ap-1');
+    assert.equal(all[0].runId, 'ap-1');
   });
 
   test('read-miss falls back to the live path AND kicks a one-time background backfill', async () => {
@@ -1843,7 +1844,7 @@ describe('GET /api/dashboard/sessions — materialized read-model (LIN-623)', ()
     const router = createDashboardRoutes({
       workspaceFromUrl: (req, res, next) => next(),
       dispatchQueueStore, agentStatusStore,
-      observationSessionsStore: { async findByWorkspace() { return { sessions: [], backfilledAt: null }; } }, // miss: empty + unbackfilled
+      observationSessionsStore: { async findByWorkspace() { return { runs: [], backfilledAt: null }; } }, // miss: empty + unbackfilled
       observationMaterializer: { backfillWorkspace(urlKey) { backfilled.push(urlKey); return Promise.resolve(); } },
       runSummaryCacheStore: new InMemoryRunSummaryCacheStore(),
       sessionSummaryCacheStore: new InMemorySessionSummaryCacheStore(),
@@ -1863,7 +1864,7 @@ describe('GET /api/dashboard/sessions — materialized read-model (LIN-623)', ()
     const router = createDashboardRoutes({
       workspaceFromUrl: (req, res, next) => next(),
       ...throwingStores, // proves the live path is never read
-      observationSessionsStore: { async findByWorkspace() { return { sessions: [], backfilledAt: new Date() }; } }, // empty, but backfilled
+      observationSessionsStore: { async findByWorkspace() { return { runs: [], backfilledAt: new Date() }; } }, // empty, but backfilled
       observationMaterializer: { backfillWorkspace() { throw new Error('no re-backfill for a known-empty workspace'); } },
       runSummaryCacheStore: new InMemoryRunSummaryCacheStore(),
       sessionSummaryCacheStore: new InMemorySessionSummaryCacheStore(),
@@ -1928,7 +1929,7 @@ describe('GET /api/dashboard/sessions — Sessions view (LIN-1194)', () => {
     const sess = makeReqRes({ session: wsSession, query: { view: 'sessions' } });
     await handler(sess.req, sess.res);
     assert.equal(sess.res.jsonBody.view, 'sessions');
-    const s = sess.res.jsonBody.active.find(x => x.sessionId === 'm1');
+    const s = sess.res.jsonBody.active.find(x => x.runId === 'm1');
     assert.ok(s, 'standalone running session is in-flight/active');
     assert.equal(s.standalone, true);
     assert.equal(s.taken, true);
@@ -1948,8 +1949,8 @@ describe('GET /api/dashboard/sessions — Sessions view (LIN-1194)', () => {
     const handler = sessionsHandler(router);
     const sess = makeReqRes({ session: wsSession, query: { view: 'sessions' } });
     await handler(sess.req, sess.res);
-    assert.ok(sess.res.jsonBody.active.find(x => x.sessionId === 't1'), 'touched within 24h, so Active');
-    assert.equal(sess.res.jsonBody.recent.find(x => x.sessionId === 't1'), undefined);
+    assert.ok(sess.res.jsonBody.active.find(x => x.runId === 't1'), 'touched within 24h, so Active');
+    assert.equal(sess.res.jsonBody.recent.find(x => x.runId === 't1'), undefined);
   });
 
   test('a standalone session untouched for over a day is archived on the Sessions source (LIN-3983)', async () => {
@@ -1958,8 +1959,8 @@ describe('GET /api/dashboard/sessions — Sessions view (LIN-1194)', () => {
     const handler = sessionsHandler(router);
     const sess = makeReqRes({ session: wsSession, query: { view: 'sessions' } });
     await handler(sess.req, sess.res);
-    assert.equal(sess.res.jsonBody.active.find(x => x.sessionId === 't2'), undefined);
-    assert.ok(sess.res.jsonBody.recent.find(x => x.sessionId === 't2'), 'an old finished standalone is archived');
+    assert.equal(sess.res.jsonBody.active.find(x => x.runId === 't2'), undefined);
+    assert.ok(sess.res.jsonBody.recent.find(x => x.runId === 't2'), 'an old finished standalone is archived');
   });
 
   test('a waiting session names every loop it waits on, and a finished one names none (LIN-3983)', async () => {
@@ -2012,7 +2013,7 @@ describe('GET /api/dashboard/sessions — Sessions view (LIN-1194)', () => {
     const b = makeReqRes({ session: wsSession, query: {} });
     await sessionsHandler(withStandalone)(b.req, b.res);
 
-    const ids = (body) => [...(body.active || []), ...(body.recent || [])].map(s => s.sessionId).sort();
+    const ids = (body) => [...(body.active || []), ...(body.recent || [])].map(s => s.runId).sort();
     assert.deepEqual(ids(a.res.jsonBody), ['ap1'], 'only the autopilot session, no standalone');
     assert.deepEqual(ids(b.res.jsonBody), ['ap1'], 'the standalone session did NOT leak into Autopilot');
   });
@@ -2146,55 +2147,55 @@ describe('buildTestSummary', () => {
   });
 });
 
-// ─── deriveSessionStatus (LIN-749) ───────────────────────────────────────────
+// ─── deriveRunStatus (LIN-749) ───────────────────────────────────────────
 
-describe('deriveSessionStatus', () => {
+describe('deriveRunStatus', () => {
   test('stale wins first (a stale session is never terminal)', () => {
-    assert.equal(deriveSessionStatus({ terminal: false, stale: true, hasError: true }), 'stale');
+    assert.equal(deriveRunStatus({ terminal: false, stale: true, hasError: true }), 'stale');
   });
 
   test('a non-terminal, non-stale session is in-progress', () => {
-    assert.equal(deriveSessionStatus({ terminal: false, stale: false, hasError: false }), 'in-progress');
+    assert.equal(deriveRunStatus({ terminal: false, stale: false, hasError: false }), 'in-progress');
   });
 
   test('a clean terminal session is done', () => {
-    assert.equal(deriveSessionStatus({ terminal: true, stale: false, hasError: false }), 'done');
+    assert.equal(deriveRunStatus({ terminal: true, stale: false, hasError: false }), 'done');
   });
 
   test('a terminal session with an errored run is error when the task is not done', () => {
-    assert.equal(deriveSessionStatus({ terminal: true, stale: false, hasError: true }), 'error');
+    assert.equal(deriveRunStatus({ terminal: true, stale: false, hasError: true }), 'error');
   });
 
   test('a terminal+errored session whose task is now done is done-with-warning', () => {
-    assert.equal(deriveSessionStatus({ terminal: true, stale: false, hasError: true, taskDone: true }), 'done-with-warning');
+    assert.equal(deriveRunStatus({ terminal: true, stale: false, hasError: true, taskDone: true }), 'done-with-warning');
   });
 
   test('taskDone is inert without an error (a clean done stays done)', () => {
-    assert.equal(deriveSessionStatus({ terminal: true, stale: false, hasError: false, taskDone: true }), 'done');
+    assert.equal(deriveRunStatus({ terminal: true, stale: false, hasError: false, taskDone: true }), 'done');
   });
 
   test('taskDone defaults to false (the per-poll feed never supplies it)', () => {
     // The cost-contract call site omits taskDone entirely; it must degrade to error.
-    assert.equal(deriveSessionStatus({ terminal: true, stale: false, hasError: true }), 'error');
+    assert.equal(deriveRunStatus({ terminal: true, stale: false, hasError: true }), 'error');
   });
 
   // ── waiting (LIN-1005) ──────────────────────────────────────────────────────
   test('a non-terminal waiting session is waiting', () => {
-    assert.equal(deriveSessionStatus({ terminal: false, stale: false, hasError: false, waiting: true }), 'waiting');
+    assert.equal(deriveRunStatus({ terminal: false, stale: false, hasError: false, waiting: true }), 'waiting');
   });
 
   test('waiting defaults to false (existing call sites stay in-progress)', () => {
-    assert.equal(deriveSessionStatus({ terminal: false, stale: false, hasError: false }), 'in-progress');
+    assert.equal(deriveRunStatus({ terminal: false, stale: false, hasError: false }), 'in-progress');
   });
 
   test('terminal wins over waiting (a finished session is never waiting)', () => {
     // [blocked] is non-terminal, but if the session is actually terminal, done wins.
-    assert.equal(deriveSessionStatus({ terminal: true, stale: false, hasError: false, waiting: true }), 'done');
-    assert.equal(deriveSessionStatus({ terminal: true, stale: false, hasError: true, waiting: true }), 'error');
+    assert.equal(deriveRunStatus({ terminal: true, stale: false, hasError: false, waiting: true }), 'done');
+    assert.equal(deriveRunStatus({ terminal: true, stale: false, hasError: true, waiting: true }), 'error');
   });
 
   test('stale wins over waiting (a day-dead session is not shown as waiting)', () => {
-    assert.equal(deriveSessionStatus({ terminal: false, stale: true, hasError: false, waiting: true }), 'stale');
+    assert.equal(deriveRunStatus({ terminal: false, stale: true, hasError: false, waiting: true }), 'stale');
   });
 });
 
@@ -2214,8 +2215,8 @@ describe('session-summary endpoint', () => {
 
   test('404 when the session is not found', async () => {
     const router = makeRouter({ 'ws-a': { history: [], live: [], agentStatus: [] } });
-    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/session-summary/:sessionId');
-    const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { sessionId: 'nope' } });
+    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/session-summary/:runId');
+    const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { runId: 'nope' } });
     await handler(req, res);
     assert.equal(res.statusCode, 404);
   });
@@ -2228,17 +2229,17 @@ describe('session-summary endpoint', () => {
     process.env.NODE_ENV = 'test';
     try {
       const session = {
-        sessionId: 'sess-1', seedIssue: 'LIN-100', tasksTouched: ['LIN-100', 'LIN-101'],
+        runId: 'sess-1', seedIssue: 'LIN-100', tasksTouched: ['LIN-100', 'LIN-101'],
         dispatchedAt: NOW_ISO, completedAt: NOW_ISO,
         // LIN-4623: the stored loop carries its step view, as the materializer stores it.
         loops: [withStep({ loopId: 'sess-1', kind: 'autopilot', issueIdentifier: 'LIN-100', agentState: 'complete', terminalStatus: 'done', terminalCompletedAt: NOW_ISO })]
       };
       let getCalls = 0;
-      const observationSessionsStore = { async getSession() { getCalls++; return session; } };
+      const observationSessionsStore = { async getRun() { getCalls++; return session; } };
       const cache = new InMemorySessionSummaryCacheStore();
       const router = makeRouter({ 'ws-a': { history: [], live: [], agentStatus: [] } }, { sessionSummaryCacheStore: cache, observationSessionsStore });
-      const handler = getHandler(router, 'post', '/workspace/:urlKey/api/dashboard/session-summary/:sessionId');
-      const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { sessionId: 'sess-1' } });
+      const handler = getHandler(router, 'post', '/workspace/:urlKey/api/dashboard/session-summary/:runId');
+      const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { runId: 'sess-1' } });
       await handler(req, res);
 
       assert.equal(getCalls, 1, 'read-model point-read used for the summary lookup');
@@ -2255,8 +2256,8 @@ describe('session-summary endpoint', () => {
       const calls = [];
       const freeTierStore = { async tryUse(urlKey) { calls.push(urlKey); return DENIED_RECORD; } };
       const router = makeRouter(terminalSessionWorkspace(), { freeTierStore });
-      const handler = getHandler(router, 'post', '/workspace/:urlKey/api/dashboard/session-summary/:sessionId');
-      const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { sessionId: 'sess-1' } });
+      const handler = getHandler(router, 'post', '/workspace/:urlKey/api/dashboard/session-summary/:runId');
+      const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { runId: 'sess-1' } });
       await handler(req, res);
       assert.equal(res.statusCode, 429);
       assert.equal(JSON.stringify(res.jsonBody), DENIED_429_BODY);
@@ -2270,8 +2271,8 @@ describe('session-summary endpoint', () => {
     try {
       const cache = new InMemorySessionSummaryCacheStore();
       const router = makeRouter(terminalSessionWorkspace(), { sessionSummaryCacheStore: cache });
-      const handler = getHandler(router, 'post', '/workspace/:urlKey/api/dashboard/session-summary/:sessionId');
-      const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { sessionId: 'sess-1' } });
+      const handler = getHandler(router, 'post', '/workspace/:urlKey/api/dashboard/session-summary/:runId');
+      const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { runId: 'sess-1' } });
       await handler(req, res);
       assert.equal(res.statusCode, 200);
       assert.equal(res.jsonBody.status, 'fresh');
@@ -2295,11 +2296,11 @@ describe('session-summary endpoint', () => {
     try {
       const cache = new InMemorySessionSummaryCacheStore();
       const router = makeRouter(terminalSessionWorkspace(), { sessionSummaryCacheStore: cache });
-      const post = getHandler(router, 'post', '/workspace/:urlKey/api/dashboard/session-summary/:sessionId');
-      const r1 = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { sessionId: 'sess-1' } });
+      const post = getHandler(router, 'post', '/workspace/:urlKey/api/dashboard/session-summary/:runId');
+      const r1 = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { runId: 'sess-1' } });
       await post(r1.req, r1.res);
-      const get = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/session-summary/:sessionId');
-      const r2 = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { sessionId: 'sess-1' } });
+      const get = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/session-summary/:runId');
+      const r2 = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { runId: 'sess-1' } });
       await get(r2.req, r2.res);
       assert.equal(r2.res.statusCode, 200);
       assert.equal(r2.res.jsonBody.status, 'cached');
@@ -2311,8 +2312,8 @@ describe('session-summary endpoint', () => {
 
   test('GET ?cachedOnly returns 204 on a cache miss (no generation)', async () => {
     const router = makeRouter(terminalSessionWorkspace());
-    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/session-summary/:sessionId');
-    const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { sessionId: 'sess-1' }, query: { cachedOnly: '1' } });
+    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/session-summary/:runId');
+    const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { runId: 'sess-1' }, query: { cachedOnly: '1' } });
     await handler(req, res);
     assert.equal(res.statusCode, 204);
   });
@@ -2330,8 +2331,8 @@ describe('session-summary endpoint', () => {
       }
     };
     const router = makeRouter(perWorkspace, { runSummaryCacheStore: runCache, sessionSummaryCacheStore: sessCache });
-    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/session-summary/:sessionId');
-    const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { sessionId: 'sess-2' } });
+    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/session-summary/:runId');
+    const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { runId: 'sess-2' } });
     await handler(req, res);
     assert.equal(res.statusCode, 200);
     assert.equal(res.jsonBody.status, 'live');
@@ -2359,8 +2360,8 @@ describe('session-summary endpoint', () => {
       }
     };
     const router = makeRouter(perWorkspace);
-    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/session-summary/:sessionId');
-    const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { sessionId: 'sess-live' } });
+    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/session-summary/:runId');
+    const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { runId: 'sess-live' } });
     await handler(req, res);
     assert.equal(res.statusCode, 200);
     assert.equal(res.jsonBody.status, 'live');
@@ -2403,21 +2404,21 @@ describe('session-context endpoint', () => {
 
   test('404 when the session is not found', async () => {
     const router = makeRouter({ 'ws-a': { history: [], live: [], agentStatus: [] } }, { issues: issueSet() });
-    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/session-context/:sessionId');
-    const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { sessionId: 'nope' } });
+    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/session-context/:runId');
+    const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { runId: 'nope' } });
     await handler(req, res);
     assert.equal(res.statusCode, 404);
   });
 
   test('returns a provenance-tagged session graph for the touched tasks', async () => {
     const router = makeRouter(terminalSessionWorkspace(), { issues: issueSet() });
-    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/session-context/:sessionId');
-    const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { sessionId: 'sess-1' } });
+    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/session-context/:runId');
+    const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { runId: 'sess-1' } });
     await handler(req, res);
 
     assert.equal(res.statusCode, 200);
     const body = res.jsonBody;
-    assert.equal(body.sessionId, 'sess-1');
+    assert.equal(body.runId, 'sess-1');
     assert.equal(body.seedIssue, 'LIN-100');
     assert.deepEqual(body.tasksTouched, ['LIN-100', 'LIN-101']);
     // The graph carries one node per touched task, seed first, each tagged.
@@ -2429,7 +2430,7 @@ describe('session-context endpoint', () => {
     assert.equal(child.parent.identifier, 'LIN-100');
   });
 
-  // LIN-2934 (S6): `pointReadSession` (this endpoint's issue-scoped point-read,
+  // LIN-2934 (S6): `pointReadRun` (this endpoint's issue-scoped point-read,
   // used whenever `observationSessionsStore` misses/is absent) must build a
   // GENERAL run's session with the SAME anchor-aware construction as the feed
   // (`getRunsForIssues`'s `extraItems`) — not the old orphan shape, which
@@ -2480,8 +2481,8 @@ describe('session-context endpoint', () => {
       getOpenRouterSource: () => 'env',
       getDeployInfo: () => ({})
     });
-    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/session-context/:sessionId');
-    const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { sessionId: 'sess-g6' } });
+    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/session-context/:runId');
+    const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { runId: 'sess-g6' } });
     await handler(req, res);
 
     assert.equal(res.statusCode, 200, 'the general-run session must be found at all, not 404');
@@ -2492,7 +2493,7 @@ describe('session-context endpoint', () => {
 
   test('400 when sessionId is missing', async () => {
     const router = makeRouter(terminalSessionWorkspace(), { issues: issueSet() });
-    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/session-context/:sessionId');
+    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/session-context/:runId');
     const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: {} });
     await handler(req, res);
     assert.equal(res.statusCode, 400);
@@ -2503,17 +2504,17 @@ describe('session-context endpoint', () => {
   // stores EMPTY — reconstruction would 404, the read-model hit must 200.
   test('serves from the read-model point-read, skipping workspace reconstruction (LIN-632)', async () => {
     const session = {
-      sessionId: 'sess-1', seedIssue: 'LIN-100', tasksTouched: ['LIN-100', 'LIN-101'],
+      runId: 'sess-1', seedIssue: 'LIN-100', tasksTouched: ['LIN-100', 'LIN-101'],
       dispatchedAt: NOW_ISO, completedAt: NOW_ISO, loops: []
     };
     let getCalls = 0;
     const observationSessionsStore = {
-      async getSession(urlKey, sessionId) { getCalls++; return (urlKey === 'ws-a' && sessionId === 'sess-1') ? session : null; }
+      async getRun(urlKey, runId) { getCalls++; return (urlKey === 'ws-a' && runId === 'sess-1') ? session : null; }
     };
     // EMPTY stores → any reconstruction attempt finds no session and 404s.
     const router = makeRouter({ 'ws-a': { history: [], live: [], agentStatus: [] } }, { issues: issueSet(), observationSessionsStore });
-    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/session-context/:sessionId');
-    const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { sessionId: 'sess-1' } });
+    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/session-context/:runId');
+    const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { runId: 'sess-1' } });
     await handler(req, res);
 
     assert.equal(getCalls, 1, 'read-model point-read was used');
@@ -2526,10 +2527,10 @@ describe('session-context endpoint', () => {
 
   // LIN-632: a read-model MISS must still fall back to live reconstruction.
   test('falls back to workspace reconstruction when the read-model misses (LIN-632)', async () => {
-    const observationSessionsStore = { async getSession() { return null; } };
+    const observationSessionsStore = { async getRun() { return null; } };
     const router = makeRouter(terminalSessionWorkspace(), { issues: issueSet(), observationSessionsStore });
-    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/session-context/:sessionId');
-    const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { sessionId: 'sess-1' } });
+    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/session-context/:runId');
+    const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { runId: 'sess-1' } });
     await handler(req, res);
 
     assert.equal(res.statusCode, 200, 'reconstruction backstop served the session');
@@ -2634,11 +2635,11 @@ describe('workspace-wide reads arm a keepalive heartbeat (LIN-615)', () => {
   });
 });
 
-// ─── buildTestSessionSummary (pure) ───────────────────────────────────────────
+// ─── buildTestRunRollup (pure) ───────────────────────────────────────────
 
-describe('buildTestSessionSummary', () => {
+describe('buildTestRunRollup', () => {
   test('rolls tasks into a present-tense status line and highlights', () => {
-    const s = buildTestSessionSummary({ sessionId: 'sess-9', tasksTouched: ['LIN-1', 'LIN-2'] });
+    const s = buildTestRunRollup({ runId: 'sess-9', tasksTouched: ['LIN-1', 'LIN-2'] });
     assert.match(s.outcome, /sess-9/);
     assert.match(s.outcome, /2 tasks/);
     assert.match(s.statusLine, /2 tasks/);
@@ -2646,8 +2647,8 @@ describe('buildTestSessionSummary', () => {
   });
 
   test('handles a single task and a missing task list', () => {
-    assert.match(buildTestSessionSummary({ sessionId: 's', tasksTouched: ['LIN-1'] }).outcome, /1 task\b/);
-    assert.match(buildTestSessionSummary({ sessionId: 's' }).outcome, /0 tasks/);
+    assert.match(buildTestRunRollup({ runId: 's', tasksTouched: ['LIN-1'] }).outcome, /1 task\b/);
+    assert.match(buildTestRunRollup({ runId: 's' }).outcome, /0 tasks/);
   });
 });
 
@@ -2705,7 +2706,7 @@ describe('GET /observation/run/:runId — the page through the route (LIN-1003)'
     assert.ok(!/sess-context-section|sess-ctx-|session-(?:brief|recap)/.test(html), 'no brief/recap panel or Task context');
   });
 
-  test('LIN-1801: the anchor loop\'s issueTitle is threaded into renderSessionPage and rendered on the page', async () => {
+  test('LIN-1801: the anchor loop\'s issueTitle is threaded into renderRunPage and rendered on the page', async () => {
     const router = makeSessionRouter();
     const res = await driveSessionPage(router);
 
@@ -2830,7 +2831,7 @@ describe('GET /observation/run/:runId — stored run paragraph, read-only (LIN-3
 describe('GET /observation/run/:runId — waiting banner clears after a reply (LIN-1341 RC2)', () => {
   test('a reply after a [blocked] worker clears the session-page waiting banner', async () => {
     // Same scenario as the feed-level RC2 test, driven through the per-session
-    // page instead — `deriveSessionWaiting` is the single shared truth for both
+    // page instead — `deriveRunWaiting` is the single shared truth for both
     // surfaces (routes/dashboard.js), so this pins that the fix composes there too.
     const blockedWorker = {
       id: 'w-sp', reportsTo: 'sess-sp', issueIdentifier: 'LIN-461', issueTitle: 'Blocked worker',
@@ -3139,8 +3140,8 @@ describe('sibling :id-keyed handlers are issue-scoped, no whole-workspace scan (
     try {
       const stores = scopedStore(terminalSessionItems());
       const router = makeScopedRouter(stores);
-      const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/session-summary/:sessionId');
-      const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { sessionId: 'sess-ss' } });
+      const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/session-summary/:runId');
+      const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { runId: 'sess-ss' } });
       await handler(req, res);
       assert.equal(res.statusCode, 200, 'summarised the terminal session');
       assert.equal(res.jsonBody.live, false);
@@ -3155,15 +3156,15 @@ describe('sibling :id-keyed handlers are issue-scoped, no whole-workspace scan (
   test('session-context resolves the session via issue-scoped reads only', async () => {
     const stores = scopedStore(terminalSessionItems());
     const router = makeScopedRouter(stores);
-    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/session-context/:sessionId');
+    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/session-context/:runId');
     const { req, res } = makeReqRes({
       session: { ...ENABLED, workspaces: [{ urlKey: 'ws-a', name: 'Alpha' }] },
       workspace: { urlKey: 'ws-a' },
-      params: { sessionId: 'sess-ss' }
+      params: { runId: 'sess-ss' }
     });
     await handler(req, res);
     assert.equal(res.statusCode, 200, 'built the session context');
-    assert.equal(res.jsonBody.sessionId, 'sess-ss');
+    assert.equal(res.jsonBody.runId, 'sess-ss');
     assert.deepEqual(stores.unscoped, [], 'no unscoped (whole-workspace) read on the context lookup');
     assert.ok(stores.getItemStatusCalls >= 1, 'the session root is fetched by id (issue derivation)');
   });
@@ -3196,8 +3197,8 @@ describe('sibling :id-keyed handlers are issue-scoped, no whole-workspace scan (
   test('session-summary cachedOnly peek for a stale/unresolvable session 204s WITHOUT a whole-workspace read', async () => {
     const stores = scopedStore({ live: [], history: [], agentStatus: [] });
     const router = makeScopedRouter(stores);
-    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/session-summary/:sessionId');
-    const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { sessionId: 'stale-nonexistent' }, query: { cachedOnly: '1' } });
+    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/session-summary/:runId');
+    const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { runId: 'stale-nonexistent' }, query: { cachedOnly: '1' } });
     await handler(req, res);
     assert.equal(res.statusCode, 204, 'peek miss → 204 (client leaves the generate affordance)');
     assert.deepEqual(stores.unscoped, [], 'NO whole-workspace read paid for a stale peek (the LIN-1022 H12)');
@@ -3220,8 +3221,8 @@ describe('sibling :id-keyed handlers are issue-scoped, no whole-workspace scan (
   test('a non-peek session-summary miss still pays the whole-workspace fallback (then 404s)', async () => {
     const stores = scopedStore({ live: [], history: [], agentStatus: [] });
     const router = makeScopedRouter(stores);
-    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/session-summary/:sessionId');
-    const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { sessionId: 'stale-nonexistent' } });
+    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/session-summary/:runId');
+    const { req, res } = makeReqRes({ session: ENABLED, workspace: { urlKey: 'ws-a' }, params: { runId: 'stale-nonexistent' } });
     await handler(req, res);
     assert.equal(res.statusCode, 404, 'non-peek miss → 404');
     assert.ok(stores.unscoped.length > 0, 'the whole-workspace fallback ran for the non-peek request');
@@ -3231,7 +3232,7 @@ describe('sibling :id-keyed handlers are issue-scoped, no whole-workspace scan (
 // ─── Bounded server-side feed hydration (LIN-1258, Axis B) ───────────────────
 //
 // The feed now hydrates the touched SEED task's live done-state for eligible
-// sessions and feeds a real `taskDone` into `deriveSessionStatus`, so an errored
+// sessions and feeds a real `taskDone` into `deriveRunStatus`, so an errored
 // terminal session whose task is Done shows `done-with-warning` on the COLLAPSED
 // card without a drill-in — while honouring the no-Linear-read-per-poll contract
 // via a per-poll cap and a 60s TTL cache. These tests drive the real
@@ -3264,7 +3265,7 @@ describe('bounded feed hydration (LIN-1258)', () => {
     return { history, agentStatus: [agentStatusDone(sessionId, seedIdent)] };
   }
   // Pass-through feed cache: always re-runs the producer, so a second poll really
-  // re-enters mergeSessions and the read count reflects the task-done cache alone.
+  // re-enters mergeRuns and the read count reflects the task-done cache alone.
   function passThroughFeedCache() {
     return { keyFor: () => 'k', get: async (_k, producer) => producer() };
   }
@@ -3328,7 +3329,7 @@ describe('bounded feed hydration (LIN-1258)', () => {
     const body = await poll(router, workspaces);
     assert.equal(reads, 1, 'exactly ONE read — only the terminal+error session, never the done or live one');
 
-    const byId = Object.fromEntries(allSessions(body).map(s => [s.sessionId, s]));
+    const byId = Object.fromEntries(allSessions(body).map(s => [s.runId, s]));
     assert.equal(byId['sess-err'].status, 'done-with-warning', 'errored+done session is upgraded server-side (collapsed-card fix)');
     assert.equal(byId['sess-done'].status, 'done', 'clean terminal session unchanged, no read');
     assert.equal(byId['sess-live'].status, 'in-progress', 'live session unchanged, no read');
@@ -3374,14 +3375,14 @@ describe('bounded feed hydration (LIN-1258)', () => {
     assert.equal(allSessions(first).filter(s => s.status === 'done-with-warning').length, 2);
 
     // Second poll immediately after (well within the 60s TTL): the feed re-runs
-    // mergeSessions (pass-through cache) but every task is served from the 60s
+    // mergeRuns (pass-through cache) but every task is served from the 60s
     // task-done cache — no additional backend reads.
     const second = await poll(router, workspaces);
     assert.equal(reads, 2, 'no additional Linear reads on the second poll within the TTL');
     assert.equal(allSessions(second).filter(s => s.status === 'done-with-warning').length, 2, 'the upgrade still shows on the re-poll');
   });
 
-  test('buildSessionPayload back-compat: an errored session with NO done touched task stays "error" (default-false path unchanged)', async () => {
+  test('buildRunPayload back-compat: an errored session with NO done touched task stays "error" (default-false path unchanged)', async () => {
     const perWorkspace = { 'ws-a': { ...errorSessionFixture('sess-1', 'LIN-900', 'LIN-901') } };
     let reads = 0;
     const fetchIssueContext = async () => { reads++; return notDoneCtx; };
@@ -3394,7 +3395,7 @@ describe('bounded feed hydration (LIN-1258)', () => {
     // hydration (LIN-1258) read just one; the extra read is the multi-task any-touched
     // coverage, not a regression.
     assert.equal(reads, 2, 'both touched tasks are read when neither is Done (no short-circuit)');
-    const s = allSessions(body).find(x => x.sessionId === 'sess-1');
+    const s = allSessions(body).find(x => x.runId === 'sess-1');
     assert.equal(s.status, 'error', 'no touched task done ⇒ status byte-identical to the pre-hydration feed');
   });
 
@@ -3404,7 +3405,7 @@ describe('bounded feed hydration (LIN-1258)', () => {
     const router = hydrationRouter(perWorkspace, { fetchIssueContext, sessionsFeedCache: passThroughFeedCache() });
 
     const body = await poll(router, [{ urlKey: 'ws-a', name: 'A' }]);
-    const s = allSessions(body).find(x => x.sessionId === 'sess-1');
+    const s = allSessions(body).find(x => x.runId === 'sess-1');
     assert.ok(s, 'the feed still renders the session');
     assert.equal(s.status, 'error', 'a hydration miss leaves the Mongo-sourced status untouched');
   });
@@ -3426,7 +3427,7 @@ describe('bounded feed hydration (LIN-1258)', () => {
     const router = hydrationRouter(perWorkspace, { fetchIssueContext, sessionsFeedCache: passThroughFeedCache() });
 
     const body = await poll(router, [{ urlKey: 'ws-a', name: 'A' }]);
-    const s = allSessions(body).find(x => x.sessionId === 'sess-1');
+    const s = allSessions(body).find(x => x.runId === 'sess-1');
     assert.equal(s.status, 'done-with-warning', 'a Done NON-seed touched task upgrades the feed card (seed-only would have left it error)');
     // Reads walk touched order and short-circuit ON the Done task — no read past it.
     assert.deepEqual(reads, ['LIN-100', 'LIN-101', 'LIN-102'], 'reads seed→touched order and stops at the first Done task');
@@ -3441,7 +3442,7 @@ describe('bounded feed hydration (LIN-1258)', () => {
 
     const body = await poll(router, [{ urlKey: 'ws-a', name: 'A' }]);
     assert.equal(reads, 1, 'the common case (seed is the done task) stays a single read regardless of touched count');
-    assert.equal(allSessions(body).find(x => x.sessionId === 'sess-1').status, 'done-with-warning');
+    assert.equal(allSessions(body).find(x => x.runId === 'sess-1').status, 'done-with-warning');
   });
 
   test('cap = READS not sessions: a single multi-task session is bounded to N=5 reads and defers the rest', async () => {
@@ -3457,7 +3458,7 @@ describe('bounded feed hydration (LIN-1258)', () => {
 
     const body = await poll(router, [{ urlKey: 'ws-a', name: 'A' }]);
     assert.equal(reads, 5, 'a single session cannot exceed the N=5 per-poll READ budget');
-    assert.equal(allSessions(body).find(x => x.sessionId === 'sess-1').status, 'error', 'no Done found within budget ⇒ stays error, fills in on a later poll');
+    assert.equal(allSessions(body).find(x => x.runId === 'sess-1').status, 'error', 'no Done found within budget ⇒ stays error, fills in on a later poll');
   });
 
   // ─── LIN-1259 item 2: cross-TTL overflow flicker (hardening — documented) ─────
@@ -3466,7 +3467,7 @@ describe('bounded feed hydration (LIN-1258)', () => {
   // each poll from the 60s task-done cache. When a resolved card's cache entry EXPIRES
   // and that same poll has more errored-terminal cache-misses than the read cap, the
   // card can be deferred past the cap and briefly re-render `error` until re-read on a
-  // later poll (the client `warnedSessions` fallback only rescues it if the user had
+  // later poll (the client `warnedRuns` fallback only rescues it if the user had
   // drilled in). This is a known, low-probability, SELF-HEALING limitation (Done is
   // sticky). Per LIN-1259 we harden by DOCUMENTING it with a direct cross-TTL
   // regression test rather than adding a sticky-resolved marker (kept out of scope to
@@ -3489,7 +3490,7 @@ describe('bounded feed hydration (LIN-1258)', () => {
 
     // Poll 1: sess-keep is read (seed LIN-500 Done) and upgraded; its done-state cached.
     const p1 = await poll(router, workspaces);
-    assert.equal(allSessions(p1).find(s => s.sessionId === 'sess-keep').status, 'done-with-warning', 'poll 1 resolves sess-keep');
+    assert.equal(allSessions(p1).find(s => s.runId === 'sess-keep').status, 'done-with-warning', 'poll 1 resolves sess-keep');
     const readsAfterP1 = reads;
 
     // Advance the clock PAST the 60s TTL so sess-keep's cached entry expires, and add
@@ -3507,13 +3508,13 @@ describe('bounded feed hydration (LIN-1258)', () => {
     // re-renders `error` — the documented cross-TTL flicker.
     const p2 = await poll(router, workspaces);
     assert.equal(reads - readsAfterP1, 5, 'poll 2 is still hard-bounded to 5 reads across the 7 eligible sessions');
-    assert.equal(allSessions(p2).find(s => s.sessionId === 'sess-keep').status, 'error', 'the resolved card flickers back to error under cache-expiry + cap overflow (known limitation)');
+    assert.equal(allSessions(p2).find(s => s.runId === 'sess-keep').status, 'error', 'the resolved card flickers back to error under cache-expiry + cap overflow (known limitation)');
 
     // Poll 3 (same instant, within TTL of poll 2's reads): the six LIN-40x are now
     // cached, so sess-keep is the only miss and is re-read → self-heals. Proves the
     // flicker is transient, not a stuck state.
     const p3 = await poll(router, workspaces);
-    assert.equal(allSessions(p3).find(s => s.sessionId === 'sess-keep').status, 'done-with-warning', 'the flicker self-heals on the next poll once the overflow sessions are cached');
+    assert.equal(allSessions(p3).find(s => s.runId === 'sess-keep').status, 'done-with-warning', 'the flicker self-heals on the next poll once the overflow sessions are cached');
   });
 });
 
@@ -3548,6 +3549,9 @@ describe('GET /workspace/:urlKey/observation — async try/catch (LIN-2706 §B.1
     assert.equal(res.statusCode, 200);
     const data = extractEmbeddedData(res.sentBody, '__OBSERVATION_DATA__');
     assert.ok(!('scanCostEstimate' in data), 'the Scan-due tab and its estimate are gone');
+    // LIN-4617 (finding-fb1383f0): the Active tab's window rides in the page data, so the browser keeps no copy.
+    assert.equal(data.activeTabWindowMs, ACTIVE_TAB_WINDOW_MS, 'the page buckets by the server\'s window');
+    assert.equal(ACTIVE_TAB_WINDOW_MS, 24 * 60 * 60 * 1000, 'the Active tab holds a day');
   });
 
   test('a throwing renderObservationPage (stubbed) yields a 500 rather than a hung request (F1)', async () => {
@@ -4114,14 +4118,14 @@ describe('LIN-4622 — the Runs feed reads the step views the store gives (findi
     const { req, res } = makeReqRes({ session: { ...ENABLED, workspaces: [{ urlKey: URL_KEY, name: URL_KEY }] }, query: { view: 'sessions' } });
     await handler(req, res);
     assert.equal(res.statusCode, 200);
-    const cards = new Map([...res.jsonBody.active, ...res.jsonBody.recent].map(c => [c.sessionId, c]));
+    const cards = new Map([...res.jsonBody.active, ...res.jsonBody.recent].map(c => [c.runId, c]));
     const got = { runs: {}, segments: {} };
     const want = { runs: {}, segments: {} };
     for (const c of CASES) {
       const card = cards.get(c.run);
       got.runs[c.run] = card ? card.runState : null;
       want.runs[c.run] = c.runState;
-      const segment = card?.runs.find(r => r.loopId === c.row.id);
+      const segment = card?.segments.find(r => r.loopId === c.row.id);
       if (!segment) continue; // a run's anchor is the card, not a segment
       got.segments[c.row.id] = segment.words;
       want.segments[c.row.id] = STEP_STATE_WORDS[c.step];

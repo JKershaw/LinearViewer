@@ -311,9 +311,9 @@ async function discoverSessionId(page) {
   expect(resp.status(), `sessions feed failed: ${await resp.text()}`).toBe(200);
   const body = await resp.json();
   const all = [...(body.active || []), ...(body.recent || [])];
-  const seeded = all.find(s => String(s.sessionId || '').length > 0);
+  const seeded = all.find(s => String(s.runId || '').length > 0);
   expect(seeded, `no reconstructed session in the feed: ${JSON.stringify(body.counts)}`).toBeTruthy();
-  return seeded.sessionId;
+  return seeded.runId;
 }
 
 // WCAG 2.x relative-luminance contrast resolved against each element's
@@ -472,7 +472,7 @@ test.describe('Dedicated per-session page (LIN-1003)', () => {
     await expect.poll(async () => {
       const feed = await page.request.get(`/workspace/${URL_KEY}/api/dashboard/sessions`);
       const body = await feed.json();
-      const s = [...(body.active || []), ...(body.recent || [])].find(x => x.sessionId === sessionId);
+      const s = [...(body.active || []), ...(body.recent || [])].find(x => x.runId === sessionId);
       if (!s) return null;
       return { status: s.status, waiting: s.waiting, waitingMessage: s.waitingMessage };
     }, {
@@ -523,7 +523,7 @@ test.describe('Dedicated per-session page (LIN-1003)', () => {
     await expect.poll(async () => {
       const feed = await page.request.get(`/workspace/${URL_KEY}/api/dashboard/sessions`);
       const body = await feed.json();
-      const s = [...(body.active || []), ...(body.recent || [])].find(x => x.sessionId === sessionId);
+      const s = [...(body.active || []), ...(body.recent || [])].find(x => x.runId === sessionId);
       if (!s) return null;
       return {
         terminal: s.terminal,
@@ -925,7 +925,7 @@ test.describe('Dedicated per-session page (LIN-1003)', () => {
   // reaches session reconstruction, so it can never render as a `session-run`
   // here. The server-side half of the issueless gate (renderInlineReplyBox
   // emitting an empty `data-issue-identifier`) is covered at the unit level
-  // instead — tests/unit/render-session.test.js, "issueless gate (LIN-2154)".
+  // instead — tests/unit/render-run.test.js, "issueless gate (LIN-2154)".
 
   test('an unknown sessionId 404s with a not-found body', async ({ page }) => {
     await page.goto(`/test/set-session?urlKey=${URL_KEY}`);
@@ -1196,8 +1196,8 @@ test.describe('Follow-up thread stitching through the real reply-box path (LIN-1
     expect(feed.status()).toBe(200);
     const body = await feed.json();
     const all = [...(body.active || []), ...(body.recent || [])];
-    const matches = all.filter(s => s.sessionId === anchor.id || s.sessionId === followUp.id);
-    expect(matches.map(s => s.sessionId)).toEqual([anchor.id]);
+    const matches = all.filter(s => s.runId === anchor.id || s.runId === followUp.id);
+    expect(matches.map(s => s.runId)).toEqual([anchor.id]);
 
     // The per-session page — reloaded from the ORIGINAL anchor's own URL, the only
     // one a human would have bookmarked — shows BOTH runs: the follow-up's own
@@ -1293,14 +1293,14 @@ test.describe('Lineage-continuous rendering (LIN-1478)', () => {
     expect(feed.status()).toBe(200);
     const body = await feed.json();
     const all = [...(body.active || []), ...(body.recent || [])];
-    const s = all.find(x => x.sessionId === anchor.id);
+    const s = all.find(x => x.runId === anchor.id);
     expect(s, `no session found for anchor ${anchor.id}: ${JSON.stringify(body.counts)}`).toBeTruthy();
     expect(s.stale).toBe(false);
     expect(s.status).toBe('in-progress');
-    const wake1 = s.runs.find(r => r.loopId === anchor.id);
-    const wake2 = s.runs.find(r => r.loopId === followUp.id);
-    expect(wake1, 'first wake present in the session\'s own runs').toBeTruthy();
-    expect(wake2, 'second wake present in the session\'s own runs').toBeTruthy();
+    const wake1 = s.segments.find(r => r.loopId === anchor.id);
+    const wake2 = s.segments.find(r => r.loopId === followUp.id);
+    expect(wake1, 'first wake present in the run\'s own segments').toBeTruthy();
+    expect(wake2, 'second wake present in the run\'s own segments').toBeTruthy();
     expect(wake1.toolPeak).toBe(4);
     expect(wake2.toolPeak).toBe(9);
     expect(wake2.toolPeak).toBeGreaterThan(wake1.toolPeak);
@@ -1328,7 +1328,7 @@ test.describe('Lineage-continuous rendering (LIN-1478)', () => {
     // wrongly aggregated with any()/all() over the lineage it would still
     // read false here (neither wake is terminal), so this alone doesn't
     // distinguish the derivations — the adversarial cases are unit-tested
-    // (tests/unit/render-session.test.js); this pins the byte-for-byte
+    // (tests/unit/render-run.test.js); this pins the byte-for-byte
     // equivalence of the wire shape a real reply produces.
     await expect(box).toHaveAttribute('data-terminal', 'false');
 

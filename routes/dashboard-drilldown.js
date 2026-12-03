@@ -1,10 +1,10 @@
 /**
  * The drill-down routes (LIN-3742 split of routes/dashboard.js):
  *
- *   GET /workspace/:urlKey/api/dashboard/session-context/:sessionId       — deterministic tasks-touched + relationship graph (LIN-593)
+ *   GET /workspace/:urlKey/api/dashboard/session-context/:runId       — deterministic tasks-touched + relationship graph (LIN-593)
  *   GET /workspace/:urlKey/api/dashboard/hydrate/:wsUrlKey/:identifier    — lazy Linear hydration (drill-down only)
  *
- * `pointReadSession` arrives in `ctx` from the composer (it binds the dashboard's
+ * `pointReadRun` arrives in `ctx` from the composer (it binds the dashboard's
  * loop deps; LIN-3812).
  */
 import { Router } from 'express';
@@ -14,49 +14,49 @@ import { armKeepalive } from '../lib/http-keepalive.js';
 import { getWorkspaceByUrlKey } from '../lib/workspace.js';
 import { buildSessionContextGraph } from '../lib/context-graph.js';
 
-// ─── Session context graph (deterministic; LIN-593) ───────────────────────────
+// ─── Run context graph (deterministic; LIN-593) ───────────────────────────
 //
-// The relationship shape of everything a session touched: each touched task's
+// The relationship shape of everything a run touched: each touched task's
 // neighborhood (parent/children/epic/blocks/related, reusing buildContextGraph)
 // tagged with provenance (seed / descended / spun-off). No AI, nothing cached —
 // it resolves entirely against the workspace's loaded issue set, the same as
 // /api/context/:issueId. Loading that set also lets us derive the issueGraph the
-// session inference fallback needs, repairing the degraded reconstruction the
+// run inference fallback needs, repairing the degraded reconstruction the
 // /loops + /session-summary paths run without (they pass no issueGraph).
 
-// Find the one session by id. Prefer the materialized read-model point-read
+// Find the one run by id. Prefer the materialized read-model point-read
 // (LIN-632): on a hit we skip the full 30-day workspace reconstruction
 // entirely. On a miss, degrade to the live reconstruction — which also
-// needs the issueGraph for accurate session inference, so derive it only
-// on that path (the read-model session already carries everything
+// needs the issueGraph for accurate run inference, so derive it only
+// on that path (the read-model run already carries everything
 // buildSessionContextGraph reads).
-async function findSessionForContext({ observationSessionsStore, pointReadSession, loopDeps }, urlKey, sessionId, issues) {
-  let session = null;
+async function findRunForContext({ observationSessionsStore, pointReadRun, loopDeps }, urlKey, runId, issues) {
+  let run = null;
   if (observationSessionsStore) {
-    session = await observationSessionsStore.getSession(urlKey, sessionId);
+    run = await observationSessionsStore.getRun(urlKey, runId);
   }
-  if (!session) {
+  if (!run) {
     // LIN-1022: try the issue-scoped point-read first (same class fix as
-    // session-summary). A stamped session is reconstructed faithfully without
-    // the issueGraph; only a historical inference-grouped session (no sessionId
+    // session-summary). A stamped run is reconstructed faithfully without
+    // the issueGraph; only a historical inference-grouped run (no runId
     // stamps) falls through to the issueGraph-enriched whole-workspace read,
     // which the inference fallback genuinely needs.
-    session = await pointReadSession(urlKey, sessionId);
+    run = await pointReadRun(urlKey, runId);
   }
-  if (!session) {
+  if (!run) {
     const issueGraph = deriveIssueGraph(issues);
-    const sessions = await getRunsForWorkspace(urlKey, { ...loopDeps, issueGraph });
-    session = sessions.find(s => String(s.sessionId) === String(sessionId)) || null;
+    const runs = await getRunsForWorkspace(urlKey, { ...loopDeps, issueGraph });
+    run = runs.find(s => String(s.runId) === String(runId)) || null;
   }
-  return session;
+  return run;
 }
 
-function sessionContext(ctx) {
+function runContext(ctx) {
   const { fetchWorkspaceIssues } = ctx;
   return async (req, res) => {
     const workspace = req.workspace;
-    const { sessionId } = req.params;
-    if (!sessionId) return badRequest.json(res, 'sessionId is required');
+    const { runId } = req.params;
+    if (!runId) return badRequest.json(res, 'runId is required');
 
     // Bound the request with a keepalive heartbeat (LIN-615).
     const keepalive = armKeepalive(res);
@@ -66,21 +66,21 @@ function sessionContext(ctx) {
       // (server.js, LIN-632) so warm drill-ins do NOT refetch all of Linear.
       const issues = fetchWorkspaceIssues ? (await fetchWorkspaceIssues(workspace)) || [] : [];
 
-      const session = await findSessionForContext(ctx, workspace.urlKey, sessionId, issues);
-      if (!session) {
-        return keepaliveError(keepalive, 404, 'Session not found');
+      const run = await findRunForContext(ctx, workspace.urlKey, runId, issues);
+      if (!run) {
+        return keepaliveError(keepalive, 404, 'Run not found');
       }
 
-      const graph = buildSessionContextGraph(issues, session.tasksTouched, {
-        seedIssue: session.seedIssue,
-        window: { start: session.dispatchedAt, end: session.completedAt }
+      const graph = buildSessionContextGraph(issues, run.tasksTouched, {
+        seedIssue: run.seedIssue,
+        window: { start: run.dispatchedAt, end: run.completedAt }
       });
 
       return keepalive.send(200, {
-        sessionId,
-        seedIssue: session.seedIssue,
-        tasksTouched: session.tasksTouched,
-        window: { dispatchedAt: session.dispatchedAt, completedAt: session.completedAt },
+        runId,
+        seedIssue: run.seedIssue,
+        tasksTouched: run.tasksTouched,
+        window: { dispatchedAt: run.dispatchedAt, completedAt: run.completedAt },
         graph,
         generatedAt: new Date().toISOString()
       });
@@ -90,7 +90,7 @@ function sessionContext(ctx) {
       if (error.response?.status === 401) {
         return keepaliveError(keepalive, 401, 'Token expired or invalid');
       }
-      return keepaliveError(keepalive, 500, 'Could not build session context');
+      return keepaliveError(keepalive, 500, 'Could not build run context');
     }
   };
 }
@@ -165,7 +165,7 @@ function hydrate({ getWorkspaceAccessToken, fetchIssueContext }) {
 export function createDashboardDrilldownRoutes(ctx) {
   const { workspaceFromUrl } = ctx;
   const router = Router();
-  router.get('/workspace/:urlKey/api/dashboard/session-context/:sessionId', workspaceFromUrl, sessionContext(ctx));
+  router.get('/workspace/:urlKey/api/dashboard/session-context/:runId', workspaceFromUrl, runContext(ctx));
   router.get('/workspace/:urlKey/api/dashboard/hydrate/:wsUrlKey/:identifier', workspaceFromUrl, hydrate(ctx));
   return router;
 }

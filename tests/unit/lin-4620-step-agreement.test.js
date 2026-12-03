@@ -18,14 +18,14 @@
  * run-records seam ends a run exactly when the post is its step's end), follow-up force (forced exactly when the step has
  * ended) and run liveness (the press-time disposition reads the step). Its section follows P2's. LIN-4623's beat 3 adds
  * the liveness detectors' wait state (`computeWait`, the closed stamp included), run-loop-state (`isTerminalLoop`,
- * `enrichLoop`, `sessionIsTerminal`), the effort read-out's row outcome, the stage selector's recent runs
+ * `enrichLoop`, `runIsTerminal`), the effort read-out's row outcome, the stage selector's recent runs
  * (lib/recent-runs.js) and the ship biscuit's session beats (lib/ship-biscuit.js).
  *
  * P3 (LIN-4622) surfaces, at the end of this file: the run page (its view model, `buildRunViewOverRecords` over the run
  * read `getRunsForIssues`, the read the page's route makes), each delivery's step state and its run's state; the task
  * page (`buildTaskPageModel` over `getLoopsForIssue` with `steps`, the loader's read), each session's state and word; and
  * the task timeline, which draws a lane running from the page's open sessions (LIN-4405); the Runs page (its card,
- * `buildSessionPayload` over the lean run read `getRunsForWorkspace`): the run's state and word, and each run segment's;
+ * `buildRunPayload` over the lean run read `getRunsForWorkspace`): the run's state and word, and each run segment's;
  * and Home (`buildRowStates` over the lean workspace read with `steps`): the task's row says what its run is doing. These
  * pages read by task, so each scenario is filed under its own task (`rowsOnScenarioTasks`).
  *
@@ -66,11 +66,11 @@ import { seededStore } from '../fixtures/dispatch-list-store.js';
 import { URL_KEY, STATES, OLD_WORD_STATE, CASES, NOW, SCENARIO_TASKS, ago, rowsOnScenarioTasks } from '../fixtures/step-agreement-cases.js';
 import { getRunsForIssues, getRunsForWorkspace, getLoopsForIssue, getLoopsForWorkspace } from '../../lib/pipeline-loops.js';
 import { buildRowStates } from '../../lib/task-page-loader.js';
-import { buildSessionPayload } from '../../routes/dashboard-feed.js';
+import { buildRunPayload } from '../../routes/dashboard-feed.js';
 import { buildTaskPageModel } from '../../lib/task-page-loader.js';
 import { openItemIdsOf, openStatesOf, taskTimeline } from '../../lib/task-timeline.js';
 import { enrichLoop } from '../../lib/run-loop-state.js';
-import { deriveSessionWaiting } from '../../routes/dashboard-session-state.js';
+import { deriveRunWaiting } from '../../routes/dashboard-run-state.js';
 import { STAGE_STATE_WORD } from '../../lib/run-view.js';
 import { buildRunViewOverRecords } from '../../lib/run-view.js';
 import { STEP_STATE_WORDS } from '../../lib/step-state.js';
@@ -83,7 +83,7 @@ import { stepKeyOf, stepsAfterEntry } from '../../lib/step-state.js';
 import { followUpForLoop } from '../../lib/follow-up-dispatch.js';
 import { resolveDisposition, runStepOf } from '../../lib/run-liveness.js';
 import { waitStateOf } from '../../lib/liveness-detectors.js';
-import { isTerminalLoop, sessionIsTerminal } from '../../lib/run-loop-state.js';
+import { isTerminalLoop, runIsTerminal } from '../../lib/run-loop-state.js';
 import { normalizeDispatchRow, computeEffortReadout } from '../../lib/effort-readout.js';
 import { stageRuns, WAITING_ON_A_PERSON } from '../../lib/recent-runs.js';
 import { buildEditionModel } from '../../lib/ship-biscuit.js';
@@ -297,15 +297,15 @@ async function readTaskPage() {
   const read = new Map();
   for (const identifier of Object.values(SCENARIO_TASKS)) {
     const loops = await getLoopsForIssue(URL_KEY, identifier, { ...deps, horizon: 'all', noPrompt: true, steps: true });
-    const model = buildTaskPageModel({ identifier, loops, enrichLoop, deriveSessionWaiting, now: new Date(NOW) });
+    const model = buildTaskPageModel({ identifier, loops, enrichLoop, deriveRunWaiting, now: new Date(NOW) });
     // The timeline over one lane per step, as the cost read gives it, with the page's open sessions (LIN-4405).
     const steps = new Map();
     for (const l of loops) { const k = l.lineageId ?? l.loopId; if (!steps.has(k)) steps.set(k, []); steps.get(k).push(l); }
     const sessions = [...steps].map(([stepId, ls]) => ({ stepId: stepId, kind: ls[0].kind, dispatches: ls.map(l => ({ itemId: l.loopId, kind: l.kind, dispatchedAt: l.dispatchedAt, requests: 0 })) }));
-    const timeline = taskTimeline({ sessions, openItemIds: openItemIdsOf(model), openStates: openStatesOf(model), now: new Date(NOW) });
+    const timeline = taskTimeline({ steps: sessions, openItemIds: openItemIdsOf(model), openStates: openStatesOf(model), now: new Date(NOW) });
     const laneOf = new Map();
     for (const lane of timeline.lanes) for (const [k, ls] of steps) if (k === lane.id) for (const l of ls) laneOf.set(l.loopId, lane);
-    for (const sess of model.sessions) {
+    for (const sess of model.attempts) {
       const lane = laneOf.get(sess.loopId);
       read.set(sess.loopId, { state: STEP_OF_SESSION[sess.state] ?? `unknown ${sess.state}`, word: STAGE_STATE_WORD[sess.state], laneRunning: lane ? lane.state === 'running' : null, laneState: lane ? lane.stepState : null });
     }
@@ -348,8 +348,8 @@ async function readRunsPage() {
   const cards = new Map();
   const runOf = new Map();
   for (const run of await getRunsForWorkspace(URL_KEY, { dispatchStore, agentStatusStore: { listStatus: async () => ({ items: [] }) }, lean: true })) {
-    cards.set(run.sessionId, buildSessionPayload(run, { urlKey: URL_KEY, name: URL_KEY }));
-    for (const loop of run.loops) runOf.set(loop.loopId, run.sessionId);
+    cards.set(run.runId, buildRunPayload(run, { urlKey: URL_KEY, name: URL_KEY }));
+    for (const loop of run.loops) runOf.set(loop.loopId, run.runId);
   }
   return { cards, runOf };
 }
@@ -378,7 +378,7 @@ test('the Runs page card says the rule\'s run state, worded from STATE_WORDS; a 
 test('every run segment on the Runs page says its step\'s state as its run shows it; none runs under a finished run (LIN-4622)', async () => {
   const { cards } = await readRunsPage();
   const words = new Map();
-  for (const card of cards.values()) for (const r of card.runs) words.set(r.loopId, r.words);
+  for (const card of cards.values()) for (const r of card.segments) words.set(r.loopId, r.words);
   for (const c of CASES) {
     if (!words.has(c.row.id)) continue; // the card's anchor is the card itself, not a segment
     assert.equal(words.get(c.row.id), STEP_STATE_WORDS[c.step], `${c.row.id}: its segment`);
@@ -392,7 +392,7 @@ test('Home says what each task\'s run is doing: running while it works, never ru
   const got = {};
   const want = {};
   for (const [scenario, identifier] of Object.entries(SCENARIO_TASKS)) {
-    const states = buildRowStates({ roots: [{ issue: { identifier, state: { type: 'started' } }, children: [] }], loopsByIdentifier: new Map([[identifier, loops.filter(l => l.issueIdentifier === identifier)]]), enrichLoop, deriveSessionWaiting, now: new Date(NOW) });
+    const states = buildRowStates({ roots: [{ issue: { identifier, state: { type: 'started' } }, children: [] }], loopsByIdentifier: new Map([[identifier, loops.filter(l => l.issueIdentifier === identifier)]]), enrichLoop, deriveRunWaiting, now: new Date(NOW) });
     const runState = CASES.find(c => c.scenario === scenario).runState;
     got[scenario] = states.get(identifier).state === 'running';
     want[scenario] = runState === 'working';
@@ -404,7 +404,7 @@ test('Home says what each task\'s run is doing: running while it works, never ru
 
 /**
  * The Runs page's default feed reads the materialized run docs (`ObservationSessionsStore`, routes/dashboard-feed.js
- * `mergeSessions`), and the summary gate reads the same doc (`getSession`). The run rule reads the clock (a worker quiet
+ * `mergeRuns`), and the summary gate reads the same doc (`getRun`). The run rule reads the clock (a worker quiet
  * for 15 minutes under an ended supervisor reads stopped), and nothing rebuilds a doc as time passes, so the stored card
  * must say what the live card says at the moment it is read, not at the moment it was written. D1, written while
  * d-worker-2 is active and read 30 minutes later: the supervisor's step is done and d-worker-2 has gone quiet, so the run
@@ -413,35 +413,35 @@ test('Home says what each task\'s run is doing: running while it works, never ru
 test('the stored Runs card says what the live one says 30 minutes after it was written: D1 is done, d-worker-2 stopped (LIN-4622, finding-95168e1e)', async (t) => {
   const { createMockCollection } = await import('../fixtures/mock-collection.js');
   const { ObservationSessionsStore } = await import('../../lib/observation-sessions-store.js');
-  const { sessionIsTerminal } = await import('../../lib/run-loop-state.js');
+  const { runIsTerminal } = await import('../../lib/run-loop-state.js');
   const deps = { dispatchStore: await seededStore({ history: rowsOnScenarioTasks(), urlKey: URL_KEY }), agentStatusStore: { listStatus: async () => ({ items: [] }) }, lean: true };
-  const written = (await getRunsForWorkspace(URL_KEY, deps)).find(r => r.sessionId === 'd-sup');
+  const written = (await getRunsForWorkspace(URL_KEY, deps)).find(r => r.runId === 'd-sup');
   assert.equal(written.loops.find(l => l.loopId === 'd-sup').runState, 'working', 'at write time D1 is working');
   const collection = createMockCollection();
   const sessionsStore = new ObservationSessionsStore({ collection });
-  assert.equal(await sessionsStore.upsertSession(URL_KEY, written), true);
+  assert.equal(await sessionsStore.upsertRun(URL_KEY, written), true);
   // The doc keeps the rule's inputs, never a run state frozen at write time (lib/run-view.js `storedRunOf`).
-  const storedLoops = collection._docs.find(d => d.sessionId === 'd-sup').session.loops;
+  const storedLoops = collection._docs.find(d => d.runId === 'd-sup').run.loops;
   assert.ok(storedLoops.every(l => !('runState' in l) && !('stepWords' in l) && typeof l.stepState === 'string'), 'the stored doc carries each step state, no run state');
 
   const realNow = Date.now;
   Date.now = () => realNow() + 30 * 60_000;
   t.after(() => { Date.now = realNow; });
-  const live = (await getRunsForWorkspace(URL_KEY, deps)).find(r => r.sessionId === 'd-sup');
-  const fromPoint = await sessionsStore.getSession(URL_KEY, 'd-sup');
-  const fromFeed = (await sessionsStore.findByWorkspace(URL_KEY)).sessions.find(s => s.sessionId === 'd-sup');
+  const live = (await getRunsForWorkspace(URL_KEY, deps)).find(r => r.runId === 'd-sup');
+  const fromPoint = await sessionsStore.getRun(URL_KEY, 'd-sup');
+  const fromFeed = (await sessionsStore.findByWorkspace(URL_KEY)).runs.find(s => s.runId === 'd-sup');
   const read = (s) => {
-    const card = buildSessionPayload(s, { urlKey: URL_KEY, name: URL_KEY });
-    return { status: card.status, runState: card.runState, terminal: card.terminal, worker2: card.runs.find(r => r.loopId === 'd-worker-2')?.words ?? null, summaryGate: sessionIsTerminal(s) };
+    const card = buildRunPayload(s, { urlKey: URL_KEY, name: URL_KEY });
+    return { status: card.status, runState: card.runState, terminal: card.terminal, worker2: card.segments.find(r => r.loopId === 'd-worker-2')?.words ?? null, summaryGate: runIsTerminal(s) };
   };
   const want = { status: read(live).status, runState: 'done', terminal: true, worker2: STEP_STATE_WORDS.stopped, summaryGate: true };
   assert.deepEqual(read(live), want, 'the live card 30 minutes on');
   assert.deepEqual(read(fromFeed), want, 'the stored card (findByWorkspace, the Runs page feed) 30 minutes on');
-  assert.deepEqual(read(fromPoint), want, 'the stored run (getSession, the summary gate) 30 minutes on');
+  assert.deepEqual(read(fromPoint), want, 'the stored run (getRun, the summary gate) 30 minutes on');
 });
 
 // The Dispatched Sessions glyph on Home and Swipe (finding-342e6d4b) is checked over this same fixture in
-// tests/unit/lin-4016-sessions-fold-parked.test.js: it loads the browser list (public/sessions.js, a classic script), and
+// tests/unit/lin-4016-sessions-fold-parked.test.js: it loads the browser list (public/runs.js, a classic script), and
 // the classic-loader census (tests/unit/classic-loader-census.test.js) is a ratchet that a new classic suite may not join.
 
 // ─── P2 (LIN-4621): the Live console's lanes, events and timeline ────────────────────────────────────────────
@@ -907,7 +907,7 @@ describe('LIN-4623: computeWait reads the rule (the liveness detectors\' wait st
   });
 });
 
-describe('LIN-4623: run-loop-state reads the rule (isTerminalLoop, enrichLoop, sessionIsTerminal)', () => {
+describe('LIN-4623: run-loop-state reads the rule (isTerminalLoop, enrichLoop, runIsTerminal)', () => {
   test('a loop is terminal, and has a completion time, exactly when its step as shown in its run has ended', async () => {
     const loops = await readLoops();
     const got = {};
@@ -929,7 +929,7 @@ describe('LIN-4623: run-loop-state reads the rule (isTerminalLoop, enrichLoop, s
     for (const run of Object.keys(want)) {
       const session = runs.find(s => s.loops.some(l => l.loopId === run));
       assert.ok(session, `the run read holds ${run}`);
-      got[run] = sessionIsTerminal(session);
+      got[run] = runIsTerminal(session);
     }
     assert.deepEqual(got, want);
   });
@@ -1006,19 +1006,19 @@ describe('LIN-4623: the stage selector\'s recent runs read the rule (stageRuns o
 });
 
 describe('LIN-4623: the ship biscuit reads the rule (buildEditionModel over the run read)', () => {
-  test('each session beat\'s state is its loop\'s step state as its run shows it; a finished run never reads as running', async () => {
+  test('each run beat\'s state is its loop\'s step state as its run shows it; a finished run never reads as running', async () => {
     const store = await seededStore({ history: rowsOnScenarioTasks(), urlKey: URL_KEY });
-    const sessions = await getRunsForWorkspace(URL_KEY, { lean: true, dispatchStore: store, agentStatusStore: { listStatus: async () => ({ items: [] }) } });
-    const model = buildEditionModel({ window: 'week', now: NOW, sessions });
-    const slices = model.sources.filter(s => s.kind === 'session');
-    assert.ok(slices.length > 0, 'the run read gives the biscuit its sessions');
+    const runs = await getRunsForWorkspace(URL_KEY, { lean: true, dispatchStore: store, agentStatusStore: { listStatus: async () => ({ items: [] }) } });
+    const model = buildEditionModel({ window: 'week', now: NOW, runs });
+    const slices = model.sources.filter(s => s.kind === 'run');
+    assert.ok(slices.length > 0, 'the run read gives the biscuit its runs');
     // A slice's beats are its run's loops in order (the first twelve): each beat says its loop's step as its run shows it.
     for (const slice of slices) {
-      const run = sessions.find(s => s.sessionId === slice.snapshot.sessionId);
-      slice.snapshot.beats.forEach((beat, i) => assert.equal(beat.state, run.loops[i].stepState, `${run.sessionId} beat ${i} (${run.loops[i].loopId})`));
+      const run = runs.find(s => s.runId === slice.snapshot.runId);
+      slice.snapshot.beats.forEach((beat, i) => assert.equal(beat.state, run.loops[i].stepState, `${run.runId} beat ${i} (${run.loops[i].loopId})`));
     }
-    const finished = model.sources.filter(s => s.kind === 'session' && CASES.some(c => c.run === s.snapshot.sessionId && c.runState === 'done'));
+    const finished = model.sources.filter(s => s.kind === 'run' && CASES.some(c => c.run === s.snapshot.runId && c.runState === 'done'));
     assert.ok(finished.length > 0, 'the finished runs (A, D2) are in the edition');
-    for (const s of finished) assert.notEqual(s.snapshot.outcome, 'is still running', `${s.snapshot.sessionId} is finished`);
+    for (const s of finished) assert.notEqual(s.snapshot.outcome, 'is still running', `${s.snapshot.runId} is finished`);
   });
 });

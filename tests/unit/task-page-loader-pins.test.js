@@ -12,7 +12,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTaskPageLoader } from '../../lib/task-page-loader.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 
 const PR_URL = 'https://github.com/acme/app/pull/41';
 
@@ -25,7 +25,7 @@ function loaderWith(events, closeOutPr) {
     readRunEvidence: async () => ({ closeOut: { status: 'merged', pr: closeOutPr } }),
     closeOutEventsStore: { listForIssue: async () => events },
     enrichLoop,
-    deriveSessionWaiting,
+    deriveRunWaiting,
     now: () => new Date('2026-10-06T15:00:00.000Z'),
   });
 }

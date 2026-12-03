@@ -19,7 +19,7 @@ import assert from 'node:assert/strict';
 import { subtaskProgress, hasOpenSubtask } from '../../lib/task-state.js';
 import { renderTaskSubtasks, renderTaskPage } from '../../lib/render-task-page.js';
 import { buildTaskPageModel, createTaskPageLoader } from '../../lib/task-page-loader.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 import { heldTaskFacts, heldLoaderDeps } from '../fixtures/held-task-facts.js';
 import { fireDOMContentLoaded } from './helpers/client-world.js';
 import { pageWorld } from './helpers/task-page-world.js';
@@ -138,7 +138,7 @@ function modelWith(children, { childrenCapped = false } = {}) {
     issue: { id: UUID, identifier: 'LIN-50', title: 'Parent', url: null, state: { name: 'In Progress', type: 'started' }, labels: [], blockedBy: [] },
     parent: null, children, comments: [], childrenCapped,
   };
-  return buildTaskPageModel({ identifier: 'LIN-50', loops: [], ctx, issueId: UUID, enrichLoop, deriveSessionWaiting, now: NOW });
+  return buildTaskPageModel({ identifier: 'LIN-50', loops: [], ctx, issueId: UUID, enrichLoop, deriveRunWaiting, now: NOW });
 }
 
 const page = (m, viewer = 'owner') => bodyOf(renderTaskPage(m, { viewer, urlKey: 'acme', binding: { source: 'linear' }, stateUrl: '/workspace/acme/api/task/LIN-50/state', now: NOW, pageOptions: PAGE_OPTIONS }));
@@ -187,7 +187,7 @@ describe('the loader carries what the section reads', () => {
     const grandchild = { id: 'g-1', identifier: 'LIN-90', title: 'Grandchild', state: { name: 'Todo', type: 'unstarted' }, parent: { id: 'c-61' } };
     const issues = [parent, child(61, 'completed'), child(62, 'started'), child(63, 'duplicate'), grandchild];
     const loader = createTaskPageLoader({
-      dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveSessionWaiting,
+      dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveRunWaiting,
       getLoopsForIssue: async () => [], getLoopsForIssues: async () => [], now: () => NOW,
       ...heldLoaderDeps(heldTaskFacts({ issues, now: NOW })),
     });

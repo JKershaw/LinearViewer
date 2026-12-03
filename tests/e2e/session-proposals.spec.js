@@ -40,9 +40,9 @@ async function discoverSessionId(page) {
   expect(resp.status(), `sessions feed failed: ${await resp.text()}`).toBe(200);
   const body = await resp.json();
   const all = [...(body.active || []), ...(body.recent || [])];
-  const seeded = all.find(s => String(s.sessionId || '').length > 0);
+  const seeded = all.find(s => String(s.runId || '').length > 0);
   expect(seeded, `no reconstructed session in the feed: ${JSON.stringify(body.counts)}`).toBeTruthy();
-  return seeded.sessionId;
+  return seeded.runId;
 }
 
 async function queueCount(page) {

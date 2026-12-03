@@ -7,7 +7,7 @@
  *
  * public/session.js is a native ES module (LIN-4560): the REAL `initRunToggles` is
  * imported over the fake DOM (tests/unit/helpers/import-world.js) and run over the
- * run page the server renders (renderSessionPage: one run with a pending proposal
+ * run page the server renders (renderRunPage: one run with a pending proposal
  * and its reply box), so the shipped selector decides over the shipped markup.
  *
  * Run with: node --test tests/unit/lin-3254-session-run-toggles.test.js
@@ -21,20 +21,20 @@ import { renderSessionPageOf } from '../fixtures/cost-read-cores.js';
 let world = null;
 afterEach(() => { if (world) world.restore(); world = null; });
 
-// The run page as the server renders it: one run the owner can reply to, with one pending proposal (renderSessionPage,
+// The run page as the server renders it: one run the owner can reply to, with one pending proposal (renderRunPage,
 // through the fixture that builds its run view). Body only: the fake parser takes no doctype.
 const T = '2026-01-01T00:00:00.000Z';
 function runPageBody() {
   const html = renderSessionPageOf({
-    session: {
-      sessionId: 'run-1', seedIssue: 'TEST-1', tasksTouched: ['TEST-1'], dispatchedAt: T, completedAt: T,
+    run: {
+      runId: 'run-1', seedIssue: 'TEST-1', tasksTouched: ['TEST-1'], dispatchedAt: T, completedAt: T,
       telemetry: { runtime: { ms: 60000 }, metrics: [], producedArtifacts: [] },
       loops: [{
         loopId: 'loop-1', issueIdentifier: 'TEST-1', issueId: 'uuid-1', issueTitle: 'Seed task', iteration: 1,
         kind: 'autopilot', dispatchedAt: T, terminalStatus: 'done', terminalCompletedAt: T, feedback: [], telemetry: null,
       }],
     },
-    sessionId: 'run-1', urlKey: 'ws', issueContext: [], canReply: true,
+    runId: 'run-1', urlKey: 'ws', issueContext: [], canReply: true,
     proposals: [{ id: 'p1', runId: 'run-1', stepLoopId: 'loop-1', prompt: 'add a test', status: 'proposed' }],
   });
   return html.match(/<body[^>]*>([\s\S]*)<\/body>/i)[1];

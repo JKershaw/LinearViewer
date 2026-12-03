@@ -1,8 +1,8 @@
 /**
- * LIN-4016: the server's decision, as a client test's fixture. The browser reads `sessions` (`sessionSummaryOf`) and the
+ * LIN-4016: the server's decision, as a client test's fixture. The browser reads `attempts` (`attemptSummaryOf`) and the
  * per-row record (`rowRecordOf`); a fixture that feeds it must carry what the server would send, so these helpers build
  * those fields with the same server functions. A test then says what it runs (`running`, `offered`), and the helper
- * completes the rest the way `sessionSummaryOf` does.
+ * completes the rest the way `attemptSummaryOf` does.
  */
 import { runOfferOf, NO_RUN_ACTION } from '../../lib/task-state.js';
 import { POLLED_TARGETS } from '../../lib/dispatch-targets.js';
@@ -10,23 +10,23 @@ import { rowRecordOf } from '../../lib/task-board-view.js';
 import { isTerminalState } from '../../lib/providers/state-map.js';
 
 /**
- * A `sessions` block as `/state` sends it: `queued`, `busy`, `action` and `canStop` completed from `running` and
+ * An `attempts` block as `/state` sends it: `queued`, `busy`, `action` and `canStop` completed from `running` and
  * `offered` (a field the fixture already sets is kept).
  *
- * @param {Object} sessions
+ * @param {Object} attempts
  * @param {{container?: boolean, noRun?: boolean}} [opts] - `noRun`: the task is finished, so its action is the no-run decision
  * @returns {Object}
  */
-export function serverSessions(sessions, { container = false, noRun = false } = {}) {
-  if (!sessions) return sessions;
-  const running = sessions.running || null;
-  const busy = sessions.busy ?? !!running;
+export function serverAttempts(attempts, { container = false, noRun = false } = {}) {
+  if (!attempts) return attempts;
+  const running = attempts.running || null;
+  const busy = attempts.busy ?? !!running;
   return {
-    ...sessions,
-    queued: sessions.queued !== undefined ? sessions.queued : (running && running.state === 'queued' ? running : null),
+    ...attempts,
+    queued: attempts.queued !== undefined ? attempts.queued : (running && running.state === 'queued' ? running : null),
     busy,
-    action: sessions.action !== undefined ? sessions.action : (noRun ? NO_RUN_ACTION : runOfferOf({ busyOn: busy ? { identifier: null, words: null } : null, container, step: sessions.offered || null })),
-    canStop: sessions.canStop !== undefined ? sessions.canStop : !!running && POLLED_TARGETS.includes(running.target),
+    action: attempts.action !== undefined ? attempts.action : (noRun ? NO_RUN_ACTION : runOfferOf({ busyOn: busy ? { identifier: null, words: null } : null, container, step: attempts.offered || null })),
+    canStop: attempts.canStop !== undefined ? attempts.canStop : !!running && POLLED_TARGETS.includes(running.target),
   };
 }
 

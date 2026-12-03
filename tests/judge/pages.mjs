@@ -103,7 +103,7 @@ export const PAGES = [
   // Back links (LIN-3889, decision 14). The task edit id is the seeded local id (localSeedId).
   { id: 'task-create', urlKey: 'judge', path: (k) => `/workspace/${k}/task/new`, renderers: ['lib/render-task-create.js'] },
   { id: 'task-edit', urlKey: 'judge', path: (k) => `/workspace/${k}/task/${encodeURIComponent(`${k}--local-issue-1`)}/edit`, renderers: ['lib/render-task-edit.js'] },
-  { id: 'session-missing', urlKey: 'judge', path: (k) => `/workspace/${k}/observation/run/judge-no-such-session`, renderers: ['lib/render-session.js'] },
+  { id: 'session-missing', urlKey: 'judge', path: (k) => `/workspace/${k}/observation/run/judge-no-such-session`, renderers: ['lib/render-run.js'] },
   { id: 'settings-index', urlKey: 'judge', path: (k) => `/workspace/${k}/settings`, renderers: ['lib/render-settings.js'] },
   ...AREAS.map((area) => ({
     id: `settings-${area}`, urlKey: 'judge', path: (k) => `/workspace/${k}/settings/${area}`, renderers: ['lib/render-settings.js'],

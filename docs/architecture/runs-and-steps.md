@@ -9,23 +9,38 @@ the ticket closer, the KPIs and the records) reads this rule; none decides it on
 
 A person thinks in tasks, runs and steps. Nobody thinks in rows.
 
-| Level | What it is | Its id today |
+| Level | What it is | Its id |
 |---|---|---|
 | **delivery** | One dispatch row: a prompt delivered to an agent. Internal; seen only when debugging. A wake, a follow-up note and a rework are each a delivery. | the row's `_id` |
-| **step** | One agent session's work: a stage (survey, plan, build, review, close-out…) plus its leftover and its reworks. Every delivery taken into that session belongs to the step, wakes included. | `rootItemId` |
-| **run** | What a person kicked off: a supervisor step (an autopilot) and the worker steps it dispatched. A run with no workers is one step. | `sessionGroupId` |
+| **step** | One agent session's work: a stage (survey, plan, build, review, close-out…) plus its leftover and its reworks. Every delivery taken into that session belongs to the step, wakes included. | `stepId` |
+| **run** | What a person kicked off: a supervisor step (an autopilot) and the worker steps it dispatched. A run with no workers is one step. | `runId` |
 | **task** | The ticket. It has runs. | the issue identifier |
 
 Two more words:
 
-- A **pass** is one stage's turn inside a step. It is what the records layer files under (today the records `run`
-  kind and a credential's `runRecordId`). A step that is reworked has more than one pass.
+- A **pass** is one stage's turn inside a step. It is what the records layer files under (the records kind `pass`
+  and a credential's `passId`). A step that is reworked has more than one pass.
 - **Reports-to** is the delivery whose step receives this delivery's wakes: for a worker, its supervisor's
-  delivery. Today it is the row field `sessionId`.
+  delivery. It is the row field `reportsTo`.
 
 **"Session"** means only the agent's own process (a Claude Code or OpenCode session that a runner keeps
-alive). It no longer names a level: Simple Dispatcher's internal session code keeps its name, and Harbour does
-not call a step or a run a session.
+alive), or a person's signed-in web session. It no longer names a level: Simple Dispatcher's internal session code keeps
+its name, and Harbour does not call a step or a run a session.
+
+Two words a page uses on top of the levels:
+
+- An **attempt** is one delivery as the task page lists it under its stage ("attempt 2"), with its step's state
+  (`attemptStateOf`, `attemptFactsOf`, lib/task-page-loader.js and lib/task-state.js). A stage that was reworked has more
+  than one attempt. The task page and Home call the attempts of stage kinds "runs" in their sentences ("Last run: …",
+  "No runs yet.").
+- A **segment** is one delivery drawn on a Runs page card's progress bar (`projectSegment`, routes/dashboard-feed.js).
+
+What still says "session" on purpose, and why: CSS classes and `data-testid` hooks (`sess-*`, `session-*`,
+`sessions-*`), which the page goldens, the E2E specs and `public/llms.txt` select by; the run page's assets
+(`public/session.js`, `public/session.css`); stored collections and their modules (`observation-sessions`, the session
+summary cache), whose names are stored data; the JSON routes under `/api/dashboard/` (`sessions`, `session-summary`,
+`session-context`) and the in-flight view's `?view=sessions`; and the old run page URL `/observation/session/:id`, which
+redirects.
 
 ## Which step a delivery belongs to
 
@@ -99,7 +114,7 @@ decision-lifecycle stamp is the store's metadata, so neither counts), or the val
 `isQuiet` judge it against the clock: a finished step is neither, a queued step is neither, and an unfinished step with
 no recorded activity is quiet. Since LIN-4621 every "is this still going" reader uses this one clock: it replaced the
 Live console's 1h lane clock (a quiet unfinished lane now drops after 15 minutes) and the liveness detectors' own
-15-minute constant, and through them the observer sweep, the ticket closer, the chat tool's active-sessions list and the
+15-minute constant, and through them the observer sweep, the ticket closer, the chat tool's active-runs list and the
 fossil pass moved from 1h to 15 minutes too. The ticket closer, which acts on a quiet row, judges quiet from the step's
 `lastActivityAt` (the `stepLastActivityAt` its `steps` read carries, `lib/ticket-close-closer.js`; LIN-4623), so a row
 whose step posted anything in the last 15 minutes is left alone; the fossil pass's stamp needs 7 days of quiet, which the clock does not touch. The constant lives in the leaf `lib/recent-activity.js` (re-exported by
@@ -161,29 +176,30 @@ asks the store for each row's step view, so every loop carries `stepState` (as i
 and `stepLastActivityAt`, and a loop's `lineageId` is its step by `membership`. The run view (lib/run-view.js) words each
 step from `STEP_STATE_WORDS` and carries the run's state; the page's waiting banner and live PR line read that state. The
 page is at `/workspace/:urlKey/observation/run/:runId`; the old `/observation/session/:id` answers a temporary redirect
-(302) until the renames' contract step (R4), so a revert leaves no cached redirect behind.
+(302), so a revert leaves no cached redirect behind.
 
 The task page reads it too (P3, LIN-4622): its loop read asks for step views (`getLoopsForIssue` with `steps`), and each
-session's state is its step's (`sessionStateOf`, lib/task-page-loader.js), in the page's own names (a stopped step keeps
+attempt's state is its step's (`attemptStateOf`, lib/task-page-loader.js), in the page's own names (a stopped step keeps
 how it stopped: aborted, closed, cancelled, expired, else stopped), worded from `STATE_WORDS` (`STAGE_STATE_WORD`,
 lib/run-view.js). Every delivery of a step reads the step's state, so a delivery a later one took over reads the step's,
 and a finished run shows none of its deliveries running. A run row's face (lib/render-run-steps.js, shared by the run
-page and the task page) says the same. The task timeline draws a lane running from the page's open sessions (LIN-4405)
-and words it by that session's step state. A loop read without a step view (a loop built by hand) goes through
+page and the task page) says the same. The task timeline ("Steps on one clock") draws a lane running from the
+page's open attempts (LIN-4405) and words it by that attempt's step state. A loop read without a step view (a loop built by hand) goes through
 `stepStateOfLoop` / `stepStatesOfLoops` in lib/step-state.js, the rule's single-delivery form over the facts the loop
 builder took with the rule's own readers, grouped into steps as a run read groups them; no page decides on its own.
 
-Home and the Runs page read it too (P3, LIN-4622). Home's rows come from the task page's sessions (a kick-off whose
-step is working keeps its task running). The Runs page's card takes the run's state from `runStatesOfSession`
+Home and the Runs page read it too (P3, LIN-4622). Home's rows come from the task page's attempts (a kick-off whose
+step is working keeps its task running). The Runs page's card takes the run's state from `statesOfRun`
 (lib/run-view.js, the run page's own reading): ended or not, waiting on you, failed, stopped; its run segments say their
-step's state; every word comes from `STATE_WORDS`. `sessionIsTerminal` (lib/run-loop-state.js) is that run state, for
+step's state; every word comes from `STATE_WORDS`. `runIsTerminal` (lib/run-loop-state.js) is that run state, for
 every caller. The Runs page's default feed and the summary gate read runs from the materialized store
 (lib/observation-sessions-store.js), and the run state reads the clock, so a stored run keeps only the rule's inputs
 (each step's state and `stepLastActivityAt`, `storedRunOf` in lib/run-view.js) and both store reads derive the run
 state and the shown step states at read time (`runAtNow`): a stored card never holds the state it had when written.
 An unfinished run with no activity for `RECENT_ACTIVITY_MS` reads idle (it was 24 hours); which tab a run
-sits in is a separate 24-hour display window (`ACTIVE_WINDOW_MS`, routes/dashboard-session-state.js). P2's one clock had
-not landed when P3 did, so P3 reads the 15 minutes from this module.
+sits in is a separate 24-hour display window, named for the tab and not for activity (`ACTIVE_TAB_WINDOW_MS`,
+routes/dashboard-run-state.js; `inActiveTabAt` in routes/dashboard-feed.js). The page reads that window from the server
+(`activeTabWindowMs` in its embedded data) and keeps no copy, so "recently active" means only the 15-minute rule.
 
 ## The Live console (P2, LIN-4621)
 
@@ -216,9 +232,8 @@ end marker survives only as an event, `ownEnd` (`{status, at}`), read as history
 paragraph's gate and the observation store's activity time, never to decide whether a step or run has finished.
 `lib/live-console.js` itself decides no finished-ness and imports no marker parser.
 
-What the later pieces still own, each reading this rule when it lands: the observer, the ticket closer's lanes,
-liveness, `computeWait`, `isLoopTerminal`, the KPIs, the effort readout and the run records (P4); then the renames
-(R1 to R4). The marker-import census (`tests/unit/lin-4620-marker-import-census.test.js`) lists their modules until then.
+The observer, the ticket closer's lanes, liveness, `computeWait`, `isLoopTerminal`, the KPIs, the effort readout and
+the run records read this rule too (P4, LIN-4623).
 
 ## Old names and new names
 
@@ -239,11 +254,44 @@ says what each old name meant, for reading older tickets and documents.
 
 Prompt wording follows ("Your run:" becomes "Your pass:").
 
+The code's own names followed the levels too (LIN-4617, finding-071a00da): where Harbour called a run a "session" it now
+says run, and where the task page called a delivery under a stage a "session" it says attempt. The run record names its
+id `runId`.
+
+| Old | New |
+|---|---|
+| a run record's `sessionId`, `session` (variables, the Runs store's doc fields, the Live console's lane, event and timeline `sessionId`, `childSessionId`) | `runId`, `run`, `childRunId` |
+| `sessionIdByLoop`, `sessionIdOf`, `runStatesOfSession`, `sessionIsTerminal`, `readSessionById`, `pointReadSession`, `countDistinctTasksForSession` | `runIdByLoop`, `runIdOfLoop`, `statesOfRun`, `runIsTerminal`, `readRunById`, `pointReadRun`, `countDistinctTasksForRun` |
+| `buildSessionPayload`, `deriveSessionStatus`, `deriveSessionWaiting`, `isStandaloneSession`, `splitSessionsFeed`, `mergeSessions` | `buildRunPayload`, `deriveRunStatus`, `deriveRunWaiting`, `isStandaloneRun`, `splitRunsFeed`, `mergeRuns` |
+| `renderSessionPage`, `lib/render-session.js`, `lib/sessions-view.js` (`buildSessionCounts`, `toSessionView`), `routes/dashboard-session-state.js`, `public/sessions.js` (`SessionsSection`, `GET /api/sessions/:identifier`) | `renderRunPage`, `lib/render-run.js`, `lib/runs-view.js` (`buildRunCounts`, `toRunView`), `routes/dashboard-run-state.js`, `public/runs.js` (`RunsSection`, `GET /api/runs/:identifier`) |
+| the task page's `sessions`, `sessionStateOf`, `sessionFactsOf`, `toSessions`, `sessionMessage`, `sessionSummaryOf`, `runSessionsOf`, `sessionsVisible`, `sessionsLine`, the `/state` reply's `sessions` block | `attempts`, `attemptStateOf`, `attemptFactsOf`, `toAttempts`, `attemptMessage`, `attemptSummaryOf`, `runAttemptsOf`, `attemptsVisible`, `attemptsLine`, `attempts` |
+| the 24-hour Runs tab window `ACTIVE_WINDOW_MS`, `recentlyActiveAt`, the page's own `isRecentlyActive` | `ACTIVE_TAB_WINDOW_MS`, `inActiveTabAt`, `inActiveTab` |
+
+The rest followed under decision-4a2b325a (question-af04f3ff): the Ship's Biscuit's run sources, the run rollup and
+the task timeline's input. On the Runs page client (public/observation.js) a card's segment was called a run, so the
+segments were renamed first and then the run-meaning "session" names.
+
+| Old | New |
+|---|---|
+| the Runs page card's payload `runs`, `runCount` (routes/dashboard-feed.js `buildRunPayload`; one entry per segment) | `segments`, `segmentCount` |
+| public/observation.js segment names: `toggleRun`, `isTerminalRun`, `runsByLineage`, `runsByTask`, `runSummaryState`, `runSummaryFetched`, `ensureRunSummary`, `storeRunSummary`, `generateRunSummary`, `RUN_STATE`, `runState()`, `expandedRuns` | `toggleSegment`, `isTerminalSegment`, `segmentsByLineage`, `segmentsByTask`, `segmentSummaryState`, `segmentSummaryFetched`, `ensureSegmentSummary`, `storeSegmentSummary`, `generateSegmentSummary`, `SEGMENT_STATE`, `segmentState()`, `expandedSegments` |
+| public/observation.js run names: `sessionIndex`, `expandedSessions`, `knownSessions`, `warnedSessions`, `toggleSession`, `repaintSession`, `repaintSessionBody`, `refreshSessionCard`, `sessionSignature`, `sessionHref`, `fillSessionHead`, `makeSessionCard`, `applySessionState`, `diffSessionList`, `renderSessionBody`, `ensureSessionDetail`, `ensureSessionContext`, `sessionParkedWait`, `sessionsUrl`, `pollSessions`, `compactWaitSessions`, `waitingSessions`, `SESSION_PILL` | `runIndex`, `expandedRuns`, `knownRuns`, `warnedRuns`, `toggleRun`, `repaintRun`, `repaintRunBody`, `refreshRunCard`, `runSignature`, `runPageHref`, `fillRunHead`, `makeRunCard`, `applyRunState`, `diffRunList`, `renderRunBody`, `ensureRunDetail`, `ensureRunContext`, `runParkedWait`, `runsFeedUrl`, `pollRuns`, `compactWaitRuns`, `waitingRunPool`, `RUN_PILL` |
+| a Ship's Biscuit run source `session:<runId>`, kind `session`, `snapshot.sessionId`; `sessionToSource`, `sessionOutcome`; the edition model's `sessions` input and `counts.sessions`; "An autopilot session" | `run:<runId>`, kind `run` (`RUN_SOURCE_KIND`, lib/ship-biscuit.js), `snapshot.runId`; `runToSource`, `runOutcome`; `runs`, `counts.runs`; "An autopilot run". Editions stored before the rename are migrated by `scripts/migrate-biscuit-sources-lin4617.mjs` (`migrateRunSourceIds`, lib/ship-biscuit-history-store.js) |
+| the chat tools `list_task_sessions`, `get_session`, `list_active_sessions` and their `sessions` output key; get_run's per-row `runs`, a row's `runCount` and `parentSessionId`; `projectActiveSession`, `selectSessionLane`, `foldSessionLane`, `requireSessionStores`, `SESSION_LANE_PRECEDENCE` (lib/chat-tools.js) | `list_task_runs`, `get_run`, `list_active_runs`, `runs`; `deliveries`, `deliveryCount`, `parentRunId`; `projectActiveRun`, `selectRunLane`, `foldRunLane`, `requireRunStores`, `RUN_LANE_PRECEDENCE`. Saved chats never replay a tool call (`filterChatTurns`, lib/chat-transcript.js, keeps only plain user and assistant text), so no old tool name reaches the model |
+| the rollup's `hashSession` and its seam `hashSessionFn`; the rollup prompt's `Session: <runId>` line and its "autopilot session" words | `hashRun`, `hashRunFn`; `Run: <runId>`, "autopilot run" |
+| `taskTimeline({ sessions })` (lib/task-timeline.js; each is a cost read's worker session, which is a step) | `taskTimeline({ steps })` |
+
+Kept as stored data, on purpose: the rollup cache's hashed slice keeps the key `sessionId` for the run id
+(`hashRun`, lib/session-summary-cache.js). The key is inside the digest stored as every cached rollup's `inputHash`, so
+renaming it would regenerate every cached rollup (an LLM call each) and no reader would gain anything;
+`tests/unit/session-summary-cache.test.js` pins the digest of a fixed run.
+
 ## What holds it in place
 
 - `tests/unit/lin-4620-step-agreement.test.js`: one fixture (LIN-3510's shape, a rework after `[done]`, a wake
   not yet tagged, two workers under one supervisor) and every surface's step and run state for it. Each later
   piece adds its surfaces to the same fixture.
 - `tests/unit/lin-4620-marker-import-census.test.js`: a module outside an allowlist that imports a status-marker
-  parser from `lib/dispatch-terminal.js` fails. The allowlist only shrinks; the task closes with only the owner
-  of the rule left.
+  parser from `lib/dispatch-terminal.js` fails. The allowlist only shrinks. It holds only the rule's owner
+  (`lib/step-state.js`) and the event and measurement owners, each with its reason: they read a marker as an event or a
+  measure, never to decide whether a step or run has finished.

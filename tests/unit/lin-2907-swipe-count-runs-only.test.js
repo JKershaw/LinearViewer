@@ -1,29 +1,29 @@
 /**
- * LIN-2907 — the Swipe card's "Dispatched Sessions [N]" counts runs only, by the rule the Sessions list uses.
+ * LIN-2907 — the Swipe card's "Dispatched runs [N]" counts runs only, by the rule the runs list uses.
  *
  * A `wake` row inherits its triggering child's `issueIdentifier` (LIN-2121), so before this fix every up-chain wake a
  * task's dispatches caused added one to that task's own card count. The list the card opens
- * (`GET /workspace/:urlKey/api/sessions/:identifier`) already lists runs only (`runSessionsOf` → `isRunKind`,
+ * (`GET /workspace/:urlKey/api/runs/:identifier`) already lists runs only (`runAttemptsOf` → `isRunKind`,
  * LIN-4103 beat 3), so a closed card said N and the open list showed fewer rows.
  *
  * Witnesses:
- *  - W1 `buildSessionCounts` does not count a `wake` row, nor the other rows that are not runs (`custom` "Prompt",
+ *  - W1 `buildRunCounts` does not count a `wake` row, nor the other rows that are not runs (`custom` "Prompt",
  *    `autopilot`, `periodical`, a row with no kind);
- *  - W2 the card count and the list agree: for one task's rows, `buildSessionCounts` over the workspace read equals
- *    the number of rows the Sessions route lists (the list itself already left wakes out; this pins that it still
+ *  - W2 the card count and the list agree: for one task's rows, `buildRunCounts` over the workspace read equals
+ *    the number of rows the runs route lists (the list itself already left wakes out; this pins that it still
  *    does, and that the two surfaces cannot drift apart);
- *  - W3 the wake row does not appear in the list the card opens (`toSessionView` only projects rows the list kept).
+ *  - W3 the wake row does not appear in the list the card opens (`toRunView` only projects rows the list kept).
  *
  * Run with: node scripts/run-unit-tests.mjs tests/unit/lin-2907-swipe-count-runs-only.test.js
  */
 import { test, describe, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSessionCounts } from '../../lib/sessions-view.js';
+import { buildRunCounts } from '../../lib/runs-view.js';
 import { getLoopsForWorkspace } from '../../lib/pipeline-loops.js';
 import { createWorkspaceApiRoutes } from '../../routes/workspace-api.js';
 import { findRouteLayer } from './lib/route-layer.js';
 
-const PATH = '/workspace/:urlKey/api/sessions/:identifier';
+const PATH = '/workspace/:urlKey/api/runs/:identifier';
 
 before(() => { process.env.NODE_ENV = 'test'; });
 
@@ -51,7 +51,7 @@ function stores(history) {
   };
 }
 
-async function callSessionsRoute(history) {
+async function callRunsRoute(history) {
   const { dispatchStore, agentStatusStore } = stores(history);
   const router = createWorkspaceApiRoutes({
     workspaceFromUrl: (req, res, next) => next(),
@@ -70,14 +70,14 @@ async function callSessionsRoute(history) {
   return res;
 }
 
-describe('W1 buildSessionCounts counts runs only', () => {
+describe('W1 buildRunCounts counts runs only', () => {
   test('a wake row does not add to the triggering task\'s count', () => {
     const loops = [
       { issueIdentifier: 'LIN-7', kind: 'implementation' },
       { issueIdentifier: 'LIN-7', kind: 'wake', followUpTo: 'run-1' },
       { issueIdentifier: 'LIN-7', kind: 'wake', followUpTo: 'run-1' },
     ];
-    assert.deepEqual(buildSessionCounts(loops), { 'LIN-7': 1 });
+    assert.deepEqual(buildRunCounts(loops), { 'LIN-7': 1 });
   });
 
   test('the other rows that are not runs are not counted either; a task with no run has no entry', () => {
@@ -89,25 +89,25 @@ describe('W1 buildSessionCounts counts runs only', () => {
       { issueIdentifier: 'LIN-7', kind: null },
       { issueIdentifier: 'LIN-8', kind: 'wake' },
     ];
-    assert.deepEqual(buildSessionCounts(loops), { 'LIN-7': 1 });
+    assert.deepEqual(buildRunCounts(loops), { 'LIN-7': 1 });
   });
 });
 
 describe('W2/W3 the card count equals the list the card opens', () => {
-  test('the workspace read counts 2 for the task, and the Sessions route lists the same 2 runs, no wake', async () => {
+  test('the workspace read counts 2 for the task, and the runs route lists the same 2 runs, no wake', async () => {
     const { dispatchStore, agentStatusStore } = stores(taskRows());
     const loops = await getLoopsForWorkspace('ws', { dispatchStore, agentStatusStore, lean: true });
     // Guard: the wakes reach the workspace read carrying the child's identifier, so the count really meets them.
     assert.equal(loops.filter((l) => l.kind === 'wake' && l.issueIdentifier === 'LIN-7').length, 2, 'both wakes are in the read');
 
-    const counts = buildSessionCounts(loops);
+    const counts = buildRunCounts(loops);
     assert.equal(counts['LIN-7'], 2, 'the card counts the two runs');
 
-    const res = await callSessionsRoute(taskRows());
+    const res = await callRunsRoute(taskRows());
     assert.equal(res.statusCode, 200);
-    const listed = res.jsonBody.sessions;
+    const listed = res.jsonBody.runs;
     assert.deepEqual(listed.map((s) => s.loopId).sort(), ['run-1', 'run-2'], 'the list shows the two runs');
-    assert.ok(!listed.some((s) => s.kind === 'wake'), 'no wake row is listed as a session');
+    assert.ok(!listed.some((s) => s.kind === 'wake'), 'no wake row is listed as a run');
     assert.equal(counts['LIN-7'], listed.length, 'the closed card and the open list say the same number');
   });
 });

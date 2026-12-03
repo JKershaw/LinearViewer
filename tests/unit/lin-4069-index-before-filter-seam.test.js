@@ -30,7 +30,7 @@ import { dirname, join } from 'node:path';
 import vm from 'node:vm';
 import { createHomeRowStates } from '../../lib/home-row-states.js';
 import { inReadWindow } from '../../lib/read-horizon.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SERVER_SRC = readFileSync(join(__dirname, '../../server.js'), 'utf8');
@@ -146,7 +146,7 @@ describe('LIN-4069 ledger 1: the index is built over the set before the assignee
 
     const homeRowStates = createHomeRowStates({
       getLoopsForWorkspace: async () => [runningLoop('LIN-4')].filter((l) => inReadWindow(l.dispatchedAt, NOW)),
-      dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveSessionWaiting, now: () => NOW,
+      dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveRunWaiting, now: () => NOW,
     });
     const home = await homeRowStates({ urlKey: 'acme', issues: fetched.stateIssues, runControls: true });
     assert.equal(home.states.get('LIN-4').state, 'running', 'G itself runs');

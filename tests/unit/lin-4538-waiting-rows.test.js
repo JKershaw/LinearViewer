@@ -11,7 +11,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readRulingStanding, rulingStandingFromQuestions } from '../../lib/ruling-standing.js';
 import { buildRowStates, waitingForOf } from '../../lib/task-page-loader.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 import { needsAPerson } from '../../lib/task-state.js';
 import { questionRecordsOf } from './helpers/question-records.js';
 
@@ -34,7 +34,7 @@ async function rowsOver({ loops, questions }) {
   const recordsStore = questionRecordsOf(questions);
   const ruling = await readRulingStanding({ urlKey: URL_KEY, loops, at: NOW, recordsStore });
   const states = buildRowStates({
-    roots: [node('LIN-70')], loopsByIdentifier: new Map([['LIN-70', loops]]), enrichLoop, deriveSessionWaiting, now: NOW, sessionsVisible: true, ruling,
+    roots: [node('LIN-70')], loopsByIdentifier: new Map([['LIN-70', loops]]), enrichLoop, deriveRunWaiting, now: NOW, attemptsVisible: true, ruling,
   });
   return { ruling, row: states.get('LIN-70'), waitingFor: waitingForOf(loops.map(enrichLoop).map((l) => ({ loopId: l.loopId, state: 'waiting' })), ruling.openLoopIds) };
 }

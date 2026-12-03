@@ -21,7 +21,7 @@ import { createTaskPageLoader } from '../../lib/task-page-loader.js';
 import { createTickWorkspaceResolver, createCiWakeSweepRun } from '../../lib/ci-wake-sweep.js';
 import { DispatchQueueStore } from '../../lib/dispatch-store.js';
 import { COMPANION_SEED_STATE } from '../../lib/flight-companion-gate.js';
-import { createDashboardRoutes, enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { createDashboardRoutes, enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 import { createWorkspaceApiRoutes } from '../../routes/workspace-api.js';
 import { createDispatchRoutes } from '../../routes/dispatch.js';
 import { createTaskPageRoutes } from '../../routes/task-page.js';
@@ -273,7 +273,7 @@ describe('hop 4: routes/task-page.js and routes/task-share.js', () => {
       dispatchStore: {}, agentStatusStore: {},
       readRunEvidence,
       prStateStore: createPrStateStore({ cache: new Map(), bucket: [], githubFetch: github }),
-      installationTokenFor, enrichLoop, deriveSessionWaiting,
+      installationTokenFor, enrichLoop, deriveRunWaiting,
       getLoopsForIssue: async () => [],
       now: () => new Date('2026-10-19T12:00:00.000Z'),
     });

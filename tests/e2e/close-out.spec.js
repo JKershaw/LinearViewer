@@ -122,9 +122,9 @@ async function discoverSessionId(page) {
   const all = [...(body.active || []), ...(body.recent || [])];
   // Select THIS spec's seeded run, not a stale session left by another local
   // spec sharing the worker's urlKey.
-  const seeded = all.find(s => s.seedIssue === 'LOCAL-CO1' && String(s.sessionId || '').length > 0);
+  const seeded = all.find(s => s.seedIssue === 'LOCAL-CO1' && String(s.runId || '').length > 0);
   expect(seeded, `no reconstructed session: ${JSON.stringify(body.counts)}`).toBeTruthy();
-  return seeded.sessionId;
+  return seeded.runId;
 }
 
 async function gotoSession(page, sessionId) {

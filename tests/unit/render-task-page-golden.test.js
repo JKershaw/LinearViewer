@@ -16,7 +16,7 @@
  * guest's in the public frame.
  *
  * LIN-4622 (P3 of LIN-4617): a session's state is its step's, from the step-state rule (lib/task-page-loader.js
- * `sessionStateOf`; these hand-built loops carry no step view, so `stepStatesOfLoops` reads them as a run read groups
+ * `attemptStateOf`; these hand-built loops carry no step view, so `stepStatesOfLoops` reads them as a run read groups
  * them), and every state word comes from STATE_WORDS. Re-recorded; only these lines moved:
  *   - every "running" stage state, session line and details count → "working" (the step's word);
  *   - lin-3351's aborted attempt and its details count: "aborted" → "stopped" (every way of stopping is stopped);
@@ -42,7 +42,7 @@ import { buildPromptOpts } from '../../lib/render-prompt-opts.js';
 import { renderCloseOutBox } from '../../lib/render-run-evidence.js';
 import { buildTaskPageModel } from '../../lib/task-page-loader.js';
 import { gatherTaskStates } from '../../lib/home-row-states.js';
-import { enrichLoop, deriveSessionWaiting } from '../../routes/dashboard.js';
+import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 import { standingOfLoops } from './helpers/question-records.js';
 import { buildRunEvidence } from '../../lib/run-evidence.js';
 import { CLOSE_OUT_STATUS, deriveCloseOutState } from '../../lib/run-closeout-state.js';
@@ -212,7 +212,7 @@ function caseInputsOf(name) {
 function model(name) {
   const { questionRecords = null, ...inputs } = caseOf(name);
   // LIN-4538: a loop's open decision is the question its run asked; the standing reads it, the card reads the question record.
-  const built = buildTaskPageModel({ identifier: 'LIN-50', enrichLoop, deriveSessionWaiting, ruling: standingOfLoops(inputs.loops), now: NOW, ...inputs });
+  const built = buildTaskPageModel({ identifier: 'LIN-50', enrichLoop, deriveRunWaiting, ruling: standingOfLoops(inputs.loops), now: NOW, ...inputs });
   // The route attaches the owner's open question records to the model (routes/task-page.js); a case that has some does the same.
   return questionRecords ? { ...built, questionRecords } : built;
 }
@@ -224,7 +224,7 @@ function model(name) {
 function stateOf(name) {
   const { ctx: c, loops } = caseOf(name);
   const root = { issue: c.issue, children: c.children.map((child) => ({ issue: child, children: [] })) };
-  return gatherTaskStates({ roots: [root], loops, ruling: standingOfLoops(loops), at: NOW, enrichLoop, deriveSessionWaiting }).states.get('LIN-50');
+  return gatherTaskStates({ roots: [root], loops, ruling: standingOfLoops(loops), at: NOW, enrichLoop, deriveRunWaiting }).states.get('LIN-50');
 }
 
 const CASES = ['running-blocked-repeat', 'waiting', 'done', 'no-sessions', 'lin-3351', 'settling', 'open-ruling-recommended', 'open-question-records'];
@@ -303,7 +303,7 @@ describe('task page structure', () => {
     const m = model('lin-3351');
     const done = m.stages.filter(st => st.state !== 'ahead');
     assert.deepEqual(done.map(st => st.label), ['Design', 'Plan', 'Build', 'Review', 'Build', 'Review', 'Close-out']);
-    assert.deepEqual(done.map(st => st.attempts), [1, 1, 3, 1, 1, 1, 1]);
+    assert.deepEqual(done.map(st => st.attemptCount), [1, 1, 3, 1, 1, 1, 1]);
     assert.deepEqual(done.map(st => st.checkIns.length), [1, 1, 4, 1, 1, 1, 2]);
     const html = renderTaskTrack(m, { now: NOW });
     assert.equal((html.match(/data-testid="task-page-stage"/g) || []).length, 7);
@@ -312,14 +312,14 @@ describe('task page structure', () => {
   });
 
   // LIN-4103 beat 2: the track draws the stages that ran; no usual stage is drawn ahead, and a task with no sessions shows
-  // the "no sessions yet" note alone.
+  // the "no runs yet" note alone.
   test('LIN-4103: the track draws no ahead stage, on any tracker state; no sessions shows the note alone', () => {
     const html = renderTaskTrack(model('running-blocked-repeat'), { now: NOW });
     assert.doesNotMatch(html, /task-page-stage-ahead|task-stage-ahead|usually next/);
     assert.doesNotMatch(renderTaskTrack(model('done'), { now: NOW }), /task-page-stage-ahead|usually next/);
     const none = renderTaskTrack(model('no-sessions'), { now: NOW });
     assert.doesNotMatch(none, /task-page-stage-ahead|usually next/);
-    assert.match(none, /no sessions yet/);
+    assert.match(none, /no runs yet/);
   });
 
   test('the answer is the pill and its sentence: no summary paragraph (LIN-4537), no brief or recap, no second strip', () => {
@@ -486,8 +486,8 @@ describe('task page structure', () => {
     assert.equal(stateOf('done').action.kind, 'none', 'a finished task offers no run, whatever still runs');
     // LIN-3991: a finished task with nothing running says so, the sentence relative, the exact time beside it.
     const ended = { ...caseOf('done'), loops: [done({ loopId: 'impl-1' })] };
-    const endedModel = buildTaskPageModel({ identifier: 'LIN-50', enrichLoop, deriveSessionWaiting, ruling: standingOfLoops(ended.loops), now: NOW, ...ended });
-    const endedState = gatherTaskStates({ roots: [{ issue: ended.ctx.issue, children: [] }], loops: ended.loops, at: NOW, enrichLoop, deriveSessionWaiting }).states.get('LIN-50');
+    const endedModel = buildTaskPageModel({ identifier: 'LIN-50', enrichLoop, deriveRunWaiting, ruling: standingOfLoops(ended.loops), now: NOW, ...ended });
+    const endedState = gatherTaskStates({ roots: [{ issue: ended.ctx.issue, children: [] }], loops: ended.loops, at: NOW, enrichLoop, deriveRunWaiting }).states.get('LIN-50');
     assert.match(renderTaskStatus(endedModel, { now: NOW, taskState: endedState }), /data-status="done"[\s\S]*task-page-sentence">Finished 3 hours ago\.<span/);
     assert.match(renderTaskStatus(endedModel, { now: NOW, taskState: endedState }), /data-testid="task-page-sentence-at" datetime="2026-10-06T12:00:00\.000Z" data-local-time="zoned">6 Oct, 12:00 UTC</);
     assert.doesNotMatch(render('running-blocked-repeat'), /Tracker details unavailable|data-tracker=/, 'no stored-only remnant');
@@ -512,7 +512,7 @@ describe('data-ready-header (LIN-3448)', () => {
   });
 
   test('not ready, no evidence, or a guest load (never ready): no flag, no header', () => {
-    const notReady = buildTaskPageModel({ identifier: 'LIN-50', enrichLoop, deriveSessionWaiting, now: NOW, loops: RUNNING_LOOPS, ctx: ctx(),
+    const notReady = buildTaskPageModel({ identifier: 'LIN-50', enrichLoop, deriveRunWaiting, now: NOW, loops: RUNNING_LOOPS, ctx: ctx(),
       evidence: { ...EVIDENCE, closeOut: { ...EVIDENCE.closeOut, status: 'not-ready', reason: 'runner-not-set-up', owner: false } } });
     for (const [name, mdl, viewer] of [['not-ready', notReady, 'guest'], ['no evidence', model('no-sessions'), 'owner']]) {
       const a = attrs(renderTaskPage(mdl, opts(viewer)));

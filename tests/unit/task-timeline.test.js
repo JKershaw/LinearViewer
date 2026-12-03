@@ -44,7 +44,7 @@ const s = (stepId, kind, startMin, durationMin, dispatches, extra = {}) => ({
   costUsd: 1, durationMs: durationMin === null ? null : durationMin * MIN, dispatches, telemetry: true, incomplete: false, ...extra,
 });
 const lin4393 = (extra = {}) => taskTimeline({
-  sessions: LIN_4393_SESSIONS, foundedElsewhere: [], merges: mergeMarksOf({ events: LIN_4393_MERGE_EVENTS }), openItemIds: [],
+  steps: LIN_4393_SESSIONS, foundedElsewhere: [], merges: mergeMarksOf({ events: LIN_4393_MERGE_EVENTS }), openItemIds: [],
   now: LIN_4393_NOW, totalUsd: LIN_4393_PRICED_USD, pricedUsd: LIN_4393_PRICED_USD, ...extra,
 });
 const lane = (timeline, kind) => timeline.lanes.find(l => l.kind === kind);
@@ -110,7 +110,7 @@ describe('LIN-4393: one real task, session by session', () => {
     const html = renderTaskTimeline(lin4393());
     assert.match(html, /Kick-off · held/, 'the app\'s own stage word (stageLabel), as Stages says it');
     assert.match(html, /elapsed 1h 3m · worked 2m 22s · \$0\.84/);
-    assert.match(html, /8 sessions · total \$14\.75 · merged <time/);
+    assert.match(html, /8 steps · total \$14\.75 · merged <time/);
     assert.doesNotMatch(html, /\btook\b/, 'a lane never reuses Stages\' word');
     assert.equal((html.match(/data-testid="task-timeline-lane"/g) || []).length, 8);
     assert.equal((html.match(/data-testid="task-timeline-tick" data-role="wake"/g) || []).length, 5);
@@ -119,7 +119,7 @@ describe('LIN-4393: one real task, session by session', () => {
 
 describe('LIN-4405 cases', () => {
   test('working times unknown: a snapshot lineage is an outline over its known span, never a bar', () => {
-    const tl = taskTimeline({ sessions: [s('old', 'implementation', 0, 40, null)], now: atMin(60 * 24 * 40) });
+    const tl = taskTimeline({ steps: [s('old', 'implementation', 0, 40, null)], now: atMin(60 * 24 * 40) });
     const [only] = tl.lanes;
     assert.equal(only.times, 'unknown');
     assert.equal(only.workedMs, null);
@@ -135,7 +135,7 @@ describe('LIN-4405 cases', () => {
 
   test('running: an open session (the page model\'s id) extends its lane to now, even with an end on the row', () => {
     const sessions = [s('b', 'implementation', 0, 10, [d('b', 'implementation', 0, 1, 9), d('f', 'leftover', 20, 21, 25, { followUpTo: 'b' })])];
-    const tl = taskTimeline({ sessions, openItemIds: ['f'], now: atMin(30) });
+    const tl = taskTimeline({ steps: sessions, openItemIds: ['f'], now: atMin(30) });
     const [only] = tl.lanes;
     assert.equal(only.state, 'running');
     assert.equal(only.endAt, atMin(30));
@@ -143,11 +143,11 @@ describe('LIN-4405 cases', () => {
     assert.equal(tl.scale.nowPct, 100);
     assert.match(renderTaskTimeline(tl), /data-state="running"[\s\S]*elapsed 30m so far/);
     // The same lineage, not open in the page model: the row's end stands.
-    assert.equal(taskTimeline({ sessions, openItemIds: [], now: atMin(30) }).lanes[0].state, 'ended');
+    assert.equal(taskTimeline({ steps: sessions, openItemIds: [], now: atMin(30) }).lanes[0].state, 'ended');
   });
 
   test('missing end: not running and no duration stops at its last request and says so', () => {
-    const tl = taskTimeline({ sessions: [s('b', 'plan', 0, null, [d('b', 'plan', 0, 2, 7)])], now: atMin(600) });
+    const tl = taskTimeline({ steps: [s('b', 'plan', 0, null, [d('b', 'plan', 0, 2, 7)])], now: atMin(600) });
     const [only] = tl.lanes;
     assert.equal(only.state, 'end-not-recorded');
     assert.equal(only.endAt, atMin(7));
@@ -161,7 +161,7 @@ describe('LIN-4405 cases', () => {
       s('p', 'plan', 2, 10, [d('p', 'plan', 2, 3, 11)]),
       s('i', 'implementation', TWO_DAYS, 25, [d('i', 'implementation', TWO_DAYS, TWO_DAYS + 1, TWO_DAYS + 24)]),
     ];
-    const tl = taskTimeline({ sessions, now: atMin(TWO_DAYS + 100) });
+    const tl = taskTimeline({ steps: sessions, now: atMin(TWO_DAYS + 100) });
     assert.equal(tl.scale.breaks.length, 1);
     const [gap] = tl.scale.breaks;
     assert.equal(gap.words, '1d 23h');
@@ -178,7 +178,7 @@ describe('LIN-4405 cases', () => {
 
   test('a short pause stays drawn: no gap under ten minutes folds', () => {
     const sessions = [s('a', 'plan', 0, 5, [d('a', 'plan', 0, 1, 5)]), s('b', 'implementation', 14, 5, [d('b', 'implementation', 14, 15, 19)])];
-    assert.deepEqual(taskTimeline({ sessions, now: atMin(30) }).scale.breaks, []);
+    assert.deepEqual(taskTimeline({ steps: sessions, now: atMin(30) }).scale.breaks, []);
     assert.equal(gapWords(2 * 60 * MIN + 5 * MIN), '2h 5m');
   });
 
@@ -192,7 +192,7 @@ describe('LIN-4405 cases', () => {
       ], { costUsd: 9 }),
       countedUnder: 'LIN-9', taggedItemIds: ['W1'],
     };
-    const tl = taskTimeline({ sessions: [own], foundedElsewhere: [foreign], now: atMin(24 * 60), totalUsd: 2, pricedUsd: 2 });
+    const tl = taskTimeline({ steps: [own], foundedElsewhere: [foreign], now: atMin(24 * 60), totalUsd: 2, pricedUsd: 2 });
     assert.equal(tl.scale.startAt, atMin(0), 'the founder\'s days-old start does not stretch the clock');
     assert.equal(tl.scale.endAt, atMin(32), 'nor does an untagged wake hours later');
     const parent = tl.lanes.find(l => l.countedUnder === 'LIN-9');
@@ -205,7 +205,7 @@ describe('LIN-4405 cases', () => {
     assert.match(html, /lineage cost \$9\.00, counted under LIN-9/);
     assert.match(html, /data-counted-under="LIN-9"/);
     assert.match(html, /continues outside this task/);
-    assert.match(html, /1 session · 1 counted under another task · total \$2\.00/);
+    assert.match(html, /1 step · 1 counted under another task · total \$2\.00/);
   });
 
   test('merges: de-duplicated by prUrl; an untimed merge falls back to the PR\'s time, else is said in words', () => {
@@ -220,7 +220,7 @@ describe('LIN-4405 cases', () => {
     assert.deepEqual(mergeMarksOf({ events: untimed, pr: { merged: true, mergedAt: '2026-11-08T12:30:00Z', url } }), { marks: [{ prUrl: url, at: '2026-11-08T12:30:00.000Z' }], untimed: false });
     assert.deepEqual(mergeMarksOf({ events: [], pr: { merged: true, mergedAt: null, url } }), { marks: [], untimed: true });
     assert.deepEqual(mergeMarksOf({ events: [] }), { marks: [], untimed: false });
-    const tl = taskTimeline({ sessions: [s('a', 'plan', 0, 5, [d('a', 'plan', 0, 1, 4)])], merges: mergeMarksOf({ events: untimed }), now: atMin(10) });
+    const tl = taskTimeline({ steps: [s('a', 'plan', 0, 5, [d('a', 'plan', 0, 1, 4)])], merges: mergeMarksOf({ events: untimed }), now: atMin(10) });
     assert.match(renderTaskTimeline(tl), /merged, time not recorded/);
     assert.doesNotMatch(renderTaskTimeline(tl), /task-timeline-merge"/);
   });
@@ -230,7 +230,7 @@ describe('LIN-4405 cases', () => {
       s('a', 'plan', 0, 5, [d('a', 'plan', 0, 1, 4)], { costUsd: 2 }),
       s('b', 'implementation', 6, 5, [d('b', 'implementation', 6, 7, 10)], { costUsd: null, incomplete: true }),
     ];
-    const tl = taskTimeline({ sessions, now: atMin(20), totalUsd: null, pricedUsd: 2, lineagesTruncated: true });
+    const tl = taskTimeline({ steps: sessions, now: atMin(20), totalUsd: null, pricedUsd: 2, lineagesTruncated: true });
     assert.equal(tl.totals.complete, false);
     const html = renderTaskTimeline(tl);
     assert.match(html, /total not complete \(\$2\.00 priced\)/);
@@ -239,7 +239,7 @@ describe('LIN-4405 cases', () => {
   });
 
   test('custom roles: a plain custom base is labelled by its kind, never held', () => {
-    const tl = taskTimeline({ sessions: [s('c', 'custom', 0, 5, [d('c', 'custom', 0, 1, 4), d('ci', 'custom', 8, 9, 10, { followUpTo: 'c' })])], now: atMin(20) });
+    const tl = taskTimeline({ steps: [s('c', 'custom', 0, 5, [d('c', 'custom', 0, 1, 4), d('ci', 'custom', 8, 9, 10, { followUpTo: 'c' })])], now: atMin(20) });
     const [only] = tl.lanes;
     assert.equal(only.role, null);
     assert.deepEqual(only.ticks.map(t => t.role), ['resumed'], 'the ci-wake resume is a resume tick');
@@ -249,7 +249,7 @@ describe('LIN-4405 cases', () => {
   });
 
   test('a dispatch with no records gets a tick and no bar', () => {
-    const tl = taskTimeline({ sessions: [s('a', 'autopilot', 0, 30, [d('a', 'autopilot', 0, 1, 2), d('w', 'wake', 10, null, null, { followUpTo: 'a' })])], now: atMin(40) });
+    const tl = taskTimeline({ steps: [s('a', 'autopilot', 0, 30, [d('a', 'autopilot', 0, 1, 2), d('w', 'wake', 10, null, null, { followUpTo: 'a' })])], now: atMin(40) });
     const [only] = tl.lanes;
     assert.equal(only.segments.length, 1);
     assert.deepEqual(only.ticks.map(t => [t.itemId, t.noRecords]), [['w', true]]);
@@ -261,25 +261,25 @@ describe('LIN-4405 cases', () => {
     const row = (id, minute, extra = {}) => ({ _id: id, id, stepId: 'b1', issueIdentifier: 'LIN-1', kind: 'implementation', status: 'taken', dispatchedAt: atMin(minute), feedback: [], ...extra });
     const rec = (requestId, minute) => ({ stepId: 'b1', itemId: 'f1', requestId, at: atMin(minute), updatedAt: atMin(100), harness: 'claude-code', model: 'claude-haiku-5-5', effort: 'high', inputTokens: 10, outputTokens: 1, cacheCreationInputTokens: 0, cacheCreation1hInputTokens: 0, cacheReadInputTokens: 0, costUsd: 0.1 });
     const read = readCostOverRecords({ fetchedRows: [row('b1', 0), row('f1', 40, { followUpTo: 'b1', kind: 'leftover' })], perDispatch: true }, [rec('q1', 5), rec('q2', 30), rec('o1', 50)]);
-    const tl = taskTimeline({ sessions: read.workerSessions, now: atMin(60) });
+    const tl = taskTimeline({ steps: read.workerSessions, now: atMin(60) });
     const [only] = tl.lanes;
     assert.deepEqual(only.segments.map(seg => [seg.itemId, seg.fromAt, seg.toAt]), [['b1', atMin(5), atMin(30)], ['f1', atMin(50), atMin(50)]]);
   });
 
   test('a page loop with no cost lineage (a queued item, or a member the read dropped) changes nothing', () => {
     const sessions = [s('a', 'plan', 0, 5, [d('a', 'plan', 0, 1, 4)])];
-    const tl = taskTimeline({ sessions, openItemIds: ['queued-only'], now: atMin(10) });
+    const tl = taskTimeline({ steps: sessions, openItemIds: ['queued-only'], now: atMin(10) });
     assert.equal(tl.lanes.length, 1);
     assert.equal(tl.lanes[0].state, 'ended');
     assert.equal(tl.scale.nowPct, null);
   });
 
   test('no lineage at all reads as no sessions, never a $0 total', () => {
-    const tl = taskTimeline({ sessions: [], now: atMin(0), totalUsd: null, pricedUsd: 0 });
+    const tl = taskTimeline({ steps: [], now: atMin(0), totalUsd: null, pricedUsd: 0 });
     assert.deepEqual(tl.lanes, []);
-    assert.match(renderTaskTimeline(tl), /no sessions recorded/);
+    assert.match(renderTaskTimeline(tl), /no steps recorded/);
     assert.doesNotMatch(renderTaskTimeline(tl), /\$/);
-    assert.match(renderTaskTimeline({ error: true }), /sessions could not be read/);
+    assert.match(renderTaskTimeline({ error: true }), /steps could not be read/);
   });
 });
 
@@ -348,7 +348,7 @@ describe('createTimelineFragmentReader', () => {
     let fail = false;
     let release = null;
     const reader = createTimelineFragmentReader({
-      loadTaskState: async () => { calls.state += 1; return { model: { sessions: [{ loopId: 'x', open: true }, { loopId: 'y', open: false }] } }; },
+      loadTaskState: async () => { calls.state += 1; return { model: { attempts: [{ loopId: 'x', open: true }, { loopId: 'y', open: false }] } }; },
       readTaskTimeline: async ({ openItemIds }) => {
         calls.timeline += 1;
         if (release) await release;
@@ -399,7 +399,7 @@ describe('createTimelineFragmentReader', () => {
   });
 
   test('openItemIdsOf reads the open sessions of a page model', () => {
-    assert.deepEqual(openItemIdsOf({ sessions: [{ loopId: 'a', open: true }, { loopId: 'b', open: false }, { open: true }] }), ['a']);
+    assert.deepEqual(openItemIdsOf({ attempts: [{ loopId: 'a', open: true }, { loopId: 'b', open: false }, { open: true }] }), ['a']);
     assert.deepEqual(openItemIdsOf(null), []);
   });
 });

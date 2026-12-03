@@ -6,12 +6,12 @@
  * Companion to the loop-level cases in pipeline-loops.test.js. These drive the
  * real end-to-end chain — reconstruction (`_buildLoops`, which runs the LIN-1257
  * abort pre-pass) → session assembly (`buildRuns`) → the exported
- * `sessionIsTerminal` (routes/dashboard.js) — to prove the two card-level claims
+ * `runIsTerminal` (routes/dashboard.js) — to prove the two card-level claims
  * the fix rests on:
  *
  *   2. Anchor abort flips the card: when `abortTo` names the anchor loop
  *      (`loopId === sessionId`), the whole session card goes terminal — for free,
- *      because `sessionIsTerminal` follows the anchor. No roll-up code needed.
+ *      because `runIsTerminal` follows the anchor. No roll-up code needed.
  *   3. Worker abort does NOT flip the card: when `abortTo` names a worker under a
  *      still-live anchor, the run row flips terminal but the session card stays
  *      live (guards against over-terminalizing valid multi-worker sessions).
@@ -22,7 +22,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert';
 import { __internal } from '../../lib/pipeline-loops.js';
-import { sessionIsTerminal } from '../../routes/dashboard.js';
+import { runIsTerminal } from '../../routes/dashboard.js';
 import { withStepViewByRule } from '../fixtures/step-view-stub.js';
 
 const { _buildLoops, buildRuns } = __internal;
@@ -130,7 +130,7 @@ function loopsFor({ historyItems = [] }) {
 
 function sessionFor(sessionId, rows) {
   const sessions = buildRuns(loopsFor(rows), { now: NOW });
-  return { sessions, session: sessions.find(s => s.sessionId === sessionId) };
+  return { sessions, session: sessions.find(s => s.runId === sessionId) };
 }
 
 const iso = (v) => (v == null ? null : new Date(v).toISOString());
@@ -187,7 +187,7 @@ describe('F1: abort vs a target that already carries its own terminal marker (LI
 // ─── Case 2: anchor abort flips the whole card ───────────────────────────────
 
 describe('anchor abort → session card terminal (LIN-1257)', () => {
-  test('when abortTo names the anchor loop, sessionIsTerminal(session) === true', () => {
+  test('when abortTo names the anchor loop, runIsTerminal(session) === true', () => {
     // Anchor + one still-live worker; the abort targets the ANCHOR (ap-1).
     const { session } = sessionFor(SESSION_ID, {
       historyItems: [orchestrator(), worker(), abortRow(SESSION_ID)]
@@ -197,15 +197,15 @@ describe('anchor abort → session card terminal (LIN-1257)', () => {
     const anchor = session.loops.find(l => l.loopId === SESSION_ID);
     assert.strictEqual(anchor.stepStatus, 'aborted');
     // …so the card follows the anchor and goes terminal — with NO roll-up code.
-    assert.strictEqual(sessionIsTerminal(session), true);
+    assert.strictEqual(runIsTerminal(session), true);
   });
 
-  test('control: the SAME session with no abort stays live (sessionIsTerminal === false)', () => {
+  test('control: the SAME session with no abort stays live (runIsTerminal === false)', () => {
     const { session } = sessionFor(SESSION_ID, {
       historyItems: [orchestrator(), worker(), ]
     });
     assert.ok(session);
-    assert.strictEqual(sessionIsTerminal(session), false);
+    assert.strictEqual(runIsTerminal(session), false);
   });
 });
 
@@ -229,6 +229,6 @@ describe('worker abort → run row terminal, card stays live (LIN-1257)', () => 
 
     // …and the whole session card therefore stays LIVE (anchor-follow). This is the
     // guard against over-terminalizing a valid multi-worker session.
-    assert.strictEqual(sessionIsTerminal(session), false);
+    assert.strictEqual(runIsTerminal(session), false);
   });
 });

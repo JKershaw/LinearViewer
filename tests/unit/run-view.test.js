@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildRunView as buildRunView__unplumbed, tierOf, SPINE, runStatesOfSession } from '../../lib/run-view.js';
+import { buildRunView as buildRunView__unplumbed, tierOf, SPINE, statesOfRun } from '../../lib/run-view.js';
 import { NO_REQUEST_RECORDS, withDefaults } from '../fixtures/request-usage-loader.js';
 import { buildRunViewOf } from '../fixtures/cost-read-cores.js';
 import { sessionWithSteps } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
@@ -49,7 +49,7 @@ function usageEntry(usage) {
 
 function session(loops, overrides = {}) {
   return sessionWithSteps({
-    sessionId: 'sess-1',
+    runId: 'sess-1',
     seedIssue: 'LIN-1',
     tasksTouched: ['LIN-1'],
     dispatchedAt: '2026-07-20T10:00:00.000Z',
@@ -122,7 +122,7 @@ describe('run-view: steps', () => {
   });
 
   test('exposes runId and title', () => {
-    const view = buildRunView(session([loop({ loopId: 'p', kind: 'plan' })], { sessionId: 'sess-9', seedIssue: 'LIN-9' }));
+    const view = buildRunView(session([loop({ loopId: 'p', kind: 'plan' })], { runId: 'sess-9', seedIssue: 'LIN-9' }));
     assert.equal(view.runId, 'sess-9');
     assert.equal(view.title, 'Task title');
   });
@@ -253,7 +253,7 @@ describe('run-view: the number is withheld, never guessed, for non-task runs', (
     const view = buildRunView(session([
       loop({ loopId: 'a', kind: 'implementation' }),
       loop({ loopId: 'b', kind: 'review' }),
-    ], { sessionId: 'sess-g', seedIssue: null }));
+    ], { runId: 'sess-g', seedIssue: null }));
     assert.equal(view.progress.mode, 'steps');
     assert.equal(view.progress.reached, null);
     assert.equal(view.progress.label, '2 steps so far');
@@ -522,7 +522,7 @@ describe('LIN-4621: a loop with no step view counts only the session\'s activity
       { kind: 'assistant-text', message: 'building', timestamp: at(40) },
       { kind: 'heartbeat', message: '[stalled?] no tool activity for 30m in implementation', timestamp: at(1) },
     ] });
-    const { runState, stepOfLoop } = runStatesOfSession({ sessionId: 's1', loops: [root, worker] }, { now: NOW });
+    const { runState, stepOfLoop } = statesOfRun({ runId: 's1', loops: [root, worker] }, { now: NOW });
     assert.equal(stepOfLoop.get('w1'), 'stopped', 'its newest activity is the 40-minute-old entry, not the warning');
     assert.equal(runState, 'done');
   });
@@ -532,7 +532,7 @@ describe('LIN-4621: a loop with no step view counts only the session\'s activity
       { kind: 'assistant-text', message: 'building', timestamp: at(2) },
       { kind: 'heartbeat', message: '[stalled?] no tool activity for 30m in implementation', timestamp: at(1) },
     ] });
-    const { runState, stepOfLoop } = runStatesOfSession({ sessionId: 's1', loops: [root, worker] }, { now: NOW });
+    const { runState, stepOfLoop } = statesOfRun({ runId: 's1', loops: [root, worker] }, { now: NOW });
     assert.equal(stepOfLoop.get('w1'), 'working');
     assert.equal(runState, 'working');
   });

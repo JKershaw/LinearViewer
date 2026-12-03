@@ -1,8 +1,8 @@
 /**
  * LIN-3983 PR 2: a card says one thing once, in words.
  *
- * Each card is built from the real `buildSessionPayload` (the feed's own payload) and painted by the real
- * `fillSessionHead` into a fake head node, so these checks read what a person sees:
+ * Each card is built from the real `buildRunPayload` (the feed's own payload) and painted by the real
+ * `fillRunHead` into a fake head node, so these checks read what a person sees:
  *   - the state is the pill, and the summary line never repeats the pill's words;
  *   - no visible text carries a runner marker ([blocked] / [done] / [working]) or a bracketed option list;
  *   - an untitled run is named "Untitled run", never by its id;
@@ -17,7 +17,7 @@
  */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSessionPayload } from '../../routes/dashboard-feed.js';
+import { buildRunPayload } from '../../routes/dashboard-feed.js';
 import { stageLabel } from '../../lib/run-view.js';
 import { loadCommonWindow } from '../fixtures/client-common.js';
 import { importWorld } from './helpers/import-world.js';
@@ -41,7 +41,7 @@ async function loadPage({ workspaces, search = '', chipUrlKeys = [] }) {
       renderStatusPill: common.renderStatusPill,
       renderSegmentBar: common.renderSegmentBar,
       ChatUI: { appendOptions() {}, resolveCaption: () => '' },
-      __OBSERVATION_DATA__: { urlKey: 'acme', workspaces },
+      __OBSERVATION_DATA__: { urlKey: 'acme', workspaces, activeTabWindowMs: 24 * 60 * 60 * 1000 },
       location: { search: search ? `?${search}` : '' },
       api: () => new Promise(() => {}),
     },
@@ -88,26 +88,26 @@ const decision = { decision_id: 'd-1', question: 'Which sign-in method?', option
 
 // The fixtures: every state a card can be in, each as the feed sends it.
 const CARDS = {
-  running: () => ({ sessionId: 'S', loops: [anchor(), loop({ loopId: 'w', kind: 'implementation', dispatchedAt: EARLIER })] }),
-  waitingWithChoices: () => ({ sessionId: 'S', loops: [anchor(), blocked({ loopId: 'w', decision })] }),
-  waitingPlain: () => ({ sessionId: 'S', loops: [anchor(), blocked({ loopId: 'w' })] }),
-  waitingNoMessage: () => ({ sessionId: 'S', loops: [anchor(), blocked({ loopId: 'w', waitingMessage: null, wakeMarker: null, decision })] }),
+  running: () => ({ runId: 'S', loops: [anchor(), loop({ loopId: 'w', kind: 'implementation', dispatchedAt: EARLIER })] }),
+  waitingWithChoices: () => ({ runId: 'S', loops: [anchor(), blocked({ loopId: 'w', decision })] }),
+  waitingPlain: () => ({ runId: 'S', loops: [anchor(), blocked({ loopId: 'w' })] }),
+  waitingNoMessage: () => ({ runId: 'S', loops: [anchor(), blocked({ loopId: 'w', waitingMessage: null, wakeMarker: null, decision })] }),
   // LIN-4622: a finished or failed run carries the end the loop builder read off its rows (`terminalStatus`); the
   // step-state rule reads that, never the agent-status `agentState` alone.
-  done: () => ({ sessionId: 'S', loops: [anchor({ agentState: 'complete', terminalStatus: 'done', resolvedAt: RECENT, wakeMarker: 'done', waitingMessage: '[done] shipped' }), loop({ loopId: 'w', agentState: 'complete', terminalStatus: 'done', resolvedAt: RECENT })] }),
-  failed: () => ({ sessionId: 'S', loops: [anchor({ agentState: 'error', terminalStatus: 'failed', resolvedAt: RECENT }), loop({ loopId: 'w', agentState: 'error', terminalStatus: 'failed', resolvedAt: RECENT })] }),
-  idle: () => ({ sessionId: 'S', loops: [anchor({ dispatchedAt: LONG_AGO }), loop({ loopId: 'w', dispatchedAt: LONG_AGO })] }),
-  untitled: () => ({ sessionId: 'S', loops: [anchor(), loop({ loopId: 'w', issueIdentifier: null, issueTitle: null, kind: 'implementation' })] }),
+  done: () => ({ runId: 'S', loops: [anchor({ agentState: 'complete', terminalStatus: 'done', resolvedAt: RECENT, wakeMarker: 'done', waitingMessage: '[done] shipped' }), loop({ loopId: 'w', agentState: 'complete', terminalStatus: 'done', resolvedAt: RECENT })] }),
+  failed: () => ({ runId: 'S', loops: [anchor({ agentState: 'error', terminalStatus: 'failed', resolvedAt: RECENT }), loop({ loopId: 'w', agentState: 'error', terminalStatus: 'failed', resolvedAt: RECENT })] }),
+  idle: () => ({ runId: 'S', loops: [anchor({ dispatchedAt: LONG_AGO }), loop({ loopId: 'w', dispatchedAt: LONG_AGO })] }),
+  untitled: () => ({ runId: 'S', loops: [anchor(), loop({ loopId: 'w', issueIdentifier: null, issueTitle: null, kind: 'implementation' })] }),
   // LIN-4555: a run dispatched on its own (no autopilot anchor): the feed's session has no seedIssue, only the one task it touched.
   // As lib/pipeline-loops.js assembles it: no anchor, so seedIssue null, and tasksTouched the one task.
-  standalone: () => ({ sessionId: 'w', seedIssue: null, tasksTouched: ['LIN-900'], loops: [loop({ loopId: 'w', sessionId: null })] }),
+  standalone: () => ({ runId: 'w', seedIssue: null, tasksTouched: ['LIN-900'], loops: [loop({ loopId: 'w', sessionId: null })] }),
 };
 
-// Paints a payload's card head with the real fillSessionHead, and returns the painted HTML.
+// Paints a payload's card head with the real fillRunHead, and returns the painted HTML.
 function paint(page, payload) {
   const head = { innerHTML: '' };
   const li = { querySelector: (sel) => (sel === '.obs-session-head' ? head : null) };
-  page.fillSessionHead(li, payload);
+  page.fillRunHead(li, payload);
   return head.innerHTML;
 }
 
@@ -120,7 +120,7 @@ describe('a card says its state once (LIN-3983 PR 2)', () => {
     test(`${name}: the summary line does not repeat the pill's word`, async (t) => {
       const { world, page } = await loadPage({ workspaces: [WS] });
       t.after(() => world.restore());
-      const html = paint(page, buildSessionPayload(make(), WS, false));
+      const html = paint(page, buildRunPayload(make(), WS, false));
       const word = pillWord(html);
       assert.ok(word, `${name} has a pill`);
       const summary = summaryText(html);
@@ -131,7 +131,7 @@ describe('a card says its state once (LIN-3983 PR 2)', () => {
     test(`${name}: no visible text carries a runner marker or a bracketed option list`, async (t) => {
       const { world, page } = await loadPage({ workspaces: [WS] });
       t.after(() => world.restore());
-      const html = paint(page, buildSessionPayload(make(), WS, false));
+      const html = paint(page, buildRunPayload(make(), WS, false));
       const text = visibleText(html);
       assert.ok(!/\[(blocked|done|working)\]/.test(text), `marker in "${text}"`);
       assert.ok(!/\[[^\]]+ \/ [^\]]+\]/.test(text), `bracketed option list in "${text}"`);
@@ -145,7 +145,7 @@ describe('the pill words are the task page\'s own (LIN-3983 PR 2)', () => {
   test('a running, waiting, finished, failed and idle card read working, needs you, done, failed, idle', async (t) => {
     const { world, page } = await loadPage({ workspaces: [WS] });
     t.after(() => world.restore());
-    const word = (name) => pillWord(paint(page, buildSessionPayload(CARDS[name](), WS, false)));
+    const word = (name) => pillWord(paint(page, buildRunPayload(CARDS[name](), WS, false)));
     assert.equal(word('running'), 'working');
     assert.equal(word('waitingPlain'), 'needs you');
     assert.equal(word('done'), 'done');
@@ -160,7 +160,7 @@ describe('the answer choices and the question (LIN-3983 PR 2)', () => {
   test('an old decision\'s options are never offered as choices; the question still reads', async (t) => {
     const { world, page } = await loadPage({ workspaces: [WS] });
     t.after(() => world.restore());
-    const payload = buildSessionPayload(CARDS.waitingWithChoices(), WS, false);
+    const payload = buildRunPayload(CARDS.waitingWithChoices(), WS, false);
     page.setOpenLoopIds(new Set(['w']));
     const html = paint(page, payload);
     assert.ok(!html.includes('Email link'), 'no old option is offered as a choice');
@@ -170,7 +170,7 @@ describe('the answer choices and the question (LIN-3983 PR 2)', () => {
   test('the sentence is the question with its marker taken out, not the marker', async (t) => {
     const { world, page } = await loadPage({ workspaces: [WS] });
     t.after(() => world.restore());
-    const html = paint(page, buildSessionPayload(CARDS.waitingPlain(), WS, false));
+    const html = paint(page, buildRunPayload(CARDS.waitingPlain(), WS, false));
     assert.equal(summaryText(html).split(' reply')[0], 'Which sign-in method should I build?');
   });
 });
@@ -179,10 +179,10 @@ describe('names and places (LIN-3983 PR 2)', () => {
   test('an untitled run is named "Untitled run", never by its id', async (t) => {
     const { world, page } = await loadPage({ workspaces: [WS] });
     t.after(() => world.restore());
-    const payload = buildSessionPayload(CARDS.untitled(), WS, false);
+    const payload = buildRunPayload(CARDS.untitled(), WS, false);
     const text = visibleText(paint(page, payload));
     assert.match(text, /Untitled run/);
-    assert.ok(!text.includes(`run ${payload.sessionId.slice(0, 8)}`), 'no id-based name');
+    assert.ok(!text.includes(`run ${payload.runId.slice(0, 8)}`), 'no id-based name');
     assert.ok(!/\brun S\b/.test(text), 'the session id is not used as a name');
   });
 
@@ -192,7 +192,7 @@ describe('names and places (LIN-3983 PR 2)', () => {
   test('a standalone run is named by its task: the identifier in the identifier cell, the title in the name line', async (t) => {
     const { world, page } = await loadPage({ workspaces: [WS] });
     t.after(() => world.restore());
-    const payload = buildSessionPayload(CARDS.standalone(), WS, false);
+    const payload = buildRunPayload(CARDS.standalone(), WS, false);
     assert.equal(payload.seedIssue, null, 'the feed sends no seedIssue for a run with no anchor (the case under test)');
     const html = paint(page, payload);
     assert.equal(/<span class="obs-session-ident">([^<]*)<\/span>/.exec(html)?.[1], 'LIN-900', 'the identifier cell holds the identifier');
@@ -203,19 +203,19 @@ describe('names and places (LIN-3983 PR 2)', () => {
     // Two pages in turn, each restored before the next loads: one page's globals must not be live under the other.
     const one = await loadPage({ workspaces: [WS], search: 'scope=all' });
     try {
-      assert.ok(!paint(one.page, buildSessionPayload(CARDS.running(), WS, false)).includes('obs-meta-ws'));
+      assert.ok(!paint(one.page, buildRunPayload(CARDS.running(), WS, false)).includes('obs-meta-ws'));
     } finally {
       one.world.restore();
     }
     const two = await loadPage({ workspaces: [WS, { urlKey: 'other', name: 'Other' }], search: 'scope=all' });
     t.after(() => two.world.restore());
-    assert.match(paint(two.page, buildSessionPayload(CARDS.running(), WS, false)), /obs-meta-ws/);
+    assert.match(paint(two.page, buildRunPayload(CARDS.running(), WS, false)), /obs-meta-ws/);
   });
 
   test('two connected workspaces under This workspace show one, so no card names its workspace', async (t) => {
     const { world, page } = await loadPage({ workspaces: [WS, { urlKey: 'other', name: 'Other' }] });
     t.after(() => world.restore());
-    assert.ok(!paint(page, buildSessionPayload(CARDS.running(), WS, false)).includes('obs-meta-ws'), 'connected is not showing');
+    assert.ok(!paint(page, buildRunPayload(CARDS.running(), WS, false)).includes('obs-meta-ws'), 'connected is not showing');
   });
 
   test('All workspaces with the other workspace chipped off shows one, so no card names its workspace', async (t) => {
@@ -223,16 +223,16 @@ describe('names and places (LIN-3983 PR 2)', () => {
     t.after(() => world.restore());
     // The chip is the page's own control: its click hides the workspace, as a person's press does.
     // The control is checked first: with both workspaces showing, the name is there to be hidden.
-    assert.match(paint(page, buildSessionPayload(CARDS.running(), WS, false)), /obs-meta-ws/, 'both workspaces show before the chip is pressed');
+    assert.match(paint(page, buildRunPayload(CARDS.running(), WS, false)), /obs-meta-ws/, 'both workspaces show before the chip is pressed');
     const chips = world.document.getElementById('obs-chips');
     await clickOn(chips, chips.querySelector('[data-ws="other"]'));
-    assert.ok(!paint(page, buildSessionPayload(CARDS.running(), WS, false)).includes('obs-meta-ws'));
+    assert.ok(!paint(page, buildRunPayload(CARDS.running(), WS, false)).includes('obs-meta-ws'));
   });
 
   test('a running card names its stage in words and how long it has run, not in capitals', async (t) => {
     const { world, page } = await loadPage({ workspaces: [WS] });
     t.after(() => world.restore());
-    const html = paint(page, buildSessionPayload(CARDS.running(), WS, false));
+    const html = paint(page, buildRunPayload(CARDS.running(), WS, false));
     assert.ok(summaryText(html).startsWith(stageLabel('implementation')), `summary "${summaryText(html)}"`);
     assert.ok(!/REVIEW|IMPLEMENTATION/.test(html), 'the stage is a plain word');
   });
@@ -242,7 +242,7 @@ describe('a failed card keeps its summarise control (LIN-3983 PR 2)', () => {
   test('a failed run says where it stopped, and still offers to summarise it', async (t) => {
     const { world, page } = await loadPage({ workspaces: [WS] });
     t.after(() => world.restore());
-    const html = paint(page, buildSessionPayload(CARDS.failed(), WS, false));
+    const html = paint(page, buildRunPayload(CARDS.failed(), WS, false));
     assert.equal(pillWord(html), 'failed');
     assert.match(html, /obs-summary-gen/, 'the explicit summarise control is still there');
     assert.match(visibleText(html), /last activity/);
@@ -252,13 +252,13 @@ describe('a failed card keeps its summarise control (LIN-3983 PR 2)', () => {
 // ─── LIN-4622 (finding-8dfdc4b3, part 1): with no server words, the card says the STATE_WORDS word ─────────────────
 
 /**
- * The card and its run segments paint the server's words (`stateWords`, `runs[].words`). A payload without them (an
+ * The card and its run segments paint the server's words (`stateWords`, `segments[].words`). A payload without them (an
  * older server, a cached payload) falls back to the client's own table, and that table's words are the shared ones
  * (lib/state-words.js, served to the page as a shared leaf), never words spelled per page (lesson LIN-4552,
  * docs/areas/front-end-pages.md). Each card here is the feed's payload with the server's words taken out.
  */
 describe('with no server words, the card and its segments say the STATE_WORDS word (LIN-4622, finding-8dfdc4b3)', () => {
-  const withoutWords = (payload) => ({ ...payload, stateWords: undefined, runs: payload.runs.map(({ words: _w, ...r }) => r) });
+  const withoutWords = (payload) => ({ ...payload, stateWords: undefined, segments: payload.segments.map(({ words: _w, ...r }) => r) });
   const segmentTitles = (html) => [...html.matchAll(/title="([^"]*)"/g)].map(m => m[1]);
   const want = async () => {
     const { STATE_WORDS, IDLE_WORD } = await import('../../lib/state-words.js');
@@ -270,7 +270,7 @@ describe('with no server words, the card and its segments say the STATE_WORDS wo
       const { world, page } = await loadPage({ workspaces: [WS] });
       t.after(() => world.restore());
       const words = await want();
-      assert.equal(pillWord(paint(page, withoutWords(buildSessionPayload(CARDS[name](), WS, false)))), words[name]);
+      assert.equal(pillWord(paint(page, withoutWords(buildRunPayload(CARDS[name](), WS, false)))), words[name]);
     });
   }
 
@@ -280,7 +280,7 @@ describe('with no server words, the card and its segments say the STATE_WORDS wo
     const { STATE_WORDS } = await want();
     const cases = [['running', STATE_WORDS.working], ['done', STATE_WORDS.done], ['failed', STATE_WORDS.failed]];
     for (const [name, word] of cases) {
-      const payload = withoutWords(buildSessionPayload(CARDS[name](), WS, false));
+      const payload = withoutWords(buildRunPayload(CARDS[name](), WS, false));
       const titles = segmentTitles(paint(page, payload)).filter(tt => tt.includes(' — '));
       assert.ok(titles.length > 0, `${name}: a segment is drawn`);
       for (const tt of titles) assert.ok(tt.endsWith(` — ${word}`), `${name}: "${tt}" ends with the shared word "${word}"`);

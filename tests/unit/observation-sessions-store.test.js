@@ -1,5 +1,5 @@
 /**
- * Unit tests for the Observation sessions read-model store (LIN-623).
+ * Unit tests for the Observation runs read-model store (LIN-623).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,12 +10,12 @@ import { digestFeedback } from '../../lib/digest-feedback.js';
 
 const URL_KEY = 'acme';
 
-function makeSession(sessionId, overrides = {}) {
+function makeSession(runId, overrides = {}) {
   return {
-    sessionId,
+    runId,
     seedIssue: 'LIN-1',
     tasksTouched: ['LIN-1'],
-    loops: [{ loopId: sessionId, issueIdentifier: 'LIN-1', dispatchedAt: '2026-06-20T00:00:00.000Z' }],
+    loops: [{ loopId: runId, issueIdentifier: 'LIN-1', dispatchedAt: '2026-06-20T00:00:00.000Z' }],
     dispatchedAt: '2026-06-20T00:00:00.000Z',
     completedAt: null,
     telemetry: {},
@@ -23,15 +23,15 @@ function makeSession(sessionId, overrides = {}) {
   };
 }
 
-test('upsertSession stores the lean session under `${urlKey}:${sessionId}` and findByWorkspace reads it back', async () => {
+test('upsertRun stores the lean session under `${urlKey}:${runId}` and findByWorkspace reads it back', async () => {
   const store = new ObservationSessionsStore({ collection: createMockCollection() });
   const session = makeSession('S1');
 
-  assert.equal(await store.upsertSession(URL_KEY, session), true);
+  assert.equal(await store.upsertRun(URL_KEY, session), true);
 
-  const { sessions, backfilledAt } = await store.findByWorkspace(URL_KEY);
-  assert.equal(sessions.length, 1);
-  assert.deepEqual(sessions[0], session); // round-trips byte-identical
+  const { runs, backfilledAt } = await store.findByWorkspace(URL_KEY);
+  assert.equal(runs.length, 1);
+  assert.deepEqual(runs[0], session); // round-trips byte-identical
   assert.equal(backfilledAt, null);
 });
 
@@ -39,22 +39,22 @@ test('upsert is idempotent by _id — whole-doc replace, no duplicate docs', asy
   const collection = createMockCollection();
   const store = new ObservationSessionsStore({ collection });
 
-  await store.upsertSession(URL_KEY, makeSession('S1', { completedAt: null }));
-  await store.upsertSession(URL_KEY, makeSession('S1', { completedAt: '2026-06-21T00:00:00.000Z' }));
+  await store.upsertRun(URL_KEY, makeSession('S1', { completedAt: null }));
+  await store.upsertRun(URL_KEY, makeSession('S1', { completedAt: '2026-06-21T00:00:00.000Z' }));
 
-  const sessionDocs = collection._docs.filter(d => d.type === 'session');
+  const sessionDocs = collection._docs.filter(d => d.type === 'run');
   assert.equal(sessionDocs.length, 1, 'second upsert replaces, never duplicates');
-  const { sessions } = await store.findByWorkspace(URL_KEY);
-  assert.equal(sessions[0].completedAt, '2026-06-21T00:00:00.000Z', 'last writer wins');
+  const { runs } = await store.findByWorkspace(URL_KEY);
+  assert.equal(runs[0].completedAt, '2026-06-21T00:00:00.000Z', 'last writer wins');
 });
 
 test('findByWorkspace is workspace-isolated', async () => {
   const store = new ObservationSessionsStore({ collection: createMockCollection() });
-  await store.upsertSession('ws-a', makeSession('S1'));
-  await store.upsertSession('ws-b', makeSession('S2'));
+  await store.upsertRun('ws-a', makeSession('S1'));
+  await store.upsertRun('ws-b', makeSession('S2'));
 
   const a = await store.findByWorkspace('ws-a');
-  assert.deepEqual(a.sessions.map(s => s.sessionId), ['S1']);
+  assert.deepEqual(a.runs.map(s => s.runId), ['S1']);
 });
 
 test('backfill marker is distinguishable from session docs and surfaces on read', async () => {
@@ -67,20 +67,44 @@ test('backfill marker is distinguishable from session docs and surfaces on read'
 
   const read = await store.findByWorkspace(URL_KEY);
   assert.ok(read.backfilledAt instanceof Date, 'marker now present');
-  assert.equal(read.sessions.length, 0, 'the meta doc is NOT returned as a session');
+  assert.equal(read.runs.length, 0, 'the meta doc is NOT returned as a session');
 });
 
 test('findByWorkspace drops docs written by a stale builderVersion (treated as a rebuild-able miss)', async () => {
   const collection = createMockCollection();
   const store = new ObservationSessionsStore({ collection });
-  await store.upsertSession(URL_KEY, makeSession('S1'));
+  await store.upsertRun(URL_KEY, makeSession('S1'));
 
   // Simulate an older build's doc lingering after a shape change.
-  const doc = collection._docs.find(d => d.type === 'session');
+  const doc = collection._docs.find(d => d.type === 'run');
   doc.builderVersion = BUILDER_VERSION - 1;
 
-  const { sessions } = await store.findByWorkspace(URL_KEY);
-  assert.equal(sessions.length, 0, 'stale-version doc excluded so it gets rebuilt');
+  const { runs } = await store.findByWorkspace(URL_KEY);
+  assert.equal(runs.length, 0, 'stale-version doc excluded so it gets rebuilt');
+});
+
+// LIN-4617 (finding-071a00da): the v23 → v24 bump renamed the doc's keys (`{ type: 'session', sessionId, session }` →
+// `{ type: 'run', runId, run }`). A doc an older build wrote under the old names must miss on both reads, so it is
+// rebuilt, and an upsert over the same `_id` must then serve the run under the new names.
+test('a v23 doc (pre-LIN-4617, filed as a session) read-misses on both list and point reads, and an upsert over it serves the run', async () => {
+  const collection = createMockCollection();
+  const store = new ObservationSessionsStore({ collection });
+  assert.equal(BUILDER_VERSION, 24, 'the v23 doc is one version behind');
+  const old = { ...makeSession('S1') };
+  delete old.runId;
+  await collection.insertOne({
+    _id: `${URL_KEY}:S1`, type: 'session', urlKey: URL_KEY, sessionId: 'S1', session: { ...old, sessionId: 'S1' },
+    builderVersion: 23, updatedAt: new Date(), historyExpiresAt: new Date(Date.now() + 86_400_000)
+  });
+
+  assert.equal((await store.findByWorkspace(URL_KEY)).runs.length, 0, 'list read skips the v23 doc');
+  assert.equal(await store.getRun(URL_KEY, 'S1'), null, 'point read misses the v23 doc → route reconstructs');
+
+  const run = makeSession('S1');
+  assert.equal(await store.upsertRun(URL_KEY, run), true);
+  assert.equal(collection._docs.length, 1, 'the upsert replaces the old doc by `_id`, never a second doc');
+  assert.deepEqual(await store.getRun(URL_KEY, 'S1'), run, 'the rebuilt doc is served under the new names');
+  assert.deepEqual((await store.findByWorkspace(URL_KEY)).runs.map(r => r.runId), ['S1']);
 });
 
 // LIN-1487 (L3, ledger G1): the v3→v4 bump exists because pre-LIN-1477 v3 docs
@@ -91,17 +115,17 @@ test('findByWorkspace drops docs written by a stale builderVersion (treated as a
 test('a v3 doc (pre-LIN-1487) read-misses on both list and point reads so it rebuilds with lineageId', async () => {
   const collection = createMockCollection();
   const store = new ObservationSessionsStore({ collection });
-  await store.upsertSession(URL_KEY, makeSession('S1'));
+  await store.upsertRun(URL_KEY, makeSession('S1'));
 
   // The pin tracks the CURRENT version. Bumps mark shape or validity changes, and
   // the history of each is in lib/observation-sessions-store.js. A lingering v3
   // archive doc from before LIN-1487 must still miss on both reads.
-  assert.equal(BUILDER_VERSION, 23, 'this bump-specific pin tracks the current version');
-  const doc = collection._docs.find(d => d.type === 'session');
+  assert.equal(BUILDER_VERSION, 24, 'this bump-specific pin tracks the current version');
+  const doc = collection._docs.find(d => d.type === 'run');
   doc.builderVersion = 3;
 
-  assert.equal((await store.findByWorkspace(URL_KEY)).sessions.length, 0, 'list read skips the v3 doc');
-  assert.equal(await store.getSession(URL_KEY, 'S1'), null, 'point read misses the v3 doc → route reconstructs');
+  assert.equal((await store.findByWorkspace(URL_KEY)).runs.length, 0, 'list read skips the v3 doc');
+  assert.equal(await store.getRun(URL_KEY, 'S1'), null, 'point read misses the v3 doc → route reconstructs');
 });
 
 // LIN-1766: the v5 → v6 bump exists because `telemetry.usage.lane` is now parsed
@@ -112,26 +136,26 @@ test('a v3 doc (pre-LIN-1487) read-misses on both list and point reads so it reb
 test('a v5 doc (pre-LIN-1766) read-misses on both list and point reads so it rebuilds with lane', async () => {
   const collection = createMockCollection();
   const store = new ObservationSessionsStore({ collection });
-  await store.upsertSession(URL_KEY, makeSession('S1'));
+  await store.upsertRun(URL_KEY, makeSession('S1'));
 
-  const doc = collection._docs.find(d => d.type === 'session');
+  const doc = collection._docs.find(d => d.type === 'run');
   doc.builderVersion = 5;
 
-  assert.equal((await store.findByWorkspace(URL_KEY)).sessions.length, 0, 'list read skips the v5 doc');
-  assert.equal(await store.getSession(URL_KEY, 'S1'), null, 'point read misses the v5 doc → route reconstructs');
+  assert.equal((await store.findByWorkspace(URL_KEY)).runs.length, 0, 'list read skips the v5 doc');
+  assert.equal(await store.getRun(URL_KEY, 'S1'), null, 'point read misses the v5 doc → route reconstructs');
 });
 
-test('removeSession deletes a single derived doc (idempotent)', async () => {
+test('removeRun deletes a single derived doc (idempotent)', async () => {
   const store = new ObservationSessionsStore({ collection: createMockCollection() });
-  await store.upsertSession(URL_KEY, makeSession('S1'));
-  await store.upsertSession(URL_KEY, makeSession('S2'));
+  await store.upsertRun(URL_KEY, makeSession('S1'));
+  await store.upsertRun(URL_KEY, makeSession('S2'));
 
-  await store.removeSession(URL_KEY, 'S1');
-  const { sessions } = await store.findByWorkspace(URL_KEY);
-  assert.deepEqual(sessions.map(s => s.sessionId), ['S2']);
+  await store.removeRun(URL_KEY, 'S1');
+  const { runs } = await store.findByWorkspace(URL_KEY);
+  assert.deepEqual(runs.map(s => s.runId), ['S2']);
 
   // Removing again is a no-op, not an error.
-  assert.equal(await store.removeSession(URL_KEY, 'S1'), true);
+  assert.equal(await store.removeRun(URL_KEY, 'S1'), true);
 });
 
 test('historyExpiresAt tracks the session\'s last activity, and cleanup evicts expired docs', async () => {
@@ -145,56 +169,56 @@ test('historyExpiresAt tracks the session\'s last activity, and cleanup evicts e
     completedAt: '2020-01-01T01:00:00.000Z',
     loops: [{ loopId: 'OLD', issueIdentifier: 'LIN-1', dispatchedAt: '2020-01-01T00:00:00.000Z', resolvedAt: '2020-01-01T01:00:00.000Z' }]
   });
-  await store.upsertSession(URL_KEY, old);
+  await store.upsertRun(URL_KEY, old);
 
-  const doc = collection._docs.find(d => d.sessionId === 'OLD');
+  const doc = collection._docs.find(d => d.runId === 'OLD');
   assert.ok(doc.historyExpiresAt.getTime() < Date.now(), 'expiry derived from 2020 activity + 1s is in the past');
 
   const removed = await store.cleanup();
   assert.equal(removed, 1);
-  assert.equal((await store.findByWorkspace(URL_KEY)).sessions.length, 0);
+  assert.equal((await store.findByWorkspace(URL_KEY)).runs.length, 0);
 });
 
-test('getSession point-reads one session by id, byte-identical to what was stored (LIN-632)', async () => {
+test('getRun point-reads one session by id, byte-identical to what was stored (LIN-632)', async () => {
   const store = new ObservationSessionsStore({ collection: createMockCollection() });
   const session = makeSession('S1');
-  await store.upsertSession(URL_KEY, session);
-  await store.upsertSession(URL_KEY, makeSession('S2'));
+  await store.upsertRun(URL_KEY, session);
+  await store.upsertRun(URL_KEY, makeSession('S2'));
 
-  const got = await store.getSession(URL_KEY, 'S1');
+  const got = await store.getRun(URL_KEY, 'S1');
   assert.deepEqual(got, session, 'returns the stored lean session unchanged');
 });
 
-test('getSession returns null on a genuine miss, workspace mismatch, or missing args (LIN-632)', async () => {
+test('getRun returns null on a genuine miss, workspace mismatch, or missing args (LIN-632)', async () => {
   const store = new ObservationSessionsStore({ collection: createMockCollection() });
-  await store.upsertSession('ws-a', makeSession('S1'));
+  await store.upsertRun('ws-a', makeSession('S1'));
 
-  assert.equal(await store.getSession('ws-a', 'nope'), null, 'unknown session id → null');
-  assert.equal(await store.getSession('ws-b', 'S1'), null, 'right id, wrong workspace → null');
-  assert.equal(await store.getSession('', 'S1'), null, 'missing urlKey → null');
-  assert.equal(await store.getSession('ws-a', ''), null, 'missing sessionId → null');
+  assert.equal(await store.getRun('ws-a', 'nope'), null, 'unknown session id → null');
+  assert.equal(await store.getRun('ws-b', 'S1'), null, 'right id, wrong workspace → null');
+  assert.equal(await store.getRun('', 'S1'), null, 'missing urlKey → null');
+  assert.equal(await store.getRun('ws-a', ''), null, 'missing runId → null');
 });
 
-test('getSession treats a stale-builderVersion doc as a miss (rebuild-able) (LIN-632)', async () => {
+test('getRun treats a stale-builderVersion doc as a miss (rebuild-able) (LIN-632)', async () => {
   const collection = createMockCollection();
   const store = new ObservationSessionsStore({ collection });
-  await store.upsertSession(URL_KEY, makeSession('S1'));
+  await store.upsertRun(URL_KEY, makeSession('S1'));
 
-  const doc = collection._docs.find(d => d.type === 'session');
+  const doc = collection._docs.find(d => d.type === 'run');
   doc.builderVersion = BUILDER_VERSION - 1;
 
-  assert.equal(await store.getSession(URL_KEY, 'S1'), null, 'stale-shape doc → null so the route falls back to reconstruction');
+  assert.equal(await store.getRun(URL_KEY, 'S1'), null, 'stale-shape doc → null so the route falls back to reconstruction');
 });
 
 test('clear removes every doc for a workspace', async () => {
   const store = new ObservationSessionsStore({ collection: createMockCollection() });
-  await store.upsertSession(URL_KEY, makeSession('S1'));
+  await store.upsertRun(URL_KEY, makeSession('S1'));
   await store.setBackfillMarker(URL_KEY);
 
   const removed = await store.clear(URL_KEY);
   assert.equal(removed, 2, 'session doc + meta doc');
-  const { sessions, backfilledAt } = await store.findByWorkspace(URL_KEY);
-  assert.equal(sessions.length, 0);
+  const { runs, backfilledAt } = await store.findByWorkspace(URL_KEY);
+  assert.equal(runs.length, 0);
   assert.equal(backfilledAt, null);
 });
 
@@ -204,18 +228,18 @@ test('clear removes every doc for a workspace', async () => {
 // separately — the derivation (tests/unit/pipeline-loops.test.js) and the
 // invalidation mechanism (the BUILDER_VERSION - 1 tests above) — but nothing
 // exercised the link BETWEEN them: that a session assembled from real built loops
-// still carries the fields after `upsertSession` → `getSession`. That link was
-// read-verified only (`_assembleSession` returns `loops: ordered` verbatim;
-// `upsertSession` stores the session whole), and it is the one hop CI never
+// still carries the fields after `upsertRun` → `getRun`. That link was
+// read-verified only (`_assembleRun` returns `loops: ordered` verbatim;
+// `upsertRun` stores the session whole), and it is the one hop CI never
 // touched, which is the whole point of the bump. This closes it by test.
-const { _buildLoops, _assembleSession } = pipelineInternal;
+const { _buildLoops, _assembleRun } = pipelineInternal;
 
 const ROUNDTRIP_NOW = new Date('2026-04-11T12:00:00.000Z');
 const ROUNDTRIP_DECISION = { decision_id: 'd-1', question: 'ship it, or hold for review?' };
 
-function decisionBearingSession(sessionId) {
+function decisionBearingSession(runId) {
   const historyItem = {
-    id: sessionId,
+    id: runId,
     promptName: 'implementation',
     prompt: 'implementation prompt text',
     issueId: 'uuid-100',
@@ -246,10 +270,10 @@ function decisionBearingSession(sessionId) {
   // `lean: true` is the shape the materializer actually persists — the one whose
   // dropped `feedback[]` makes a lazily-derived field unrecoverable downstream.
   const loops = _buildLoops({ historyItems: [historyItem], now: ROUNDTRIP_NOW, lean: true });
-  return { session: _assembleSession(sessionId, null, loops), builtLoop: loops[0] };
+  return { session: _assembleRun(runId, null, loops), builtLoop: loops[0] };
 }
 
-test('a lean session assembled from real loops carries decision/decisionCase through upsertSession → getSession (LIN-2182)', async () => {
+test('a lean session assembled from real loops carries decision/decisionCase through upsertRun → getRun (LIN-2182)', async () => {
   const collection = createMockCollection();
   const store = new ObservationSessionsStore({ collection });
   const { session, builtLoop } = decisionBearingSession('S-decision');
@@ -260,23 +284,23 @@ test('a lean session assembled from real loops carries decision/decisionCase thr
   assert.deepEqual(builtLoop.decisionCase, ['here is the case']);
   assert.deepEqual(builtLoop.feedback, [], 'and it is the lean shape — raw feedback[] is gone');
 
-  assert.equal(await store.upsertSession(URL_KEY, session), true);
+  assert.equal(await store.upsertRun(URL_KEY, session), true);
 
   // The stored doc, as it would survive BSON: the mock keeps object references, so
   // serialize before asserting or the read could pass on identity alone.
-  const persisted = JSON.parse(JSON.stringify(collection._docs.find(d => d.type === 'session')));
-  assert.deepEqual(persisted.session.loops[0].decision, ROUNDTRIP_DECISION, 'decision is in the written document');
-  assert.deepEqual(persisted.session.loops[0].decisionCase, ['here is the case'], 'decisionCase is in the written document');
+  const persisted = JSON.parse(JSON.stringify(collection._docs.find(d => d.type === 'run')));
+  assert.deepEqual(persisted.run.loops[0].decision, ROUNDTRIP_DECISION, 'decision is in the written document');
+  assert.deepEqual(persisted.run.loops[0].decisionCase, ['here is the case'], 'decisionCase is in the written document');
 
-  const point = await store.getSession(URL_KEY, 'S-decision');
+  const point = await store.getRun(URL_KEY, 'S-decision');
   assert.ok(point, 'point read hits at the current builderVersion');
   assert.deepEqual(point.loops[0].decision, ROUNDTRIP_DECISION);
   assert.deepEqual(point.loops[0].decisionCase, ['here is the case']);
 
-  const { sessions } = await store.findByWorkspace(URL_KEY);
-  assert.equal(sessions.length, 1);
-  assert.deepEqual(sessions[0].loops[0].decision, ROUNDTRIP_DECISION, 'and on the list read too');
-  assert.deepEqual(sessions[0].loops[0].decisionCase, ['here is the case']);
+  const { runs } = await store.findByWorkspace(URL_KEY);
+  assert.equal(runs.length, 1);
+  assert.deepEqual(runs[0].loops[0].decision, ROUNDTRIP_DECISION, 'and on the list read too');
+  assert.deepEqual(runs[0].loops[0].decisionCase, ['here is the case']);
 
   // The `!== undefined` build-discriminators (routes/dashboard.js:158/:278/:352,
   // lib/pipeline-loops.js _loopCompletedAt) read presence, not truthiness — so the
@@ -294,13 +318,13 @@ test('a v8 doc (pre-LIN-2182) read-misses on both list and point reads so it reb
   const collection = createMockCollection();
   const store = new ObservationSessionsStore({ collection });
   const { session } = decisionBearingSession('S-decision');
-  await store.upsertSession(URL_KEY, session);
+  await store.upsertRun(URL_KEY, session);
 
-  const doc = collection._docs.find(d => d.type === 'session');
+  const doc = collection._docs.find(d => d.type === 'run');
   doc.builderVersion = 8;
 
-  assert.equal((await store.findByWorkspace(URL_KEY)).sessions.length, 0, 'list read skips the v8 doc');
-  assert.equal(await store.getSession(URL_KEY, 'S-decision'), null, 'point read misses the v8 doc → route reconstructs');
+  assert.equal((await store.findByWorkspace(URL_KEY)).runs.length, 0, 'list read skips the v8 doc');
+  assert.equal(await store.getRun(URL_KEY, 'S-decision'), null, 'point read misses the v8 doc → route reconstructs');
 });
 
 // LIN-3011 (LIN-2996 Phase 3): the v11 -> v12 bump exists because the lean
@@ -315,13 +339,13 @@ test('a v8 doc (pre-LIN-2182) read-misses on both list and point reads so it reb
 test('a v11 doc (pre-digest-backed loops, LIN-3011) read-misses on both list and point reads', async () => {
   const collection = createMockCollection();
   const store = new ObservationSessionsStore({ collection });
-  await store.upsertSession(URL_KEY, makeSession('S1'));
+  await store.upsertRun(URL_KEY, makeSession('S1'));
 
-  const doc = collection._docs.find(d => d.type === 'session');
+  const doc = collection._docs.find(d => d.type === 'run');
   doc.builderVersion = 11;
 
-  assert.equal((await store.findByWorkspace(URL_KEY)).sessions.length, 0, 'list read skips the v11 doc');
-  assert.equal(await store.getSession(URL_KEY, 'S1'), null, 'point read misses the v11 doc -> route reconstructs');
+  assert.equal((await store.findByWorkspace(URL_KEY)).runs.length, 0, 'list read skips the v11 doc');
+  assert.equal(await store.getRun(URL_KEY, 'S1'), null, 'point read misses the v11 doc -> route reconstructs');
 });
 
 // LIN-3022 (LIN-2991 Surface 2): the v12 -> v13 bump exists because loops now
@@ -332,13 +356,13 @@ test('a v11 doc (pre-digest-backed loops, LIN-3011) read-misses on both list and
 test('a v12 doc (pre-answeredDecisions loops, LIN-3022) read-misses on both list and point reads', async () => {
   const collection = createMockCollection();
   const store = new ObservationSessionsStore({ collection });
-  await store.upsertSession(URL_KEY, makeSession('S1'));
+  await store.upsertRun(URL_KEY, makeSession('S1'));
 
-  const doc = collection._docs.find(d => d.type === 'session');
+  const doc = collection._docs.find(d => d.type === 'run');
   doc.builderVersion = 12;
 
-  assert.equal((await store.findByWorkspace(URL_KEY)).sessions.length, 0, 'list read skips the v12 doc');
-  assert.equal(await store.getSession(URL_KEY, 'S1'), null, 'point read misses the v12 doc -> route reconstructs');
+  assert.equal((await store.findByWorkspace(URL_KEY)).runs.length, 0, 'list read skips the v12 doc');
+  assert.equal(await store.getRun(URL_KEY, 'S1'), null, 'point read misses the v12 doc -> route reconstructs');
 });
 
 // LIN-2934: the v13 -> v14 bump exists because the assembled session now
@@ -353,13 +377,13 @@ test('a v12 doc (pre-answeredDecisions loops, LIN-3022) read-misses on both list
 test('a v13 doc (pre-taskPosition, LIN-2934) read-misses on both list and point reads', async () => {
   const collection = createMockCollection();
   const store = new ObservationSessionsStore({ collection });
-  await store.upsertSession(URL_KEY, makeSession('S1'));
+  await store.upsertRun(URL_KEY, makeSession('S1'));
 
-  const doc = collection._docs.find(d => d.type === 'session');
+  const doc = collection._docs.find(d => d.type === 'run');
   doc.builderVersion = 13;
 
-  assert.equal((await store.findByWorkspace(URL_KEY)).sessions.length, 0, 'list read skips the v13 doc');
-  assert.equal(await store.getSession(URL_KEY, 'S1'), null, 'point read misses the v13 doc -> route reconstructs');
+  assert.equal((await store.findByWorkspace(URL_KEY)).runs.length, 0, 'list read skips the v13 doc');
+  assert.equal(await store.getRun(URL_KEY, 'S1'), null, 'point read misses the v13 doc -> route reconstructs');
 });
 
 // LIN-2891 (LIN-3034): the v14 -> v15 bump exists because loops now also
@@ -373,13 +397,13 @@ test('a v13 doc (pre-taskPosition, LIN-2934) read-misses on both list and point 
 test('a v14 doc (pre-withdrawal loops, LIN-2891/LIN-3034) read-misses on both list and point reads', async () => {
   const collection = createMockCollection();
   const store = new ObservationSessionsStore({ collection });
-  await store.upsertSession(URL_KEY, makeSession('S1'));
+  await store.upsertRun(URL_KEY, makeSession('S1'));
 
-  const doc = collection._docs.find(d => d.type === 'session');
+  const doc = collection._docs.find(d => d.type === 'run');
   doc.builderVersion = 14;
 
-  assert.equal((await store.findByWorkspace(URL_KEY)).sessions.length, 0, 'list read skips the v14 doc');
-  assert.equal(await store.getSession(URL_KEY, 'S1'), null, 'point read misses the v14 doc -> route reconstructs');
+  assert.equal((await store.findByWorkspace(URL_KEY)).runs.length, 0, 'list read skips the v14 doc');
+  assert.equal(await store.getRun(URL_KEY, 'S1'), null, 'point read misses the v14 doc -> route reconstructs');
 });
 
 // LIN-2891 F1: the `withdrawal` field's SHAPE is unchanged but its DERIVATION
@@ -390,11 +414,11 @@ test('a v14 doc (pre-withdrawal loops, LIN-2891/LIN-3034) read-misses on both li
 test('a v15 doc (pre-decision-aware withdrawal, LIN-2891 F1) read-misses on both list and point reads', async () => {
   const collection = createMockCollection();
   const store = new ObservationSessionsStore({ collection });
-  await store.upsertSession(URL_KEY, makeSession('S1'));
+  await store.upsertRun(URL_KEY, makeSession('S1'));
 
-  const doc = collection._docs.find(d => d.type === 'session');
+  const doc = collection._docs.find(d => d.type === 'run');
   doc.builderVersion = 15;
 
-  assert.equal((await store.findByWorkspace(URL_KEY)).sessions.length, 0, 'list read skips the v15 doc');
-  assert.equal(await store.getSession(URL_KEY, 'S1'), null, 'point read misses the v15 doc -> route reconstructs');
+  assert.equal((await store.findByWorkspace(URL_KEY)).runs.length, 0, 'list read skips the v15 doc');
+  assert.equal(await store.getRun(URL_KEY, 'S1'), null, 'point read misses the v15 doc -> route reconstructs');
 });

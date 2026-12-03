@@ -1,6 +1,6 @@
 /**
- * LIN-4016 W4 — the browser follows the server. The run control reads the decision the server sent (`sessions.action`,
- * `sessions.canStop`, `sessions.queued`, `sessions.busy`, and the row's record) and paints it. Each case feeds a
+ * LIN-4016 W4 — the browser follows the server. The run control reads the decision the server sent (`attempts.action`,
+ * `attempts.canStop`, `attempts.queued`, `attempts.busy`, and the row's record) and paints it. Each case feeds a
  * `/state` body whose decision contradicts what the old browser would have inferred from the other fields (an offered
  * step with no action; a running session that cannot be stopped; a finished row with a tracker type the old list did
  * not know; a queued session with no queued decision). If a copy of the rule came back, the contradiction would show.
@@ -14,7 +14,7 @@ import { stateBodyOf, stateIssue, failedStageLoop } from '../fixtures/state-rout
 import { promptSectionWorld } from './helpers/prompt-section-world.js';
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-// The state body, the way /state sends it (routes/task-page.js): the sessions block is the server's, the row record too.
+// The state body, the way /state sends it (routes/task-page.js): the attempts block is the server's, the row record too.
 async function loadClient(t, { stateBody, container = false }) {
   const calls = { api: [] };
   const window = {
@@ -54,10 +54,10 @@ const HOME = {
   row: rowRecordOf({ stateType: 'started' }),
 };
 
-// A state body whose sessions say what the server decided: `running`, `queued`, `busy`, `action`, `canStop` as given.
-const stateWith = (sessions) => ({
+// A state body whose attempts say what the server decided: `running`, `queued`, `busy`, `action`, `canStop` as given.
+const stateWith = (attempts) => ({
   status: 'idle', live: false, headerHtml: '', stripHtml: '', homeStatusHtml: '',
-  sessions: { count: 1, next: null, last: null, offered: null, excluded: [], queued: null, busy: false, action: null, canStop: false, running: null, ...sessions },
+  attempts: { count: 1, next: null, last: null, offered: null, excluded: [], queued: null, busy: false, action: null, canStop: false, running: null, ...attempts },
 });
 
 async function paint(t, stateBody, opts = {}) {
@@ -128,8 +128,8 @@ describe('LIN-4016 — the opened task agrees with its row (finished, and a fail
     const { body } = await stateBodyOf({ issues: [stateIssue('LIN-42', 'completed')], loops: [failedStageLoop('LIN-42')], identifier: 'LIN-42' });
     assert.match(body.homeStatusHtml, /status-pill--done/, 'the server words a finished task done (LIN-4070 D2)');
     assert.doesNotMatch(body.homeStatusHtml, /status-pill--error/);
-    assert.equal(body.sessions.action.kind, 'none', 'a finished task offers no action (LIN-4042): the no-run decision');
-    const row = rowRecordOf({ stateType: 'completed', decided: { action: body.sessions.action } });
+    assert.equal(body.attempts.action.kind, 'none', 'a finished task offers no action (LIN-4042): the no-run decision');
+    const row = rowRecordOf({ stateType: 'completed', decided: { action: body.attempts.action } });
     const html = await paint(t, body, { row });
     assert.match(html, /status-pill--done task-status-pill" data-testid="home-task-status-pill"><span class="status-pill__dot" aria-hidden="true"><\/span>done</);
     assert.doesNotMatch(html, /status-pill--error/, 'no failed pill beside a done row');
@@ -152,14 +152,14 @@ describe('LIN-4016 — the opened task agrees with its row (finished, and a fail
   });
 });
 
-// LIN-4069 (piece A of LIN-4068), review ledger item 2: before the first `/state` reply the opened box has no sessions, so
+// LIN-4069 (piece A of LIN-4068), review ledger item 2: before the first `/state` reply the opened box has no attempts, so
 // `mainActionOf` takes the row record's action (the gatherer's decision). No other test drove this fallback: ignoring
 // `opts.row.action` left all 488 tests that load prompt-section green (review mutation M4).
 describe('LIN-4069 — before the first /state reply the run control takes the row record\'s action', () => {
   // `/state` never answers: the box is painted from the row record alone.
   const PENDING = new Promise(() => {});
 
-  test('the row\'s run-to-pr action shows Run to PR with no sessions yet', async (t) => {
+  test('the row\'s run-to-pr action shows Run to PR with no attempts yet', async (t) => {
     const row = rowRecordOf({ stateType: 'started', decided: { state: 'next', action: { kind: 'offer', why: 'a container runs to PR' } } });
     assert.deepEqual(row.action, { kind: 'offer', why: 'a container runs to PR' });
     const html = await paint(t, PENDING, { row, filledRung: 'pr' });
@@ -175,7 +175,7 @@ describe('LIN-4069 — before the first /state reply the run control takes the r
     assert.doesNotMatch(html, /data-action="go"/);
   });
 
-  test('once /state replies, its sessions.action wins over the row\'s (the row only fills the gap before the reply)', async (t) => {
+  test('once /state replies, its attempts.action wins over the row\'s (the row only fills the gap before the reply)', async (t) => {
     const row = rowRecordOf({ stateType: 'started', decided: { state: 'next', action: { kind: 'offer', why: 'row' } } });
     const html = await paint(t, stateWith({ offered: PLAN_OFFER, action: null, busy: true }), { row });
     assert.doesNotMatch(html, /Run to PR/, 'the server\'s busy decision removes the row\'s offer');
@@ -313,7 +313,7 @@ describe('LIN-4104 D4 — Another step re-reads the offer at its press', () => {
     await flush(); await flush(); await flush();
     assert.doesNotMatch(c.innerHTML, /data-testid="run-another-item"/, 'the list is closed on the render');
     // A subtask's run starts after the render: the container's offer is now busy.
-    body.sessions = { ...body.sessions, busy: true, action: { kind: 'busy', identifier: 'LIN-43', words: 'Build running', why: 'x' } };
+    body.attempts = { ...body.attempts, busy: true, action: { kind: 'busy', identifier: 'LIN-43', words: 'Build running', why: 'x' } };
     await c.click({ action: 'run-another' });
     await flush(); await flush(); await flush();
     assert.doesNotMatch(c.innerHTML, /data-testid="run-another-item"/, 'the list does not open on a stale offer');

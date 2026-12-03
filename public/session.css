@@ -264,7 +264,7 @@
 
 /* Worker-lane ticket walk (LIN-2242/LIN-2243) — an ordered list of the lane's
    own [ticket] markers. `blocked`/`refused`/`dissolved` deliberately share the
-   loud `.status-pill--error` colour a `failed` run gets (see render-session.js
+   loud `.status-pill--error` colour a `failed` run gets (see render-run.js
    TICKET_PILL_STATE) — never a dimmer, easy-to-miss treatment. */
 .sess-ticket-walk {
   list-style: none;

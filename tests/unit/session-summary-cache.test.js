@@ -10,7 +10,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert';
 import {
-  hashSession,
+  hashRun,
   SessionSummaryCacheStore,
   InMemorySessionSummaryCacheStore
 } from '../../lib/session-summary-cache.js';
@@ -27,27 +27,42 @@ function makeSession(overrides = {}) {
   };
 }
 
-describe('hashSession', () => {
+describe('hashRun', () => {
   test('is stable for the same session content', () => {
-    assert.equal(hashSession(makeSession()), hashSession(makeSession()));
+    assert.equal(hashRun(makeSession()), hashRun(makeSession()));
   });
 
   test('changes when a child run changes', () => {
     const a = makeSession();
     const b = makeSession();
     b.loops[1].agentSummary = 'shipped something else';
-    assert.notEqual(hashSession(a), hashSession(b));
+    assert.notEqual(hashRun(a), hashRun(b));
   });
 
   test('changes when the set of tasks touched changes', () => {
     const a = makeSession();
     const b = makeSession({ tasksTouched: ['LIN-100', 'LIN-101', 'LIN-102'] });
-    assert.notEqual(hashSession(a), hashSession(b));
+    assert.notEqual(hashRun(a), hashRun(b));
   });
 
   test('handles a malformed session without throwing', () => {
-    assert.equal(typeof hashSession({}), 'string');
-    assert.equal(typeof hashSession(null), 'string');
+    assert.equal(typeof hashRun({}), 'string');
+    assert.equal(typeof hashRun(null), 'string');
+  });
+
+  // LIN-4617 (decision-4a2b325a): the hashed slice keeps the key `sessionId` for the run id, because every cached
+  // rollup's stored `inputHash` is this digest. Renaming the key (or the slice's shape) would regenerate every cached
+  // rollup. This digest was computed by the pre-rename function at 5e4cce109 and by hashRun alike.
+  test('the digest of a fixed run is pinned, so renaming the hashed key goes red', () => {
+    const run = {
+      runId: 'run-pinned',
+      tasksTouched: ['LIN-100', 'LIN-101'],
+      loops: [
+        { loopId: 'run-pinned', kind: 'autopilot', issueIdentifier: 'LIN-100', agentSummary: 'orchestrated', feedback: [] },
+        { loopId: 'w-1', issueIdentifier: 'LIN-101', agentSummary: 'shipped', feedback: [{ message: '[done] ok' }] }
+      ]
+    };
+    assert.equal(hashRun(run), 'dfe36bee91b07f4f902d9e2501fb671e0387b5bb42ae9f022a49ddcfda351183');
   });
 });
 

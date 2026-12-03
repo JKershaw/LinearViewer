@@ -17,7 +17,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { escapeHtml } from '../../lib/utils/html.js';
-import { serverSessions, serverRow } from '../fixtures/task-decision.js';
+import { serverAttempts, serverRow } from '../fixtures/task-decision.js';
 import { promptSectionWorld } from './helpers/prompt-section-world.js';
 
 const RUNNING = { loopId: 'loop-1', kind: 'implementation', label: 'Build', state: 'running', since: '2026-11-05T10:00:00.000Z', target: 'cli' };
@@ -41,7 +41,7 @@ const flushN = async (n) => { for (let i = 0; i < n; i++) await flush(); };
 function stateWithCard(questionHtml) {
   return {
     status: 'running', live: true, homeStatusHtml: '', headerHtml: '', questionHtml,
-    sessions: serverSessions({ count: 1, running: RUNNING, next: null, last: null, offered: null, busy: true, excluded: [] }),
+    attempts: serverAttempts({ count: 1, running: RUNNING, next: null, last: null, offered: null, busy: true, excluded: [] }),
   };
 }
 

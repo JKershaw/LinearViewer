@@ -3,7 +3,7 @@
  * the parent run, one click from it.
  *
  * The run page's transcript is drawn client-side (public/session.js `renderRunTranscripts`) from the `data-feedback`
- * JSON the server embeds (lib/render-session.js `renderTranscript`). This file holds the server half and the
+ * JSON the server embeds (lib/render-run.js `renderTranscript`). This file holds the server half and the
  * stylesheet; the drawn half (the real common.js and chat.js with session.js's toggle-and-transcript slice over the
  * server's page) lives in tests/unit/session-run-transcript-entries.test.js, the suite that already runs session.js
  * as a classic script (the classic-loader census keeps their number from rising). Shared fixtures:
