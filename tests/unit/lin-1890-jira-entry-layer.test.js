@@ -28,8 +28,9 @@
  * Jira-OAuth-configured (`landing.spec.js` asserts the `mode=new` 302 to
  * Atlassian, `settings-providers.spec.js` the add-source one). What no test in
  * this repo drives as HTTP is the CALLBACK — the code→token exchange has no stub
- * seam — so everything below fakes that network. Atlassian's runtime contract
- * remains unobserved by this ticket, exactly as it was by LIN-1887 (D3).
+ * seam — so everything below fakes that network. This file does not observe
+ * Atlassian; what has been seen of it live is recorded in
+ * lib/providers/jira/oauth.js ("Runtime contract").
  */
 import { test, describe, before, after, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert';

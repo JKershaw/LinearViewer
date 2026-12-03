@@ -67,8 +67,8 @@ test.describe('Landing Page', () => {
     // some other workspace instead of bootstrapping one.
     await expect(jiraCta).toHaveAttribute('href', '/auth/jira/oauth?mode=new');
 
-    // The HTTP leg. Stops at Harbour's own redirect — no live Atlassian app
-    // exists (D3) and none is contacted, same bound as settings-providers.spec.js.
+    // The HTTP leg. Stops at Harbour's own redirect: Atlassian is not
+    // contacted, same bound as settings-providers.spec.js.
     const begin = await page.request.get('/auth/jira/oauth?mode=new', { maxRedirects: 0 });
     expect(begin.status()).toBe(302);
     const consent = new URL(begin.headers()['location']);

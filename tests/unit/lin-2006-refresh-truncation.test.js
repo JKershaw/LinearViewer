@@ -65,10 +65,8 @@ async function runRenderDashboardAfterRefresh({ fetchResult, topTask = null }) {
     // LIN-3833: the Home row states; these sandboxes render no In Progress rows.
     homeRowStates: async () => null,
     resolveRunControls: async () => ({ runControls: false, runSetup: false }),
-    // LIN-2526: the render derives a provider off the workspace to compute
-    // canFilterByMe — a bare stub is enough here since this suite is only
-    // proving `truncated` survives the refresh render tail.
-    getProviderForWorkspace: () => ({ supports: () => false }),
+    // LIN-4644: canFilterByMe now comes from the caller (server.js canFilterByMeFor), not a provider read here; this
+    // suite only proves `truncated` survives the refresh render tail, so it passes none.
   }, { workspace, session, teamId: null, assigneeState: { selectedAssignee: 'all', resolvedAssigneeName: null }, openRouterSource: null, res });
   return calls;
 }
@@ -211,6 +209,8 @@ async function runPrimaryDashboardRoute({ fetchResult }) {
     // LIN-4643: the route asks resolveAssigneeChoice for the choice (the URL's, or the remembered one); nothing remembered.
     resolveAssigneeChoice: async () => undefined,
     resolveAssigneeSelection: async () => ({ selectedAssignee: 'all', resolvedAssigneeName: null }),
+    // LIN-4644: the route asks the one Me rule whether to offer the row; this suite is about `truncated`, so no.
+    canFilterByMeFor: async () => false,
     // LIN-4104 D2: the primary route reads the filled run button once per load; a workspace with no dispatch fills Next step.
     readFilledRung: async () => { calls.filledRungReads++; return 'next-step'; }, taskModeStore: null, accountStore: null,
     console: { log() {}, error() {} }
