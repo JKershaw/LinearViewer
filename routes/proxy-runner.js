@@ -43,7 +43,7 @@ import { UUID_REGEX } from '../lib/dispatch-validation.js';
 import { buildWakeCredentialProvisioner } from '../lib/wake-credential.js';
 import { readHaltForPoll, POLL_HALT_READ_TIMEOUT_MS } from '../lib/poll-halt.js';
 import { getConsumerLastSeenAt } from '../lib/consumer-poll-warning.js';
-import { createHeartbeatIngest } from '../lib/consumer-heartbeat-ingest.js';
+import { createHeartbeatIngest, RUNNER_HEARTBEAT_PATH } from '../lib/consumer-heartbeat-ingest.js';
 import { isRunnerTarget } from '../lib/runner-owner-gate.js';
 import { SESSION_TARGETS } from '../lib/dispatch-targets.js';
 import { publicOrigin } from '../lib/public-origin.js';
@@ -52,7 +52,6 @@ import { postUsage } from '../lib/request-usage-intake.js';
 const POLL_ROUTE = '/api/proxy/runner/poll';
 const TAKE_ROUTE = '/api/proxy/runner/take/:id';
 const FEEDBACK_ROUTE = '/api/proxy/runner/feedback/:id';
-const HEARTBEAT_ROUTE = '/api/proxy/runner/heartbeat';
 const USAGE_ROUTE = '/api/proxy/runner/usage/:id';
 
 /**
@@ -136,13 +135,13 @@ export function createProxyRunnerRoutes({
   /**
    * POST /api/proxy/runner/heartbeat (LIN-1952)
    * The consumer heartbeat on the runner door, for any runner-gate consumer.
-   * The runner kit deliberately sends none (LIN-3636). Same handler as POST
-   * /api/dispatch/heartbeat; the `take` gate above is its only auth.
+   * Any runner-gate consumer; see the heartbeat row of lib/runner-kit/contract.json.
+   * Same handler as POST /api/dispatch/heartbeat; the `take` gate above is its only auth.
    */
-  router.post(HEARTBEAT_ROUTE, requireStageWrite('runnerHeartbeat'), createHeartbeatIngest({
+  router.post(RUNNER_HEARTBEAT_PATH, requireStageWrite('runnerHeartbeat'), createHeartbeatIngest({
     store: consumerHeartbeatStore,
     logEvent,
-    endpoint: HEARTBEAT_ROUTE,
+    endpoint: RUNNER_HEARTBEAT_PATH,
     identify: (req) => ({ urlKey: req.proxyUrlKey, tokenId: req.proxyTokenId ?? null })
   }));
 
