@@ -1,5 +1,5 @@
 /**
- * Home, and the shared page behaviour of the other ten pages that load it (lib/render*.js, `{ module: '/app.js' }`).
+ * Home, and the shared page behaviour of the other nine pages that load it (the landing stopped in LIN-4649) (lib/render*.js, `{ module: '/app.js' }`).
  *
  * A native ES module (LIN-4463 piece 5). A module runs after every classic script on the page, wherever it is listed,
  * once the document is parsed and before DOMContentLoaded. So it reads the classic globals (common.js's api, escapeHtml,

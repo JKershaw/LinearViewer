@@ -4,8 +4,8 @@
  * Static and loaded from `/`, so the page's CSP (`script-src 'self'`) allows it
  * with no hash. It adds one button in front of the prompt `<pre>`; without JS the
  * button never exists and the prompt stays selectable text. It deliberately has
- * its own selectors: app.js also runs on `/` and binds `.prompt-copy`, which mints
- * a token, so this block must not carry those classes.
+ * its own selectors: app.js binds `.prompt-copy`, which mints a token, so this
+ * block must not carry those classes. (`/` stopped loading app.js in LIN-4649.)
  */
 (function () {
   'use strict';

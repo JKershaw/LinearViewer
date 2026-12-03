@@ -1,22 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderLandingPage } from '../../lib/render-landing.js';
-import { DEFAULT_MODEL, getModelPricingHint } from '../../lib/openrouter.js';
-import { START_HERE } from '../../lib/library-metadata.js';
+import { renderLandingAgentPrompt } from '../../lib/prompts/agent-onboarding.js';
 import { escapeHtml } from '../../lib/utils/html.js';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { seedPinnedCatalog } from './helpers/pinned-catalog.js';
-
-// LIN-4358: rates and names come from the catalog; price from the pinned 8 Nov 2026 snapshot.
-seedPinnedCatalog();
-
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-// LIN-980: the bespoke Harbour showcase landing. These lock the composition
-// contract — the top area, the fake-data glimpses of real surfaces, the distinct
-// Lighthouse section, D's shared nav — and that the fake project-tree is gone.
+// LIN-980 built the landing; LIN-4649 trimmed it to the harbour.cat brand hero
+// with its sign-in buttons, three short steps, the agent hand-off block and links
+// to the Archive, the Library and Lighthouse. These lock that composition, that
+// nothing of the old showcase is left, and that the page loads no run control.
 
 test('renders a complete is-landing document on the shared shell', () => {
   const html = renderLandingPage({ deployInfo: {}, githubEnabled: true });
@@ -49,83 +44,15 @@ test('drops the shared top bar on the homepage — the hero is the sole sign-in 
   assert.match(html, /href="\/auth\/linear"/);
 });
 
-test('features fake-data glimpses of real surfaces', () => {
-  const html = renderLandingPage({});
-  for (const id of ['landing-loop', 'landing-observation', 'landing-swim', 'landing-prompt', 'landing-try', 'landing-providers', 'landing-lighthouse']) {
-    assert.match(html, new RegExp(`data-testid="${id}"`), `has ${id}`);
-  }
-  // Observation glimpse mirrors the real run-status vocabulary.
-  assert.match(html, /status-pill--running/);
-  assert.match(html, /status-pill--done/);
-  assert.match(html, /status-pill--queued/);
-  // Swim glimpse shows a blocking dependency edge.
-  assert.match(html, /lx-swim-block/);
-});
-
 // LIN-4487: the Harbour OS band is replaced by a Lighthouse band. These pin the
 // new band's identity and link, and that nothing on the public `/` still names
 // Harbour OS or points at os.harbour.cat.
-test('has a distinct Lighthouse section linking lighthouse.harbour.cat', () => {
-  const html = renderLandingPage({});
-  assert.match(html, /data-testid="landing-lighthouse"/);
-  assert.match(html, /<h2 id="lx-lighthouse-h" class="lx-section__title">Lighthouse<\/h2>/);
-  assert.match(html, /<a class="btn[^"]*" href="https:\/\/lighthouse\.harbour\.cat" data-testid="landing-lighthouse-link">/);
-});
-
 test('the Lighthouse band replaces Harbour OS on the public landing (LIN-4487)', () => {
   const html = renderLandingPage({});
   assert.ok(!html.includes('Harbour OS'), 'no Harbour OS wording on /');
   assert.ok(!html.includes('os.harbour.cat'), 'no os.harbour.cat link on /');
   assert.ok(!html.includes('landing-os'), 'no landing-os test id on /');
   assert.ok(!html.includes('lx-os'), 'no lx-os class on /');
-});
-
-test('the Lighthouse band has no glimpse, dispatch or target wording (LIN-4487)', () => {
-  const html = renderLandingPage({});
-  const start = html.indexOf('data-testid="landing-lighthouse"');
-  const end = html.indexOf('</section>', start);
-  const band = html.slice(start, end);
-  assert.ok(start > 0 && end > start, 'band located');
-  assert.ok(!band.includes('role="img"'), 'no glimpse block in the band');
-  assert.doesNotMatch(band, /dispatch/i);
-  assert.doesNotMatch(band, /target/i);
-});
-
-test('has an archive section linking the latest Harbour Archive edition', () => {
-  const html = renderLandingPage({});
-  assert.match(html, /data-testid="landing-archive"/);
-  assert.match(html, /href="\/archive\/2"/);
-  // Placed at the end of the showcase, after the Lighthouse section.
-  assert.ok(html.indexOf('data-testid="landing-lighthouse"') < html.indexOf('data-testid="landing-archive"'));
-});
-
-test('places the Lighthouse band after the providers strip and before the Library (LIN-4487)', () => {
-  const html = renderLandingPage({});
-  const providersIdx = html.indexOf('data-testid="landing-providers"');
-  const lighthouseIdx = html.indexOf('data-testid="landing-lighthouse"');
-  const libIdx = html.indexOf('data-testid="landing-library"');
-  assert.ok(providersIdx < lighthouseIdx && lighthouseIdx < libIdx, 'providers < lighthouse < library');
-});
-
-// LIN-3345: the Library section — the homepage's discoverability link into the
-// Library. It lists the catalogued documents (LIN-3980 moved the Archive item
-// out of it); the section sits immediately above the Archive section.
-test('has a Library section above the Archive, driven by START_HERE', () => {
-  const html = renderLandingPage({});
-  const libIdx = html.indexOf('data-testid="landing-library"');
-  const archiveIdx = html.indexOf('data-testid="landing-archive"');
-  assert.ok(libIdx !== -1, 'has landing-library');
-  assert.ok(libIdx < archiveIdx, 'Library sits above the Archive');
-  assert.match(html, /<a class="btn[^"]*" href="\/library" data-testid="landing-library-link"><span class="btn__label">Visit the Library/);
-
-  // LIN-3980: the Library lists the catalog documents only; the Archive item is
-  // not repeated here, so the landing never leads with the document the Archive
-  // section links to.
-  const section = html.slice(libIdx, archiveIdx);
-  const hrefs = [...section.matchAll(/<a class="lx-library__link" href="([^"]+)"/g)].map(m => m[1]);
-  assert.deepEqual(hrefs, START_HERE.filter(i => i.slug).map(i => `/library/${i.slug}`));
-  assert.ok(!hrefs.includes('/archive/2'), 'Library does not lead with the Archive edition');
-  for (const item of START_HERE.filter(i => i.slug)) assert.ok(section.includes(escapeHtml(item.note)), `note: ${item.title}`);
 });
 
 test('does NOT render the fake project-tree structure', () => {
@@ -146,95 +73,9 @@ test('shows the localhost setup notice only when requested', () => {
   assert.ok(!renderLandingPage({}).includes('Getting started'));
 });
 
-// LIN-1161: "try it for well under $1" — the honest low-cost trial hook. These
-// pin the section's placement, that its dollar figure is derived from the
-// catalog price, through getModelPricingHint (never a second hardcoded price; LIN-4358), and both branches of the
-// free-tier-vs-BYOK copy fork.
-
-test('places the "try it" section after grounded prompts and before providers', () => {
-  const html = renderLandingPage({});
-  const tryIdx = html.indexOf('data-testid="landing-try"');
-  const promptIdx = html.indexOf('data-testid="landing-prompt"');
-  const providersIdx = html.indexOf('data-testid="landing-providers"');
-  assert.ok(promptIdx < tryIdx && tryIdx < providersIdx, 'landing-try sits between landing-prompt and landing-providers');
-});
-
-test('grounds the dollar claim in getModelPricingHint(DEFAULT_MODEL), not a second hardcoded price', () => {
-  const html = renderLandingPage({});
-  const expectedPricing = getModelPricingHint(DEFAULT_MODEL);
-  assert.ok(expectedPricing, 'sanity: the pinned catalog prices DEFAULT_MODEL');
-  assert.ok(html.includes(expectedPricing), 'renders the live pricing hint verbatim');
-});
-
-test('scopes the cheap-try claim to writing prompts, and names no internal product or mechanism (LIN-3995)', () => {
-  const html = renderLandingPage({});
-  const section = html.slice(html.indexOf('data-testid="landing-try"'), html.indexOf('data-testid="landing-providers"'));
-  assert.doesNotMatch(section, /AI Generated Prompts/i);
-  assert.doesNotMatch(section, /autopilot dispatch/i);
-  assert.match(section, /under \$1/);
-  assert.match(section, /OpenRouter/);
-  assert.match(section, /pricier model/); // the cost caveat for running the work
-  assert.ok(!section.includes('run Harbour for'), 'never implies the whole product runs for under $1');
-});
-
-test('freeTierEnabled leads with the free path and never demands payment to try', () => {
-  const html = renderLandingPage({ freeTierEnabled: true });
-  const section = html.slice(html.indexOf('data-testid="landing-try"'), html.indexOf('data-testid="landing-providers"'));
-  assert.match(section, /free/i);
-  assert.ok(!/must pay/i.test(section), 'never says a user must pay to try');
-});
-
-test('defaults to the BYOK lead line when freeTierEnabled is false', () => {
-  const html = renderLandingPage({});
-  const section = html.slice(html.indexOf('data-testid="landing-try"'), html.indexOf('data-testid="landing-providers"'));
-  assert.match(section, /connect your own OpenRouter key/i);
-  assert.match(section, /You pay OpenRouter a few cents; Harbour charges nothing/); // LIN-3995: the plain copy
-});
-
-// LIN-3980 outcome 4: "Try it yourself" offers the same sign-in buttons as the
-// hero, under the same configuration rules: Linear always, the rest when set.
-function signInLabels(fragment) {
-  return [...fragment.matchAll(/<a class="btn [^"]*landing-cta[^"]*" href="([^"]+)" data-testid="([^"]+)"><span class="btn__label">([^<]+)<\/span><\/a>/g)]
-    .map(([, href, , label]) => `${href}|${label}`);
-}
-const SIGN_IN_CONFIGS = [
-  {},
-  { githubEnabled: true },
-  { jiraEnabled: true },
-  { emailEnabled: true },
-  { githubEnabled: true, jiraEnabled: true, emailEnabled: true },
-];
-for (const cfg of SIGN_IN_CONFIGS) {
-  test(`the try section has the hero's sign-in buttons, configured as ${JSON.stringify(cfg)}`, () => {
-    const html = renderLandingPage(cfg);
-    const heroRow = html.slice(html.indexOf('class="landing-ctas"'), html.indexOf('</header>'));
-    const tryRow = html.slice(html.indexOf('data-testid="landing-try-ctas"'), html.indexOf('data-testid="landing-providers"'));
-    assert.deepEqual(signInLabels(tryRow), signInLabels(heroRow));
-    assert.ok(signInLabels(tryRow).length >= 1, 'Linear is always offered');
-  });
-}
-
 test('the plain definition is on the landing, under the tagline', () => {
   const html = renderLandingPage({});
   assert.match(html, /data-testid="landing-plain"/);
-});
-
-// LIN-3980 outcome 2: the glimpses show the product as it is and stay true. No
-// model id, no calendar year and no hand-typed stage word may sit inside a
-// role="img" glimpse. Stage and model words come from the shared sources.
-test('glimpses carry no model ids, no calendar years and no hand-typed stage words (LIN-3980)', () => {
-  const html = renderLandingPage({});
-  const glimpses = [...html.matchAll(/role="img"[\s\S]*?<\/section>/g)].map((m) => m[0]);
-  assert.equal(glimpses.length, 3, 'observation, swim and prompt glimpses (the Lighthouse band has none, LIN-4487)');
-  for (const g of glimpses) {
-    assert.doesNotMatch(g, /claude-[a-z0-9.-]+/);
-    assert.doesNotMatch(g, /\b20\d{2}\b/);
-    assert.doesNotMatch(g, />implement</);
-    assert.doesNotMatch(g, /\bimplement\b/);
-    assert.doesNotMatch(g, /\b(Opus|Sonnet|Haiku)\s+\d/, 'a family name carries no version');
-  }
-  assert.match(html, /lx-run__label">Build</, 'the implementation stage reads as STAGE_LABELS sets it');
-  assert.match(html, /Opus/, 'a model shows its family name');
 });
 
 test('the landing states no template count, so none can drift (LIN-3980)', () => {
@@ -243,7 +84,7 @@ test('the landing states no template count, so none can drift (LIN-3980)', () =>
   assert.doesNotMatch(html, /\bdeterministic templates\b/);
 });
 
-test('the loop and section copy drops the insider words (LIN-3980 outcome 3)', () => {
+test('the page copy drops the insider words (LIN-3980 outcome 3)', () => {
   const html = renderLandingPage({});
   const copy = html.replace(/<[^>]+>/g, ' ');
   for (const word of ['frontier', 'cohort', 'HEAD', 'grounded', 're-grounded', 'control plane', 'cockpit', 'first foreign backend', 'read-only V1', 'the original backend']) {
@@ -251,20 +92,12 @@ test('the loop and section copy drops the insider words (LIN-3980 outcome 3)', (
   }
 });
 
-// LIN-3980 outcome 5: the Archive link resolves to a real edition, and the
-// Library list does not lead with the document the Archive section links to.
-// (Ruling lin3980-archive-library: the literal "the landing and START_HERE[0]
-// don't link the same document" cannot hold while the Archive section links
-// /archive/2 and START_HERE[0] is /archive/2, so the check reads "Library and
-// Archive don't both lead with the same document".)
-test('the Archive link target exists, and the Library list does not repeat it', () => {
+// LIN-3980 outcome 5: the Archive link resolves to a real edition.
+test('the Archive link target exists', () => {
   const html = renderLandingPage({});
   const archive = html.match(/href="\/archive\/(\d+)" data-testid="landing-archive-link"/);
   assert.ok(archive, 'archive link present');
   assert.ok(existsSync(join(__dirname, '../../docs/archive', `${archive[1]}.html`)), `docs/archive/${archive[1]}.html exists`);
-  const libIdx = html.indexOf('data-testid="landing-library"');
-  const libSection = html.slice(libIdx, html.indexOf('data-testid="landing-archive"'));
-  assert.ok(!libSection.includes(`href="/archive/${archive[1]}"`), 'Library does not lead with the Archive edition');
 });
 
 // LIN-3980 outcome 8: a shared link previews as the landing, not as a bare title.
@@ -295,3 +128,108 @@ test('the shared-image file the tags point at is committed at 1200×630', async 
   assert.equal(png.readUInt32BE(16), 1200, 'width');
   assert.equal(png.readUInt32BE(20), 630, 'height');
 });
+
+// ---- LIN-4649: the trimmed page --------------------------------------------
+
+const AGENT_ORIGIN = 'https://harbour.cat';
+const RENDERS = [
+  ['the request render', { agentOrigin: AGENT_ORIGIN, origin: AGENT_ORIGIN }],
+  ['the logout render', {}],
+];
+
+function scriptSrcs(html) {
+  return [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
+}
+
+/** The text a visitor reads: the body without tags, scripts or styles. */
+function visibleText(html) {
+  const body = html.slice(html.indexOf('<body'));
+  return body.replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+}
+
+for (const [name, opts] of RENDERS) {
+  test(`${name} loads only common.js and landing-copy.js: no app.js, so no run control (LIN-4649)`, () => {
+    const srcs = scriptSrcs(renderLandingPage(opts));
+    assert.deepEqual(srcs, ['/common.js', '/landing-copy.js']);
+    assert.ok(!srcs.some((s) => /app\.js|prompt-section\.js/.test(s)), 'no run-control script');
+  });
+}
+
+// Every landing-* test id is one the trimmed page means to have, so a section of
+// the old showcase (or a new one nobody asked for) fails here.
+const ALLOWED_TESTIDS = [
+  /^landing-hero$/,
+  /^landing-plain$/,
+  /^landing-cta-(linear|github|jira|email)$/,
+  /^landing-agent-prompt(-text)?$/,
+  /^landing-steps$/,
+  /^landing-(archive|library|lighthouse)-link$/,
+];
+for (const cfg of [{}, { githubEnabled: true, jiraEnabled: true, emailEnabled: true, agentOrigin: AGENT_ORIGIN }]) {
+  test(`every landing-* test id is on the allow-list, configured as ${JSON.stringify(cfg)} (LIN-4649)`, () => {
+    const ids = [...renderLandingPage(cfg).matchAll(/data-testid="(landing-[^"]+)"/g)].map((m) => m[1]);
+    assert.ok(ids.length > 0);
+    for (const id of ids) assert.ok(ALLOWED_TESTIDS.some((re) => re.test(id)), `unexpected test id: ${id}`);
+  });
+}
+
+test('the page is the hero, the steps, the agent block, then the three links, in that order (LIN-4649)', () => {
+  const html = renderLandingPage({ agentOrigin: AGENT_ORIGIN });
+  const at = (needle) => {
+    const i = html.indexOf(needle);
+    assert.ok(i !== -1, `has ${needle}`);
+    return i;
+  };
+  const order = [
+    at('data-testid="landing-hero"'),
+    at('data-testid="landing-steps"'),
+    at('data-testid="landing-agent-prompt"'),
+    at('data-testid="landing-archive-link"'),
+    at('data-testid="landing-library-link"'),
+    at('data-testid="landing-lighthouse-link"'),
+    at('data-testid="frame-footer"'),
+  ];
+  assert.deepEqual([...order].sort((a, b) => a - b), order);
+});
+
+test('links the Archive, the Library and Lighthouse with the shared button (LIN-4649)', () => {
+  const html = renderLandingPage({});
+  assert.match(html, /<a class="btn[^"]*" href="\/archive\/2" data-testid="landing-archive-link"><span class="btn__label">Visit the Archive/);
+  assert.match(html, /<a class="btn[^"]*" href="\/library" data-testid="landing-library-link"><span class="btn__label">Visit the Library/);
+  assert.match(html, /<a class="btn[^"]*" href="https:\/\/lighthouse\.harbour\.cat" data-testid="landing-lighthouse-link"><span class="btn__label">Visit Lighthouse/);
+  // The Library is a link, not the START_HERE document list it used to carry.
+  assert.doesNotMatch(html, /href="\/library\/[^"]+"/);
+});
+
+test('the short instructions are three steps from sign-in to the coding agent (LIN-4649)', () => {
+  const html = renderLandingPage({});
+  const start = html.indexOf('data-testid="landing-steps"');
+  const section = html.slice(start, html.indexOf('</section>', start));
+  const steps = [...section.matchAll(/<li class="lx-howto__step">([^<]+)<\/li>/g)].map((m) => m[1]);
+  assert.equal(steps.length, 3);
+  assert.match(steps[0], /sign in/i);
+  assert.match(steps[1], /open it/i);
+  assert.match(steps[2], /prompt[\s\S]*coding agent/i);
+  // The hero's buttons say which trackers this deployment offers; the steps name none.
+  assert.doesNotMatch(section, /Linear|GitHub|Jira/);
+});
+
+test('nothing of the sales-led showcase is left: no price, OpenRouter, free tier or fake data (LIN-4649)', () => {
+  for (const cfg of [{}, { githubEnabled: true, jiraEnabled: true, emailEnabled: true, agentOrigin: AGENT_ORIGIN }]) {
+    const html = renderLandingPage(cfg);
+    const text = visibleText(html);
+    assert.ok(!text.includes('$'), 'no price');
+    assert.doesNotMatch(text, /OpenRouter/);
+    assert.doesNotMatch(text, /free tier/i);
+    assert.doesNotMatch(html, /role="img"/, 'no illustrative glimpse');
+    assert.doesNotMatch(html, /HAR-\d+/, 'no fake task ids');
+    assert.doesNotMatch(html, /status-pill/, 'no fake run-status pills');
+  }
+});
+
+test('the agent block is kept, with the prompt for this deployment, and only when the origin is known (LIN-4085)', () => {
+  const html = renderLandingPage({ agentOrigin: AGENT_ORIGIN });
+  assert.ok(html.includes(escapeHtml(renderLandingAgentPrompt({ baseUrl: AGENT_ORIGIN }))));
+  assert.doesNotMatch(renderLandingPage({}), /data-testid="landing-agent-prompt"/);
+});
+

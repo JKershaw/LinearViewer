@@ -3,8 +3,8 @@
  * and the llms.txt entry that names the guide.
  *
  * Witnesses:
- *   - the block sits directly under the hero's sign-in buttons, before the setup notice and
- *     the rest of the showcase (an equal second way in, per the 17:43 ruling);
+ *   - the block sits under the hero's sign-in buttons and the short steps, before the setup
+ *     notice and the links (LIN-4649 put the three steps between it and the hero);
  *   - its <pre> holds the origin-filled prompt, selectable without JS;
  *   - the server-rendered HTML has no button, so no dead control exists without JS;
  *   - the copy script is a static file on the page, not an inline script (no CSP hash change);
@@ -32,14 +32,15 @@ const block = (html) => {
 };
 
 describe('the agent prompt block on /', () => {
-  test('sits directly under the hero sign-in buttons, before the setup notice and the loop', () => {
+  test('sits under the hero sign-in buttons and the short steps, before the setup notice and the links', () => {
     const html = renderLandingPage({ agentOrigin: ORIGIN, setupNotice: 'setup' });
     const heroEnd = html.indexOf('</header>');
     const agent = html.indexOf('data-testid="landing-agent-prompt"');
     assert.ok(html.indexOf('data-testid="landing-cta-linear"') < heroEnd, 'the Linear CTA is in the hero');
-    assert.ok(heroEnd < agent, 'the block comes after the hero');
+    assert.ok(heroEnd < html.indexOf('data-testid="landing-steps"'), 'the steps come after the hero');
+    assert.ok(html.indexOf('data-testid="landing-steps"') < agent, 'the block comes after the steps (LIN-4649)');
     assert.ok(agent < html.indexOf('class="setup-notice"'), 'the block comes before the setup notice');
-    assert.ok(agent < html.indexOf('data-testid="landing-loop"'), 'the block comes before the loop');
+    assert.ok(agent < html.indexOf('data-testid="landing-archive-link"'), 'the block comes before the links');
   });
 
   test('its pre holds the origin-filled prompt, which names the guide', () => {

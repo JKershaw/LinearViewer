@@ -99,7 +99,7 @@ describe('the button decision: .btn is the authority, with tone variants', () =>
 });
 
 describe('breakpoints are the written list', () => {
-  test('the widths used in @media preludes are the 14 in ui-pieces.md', () => {
+  test('the widths used in @media preludes are the 13 in ui-pieces.md', () => {
     const widths = new Set();
     for (const sheet of sheets) {
       for (const rule of sheet.rules) {
@@ -107,6 +107,7 @@ describe('breakpoints are the written list', () => {
       }
     }
     // 360 is the LIN-4009 phone lever (.wordmark-accent hides below it so the nav line fits at 320px).
-    assert.deepEqual([...widths].sort((a, b) => a - b), [360, 400, 480, 560, 600, 640, 641, 720, 760, 900, 960, 1024, 1040, 1280]);
+    // 1040 went with the landing's loop steps (LIN-4649).
+    assert.deepEqual([...widths].sort((a, b) => a - b), [360, 400, 480, 560, 600, 640, 641, 720, 760, 900, 960, 1024, 1280]);
   });
 });
