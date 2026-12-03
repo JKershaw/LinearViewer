@@ -34,7 +34,7 @@
  * common.js globals it reads are in place before its DOMContentLoaded listener (`init`) runs.
  */
 
-import { fmtDuration } from '../lib/time-words.js';
+import { fmtDuration, activeWindowWords } from '../lib/time-words.js';
 import { renderQuestionRecordCard } from '../lib/question-record-card.js';
 import { holdsCard } from './question-records.js';
 import { taskPageHref } from '../lib/task-page-href.js';
@@ -1756,15 +1756,8 @@ function resetFeedState() {
 
 // Reflect the view and filter in the page: the tab strip, the one-line hint under
 // it, which section shows, and the filter buttons. Also the URL (writeViewToUrl).
-// The Active tab's window, in words, from the server's `activeTabWindowMs` (never a number written here).
-function activeWindowWords() {
-  const ms = observationData && observationData.activeTabWindowMs;
-  if (!Number.isFinite(ms) || ms <= 0) return 'recently';
-  const hours = Math.round(ms / 3600000);
-  return hours >= 1 ? `in the last ${hours === 1 ? 'hour' : hours + ' hours'}` : 'in the last few minutes';
-}
 function viewHint(key) {
-  const w = activeWindowWords();
+  const w = activeWindowWords(observationData && observationData.activeTabWindowMs);
   const hints = {
     'runs:autopilot': `Autopilot runs touched ${w}. Older runs are in the archive below.`,
     'runs:standalone': `Standalone runs, dispatched on their own rather than by autopilot, touched ${w}. Older ones are in the archive below.`,

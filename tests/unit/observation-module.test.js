@@ -34,8 +34,8 @@ async function loadPage() {
 }
 
 describe('observation.js is a native module (LIN-4463 piece 4)', () => {
-  test('it imports the duration leaf from /lib/ by relative specifier', () => {
-    assert.match(CODE, /^import \{ fmtDuration \} from '\.\.\/lib\/time-words\.js';$/m);
+  test('it imports the duration and window-words leaf from /lib/ by relative specifier', () => {
+    assert.match(CODE, /^import \{ fmtDuration, activeWindowWords \} from '\.\.\/lib\/time-words\.js';$/m);
   });
 
   test('it reads no bridge global and writes no global, and the classic seam is gone', () => {
