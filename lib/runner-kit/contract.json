@@ -319,8 +319,8 @@
         "route": "heartbeat"
       },
       "sd": "a consumer may send the fields in lib/consumer-heartbeat.js (HEARTBEAT_FIELDS) every intervalMs to POST /api/dispatch/heartbeat; Harbour reads it as stale after 3 x intervalMs (LIN-1952)",
-      "kit": "not sent (the runner-kit producer, POST /api/proxy/runner/heartbeat, is a follow-up)",
-      "difference": "SD is the first producer (LIN-1952). The Harbour receiver accepts the kit already, on the runner door; the kit does not send a beat yet."
+      "kit": "not sent: the kit is deliberately not a heartbeat producer (LIN-3636)",
+      "difference": "SD is the only producer (LIN-1952). The kit sends no beat by decision, not as a gap (LIN-3636): nothing in Harbour's code reads a beat (GET /api/proxy/heartbeats is a read for the operator); a kit runner stands aside while another consumer polls the workspace (preConfirmDecision's other-consumer abort), so it never shares one with SD; and every kit command is a process that exits (wait, the longest, stops within 25 minutes), so none outlives a session to own a per-process instanceId. The kit's runner.heartbeat file is a different thing: a local mtime its broker watches, never sent. The runner door, POST /api/proxy/runner/heartbeat, stays open to any runner-gate consumer that measures the fields."
     },
     {
       "area": "auth",

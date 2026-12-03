@@ -29,16 +29,15 @@ Area notes for `runs-and-dispatch` in the registry. Format and rules: README.md.
   (`lib/dispatch-fields.js`); kind-keyed maps are tested against both. A new bucket can pull a kind
   into the round-trip walk, which `OFF_SPINE_KINDS` stops (LIN-4376).
 - A rule on what a row starts goes in `lib/dispatch-factory.js` on the stored kind: lane checks leak (LIN-4416).
-- The store knows no leftovers (LIN-4383). It holds a parent wake by `heldWakeFor` (LIN-4373),
-  released by the holder's terminal or `_archiveItem` under the build's guard key, so it wakes once.
-  Leftover wording lives in `lib/dispatch-leftover-hook.js`, bound into the store late
-  (`setHeldWakeReleaseNote`) because most releases have no request; a new held-wake feature brings a
-  hook (`lin-4377-store-knows-no-leftover` counts the word and forbids the `formatHeldWakeNote` import).
-- A feedback-entry kind is one row in `FEEDBACK_KINDS` (`lib/dispatch-feedback-kinds.js`) that declares
-  every role; readers filter the table, and its row order is the runner prompt's bytes. A shared
-  constant is imported from its owner (`HALT_MODES`, `followUpTarget`, `NEVER_RAN` in
-  `lib/dispatch-terminal.js`); the LIN-4455 censuses fail on a copy. A retired kind keeps its row
-  with `refuse`, unpostable: old rows show; a stale post is a 422 naming its successor (LIN-4541).
+- The store knows no leftovers (LIN-4383). It holds a parent wake by `heldWakeFor` (LIN-4373), released once
+  by the holder's terminal or `_archiveItem` under the build's guard key. Leftover wording is in
+  `lib/dispatch-leftover-hook.js`, bound late (`setHeldWakeReleaseNote`): most releases have no request. A new
+  held-wake feature brings a hook (`lin-4377-store-knows-no-leftover` counts the word, forbids `formatHeldWakeNote`).
+- A feedback-entry kind is one row in `FEEDBACK_KINDS` (`lib/dispatch-feedback-kinds.js`) declaring every
+  role; readers filter the table; its row order is the runner prompt's bytes. A shared constant is imported
+  from its owner (`HALT_MODES`, `followUpTarget`, `NEVER_RAN` in `lib/dispatch-terminal.js`): the LIN-4455
+  censuses fail on a copy. A retired kind keeps its row with `refuse`: old rows show, a stale post is a 422
+  naming its successor (LIN-4541).
 - A task timeline lane is running from the page's open session ids (`isOpenState`), never the
   cost row; a lineage's own `incomplete`, not the shared `lineagesTruncated`, decides "not
   complete" (LIN-4405, `lib/task-timeline.js`).
@@ -50,10 +49,10 @@ Area notes for `runs-and-dispatch` in the registry. Format and rules: README.md.
 - When a person acts, Harbour follows (LIN-4447): an all-merged landing stands the refusals aside, not Done:
   the check sets Done only on a findings read of zero (LIN-4527); a Done ticket with no close-out stands only the
   read aside. Harbour never sets Done.
-- Verdicts, changes and the landing are records (LIN-4520): read them from the records (`landingOfTicket`,
-  `lib/records/landing.js`), never a comment. To retire an export, grep every tree for its name: a `docs/papers` script and a hand-built prompt context still reached the
-  retired readers; only CI caught them. Key PR statuses by PR URL, never by index: the
-  cited list and the landing order PRs differently (LIN-4458).
+- Verdicts, changes and the landing are records (LIN-4520): read them by `landingOfTicket`
+  (`lib/records/landing.js`), never a comment. Retiring an export, grep every tree for its name: a `docs/papers`
+  script and a hand-built prompt context still used the old readers (CI caught them). Key PR statuses by
+  PR URL, not index: the cited list and the landing order PRs differently (LIN-4458).
 - Classify by kind with `custom` routed before `bucketOf`: `BUCKET_OF_KIND` maps it to orchestration, where
   `bucketOf` silently falls back; check membership (`lib/wall-clock-summary.js`). `dispatchesOf` makes a missing
   kind `custom` (`lib/cost-read.js`); confirm it on its row (LIN-4426). Count a task's runs by `isRunKind`: a
@@ -62,9 +61,11 @@ Area notes for `runs-and-dispatch` in the registry. Format and rules: README.md.
   for the task page and measure 1 alike; compare repositories case-blind, as GitHub does (LIN-4439).
 - A per-dispatch figure (its model, cost or completeness) is the fold's answer, carried through
   `lib/cost-read.js`; a reader never re-ranks `byModel` itself (D&C Review, 13 Nov).
-- The Harbour calls read is `lib/cost-read-calls.js` (LIN-4457): `readCalls`, `appCallsOf` and
-  `callsSurfaceOf` are pure over docs their caller keys to one workspace (`listInHorizon(urlKey)`). The
-  instance-wide boundary is the `urlKey` / `instanceWide` guard on `lineageRecords` and `readCost`
-  (LIN-4226), not these readers. A new calls shape goes beside them, and `appCallsOf([])` is the one empty shape.
+- The Harbour calls read is `lib/cost-read-calls.js` (LIN-4457): `readCalls`, `appCallsOf` and `callsSurfaceOf`
+  are pure over docs keyed to one workspace (`listInHorizon(urlKey)`); the instance-wide boundary is the
+  `urlKey`/`instanceWide` guard on `lineageRecords` and `readCost` (LIN-4226). A new calls shape goes beside
+  them; `appCallsOf([])` is the one empty shape.
 - The effort read-out (S10) is frozen in the cost-replay goldens (`tests/fixtures/cost-replay/goldens.json`):
   run the `cost-*` tests before changing it (LIN-4519).
+- A runner contract `kit` cell reads the driven kit, never a literal: `heartbeat` echoed its own cell while
+  docs claimed a beat (LIN-3636).

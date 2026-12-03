@@ -21,7 +21,7 @@
  */
 
 import { Router } from 'express';
-import { createHeartbeatIngest, tokenValidationOptions } from '../lib/consumer-heartbeat-ingest.js';
+import { createHeartbeatIngest, tokenValidationOptions, DISPATCH_HEARTBEAT_PATH } from '../lib/consumer-heartbeat-ingest.js';
 import { badRequest, jsonError, keepaliveError, notFound, unauthorized, serviceUnavailable, replyStoreFault } from '../lib/errors.js';
 import rateLimit from 'express-rate-limit';
 import fs from 'fs';
@@ -1662,9 +1662,9 @@ export function createDispatchRoutes({ dispatchQueueStore, dispatchTokenStore, w
    * handler with POST /api/proxy/runner/heartbeat. Writes only to the
    * `consumer-heartbeats` store, never to runner or session state.
    */
-  router.post('/api/dispatch/heartbeat', heartbeatLimiter, authenticateDispatchToken, createHeartbeatIngest({
+  router.post(DISPATCH_HEARTBEAT_PATH, heartbeatLimiter, authenticateDispatchToken, createHeartbeatIngest({
     store: consumerHeartbeatStore,
-    endpoint: '/api/dispatch/heartbeat',
+    endpoint: DISPATCH_HEARTBEAT_PATH,
     identify: (req) => ({ urlKey: req.dispatchUrlKey, tokenId: req.dispatchTokenId ?? null })
   }));
 

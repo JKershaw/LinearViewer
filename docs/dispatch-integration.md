@@ -295,7 +295,10 @@ Content-Type: application/json
   after it arrives, and a workspace keeps at most 20 live instances (the oldest is evicted).
   Harbour reads a consumer as stale after 3 x `intervalMs`.
 - A Harbour that predates this route answers `404`; a consumer should log that once and carry on.
-- The runner kit sends the same body to `POST /api/proxy/runner/heartbeat` under its `take` grant.
+- `POST /api/proxy/runner/heartbeat` takes the same body under the runner `take` grant, for any runner-gate
+  consumer that measures these fields. The runner kit (`lib/runner-kit/`) is deliberately not a producer and
+  sends no beat (LIN-3636): the `heartbeat` row of `lib/runner-kit/contract.json` says why. Its
+  `runner.heartbeat` file is a local liveness mtime for its broker, never sent.
 
 ### Minting a Broker Bootstrap Token
 
