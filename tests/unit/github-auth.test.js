@@ -30,6 +30,7 @@ import { createAccountMergeRoutes } from '../../routes/account-merge.js';
 import { ConnectionStore } from '../../lib/connection-store.js';
 import { getWorkspaceCallScope, resolveIssueBinding } from '../../lib/workspace.js';
 import { withResolver } from './lin-3382-resolver-harness.js';
+import { openedConnectionRows } from './helpers/stored-credentials.js';
 
 // Ephemeral RSA keypair so completeInstallation's App-JWT signing (mintAppJwt)
 // runs for real against a valid PEM — generated, never on disk.
@@ -1058,7 +1059,7 @@ describe('GitHub auth routes', () => {
       assert.deepEqual(ws.bindings, [{ provider: 'github', scope: 'octocat/hello-world', credentials: { installationId: '99', token: 'gho_token', tokenExpiresAt: expectedExpiry } }]);
       assert.equal(ws.tokenExpiresAt, expectedExpiry, 'workspace stamp is the real expiry, not MAX');
       assert.equal(ws.activeBinding, undefined);
-      const [row] = await stores.connectionStore.collection.find({}).toArray();
+      const [row] = await openedConnectionRows(stores.connectionStore.collection, {});
       assert.equal(row.referents, undefined, 'the LIN-3127 dual-write row, never connection-managed');
       assert.equal(res.redirectedTo, '/workspace/gh-42/');
     });
@@ -2044,7 +2045,7 @@ describe('GitHub auth routes', () => {
 
     const ws = session.workspaces.find(w => w.urlKey === 'gh-42');
 
-    const afterStep1 = await connectionStore.collection.find({ accountId, provider: 'github', unitId: '99' }).toArray();
+    const afterStep1 = await openedConnectionRows(connectionStore.collection, { accountId, provider: 'github', unitId: '99' });
     assert.equal(afterStep1.length, 1, 'new-container seam #6 wrote after step 1');
     assert.equal(afterStep1[0].credentials.token, 'gho_a', 'step-1 record carries the step-1 token');
 
@@ -2059,7 +2060,7 @@ describe('GitHub auth routes', () => {
     // Exactly ONE durable Connection record for (account, github, installationId),
     // carrying the MOST RECENTLY written binding's credentials — a rebind mints a
     // fresh token, so the record reflects whichever bound last (N8).
-    const all = await connectionStore.collection.find({ accountId, provider: 'github', unitId: '99' }).toArray();
+    const all = await openedConnectionRows(connectionStore.collection, { accountId, provider: 'github', unitId: '99' });
     assert.equal(all.length, 1, 'exactly one Connection record for the installation');
     assert.equal(all[0]._id, `${accountId}::github::99`);
     const expectedExpiry = Date.parse('2026-06-25T21:00:00Z');
@@ -2103,7 +2104,7 @@ describe('GitHub auth routes', () => {
     await handler({ body: { repo: 'octocat/repo-a' }, session }, res);
     assert.equal(res.redirectedTo, '/workspace/gh-42/');
 
-    const all = await connectionStore.collection.find({ accountId: session.accountId, provider: 'github', unitId: '99' }).toArray();
+    const all = await openedConnectionRows(connectionStore.collection, { accountId: session.accountId, provider: 'github', unitId: '99' });
     assert.equal(all.length, 1, 'still exactly one Connection record for the installation');
     assert.deepEqual(all[0].credentials, { installationId: '99', token: 'gho_b', tokenExpiresAt: Date.parse('2026-06-25T21:00:00Z') });
   });
@@ -2240,7 +2241,7 @@ describe('GitHub auth routes', () => {
     assert.equal(res.statusCode, 503);
     assert.match(res.body, /Connection Not Saved/, 'the retryable result renders the 503 retry page');
 
-    const rows = await stores.connectionStore.collection.find({ accountId: session.accountId, provider: 'github', unitId: '99' }).toArray();
+    const rows = await openedConnectionRows(stores.connectionStore.collection, { accountId: session.accountId, provider: 'github', unitId: '99' });
     assert.equal(rows.length, 1, 'the legacy fallback wrote exactly one Connection row');
     assert.equal(rows[0]._id, `${session.accountId}::github::99`);
     assert.equal(rows[0].referents, undefined, 'a put-born legacy row, never connection-managed');

@@ -65,6 +65,7 @@ import { createRefreshOnResolveGate } from '../../lib/refresh-on-resolve-gate.js
 import { fingerprintCredential } from '../../lib/credential-diagnostics.js';
 import { getWorkspaceCallScope, normalizeProvider } from '../../lib/workspace.js';
 import { withResolver } from './lin-3382-resolver-harness.js';
+import { openedConnectionRows } from './helpers/stored-credentials.js';
 
 const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const RSA_PEM = privateKey.export({ type: 'pkcs1', format: 'pem' });
@@ -221,7 +222,7 @@ describe('LIN-3124 T15 — acceptance witness: one GitHub connection, two worksp
 
     // 3 (Flag A). exactly one connections record, referenced by both; zero
     //    owner-credential records for the GitHub connection.
-    const rows = await s.db.collection('connections').find({}).toArray();
+    const rows = await openedConnectionRows(s.db.collection('connections'));
     assert.equal(rows.length, 1, 'one Connection');
     assert.equal(rows[0]._id, `${s.accountId}::github::${INSTALLATION}`);
     assert.deepEqual(rows[0].referents.map(r => r.scope).sort(), [REPO_A, REPO_B]);

@@ -191,9 +191,11 @@ describe('doOwnerRefresh spend-intent detection (LIN-2235, Block B — fault inj
   });
 
   test('AC1b: past Linear\'s 30-minute reuse grace, an unresolved marker is reported credential-dead (EXPIRED) and NEVER replayed', async () => {
+    // LIN-4661: the marker is about its own record by stamp; a pre-LIN-4659
+    // `{refreshToken}` marker is about nothing (the legacy branch is deleted).
     const staleMarkerRecord = {
-      provider: 'linear', token: 'T0', refreshToken: 'R0', tokenExpiresAt: NOW + PAST_MS,
-      pendingSpend: { refreshToken: 'R0', attemptedAt: new Date(Date.now() - 31 * 60 * 1000) } // 31 minutes ago
+      provider: 'linear', token: 'T0', refreshToken: 'R0', tokenExpiresAt: NOW + PAST_MS, stamp: 'stamp-0',
+      pendingSpend: { stamp: 'stamp-0', attemptedAt: new Date(Date.now() - 31 * 60 * 1000) } // 31 minutes ago
     };
     const store = fakeJournalStore(staleMarkerRecord);
     let exchangeCalls = 0;

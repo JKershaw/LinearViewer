@@ -183,7 +183,9 @@ const COLLECTION_CLASSES = {
   'run-summary-cache': 'C-named', 'session-summary-cache': 'C-named',
   // No urlKey at all.
   'account-merge-events': 'N', 'account-workspaces': 'N', 'accounts': 'N', 'free-tier-usage': 'N',
-  'harbour-feedback-tokens': 'N', 'scheduler-locks': 'N', 'email-magic-links': 'N', 'shares': 'N'
+  'harbour-feedback-tokens': 'N', 'scheduler-locks': 'N', 'email-magic-links': 'N', 'shares': 'N',
+  // LIN-4661: the credential key canary, one key-check document.
+  'credential-key-check': 'N'
 };
 
 describe('class guard: every collection is classified', () => {

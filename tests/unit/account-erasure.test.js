@@ -132,9 +132,10 @@ describe('INVENTORY completeness (Done-when 5)', () => {
   // (lib/drop-shares-collection.js, retired, already a `leave` row). `shares` enters because the derived
   // universe reads every `*_COLLECTION` constant under lib/, and it was the one INVENTORY name the old guard
   // could not see. Bump only when a collection is added, with its ticket here, never to make a drift pass.
-  test('the universe is the 62 names the derived rule gives (funnel-events retired by LIN-3632 is not in it)', () => {
+  // LIN-4661 moves the bound 62 -> 63: credential-key-check (lib/credential-key-canary.js, a `leave` row).
+  test('the universe is the 63 names the derived rule gives (funnel-events retired by LIN-3632 is not in it)', () => {
     const universe = collectionUniverse();
-    assert.strictEqual(universe.size, 62);
+    assert.strictEqual(universe.size, 63);
     assert.ok(!universe.has('funnel-events'));
     assert.ok(!INVENTORY.some((r) => r.collection === 'funnel-events'), 'LIN-3632: no lib module may name the retired collection');
   });

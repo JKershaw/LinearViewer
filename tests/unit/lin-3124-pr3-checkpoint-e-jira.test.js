@@ -32,6 +32,7 @@ import { convertToConnectionBacked, createConnectionRefresher } from '../../lib/
 import { refreshOwnerCredential } from '../../lib/workspace-token-refresh.js';
 import { TokenRefreshError } from '../../lib/token-refresh.js';
 import { withResolver } from './lin-3382-resolver-harness.js';
+import { openOwnerRow, openedOwnerRows, openedConnectionRows } from './helpers/stored-credentials.js';
 
 const ENV_KEYS = ['JIRA_CLIENT_ID', 'JIRA_CLIENT_SECRET', 'JIRA_REDIRECT_URI'];
 const SITE_A = { id: 'cid-a', url: 'https://a.atlassian.net', name: 'A' };
@@ -101,12 +102,13 @@ async function liveCopies(session, ownerStore, token) {
     }
   }
   let n = 0;
-  for (const id of ids) if ((await ownerStore.collection.findOne({ _id: id }))?.refreshToken === token) n++;
+  for (const id of ids) if (openOwnerRow(await ownerStore.collection.findOne({ _id: id }))?.refreshToken === token) n++;
   return n;
 }
 
 async function recordsHolding(ownerStore, token) {
-  return (await ownerStore.collection.find({ refreshToken: token }).toArray()).length;
+  // LIN-4661: the stored refreshToken is an envelope; count by opening, never by a value filter.
+  return (await openedOwnerRows(ownerStore.collection)).filter(r => r.refreshToken === token).length;
 }
 
 /** Every Jira OAuth binding in the session has a readable record carrying a refresh token. */
@@ -234,7 +236,7 @@ describe('LIN-3124 PR3 checkpoint E — Jira add-source pick seam (D8/D18, T20/T
       return res;
     }
 
-    const staged = () => real.ownerStore.collection.findOne({ _id: `${account._id}::acme::jira` });
+    const staged = async () => openOwnerRow(await real.ownerStore.collection.findOne({ _id: `${account._id}::acme::jira` }));
     const connectionIdFor = (site = SITE_B) => `${account._id}::jira::${site.url}`;
     const bindingFor = (s, site = SITE_B) => s.workspaces[0].bindings.find(b => b.provider === 'jira' && b.scope === site.url);
     return { real, account, log, faults, session, addSource, driveCallback, staged, connectionIdFor, bindingFor, db };
@@ -255,7 +257,7 @@ describe('LIN-3124 PR3 checkpoint E — Jira add-source pick seam (D8/D18, T20/T
         assert.ok(!w.log.includes('deleteByConnection'), 'the converter never deletes');
         assert.ok(!w.log.includes('putByConnection'), 'one copy source: the staged record, never the refreshToken argument');
         assert.deepEqual(w.bindingFor(s), { provider: 'jira', scope: SITE_B.url, connectionId: w.connectionIdFor() });
-        const owner = await w.real.ownerStore.collection.find({}).toArray();
+        const owner = await openedOwnerRows(w.real.ownerStore.collection);
         assert.deepEqual(owner.map(r => r._id), [w.connectionIdFor()], 'exactly one owner record: C');
         assert.equal(owner[0].refreshToken, 'R1');
         assert.equal(await liveCopies(s, w.real.ownerStore, 'R1'), 1);
@@ -521,7 +523,7 @@ describe('LIN-3124 PR3 checkpoint E — Jira add-source pick seam (D8/D18, T20/T
         await w.addSource(s, { mode });
         await w.addSource(s, { mode, refresh: 'R2' });
         assert.deepEqual(w.bindingFor(s), { provider: 'jira', scope: SITE_B.url, connectionId: w.connectionIdFor() });
-        assert.deepEqual((await w.real.ownerStore.collection.find({}).toArray()).map(r => [r._id, r.refreshToken]), [[w.connectionIdFor(), 'R2']]);
+        assert.deepEqual((await openedOwnerRows(w.real.ownerStore.collection)).map(r => [r._id, r.refreshToken]), [[w.connectionIdFor(), 'R2']]);
       });
 
       test('T21 row 9 (residual b): existing connection-backed B + co-resident legacy OAuth A: no copy, C byte-equal, S read by A, retryable', async () => {
@@ -620,7 +622,8 @@ describe('LIN-3124 PR3 checkpoint E — Jira add-source pick seam (D8/D18, T20/T
           // `stamp` (LIN-4659) is a fresh random revision stamp per write, like a timestamp.
           const strip = (x) => JSON.parse(JSON.stringify(x, (k, v) => (['createdAt', 'updatedAt', 'boundAt', 'linkedAt', 'identityAuthenticatedAt', 'stamp'].includes(k) ? undefined : v)).split(w.account._id).join('ACCT'));
           const { save, ...plain } = s;
-          return strip({ session: plain, owner: await w.real.ownerStore.collection.find({}).toArray(), conn: await w.real.connectionStore.collection.find({}).toArray(), log: w.log });
+          // LIN-4661: envelopes carry a fresh IV per write, so the rows are compared opened.
+          return strip({ session: plain, owner: await openedOwnerRows(w.real.ownerStore.collection), conn: await openedConnectionRows(w.real.connectionStore.collection), log: w.log });
         }
         const on = await run(undefined);
         const off = await run('off');

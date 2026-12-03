@@ -25,6 +25,8 @@ import { Scheduler } from './lib/scheduler.js'
 import { MongoSessionStore } from './lib/session-store.js'
 import { readSessionRows, writeSessionContent } from './lib/session-codec.js'
 import { createSessionOptions, resolveSessionSecret, SESSION_TTL_SECONDS } from './lib/session-options.js'
+import { resolveCredentialKey, installCredentialKey, CREDENTIAL_KEY_ENV } from './lib/credential-envelope.js'
+import { ensureCredentialKeyCanary } from './lib/credential-key-canary.js'
 import { UserPreferencesStore, VALID_THEMES, setThemeCookie } from './lib/user-preferences.js'
 import { getWorkspaceOpenRouterKey as resolveOpenRouterKey, getUnattendedOpenRouterKey } from './lib/openrouter-key-resolver.js'
 import { getWorkspaceNorthStar as resolveNorthStar, getWorkspaceNorthStarDocVersion as resolveNorthStarDocVersion } from './lib/north-star-resolver.js'
@@ -252,16 +254,25 @@ const oauthEnvVars = ['LINEAR_CLIENT_ID', 'LINEAR_CLIENT_SECRET', 'LINEAR_REDIRE
 // Other environments fall back to the public default, with a warning.
 // LINEAR_ACCESS_TOKEN (LIN-4073): production refuses to start with one set, since
 // PAT auto-login would sign every signed-out visitor in as its owner.
+// CREDENTIAL_ENCRYPTION_KEY (LIN-4661): production refuses to start without a
+// valid key (missing, blank, not 32 bytes, or a published placeholder), since it
+// encrypts every stored provider credential (lib/credential-envelope.js).
 let sessionSecret;
+let credentialKey;
 try {
   sessionSecret = resolveSessionSecret(process.env);
   assertNoPATInProduction(process.env);
+  credentialKey = resolveCredentialKey(process.env);
 } catch (err) {
   console.error(err.message);
   process.exit(1);
 }
 if (sessionSecret.usedDefault) {
   console.warn('Warning: SESSION_SECRET not set, using default (not secure for production)');
+}
+installCredentialKey(credentialKey);
+if (credentialKey.usedDefault) {
+  console.warn(`Warning: ${CREDENTIAL_KEY_ENV} not set, using the development key (not secure for production)`);
 }
 process.env.SESSION_SECRET = sessionSecret.secret;
 
@@ -338,6 +349,17 @@ const dbClient = process.env.MONGODB_URI
 
 await dbClient.connect()
 const db = dbClient.db('linear-viewer')
+
+// Credential key canary (LIN-4661, LIN-1522 plan D2): before anything reads a
+// stored credential, refuse to start against a database written with another
+// key. A wrong key would otherwise read every stored credential as absent, and
+// an absent durable credential unlinks its workspace.
+try {
+  await ensureCredentialKeyCanary(db)
+} catch (err) {
+  console.error(err.message)
+  process.exit(1)
+}
 
 // Boot-time index creation (LIN-610). Idempotent — running on every boot is the
 // deploy mechanism (no migration framework). Best-effort per index, so a failed
@@ -841,9 +863,8 @@ if (emailLinkOriginWarning) console.warn(`Warning: ${emailLinkOriginWarning}`)
 // and handleTokenRefreshAndRetry below, the off-session refresh path
 // (refreshOwnerWorkspaceToken), and both OAuth-callback branches
 // (routes/auth.js). Its read path is the refresh point-read in
-// `lib/workspace-token-refresh.js` (LIN-1524). Plaintext `refreshToken` at rest is accepted conditionally for
-// this phase only — see LIN-1522, which owns encryption/retention for this
-// collection.
+// `lib/workspace-token-refresh.js` (LIN-1524). `token` and `refreshToken` are
+// stored only as encrypted envelopes (LIN-1522, LIN-4661; lib/credential-envelope.js).
 const ownerCredentialsCollection = db.collection('owner-credentials')
 const ownerCredentialStore = new OwnerCredentialStore({ collection: ownerCredentialsCollection })
 

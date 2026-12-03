@@ -24,6 +24,7 @@ import { convertToConnectionBacked } from '../../lib/connection-credential.js';
 import { sanitizeSessionForPersist } from '../../lib/session-codec.js';
 import { linkProvider, getWorkspaceToken, getWorkspaceCallScope } from '../../lib/workspace.js';
 import { refreshOwnerCredential } from '../../lib/workspace-token-refresh.js';
+import { sealConnectionRow } from './helpers/stored-credentials.js';
 
 const ACCT = 'acct-revert';
 const SECRETS = ['lin-tok', 'R-lin', 'jira-tok', 'R-jira', 'ghs-tok', 'legacy-tok', 'R-legacy', 'R-other'];
@@ -140,11 +141,11 @@ describe('LIN-3124 T28 — scripts/revert-connection-backed.js', () => {
     // provider = stale), and that github binding is connection-backed.
     const db = client.db(`revert_${n++}`);
     const connectionId = `${ACCT}::github::9`;
-    await db.collection('connections').insertOne({
+    await db.collection('connections').insertOne(sealConnectionRow({
       _id: connectionId, accountId: ACCT, provider: 'github',
       credentials: { installationId: '9', token: 'ghs-tok', tokenExpiresAt: 3000 },
       referents: [{ urlKey: 'stale', provider: 'github', scope: 'o/r' }],
-    });
+    }));
     const workspace = {
       id: 'ws-stale', urlKey: 'stale', provider: 'linear', accessToken: 'linear-legacy',
       credentials: { token: 'linear-legacy' }, tokenExpiresAt: 7,

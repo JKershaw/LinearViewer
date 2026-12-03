@@ -44,6 +44,7 @@ import { linkProvider, getWorkspaceToken } from '../../lib/workspace.js';
 import { createAuthRoutes } from '../../routes/auth.js';
 import { createAccountMergeRoutes } from '../../routes/account-merge.js';
 import { withResolver } from './lin-3382-resolver-harness.js';
+import { openedOwnerRows, openedConnectionRows } from './helpers/stored-credentials.js';
 
 const LINK_SPY = ['link', 'readConnectionOutcome', 'put', 'readConnectionById'];
 const OWNER_SPY = ['getByConnection', 'putByConnection', 'copyToConnection', 'finalizePromotion', 'deleteByConnection', 'put', 'get'];
@@ -500,7 +501,8 @@ describe('LIN-3124 PR3 checkpoint E — convertToConnectionBacked', () => {
         Date.now = () => 1_800_000_000_000; // both runs stamp the same expiry
         try { await withWrites(flag, () => linearLogin(s, session)); } finally { Date.now = realNow; }
         const { save, regenerate, ...plain } = session;
-        return { session: stable(plain), owner: stable(await s.ownerCredentialStore.collection.find({}).toArray()), connections: stable(await s.connectionStore.collection.find({}).toArray()), acct: acct._id };
+        // LIN-4661: envelopes carry a fresh IV per write, so the rows are compared opened.
+        return { session: stable(plain), owner: stable(await openedOwnerRows(s.ownerCredentialStore.collection)), connections: stable(await openedConnectionRows(s.connectionStore.collection)), acct: acct._id };
       }
       const on = await run(undefined);
       const off = await run('off');

@@ -28,6 +28,7 @@ import { AccountWorkspaceStore } from '../../lib/account-workspace-store.js';
 import { ConnectionStore } from '../../lib/connection-store.js';
 import { getWorkspaceCallScope, resolveIssueBinding } from '../../lib/workspace.js';
 import { withResolver } from './lin-3382-resolver-harness.js';
+import { openedConnectionRows } from './helpers/stored-credentials.js';
 
 // Ephemeral RSA keypair so completeInstallation's App-JWT signing runs for real
 // against a valid PEM — generated, never on disk.
@@ -1520,7 +1521,7 @@ describe('GitHub Projects auth routes', () => {
 
     const ws = session.workspaces.find(w => w.urlKey === 'gh-42');
 
-    const afterStep1 = await connectionStore.collection.find({ accountId, provider: 'github-projects', unitId: '99' }).toArray();
+    const afterStep1 = await openedConnectionRows(connectionStore.collection, { accountId, provider: 'github-projects', unitId: '99' });
     assert.equal(afterStep1.length, 1, 'new-container seam #6 wrote after step 1');
     assert.equal(afterStep1[0].credentials.token, 'gho_a', 'step-1 record carries the step-1 token');
 
@@ -1533,7 +1534,7 @@ describe('GitHub Projects auth routes', () => {
     await handler({ body: { board: 'octocat/5' }, session }, res2);
     assert.equal(res2.redirectedTo, '/workspace/gh-42/settings/sources?provider_ok=github-projects');
 
-    const all = await connectionStore.collection.find({ accountId, provider: 'github-projects', unitId: '99' }).toArray();
+    const all = await openedConnectionRows(connectionStore.collection, { accountId, provider: 'github-projects', unitId: '99' });
     assert.equal(all.length, 1, 'exactly one Connection record for the installation');
     assert.equal(all[0]._id, `${accountId}::github-projects::99`);
     assert.deepEqual(all[0].credentials, {

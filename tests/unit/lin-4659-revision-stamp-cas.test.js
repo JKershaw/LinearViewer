@@ -23,12 +23,13 @@
  * the rotated token is lost); every case where a CAS must LOSE to a write that
  * kept the same secret bytes (a re-consent that returns the same refresh token,
  * a fresher mirror write with the same access token) fails on the plain engine
- * (the value compare cannot see the change). The unstamped-row cases fail on a
- * build that matches only on the stamp (no legacy branch).
+ * (the value compare cannot see the change).
  *
- * Unstamped rows are inserted RAW, as production rows look before this change;
- * every other record goes through `put`/`putByConnection`/`link`, which mint
- * a stamp.
+ * LIN-4661 (piece 3) put real encryption in the stores and deleted the
+ * piece-1 branch that matched an unstamped row by its value: the "rows written
+ * before LIN-4661" cases pin that such a row is inert. Those rows are inserted
+ * RAW, as production rows look before that change; every other record goes
+ * through `put`/`putByConnection`/`link`, which mint a stamp and seal.
  */
 import { describe, test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -347,103 +348,52 @@ describe('LIN-4659 W1: compare-and-set on a revision stamp, never a secret value
       });
 
       // ---------------------------------------------------------------------
-      // Rows with no stamp yet (as every production row is at deploy).
+      // Rows written before LIN-4661 (LIN-1522 piece 3): plaintext, inserted raw.
+      // The piece-1 branch that matched an unstamped row by its value is deleted:
+      // such a row does not open, so it reads as absent and no CAS is ever built
+      // from it. These cases fail on a build that still has that branch (it
+      // would rotate the plaintext row) or that returns a value that does not
+      // open (the provider would be handed plaintext from an unprotected row).
       // ---------------------------------------------------------------------
-      describe('rows with no stamp yet (inserted raw, as production rows look before this change)', () => {
+      describe('rows written before LIN-4661 (plaintext, inserted raw): inert, never value-compared', () => {
         const rawOwnerRow = (w, refreshToken, extra = {}) => w.ownerRaw.insertOne({
           _id: `${w.acct}::${w.urlKey}::linear`, accountId: w.acct, urlKey: w.urlKey, ...cred(refreshToken), ...extra,
         });
 
-        test('an unstamped owner-credentials row: the rotated token lands, the next read carries a stamp, the winner does not converge on the spent token', async () => {
+        test('an unstamped plaintext owner row reads as absent and is never spent; a re-link replaces it', async () => {
           const w = world();
           await rawOwnerRow(w, 'R0');
-          assert.equal((await w.owner.get(w.acct, w.urlKey, 'linear')).stamp, undefined);
-          const result = await refresh(w, async (rt) => { assert.equal(rt, 'R0'); return { access_token: 'T1', refresh_token: 'R1', expires_in: 3600 }; });
-          assert.equal(result.refreshToken, 'R1', 'the winner keeps its own rotation, not the spent R0');
-          const stored = await w.owner.get(w.acct, w.urlKey, 'linear');
-          assert.equal(stored.refreshToken, 'R1');
-          assert.ok(stored.stamp, 'the winning write minted a stamp');
-        });
-
-        test('two refreshers on an unstamped row: one wins, the loser converges', async () => {
-          const w = world();
-          await rawOwnerRow(w, 'R0');
-          const gate = barrier(2);
-          let n = 0;
-          const exchange = async () => { const i = ++n; await gate(); return { access_token: `T${i}`, refresh_token: `R${i}`, expires_in: 3600 }; };
-          const a = refresh(w, exchange);
-          _resetInflightForTests();
-          const b = refresh(w, exchange);
-          const [ra, rb] = await Promise.all([a, b]);
-          const stored = await w.owner.get(w.acct, w.urlKey, 'linear');
-          assert.ok(['R1', 'R2'].includes(stored.refreshToken));
-          assert.equal(ra.refreshToken, stored.refreshToken);
-          assert.equal(rb.refreshToken, stored.refreshToken);
-          assert.ok(stored.stamp);
-        });
-
-        test('an unstamped connection-keyed record and Connection row: a connection refresh lands and stamps both', async () => {
-          const w = world();
-          const connectionId = `${w.acct}::linear::org-1`;
-          await w.connRaw.insertOne({
-            _id: connectionId, accountId: w.acct, provider: 'linear', unitId: 'org-1', origin: 'connection',
-            credentials: { token: 'old', tokenExpiresAt: Date.now() - 1 }, referents: [{ urlKey: w.urlKey, provider: 'linear', scope: 'org-1' }],
-          });
-          await w.ownerRaw.insertOne({ _id: connectionId, connectionId, accountId: w.acct, ...cred('R0', 'old') });
-          const refresher = createConnectionRefresher({ connectionStore: w.conn, ownerCredentialStore: w.owner, resolveExchange: () => async () => ({ access_token: 'T1', refresh_token: 'R1', expires_in: 3600 }) });
-          const result = await refresher(connectionId, w.acct);
-          assert.equal(result.refreshToken, 'R1');
-          const record = await w.owner.getByConnection(connectionId);
-          assert.equal(record.refreshToken, 'R1');
-          assert.ok(record.stamp);
-          const row = await w.conn.readConnectionById(connectionId);
-          assert.equal(row.credentials.token, 'T1');
-          assert.ok(row.stamp, 'the mirror write stamped the Connection row');
-        });
-
-        test('a legacy {refreshToken} spend marker is honoured only against an unstamped record holding that token', async () => {
-          // Equal token, past grace: credential-dead, nothing spent.
-          const dead = world();
-          await rawOwnerRow(dead, 'R0', { pendingSpend: { refreshToken: 'R0', attemptedAt: PAST_GRACE() } });
+          assert.equal(await w.owner.get(w.acct, w.urlKey, 'linear'), null, 'plaintext reads as absent');
           let spent = 0;
-          await assert.rejects(refresh(dead, async () => { spent++; return {}; }), (err) => err.code === 'EXPIRED');
-          assert.equal(spent, 0);
-
-          // A different token: the marker is about an earlier credential and is ignored.
-          _resetInflightForTests();
-          const moved = world();
-          await rawOwnerRow(moved, 'R1', { pendingSpend: { refreshToken: 'R0', attemptedAt: PAST_GRACE() } });
-          assert.equal((await refresh(moved, async () => ({ access_token: 'T2', refresh_token: 'R2', expires_in: 3600 }))).refreshToken, 'R2');
-
-          // A stamped record: a legacy marker is never about it.
-          _resetInflightForTests();
-          const stamped = world();
-          await stamped.owner.put(stamped.acct, stamped.urlKey, cred('R0'));
-          await stamped.ownerRaw.updateOne({ _id: `${stamped.acct}::${stamped.urlKey}::linear` }, { $set: { pendingSpend: { refreshToken: 'R0', attemptedAt: PAST_GRACE() } } });
-          assert.equal((await refresh(stamped, async () => ({ access_token: 'T1', refresh_token: 'R1', expires_in: 3600 }))).refreshToken, 'R1');
+          assert.equal(await refresh(w, async () => { spent++; return { access_token: 'T1', refresh_token: 'R1', expires_in: 3600 }; }), null);
+          assert.equal(spent, 0, 'an absent credential is never spent');
+          assert.ok(await w.ownerRaw.findOne({ _id: `${w.acct}::${w.urlKey}::linear` }), 'left in place for the purge, not deleted by a read');
+          await w.owner.put(w.acct, w.urlKey, cred('R9'));
+          assert.equal((await w.owner.get(w.acct, w.urlKey, 'linear')).refreshToken, 'R9', 'a re-link writes an envelope over it');
         });
 
-        test('a marker written onto a still-unstamped row is honoured against it: a refresher that died there is detected past grace', async () => {
+        test('a STAMPED row holding plaintext (written between LIN-4659 and LIN-4661) also reads as absent, never half-open', async () => {
           const w = world();
-          await rawOwnerRow(w, 'R0');
-          const crashing = Object.create(w.owner);
-          crashing.putIfUnchanged = async () => { throw new Error('simulated process death before the CAS write'); };
-          await assert.rejects(refreshOwnerCredential({ ownerAccountId: w.acct, urlKey: w.urlKey, provider: 'linear', store: crashing, refreshAccessToken: async () => ({ access_token: 'T1', refresh_token: 'R1', expires_in: 3600 }) }), /simulated process death/);
-          const record = await w.owner.get(w.acct, w.urlKey, 'linear');
-          assert.equal(record.stamp, undefined, 'marking did not stamp the row');
-          assert.deepEqual(record.pendingSpend.stamp, null);
-          assert.equal(pendingSpendIsAbout(record), true);
-          await w.ownerRaw.updateOne({ _id: `${w.acct}::${w.urlKey}::linear` }, { $set: { 'pendingSpend.attemptedAt': PAST_GRACE() } });
-          _resetInflightForTests();
-          await assert.rejects(refresh(w, async () => ({})), (err) => err.code === 'EXPIRED');
+          await rawOwnerRow(w, 'R0', { stamp: 'pre-encryption-stamp' });
+          assert.equal(await w.owner.get(w.acct, w.urlKey, 'linear'), null);
         });
 
-        test('a stampless Connection row is repaired by mirrorCredentialIfUnchanged, which stamps it; a second repair from the same read is refused', async () => {
+        test('a legacy {refreshToken} spend marker is about nothing, even on a record holding that token', async () => {
+          const w = world();
+          await w.owner.put(w.acct, w.urlKey, cred('R0'));
+          await w.ownerRaw.updateOne({ _id: `${w.acct}::${w.urlKey}::linear` }, { $set: { pendingSpend: { refreshToken: 'R0', attemptedAt: PAST_GRACE() } } });
+          assert.equal(pendingSpendIsAbout(await w.owner.get(w.acct, w.urlKey, 'linear')), false);
+          assert.equal((await refresh(w, async () => ({ access_token: 'T1', refresh_token: 'R1', expires_in: 3600 }))).refreshToken, 'R1');
+        });
+
+        test('a stampless Connection row with a plaintext token: the token reads as absent, the repair lands on {stamp: null} and stamps it, a second repair from the same read is refused', async () => {
           const w = world();
           const id = `${w.acct}::linear::org-1`;
           await w.connRaw.insertOne({ _id: id, accountId: w.acct, provider: 'linear', unitId: 'org-1', credentials: { token: 'STALE', tokenExpiresAt: 1000 } });
           const observed = await w.conn.readConnectionById(id);
           assert.equal(observed.stamp, undefined);
+          assert.equal(observed.credentials.token, undefined, 'plaintext reads as absent');
+          assert.equal(observed.credentials.tokenExpiresAt, 1000, 'non-secret fields stay readable');
           assert.equal(await w.conn.mirrorCredentialIfUnchanged(id, observed, { token: 'FRESH', tokenExpiresAt: 3000 }), true);
           const row = await w.conn.readConnectionById(id);
           assert.equal(row.credentials.token, 'FRESH');
@@ -461,17 +411,26 @@ describe('LIN-4659 W1: compare-and-set on a revision stamp, never a secret value
           assert.equal((await w.conn.readConnectionById(id)).credentials.token, 'FRESH');
         });
 
-        test('an unstamped staged record: finalize deletes it unchanged, and refuses once it was rewritten', async () => {
+        test('an unstamped plaintext staged record is never promoted: copyToConnection finds nothing to copy', async () => {
+          const w = world();
+          await w.ownerRaw.insertOne({ _id: `${w.acct}::${w.urlKey}::jira`, accountId: w.acct, urlKey: w.urlKey, ...cred('R0', 'a', { provider: 'jira' }) });
+          const cid = `${w.acct}::jira::site-1`;
+          assert.equal(await w.owner.copyToConnection(w.acct, w.urlKey, 'jira', cid), false);
+          assert.equal(await w.ownerRaw.findOne({ _id: cid }), null, 'no copy written');
+        });
+
+        test('a stamped staged record: finalize deletes it unchanged, and refuses once it was rewritten', async () => {
           const deleted = world();
-          await deleted.ownerRaw.insertOne({ _id: `${deleted.acct}::${deleted.urlKey}::jira`, accountId: deleted.acct, urlKey: deleted.urlKey, ...cred('R0', 'a', { provider: 'jira' }) });
+          await deleted.owner.put(deleted.acct, deleted.urlKey, cred('R0', 'a', { provider: 'jira' }));
           const cid = `${deleted.acct}::jira::site-1`;
           const staged = await deleted.owner.copyToConnection(deleted.acct, deleted.urlKey, 'jira', cid);
           assert.ok(staged);
           assert.equal(await deleted.owner.finalizePromotion(deleted.acct, deleted.urlKey, 'jira', { connectionId: cid, staged }), true);
           assert.equal(await deleted.owner.get(deleted.acct, deleted.urlKey, 'jira'), null);
+          assert.equal((await deleted.owner.getByConnection(cid)).refreshToken, 'R0', 'the copy opens under its own id');
 
           const kept = world();
-          await kept.ownerRaw.insertOne({ _id: `${kept.acct}::${kept.urlKey}::jira`, accountId: kept.acct, urlKey: kept.urlKey, ...cred('R0', 'a', { provider: 'jira' }) });
+          await kept.owner.put(kept.acct, kept.urlKey, cred('R0', 'a', { provider: 'jira' }));
           const cid2 = `${kept.acct}::jira::site-1`;
           const staged2 = await kept.owner.copyToConnection(kept.acct, kept.urlKey, 'jira', cid2);
           await kept.owner.put(kept.acct, kept.urlKey, cred('R0', 'b', { provider: 'jira' }));
@@ -529,23 +488,22 @@ describe('LIN-4659: who mints a stamp, and the expectation helpers', () => {
     assert.notEqual(await stampOf(), s3);
   });
 
-  test('the expectation helpers: a stamp is matched alone; a missing stamp falls back to the value read; nothing to compare is null', () => {
+  test('the expectation helpers: a stamp is matched alone; no stamp is null for an owner record and {stamp: null} for a Connection row; never a value (LIN-4661)', () => {
     assert.deepEqual(ownerCredentialExpectation({ stamp: 's', refreshToken: 'R' }), { stamp: 's' });
-    assert.deepEqual(ownerCredentialExpectation({ refreshToken: 'R' }), { stamp: null, refreshToken: 'R' });
+    assert.equal(ownerCredentialExpectation({ refreshToken: 'R' }), null);
     assert.equal(ownerCredentialExpectation({}), null);
     assert.equal(ownerCredentialExpectation(null), null);
     assert.deepEqual(connectionExpectation({ stamp: 's', credentials: { token: 'M' } }), { stamp: 's' });
-    assert.deepEqual(connectionExpectation({ credentials: { token: 'M' } }), { stamp: null, 'credentials.token': 'M' });
-    assert.deepEqual(connectionExpectation({ credentials: {} }).stamp, null);
+    assert.deepEqual(connectionExpectation({ credentials: { token: 'M' } }), { stamp: null });
+    assert.deepEqual(connectionExpectation({ credentials: {} }), { stamp: null });
   });
 
-  test('pendingSpendIsAbout: its own stamp only; legacy markers only against an unstamped record with that token', () => {
+  test('pendingSpendIsAbout: its own stamp only; a legacy marker or an unstamped record is about nothing (LIN-4661)', () => {
     assert.equal(pendingSpendIsAbout({ stamp: 's', pendingSpend: { stamp: 's' } }), true);
     assert.equal(pendingSpendIsAbout({ stamp: 's', pendingSpend: { stamp: 'older' } }), false);
     assert.equal(pendingSpendIsAbout({ stamp: 's', refreshToken: 'R', pendingSpend: { refreshToken: 'R' } }), false);
-    assert.equal(pendingSpendIsAbout({ refreshToken: 'R', pendingSpend: { refreshToken: 'R' } }), true);
-    assert.equal(pendingSpendIsAbout({ refreshToken: 'R1', pendingSpend: { refreshToken: 'R0' } }), false);
-    assert.equal(pendingSpendIsAbout({ refreshToken: 'R', pendingSpend: { stamp: null } }), true);
+    assert.equal(pendingSpendIsAbout({ refreshToken: 'R', pendingSpend: { refreshToken: 'R' } }), false);
+    assert.equal(pendingSpendIsAbout({ refreshToken: 'R', pendingSpend: { stamp: null } }), false);
     assert.equal(pendingSpendIsAbout({ refreshToken: 'R', pendingSpend: null }), false);
   });
 });

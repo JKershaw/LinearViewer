@@ -23,10 +23,16 @@
  * OPENROUTER_FREE_TIER_KEY set to '' whatever the caller's shell or .env holds,
  * so no test can reach a live model, and the result does not depend on whether
  * a key is around. See unitTestEnv.
+ *
+ * Credential key (LIN-4661): the suite is handed CREDENTIAL_ENCRYPTION_KEY set
+ * to the published test key, whatever the caller holds, so every test runs real
+ * encryption under one known key and a developer's own key never seals a
+ * fixture. See lib/credential-envelope.js.
  */
 import { spawn } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { CREDENTIAL_KEY_ENV, TEST_CREDENTIAL_KEY } from '../lib/credential-envelope.js';
 
 // Blanked, not deleted: server.js loads .env via dotenv/config, which fills a
 // variable that is unset but never one that is set to ''. Empty is "unset" to
@@ -36,6 +42,7 @@ const OPENROUTER_CREDENTIALS = ['OPENROUTER_API_KEY', 'OPENROUTER_FREE_TIER_KEY'
 export function unitTestEnv(env) {
   const out = { ...env };
   for (const name of OPENROUTER_CREDENTIALS) out[name] = '';
+  out[CREDENTIAL_KEY_ENV] = TEST_CREDENTIAL_KEY;
   return out;
 }
 
