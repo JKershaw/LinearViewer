@@ -42,7 +42,7 @@ test.beforeEach(async ({ page, localWorkerUrlKey }) => {
   await page.goto(`/test/clear-sessions-feed-cache?urlKey=${URL_KEY}`);
 });
 
-async function seedTasks(page, { omit = [], reviewed = false } = {}) {
+async function seedTasks(page, { omit = [], reviewed = false, proxyDefault } = {}) {
   const id = (raw) => localSeedId(URL_KEY, raw);
   const issue = (raw, identifier, title, state, extra = {}) => ({
     // Seeded in the legacy sealed shape a ticket filed before LIN-4502 carries (LIN-4352), so
@@ -54,6 +54,7 @@ async function seedTasks(page, { omit = [], reviewed = false } = {}) {
     data: {
       urlKey: URL_KEY,
       runnerKey: true,
+      ...(proxyDefault === undefined ? {} : { proxyDefault }),
       projects: [{ id: id('tp-proj'), name: 'Task page project', content: 'A project', sortOrder: 1 }],
       issues: [
         issue('tp-gone', 'LOCAL-TP5', 'A task the tracker later loses', { name: 'In Progress', type: 'started' }),
@@ -162,6 +163,20 @@ test.describe('Task page, owner view (LIN-3329)', () => {
 
     await noHorizontalScroll(page);
     await page.screenshot({ path: test.info().outputPath('task-page-running-360.png'), fullPage: true });
+  });
+
+  // LIN-4637 close-out (review finding-7b159efc): routes/task-page.js hands the session's agent-access choice to the page, and
+  // that body attribute is what a Copy from the task page reads. Drives the real route, so deleting the pass-through fails here.
+  test('the task page carries the person\'s agent-access choice: off stays off, unset is on (LIN-4637)', async ({ page }) => {
+    await seedTasks(page, { proxyDefault: false });
+    await page.goto(`/workspace/${URL_KEY}/task/LOCAL-TP1`);
+    await expect(page.locator(SELECTORS.nav.heading)).toHaveText('A task with a running build');
+    await expect(page.locator('body')).toHaveAttribute('data-proxy-active', 'false');
+
+    // The seam clears the key (unset means ON), as a person who never chose has it.
+    await seedTasks(page);
+    await page.goto(`/workspace/${URL_KEY}/task/LOCAL-TP1`);
+    await expect(page.locator('body')).toHaveAttribute('data-proxy-active', 'true');
   });
 
   test('done: the tracker says done; nothing more is guessed', async ({ page }) => {

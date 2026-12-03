@@ -81,6 +81,10 @@ const uuidForUrlKey = (key) => {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
 };
 
+// The stand-in OpenRouter key every seam that turns AI on puts on the session (set-session, set-local-session and
+// LIN-4637's set-openrouter-key). It never reaches OpenRouter: the specs that need AI stub or mock the stream.
+const TEST_OPENROUTER_KEY = 'test-openrouter-key';
+
 /**
  * Create test routes with required dependencies.
  * @param {Object} options
@@ -104,10 +108,6 @@ const uuidForUrlKey = (key) => {
  * @param {Object|null} [options.taskModeStore] - Task-mode event store (LIN-2942), for /test/clear-task-mode-events
  * @returns {Router} Express router
  */
-// The stand-in OpenRouter key every seam that turns AI on puts on the session (set-session, set-local-session and
-// LIN-4637's set-openrouter-key). It never reaches OpenRouter: the specs that need AI stub or mock the stream.
-const TEST_OPENROUTER_KEY = 'test-openrouter-key';
-
 export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeTierStore, userPreferencesStore, workspacePreferencesStore, modelRoutingStore = null, customPromptsStore, collectiveCharactersStore, collectivePresetsStore, dispatchPresetsStore, proxyTokenStore, proxyEventStore, agentStatusStore, observationSessionsStore, sessionsFeedCache, runSummaryCacheStore, sessionSummaryCacheStore, reportHistoryStore, shipBiscuitHistoryStore, savedChatStore, localStore, recordsStore = null, getWorkspaceAccessToken, accountStore, accountWorkspaceStore, ownerCredentialStore, connectionStore, clearWorkspaceIssuesMemo, resetKeyState = null, observerStateStore, dispatchHistoryCollection, proxyEventsCollection, resetKpiCache, workspaceHaltStore, emailTransport = null, commentDedupe = null, taskModeStore = null, taskShareCollection = null, kpiDailyRollupCollection = null, clearWorkspaceKpis = () => {}, workspaceStore = null }) {
   const router = Router();
 

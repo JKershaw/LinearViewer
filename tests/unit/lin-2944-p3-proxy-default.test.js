@@ -23,7 +23,9 @@ import { renderPage } from '../../lib/render.js';
 import { renderSwipePage } from '../../lib/render-swipe.js';
 import { renderDispatchPage } from '../../lib/render-dispatch.js';
 import { renderFlightCompanionPage } from '../../lib/render-flight-companion.js';
-import { renderTaskFrame } from '../../lib/render-task-page.js';
+import { renderTaskFrame, renderTaskPage, renderTaskNotFoundPage } from '../../lib/render-task-page.js';
+import { renderTaskCreatePage } from '../../lib/render-task-create.js';
+import { renderTaskEditPage } from '../../lib/render-task-edit.js';
 
 // Minimal in-memory mock of the collection surface the store uses
 // (findOne / updateOne with $set + $setOnInsert + upsert) — the same shape as
@@ -156,12 +158,32 @@ describe('LIN-2944 P3 — data-proxy-active is emitted from the render bodyAttrs
   // LIN-4637: the task page's opened task has its own Copy (the copy-first view), and ProxyToggle.isActive reads this
   // attribute to decide whether that Copy carries the agent block. The task frame never emitted it, so the box started
   // unchecked and a prompt copied from a task page had no way into Harbour's API, whatever the person's default.
-  test('the task page (renderTaskFrame): unset means ON; explicit false is off; a guest has none', () => {
-    const frame = (pageOptions, viewer = 'owner') => renderTaskFrame({ viewer, urlKey: 'ws', pageName: 'Task', content: '', stylesheets: [], pageOptions: { workspaces: [WORKSPACE], ...pageOptions } });
-    assert.match(bodyTag(frame({})), /data-proxy-active="true"/, 'a session with no key is on');
-    assert.match(bodyTag(frame({ proxyDefault: true })), /data-proxy-active="true"/);
-    assert.match(bodyTag(frame({ proxyDefault: false })), /data-proxy-active="false"/);
-    assert.doesNotMatch(bodyTag(frame({ proxyDefault: true }, 'guest')), /data-proxy-active/, 'a shared page mints no key');
+  test('the task page (renderTaskPage): unset means ON; explicit false is off; a guest has none', () => {
+    const model = {
+      identifier: 'LIN-50', title: 'A task', issueId: '11111111-1111-4111-8111-111111111111',
+      tracker: { state: { name: 'In Progress', type: 'started' }, url: null, parent: null, subtasks: [], blockedBy: [] },
+      status: 'idle', sentence: 'Nothing has run yet.', sentenceAt: null, readyHeader: null, live: false, finished: false,
+      question: null, attempts: [], nextStep: null, stages: [], summary: null, brief: null, recap: null, contextMiss: null,
+      evidence: null, description: null, comments: [], details: null,
+    };
+    const task = (pageOptions, viewer = 'owner') => renderTaskPage(model, {
+      viewer, urlKey: 'ws', binding: { source: 'linear' }, now: new Date('2026-10-26T12:00:00.000Z'),
+      pageOptions: { workspaces: [WORKSPACE], ...pageOptions },
+    });
+    assert.match(bodyTag(task({})), /data-proxy-active="true"/, 'a session with no key is on');
+    assert.match(bodyTag(task({ proxyDefault: true })), /data-proxy-active="true"/);
+    assert.match(bodyTag(task({ proxyDefault: false })), /data-proxy-active="false"/);
+    assert.doesNotMatch(bodyTag(task({ proxyDefault: true }, 'guest')), /data-proxy-active/, 'a shared page mints no key');
+  });
+
+  // LIN-4637 close-out (blind-read finding-9cf0d6a3): only the task page mounts a prompt, so the pages that share its frame
+  // (create, edit, not-found) must not claim a choice they never read.
+  test('the task family\'s other pages omit data-proxy-active, even when agent access is off', () => {
+    const off = { workspaces: [WORKSPACE], proxyDefault: false };
+    assert.doesNotMatch(bodyTag(renderTaskCreatePage({ urlKey: 'ws' }, off)), /data-proxy-active/, 'create');
+    assert.doesNotMatch(bodyTag(renderTaskEditPage({ issue: { id: 'i1', identifier: 'LIN-1', title: 'T', description: '', state: { id: 's', name: 'Todo', type: 'unstarted' } }, urlKey: 'ws', issueId: 'i1' }, off)), /data-proxy-active/, 'edit');
+    assert.doesNotMatch(bodyTag(renderTaskNotFoundPage({ identifier: 'LIN-9', urlKey: 'ws' }, off)), /data-proxy-active/, 'not found');
+    assert.doesNotMatch(bodyTag(renderTaskFrame({ urlKey: 'ws', pageName: 'Task', content: '', stylesheets: [], pageOptions: off })), /data-proxy-active/, 'bare frame');
   });
 
   // LIN-4637: the rule had five copies, one per page. It has one now, so a sixth page cannot spell it differently.
