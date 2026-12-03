@@ -14,6 +14,7 @@
 
 import { Router } from 'express';
 import { hashHarbourToken } from '../lib/harbour-token-format.js';
+import { PROXY_IP_RATE_LIMIT, proxyCredentialRateLimit } from '../lib/proxy-rate-limits.js';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { createDedupeCache, createGenerationTracker } from '../lib/proxy-dedupe.js';
 import { createCredentialTrail } from '../lib/proxy-credential-trail.js';
@@ -236,6 +237,15 @@ export const commentDedupeGenerations = createGenerationTracker();
 // drops it on a 401. So sessions sharing one host address each get their own
 // budget, while anything unproven (no bearer, a junk bearer, a bootstrap exchange,
 // a token's first request) counts against the client IP exactly as before.
+//
+// LIN-4656: a proven credential's budget is `proxyCredentialRateLimit()` (300 a
+// minute unless PROXY_CREDENTIAL_RATE_LIMIT says otherwise); the address budget
+// stays PROXY_IP_RATE_LIMIT (60). The set is in process, so after a restart it is
+// also seeded from the token store at boot (`seedProvenCredentialsAtBoot`, called
+// by server.js before listen): otherwise every valid token shares its address's
+// bucket until it reaches auth once, and a refused request never reaches auth.
+// The seed comes from the store, never from a bearer, and a seeded hash still
+// drops out on its first 401.
 const PROVEN_CREDENTIALS_CAP = 10000;
 const provenCredentials = new Set(); // hashes only; least recently proven dropped first
 function noteCredential(hash, proven) {
@@ -244,10 +254,73 @@ function noteCredential(hash, proven) {
   provenCredentials.add(hash);
   if (provenCredentials.size > PROVEN_CREDENTIALS_CAP) provenCredentials.delete(provenCredentials.values().next().value);
 }
+// The limiter decides credential-or-address ONCE per request, in the key, and
+// records it here for its `limit` (express-rate-limit 8 calls keyGenerator before
+// limit). Recomputing in `limit` could disagree with the key if a 401 on another
+// request dropped the hash in between, putting a junk bearer on the credential
+// budget or a proven token on the address one. Not `req.rateLimit`: the library
+// writes its own info there.
+const LIMITER_BUCKET = Symbol('proxyLimiterBucket');
 function proxyLimiterKey(req) {
   const auth = req.headers.authorization;
   const hash = auth?.startsWith('Bearer ') && auth.length > 7 ? hashHarbourToken(auth.slice(7)) : null;
-  return hash && provenCredentials.has(hash) ? `credential:${hash}` : ipKeyGenerator(req.ip);
+  const proven = !!hash && provenCredentials.has(hash);
+  req[LIMITER_BUCKET] = proven ? 'credential' : 'address';
+  return proven ? `credential:${hash}` : ipKeyGenerator(req.ip);
+}
+function proxyLimiterLimit(req) {
+  return req[LIMITER_BUCKET] === 'credential' ? proxyCredentialRateLimit() : PROXY_IP_RATE_LIMIT;
+}
+
+/**
+ * Adds store-proven hashes to the limiter's proven set (LIN-4656), through the
+ * same path auth uses. `hashes` is most recently used first (the order
+ * `ProxyTokenStore.listReusableTokenHashes` returns); they are added in reverse,
+ * so near the cap the set drops the least recently used first, as it does for
+ * hashes auth proves.
+ *
+ * @param {string[]} hashes
+ * @returns {number} how many were added
+ */
+export function seedProvenCredentials(hashes) {
+  const list = Array.isArray(hashes) ? hashes.filter(h => typeof h === 'string' && h) : [];
+  for (let i = list.length - 1; i >= 0; i--) noteCredential(list[i], true);
+  return list.length;
+}
+
+/** How long boot waits for the seed before listening without it. */
+export const PROVEN_SEED_TIMEOUT_MS = 3000;
+
+/**
+ * The boot step (LIN-4656): reads the token store's live reusable hashes and
+ * seeds the proven set, bounded by `timeoutMs`. Never throws and never holds
+ * boot past the bound: a store failure or a timeout logs and leaves today's
+ * behaviour (a token is unproven until its first auth). A result that arrives
+ * after the timeout is dropped, so it cannot re-add a hash a 401 has since
+ * removed.
+ *
+ * @param {{proxyTokenStore: Object, timeoutMs?: number, log?: Function}} options
+ * @returns {Promise<{seeded: number, capped?: boolean, error?: string}>}
+ */
+export async function seedProvenCredentialsAtBoot({ proxyTokenStore, timeoutMs = PROVEN_SEED_TIMEOUT_MS, log = console.log } = {}) {
+  let timer;
+  try {
+    const read = Promise.resolve().then(() => proxyTokenStore.listReusableTokenHashes({ limit: PROVEN_CREDENTIALS_CAP + 1 }));
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`timed out after ${timeoutMs}ms`)), timeoutMs);
+    });
+    // On a timeout the race rejects and the read's eventual answer is never used.
+    const hashes = await Promise.race([read, timeout]);
+    const capped = hashes.length > PROVEN_CREDENTIALS_CAP;
+    const seeded = seedProvenCredentials(capped ? hashes.slice(0, PROVEN_CREDENTIALS_CAP) : hashes);
+    log(`[proxy-limiter] seeded ${seeded} proven credential(s) from the token store${capped ? ` (capped at ${PROVEN_CREDENTIALS_CAP}; the least recently used prove on first request)` : ''}`);
+    return capped ? { seeded, capped } : { seeded };
+  } catch (err) {
+    console.warn(`[proxy-limiter] proven-credential seed skipped (${err?.message || err}); tokens prove on first request`);
+    return { seeded: 0, error: String(err?.message || err) };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 const LIMITER_DEFAULTS = { standardHeaders: true, legacyHeaders: false };
 const TOKEN_CREATION_MESSAGE = { error: 'Too many token creation requests, please try again later' };
@@ -261,7 +334,7 @@ export const PROXY_LIMITER_WINDOW_MS = 60 * 1000;
 const proxyLimiter = rateLimit({
   ...LIMITER_DEFAULTS,
   windowMs: PROXY_LIMITER_WINDOW_MS,
-  max: 60,
+  limit: proxyLimiterLimit,
   message: { error: 'Too many proxy requests, please try again later' },
   keyGenerator: proxyLimiterKey,
   skip: () => process.env.NODE_ENV === 'test'

@@ -3,6 +3,7 @@
  *
  * Run with: node --test tests/unit/autopilot-kickoff.test.js
  */
+import { proxyRateLimitShort } from '../../lib/proxy-rate-limits.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
@@ -1011,7 +1012,8 @@ describe('buildAutopilotKickoff (standalone mode, LIN-1117)', () => {
     assert.ok(!step3.includes('background loop'));
     // Both halves keep the ~30-min wedged-session judgment and the rate limit.
     assert.ok(step3.includes('30 min') || step3.includes('30-min'));
-    assert.ok(step3.includes('60 req/min') || step3.includes('60 requests'));
+    // LIN-4656: the limit is stated from the code's own numbers (lib/proxy-rate-limits.js).
+    assert.ok(step3.includes(proxyRateLimitShort()), 'step 3 states the limit the proxy enforces');
   });
 
   test('standalone keeps waitForFollowUps and wedged-session ceiling', () => {

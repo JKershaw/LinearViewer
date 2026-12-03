@@ -55,8 +55,8 @@ const MAX_MESSAGE_LENGTH = CHAT_MESSAGE_MAX_LENGTH;
 const PROXY_INSTANCE_SUFFIX = ':proxy';
 
 // Named caps (ticket 2620): a per-token hourly bound and a per-workspace
-// daily bound, independent of and in addition to `proxyLimiter`'s 60/min
-// per credential. In-memory, like `proxyLimiter` itself (routes/proxy.js) — process-
+// daily bound, independent of and in addition to `proxyLimiter`'s per-credential
+// budget (lib/proxy-rate-limits.js). In-memory, like `proxyLimiter` itself (routes/proxy.js) — process-
 // local budgets that reset on restart, not a durable per-workspace store
 // (lib/free-tier-store.js's shape) — simple and safe, and easy to graduate
 // to a durable store later if the in-memory bound proves too loose in
