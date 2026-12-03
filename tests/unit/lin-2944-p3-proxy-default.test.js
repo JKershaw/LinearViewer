@@ -21,6 +21,7 @@ import { renderPage } from '../../lib/render.js';
 import { renderSwipePage } from '../../lib/render-swipe.js';
 import { renderDispatchPage } from '../../lib/render-dispatch.js';
 import { renderFlightCompanionPage } from '../../lib/render-flight-companion.js';
+import { renderTaskFrame } from '../../lib/render-task-page.js';
 
 // Minimal in-memory mock of the collection surface the store uses
 // (findOne / updateOne with $set + $setOnInsert + upsert) — the same shape as
@@ -148,6 +149,17 @@ describe('LIN-2944 P3 — data-proxy-active is emitted from the render bodyAttrs
     assert.match(bodyTag(dispatch), /data-proxy-active="false"/);
     const fc = renderFlightCompanionPage({}, { urlKey: 'ws', featureFlags: { proxy: true }, proxyDefault: true });
     assert.match(bodyTag(fc), /data-proxy-active="true"/);
+  });
+
+  // LIN-4637: the task page's opened task has its own Copy (the copy-first view), and ProxyToggle.isActive reads this
+  // attribute to decide whether that Copy carries the agent block. The task frame never emitted it, so the box started
+  // unchecked and a prompt copied from a task page had no way into Harbour's API, whatever the person's default.
+  test('the task page (renderTaskFrame): unset means ON; explicit false is off; a guest has none', () => {
+    const frame = (pageOptions, viewer = 'owner') => renderTaskFrame({ viewer, urlKey: 'ws', pageName: 'Task', content: '', stylesheets: [], pageOptions: { workspaces: [WORKSPACE], ...pageOptions } });
+    assert.match(bodyTag(frame({})), /data-proxy-active="true"/, 'a session with no key is on');
+    assert.match(bodyTag(frame({ proxyDefault: true })), /data-proxy-active="true"/);
+    assert.match(bodyTag(frame({ proxyDefault: false })), /data-proxy-active="false"/);
+    assert.doesNotMatch(bodyTag(frame({ proxyDefault: true }, 'guest')), /data-proxy-active/, 'a shared page mints no key');
   });
 
   test('landing pages omit data-proxy-active (same rule as data-proxy-feature)', () => {

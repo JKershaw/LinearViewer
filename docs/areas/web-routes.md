@@ -26,3 +26,10 @@ Area notes for `web-routes` in the registry. Format and rules: README.md.
 - A seed seam in `routes/test.js` that clears account preferences must run after `establishAccount`: each spec opens a
   fresh browser context with no account until that call, and the account is the same on every seed of a urlKey, so a
   clear placed before it never reaches the last spec's choice (LIN-4643 found the team clear had this gap).
+- A page that mounts the opened task passes the person's `proxyDefault` to its renderer, which emits `data-proxy-active`
+  on `<body>` (unset means ON): its Copy reads that attribute (`ProxyToggle.isActive`). The task page
+  (`routes/task-page.js`) never passed it, so a prompt copied there had no agent block and its agent could not reach
+  Harbour's API (LIN-4637).
+- The Jira fake behind the test seams is process-wide, and spec files run in parallel, so another file's reseed can
+  swap it mid-test. A spec that drives the real Jira sign-in seeds `/test/seed-jira-sign-in` (the sign-in cloud's own
+  fake, which no other seed replaces), never `/test/set-jira-session` (`routes/test.js`, LIN-4637).

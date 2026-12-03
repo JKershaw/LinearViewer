@@ -2101,7 +2101,7 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
   const JIRA_WS_UUID = '66666666-6666-6666-6666-666666666666';
   // Stand-in Basic-auth credential (mirrors the Projects harness's stand-in
   // installation token): the binding credential is {email, apiToken}, NOT the
-  // site — the clientFactory seam below (`expectCredential`, LIN-1890 E6b)
+  // site — the clientFactory seam below (`jiraFakeFor`, LIN-1890 E6b)
   // ASSERTS this shape rather than ignoring it, but it still travels through
   // the real read scope, and it is deliberately NOT 'test-token' so the mock
   // short-circuit never fires.
@@ -2113,6 +2113,66 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
   const JIRA_CLOUD_ID = '11111111-2222-3333-4444-555555555555';
   // The connection-keyed owner record's stand-in rotating token (T27 variant only).
   const JIRA_OAUTH_REFRESH_TOKEN = 'fake_jira_oauth_refresh_token';
+
+  // The fakes the Jira provider's request-time client resolves to (its `clientFactory` seam). `jiraDefaultFake` is the
+  // last seed's: every /test/set-jira-session replaces it. LIN-4637: `jiraSignInFake` is the one the in-process
+  // Atlassian sign-in reads (cloud `JIRA_OAUTH_TEST_CLOUD_ID`, where the callback above lands), set by
+  // /test/seed-jira-sign-in and by nothing else; no other seed's credential is on that cloud. Playwright runs spec files
+  // in parallel on one server, so before this a default reseed from another file could swap the data under a signed-in
+  // walk mid-flight (finding-915f5fe5).
+  let jiraDefaultFake = null;
+  let jiraSignInFake = null;
+
+  // LIN-1890 E6b — the seam ASSERTS the credential it is handed.
+  //
+  // `clientFactory: () => fake` discarded its argument, which made the
+  // fixture blind to the whole credential projection: an OAuth binding and a
+  // Basic one produced identical observable behaviour, so `?authType=oauth`
+  // would have changed nothing a test could see. Checking the shape here
+  // turns the fixture into a real assertion about what
+  // `getWorkspaceCallScope`/`getBindingCallScope` actually projected, and
+  // fails LOUDLY rather than silently serving the fake to a wrong-shaped
+  // credential.
+  //
+  // The check is on the credential's INTERNAL CONSISTENCY, deliberately not
+  // against the seeding request's `authType`. `provider.configure` is a
+  // PROCESS-LEVEL side effect that outlives the seeding call (the
+  // detail-nonactive-binding spec depends on exactly that), so a factory
+  // pinned to the last seed's auth shape becomes order-dependent: an OAuth
+  // seed in one spec would make a Basic-seeded spec throw. Consistency is
+  // the property actually worth asserting anyway — a projection that mixed
+  // the two shapes (an OAuth token arriving in `apiToken` with no `email`,
+  // which is what a regressed Basic branch produces for an OAuth binding)
+  // fails this check regardless of which spec seeded last.
+  //
+  // LIN-4637: the fakes are read at call time, so the one factory serves whatever the latest seeds put there.
+  const jiraFakeFor = (credential) => {
+    if (credential?.authType === 'oauth') {
+      if (!credential.accessToken || !credential.cloudId) {
+        throw new Error(`jira fixture: an OAuth call scope must carry accessToken + cloudId, got ${JSON.stringify(credential)}`);
+      }
+      if (credential.email || credential.apiToken) {
+        throw new Error(`jira fixture: an OAuth call scope must NOT carry Basic fields, got ${JSON.stringify(credential)}`);
+      }
+      if (credential.cloudId === JIRA_OAUTH_TEST_CLOUD_ID && jiraSignInFake) return jiraSignInFake;
+    } else {
+      if (!credential?.email || !credential?.apiToken) {
+        throw new Error(`jira fixture: a Basic call scope must carry email + apiToken, got ${JSON.stringify(credential)}`);
+      }
+      if (credential.accessToken || credential.cloudId) {
+        throw new Error(`jira fixture: a Basic call scope must NOT carry OAuth fields, got ${JSON.stringify(credential)}`);
+      }
+    }
+    return jiraDefaultFake;
+  };
+  // Wire the request-time path: the `clientFactory` seam resolves the per-request REST client (`_clientForCredential`)
+  // to the fakes above, proving the per-request read path offline. `client` backs any boot-configured call; `site`
+  // backs getCreateTaskUrl's fallback.
+  const installJiraFakes = () => {
+    const provider = getProvider('jira');
+    if (!provider) throw new Error('jira provider not registered');
+    provider.configure({ client: jiraDefaultFake, clientFactory: jiraFakeFor, site: JIRA_SITE });
+  };
 
   // POST → seeds a custom `{ seed }` body (the clean {projects,issues} shape,
   //        falls back to defaultJiraSeed). GET → seeds the default.
@@ -2134,53 +2194,8 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
         req.session.features = validated
       }
 
-      // Wire the request-time path: the `clientFactory` test seam resolves the
-      // per-request REST client (`_clientForCredential`) to the SAME fake,
-      // proving the per-request read path offline. `client` backs any
-      // boot-configured call; `site` backs getCreateTaskUrl's fallback.
-      const provider = getProvider('jira');
-      if (!provider) throw new Error('jira provider not registered');
-      const fake = createFakeJiraClient(seed);
-      // LIN-1890 E6b — the seam now ASSERTS the credential it is handed.
-      //
-      // `clientFactory: () => fake` discarded its argument, which made the
-      // fixture blind to the whole credential projection: an OAuth binding and a
-      // Basic one produced identical observable behaviour, so `?authType=oauth`
-      // would have changed nothing a test could see. Checking the shape here
-      // turns the fixture into a real assertion about what
-      // `getWorkspaceCallScope`/`getBindingCallScope` actually projected, and
-      // fails LOUDLY rather than silently serving the fake to a wrong-shaped
-      // credential.
-      //
-      // The check is on the credential's INTERNAL CONSISTENCY, deliberately not
-      // against this request's `authType`. `provider.configure` is a
-      // PROCESS-LEVEL side effect that outlives the seeding call (the
-      // detail-nonactive-binding spec depends on exactly that), so a factory
-      // pinned to the last seed's auth shape becomes order-dependent: an OAuth
-      // seed in one spec would make a Basic-seeded spec throw. Consistency is
-      // the property actually worth asserting anyway — a projection that mixed
-      // the two shapes (an OAuth token arriving in `apiToken` with no `email`,
-      // which is what a regressed Basic branch produces for an OAuth binding)
-      // fails this check regardless of which spec seeded last.
-      const expectCredential = (credential) => {
-        if (credential?.authType === 'oauth') {
-          if (!credential.accessToken || !credential.cloudId) {
-            throw new Error(`jira fixture: an OAuth call scope must carry accessToken + cloudId, got ${JSON.stringify(credential)}`);
-          }
-          if (credential.email || credential.apiToken) {
-            throw new Error(`jira fixture: an OAuth call scope must NOT carry Basic fields, got ${JSON.stringify(credential)}`);
-          }
-        } else {
-          if (!credential?.email || !credential?.apiToken) {
-            throw new Error(`jira fixture: a Basic call scope must carry email + apiToken, got ${JSON.stringify(credential)}`);
-          }
-          if (credential.accessToken || credential.cloudId) {
-            throw new Error(`jira fixture: a Basic call scope must NOT carry OAuth fields, got ${JSON.stringify(credential)}`);
-          }
-        }
-        return fake;
-      };
-      provider.configure({ client: fake, clientFactory: expectCredential, site: JIRA_SITE });
+      jiraDefaultFake = createFakeJiraClient(seed);
+      installJiraFakes();
 
       // Jira Basic-auth binding shape (LIN-1885 beat 2): the credential is
       // {email, apiToken} and the SITE is the binding SCOPE (not the token).
@@ -2232,6 +2247,31 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
   };
   router.get('/test/set-jira-session', setJiraSession);
   router.post('/test/set-jira-session', setJiraSession);
+
+  // LIN-4637: seed the fake the real Jira OAuth sign-in reads (POST `{ seed }`, else defaultJiraSeed), and nothing else:
+  // no session, no workspace, no per-key reset, and every other spec's default fake left as it is. A spec that drives
+  // the begin and callback legs seeds here first. Before any default seed exists one is made, so the factory is installed
+  // (without it the callback's identity probe would build a real client and reach Atlassian).
+  router.post('/test/seed-jira-sign-in', (req, res) => {
+    try {
+      const seed = (req.body?.seed && typeof req.body.seed === 'object') ? req.body.seed : defaultJiraSeed;
+      jiraSignInFake = createFakeJiraClient(seed);
+      if (!jiraDefaultFake) jiraDefaultFake = createFakeJiraClient(defaultJiraSeed);
+      installJiraFakes();
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // LIN-4637: a stand-in OpenRouter key on the CURRENT session, and nothing else. A spec that signs in through a real
+  // callback (which regenerates the session) cannot use the seeding seams' `openRouterConnected`, since each of them
+  // replaces the session's workspaces. The key only lets the ✦ action render enabled: the spec stubs the recommend
+  // stream in the browser, so no request ever reaches OpenRouter with it.
+  router.post('/test/set-openrouter-key', (req, res) => {
+    req.session.openRouterApiKey = 'test-openrouter-key';
+    req.session.save(() => res.json({ ok: true }));
+  });
 
   // LIN-2625: e2e-only seeding for the Flight Companion playbook (the
   // `companion:v1:<urlKey>` record's `notes` field), so a spec can prove the
