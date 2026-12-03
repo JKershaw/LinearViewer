@@ -18,6 +18,9 @@
  * reaches its test-only `module.exports`) and capture `renderEdition`, which writes its
  * HTML into the fake `#ship-biscuit-edition` element's innerHTML.
  *
+ * It also drives the client's Generate press (LIN-2712), the one other client path this IIFE sandbox reaches: a failure
+ * inside a keepalive-committed 200 is shown as a failure and keeps the painted edition.
+ *
  * Run with: node --test tests/unit/ship-biscuit-parity.test.js
  */
 import { test, describe } from 'node:test';
@@ -199,7 +202,7 @@ describe('generate: a failure inside a keepalive-committed 200 (LIN-2712)', () =
     };
     const box = {
       module: { exports: {} },
-      window: { __SHIP_BISCUIT_DATA__: { urlKey: 'k' }, flushedFailureStatus: loadCommonWindow().flushedFailureStatus },
+      window: { __SHIP_BISCUIT_DATA__: { urlKey: 'k' }, settledStatus: loadCommonWindow().settledStatus },
       document: { getElementById: (id) => els[id] || null },
       fetch: async () => ({ ok: answer.ok, status: answer.status, json: async () => answer.body }),
       console,

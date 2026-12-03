@@ -12,8 +12,7 @@ Area notes for `front-end-browser` in the registry. Format and rules: README.md.
   (`public/observation.js`, LIN-4553). Two hosts left stale nodes (LIN-4541) and pushed the runs off the screen.
 - Task-page CSS is phone-first at `min-width: 600px` (only the listed breakpoints pass `tests/unit/ui-authorities.test.js`),
   with `--font-size-*` tokens and no new mono selector (`tests/unit/lin-4107-type-sizes.test.js`).
-- The no-build-step rule (`CLAUDE.md`) allows browser sharing (LIN-4446): reading it as a ban made restated copies
-  (`docs/papers/harbour/the-second-copy.md` §9–10). Pages become ES modules that import
+- The no-build-step rule (`CLAUDE.md`) allows browser sharing (LIN-4446): reading it as a ban made restated copies. Pages become ES modules that import
   what they share (LIN-4471), converted top down, a page module before the files it uses: a module runs after every
   classic script, so it reads any classic global safely; a leaf converted first would need a bridge for its
   classic readers. A lib twin retires when its last classic consumer converts.
@@ -22,8 +21,7 @@ Area notes for `front-end-browser` in the registry. Format and rules: README.md.
   one route per file, never by directory (an unlisted file 404s). A page
   imports one by a relative specifier starting ../lib/, and the copies it replaces are removed, not kept under a parity
   test (`lib/time-words.js`, LIN-4472). It resolves alike in browser and Node only because `public/` is
-  served at the URL root and stays flat (`tests/unit/front-end-import-layout.test.js`): never move it under a prefix or
-  nest a .js file.
+  served at the URL root and stays flat (`tests/unit/front-end-import-layout.test.js`).
 - The bridge is at zero (LIN-4463 piece 5): no module writes a global for classic scripts, except a declared e2e hook
   (`window.refreshWaitingOnYou`) that no classic script reads; `tests/unit/bridge-inventory.test.js` fails on any other
   write, imported modules included. When a classic script still reads a function a converting file declares, move it to
@@ -43,8 +41,7 @@ Area notes for `front-end-browser` in the registry. Format and rules: README.md.
   passed), so an init could reach the network or leave a poll running.
   Test pure exports by a static import; drive an init through one shared world with inert defaults
   (`tests/unit/helpers/task-page-world.js`, LIN-4472), made before the import so the page's DOMContentLoaded listener
-  lands on the fake document. A suite running a classic file through `runClassic` counts, except the IIFE siblings a
-  module page may read (`public/chart-helpers.js`, `public/close-out.js`, `public/question-cards.js`). The world is the
+  lands on the fake document. The world is the
   real `globalThis`: a suite that collects `timers` flushes with `setImmediate`.
 - A page module runs while `document.readyState` is already `'interactive'`, before DOMContentLoaded, so it registers
   its DOMContentLoaded listener unconditionally: a `readyState === 'loading'` branch is false under a module. A top-level early return becomes `var mounted = ...` with the rest in `if (mounted) { }`:
@@ -62,3 +59,6 @@ Area notes for `front-end-browser` in the registry. Format and rules: README.md.
 - A Settings switch's state (class, `● on`/`○ off` text, `aria-checked`, posted value) lives in
   `lib/components/settings-row.js`, `public/app.js` and `public/settings.js`: change all three (LIN-3919 fixed a
   stale `aria-checked`).
+- An `armKeepalive` route sends a late failure as a 200 with `statusCode`: its browser readers use `settledStatus` or
+  `flushedFailureStatus` (`public/common.js`; a flushed 201 is success), and it is listed in
+  `tests/unit/lin-2712-keepalive-readers.test.js` (LIN-2712).

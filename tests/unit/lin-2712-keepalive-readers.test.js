@@ -25,7 +25,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 /**
  * Every armed site, by file. `browser` is how a browser reads the route:
  *   - 'window.api': through window.api, which reads a flushed failure itself;
- *   - 'raw': raw fetch, so each `readers` entry (file: function) calls flushedFailureStatus;
+ *   - 'raw': raw fetch, so each `readers` entry (file: function) calls flushedFailureStatus, or settledStatus (which
+ *     calls it) when the reader keeps the response's `{ok, status}`;
  *   - 'none': no browser caller (an agent-side proxy route, or a JSON twin of a server-rendered page).
  * Agent-side readers are out of LIN-2712's scope (decision-519d8cff) and tracked as finding-9abfacde.
  */
@@ -108,24 +109,25 @@ test('every file that arms the JSON keepalive is in the census, with as many ent
     + 'and if a raw-fetch reader reads it, apply flushedFailureStatus there (LIN-2712)');
 });
 
-test('every raw-fetch reader in the census applies flushedFailureStatus', () => {
+test('every raw-fetch reader in the census applies flushedFailureStatus (directly or through settledStatus)', () => {
   for (const entries of Object.values(ARMED)) {
     for (const entry of entries.filter((e) => e.browser === 'raw')) {
       for (const reader of entry.readers) {
         const [file, fn] = reader.split(': ');
         const src = readFileSync(join(ROOT, file), 'utf8');
         const name = fn.includes('.') ? fn.split('.').pop() : fn;
-        assert.match(functionBody(src, name), /flushedFailureStatus\(/, `${reader} reads ${entry.route} without flushedFailureStatus`);
+        assert.match(functionBody(src, name), /\b(flushedFailureStatus|settledStatus)\(/, `${reader} reads ${entry.route} without flushedFailureStatus`);
       }
     }
   }
 });
 
-test('window.api applies flushedFailureStatus, so its readers need nothing of their own', () => {
+test('window.api applies flushedFailureStatus (through settledStatus), so its readers need nothing of their own', () => {
   const common = readFileSync(join(ROOT, 'public/common.js'), 'utf8');
   const start = common.indexOf('window.api = async function api(');
   const body = common.slice(start, common.indexOf('\n};', start));
-  assert.match(body, /flushedFailureStatus\(body\)/);
+  assert.match(body, /settledStatus\(response, body\)/);
+  assert.match(functionBody(common, 'settledStatus'), /flushedFailureStatus\(body\)/);
 });
 
 test('the predicate is the only code in public/ that reads statusCode', () => {
