@@ -76,6 +76,7 @@ async function makeWorld({ fetchImpl, href = 'https://harbour.test/workspace/acm
       renderSegmentBar: common.renderSegmentBar,
       // The page loads common.js first; its readers take this shared predicate at call time (LIN-2712).
       flushedFailureStatus: common.flushedFailureStatus,
+      settledStatus: common.settledStatus,
       api: async () => { throw new Error('window.api not stubbed'); }
     },
     globals: {

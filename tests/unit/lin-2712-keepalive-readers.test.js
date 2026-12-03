@@ -39,7 +39,8 @@ const ARMED = {
   ],
   'routes/dashboard-drilldown.js': [
     { route: 'GET /workspace/:urlKey/api/dashboard/session-context/:sessionId', browser: 'raw',
-      readers: ['public/observation.js: ensureSessionContext'], witness: 'observation-waiting-block.test.js' },
+      readers: ['public/observation.js: ensureSessionContext', 'public/context.js: initSession (window.api)'],
+      witness: 'observation-waiting-block.test.js' },
   ],
   'routes/dashboard-effort.js': [
     { route: 'GET /workspace/:urlKey/api/effort-readout', browser: 'none' },
@@ -113,9 +114,17 @@ test('every raw-fetch reader in the census applies flushedFailureStatus (directl
   for (const entries of Object.values(ARMED)) {
     for (const entry of entries.filter((e) => e.browser === 'raw')) {
       for (const reader of entry.readers) {
-        const [file, fn] = reader.split(': ');
+        const [file, rest] = reader.split(': ');
+        // A reader tagged '(window.api)' goes through window.api, which applies settledStatus itself (next test), so
+        // it only has to still call window.api; every other reader has to apply the predicate on its own.
+        const viaApi = rest.endsWith(' (window.api)');
+        const fn = viaApi ? rest.slice(0, -' (window.api)'.length) : rest;
         const src = readFileSync(join(ROOT, file), 'utf8');
         const name = fn.includes('.') ? fn.split('.').pop() : fn;
+        if (viaApi) {
+          assert.match(functionBody(src, name), /\bwindow\.api\(/, `${reader} is tagged window.api but does not call it`);
+          continue;
+        }
         assert.match(functionBody(src, name), /\b(flushedFailureStatus|settledStatus)\(/, `${reader} reads ${entry.route} without flushedFailureStatus`);
       }
     }

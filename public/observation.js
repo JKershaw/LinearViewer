@@ -1390,17 +1390,16 @@ async function pollSessions() {
   const pollKey = feedKey();
   try {
     const res = await fetch(sessionsUrl(urlKey));
-    if (res.status === 401) { window.location.href = '/logout'; return; }
-    if (!res.ok) { setPollStatus('● disconnected'); return; }
+    // Parse once, best-effort (a non-2xx body may not be JSON), then branch once on the settled status:
+    // LIN-2712, a failure inside a keepalive-committed 200 reads as the same failure before the flush.
+    const data = await res.json().catch(() => null);
+    const status = window.settledStatus(res, data);
+    if (status === 401) { window.location.href = '/logout'; return; }
+    if (status < 200 || status > 299) { setPollStatus('● disconnected'); return; }
     // Feed switched while this poll was in flight → its payload belongs to the old
     // feed; drop it (the switch already kicked a fresh poll for the new one).
     if (pollKey !== feedKey()) return;
 
-    const data = await res.json();
-    // LIN-2712: a failure inside a keepalive-committed 200 reads as the same failure before the flush.
-    const flushed = window.flushedFailureStatus(data);
-    if (flushed === 401) { window.location.href = '/logout'; return; }
-    if (flushed !== null) { setPollStatus('● disconnected'); return; }
     const active = Array.isArray(data.active) ? data.active : [];
     const recent = Array.isArray(data.recent) ? data.recent : [];
     archiveTotal = Number.isFinite(data.recentTotal) ? data.recentTotal : recent.length;
@@ -1617,15 +1616,13 @@ async function pollRulings() {
   const onRulingsTab = pollView === 'questions';
   try {
     const res = await fetch(rulingsUrl(urlKey));
-    if (res.status === 401) { window.location.href = '/logout'; return; }
-    if (!res.ok) { rulingsReadFailed(onRulingsTab); return; }
+    // Parse once, best-effort, then branch once on the settled status (LIN-2712: a flushed failure counts).
+    const data = await res.json().catch(() => null);
+    const status = window.settledStatus(res, data);
+    if (status === 401) { window.location.href = '/logout'; return; }
+    if (status < 200 || status > 299) { rulingsReadFailed(onRulingsTab); return; }
     if (pollView !== currentView) return; // view switched mid-flight — discard
 
-    const data = await res.json();
-    // LIN-2712: a failure inside a keepalive-committed 200 reads as the same failure before the flush.
-    const flushed = window.flushedFailureStatus(data);
-    if (flushed === 401) { window.location.href = '/logout'; return; }
-    if (flushed !== null) { rulingsReadFailed(onRulingsTab); return; }
     lastRulings = Array.isArray(data.rulings) ? data.rulings : [];
     settleOpenLoopIds(Array.isArray(data.openLoopIds) ? new Set(data.openLoopIds) : null);
     if (onRulingsTab) {
