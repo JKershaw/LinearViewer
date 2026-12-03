@@ -88,8 +88,9 @@ function makeSession(initial = {}) {
 }
 
 /** Drop volatile timestamps so two runs of one scenario compare byte-for-byte. */
+// `stamp` (LIN-4659) is a fresh random revision stamp per write, like a timestamp: never byte-identical across runs.
 function stable(docs) {
-  return JSON.parse(JSON.stringify(docs, (k, v) => (['createdAt', 'updatedAt', 'addedAt', 'at', 'expiresAt', 'identityAuthenticatedAt', 'boundAt', 'linkedAt'].includes(k) ? undefined : v)));
+  return JSON.parse(JSON.stringify(docs, (k, v) => (['createdAt', 'updatedAt', 'addedAt', 'at', 'expiresAt', 'identityAuthenticatedAt', 'boundAt', 'linkedAt', 'stamp'].includes(k) ? undefined : v)));
 }
 
 async function withWrites(value, fn) {

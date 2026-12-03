@@ -122,7 +122,7 @@ function makeMixedResolver({ cache } = {}) {
   const connectionAccess = createConnectionAccess({
     // Ignore the provider arg: the arm filters by the target binding's
     // `connectionId`, so returning both Connections is faithful here.
-    connectionStore: { readConnectionsByReferent: async () => [linearConnection(), jiraConnection()], mirrorCredentialIfToken: async () => true },
+    connectionStore: { readConnectionsByReferent: async () => [linearConnection(), jiraConnection()], mirrorCredentialIfUnchanged: async () => true },
     ownerCredentialStore: { getByConnection: async () => null },
     refreshConnection: async () => null,
     resolveCanonicalAccountId: async (id) => id,

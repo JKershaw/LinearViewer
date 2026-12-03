@@ -33,6 +33,10 @@ import { TokenRefreshError } from '../../lib/token-refresh.js';
  * `updateOne`'s `matchedCount` (the CAS signal) and its upsert, plus
  * `deleteMany` on a field filter.
  */
+// A filter value of `null` matches an absent field, as on MongoDB and MangoDB
+// (LIN-4659's CAS on a row with no stamp yet filters `{stamp: null}`).
+const fieldMatches = (doc, k, v) => (v === null ? doc[k] === null || doc[k] === undefined : doc[k] === v);
+
 function fakeCollection(seed = {}) {
   const docs = new Map(Object.entries(seed));
   return {
@@ -43,13 +47,13 @@ function fakeCollection(seed = {}) {
       if (!doc) return null;
       for (const [k, v] of Object.entries(filter)) {
         if (k === '_id') continue;
-        if (doc[k] !== v) return null;
+        if (!fieldMatches(doc, k, v)) return null;
       }
       return { ...doc };
     },
     async updateOne(filter, update, options = {}) {
       const existing = docs.get(filter._id);
-      const matches = existing && Object.entries(filter).every(([k, v]) => k === '_id' || existing[k] === v);
+      const matches = existing && Object.entries(filter).every(([k, v]) => k === '_id' || fieldMatches(existing, k, v));
       if (!matches) {
         if (!options.upsert) return { matchedCount: 0, upsertedCount: 0 };
         docs.set(filter._id, { _id: filter._id, ...(update.$setOnInsert || {}), ...update.$set });
@@ -185,7 +189,7 @@ describe('LIN-1887 N3 — migrate-on-read keeps the CAS witness and the read id 
 
   test('a legacy record is read, migrated, and rotated through a CAS that MATCHES', async () => {
     // Without migrate-on-read the read would hit `acct-1::acme` while
-    // `putIfRefreshToken` wrote `acct-1::acme::linear`, so the CAS would miss
+    // `putIfUnchanged` wrote `acct-1::acme::linear`, so the CAS would miss
     // forever — a silent, permanent failure.
     const collection = fakeCollection({ 'acct-1::acme': { ...LEGACY_LINEAR } });
     const store = new OwnerCredentialStore({ collection });

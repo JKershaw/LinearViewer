@@ -178,7 +178,7 @@ async function attemptSuspectRefresh({ fingerprint, urlKey, ownerAccountId, regi
 describe('LIN-1980 non-worsening acceptance witness', () => {
   test('NO REPLACEMENT world: CANDIDATE\'s served-credential sequence is byte-identical to BASELINE across 12 requests, even after every rejection marks the credential suspect', async () => {
     const collection = inMemorySessionsCollection([liveButDeadSessionRow()]);
-    const store = { async get() { return null; }, async putIfRefreshToken() { return false; } }; // nothing refreshable
+    const store = { async get() { return null; }, async putIfUnchanged() { return false; } }; // nothing refreshable
     const refreshAccessToken = async () => { throw new Error('should never be called — no durable record'); };
     const persistSession = makePersistSessionRow(collection);
     const registry = createRejectedCredentialRegistry();
@@ -207,7 +207,7 @@ describe('LIN-1980 non-worsening acceptance witness', () => {
     const collection = inMemorySessionsCollection([liveButDeadSessionRow()]);
     const store = {
       async get() { return { provider: 'linear', token: 'dead-upstream-token', refreshToken: 'spent-refresh-token', tokenExpiresAt: Date.now() - 1000 }; },
-      async putIfRefreshToken() { return false; },
+      async putIfUnchanged() { return false; },
       async markSpendIntent() { return true; },
       async clearSpendIntent() { return true; },
     };
@@ -243,8 +243,8 @@ describe('LIN-1980 non-worsening acceptance witness', () => {
     let durableRecord = null; // nothing refreshable at first
     const store = {
       async get() { return durableRecord; },
-      async putIfRefreshToken(accountId, urlKey, expected, next) {
-        if (!durableRecord || durableRecord.refreshToken !== expected) return false;
+      async putIfUnchanged(accountId, urlKey, observed, next) {
+        if (!durableRecord || durableRecord.refreshToken !== observed?.refreshToken) return false;
         durableRecord = { ...durableRecord, ...next };
         return true;
       },
@@ -294,7 +294,7 @@ describe('LIN-1980 non-worsening acceptance witness', () => {
   test('COOLDOWN world: an attempt cooldown caps refresh attempts without changing the served outcome', async () => {
     const collection = inMemorySessionsCollection([liveButDeadSessionRow()]);
     let attemptCount = 0;
-    const store = { async get() { return null; }, async putIfRefreshToken() { return false; } };
+    const store = { async get() { return null; }, async putIfUnchanged() { return false; } };
     const refreshAccessToken = async () => { attemptCount++; throw new Error('still dead'); };
     const persistSession = makePersistSessionRow(collection);
     const registry = createRejectedCredentialRegistry({ refreshCooldownMs: 60_000 });
@@ -332,7 +332,7 @@ describe('LIN-1980 non-worsening acceptance witness', () => {
         workspaces: [{ urlKey: URL_KEY, provider: 'github', accessToken: 'dead-github-token', tokenExpiresAt: Date.now() + 24 * 3600 * 1000 }],
       },
     }]);
-    const store = { async get() { return null; }, async putIfRefreshToken() { return false; } };
+    const store = { async get() { return null; }, async putIfUnchanged() { return false; } };
     const refreshAccessToken = async () => { throw new Error('linear-only exchange; github family never reaches this'); };
     const persistSession = makePersistSessionRow(collection);
     const registry = createRejectedCredentialRegistry();
@@ -365,8 +365,8 @@ describe('LIN-1980 non-worsening acceptance witness', () => {
     let durableRecord = { provider: 'linear', token: 'dead-upstream-token', refreshToken: 'refresh-0', tokenExpiresAt: Date.now() - 1000 };
     const store = {
       async get() { return durableRecord; },
-      async putIfRefreshToken(accountId, urlKey, expected, next) {
-        if (!durableRecord || durableRecord.refreshToken !== expected) return false;
+      async putIfUnchanged(accountId, urlKey, observed, next) {
+        if (!durableRecord || durableRecord.refreshToken !== observed?.refreshToken) return false;
         durableRecord = { ...durableRecord, ...next };
         return true;
       },
@@ -444,8 +444,8 @@ describe('LIN-2327 ledger item 6: persisted refresh_skip payload shape and secre
     };
     const store = {
       async get() { return durableRecord; },
-      async putIfRefreshToken(accountId, urlKey, expected, next) {
-        if (!durableRecord || durableRecord.refreshToken !== expected) return false;
+      async putIfUnchanged(accountId, urlKey, observed, next) {
+        if (!durableRecord || durableRecord.refreshToken !== observed?.refreshToken) return false;
         durableRecord = { ...durableRecord, ...next };
         return true;
       },

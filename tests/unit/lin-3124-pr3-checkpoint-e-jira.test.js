@@ -617,7 +617,8 @@ describe('LIN-3124 PR3 checkpoint E — Jira add-source pick seam (D8/D18, T20/T
           const realNow = Date.now;
           Date.now = () => 1_800_000_000_000;
           try { await w.addSource(s, { mode }); } finally { Date.now = realNow; delete process.env.CONNECTION_BACKED_WRITES; }
-          const strip = (x) => JSON.parse(JSON.stringify(x, (k, v) => (['createdAt', 'updatedAt', 'boundAt', 'linkedAt', 'identityAuthenticatedAt'].includes(k) ? undefined : v)).split(w.account._id).join('ACCT'));
+          // `stamp` (LIN-4659) is a fresh random revision stamp per write, like a timestamp.
+          const strip = (x) => JSON.parse(JSON.stringify(x, (k, v) => (['createdAt', 'updatedAt', 'boundAt', 'linkedAt', 'identityAuthenticatedAt', 'stamp'].includes(k) ? undefined : v)).split(w.account._id).join('ACCT'));
           const { save, ...plain } = s;
           return strip({ session: plain, owner: await w.real.ownerStore.collection.find({}).toArray(), conn: await w.real.connectionStore.collection.find({}).toArray(), log: w.log });
         }
@@ -723,11 +724,12 @@ describe('LIN-3124 PR3 checkpoint E — Jira add-source pick seam (D8/D18, T20/T
     const w = await world();
     await w.real.ownerStore.put(w.account._id, 'acme', { provider: 'jira', token: 't', refreshToken: 'R1', tokenExpiresAt: 1 });
     const cid = w.connectionIdFor();
-    assert.equal(await w.real.ownerStore.copyToConnection(w.account._id, 'acme', 'jira', cid), true);
-    assert.equal(await w.real.ownerStore.copyToConnection(w.account._id, 'acme', 'jira', cid), true);
+    const staged = await w.real.ownerStore.copyToConnection(w.account._id, 'acme', 'jira', cid);
+    assert.ok(staged);
+    assert.deepEqual(await w.real.ownerStore.copyToConnection(w.account._id, 'acme', 'jira', cid), staged, 'the staged record is untouched, so its expectation is the same');
     assert.equal(await w.real.ownerStore.collection.countDocuments({}), 2);
-    assert.equal(await w.real.ownerStore.finalizePromotion(w.account._id, 'acme', 'jira', { connectionId: cid, copiedRefreshToken: 'R1' }), true);
-    assert.equal(await w.real.ownerStore.finalizePromotion(w.account._id, 'acme', 'jira', { connectionId: cid, copiedRefreshToken: 'R1' }), false);
+    assert.equal(await w.real.ownerStore.finalizePromotion(w.account._id, 'acme', 'jira', { connectionId: cid, staged }), true);
+    assert.equal(await w.real.ownerStore.finalizePromotion(w.account._id, 'acme', 'jira', { connectionId: cid, staged }), false);
     assert.equal(await w.real.ownerStore.collection.countDocuments({}), 1);
   });
 

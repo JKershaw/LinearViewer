@@ -30,3 +30,11 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
   `lib/account-erasure.js` and the maps in `scripts/dry-run-urlkey-duplicates.mjs`; their tests catch a missing map only
   when the seed carries it, so seed it. Test the store on `tests/fixtures/mango-tmpdir.js`: an inline double doing
   `Object.assign(doc, update.$set)` stores a dotted key literally.
+- A conditional write or delete on a stored credential (`lib/owner-credential-store.js`, `lib/connection-store.js`)
+  filters on the stamp of the record the caller read, built by that store's expectation helper
+  (`ownerCredentialExpectation`, `connectionExpectation`), never on a secret value: encryption gives one secret a new
+  stored form on every write, so a value filter misses forever and the rotated token is lost. A new write that
+  replaces a credential mints a stamp (`mintCredentialStamp`); a marker or referent write must not, or a refresher
+  loses its own CAS. Test it on `tests/fixtures/mango-tmpdir.js` behind the sealed collection in
+  `tests/unit/lin-4659-revision-stamp-cas.test.js`, where a value filter cannot match; a byte-identity comparison
+  ignores `stamp` like a timestamp (LIN-4659).

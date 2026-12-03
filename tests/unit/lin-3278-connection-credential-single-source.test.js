@@ -217,7 +217,7 @@ describe('LIN-3278 — stale Connection mirror vs authoritative owner record', (
     assert.equal(after.credentials.token, HEALTHY, 'the mirror was healed to the authoritative record');
   });
 
-  describe('ConnectionStore.mirrorCredentialIfToken — CAS on the observed mirror token', () => {
+  describe('ConnectionStore.mirrorCredentialIfUnchanged — CAS on the observed row (its stamp, LIN-4659)', () => {
     async function storeRow(token, tokenExpiresAt) {
       const db = client.db(`l3278_cas_${n++}`);
       const connectionStore = new ConnectionStore({ collection: db.collection('connections') });
@@ -225,9 +225,10 @@ describe('LIN-3278 — stale Connection mirror vs authoritative owner record', (
       return connectionStore;
     }
 
-    test('repairs when the observed token still matches', async () => {
+    test('repairs when the observed row is unchanged', async () => {
       const store = await storeRow(STALE, 1);
-      assert.equal(await store.mirrorCredentialIfToken(CONNECTION_ID, STALE, { token: HEALTHY, tokenExpiresAt: 2 }), true);
+      const observed = await store.readConnectionById(CONNECTION_ID);
+      assert.equal(await store.mirrorCredentialIfUnchanged(CONNECTION_ID, observed, { token: HEALTHY, tokenExpiresAt: 2 }), true);
       const row = await store.readConnectionById(CONNECTION_ID);
       assert.equal(row.credentials.token, HEALTHY);
       assert.equal(row.credentials.tokenExpiresAt, 2);
@@ -235,17 +236,19 @@ describe('LIN-3278 — stale Connection mirror vs authoritative owner record', (
 
     test('refuses when a concurrent refresh already advanced the mirror (never regresses it)', async () => {
       const store = await storeRow(STALE, 1);
+      const observed = await store.readConnectionById(CONNECTION_ID);
       // A concurrent refresh rotated the row to CONCURRENT while the caller was
-      // still holding the OLD observed token.
+      // still holding the OLD observed row.
       assert.equal(await store.updateCredentials(CONNECTION_ID, { token: 'CONCURRENT', tokenExpiresAt: 3 }), true);
-      assert.equal(await store.mirrorCredentialIfToken(CONNECTION_ID, STALE, { token: HEALTHY, tokenExpiresAt: 2 }), false);
+      assert.equal(await store.mirrorCredentialIfUnchanged(CONNECTION_ID, observed, { token: HEALTHY, tokenExpiresAt: 2 }), false);
       const row = await store.readConnectionById(CONNECTION_ID);
       assert.equal(row.credentials.token, 'CONCURRENT', 'the CAS must not overwrite a newer concurrent refresh');
     });
 
     test('repairs a row whose mirror token is absent (observed undefined)', async () => {
       const store = await storeRow(undefined, undefined);
-      assert.equal(await store.mirrorCredentialIfToken(CONNECTION_ID, undefined, { token: HEALTHY, tokenExpiresAt: 2 }), true);
+      const observed = await store.readConnectionById(CONNECTION_ID);
+      assert.equal(await store.mirrorCredentialIfUnchanged(CONNECTION_ID, observed, { token: HEALTHY, tokenExpiresAt: 2 }), true);
       assert.equal((await store.readConnectionById(CONNECTION_ID)).credentials.token, HEALTHY);
     });
   });
