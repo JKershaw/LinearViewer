@@ -188,7 +188,7 @@ describe('H1 hops: the resolver is reached through each real factory path', () =
     assert.equal(bare.res.statusCode, 503);
     assert.deepEqual(bare.session.workspaces, []);
     assert.deepEqual(bare.stores.writes, []);
-    assert.equal(bare.session.jiraPending.refreshToken, undefined, 'the carried refresh token is dropped on the fail-closed exit too');
+    assert.equal(bare.session.jiraPending, undefined, 'the pending pick, carried refresh token included, is dropped on the fail-closed exit too (LIN-2642)');
   });
 
   test('#6 createAuthRoutes via createProviderAuthRouter (LinearProvider)', async () => {
