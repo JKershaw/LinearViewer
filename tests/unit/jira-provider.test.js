@@ -304,10 +304,20 @@ describe('jiraStatusCategoryToCanonical', () => {
     assert.equal(jiraStatusCategoryToCanonical({}).id, null)
   })
 
-  test('never maps from the free-text status name', () => {
+  test('a status name refines its category but never crosses it (LIN-4642)', () => {
     // A status literally named "Done" but in the 'new' category must still read unstarted.
     const state = jiraStatusCategoryToCanonical({ fields: { status: { id: '1', name: 'Done', statusCategory: { key: 'new' } } } })
     assert.equal(state.type, 'unstarted')
+    // ...while "Backlog" in 'new' and "Won't Do" in 'done' refine within theirs.
+    assert.equal(jiraStatusCategoryToCanonical({ fields: { status: { id: '2', name: 'Backlog', statusCategory: { key: 'new' } } } }).type, 'backlog')
+    assert.equal(jiraStatusCategoryToCanonical({ fields: { status: { id: '3', name: "Won't Do", statusCategory: { key: 'done' } } } }).type, 'canceled')
+  })
+
+  test('the issue\'s resolution refines a done-category status: Won\'t Do → canceled, Duplicate → duplicate (LIN-4642)', () => {
+    const done = { id: '10001', name: 'Done', statusCategory: { key: 'done' } }
+    assert.equal(jiraStatusCategoryToCanonical({ fields: { status: done, resolution: { name: "Won't Do" } } }).type, 'canceled')
+    assert.equal(jiraStatusCategoryToCanonical({ fields: { status: done, resolution: { name: 'Duplicate' } } }).type, 'duplicate')
+    assert.equal(jiraStatusCategoryToCanonical({ fields: { status: done, resolution: { name: 'Done' } } }).type, 'completed')
   })
 })
 
@@ -1430,7 +1440,8 @@ describe('JiraProvider Step 2 reads (fake client)', () => {
       assert.equal(typeof s.id, 'string')
       assert.equal(typeof s.name, 'string')
       assert.equal(typeof s.position, 'number')
-      assert.ok(['unstarted', 'started', 'completed'].includes(s.type))
+      // LIN-4642: "Won't Do" reads canceled; no other type is reachable from this seed.
+      assert.ok(['unstarted', 'started', 'completed', 'canceled'].includes(s.type))
     }
   })
 
@@ -1455,11 +1466,15 @@ describe('JiraProvider Step 2 reads (fake client)', () => {
     assert.deepEqual(byId, { 11: 0, 12: 1, 13: 2, 14: 3, 15: 4 })
   })
 
-  test('states() surfaces two DISTINCT done-category statuses (Done / Won\'t Do) — the exact shape LIN-1941\'s hazard needs (LIN-2018)', async () => {
+  test('states() reads the two DISTINCT done-category statuses as Done completed and Won\'t Do canceled — LIN-1941\'s shape, told apart (LIN-2018, LIN-4642)', async () => {
     const scope = { email: 'a@b.com', apiToken: 't', site: SITE }
     const states = await provider.states(scope, 'ENG')
-    const doneCategory = states.filter(s => s.type === 'completed')
-    assert.deepEqual(doneCategory.map(s => s.name).sort(), ['Done', "Won't Do"])
+    const byName = Object.fromEntries(states.map(s => [s.name, s]))
+    assert.equal(byName.Done.id, '13')
+    assert.equal(byName.Done.type, 'completed')
+    assert.equal(byName["Won't Do"].id, '14')
+    assert.equal(byName["Won't Do"].type, 'canceled')
+    assert.deepEqual(states.filter(s => s.type === 'completed').map(s => s.name), ['Done'])
   })
 
   test('states() for a project with no seeded statuses returns [] rather than throwing', async () => {

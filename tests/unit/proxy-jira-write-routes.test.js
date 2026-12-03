@@ -68,12 +68,13 @@ const ENG_PROJECT_STATUSES = [
 // LIN-2032 gap 2 (LIN-2018 review ledger item 4 / review finding F3): a
 // SEPARATE project whose 'done' category carries TWO distinct statuses (Done /
 // Won't Do) — deliberately isolated from ENG above so the existing
-// 'todo'/'in-progress'/'done' UNAMBIGUOUS resolution tests stay exactly as
-// they are. Proves the route-level `stateId: 'done'` PATCH actually reaches
-// resolveStateInput -> states() -> resolveStateRef's ambiguity branch
-// end-to-end through the real PATCH route, not just at the resolver-unit
-// level (tests/unit/proxy-ref-resolver.test.js:140) or the provider level
-// (tests/unit/jira-provider.test.js).
+// 'todo'/'in-progress'/'done' resolution tests stay exactly as they are.
+// LIN-4642: it also carries a 'Backlog' status beside 'To Do' (both category
+// `new`). Since LIN-4642 "Won't Do" reads canceled and 'Backlog' reads
+// backlog, so the route-level `stateId: 'done'` PATCH lands on Done and
+// 'canceled' on Won't Do, end-to-end through the real
+// resolveStateInput -> states() -> resolveStateRef -> D2 path (it used to
+// 422 Ambiguous).
 const AMB_PROJECT_STATUSES = [
   {
     id: '1', name: 'Task', subtask: false,
@@ -81,6 +82,7 @@ const AMB_PROJECT_STATUSES = [
       { id: '21', name: 'To Do', statusCategory: { key: 'new' } },
       { id: '22', name: 'Done', statusCategory: { key: 'done' } },
       { id: '23', name: "Won't Do", statusCategory: { key: 'done' } },
+      { id: '24', name: 'Backlog', statusCategory: { key: 'new' } },
     ],
   },
 ];
@@ -399,7 +401,14 @@ function seed() {
           status: { id: '21', name: 'To Do', statusCategory: { key: 'new' } },
           project: { id: '10002', key: 'AMB', name: 'Ambiguous' },
           created: '2026-01-01T00:00:00.000Z', duedate: null, resolutiondate: null,
-          labels: [], assignee: null, parent: null, _transitions: [],
+          labels: [], assignee: null, parent: null,
+          // LIN-4642: every move the workflow offers, so the alias resolution
+          // below is what decides where the issue lands.
+          _transitions: [
+            { id: '221', name: 'Done', to: { id: '22', name: 'Done', statusCategory: { key: 'done' } } },
+            { id: '231', name: "Won't Do", to: { id: '23', name: "Won't Do", statusCategory: { key: 'done' } } },
+            { id: '241', name: 'Move to Backlog', to: { id: '24', name: 'Backlog', statusCategory: { key: 'new' } } },
+          ],
         },
       },
     ],
@@ -907,37 +916,38 @@ describe('Jira-backed proxy — the LIN-2019 localId + empty-paragraph relaxatio
 });
 
 // =============================================================================
-// LIN-2032 gap 2 (LIN-2018 review ledger item 4 / review finding F3) — a
-// route-level assertion that a Jira `stateId: 'done'` PATCH against a project
-// with two done-category statuses actually 422s with `candidates`, rather than
-// silently resolving to the first match. Nothing before this drove a Jira
-// PATCH through resolveStateInput -> states() -> 422-with-candidates
-// end-to-end; the generic resolver ambiguity is unit-pinned
-// (tests/unit/proxy-ref-resolver.test.js:140) and jira-provider.test.js proves
-// states() itself surfaces two 'done' entries, but neither exercises this
-// proxy route.
+// LIN-2032 gap 2 (LIN-2018 review ledger item 4 / review finding F3), re-pinned
+// by LIN-4642 — a Jira `stateId: 'done'` PATCH against a project with a Done
+// AND a Won't Do status. It used to 422 Ambiguous (both read completed); since
+// LIN-4642 Won't Do reads canceled, so 'done' lands on Done and 'canceled' on
+// Won't Do, never silently on the other. The generic resolver ambiguity stays
+// unit-pinned (tests/unit/proxy-ref-resolver.test.js).
 // =============================================================================
-describe('Jira-backed proxy PATCH /issues/:id — ambiguous stateId:"done" route-level 422 (LIN-2032 gap 2)', () => {
-  test('a project with two done-category statuses (Done / Won\'t Do) 422s stateId:"done" with candidates, never silently picking one', async () => {
+describe('Jira-backed proxy PATCH /issues/:id — stateId:"done" / "canceled" on a project with Done AND Won\'t Do (LIN-2032 gap 2, LIN-4642)', () => {
+  test('stateId:"done" lands on Done, not Won\'t Do and not a 422', async () => {
     const { status, body } = await call(buildApp(), 'PATCH', '/api/proxy/issues/AMB-1', { stateId: 'done' });
-    assert.equal(status, 422);
-    assert.match(body.error, /Ambiguous/i);
-    assert.ok(Array.isArray(body.candidates), 'candidates must ride the response so the caller can pass an id to disambiguate');
-    assert.deepEqual(body.candidates.map(c => c.name).sort(), ['Done', "Won't Do"]);
-    assert.equal(
-      (await stored('AMB-1')).fields.status.statusCategory.key, 'new',
-      'resolution failed before any transition was attempted — nothing was written',
-    );
+    assert.equal(status, 200, JSON.stringify(body));
+    const after = (await stored('AMB-1')).fields.status;
+    assert.equal(after.id, '22');
+    assert.equal(after.name, 'Done');
   });
 
-  test('the same project resolves an UNAMBIGUOUS alias (todo) normally — the seed itself is not what is ambiguous', async () => {
-    // AMB-1 already IS 'To Do' — resolveStateInput resolves 'todo' to its
-    // single unambiguous candidate, and updateIssue's D2 skip-on-unchanged-
-    // status (no transitions needed for a no-op status) lets the write
-    // through as a plain 200, proving the 422 above is specifically about
-    // 'done' being ambiguous, not the AMB seed being broken end to end.
-    const { status } = await call(buildApp(), 'PATCH', '/api/proxy/issues/AMB-1', { stateId: 'todo' });
-    assert.equal(status, 200);
+  test('stateId:"canceled" lands on Won\'t Do (it used to find nothing)', async () => {
+    const { status, body } = await call(buildApp(), 'PATCH', '/api/proxy/issues/AMB-1', { stateId: 'canceled' });
+    assert.equal(status, 200, JSON.stringify(body));
+    assert.equal((await stored('AMB-1')).fields.status.id, '23');
+  });
+
+  test('stateId:"backlog" lands on Backlog, and "todo" still resolves to To Do alone with Backlog beside it', async () => {
+    // AMB-1 already IS 'To Do' — 'todo' resolving to its ONE unstarted status
+    // makes it a no-op 200 (D2 skip-on-unchanged); before LIN-4642 'Backlog'
+    // read unstarted too and this would have been a 422 Ambiguous.
+    const todo = await call(buildApp(), 'PATCH', '/api/proxy/issues/AMB-1', { stateId: 'todo' });
+    assert.equal(todo.status, 200, JSON.stringify(todo.body));
+    assert.equal((await stored('AMB-1')).fields.status.id, '21');
+    const backlog = await call(buildApp(), 'PATCH', '/api/proxy/issues/AMB-1', { stateId: 'backlog' });
+    assert.equal(backlog.status, 200, JSON.stringify(backlog.body));
+    assert.equal((await stored('AMB-1')).fields.status.id, '24');
   });
 });
 
@@ -973,7 +983,7 @@ describe('Jira-backed proxy GET /api/proxy/states/:teamId — a getProjectStatus
 // itself load-bearing, and this is what makes it so.
 //
 // The two statuses LIN-2032 added to `tests/fixtures/jira-harness.js` (104
-// "Won't Do", 105 'Ready for QA') were read by NOTHING: delete both lines and
+// "Won't Do", 105 'Ready for QA'; LIN-4642 adds 106 'Backlog') were read by NOTHING: delete both lines and
 // the whole suite — unit and e2e — stayed green. That is exactly the shape of
 // drift the LIN-2018 plan's item 3 already suffered once, so the enrichment
 // would have been free to rot back out again. The two tests below drive the
@@ -981,7 +991,7 @@ describe('Jira-backed proxy GET /api/proxy/states/:teamId — a getProjectStatus
 // STATUSES) through the real proxy routes, so removing either status fails a
 // test that names why it was there.
 // =============================================================================
-describe('the shared Jira harness keeps the statuses the ambiguity path needs (LIN-2032 F1)', () => {
+describe('the shared Jira harness keeps the statuses a company workflow has (LIN-2032 F1, LIN-4642)', () => {
   beforeEach(() => {
     // Re-point at the SHARED harness seed — the point of these two tests is
     // that `defaultJiraProjectStatuses`, not a local seed, is what is pinned.
@@ -989,7 +999,7 @@ describe('the shared Jira harness keeps the statuses the ambiguity path needs (L
     jiraProvider.configure({ client: fake, clientFactory: () => fake, site: SITE });
   });
 
-  test('GET /states/ENG surfaces the shared harness\'s CUSTOM status name and BOTH done-category statuses', async () => {
+  test('GET /states/ENG surfaces the shared harness\'s CUSTOM status name, Done as completed, Won\'t Do as canceled and Backlog as backlog', async () => {
     const { status, body } = await call(buildApp(), 'GET', '/api/proxy/states/ENG');
     assert.equal(status, 200);
     const names = body.states.map(s => s.name);
@@ -997,22 +1007,24 @@ describe('the shared Jira harness keeps the statuses the ambiguity path needs (L
       names.includes('Ready for QA'),
       'the shared harness must carry a CUSTOM (non-stock) status name — a stock-only seed cannot prove the provider reads real per-project statuses rather than a fixed vocabulary (LIN-2018 plan item 3)',
     );
+    const typeOf = Object.fromEntries(body.states.map(s => [s.name, s.type]));
     assert.deepEqual(
-      body.states.filter(s => s.type === 'completed').map(s => s.name).sort(),
-      ['Done', "Won't Do"],
-      'the shared harness must carry TWO done-category statuses, or the ambiguous `stateId: "done"` path below is unreachable from any surface driven off this seed',
+      { 'To Do': typeOf['To Do'], Backlog: typeOf.Backlog, Done: typeOf.Done, "Won't Do": typeOf["Won't Do"] },
+      { 'To Do': 'unstarted', Backlog: 'backlog', Done: 'completed', "Won't Do": 'canceled' },
+      'the shared harness must carry a Backlog beside To Do and a Won\'t Do beside Done, each read as its own type (LIN-4642)',
     );
   });
 
-  test('a stateId:"done" PATCH against the SHARED seed 422s with candidates — the enrichment is what makes it ambiguous', async () => {
+  test('a stateId:"done" PATCH against the SHARED seed lands on Done (103), never Won\'t Do (LIN-4642; it used to 422 Ambiguous)', async () => {
     const { status, body } = await call(buildApp(), 'PATCH', '/api/proxy/issues/ENG-1', { stateId: 'done' });
-    assert.equal(status, 422);
-    assert.match(body.error, /Ambiguous/i);
-    assert.deepEqual(body.candidates.map(c => c.name).sort(), ['Done', "Won't Do"]);
-    assert.equal(
-      (await stored('ENG-1')).fields.status.statusCategory.key, 'new',
-      'resolution failed before any transition was attempted — nothing was written',
-    );
+    assert.equal(status, 200, JSON.stringify(body));
+    assert.equal((await stored('ENG-1')).fields.status.id, '103');
+  });
+
+  test('a stateId:"canceled" PATCH against the SHARED seed lands on Won\'t Do (104) (LIN-4642)', async () => {
+    const { status, body } = await call(buildApp(), 'PATCH', '/api/proxy/issues/ENG-1', { stateId: 'canceled' });
+    assert.equal(status, 200, JSON.stringify(body));
+    assert.equal((await stored('ENG-1')).fields.status.id, '104');
   });
 });
 

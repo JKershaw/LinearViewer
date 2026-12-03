@@ -51,9 +51,14 @@ const EPIC_ISSUETYPE = { id: '10000', name: 'Epic', hierarchyLevel: 1 };
 // done-category status ("Won't Do", alongside 'Done') — mirroring
 // `tests/unit/jira-provider.test.js`'s local `ENG_PROJECT_STATUSES`, which had
 // these but this SHARED harness didn't (LIN-2018 plan item 3's fixture drift).
-// They make the ambiguous `stateId: 'done'` 422 path
-// (`docs/proxy-integration.md`) reachable from any lane driven off THIS seed
-// rather than only from a test's own local one.
+// They used to make the ambiguous `stateId: 'done'` 422 path reachable from
+// this seed; since LIN-4642 "Won't Do" reads canceled, so 'done' resolves to
+// 'Done' alone and 'canceled' to "Won't Do" — the shape a real company Jira
+// has, and what the LIN-2032 F1 tests now pin.
+//
+// LIN-4642: also carries a 'Backlog' status (106, category `new` beside 'To
+// Do'), the way Jira's own Scrum/Kanban templates ship it, and one issue in it
+// (ENG-7) — it must read as backlog (the Backlog fold), never Up next.
 //
 // Scope, precisely (LIN-2032 review finding F2): that means the PROXY lane —
 // NOT the browser flow. `lib/render-task-edit.js:93` emits the state NAME as
@@ -82,6 +87,7 @@ export const defaultJiraProjectStatuses = {
         { id: '103', name: 'Done', statusCategory: { key: 'done' } },
         { id: '104', name: "Won't Do", statusCategory: { key: 'done' } },
         { id: '105', name: 'Ready for QA', statusCategory: { key: 'indeterminate' } },
+        { id: '106', name: 'Backlog', statusCategory: { key: 'new' } },
       ],
     },
   ],
@@ -135,6 +141,10 @@ export const defaultJiraSeed = {
         // is what the provider's D2 write path now matches EXACTLY.
         _transitions: [
           { id: '31', name: 'Start Progress', to: { id: '102', name: 'In Progress', statusCategory: { key: 'indeterminate' } } },
+          // LIN-4642: both done-category moves a company workflow offers, so an
+          // agent's stateId:'done' / 'canceled' has a real transition to land on.
+          { id: '32', name: 'Done', to: { id: '103', name: 'Done', statusCategory: { key: 'done' } } },
+          { id: '33', name: "Won't Do", to: { id: '104', name: "Won't Do", statusCategory: { key: 'done' } } },
         ],
       },
     },
@@ -208,6 +218,21 @@ export const defaultJiraSeed = {
         project: { id: '10001', key: 'ENG', name: 'Engineering' },
         created: '2026-01-06T00:00:00.000Z', duedate: null, resolutiondate: null,
         labels: [], assignee: null, parent: null,
+      },
+    },
+    // LIN-4642: an issue in the 'Backlog' status (category `new`) — reads as
+    // canonical backlog, so it sits in the Engineering epic's Backlog fold and
+    // never in Up next.
+    {
+      id: '20007', key: 'ENG-7',
+      fields: {
+        summary: 'Jira task in the backlog',
+        description: null,
+        status: { id: '106', name: 'Backlog', statusCategory: { key: 'new' } },
+        project: { id: '10001', key: 'ENG', name: 'Engineering' },
+        created: '2026-01-07T00:00:00.000Z', duedate: null, resolutiondate: null,
+        labels: [], assignee: null,
+        parent: { id: '10500', key: 'ENG-0', fields: { issuetype: EPIC_ISSUETYPE, summary: 'Engineering' } },
       },
     },
   ],

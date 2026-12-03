@@ -679,7 +679,7 @@ test.describe('LIN-4637 — the daily Jira path, end to end', () => {
         expect(issue.state?.type).toBe('started');
 
         // The done status by id: a company Jira has two done-category statuses, and the agent picks "Done".
-        // (By name, "Done" is refused 422 as ambiguous on such a workflow today: finding-7e861aa4, off this path.)
+        // (By name or alias, "Done" resolves too since LIN-4642 reads "Won't Do" as canceled; the id stays the exact ref.)
         const teams = await (await agent.get('/api/proxy/teams', { headers: auth })).json();
         const team = teams.teams.find((t) => t.key === 'ENG');
         expect(team, JSON.stringify(teams)).toBeTruthy();
