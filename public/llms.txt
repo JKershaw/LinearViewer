@@ -157,7 +157,7 @@ The frame's (lib/components/frame.js, LIN-4342). The old header bar (`.nav-bar`,
 - `[data-testid="rail-questions"]` - "N questions" beside Home (hidden at zero; owner with run controls)
 - `[data-testid="footer-ai-status"]` - the quiet AI status at the rail's foot, with `[data-testid="nav-feedback-trigger"]` (when the feedback widget is on) after it
 - `[data-testid="frame-band"]` - the phone band: `[data-testid="frame-band-menu"]` (☰, opens the rail as a drawer; Escape closes it), `[data-testid="frame-band-name"]` (the page's name), `[data-testid="band-questions"]`, `[data-testid="frame-band-search"]`
-- `[data-testid="frame-filters"]` - a page's filter line at the top of `<main>` (Home, Backlog, Swipe, Swim, Ship, Roadmap): `#team-toggle` / `#team-options`, and on Home and Backlog `#assignee-toggle` / `#assignee-options`
+- `[data-testid="frame-filters"]` - a page's filter line at the top of `<main>` (Home, Backlog, Swipe, Swim, Ship, Roadmap): `#team-toggle` / `#team-options`, and on Home and Backlog `#assignee-toggle` / `#assignee-options` (the assignee choice is remembered per person per workspace, LIN-4643)
 - `[data-team="{id}"]` - team filter option (use "all" for all teams)
 
 ### Workspace KPIs page (`/workspace/:urlKey/kpis`)
@@ -812,11 +812,14 @@ main.lc-page[data-url-key]                    - page container
 
 ## Agent API: telling an AI failure from a missing ticket
 
-The workspace API proxy's recommend routes (`GET /api/proxy/issues/{identifier}/recommend`, `POST /api/proxy/recommend-and-dispatch`) call OpenRouter. When OpenRouter refuses or fails that call, the answer is 502 or 503 with `{ "error": "<a sentence naming OpenRouter>", "code", "provider": "openrouter", "reason", "upstreamStatus", "retryable" }` (LIN-4615). The class comes from OpenRouter's HTTP status, and neither the upstream body nor the key is in the reply:
+The workspace API proxy's recommend routes (`GET /api/proxy/issues/{identifier}/recommend`, `POST /api/proxy/recommend-and-dispatch`) call OpenRouter. When OpenRouter refuses or fails that call, the answer is 502 or 503 with `{ "error": "<a sentence naming OpenRouter>", "code", "provider": "openrouter", "reason", "upstreamStatus", "retryable" }` (LIN-4615). The class comes from OpenRouter's HTTP status (one class also reads the body, as marked), and neither the upstream body nor the key is in the reply:
 
 - 502 `OPENROUTER_KEY_REJECTED` (OpenRouter 401/403): Harbour's OpenRouter key was rejected; the workspace owner reconnects OpenRouter
 - 502 `OPENROUTER_NO_CREDIT` (402), 502 `OPENROUTER_MODEL_UNAVAILABLE` (404), 502 `OPENROUTER_REQUEST_REJECTED` (other 4xx): not retryable
+- 502 `OPENROUTER_NO_PRIVATE_PROVIDER` (a 404 or 503 naming the data policy): no provider for the model keeps to Harbour's data policy; choose another model. Not retryable (LIN-4639)
 - 503 `OPENROUTER_RATE_LIMITED` (429), 503 `OPENROUTER_TIMEOUT`, 503 `OPENROUTER_UPSTREAM_ERROR` (5xx): `retryable: true`
+
+Every OpenRouter request Harbour makes carries its data policy (`provider: { zdr: true, data_collection: "deny" }`): providers that train on or routinely keep prompts are never used, and a call none can serve is refused, never sent elsewhere.
 
 502 `OPENROUTER_*` = Harbour's AI credential or model is broken, the ticket is fine; 404 `Issue not found` = the ticket does not exist. Key on `code`. The Flight Companion and Task Chat turns put the same `code` and sentence in their `error` frame (and the proxy turn's JSON reply); any other failure there stays `Failed to generate a response`. Full shapes: `GET /api/proxy/instructions`.
 
@@ -838,5 +841,6 @@ The workspace API proxy's recommend routes (`GET /api/proxy/issues/{identifier}/
 - Logout ends the session and returns to the landing page; signing in again uses whichever methods the server has configured (Linear, GitHub, Jira, or email). In PAT mode (`LINEAR_ACCESS_TOKEN` set) the next visit signs in again automatically, so logout does not stay signed out
 - Expand/collapse state persists in localStorage (reset restores defaults)
 - Team filter selection is remembered per workspace: a localStorage cache in the browser plus the account's server-side preferences, so it carries across sessions and devices
+- Assignee filter selection (Home and Backlog) is remembered per person per workspace in the account's server-side preferences (LIN-4643): a URL without `?assignee=` applies the remembered choice (a name, or `me` resolved fresh each load); `?assignee=all` clears it
 - Landing page (`/`, unauthenticated) is a bespoke Harbour showcase: a brand hero with one plain sentence that says what Harbour does, and the sign-in buttons; fake-data glimpses of real surfaces (observation feed, swim board, grounded prompt); a "try it yourself" callout that repeats the sign-in buttons; a providers strip; a distinct Lighthouse section (LIN-4487, the research watch, linking lighthouse.harbour.cat, with no glimpse); the Library and the Archive; and the footer every page shares (LIN-4568). The swim glimpse links the signed-out previews: `[data-testid="landing-preview-swim"]` (`/swim`) and `[data-testid="landing-preview-swipe"]` (`/swipe`). It is NOT the project-tree renderer; section blocks carry `[data-testid="landing-{hero,plain,loop,observation,swim,prompt,try,providers,lighthouse,library,archive}"]`. The `/swipe` and `/swim` unauthenticated previews (and `/ship`) still render sample tree data, in the public frame since LIN-4564: its band carries "← Harbour" (`[data-testid="frame-back"]`) and the preview's sign-in path (`[data-testid="nav-login-{linear|github|jira|email}"]`, `[data-testid="preview-add-local"]`).
 - Every other public or signed-out page (Library, Templates, Privacy, Terms, Getting started, `/kpis`, email sign-in, the account home, the styleguide, the error and sign-in pages, a shared task) sits in the same public frame since LIN-4567: no rail; the h1 is the page's own name and the tab reads "{page} · Harbour"; the band `[data-testid="frame-public-band"]` carries the wordmark, the way back `[data-testid="frame-back"]` and `[data-testid="frame-sign-in"]` (signed out) or `[data-testid="frame-open-workspace"]` (signed in, to your Home); the footer `[data-testid="frame-footer"]` is the one every page shares.

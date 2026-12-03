@@ -135,7 +135,7 @@ import { refreshJiraAccessToken, isJiraOAuthConfigured } from './lib/providers/j
 import { createWorkspaceRoutes } from './routes/workspace.js'
 import { createHeldConnectionRoutes } from './routes/held-connection.js'
 import { createAccountMergeRoutes } from './routes/account-merge.js'
-import { createEnsurePATSession } from './lib/pat-session.js'
+import { createEnsurePATSession, assertNoPATInProduction, patToken } from './lib/pat-session.js'
 import { createEmailAuthRoutes, accountHomeRedirect } from './routes/email-auth.js'
 import { createEmailTransport } from './lib/email-transport.js'
 import { MagicLinkStore, MAGIC_LINK_COLLECTION } from './lib/email-auth.js'
@@ -248,9 +248,12 @@ const oauthEnvVars = ['LINEAR_CLIENT_ID', 'LINEAR_CLIENT_SECRET', 'LINEAR_REDIRE
 
 // SESSION_SECRET (LIN-619): production refuses to start without a real secret.
 // Other environments fall back to the public default, with a warning.
+// LINEAR_ACCESS_TOKEN (LIN-4073): production refuses to start with one set, since
+// PAT auto-login would sign every signed-out visitor in as its owner.
 let sessionSecret;
 try {
   sessionSecret = resolveSessionSecret(process.env);
+  assertNoPATInProduction(process.env);
 } catch (err) {
   console.error(err.message);
   process.exit(1);
@@ -287,7 +290,7 @@ if (process.env.NODE_ENV !== 'test') {
 }
 
 // Personal Access Token mode: auto-authenticate without OAuth
-if (process.env.LINEAR_ACCESS_TOKEN) {
+if (patToken()) {
   console.log('PAT mode: LINEAR_ACCESS_TOKEN is set. Users will be auto-authenticated.');
 }
 
@@ -1331,6 +1334,7 @@ function getOpenRouterSource(req) {
 // PAT (Personal Access Token) Auto-Login Middleware
 // =============================================================================
 // When LINEAR_ACCESS_TOKEN is set and the user has no session, auto-create one.
+// Local development only: production refuses to boot with the token set (LIN-4073).
 
 // LIN-3382 (S1.2 of LIN-2954): the ONE urlKey resolver every workspace-creation
 // path asks for a workspace key. Built once here, ABOVE the PAT middleware, and
@@ -2527,7 +2531,7 @@ app.get('/', (req, res) => {
 
   // Show setup notice on localhost when nothing is configured
   const isLocalhost = ['localhost', '127.0.0.1'].some(h => req.get('host')?.startsWith(h))
-  const hasNoAuth = !process.env.LINEAR_ACCESS_TOKEN && oauthEnvVars.some(v => !process.env[v])
+  const hasNoAuth = !patToken() && oauthEnvVars.some(v => !process.env[v])
   const setupNotice = (isLocalhost && hasNoAuth) ? 'setup' : null
 
   // Unauthenticated users see the bespoke Harbour showcase landing (LIN-980).
@@ -3666,6 +3670,46 @@ async function resolveTeamSelection(req, workspace) {
   return { teamId };
 }
 
+/**
+ * The assignee choice a page applies (LIN-4643), the remembered half that LIN-2526 left out: an explicit `?assignee=` is
+ * the choice and, with `persist`, is remembered per person per workspace (`all` or blank clears it); with the param
+ * absent the remembered choice is restored. Returns the raw choice (a name, `me`, or undefined for unfiltered) for
+ * resolveAssigneeSelection to resolve, so a remembered `me` resolves fresh on every load. A remembered name that
+ * matches nothing in the loaded set degrades to unfiltered downstream (the LIN-2550 applied-filter gate) and stays
+ * remembered, so it applies again on the team that has it.
+ *
+ * Called by the pages that apply the filter: Home and /backlog persist; /api/home-rows only restores, so a stale
+ * tab's fold fetch carrying an old `?assignee=` cannot overwrite a newer choice. Swipe, swim, ship and roadmap do not
+ * call it: they ignore the assignee, and a restored `me` would cost a people read or viewer() call for nothing.
+ * Best-effort, as the team's: persistence never blocks the page. A load carrying `?team=` and `?assignee=` persists
+ * both at once; the store writes each as its own key, so neither is lost.
+ *
+ * @param {import('express').Request} req
+ * @param {Workspace} workspace
+ * @param {{persist: boolean}} options
+ * @returns {Promise<string|string[]|undefined>}
+ */
+async function resolveAssigneeChoice(req, workspace, { persist }) {
+  const rawAssignee = req.query.assignee;
+  const accountId = req.session.accountId;
+  if (!accountId) return rawAssignee;
+
+  if (rawAssignee !== undefined) {
+    if (persist) {
+      userPreferencesStore.setSelectedAssignee(accountId, workspace.urlKey, rawAssignee)
+        .catch(err => console.error('Failed to persist assignee selection:', err));
+    }
+    return rawAssignee;
+  }
+  try {
+    const remembered = await userPreferencesStore.getSelectedAssignee(accountId, workspace.urlKey);
+    if (remembered) return remembered;
+  } catch (err) {
+    console.error('Failed to read remembered assignee selection:', err);
+  }
+  return undefined;
+}
+
 // LIN-4494: the signed-in person's name as the workspace shows it (lib/workspace-people.js), read by their canonical account.
 // Used by resolveAssigneeSelection's `me` name; a failed read is logged and falls through to the provider's viewer.
 async function storedPersonNameOf(req) {
@@ -3683,14 +3727,17 @@ async function storedPersonNameOf(req) {
 /**
  * Resolve the assignee filter for a workspace-scoped request (LIN-2526).
  *
- * URL-param only — unlike resolveTeamSelection, nothing here is persisted or
- * restored; `?assignee=` absent means unfiltered ('all'), full stop. Called
- * uniformly from all five team-filterable routes (dashboard-only wiring
- * happens where the caller decides whether to thread `resolvedAssigneeName`
- * into fetchAndPrepareProjects — see the `/` route below) so the shared
- * post-401 refresh/retry chain, which always re-renders as the dashboard
- * regardless of which route triggered it, has a uniform assignee state to
- * carry rather than a special-cased one (F2).
+ * Resolves a raw choice and persists nothing; absent or `all` means
+ * unfiltered ('all'). The choice is `rawAssignee`: the pages that apply the
+ * filter (Home, /backlog, /api/home-rows) pass resolveAssigneeChoice's result,
+ * which restores a remembered choice when the URL has none (LIN-4643); every
+ * other caller leaves it to default to `?assignee=`. Called uniformly from all
+ * team-filterable routes (dashboard-only wiring happens where the caller
+ * decides whether to thread `resolvedAssigneeName` into
+ * fetchAndPrepareProjects — see the `/` route below) so the shared post-401
+ * refresh/retry chain, which always re-renders as the dashboard regardless of
+ * which route triggered it, has a uniform assignee state to carry rather than
+ * a special-cased one (F2).
  *
  * `me` degrades SILENTLY to unfiltered on two of its three failure paths:
  * the provider not supporting `viewer`, or `viewer()` itself throwing. The
@@ -3701,10 +3748,10 @@ async function storedPersonNameOf(req) {
  * @param {import('express').Request} req
  * @param {import('./lib/providers/interface.js').ProviderInterface} provider
  * @param {*} scope - the provider call scope (getWorkspaceCallScope's output)
+ * @param {string|string[]|undefined} [rawAssignee] - the choice to resolve; defaults to `?assignee=`
  * @returns {Promise<{selectedAssignee: string, resolvedAssigneeName: string|null}>}
  */
-async function resolveAssigneeSelection(req, provider, scope) {
-  const rawAssignee = req.query.assignee;
+async function resolveAssigneeSelection(req, provider, scope, rawAssignee = req.query.assignee) {
 
   if (!rawAssignee || rawAssignee === 'all') {
     return { selectedAssignee: 'all', resolvedAssigneeName: null };
@@ -3742,7 +3789,8 @@ async function resolveAssigneeSelection(req, provider, scope) {
  *
  * Query parameters:
  * - team: Optional team ID to filter issues by (or 'all' for all teams)
- * - assignee: Optional assignee name to filter issues by ('me' or 'all') — dashboard-only (LIN-2526)
+ * - assignee: Optional assignee name to filter issues by ('me' or 'all') — dashboard-only (LIN-2526); remembered per
+ *   person per workspace when absent (LIN-4643, resolveAssigneeChoice)
  */
 app.get('/workspace/:urlKey/', workspaceFromUrl, async (req, res) => {
   const workspace = req.workspace
@@ -3751,9 +3799,10 @@ app.get('/workspace/:urlKey/', workspaceFromUrl, async (req, res) => {
   // LIN-2521: shared persist/restore rule (5 routes + the refresh-retry path).
   const { teamId } = await resolveTeamSelection(req, workspace);
 
-  // LIN-2526: dashboard-only assignee filter — URL-param only, no persistence.
+  // LIN-2526: dashboard-only assignee filter; LIN-4643: remembered per person per workspace, as the team is.
   const provider = getProviderForWorkspace(workspace);
-  const assigneeState = await resolveAssigneeSelection(req, provider, getWorkspaceCallScope(workspace));
+  const assigneeChoice = await resolveAssigneeChoice(req, workspace, { persist: true });
+  const assigneeState = await resolveAssigneeSelection(req, provider, getWorkspaceCallScope(workspace), assigneeChoice);
   const canFilterByMe = provider.supports('viewer');
 
   // Determine OpenRouter connection status for the rail's AI status
@@ -3857,9 +3906,11 @@ app.get('/workspace/:urlKey/backlog', workspaceFromUrl, async (req, res) => {
   // LIN-2521: shared persist/restore rule for the team filter, as Home takes it.
   const { teamId } = await resolveTeamSelection(req, workspace);
 
-  // LIN-2526: the assignee filter the project sections take (provider local reused, as the dashboard does).
+  // LIN-2526: the assignee filter the project sections take (provider local reused, as the dashboard does);
+  // LIN-4643: remembered and restored as Home does.
   const provider = getProviderForWorkspace(workspace);
-  const assigneeState = await resolveAssigneeSelection(req, provider, getWorkspaceCallScope(workspace));
+  const assigneeChoice = await resolveAssigneeChoice(req, workspace, { persist: true });
+  const assigneeState = await resolveAssigneeSelection(req, provider, getWorkspaceCallScope(workspace), assigneeChoice);
   const canFilterByMe = provider.supports('viewer');
 
   const openRouterSource = getOpenRouterSource(req);
@@ -3950,7 +4001,9 @@ app.get('/workspace/:urlKey/api/home-rows', workspaceFromUrl, async (req, res) =
 
   const { teamId } = await resolveTeamSelection(req, workspace);
   const provider = getProviderForWorkspace(workspace);
-  const assigneeState = await resolveAssigneeSelection(req, provider, getWorkspaceCallScope(workspace));
+  // LIN-4643: restore only. A fold on a bare-URL page filters as the page did; a stale tab's fold never overwrites.
+  const assigneeChoice = await resolveAssigneeChoice(req, workspace, { persist: false });
+  const assigneeState = await resolveAssigneeSelection(req, provider, getWorkspaceCallScope(workspace), assigneeChoice);
   try {
     // The page's own inputs, so these rows and the page's rows come from one filtered view of the workspace. The shared
     // gather (lib/home-pipeline.js) builds no view: homeRowsFor builds its own view once, as it always has. The gather

@@ -1,6 +1,7 @@
 /**
- * LIN-2526: resolveAssigneeSelection(req, provider, scope) — the ?assignee=
- * URL-param resolver. Unlike resolveTeamSelection there is no persistence: an
+ * LIN-2526: resolveAssigneeSelection(req, provider, scope, rawAssignee) — the
+ * ?assignee= resolver. It persists nothing (LIN-4643 remembers the choice in
+ * resolveAssigneeChoice, which hands it in as `rawAssignee`): an
  * absent/`all` param means unfiltered, a literal name is passed through
  * as-is (options come from the loaded issue set, never free text), and `me`
  * is capability-gated on `provider.supports('viewer')` then resolved via
@@ -33,7 +34,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const SERVER_SRC = readFileSync(join(__dirname, '../../server.js'), 'utf8');
 
 function sliceResolveAssigneeSelection() {
-  const startMarker = 'async function resolveAssigneeSelection(req, provider, scope) {';
+  const startMarker = 'async function resolveAssigneeSelection(req, provider, scope, rawAssignee = req.query.assignee) {';
   const startIdx = SERVER_SRC.indexOf(startMarker);
   assert.notEqual(startIdx, -1, 'expected to find resolveAssigneeSelection in server.js');
   const endIdx = SERVER_SRC.indexOf('\n/**\n * Workspace project view', startIdx);
@@ -93,6 +94,19 @@ describe('LIN-2526 resolveAssigneeSelection', () => {
   test('a viewer resolving to no name (malformed provider response) degrades silently to unfiltered', async () => {
     const result = await resolve('me', { supportsViewer: true, viewer: { id: 'x', name: null } });
     assert.deepEqual(result, { selectedAssignee: 'all', resolvedAssigneeName: null });
+  });
+
+  // LIN-4643: Home, /backlog and /api/home-rows pass the choice resolveAssigneeChoice made (the URL's, or the remembered
+  // one when the URL has none). It is resolved exactly as a typed `?assignee=` would be, and wins over the URL.
+  test('an explicit fourth argument is the choice resolved, not ?assignee=', async () => {
+    const context = vm.createContext({ console: { error() {} } });
+    const fn = vm.runInContext([sliceResolveAssigneeSelection(), '', 'resolveAssigneeSelection'].join('\n'), context);
+    const viewer = makeProvider({ supportsViewer: true, viewer: { name: 'Local User' } });
+    assert.deepEqual(await fn({ query: {} }, viewer, {}, 'Other User'), { selectedAssignee: 'Other User', resolvedAssigneeName: 'Other User' });
+    assert.deepEqual(await fn({ query: {} }, viewer, {}, 'me'), { selectedAssignee: 'me', resolvedAssigneeName: 'Local User' });
+    assert.deepEqual(await fn({ query: { assignee: 'Other User' } }, viewer, {}, undefined), { selectedAssignee: 'Other User', resolvedAssigneeName: 'Other User' },
+      'an undefined choice falls back to ?assignee=, so the three-argument callers are unchanged');
+    assert.deepEqual(await fn({ query: { assignee: 'Other User' } }, viewer, {}, 'all'), { selectedAssignee: 'all', resolvedAssigneeName: null });
   });
 });
 

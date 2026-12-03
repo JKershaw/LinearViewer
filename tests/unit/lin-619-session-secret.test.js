@@ -14,10 +14,10 @@ import assert from 'node:assert';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { freePort, waitFor } from './helpers/server-boot.js';
 import { DEFAULT_SESSION_SECRET, resolveSessionSecret } from '../../lib/session-options.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -179,21 +179,3 @@ describe('booting server.js (LIN-619)', () => {
     }
   });
 });
-
-// Asks the OS for a free loopback port, then releases it for the server to bind.
-async function freePort() {
-  const probe = createServer();
-  probe.listen(0, '127.0.0.1');
-  await once(probe, 'listening');
-  const { port } = probe.address();
-  await new Promise(resolve => probe.close(resolve));
-  return port;
-}
-
-async function waitFor(predicate, timeoutMs, describeFailure) {
-  const deadline = Date.now() + timeoutMs;
-  while (!predicate()) {
-    if (Date.now() > deadline) throw new Error(describeFailure());
-    await new Promise(resolve => setTimeout(resolve, 100));
-  }
-}

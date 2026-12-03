@@ -45,7 +45,7 @@ describe('storedNameOf: the name the workspace shows for the signed-in person', 
 describe("the server's ?assignee=me, from the real resolveAssigneeSelection body", () => {
   /** The function as server.js writes it: sliced from its marker to the next route block, as the LIN-2526 harness does. */
   function sliceResolveAssigneeSelection() {
-    const startIdx = SERVER_SRC.indexOf('async function resolveAssigneeSelection(req, provider, scope) {');
+    const startIdx = SERVER_SRC.indexOf('async function resolveAssigneeSelection(req, provider, scope, rawAssignee = req.query.assignee) {');
     assert.notEqual(startIdx, -1, 'expected resolveAssigneeSelection in server.js');
     const endIdx = SERVER_SRC.indexOf('\n/**\n * Workspace project view', startIdx);
     assert.notEqual(endIdx, -1, 'expected the docstring marker bounding resolveAssigneeSelection');

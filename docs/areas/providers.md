@@ -11,6 +11,14 @@
 - The Jira fake proves only the provider's own logic. It stores whatever it is handed and
   never normalises ADF, so it cannot show what live Jira keeps. A claim about live behaviour
   needs a live check. (LIN-4450.)
+- A field `_toCanonicalIssue` reads must also be in `JIRA_ISSUE_FIELDS`: a JQL search returns only
+  the fields it asks for. The Jira fake's searches now answer the same way, so a test seeding a field
+  the search does not request sees it absent. Before this, the fake returned every field and hid that
+  priority was never requested. (LIN-4641, `lib/providers/jira/fake-client.js` `searchResultIssue`.)
+- A provider that sets `priorityLabel` reads the names from `PRIORITY_LABELS` in
+  `lib/providers/models.js`, the same copy Home and the edit forms read. Do not add another list.
+  A provider with its own priority scale maps onto the 0-4 number, and the name follows from it.
+  (LIN-4641, `jiraPriorityToHarbour`.)
 - A Jira create chooses the epic field from its own project's create screen, never from the
   tenant's field list. `parent` if the screen lists it, else Epic Link if it does; a screen with
   neither is refused 422 before the create. A field that exists on the tenant can still be absent
@@ -36,3 +44,10 @@
 - The dispatch seat reads the ticket's comments through the provider (lib/dispatch-factory.js). A test that dispatches
   with a Linear token other than the hermetic one must install the transport (`setLinearFetchImpl`, lib/linear-fetch.js),
   or the read reaches api.linear.app and the hermetic watcher fails CI. (LIN-4535.)
+- The real Jira client throws `status: 404` for a missing issue; the fake returns null. A provider read whose
+  route answers `404 Issue not found` on null catches that 404 and returns null (`_getIssueOrNull` in
+  `lib/providers/jira/index.js`), and its test drives a throwing stub, since the fake alone passes either way. (LIN-4645.)
+- A relation's `type` reads source to target in both lists (Linear's model): "B blocks A" is an inverse `blocks` on A
+  with `issue: B`. So a Jira link takes its type's OUTWARD phrase on either side, never the inward one, which would
+  reverse it on an inverse relation (the LIN-4645 plan's own example did). `jiraIssueLinks` in
+  `lib/providers/jira/index.js` is the one mapper. (LIN-4645.)

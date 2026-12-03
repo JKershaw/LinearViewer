@@ -523,9 +523,10 @@ describe('LIN-4615 5: no untyped OpenRouter failure, no message-first ladder', (
     assert.deepEqual(ladders.map(f => f.path).sort(), ['routes/proxy.js', 'routes/workspace-api-steps.js'],
       'a new message-matching OpenRouter arm: map `openRouterFailureOf` first instead');
     for (const { path, src } of ladders) {
-      const typed = src.indexOf('openRouterFailureOf(');
+      // LIN-4639: `openRouterReplyOf` is `openRouterFailureOf` unpacked for a route; either counts.
+      const typed = [src.indexOf('openRouterFailureOf('), src.indexOf('openRouterReplyOf(')].filter(i => i > 0).reduce((a, b) => Math.min(a, b), Infinity);
       const notFound = src.indexOf("includes('not found')");
-      assert.ok(typed > 0 && typed < notFound, `${path}: openRouterFailureOf must run before the "not found" arm`);
+      assert.ok(typed < notFound, `${path}: openRouterFailureOf / openRouterReplyOf must run before the "not found" arm`);
     }
   });
 });

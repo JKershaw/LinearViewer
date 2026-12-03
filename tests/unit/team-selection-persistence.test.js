@@ -9,39 +9,21 @@
  * fix stores the selection per {user, workspace} in the user-preferences layer
  * and restores it as the default when the URL carries no team.
  *
- * Exercises the real UserPreferencesStore against an in-memory mock of the
- * MongoDB/MangoDB collection surface ($set + $setOnInsert + upsert).
+ * Exercises the real UserPreferencesStore against a real MangoDB collection
+ * (tests/fixtures/mango-tmpdir.js; LIN-4643 moved the team write onto a dotted `$set`).
  */
-import { test, describe, beforeEach } from 'node:test';
+import { test, describe, before, after, beforeEach } from 'node:test';
+import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
 import assert from 'node:assert';
 import { UserPreferencesStore } from '../../lib/user-preferences.js';
 
-// Minimal in-memory mock of the collection surface the store uses.
-function createMockCollection() {
-  const docs = [];
-  return {
-    _docs: docs,
-    async findOne(query) {
-      const doc = docs.find(d => d._id === query._id);
-      return doc ? { ...doc, preferences: { ...doc.preferences } } : null;
-    },
-    async updateOne(query, update, options = {}) {
-      let doc = docs.find(d => d._id === query._id);
-      if (!doc) {
-        if (!options.upsert) return { matchedCount: 0 };
-        doc = { _id: query._id, ...(update.$setOnInsert || {}) };
-        docs.push(doc);
-      }
-      Object.assign(doc, update.$set || {});
-      return { matchedCount: 1 };
-    },
-    async deleteOne(query) {
-      const idx = docs.findIndex(d => d._id === query._id);
-      if (idx === -1) return { deletedCount: 0 };
-      docs.splice(idx, 1);
-      return { deletedCount: 1 };
-    },
-  };
+// The real engine (LIN-4643): the team write is a dotted `$set`/`$unset` on one map entry, which an inline double
+// applying `Object.assign(doc, update.$set)` would store as a literal dotted key.
+const harness = createMangoTmpdir('lin-727-');
+before(() => harness.connect());
+after(() => harness.close());
+function createCollection() {
+  return harness.freshDb().collection('user-preferences');
 }
 
 const USER_ID = 'linear-user-abc';
@@ -52,7 +34,7 @@ describe('UserPreferencesStore team selection persistence (LIN-727)', () => {
   let store;
 
   beforeEach(() => {
-    store = new UserPreferencesStore({ collection: createMockCollection() });
+    store = new UserPreferencesStore({ collection: createCollection() });
   });
 
   test('set then get round-trips the remembered team for a workspace', async () => {
@@ -93,7 +75,7 @@ describe('UserPreferencesStore team selection persistence (LIN-727)', () => {
     assert.strictEqual(await store.getSelectedTeam(USER_ID, 'globex'), TEAM_B);
   });
 
-  test('setSelectedTeam read-merges, preserving unrelated preferences', async () => {
+  test('setSelectedTeam writes one key, preserving unrelated preferences', async () => {
     await store.saveUserPreferences(USER_ID, {
       features: { collective: true },
       northStarByWorkspace: { acme: 'Ship it' },

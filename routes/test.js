@@ -1683,13 +1683,6 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
 
       await localStore.clear(urlKey);
       await localStore.seed(urlKey, seed);
-      // A fresh seed starts with no remembered team for this workspace. A `?team=` load stores its team per account and
-      // workspace (resolveTeamSelection), and a later load with no team param reuses it: a team the seed never had then
-      // refuses every task-facts write for the key (lib/task-facts-holder.js gate), so `/state` cannot see a new task.
-      if (userPreferencesStore && req.session?.accountId) {
-        await userPreferencesStore.setSelectedTeam(req.session.accountId, urlKey, null).catch(() => {});
-      }
-
       // LIN-2226: a second local workspace in the SAME session (cross-workspace
       // task-bound coverage, mirroring LIN-1728 F1's two-Linear-workspace
       // `multiWorkspace` shape) — `append: true` adds this workspace to the
@@ -1764,6 +1757,16 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
       // itself (Q6 — freshly-unique per real create, never a false-conflict
       // risk), mirroring routes/workspace.js's POST /workspace/new.
       await establishAccount(req.session, accountStore, accountWorkspaceStore, 'local', urlKey, {}, wsId);
+      // A fresh seed starts with no remembered team for this workspace. A `?team=` load stores its team per account and
+      // workspace (resolveTeamSelection), and a later load with no team param reuses it: a team the seed never had then
+      // refuses every task-facts write for the key (lib/task-facts-holder.js gate), so `/state` cannot see a new task.
+      // LIN-4643: the remembered assignee is cleared the same way, so one spec's choice never filters the next one's Home.
+      // Both clear AFTER establishAccount: a spec's fresh browser context has no account until this call, and the account
+      // is the same on every seed of this key (identity scope = urlKey), so a clear before it never reached the prior choice.
+      if (userPreferencesStore && req.session?.accountId) {
+        await userPreferencesStore.setSelectedTeam(req.session.accountId, urlKey, null).catch(() => {});
+        await userPreferencesStore.setSelectedAssignee(req.session.accountId, urlKey, null).catch(() => {});
+      }
       if (typeof body.runnerKey === 'boolean') {
         await seedRunnerKey({ urlKey, workspaceId: wsId, ownerAccountId: req.session.accountId, want: body.runnerKey, claimOwner: true, queueToken: body.queueToken === true, keepQueueTokens: body.keepQueueTokens === true });
       }

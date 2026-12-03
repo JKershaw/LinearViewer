@@ -175,7 +175,9 @@ describe('LIN-4119 — server wiring for GET /workspace/:urlKey/backlog (source 
 
   test('it resolves team and assignee with the shared helpers, and owns its own 401 call', () => {
     assert.match(body, /const \{ teamId \} = await resolveTeamSelection\(req, workspace\);/);
-    assert.match(body, /const assigneeState = await resolveAssigneeSelection\(req, provider, getWorkspaceCallScope\(workspace\)\);/);
+    // LIN-4643: the assignee choice is the remembered one when the URL has none, persisted as Home's is.
+    assert.match(body, /const assigneeChoice = await resolveAssigneeChoice\(req, workspace, \{ persist: true \}\);/);
+    assert.match(body, /const assigneeState = await resolveAssigneeSelection\(req, provider, getWorkspaceCallScope\(workspace\), assigneeChoice\);/);
     assert.match(body, /return handleUnauthorizedError\(workspace, req\.session, teamId, assigneeState, openRouterSource, res, error\);/);
   });
 

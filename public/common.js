@@ -2445,9 +2445,10 @@ function initFilterLine() {
 
   // Assignee option selection (LIN-2528). Reuses buildFilterUrl (LIN-2520) so
   // every other query param — ?team= included — survives the rebuild. Always
-  // a real navigation: the filter is applied server-side. No localStorage
-  // write and no auto-restore counterpart — assignee lives in the URL only
-  // (unlike team, LIN-2526's boundary).
+  // a real navigation: the filter is applied server-side. The server remembers
+  // the choice per person per workspace and restores it on a bare URL
+  // (LIN-4643, resolveAssigneeChoice); there is no localStorage copy and no
+  // client restore — the server render is the one reader.
   if (assigneeOptions) {
     assigneeOptions.addEventListener('click', (e) => {
       const option = e.target.closest('.nav-option[data-assignee]')
@@ -2455,8 +2456,9 @@ function initFilterLine() {
 
       e.stopPropagation()
       const assignee = option.dataset.assignee
-      // Always carry the param — including ?assignee=all — matching the team
-      // handler's convention of an explicit choice over a bare/absent URL.
+      // Always carry the param — including ?assignee=all, which clears the
+      // remembered choice — matching the team handler's convention of an
+      // explicit choice over a bare/absent URL (a bare URL restores).
       window.location.href = buildFilterUrl('assignee', assignee)
     })
   }

@@ -39,6 +39,7 @@ import { callsSurfaceOf } from '../lib/cost-read-calls.js';
 import { readHorizonStart } from '../lib/read-horizon.js';
 import { buildEditorMessages, parseEditorResponse, assessEditorOutcome, buildQuietEdition, buildMockEdition } from '../lib/prompts/ship-biscuit-editor.js';
 import { DEFAULT_MODEL, streamChat, resolveReasoningBudget } from '../lib/openrouter.js';
+import { openRouterReplyOf } from '../lib/openrouter-error.js';
 import { resolveChatCredential, checkFreeTierGate, freeTierRefusalBlock } from '../lib/chat-request.js';
 import { resolveAiOperationModel } from '../lib/workspace-preferences.js';
 import { shouldMockAi } from '../lib/should-mock-ai.js';
@@ -312,6 +313,10 @@ export function createShipBiscuitRoutes({
           { editorFailure: error.editorFailure },
         );
       }
+      // LIN-4639: an OpenRouter failure says which class (a data-policy refusal included),
+      // from the fixed sentence table; never the upstream body.
+      const openRouter = openRouterReplyOf(error);
+      if (openRouter) return keepaliveError(keepalive, ...openRouter);
       keepaliveError(keepalive, 502, 'Failed to generate the edition');
     }
   });

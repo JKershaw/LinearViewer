@@ -144,7 +144,7 @@ export const ACTOR_SOURCES = Object.freeze([
   {
     collection: 'user-preferences',
     keyedBy: 'prefsMaps',
-    maps: ['selectedTeamByWorkspace', 'northStarByWorkspace', 'northStarDocVersionByWorkspace']
+    maps: ['selectedTeamByWorkspace', 'selectedAssigneeByWorkspace', 'northStarByWorkspace', 'northStarDocVersionByWorkspace']
   }
 ])
 
