@@ -94,6 +94,15 @@ const CHANGE_ERRORS = {
   log_failed: 'The change was saved but its log entry was not. Check the Change log.'
 };
 
+/**
+ * The message for a `?error=` code, or null for a code CHANGE_ERRORS does not hold. An own-property
+ * read: a code naming an Object.prototype member (`constructor`, `__proto__`, `toString`) is unknown
+ * like any other, never the inherited member (LIN-3589). Every `?error=` read goes through here.
+ */
+function changeErrorText(code) {
+  return typeof code === 'string' && Object.hasOwn(CHANGE_ERRORS, code) ? CHANGE_ERRORS[code] : null;
+}
+
 const DEFAULT_REASON_LIMIT = 500;
 
 /**
@@ -313,6 +322,7 @@ export function createSettingsRouter(deps) {
       }
       const flash = req.session?.modelsFlash || null;
       if (req.session) delete req.session.modelsFlash;
+      const errorText = changeErrorText(req.query.error);
       modelsData = {
         urlKey: workspace.urlKey,
         viewerAccountId: req.session?.accountId || null,
@@ -333,7 +343,7 @@ export function createSettingsRouter(deps) {
         availableModels: typeof suggestedModels === 'function' ? suggestedModels() : [],
         filter: req.query.filter === 'set' ? 'set' : 'all',
         // A refused save comes back in the session (its values kept); a refused undo comes back in `?error=`.
-        flash: flash ? { message: flash.message, values: flash.values } : (CHANGE_ERRORS[req.query.error] ? { message: CHANGE_ERRORS[req.query.error], values: null } : null),
+        flash: flash ? { message: flash.message, values: flash.values } : (errorText ? { message: errorText, values: null } : null),
         // The entry this save wrote, found in the log the page already read (LIN-3952). An id the log does not hold reads as a plain "Saved."
         savedEntry: req.query.changed ? log.find((e) => e._id === String(req.query.changed)) || null : null,
         notice: req.query.changed ? 'Saved.' : req.query.saved ? 'Preset saved.' : req.query.applied ? 'Preset applied.' : req.query.nothing ? 'Nothing to change.' : null
@@ -347,9 +357,8 @@ export function createSettingsRouter(deps) {
       ? await accountStore.listEmailIdentities(req.session.accountId)
       : [];
 
-    const errorCode = typeof req.query.error === 'string' ? req.query.error : null;
     const flash = {
-      error: CHANGE_ERRORS[errorCode] || null,
+      error: changeErrorText(req.query.error),
       changed: req.query.changed ? 'Saved.' : null,
       undone: req.query.undone ? true : null,
       consentOff: req.query.consent_off === '1'
