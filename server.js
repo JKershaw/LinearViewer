@@ -1768,7 +1768,9 @@ app.use(createOpenRouterAuthRoutes({ userPreferencesStore }))
  *
  * @param {import('./lib/workspace.js').Workspace} workspace - The workspace whose provider/token serve the reads
  * @param {string|null} teamId - Optional team ID to filter issues by
- * @returns {Promise<{trees, inProgressTrees, organizationName, teams, selectedTeamId, appliedAssigneeName}>} Prepared data for rendering. `appliedAssigneeName` is the assignee filter that was actually APPLIED to `trees` — null whenever no filter was requested, or a requested one matched nothing and degraded to unfiltered (LIN-2550).
+ * @param {Object} [opts] - LIN-4648 adds two: `readOnly` answers the raw read alone (`fetchRawProjects`), and `heldRead`
+ *   prepares a read already made, reading no provider (`prepareProjects`)
+ * @returns {Promise<{trees, inProgressTrees, organizationName, teams, selectedTeamId, truncated, failedTiers, raw, appliedAssigneeName}>} Prepared data for rendering. `failedTiers` and `raw` (LIN-4648): the provider tiers that failed, apart from caps, and the read this was prepared from. `appliedAssigneeName` is the assignee filter that was actually APPLIED to `trees` — null whenever no filter was requested, or a requested one matched nothing and degraded to unfiltered (LIN-2550).
  */
 async function fetchAndPrepareProjects(workspace, teamId = null, mockOverride = null, urlKey = null, { slim = false, assigneeName = null, accountId = null, degradeSecondary = false, heldRead = null, readOnly = false } = {}) {
   // LIN-4648: two steps, the provider read (`readProviders`, below) and the preparation over it, so a held read (the page
@@ -1929,7 +1931,9 @@ async function fetchAndPrepareProjects(workspace, teamId = null, mockOverride = 
     let truncated = false;
     // LIN-4648: which tiers failed, as each binding reports it; null once a truncated binding gives no reason.
     let failedTiers = [];
-    // LIN-4648: whether every binding's provider declares that its read may be held as a page copy.
+    // LIN-4648: whether every binding's provider declares that its read may be held as a page copy. The same rule as
+    // `servesPageCopy` (which pages check before reading); computed here per binding, inside this function, because the
+    // unit tests that slice this function from server.js run it without the rest of the file.
     let pageCopy = bindings.length > 0;
     // LIN-2025: the raw, unvalidated teamId is resolved against the PRIMARY
     // binding's already-fetched team list (below) — graceful drop-to-unscoped
@@ -2003,12 +2007,12 @@ async function fetchAndPrepareProjects(workspace, teamId = null, mockOverride = 
         mergedProjects.push(...projects);
         mergedIssues.push(...issues);
         truncated = truncated || !!bindingTruncated;
+        if (provider.pageCopy !== true) pageCopy = false;
         if (Array.isArray(bindingFailedTiers)) {
           if (failedTiers) failedTiers.push(...bindingFailedTiers);
         } else if (bindingTruncated) {
           failedTiers = null;
         }
-        if (provider.pageCopy !== true) pageCopy = false;
       } catch (error) {
         // LIN-3774: tag the failure with its binding so handleUnauthorizedError can
         // re-mint THAT binding (and not spend the active binding's refresh) and
