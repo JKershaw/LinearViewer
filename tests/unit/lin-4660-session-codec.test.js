@@ -3,14 +3,15 @@
  *
  * The codec (lib/session-codec.js) is the one seam for session rows: an encoder that sanitizes the live session and
  * stores a deep copy (no encryption yet), a decoder that is the identity, and readers that keep each caller's expiry
- * rule. W6b drives the headless refreshers through the real `persistSessionRow` wiring (server.js's one-line
- * delegation to `writeSessionContent`, pinned below) on a real MangoDB engine: the row's `expires` must not move, the
- * in-memory session must keep its plaintext, and the next `MongoSessionStore.get` must return the session. Piece 4
- * re-runs W6b to assert the stored token is an envelope.
+ * rule. W6b drives the headless refreshers through server.js's real `persistSessionRow` (its source, run in a vm
+ * context; the one-line delegation to `writeSessionContent` is also pinned below) on a real MangoDB engine: the
+ * row's `expires` must not move, the in-memory session must keep its plaintext, and the next
+ * `MongoSessionStore.get` must return the session. Piece 4 re-runs W6b to assert the stored token is an envelope.
  */
 import { describe, test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
 import {
   encodeSessionRow, decodeSessionRow, readSessionRows, readSessionRow, writeSessionRow, writeSessionContent, sanitizeSessionForPersist,
@@ -35,10 +36,23 @@ beforeEach(() => {
   collection = db.collection('sessions');
 });
 
-/** server.js's persistSessionRow, built the way server.js builds it (the pin below keeps the two identical). */
-const persistSessionRowOver = (sessionsCollection) => function persistSessionRow(sid, session) {
-  return writeSessionContent(sessionsCollection, sid, session);
-};
+/**
+ * server.js's own persistSessionRow: its source text is cut out of server.js and run in a vm context holding the
+ * names the codec seam gives it (the way tests/unit/lin-3126-proxy-harness.js runs resolveWorkspaceAccess), so a
+ * change to the real function changes what W6b exercises. `encodeSessionRow` is injected too, so a body that wrote
+ * through it directly would run and fail on the `expires` assertion rather than throw a ReferenceError.
+ */
+function extractPersistSessionRow(src) {
+  const start = src.indexOf('function persistSessionRow(');
+  if (start < 0) throw new Error('function persistSessionRow not found in server.js');
+  const end = src.indexOf('\n}', start);
+  if (end < 0) throw new Error("could not find persistSessionRow's top-level closing brace");
+  return src.slice(start, end + 2);
+}
+const persistSessionRowOver = (sessionsCollection) => vm.runInContext(
+  `${extractPersistSessionRow(SERVER_SRC)}\npersistSessionRow`,
+  vm.createContext({ sessionsCollection, writeSessionContent, encodeSessionRow }),
+);
 
 const getSession = (store, sid) => new Promise((resolve, reject) => store.get(sid, (err, s) => (err ? reject(err) : resolve(s))));
 const setSession = (store, sid, s) => new Promise((resolve, reject) => store.set(sid, s, (err) => (err ? reject(err) : resolve())));
