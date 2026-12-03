@@ -1730,24 +1730,10 @@ function initFeatureToggles() {
         return
       }
 
-      // Toggle visual state inline
-      const stateSpan = btn.querySelector('.toggle-state')
+      // The hidden input carried the state just saved; paint the switch to it.
       const featureLine = btn.closest('[data-feature]')
       const hiddenEnabled = form.querySelector('input[name="enabled"]')
-
-      if (hiddenEnabled.value === 'true') {
-        // Was off, now on
-        btn.classList.remove('toggle-off')
-        btn.classList.add('toggle-on')
-        if (stateSpan) stateSpan.textContent = '● on'
-        hiddenEnabled.value = 'false' // Next click will turn off
-      } else {
-        // Was on, now off
-        btn.classList.remove('toggle-on')
-        btn.classList.add('toggle-off')
-        if (stateSpan) stateSpan.textContent = '○ off'
-        hiddenEnabled.value = 'true' // Next click will turn on
-      }
+      paintFeatureSwitch(btn, hiddenEnabled, hiddenEnabled.value === 'true')
 
       // Show inline ✓ feedback
       if (featureLine) {
@@ -1785,6 +1771,23 @@ function initFeatureToggles() {
       btn.disabled = false
     }
   }))
+}
+
+/**
+ * Set every part of a Features switch's state at once (LIN-3919): the on/off classes, the
+ * "● on / ○ off" text, aria-checked (the switch has role="switch", so this is what a screen
+ * reader announces) and the hidden `enabled` input, which holds the opposite so the next click,
+ * or its Undo, saves the flip. Painting all four here is what keeps any one from falling
+ * behind what the switch shows. The +proxy switch paints the same way in settings.js
+ * (initJsonToggles' `paint`).
+ */
+function paintFeatureSwitch(btn, hiddenEnabled, on) {
+  btn.classList.toggle('toggle-on', on)
+  btn.classList.toggle('toggle-off', !on)
+  btn.setAttribute('aria-checked', on ? 'true' : 'false')
+  const stateSpan = btn.querySelector('.toggle-state')
+  if (stateSpan) stateSpan.textContent = on ? '● on' : '○ off'
+  hiddenEnabled.value = on ? 'false' : 'true'
 }
 
 /**
