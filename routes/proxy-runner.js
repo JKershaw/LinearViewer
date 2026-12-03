@@ -135,7 +135,8 @@ export function createProxyRunnerRoutes({
 
   /**
    * POST /api/proxy/runner/heartbeat (LIN-1952)
-   * The runner kit's consumer heartbeat. Same handler as POST
+   * The consumer heartbeat on the runner door, for any runner-gate consumer.
+   * The runner kit deliberately sends none (LIN-3636). Same handler as POST
    * /api/dispatch/heartbeat; the `take` gate above is its only auth.
    */
   router.post(HEARTBEAT_ROUTE, requireStageWrite('runnerHeartbeat'), createHeartbeatIngest({
