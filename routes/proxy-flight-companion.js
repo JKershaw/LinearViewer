@@ -33,7 +33,7 @@ import { sendSSE } from '../lib/sse.js';
 import { runAgentTurn, FC_MAX_TOKENS } from '../lib/agent-turn.js';
 import { filterChatTurns } from '../lib/chat-transcript.js';
 import { streamChat as defaultStreamChat, streamChatWithTools as defaultStreamChatWithTools } from '../lib/openrouter.js';
-import { chatFailureFrameOf, openRouterFailureOf, CHAT_FAILURE_MESSAGE } from '../lib/openrouter-error.js';
+import { chatFailureFrameOf, openRouterReplyOf, CHAT_FAILURE_MESSAGE } from '../lib/openrouter-error.js';
 import { createChatToolCatalog as defaultCreateChatToolCatalog } from '../lib/chat-tools.js';
 import { buildCensusSeedText } from '../lib/flight-companion-census-seed.js';
 import { runIsTerminal } from '../lib/run-loop-state.js';
@@ -331,9 +331,7 @@ export function createProxyFlightCompanionRoutes({
           sendSSE(res, 'error', chatFailureFrameOf(error));
           return res.end();
         }
-        const openRouter = openRouterFailureOf(error);
-        const status = openRouter ? openRouter.status : 500;
-        const { error: message, ...facts } = openRouter ? openRouter.body : { error: CHAT_FAILURE_MESSAGE };
+        const [status, message, facts] = openRouterReplyOf(error) || [500, CHAT_FAILURE_MESSAGE, {}];
         logEvent(req, ENDPOINT, status);
         keepalive ? keepaliveError(keepalive, status, message, facts) : jsonError(res, status, message, facts);
       }

@@ -21,7 +21,7 @@ import { buildRoadmapOrientationMessages, serializeOrientationCandidates, countO
 import { resolveReasoningBudget, streamChat, isSuggestedModel } from '../lib/openrouter.js';
 // LIN-4639: an OpenRouter failure (a data-policy refusal included) reaches the reader by its
 // class; any other error keeps each frame's own generic wording.
-import { chatFailureFrameOf, openRouterFailureOf } from '../lib/openrouter-error.js';
+import { chatFailureFrameOf, openRouterFailureOf, openRouterReplyOf } from '../lib/openrouter-error.js';
 import { getCachedCatalogModel } from '../lib/openrouter-catalog.js';
 import { resolveAiOperationModel } from '../lib/workspace-preferences.js';
 import { getFeatureFlags } from '../lib/feature-defaults.js';
@@ -565,9 +565,9 @@ export function createRoadmapRoutes({ workspaceFromUrl, freeTierStore, userPrefe
       }
     } catch (error) {
       console.error('Roadmap orientation error:', error);
-      const openRouter = openRouterFailureOf(error);
+      const openRouter = openRouterReplyOf(error);
       if (openRouter) {
-        const { error: sentence, ...facts } = openRouter.body;
+        const [, sentence, facts] = openRouter;
         sendSSE(res, 'orientation', { orientation: [], notice: `Orientation bearings could not be generated: ${sentence}`, ...facts });
         return;
       }

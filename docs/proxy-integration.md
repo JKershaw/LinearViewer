@@ -1626,7 +1626,7 @@ GET /api/proxy/issues/{identifier}/recommend
 
 Returns an AI-generated prompt recommendation. Requires an OpenRouter key (the token creator's OAuth connection, or the server's `OPENROUTER_API_KEY`); returns `503` when neither is configured. It calls an LLM and can exceed 25s — the server streams keepalive whitespace inside a single `200`, so don't set a client timeout below ~60s.
 
-**When OpenRouter fails the call (LIN-4615).** This route and `POST /recommend-and-dispatch` answer an OpenRouter refusal or failure with its class, derived from OpenRouter's HTTP status (never its message text), and never `404 Issue not found`:
+**When OpenRouter fails the call (LIN-4615).** This route and `POST /recommend-and-dispatch` answer an OpenRouter refusal or failure with its class, derived from OpenRouter's HTTP status (never its message text, except the one data-policy class below), and never `404 Issue not found`:
 
 ```json
 { "error": "OpenRouter rejected Harbour's API key (HTTP 401). Reconnect OpenRouter or replace the key; the ticket is not at fault.",

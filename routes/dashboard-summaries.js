@@ -21,7 +21,7 @@ import { resolveChatCredential, checkFreeTierGate, freeTierRefusalBlock } from '
 import { resolveAiOperationModel } from '../lib/workspace-preferences.js';
 import { generateRunSummary, parseRunSummaryResponse } from '../lib/run-summary.js';
 import { truncationFailureOf } from '../lib/openrouter.js';
-import { openRouterFailureOf } from '../lib/openrouter-error.js';
+import { openRouterReplyOf } from '../lib/openrouter-error.js';
 import { hashLoop } from '../lib/run-summary-cache.js';
 import { generateSessionSummary, parseSessionSummaryResponse, childLoops } from '../lib/session-summary.js';
 import { hashRun } from '../lib/session-summary-cache.js';
@@ -32,11 +32,8 @@ import { loopActivityMs } from './dashboard-run-state.js';
 // (LIN-4358: nothing was cached), anything else is a 502 with the handler's own message. One
 // arm for both summary handlers.
 function summaryFailure(res, error, message) {
-  const openRouter = openRouterFailureOf(error);
-  if (openRouter) {
-    const { error: sentence, ...facts } = openRouter.body;
-    return jsonError(res, openRouter.status, sentence, facts);
-  }
+  const openRouter = openRouterReplyOf(error);
+  if (openRouter) return jsonError(res, ...openRouter);
   const truncated = truncationFailureOf(error);
   if (truncated) return jsonError(res, ...truncated);
   return jsonError(res, 502, message);

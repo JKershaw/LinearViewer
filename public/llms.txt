@@ -812,7 +812,7 @@ main.lc-page[data-url-key]                    - page container
 
 ## Agent API: telling an AI failure from a missing ticket
 
-The workspace API proxy's recommend routes (`GET /api/proxy/issues/{identifier}/recommend`, `POST /api/proxy/recommend-and-dispatch`) call OpenRouter. When OpenRouter refuses or fails that call, the answer is 502 or 503 with `{ "error": "<a sentence naming OpenRouter>", "code", "provider": "openrouter", "reason", "upstreamStatus", "retryable" }` (LIN-4615). The class comes from OpenRouter's HTTP status, and neither the upstream body nor the key is in the reply:
+The workspace API proxy's recommend routes (`GET /api/proxy/issues/{identifier}/recommend`, `POST /api/proxy/recommend-and-dispatch`) call OpenRouter. When OpenRouter refuses or fails that call, the answer is 502 or 503 with `{ "error": "<a sentence naming OpenRouter>", "code", "provider": "openrouter", "reason", "upstreamStatus", "retryable" }` (LIN-4615). The class comes from OpenRouter's HTTP status (one class also reads the body, as marked), and neither the upstream body nor the key is in the reply:
 
 - 502 `OPENROUTER_KEY_REJECTED` (OpenRouter 401/403): Harbour's OpenRouter key was rejected; the workspace owner reconnects OpenRouter
 - 502 `OPENROUTER_NO_CREDIT` (402), 502 `OPENROUTER_MODEL_UNAVAILABLE` (404), 502 `OPENROUTER_REQUEST_REJECTED` (other 4xx): not retryable

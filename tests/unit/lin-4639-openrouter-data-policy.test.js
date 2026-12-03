@@ -35,7 +35,7 @@ import { randomUUID } from 'node:crypto';
 import { MangoClient } from '@jkershaw/mangodb';
 import {
   OPENROUTER_REASONS, openRouterHttpError, openRouterFailureOf, chatFailureFrameOf,
-  isOpenRouterError, openRouterReasonOf, isDataPolicyRefusal, CHAT_FAILURE_MESSAGE,
+  isOpenRouterError, openRouterReasonOf, isDataPolicyRefusal, openRouterReplyOf, CHAT_FAILURE_MESSAGE,
 } from '../../lib/openrouter-error.js';
 import {
   OPENROUTER_DATA_POLICY, setFetchImpl, streamChat, streamChatWithTools,
@@ -313,6 +313,28 @@ describe('LIN-4639 3: a refusal under the policy reads as one, and nothing falls
     ]) assert.ok(!isDataPolicyRefusal(no), String(no));
   });
 
+  test('openRouterReplyOf: [status, sentence, facts] for an OpenRouter failure, null for anything else', () => {
+    const [status, sentence, facts] = openRouterReplyOf(openRouterHttpError(404, POLICY_REFUSAL_BODY));
+    assert.equal(status, 502);
+    assert.match(sentence, /^OpenRouter had no provider/);
+    assert.deepEqual(facts, { code: 'OPENROUTER_NO_PRIVATE_PROVIDER', provider: 'openrouter', reason: 'no-private-provider', upstreamStatus: 404, retryable: false });
+    assert.equal(openRouterReplyOf(new Error('boom')), null);
+    assertNoUpstreamText(JSON.stringify([status, sentence, facts]));
+  });
+
+  test('no route unpacks the OpenRouter reply body by hand: openRouterReplyOf is its one owner', () => {
+    const copies = [];
+    for (const dir of ['lib', 'routes']) {
+      for (const f of readdirSync(join(ROOT, dir), { recursive: true })) {
+        if (!f.endsWith('.js')) continue;
+        const path = `${dir}/${f}`;
+        if (path === 'lib/openrouter-error.js') continue;
+        if (/\{\s*error:\s*sentence\s*,\s*\.\.\.facts\s*\}/.test(readFileSync(join(ROOT, path), 'utf8'))) copies.push(path);
+      }
+    }
+    assert.deepEqual(copies, [], 'use openRouterReplyOf (lib/openrouter-error.js)');
+  });
+
   test('chatFailureFrameOf keeps a route\'s own fallback for a non-OpenRouter error', () => {
     assert.deepEqual(chatFailureFrameOf(new Error('boom')), { message: CHAT_FAILURE_MESSAGE });
     assert.deepEqual(chatFailureFrameOf(new Error('boom'), 'Failed to generate response'), { message: 'Failed to generate response' });
@@ -566,7 +588,7 @@ describe('LIN-4639 4d: the observer pass records the class as a degraded tick, n
 
 describe('LIN-4639 4e: every caller of an OpenRouter call function maps the class, or says why it need not', () => {
   const CALLS = ['streamChat', 'streamChatWithTools', 'getRecommendation', 'getRecommendationStream'];
-  const MAPPER = /\b(openRouterFailureOf|chatFailureFrameOf|failureOf)\(/;
+  const MAPPER = /\b(openRouterFailureOf|openRouterReplyOf|chatFailureFrameOf|failureOf)\(/;
   // A caller that throws to someone else, or whose failure reaches no person. Each names where
   // the class is mapped instead, and that file is checked to map it.
   const NO_MAPPER_NEEDED = {
@@ -608,7 +630,7 @@ describe('LIN-4639 4e: every caller of an OpenRouter call function maps the clas
       const listed = NO_MAPPER_NEEDED[path];
       if (!listed) { offenders.push(path); continue; }
       if (listed.mappedIn) {
-        assert.match(readFileSync(join(ROOT, listed.mappedIn), 'utf8'), /\bopenRouterFailureOf\(/, `${listed.mappedIn} must map the class for ${path}`);
+        assert.match(readFileSync(join(ROOT, listed.mappedIn), 'utf8'), MAPPER, `${listed.mappedIn} must map the class for ${path}`);
       }
     }
     assert.deepEqual(offenders, [], 'a new caller: map a caught OpenRouterError with openRouterFailureOf / chatFailureFrameOf (lib/openrouter-error.js)');

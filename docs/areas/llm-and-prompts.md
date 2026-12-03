@@ -44,8 +44,8 @@ Area notes for `llm-and-prompts` in the registry. Format and rules: README.md.
   give no Periodical its own merge rule: notes are prompt input (LIN-4390). The rule is retyped
   in five files; only a test links them.
 - Model facts come from the OpenRouter catalog: add no model list or rate (LIN-4358);
-  tests seed `tests/unit/helpers/pinned-catalog.js`. A request goes through `postChatCompletions`,
-  which adds the data policy (LIN-4639).
+  tests seed `tests/unit/helpers/pinned-catalog.js`. Post via `postChatCompletions` (data
+  policy); map a failure via `openRouterReplyOf` (LIN-4639).
 - `lib/library.js` takes a shelf doc's summary by position (`firstParagraphAfterTitle`): a paper
   that opens with a figure keeps its alt text under 12 words, or the alt text becomes the
   summary; a rewritten first paragraph re-pins `tests/fixtures/library-doc-summaries.json` (LIN-4428).
@@ -68,6 +68,6 @@ Area notes for `llm-and-prompts` in the registry. Format and rules: README.md.
   round. A rendered-text change regenerates it (`node tests/fixtures/lin-4467-witness.js --write`) beside the byte
   ceilings and the change log; its byte counts are the real-context witness the budget's caps are not (LIN-4469).
 - The blind-read scan in `tests/unit/stage-kind-tables.test.js` reads `git ls-files`: a new file is not
-  scanned until it is committed, so a local pass before the first commit proves nothing (LIN-4467).
+  scanned until committed, so a pass before the first commit proves nothing (LIN-4467).
 - `lib/prompts/area-registry-path.js` imports nothing (`tests/unit/area-map-placement.test.js`); leaves import it (LIN-4470).
 - A prompt that sends a stage to records names the read (the query): the brief shows only the last stage's run (LIN-4533).
