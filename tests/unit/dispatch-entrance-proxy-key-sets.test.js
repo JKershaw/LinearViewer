@@ -98,7 +98,6 @@ describe('LIN-3601 GET /api/proxy/dispatch/:id — the watch key set (formatDisp
     assert.equal(res.status, 200, res.text);
     assert.deepEqual(Object.keys(res.body).sort(), [...WATCH_KEYS].sort());
     assert.equal(res.body.reportsTo, 'sess-1', 'reportsTo is present (LIN-2975)');
-    assert.ok(!('sessionId' in res.body), 'the retired sessionId is absent (LIN-4627)');
     for (const key of NEVER) assert.ok(!(key in res.body), `${key} must not leave on the watch`);
     assert.ok(!res.text.includes('fixture-bootstrap-token') && !res.text.includes('fixture prompt text'));
   });

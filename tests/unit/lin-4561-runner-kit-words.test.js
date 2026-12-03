@@ -38,7 +38,6 @@ import { runCommand, tokenFingerprint } from '../../lib/runner-kit/runner.mjs';
 import { credentialStore } from '../../lib/runner-kit/broker.mjs';
 import { DispatchQueueStore } from '../../lib/dispatch-store.js';
 import { validateFeedbackBody } from '../../lib/dispatch-feedback-validation.js';
-import { WIRE_INPUTS, retiredNameRefusal } from '../../lib/retired-wire-names.js';
 
 const TIMEOUT = { timeout: 30_000 };
 const URL_KEY = 'acme';
@@ -97,9 +96,7 @@ async function harbourOver(client) {
       const fault = state.faults.shift();
       const record = (status) => { state.posts.push({ itemId: m[1], body, status }); };
       if (fault === 'refuse-503') { record(503); return json(res, 503, { error: 'store unavailable' }); }
-      // As routes/proxy-runner.js does: a retired wire name first (LIN-4627, a 422), then the shared validator.
-      const refused = retiredNameRefusal(WIRE_INPUTS.RUNNER_FEEDBACK, body);
-      if (refused) { record(refused.status); return json(res, refused.status, { error: refused.error }); }
+      // As routes/proxy-runner.js does: the shared validator.
       const checked = validateFeedbackBody(body);
       if (checked.error) { record(checked.status ?? 400); return json(res, checked.status ?? 400, { error: checked.error }); }
       const result = await store.addFeedback(m[1], URL_KEY, checked.value, LABEL, null, { takenByTokenId: 'tok-runner' });

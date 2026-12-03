@@ -74,6 +74,9 @@ async function makeWorld({ fetchImpl, href = 'https://harbour.test/workspace/acm
       ChatUI: { appendOptions() {}, resolveCaption: () => '' },
       renderStatusPill: common.renderStatusPill,
       renderSegmentBar: common.renderSegmentBar,
+      // The page loads common.js first; its readers take this shared predicate at call time (LIN-2712).
+      flushedFailureStatus: common.flushedFailureStatus,
+      settledStatus: common.settledStatus,
       api: async () => { throw new Error('window.api not stubbed'); }
     },
     globals: {
@@ -481,5 +484,123 @@ describe('the waiting accent is the strongest on the page (LIN-3983, outcome 1)'
     const body = appliedDecls(OBSERVATION, '.obs-waiting');
     assert.doesNotMatch([...body.values()].join(' '), /--amber/);
     assert.equal(body.get('border-left'), '4px solid var(--brand)');
+  });
+});
+
+// LIN-2712: every Observation read of a keepalive-armed route (sessions, rulings: routes/dashboard-feed.js,
+// routes/dashboard-rulings.js; session-context: routes/dashboard-drilldown.js) treats a failure that arrives inside the
+// committed 200 (`{ error, statusCode }`) as the same failure before the flush. Before the fix each read the body as data:
+// the supplement cleared the block, the rulings read repainted nothing as "no questions", a 401 did not redirect.
+describe('a failure inside a keepalive-committed 200 is the reader\'s own failed read (LIN-2712)', () => {
+  const flushed = (statusCode, error = 'Could not read') => jsonResponse({ error, statusCode });
+
+  test('the standalone waiting read keeps the block on a flushed failure, as its own comment says a failed read does', async () => {
+    let answer = jsonResponse({ active: [waitingRun({ runId: 'sa-1' })] });
+    const world = await makeWorld({ fetchImpl: async () => answer });
+    const { pollWaitingSupplement, standaloneWaitSupplement, setOpenLoopIds } = world.page;
+    setOpenLoopIds(new Set());
+    await pollWaitingSupplement();
+    await flush();
+    assert.deepEqual([...standaloneWaitSupplement.keys()], ['sa-1']);
+    answer = flushed(503);
+    await pollWaitingSupplement();
+    await flush();
+    assert.deepEqual([...standaloneWaitSupplement.keys()], ['sa-1'], 'the flushed failure did not clear the block');
+    assert.equal(byId(world, 'obs-waiting').hidden, false);
+  });
+
+  test('the rulings read on the Questions tab keeps the painted cards and shows disconnected on a flushed failure', async () => {
+    let answer = jsonResponse({ rulings: [1, 2].map(questionRow), openLoopIds: [] });
+    const world = await makeWorld({ fetchImpl: async () => answer });
+    const { pollRulings, switchView } = world.page;
+    switchView('questions');
+    await flush();
+    await pollRulings();
+    await flush();
+    assert.equal(byId(world, 'obs-rulings').children.length, 2);
+    assert.equal(byId(world, 'obs-poll-status').textContent, '● live');
+    answer = flushed(500);
+    await pollRulings();
+    await flush();
+    assert.equal(byId(world, 'obs-rulings').children.length, 2, 'what was painted stays');
+    assert.equal(byId(world, 'obs-poll-status').textContent, '● disconnected', 'rulingsReadFailed ran');
+  });
+
+  // Characterization, not a witness: this held before the fix too (a flushed body carries no openLoopIds, which already
+  // kept the last set). It pins that the new failed-read branch keeps it.
+  test('a flushed rulings failure on Runs keeps the last open set, as a pre-flush failure does', async () => {
+    let answer = jsonResponse({ rulings: [], openLoopIds: ['loop-p'] });
+    const world = await makeWorld({ fetchImpl: async () => answer });
+    const { pollRulings, getOpenLoopIds } = world.page;
+    await pollRulings();
+    await flush();
+    answer = flushed(503);
+    await pollRulings();
+    await flush();
+    assert.deepEqual([...getOpenLoopIds()], ['loop-p']);
+  });
+
+  test('a flushed 401 on the rulings read and on the sessions poll redirects to /logout', async () => {
+    const rulings = await makeWorld({ fetchImpl: async () => flushed(401, 'Token expired or invalid') });
+    rulings.window.location.href = 'https://harbour.test/workspace/acme/observation';
+    await rulings.page.pollRulings();
+    assert.equal(rulings.window.location.href, '/logout');
+
+    const sessions = await makeWorld({
+      fetchImpl: async (url) => (/rulings/.test(url) ? jsonResponse({ rulings: [], openLoopIds: [] }) : flushed(401, 'Token expired or invalid'))
+    });
+    sessions.window.location.href = 'https://harbour.test/workspace/acme/observation';
+    await sessions.page.pollCurrentView();
+    await flush();
+    assert.equal(sessions.window.location.href, '/logout');
+  });
+
+  test('a flushed failure on the sessions poll shows disconnected and keeps the feed', async () => {
+    let feed = jsonResponse({ active: [waitingRun({ runId: 's-1', standalone: false })], recent: [], recentTotal: 0 });
+    const world = await makeWorld({
+      fetchImpl: async (url) => (/rulings/.test(url) ? jsonResponse({ rulings: [], openLoopIds: [] }) : feed)
+    });
+    const { pollCurrentView, runIndex } = world.page;
+    await pollCurrentView();
+    await flush();
+    assert.equal(byId(world, 'obs-poll-status').textContent, '● live');
+    assert.deepEqual([...runIndex.keys()], ['s-1']);
+    feed = flushed(503);
+    await pollCurrentView();
+    await flush();
+    assert.equal(byId(world, 'obs-poll-status').textContent, '● disconnected');
+    assert.deepEqual([...runIndex.keys()], ['s-1'], 'the flushed failure did not empty the feed');
+  });
+
+  // Characterization, not a witness: before the fix a flushed body's missing `recent` already added nothing. It pins that
+  // the new early return adds nothing and leaves the read able to try again.
+  test('the archive page read adds nothing on a flushed failure', async () => {
+    let feed = jsonResponse({ active: [], recent: [], recentTotal: 500 });
+    const world = await makeWorld({
+      fetchImpl: async (url) => (/rulings/.test(url) ? jsonResponse({ rulings: [], openLoopIds: [] }) : feed)
+    });
+    const { pollCurrentView, loadMoreArchive, runIndex } = world.page;
+    await pollCurrentView();
+    await flush();
+    feed = flushed(503);
+    await loadMoreArchive();
+    assert.equal(runIndex.size, 0);
+    feed = jsonResponse({ recent: [waitingRun({ runId: 'old-1', status: 'done', waiting: false })], recentTotal: 500 });
+    await loadMoreArchive();
+    assert.deepEqual([...runIndex.keys()], ['old-1'], 'a good page still lands, so the read was not stuck');
+  });
+
+  test('the drill-down context read sets the error state on a flushed failure and retries on the next drill-in', async () => {
+    let calls = 0;
+    let answer = flushed(500, 'Could not build session context');
+    const world = await makeWorld({ fetchImpl: async () => { calls++; return answer; } });
+    const { ensureRunContext, getContextState } = world.page;
+    const s = waitingRun({ runId: 'ctx-1' });
+    await ensureRunContext(s);
+    assert.deepEqual(plain(getContextState('ctx-1')), { pending: false, graph: null, error: true });
+    answer = jsonResponse({ graph: { nodes: [] } });
+    await ensureRunContext(s);
+    assert.equal(calls, 2, 'the failed read allowed a retry');
+    assert.deepEqual(plain(getContextState('ctx-1')), { pending: false, graph: { nodes: [] }, error: false });
   });
 });

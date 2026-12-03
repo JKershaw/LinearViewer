@@ -94,7 +94,6 @@ describe('sessionId on the Loop record', () => {
   test('_buildLoops carries reportsTo through from the dispatch item', () => {
     const [loop] = loopsFrom([worker('w1', CHILD, '2026-06-22T10:30:00.000Z', { reportsTo: SESSION_ID })]);
     assert.strictEqual(loop.reportsTo, SESSION_ID);
-    assert.ok(!('sessionId' in loop), 'the loop no longer carries the retired sessionId (LIN-4627)');
   });
 
   test('reportsTo defaults to null when absent', () => {

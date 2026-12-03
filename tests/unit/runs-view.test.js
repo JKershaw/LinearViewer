@@ -15,18 +15,18 @@ describe('buildRunCounts', () => {
 
   it('counts loops per issueIdentifier', () => {
     const loops = [
-      { issueIdentifier: 'LIN-1' },
-      { issueIdentifier: 'LIN-1' },
-      { issueIdentifier: 'LIN-2' }
+      { issueIdentifier: 'LIN-1', kind: 'implementation' },
+      { issueIdentifier: 'LIN-1', kind: 'review' },
+      { issueIdentifier: 'LIN-2', kind: 'research' }
     ];
     assert.deepEqual(buildRunCounts(loops), { 'LIN-1': 2, 'LIN-2': 1 });
   });
 
   it('skips records without an identifier', () => {
     const loops = [
-      { issueIdentifier: 'LIN-1' },
-      { issueIdentifier: '' },
-      { foo: 'bar' },
+      { issueIdentifier: 'LIN-1', kind: 'implementation' },
+      { issueIdentifier: '', kind: 'implementation' },
+      { foo: 'bar', kind: 'implementation' },
       null
     ];
     assert.deepEqual(buildRunCounts(loops), { 'LIN-1': 1 });

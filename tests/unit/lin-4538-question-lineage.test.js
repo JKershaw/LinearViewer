@@ -2,7 +2,7 @@
  * LIN-4538 (LIN-4529 P7a), finding-e035f93b: a question's standing is keyed by the asking run's LINEAGE, not its run id.
  *
  * A leftover, or a stage dispatched as a follow-up, is its own run inside the stage's lineage (lib/run-identity.js
- * runRecordIdFor), while its loop is grouped under the stage's root row (`lineageId`). Keyed by run id, an answered
+ * passIdFor), while its loop is grouped under the stage's root row (`lineageId`). Keyed by run id, an answered
  * leftover's question missed its loop: the observer sweep kept the row `blocked`, and Home never marked the loop waiting
  * while its question was open. These witnesses use the real records store (run records carry the lineage) and the
  * readers' own functions.

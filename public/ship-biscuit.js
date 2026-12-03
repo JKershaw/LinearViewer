@@ -184,7 +184,12 @@
       body: JSON.stringify({ window: win })
     })
       .then(function (res) {
-        return res.json().then(function (body) { return { ok: res.ok, status: res.status, body: body }; });
+        return res.json().then(function (body) {
+          // LIN-2712: the generate route is keepalive-armed; a failure after its flush arrives as a 200 carrying
+          // `statusCode`. window.settledStatus (public/common.js) reads it as that failure.
+          var status = window.settledStatus(res, body);
+          return { ok: status >= 200 && status <= 299, status: status, body: body };
+        });
       })
       .then(function (r) {
         if (!r.ok) {

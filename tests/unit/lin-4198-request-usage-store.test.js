@@ -310,10 +310,6 @@ describe('census: nothing outside the store reads the collection', () => {
     // LIN-4200 (beat 3): the D13 volume and timing measurement; read-only against production, scratch writes only on a local mongod.
     'scripts/lin-4200-d13-volume-timing.mjs',
     'tests/unit/lin-4198-request-usage-store.test.js',
-    // LIN-4626 (R3): the stored-key migration renames request-usage's step key and rebuilds its indexes, and its tests seed it.
-    'lib/stored-key-migration.js',
-    'tests/unit/lin-4626-stored-key-migration.test.js',
-    'tests/unit/lin-4626-three-shapes-characterization.test.js',
     'tests/unit/lin-4198-request-usage-mongod.test.js',
     // LIN-4212: the wake-posted lineage witnesses drive the store and the shared intake (both allowed) against real mongod.
     'tests/unit/lin-4212-wake-records-stranded.test.js',

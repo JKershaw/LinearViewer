@@ -184,7 +184,6 @@ const COLLECTION_CLASSES = {
   // No urlKey at all.
   'account-merge-events': 'N', 'account-workspaces': 'N', 'accounts': 'N', 'free-tier-usage': 'N',
   'harbour-feedback-tokens': 'N', 'scheduler-locks': 'N', 'email-magic-links': 'N', 'shares': 'N'
-  // LIN-4624 added 'wire-name-uses' (old wire-name counts); LIN-4627 retired its store with the old names.
 };
 
 describe('class guard: every collection is classified', () => {

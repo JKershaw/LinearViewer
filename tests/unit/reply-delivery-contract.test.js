@@ -570,3 +570,35 @@ test('deliverReply without a source leaves the comment URL byte-identical (no qu
   const comment = calls.find(c => String(c.url).includes('/api/comments/'));
   assert.match(String(comment.url), /\/api\/comments\/i1$/);
 });
+
+// ── LIN-2712: a refusal inside a keepalive-committed 200 is a dispatch failure ─────────────────────────────────────
+// POST /api/dispatch is keepalive-armed (lib/dispatch-entrance.js): after the flush a refusal arrives as HTTP 200 with
+// `{ error, statusCode }`. Before the fix postDispatch read `resp.ok` alone, so the comment was recorded, the dispatch
+// lost, and onDispatchOk fired: the one outcome this chain exists to tell apart.
+test('a flushed dispatch refusal is a partial failure carrying its status and error, not a delivered reply (LIN-2712)', async () => {
+  const { window } = makeSandbox((url) => {
+    if (String(url).includes('/api/comments/')) return jsonResponse(true, 201, { success: true });
+    return jsonResponse(true, 200, { error: 'Dispatch queue unavailable', code: 'QUEUE_DOWN', statusCode: 503 });
+  });
+  const { fired, handlers } = trackedHandlers();
+  await window.ReplyDelivery.deliverReply({ urlKey: 'w', issueId: 'i1', followUpTo: 'lp', target: 'cli' }, 'hello', handlers);
+  assert.equal(fired.onDispatchOk.length, 0, 'not delivered');
+  assert.equal(fired.onPartialFailure.length, 1, 'recorded, not delivered');
+  assert.equal(fired.onPartialFailure[0].e.message, 'Dispatch queue unavailable');
+  assert.equal(fired.onPartialFailure[0].e.code, 'QUEUE_DOWN');
+});
+
+test('an issueless flushed refusal reaches onDispatchFailed; a flushed 201 receipt is delivered (LIN-2712)', async () => {
+  const refused = makeSandbox(() => jsonResponse(true, 200, { error: 'Token expired or invalid', statusCode: 401 }));
+  const a = trackedHandlers();
+  await refused.window.ReplyDelivery.deliverReply({ urlKey: 'w', followUpTo: 'lp', target: 'cli', issueless: true }, 'hello', a.handlers);
+  assert.equal(a.fired.onDispatchFailed.length, 1);
+  assert.equal(a.fired.onDispatchFailed[0].message, 'Token expired or invalid');
+  assert.equal(a.fired.onDispatchOk.length, 0);
+
+  const receipt = makeSandbox(() => jsonResponse(true, 200, { success: true, id: 'd-1', statusCode: 201 }));
+  const b = trackedHandlers();
+  await receipt.window.ReplyDelivery.deliverReply({ urlKey: 'w', followUpTo: 'lp', target: 'cli', issueless: true }, 'hello', b.handlers);
+  assert.equal(b.fired.onDispatchOk.length, 1, 'statusCode 201 is the flushed receipt, a success');
+  assert.equal(b.fired.onDispatchFailed.length, 0);
+});

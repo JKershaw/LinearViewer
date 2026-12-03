@@ -2,7 +2,7 @@
  * Observation Page Client-Side Logic (LIN-595).
  *
  * The first-class autopilot Observation page. The poll source is the Mongo-only
- * sessionId-grouped feed (/api/dashboard/sessions) — the LIN-591 session spine, a
+ * runId-grouped feed (/api/dashboard/sessions) — the LIN-591 run spine, a
  * seed/epic with its descended + spun-off tasks — NOT the older per-task issue
  * grouping. Everything below is presentation:
  *
@@ -111,7 +111,7 @@ let openLoopIds = null;
 // The last rulings payload this page painted, so a view change repaints it at once.
 let lastRulings = null;
 // Standalone waiting runs the feed does not carry under the autopilot filter
-// (decision 8, LIN-3983): sessionId → session, from the sessions source, read on
+// (decision 8, LIN-3983): runId → run, from the sessions source, read on
 // its own slower timer so the feed's 5 s poll never pays for it.
 const standaloneWaitSupplement = new Map();
 const SUPPLEMENT_POLL_MS = 30000;
@@ -123,7 +123,7 @@ let supplementId = null;
 let archiveTotal = 0;                       // server-reported full archive size
 let archiveOffset = ARCHIVE_PAGE_SIZE;      // next offset to request via load-more
 let archiveLoading = false;
-const loadedArchiveIds = new Set();         // sessionIds pulled in via load-more
+const loadedArchiveIds = new Set();         // runIds pulled in via load-more
 
 // Live data + view state preserved across polls.
 const runIndex = new Map();            // runId → session payload
@@ -1195,6 +1195,11 @@ function ensureRunDetail(s) {
   ensureHydration(s);
 }
 
+/** Test seam (LIN-2712): the drill-down context state for a run ({ pending, graph, error }), or undefined. */
+function getContextState(runId) {
+  return contextState.get(runId);
+}
+
 async function ensureRunContext(s) {
   if (contextFetched.has(s.runId)) return;
   contextFetched.add(s.runId);
@@ -1206,6 +1211,9 @@ async function ensureRunContext(s) {
     const res = await fetch(`/workspace/${encodeURIComponent(urlKey)}/api/dashboard/session-context/${encodeURIComponent(s.runId)}`);
     if (!res.ok) throw new Error('context ' + res.status);
     const data = await res.json();
+    // LIN-2712: a failure inside a keepalive-committed 200 is a failed read (window.flushedFailureStatus, common.js).
+    const flushed = window.flushedFailureStatus(data);
+    if (flushed !== null) throw new Error('context ' + flushed);
     contextState.set(s.runId, { pending: false, graph: data.graph || null, error: false });
   } catch {
     contextState.set(s.runId, { pending: false, graph: null, error: true });
@@ -1379,13 +1387,16 @@ async function pollRuns() {
   const pollKey = feedKey();
   try {
     const res = await fetch(runsFeedUrl(urlKey));
-    if (res.status === 401) { window.location.href = '/logout'; return; }
-    if (!res.ok) { setPollStatus('● disconnected'); return; }
+    // Parse once, best-effort (a non-2xx body may not be JSON), then branch once on the settled status:
+    // LIN-2712, a failure inside a keepalive-committed 200 reads as the same failure before the flush.
+    const data = await res.json().catch(() => null);
+    const status = window.settledStatus(res, data);
+    if (status === 401) { window.location.href = '/logout'; return; }
+    if (status < 200 || status > 299) { setPollStatus('● disconnected'); return; }
     // Feed switched while this poll was in flight → its payload belongs to the old
     // feed; drop it (the switch already kicked a fresh poll for the new one).
     if (pollKey !== feedKey()) return;
 
-    const data = await res.json();
     const active = Array.isArray(data.active) ? data.active : [];
     const recent = Array.isArray(data.recent) ? data.recent : [];
     archiveTotal = Number.isFinite(data.recentTotal) ? data.recentTotal : recent.length;
@@ -1421,6 +1432,7 @@ async function loadMoreArchive() {
     const res = await fetch(runsFeedUrl(urlKey, `offset=${archiveOffset}&limit=${ARCHIVE_PAGE_SIZE}`));
     if (!res.ok) return;
     const data = await res.json();
+    if (window.flushedFailureStatus(data) !== null) return; // LIN-2712: a flushed failure is a failed read
     const page = Array.isArray(data.recent) ? data.recent : [];
     archiveTotal = Number.isFinite(data.recentTotal) ? data.recentTotal : archiveTotal;
     for (const s of page) {
@@ -1573,6 +1585,7 @@ async function pollWaitingSupplement() {
     // A failed read keeps the block as it was; it shows no banner.
     if (!res.ok || key !== feedKey()) return;
     const data = await res.json();
+    if (window.flushedFailureStatus(data) !== null) return; // LIN-2712: a flushed failure is a failed read too
     standaloneWaitSupplement.clear();
     for (const s of Array.isArray(data.active) ? data.active : []) {
       if (s.standalone) standaloneWaitSupplement.set(String(s.runId), s);
@@ -1600,11 +1613,13 @@ async function pollRulings() {
   const onRulingsTab = pollView === 'questions';
   try {
     const res = await fetch(rulingsUrl(urlKey));
-    if (res.status === 401) { window.location.href = '/logout'; return; }
-    if (!res.ok) { rulingsReadFailed(onRulingsTab); return; }
+    // Parse once, best-effort, then branch once on the settled status (LIN-2712: a flushed failure counts).
+    const data = await res.json().catch(() => null);
+    const status = window.settledStatus(res, data);
+    if (status === 401) { window.location.href = '/logout'; return; }
+    if (status < 200 || status > 299) { rulingsReadFailed(onRulingsTab); return; }
     if (pollView !== currentView) return; // view switched mid-flight — discard
 
-    const data = await res.json();
     lastRulings = Array.isArray(data.rulings) ? data.rulings : [];
     settleOpenLoopIds(Array.isArray(data.openLoopIds) ? new Set(data.openLoopIds) : null);
     if (onRulingsTab) {
@@ -1982,4 +1997,7 @@ export {
     pollCurrentView, pollRulings, pollWaitingSupplement, switchView, setFilter, runsFeedUrl, feedKey, rulingsUrl,
     getOpenLoopIds, setOpenLoopIds,
     lastRulingsRef, standaloneWaitSupplement, runIndex,
+    // LIN-2712: the drill-down context read and the archive page read, so a failure inside a keepalive-committed 200 is
+    // witnessed on each raw reader of an armed route.
+    ensureRunContext, getContextState, loadMoreArchive,
 };

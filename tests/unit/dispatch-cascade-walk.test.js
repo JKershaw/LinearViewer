@@ -105,7 +105,6 @@ test('expandCascadeAborts emits one plain abort per session, no sessionId (Obser
     assert.ok(abortItem.abortTo, 'carries an abortTo');
     assert.equal(abortItem.target, 'cli', 'inherits the cascade target');
     assert.equal(abortItem.reportsTo, null, 'no reportsTo → never enters the Observation feed');
-    assert.ok(!('sessionId' in abortItem), 'the retired sessionId is not answered (LIN-4627)');
     assert.notEqual(abortItem.kind, 'autopilot', 'not an autopilot kind → feed-notify gate stays shut');
     assert.equal(abortItem.cascade, false, 'emitted aborts are plain — the runner never sees cascade');
     assert.equal(abortItem.prompt, null, 'an abort carries no prompt');

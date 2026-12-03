@@ -237,13 +237,10 @@ the run records read this rule too (P4, LIN-4623).
 
 ## Old names and new names
 
-Behaviour landed first under the old stored names (P1 to P4), read through one accessor per field; the stored
-names changed in the renames (R1 to R4). **Since R3 (LIN-4626) the stored names are the new ones**: its migration
-(`lib/stored-key-migration.js`, run by `scripts/migrate-stored-keys-lin4626.mjs`) set every new key from the old one and
-built the new indexes, the code's table of stored keys then flipped, and the migration dropped the old indexes and keys.
-**Since R4 (LIN-4627) the old names are retired**: answers carry only the new names, and an input that still sends an old
-name is refused 422 `RETIRED_WIRE_NAME`, naming the new one (`lib/retired-wire-names.js`, the one table of them; the
-alias helpers and `lib/wire-names.js` are gone).
+The renames (R1 to R4, LIN-4624 to LIN-4627) are done. What is stored, read and answered uses only the new names
+below. The old names are retired: an input that sends one is treated like any other unknown field, and nothing maps
+an old name to a new one. The one-off migration that moved the stored keys has run and is gone (LIN-4633). The table
+says what each old name meant, for reading older tickets and documents.
 
 | Old | New |
 |---|---|
@@ -288,9 +285,6 @@ Kept as stored data, on purpose: the rollup cache's hashed slice keeps the key `
 (`hashRun`, lib/session-summary-cache.js). The key is inside the digest stored as every cached rollup's `inputHash`, so
 renaming it would regenerate every cached rollup (an LLM call each) and no reader would gain anything;
 `tests/unit/session-summary-cache.test.js` pins the digest of a fixed run.
-
-`RETIRED_CODE_NAMES` (`lib/retired-wire-names.js`) lists the retired function and module names, so the retired-names
-census fails if one comes back.
 
 ## What holds it in place
 

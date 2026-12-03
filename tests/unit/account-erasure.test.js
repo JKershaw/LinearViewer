@@ -127,9 +127,6 @@ describe('INVENTORY completeness (Done-when 5)', () => {
   });
 
   // LIN-4198 adds one INDEX_SPECS collection (the per-request usage store): 56 -> 57.
-  // LIN-4624 moves the bound 62 -> 63: wire-name-uses (the durable old wire-name counts; a `leave` row).
-  // LIN-4627 moves it back 63 -> 62: the old wire names retired, and their count's store with them. Nothing reads or
-  // writes wire-name-uses now; its documents (instance-wide counts, no person or workspace data) are left in place.
   // LIN-4493 moves the bound 59 -> 62: records, records-refs and records-query-log (their INVENTORY rows, lib/account-erasure.js).
   // LIN-4234 moves the bound 57 -> 59: usage-snapshot-intake (its INVENTORY row, added here) and `shares`
   // (lib/drop-shares-collection.js, retired, already a `leave` row). `shares` enters because the derived

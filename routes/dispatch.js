@@ -21,7 +21,7 @@
  */
 
 import { Router } from 'express';
-import { createHeartbeatIngest, tokenValidationOptions } from '../lib/consumer-heartbeat-ingest.js';
+import { createHeartbeatIngest, tokenValidationOptions, DISPATCH_HEARTBEAT_PATH } from '../lib/consumer-heartbeat-ingest.js';
 import { badRequest, jsonError, keepaliveError, notFound, unauthorized, serviceUnavailable, replyStoreFault } from '../lib/errors.js';
 import rateLimit from 'express-rate-limit';
 import fs from 'fs';
@@ -43,7 +43,6 @@ import { provisionResumeCredential, isStructuralGrantRefusal } from '../lib/prox
 import { BOOTSTRAP_TOKEN_TTL_SECONDS } from '../lib/proxy-tokens.js';
 import { READ_WRITE } from '../lib/proxy-scopes.js';
 import { validateFeedbackBody } from '../lib/dispatch-feedback-validation.js';
-import { WIRE_INPUTS, retiredNameRefusal } from '../lib/retired-wire-names.js';
 import { UUID_REGEX } from '../lib/dispatch-validation.js';
 import { buildWakeCredentialProvisioner } from '../lib/wake-credential.js';
 import { readHaltForPoll, projectHaltForPoll, POLL_HALT_READ_TIMEOUT_MS } from '../lib/poll-halt.js';
@@ -1663,9 +1662,9 @@ export function createDispatchRoutes({ dispatchQueueStore, dispatchTokenStore, w
    * handler with POST /api/proxy/runner/heartbeat. Writes only to the
    * `consumer-heartbeats` store, never to runner or session state.
    */
-  router.post('/api/dispatch/heartbeat', heartbeatLimiter, authenticateDispatchToken, createHeartbeatIngest({
+  router.post(DISPATCH_HEARTBEAT_PATH, heartbeatLimiter, authenticateDispatchToken, createHeartbeatIngest({
     store: consumerHeartbeatStore,
-    endpoint: '/api/dispatch/heartbeat',
+    endpoint: DISPATCH_HEARTBEAT_PATH,
     identify: (req) => ({ urlKey: req.dispatchUrlKey, tokenId: req.dispatchTokenId ?? null })
   }));
 
@@ -1733,9 +1732,6 @@ export function createDispatchRoutes({ dispatchQueueStore, dispatchTokenStore, w
     // Shared, extracted validator (lib/dispatch-feedback-validation.js) — the
     // runner feedback route reuses these exact rules rather than forking them
     // (LIN-3035/LIN-3130). Validation order and error contracts are unchanged.
-    // LIN-4627 (R4): a retired wire name first (lib/retired-wire-names.js), as the runner feedback route does: 422 naming `stepId`.
-    const refused = retiredNameRefusal(WIRE_INPUTS.DISPATCH_FEEDBACK, req.body);
-    if (refused) return jsonError(res, refused.status, refused.error, { code: refused.code, retired: refused.retired, use: refused.use });
     const validation = validateFeedbackBody(req.body);
     if (validation.error) {
       // LIN-4541: a retired decision kind (a stale DECISION:/WITHDRAW: client) is a 422 naming POST /api/proxy/records.
