@@ -39,3 +39,7 @@
 - The real Jira client throws `status: 404` for a missing issue; the fake returns null. A provider read whose
   route answers `404 Issue not found` on null catches that 404 and returns null (`_getIssueOrNull` in
   `lib/providers/jira/index.js`), and its test drives a throwing stub, since the fake alone passes either way. (LIN-4645.)
+- A relation's `type` reads source to target in both lists (Linear's model): "B blocks A" is an inverse `blocks` on A
+  with `issue: B`. So a Jira link takes its type's OUTWARD phrase on either side, never the inward one, which would
+  reverse it on an inverse relation (the LIN-4645 plan's own example did). `jiraIssueLinks` in
+  `lib/providers/jira/index.js` is the one mapper. (LIN-4645.)

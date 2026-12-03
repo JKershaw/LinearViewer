@@ -330,6 +330,9 @@ describe('JiraProvider capability profile', () => {
     assert.equal(p.supports('fetchRecommendationContext'), true, 'LIN-1910 — recap/brief/recommend/task-chat')
     assert.equal(p.supports('fetchIssueFields'), true, 'backs the dashboard lazy per-issue detail load, LIN-442')
     assert.equal(p.supports('fetchProjectsList'), true, 'LIN-1886 Step 2')
+    // LIN-4645: the agent API's issue and relations reads.
+    assert.equal(p.supports('issueDetail'), true)
+    assert.equal(p.supports('relations'), true)
     // LIN-4451: createIssue is implemented (the project is the team, the epic is projectId).
     assert.equal(p.supports('createIssue'), true)
     assert.equal(p.supports('updateIssue'), true)
