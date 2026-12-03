@@ -144,8 +144,9 @@ describe('LIN-1373 real-refresh integration witness (unstubbed refreshAccessToke
         storeCalls.push({ accountId, urlKey, credential });
         durableRecords.set(`${accountId}::${urlKey}`, credential);
       },
-      // LIN-1546: optimistic CAS — writes only if the stored refreshToken still
-      // matches the witness (it does here; no concurrent rotation in this test).
+      // LIN-1546: optimistic CAS — writes only if the stored record is still the
+      // one observed (an unstamped row here, so its refreshToken; LIN-4659); it
+      // is, as there is no concurrent rotation in this test.
       async putIfUnchanged(accountId, urlKey, observed, next) {
         const key = `${accountId}::${urlKey}`;
         const current = durableRecords.get(key);

@@ -225,7 +225,7 @@ describe('LIN-3278 — stale Connection mirror vs authoritative owner record', (
       return connectionStore;
     }
 
-    test('repairs when the observed token still matches', async () => {
+    test('repairs when the observed row is unchanged', async () => {
       const store = await storeRow(STALE, 1);
       const observed = await store.readConnectionById(CONNECTION_ID);
       assert.equal(await store.mirrorCredentialIfUnchanged(CONNECTION_ID, observed, { token: HEALTHY, tokenExpiresAt: 2 }), true);

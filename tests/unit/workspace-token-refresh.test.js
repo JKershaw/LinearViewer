@@ -107,10 +107,13 @@ function fakeStore(seed = {}) {
       calls.push({ accountId, urlKey, credential });
       records.set(`${accountId}::${urlKey}::${credential.provider || 'linear'}`, credential);
     },
-    // LIN-1546: optimistic CAS. Models the real store — writes (and records the
-    // landed write into `calls`, so the existing "the durable write landed"
-    // assertions keep observing it) ONLY when the stored refreshToken still
-    // equals `expected`; a miss returns false and records nothing.
+    // LIN-1546: optimistic CAS. Models the real store on a row with no stamp
+    // yet (LIN-4659: this fake never mints one, so the store's unstamped-row
+    // rule applies — the stored refreshToken must still equal the observed
+    // record's) — writes (and records the landed write into `calls`, so the
+    // existing "the durable write landed" assertions keep observing it) ONLY on
+    // a match; a miss returns false and records nothing. The stamp rule itself
+    // is witnessed on a real engine in tests/unit/lin-4659-revision-stamp-cas.test.js.
     async putIfUnchanged(accountId, urlKey, observed, next) {
       const key = `${accountId}::${urlKey}::${next.provider || 'linear'}`;
       const current = records.get(key);
