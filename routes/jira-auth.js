@@ -163,7 +163,8 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
    * abandons sends no further request, so nothing runs to clear it. Its
    * `jiraPending` — the short-lived access token included — lives until the
    * session expires, the next successful sign-in replaces it, or the next
-   * callback overwrites it. That is allowed deliberately: the access token
+   * callback that reaches the pick replaces it (a callback that refuses or
+   * fails before then leaves it in place). That is allowed deliberately: the access token
    * expires on its own (`expiresIn`, an hour at Atlassian), it is the same
    * class of credential session workspaces already hold, and nothing rotates
    * against it, so it cannot go stale in a way that costs a later refresh. The
@@ -653,20 +654,16 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
       { name: myself.displayName ?? null }
     )
     if (!established.ok) {
-      // LIN-2340, and read the next sentence before trusting the ticket: the
-      // leak it describes is NOT reachable here today. `jiraPending.refreshToken`
-      // has exactly one writer in this file, and it is gated on
-      // `mode === 'new' && sites.length > 1` — while this branch is reached
-      // only when `mode !== 'new'` (the `new` arm returns into
-      // `completeJiraNewLogin` above). On the single-site add-source path the
-      // token is a function ARGUMENT and never touches the session at all. So
-      // on this exit there has never been anything to drop.
-      //
-      // The refresh-token drop is therefore DEFENCE IN DEPTH, not a fix for a
-      // live leak: the safety of this exit would otherwise rest on a gate
-      // three hundred lines away. LIN-2642 widened it to the whole pending
-      // pick, which DOES hold a credential here — the short-lived access
-      // token — and matches every sibling exit (`abandonPendingPick`).
+      // This exit drops the WHOLE pending pick (`abandonPendingPick`), like every
+      // sibling exit that answers without finishing it. History: LIN-2340 first
+      // dropped only `jiraPending.refreshToken` here as defence in depth — that
+      // token has exactly one writer in this file, gated on
+      // `mode === 'new' && sites.length > 1`, while this branch is reached only
+      // when `mode !== 'new'`, so it is normally absent here; the drop kept this
+      // exit from resting on a gate three hundred lines away. LIN-2642 widened it
+      // to the whole pick, which DOES hold a credential here — the short-lived
+      // access token — and also clears the refresh token wherever a relaxed gate
+      // could put one.
       //
       // Unconditional, and above the identity clear. Token residue is a
       // different class from the stale-accountId one LIN-2300 closed on this
