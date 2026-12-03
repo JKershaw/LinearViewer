@@ -257,6 +257,18 @@ describe('LIN-3854: proxy model routing', () => {
         expected += (src.match(/router\.(?:post|put|patch|delete)\(/g) || []).length;
         const consts = {};
         for (const m of src.matchAll(/^\s*const\s+([A-Za-z_$][\w$]*)\s*=\s*(?:'([^']*)'|`([^`]*)`)\s*;?\s*$/gm)) consts[m[1]] = m[2] ?? m[3];
+        // A const imported by name from a sibling module (`import { A, B } from '../lib/x.js'`) is
+        // read from that module's `export const NAME = '...'`; one it cannot find stays unresolved
+        // and fails the sweep below (LIN-3636: the heartbeat path lives in one exported const).
+        for (const im of src.matchAll(/^import\s*\{([^}]*)\}\s*from\s*'(\.\.?\/[^']+)'\s*;?\s*$/gm)) {
+          const names = im[1].split(',').map((x) => x.trim()).filter((x) => /^[A-Za-z_$][\w$]*$/.test(x));
+          let dep;
+          try { dep = readFileSync(join(dir, im[2]), 'utf8'); } catch { continue; }
+          for (const n of names) {
+            const ex = dep.match(new RegExp(`^export\\s+const\\s+${n.replace(/\$/g, '\\$')}\\s*=\\s*(?:'([^']*)'|\`([^\`]*)\`)\\s*;?\\s*$`, 'm'));
+            if (ex) consts[n] = ex[1] ?? ex[2];
+          }
+        }
         const resolve = (expr) => {
           const lit = expr.match(/^(?:'([^']*)'|`([^`]*)`)$/);
           if (lit) return (lit[1] ?? lit[2]).replace(/\$\{([A-Za-z_$][\w$]*)\}/g, (_, n) => { if (!(n in consts)) throw new Error(`${f}: unresolved \${${n}}`); return consts[n]; });
@@ -278,6 +290,7 @@ describe('LIN-3854: proxy model routing', () => {
       assert.ok(registrations > 30, 'the sweep must find the real surface, never pass on a thin one');
       assert.ok(urls.includes(`${BASE}/jobs/x`), 'this route\'s own template-literal registrations are swept');
       assert.ok(urls.some((u) => u.endsWith('/dispatch/halt')), 'a const-named route is swept');
+      assert.ok(urls.some((u) => u.endsWith('/runner/heartbeat')), 'an imported-const route is swept');
     });
 
     test('behavioural: every proxy write route, sent the toggle, leaves it off', async () => {

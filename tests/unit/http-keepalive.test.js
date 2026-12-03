@@ -18,6 +18,7 @@ import {
   armKeepalive, armSseKeepalive, clientGoneSignal, requestArrivedAt,
   FIRST_BYTE_TARGET_MS, HEARTBEAT_INTERVAL_MS
 } from '../../lib/http-keepalive.js';
+import { loadCommonWindow } from '../fixtures/client-common.js';
 
 function makeRes(headers = null) {
   const res = new EventEmitter();
@@ -291,5 +292,115 @@ describe('clientGoneSignal', () => {
     assert.equal(await Promise.race([aborted, new Promise(r => setTimeout(() => r(false), 1500))]), true);
     server.closeAllConnections?.();
     await new Promise(r => server.close(r));
+  });
+});
+
+// LIN-2712: once the flush has committed HTTP 200, a late failure rides inside it as `{...body, statusCode}`. The browser's
+// window.api must read that as the same failure it would have thrown before the flush. Real server, real flush, real
+// window.api (all of public/common.js in a vm, as the page loads it), real fetch.
+describe('a failure after the flush, read by the browser (LIN-2712)', () => {
+  /** public/common.js in a vm (tests/fixtures/client-common.js) over the given fetch; returns its window. */
+  function commonWindow(fetchImpl) {
+    const w = loadCommonWindow();
+    w.fetch = fetchImpl;
+    w.location = { href: '/page' };
+    return w;
+  }
+
+  async function lateServer() {
+    const app = express();
+    // Each route arms with a 10ms first byte and replies at 60ms: the reply always lands after the flush.
+    const late = (status, body) => (req, res) => {
+      const ka = armKeepalive(res, { delayMs: 10, intervalMs: 1000 });
+      setTimeout(() => ka.send(status, body), 60);
+    };
+    app.get('/late-503', late(503, { error: 'AI unavailable' }));
+    app.get('/late-401', late(401, { error: 'Token expired or invalid' }));
+    app.get('/late-201', late(201, { id: 'd-1', status: 'queued' }));
+    app.get('/late-200', late(200, { rows: [] }));
+    app.get('/early-503', (req, res) => armKeepalive(res, { delayMs: 10_000 }).send(503, { error: 'AI unavailable' }));
+    app.get('/early-200', (req, res) => armKeepalive(res, { delayMs: 10_000 }).send(200, { rows: [] }));
+    const server = app.listen(0, '127.0.0.1');
+    await new Promise(r => server.once('listening', r));
+    const base = `http://127.0.0.1:${server.address().port}`;
+    return {
+      base,
+      async close() { server.closeAllConnections?.(); await new Promise(r => server.close(r)); }
+    };
+  }
+
+  const plain = (v) => JSON.parse(JSON.stringify(v));
+
+  test('the wire: a late failure is an HTTP 200 whose body carries statusCode (the shape the client must read)', async () => {
+    const srv = await lateServer();
+    try {
+      const res = await fetch(`${srv.base}/late-503`);
+      assert.equal(res.status, 200, 'the flush committed 200');
+      assert.deepEqual(JSON.parse(await res.text()), { error: 'AI unavailable', statusCode: 503 });
+    } finally { await srv.close(); }
+  });
+
+  test('window.api throws a flushed 503 exactly as it throws the same 503 before the flush', async () => {
+    const srv = await lateServer();
+    try {
+      const w = commonWindow(fetch);
+      const caught = async (path) => {
+        try { await w.api(`${srv.base}${path}`); } catch (err) { return err; }
+        assert.fail(`${path} resolved; a failure must throw`);
+      };
+      const late = await caught('/late-503');
+      const early = await caught('/early-503');
+      assert.equal(late.status, 503);
+      assert.equal(late.message, 'AI unavailable');
+      assert.equal(late.message, early.message);
+      assert.equal(late.body.error, 'AI unavailable');
+    } finally { await srv.close(); }
+  });
+
+  test('a flushed 401 redirects by default, and throws a branchable 401 with on401:false', async () => {
+    const srv = await lateServer();
+    try {
+      const w = commonWindow(fetch);
+      await assert.rejects(w.api(`${srv.base}/late-401`), (err) => err.status === 401);
+      assert.equal(w.location.href, '/logout', 'redirected as a pre-flush 401 is');
+      const w2 = commonWindow(fetch);
+      await assert.rejects(w2.api(`${srv.base}/late-401`, { on401: false }), (err) => err.status === 401 && err.body.error === 'Token expired or invalid');
+      assert.equal(w2.location.href, '/page', 'on401:false does not redirect');
+    } finally { await srv.close(); }
+  });
+
+  test('a flushed 201 receipt (lib/dispatch-entrance.js) and a flushed or unflushed 200 resolve unchanged', async () => {
+    const srv = await lateServer();
+    try {
+      const w = commonWindow(fetch);
+      assert.deepEqual(plain(await w.api(`${srv.base}/late-201`)), { id: 'd-1', status: 'queued', statusCode: 201 });
+      assert.deepEqual(plain(await w.api(`${srv.base}/late-200`)), { rows: [] });
+      assert.deepEqual(plain(await w.api(`${srv.base}/early-200`)), { rows: [] });
+    } finally { await srv.close(); }
+  });
+
+  test('a flushed failure toasts with toastOnError, as a pre-flush one does', async () => {
+    const srv = await lateServer();
+    try {
+      const w = commonWindow(fetch);
+      const toasts = [];
+      w.toast = (msg, opts) => toasts.push([msg, opts.type]);
+      await assert.rejects(w.api(`${srv.base}/late-503`, { toastOnError: true }));
+      assert.deepEqual(plain(toasts), [['AI unavailable', 'error']]);
+    } finally { await srv.close(); }
+  });
+
+  test('flushedFailureStatus reads by value: an integer outside 2xx, and nothing else', () => {
+    const { flushedFailureStatus } = commonWindow(fetch);
+    for (const code of [401, 404, 422, 429, 500, 502, 503]) assert.equal(flushedFailureStatus({ error: 'x', statusCode: code }), code);
+    for (const code of [200, 201, 204]) assert.equal(flushedFailureStatus({ statusCode: code }), null, `${code} is success`);
+    assert.equal(flushedFailureStatus({ error: 'x' }), null, 'absent');
+    assert.equal(flushedFailureStatus({ statusCode: '503' }), null, 'a string is not a status');
+    assert.equal(flushedFailureStatus({ statusCode: 503.5 }), null, 'not an integer');
+    assert.equal(flushedFailureStatus(null), null);
+    assert.equal(flushedFailureStatus(undefined), null);
+    assert.equal(flushedFailureStatus([{ statusCode: 503 }]), null, 'an array body');
+    assert.equal(flushedFailureStatus(503), null, 'a non-object body');
+    assert.equal(flushedFailureStatus('{"statusCode":503}'), null, 'a string body');
   });
 });

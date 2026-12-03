@@ -48,6 +48,7 @@ import http from 'node:http';
 import { credentialStore, exchangeBootstrap, startBroker, BROKER_HOST } from '../../lib/runner-kit/broker.mjs';
 import { SESSION_TARGETS as HARBOUR_SESSION_TARGETS } from '../../lib/dispatch-targets.js';
 import { HALT_MODES } from '../../lib/workspace-halt.js';
+import { RUNNER_HEARTBEAT_PATH, DISPATCH_HEARTBEAT_PATH } from '../../lib/consumer-heartbeat-ingest.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CONTRACT_PATH = path.join(ROOT, 'lib', 'runner-kit', 'contract.json');
@@ -58,7 +59,9 @@ const TABLE = JSON.parse(fs.readFileSync(CONTRACT_PATH, 'utf8'));
 // re-copied there would go unnoticed on this side without this tripwire.
 // LIN-4624: version 2 (the step is `stepId`); simple-dispatcher re-copies and re-pins it in LIN-4625.
 // LIN-4627: version 3 (a runner sends only the new names; LIN-4633 removed Harbour's old-name refusal); simple-dispatcher re-copies and re-pins it in LIN-4627's SD change.
-const CONTRACT_SHA256 = '993a72343ef828bfff49676fc726c6a4857cfe5b627d92bf6fcac6e95e011fa7';
+// LIN-3636: the `heartbeat` row's kit and difference cells (the kit is deliberately not a producer); `sd` and
+// `version` are unchanged. simple-dispatcher re-copies from the merged commit and re-pins.
+const CONTRACT_SHA256 = '3ebd5a1ef370ba8c44927ad5bb1742d80209d79de68484b0379378863af79dc7';
 
 const OWNER = 'acct-owner-1111';
 const NOW = Date.parse('2026-10-18T12:00:00.000Z');
@@ -206,6 +209,36 @@ async function kitStoreOutcome(row) {
     if (message === null) return 'no error';
     return /retry/.test(message) && !/already taken, or gone/.test(message) ? 'retry' : `unexpected: ${message}`;
   } finally { s.cleanup(); }
+}
+
+// LIN-3636: the kit is deliberately not a consumer-heartbeat producer. The witness, in the contract's
+// vocabulary: drive every kit command that talks to Harbour on its own (`wait`, whose loop also refreshes the
+// kit's local runner.heartbeat file; `take` of a fresh item; `status`) through a recording fetch, and read the
+// kit's own sources for either heartbeat door. Any request to, or any naming of, a heartbeat route reads `sent`;
+// the absence of both reads `not sent`. The broker's forwards are the agent's requests, not the kit's, so they
+// are not driven here.
+const KIT_SOURCES = ['runner.mjs', 'broker.mjs'].map((f) => path.join(ROOT, 'lib', 'runner-kit', f));
+const HEARTBEAT_DOORS = [RUNNER_HEARTBEAT_PATH, DISPATCH_HEARTBEAT_PATH];
+async function kitHeartbeatOutcome(row, { sources = KIT_SOURCES } = {}) {
+  const named = sources.filter((f) => HEARTBEAT_DOORS.some((door) => fs.readFileSync(f, 'utf8').includes(door)));
+  if (named.length) return `sent: ${named.map((f) => path.basename(f)).join(', ')} names a heartbeat route`;
+  const fresh = { ...itemFor({ route: 'fresh' }), repo: 'no-such-repo-dir' };
+  const s = setup(fresh);
+  const urls = [];
+  const fetchImpl = async (url, init) => {
+    urls.push(String(url));
+    if (String(url).includes('/runner/poll')) return new Response(JSON.stringify({ items: [] }), { status: 200 });
+    return s.fetchImpl(url, init);
+  };
+  try {
+    const deps = { home: s.home, cwd: ROOT, fetchImpl, now: () => Date.now() };
+    await runCommand(['wait', '--url-key', 'acme'], { ...deps, waitPollMs: 10, waitHeartbeatMs: 10, waitCapMs: 60 });
+    await runCommand(['take', fresh.id, '--url-key', 'acme'], deps).catch(() => {});
+    await runCommand(['status', '--url-key', 'acme'], deps);
+  } finally { s.cleanup(); }
+  if (!urls.some((u) => u.includes('/runner/poll'))) return 'unexpected: wait never polled, so nothing was driven';
+  const beats = urls.filter((u) => HEARTBEAT_DOORS.some((door) => new URL(u).pathname.startsWith(door)));
+  return beats.length ? `sent to ${beats[0]}` : 'not sent: the kit is deliberately not a heartbeat producer (LIN-3636)';
 }
 
 const isDir = (repo) => (dir) => repo === 'found' && dir === path.join(ROOT_DIR, 'found');
@@ -356,7 +389,7 @@ function kitFor(row) {
     case 'store':
       return kitStoreOutcome(row);
     case 'heartbeat':
-      return 'not sent (the runner-kit producer, POST /api/proxy/runner/heartbeat, is a follow-up)';
+      return kitHeartbeatOutcome(row);
     // LIN-4557: SD's keyed retry of a run's words. LIN-4561: the kit's own keyed sender, driven the same way.
     case 'keyed-feedback':
       return kitKeyedFeedbackOutcome(row);
@@ -504,6 +537,18 @@ describe('contract table shape', () => {
       assert.equal(row.harbour, row.sd, `${name}: the PR readers agree`);
       assert.ok(sentinel.some((s) => s.item.message === row.item.message), `${name}: no sentinel twin on the same message`);
     }
+  });
+
+  // LIN-3636: the heartbeat witness can read `sent`, so its `not sent` is a reading, not a constant.
+  test('the heartbeat witness reads sent when a kit source names a heartbeat door', async () => {
+    const dir = fs.mkdtempSync(path.join(fs.existsSync('/tmp') ? '/tmp' : os.tmpdir(), 'rkc-hb-'));
+    try {
+      for (const door of HEARTBEAT_DOORS) {
+        const f = path.join(dir, 'runner.mjs');
+        fs.writeFileSync(f, `await fetch(base + '${door}', { method: 'POST' });\n`);
+        assert.equal(await kitHeartbeatOutcome({}, { sources: [f] }), 'sent: runner.mjs names a heartbeat route', door);
+      }
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
 
   // LIN-3650: adding a mode to HALT_MODES fails here until the table says what each side does with it.
