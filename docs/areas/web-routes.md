@@ -23,3 +23,6 @@ Area notes for `web-routes` in the registry. Format and rules: README.md.
   code] }` on Settings, because `routes/settings.js` indexed its table directly in two places. Now `changeErrorText`
   is the only read (LIN-3589). `routes/auth.js` (its OAuth error table) and
   `lib/components/dispatch-no-job.js` (`noJobNoticeOf`, `?no_job_error=` and `?no_job=`) still index their tables directly.
+- A seed seam in `routes/test.js` that clears account preferences must run after `establishAccount`: each spec opens a
+  fresh browser context with no account until that call, and the account is the same on every seed of a urlKey, so a
+  clear placed before it never reaches the last spec's choice (LIN-4643 found the team clear had this gap).
