@@ -115,7 +115,7 @@ export function buildErasureSeed(inventory, { person = PERSON, bystander = BYSTA
           doc.refreshToken = SENTINELS.tokenHash;
         } else if (c === 'user-preferences') {
           doc._id = account;
-          doc.preferences = { selectedTeamByWorkspace: { [home.urlKey]: 'team-1' } };
+          doc.preferences = { selectedTeamByWorkspace: { [home.urlKey]: 'team-1' }, selectedAssigneeByWorkspace: { [home.urlKey]: 'Seed Person' } };
         } else if (c === 'email-magic-links') {
           doc.emailNorm = tenant === 'person' ? person.email : bystander.email;
           doc.linkToAccountId = null;

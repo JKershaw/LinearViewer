@@ -23,3 +23,10 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
   (`tests/unit/lin-4073-pat-production-guard.test.js` fails on `process.env.LINEAR_ACCESS_TOKEN` in `server.js`). A test
   that boots `server.js` takes its port and wait helpers from `tests/unit/helpers/server-boot.js`, and points
   `DOTENV_CONFIG_PATH` at a missing file so a developer's `.env` token cannot leak in.
+- A per-workspace map in `lib/user-preferences.js` that one request may write beside another (the team and assignee
+  filters) goes through `setWorkspaceMapEntry`, one key per write: two overlapping whole-document read-merge-writes for
+  one account lose one (LIN-4643, reproduced on real MangoDB). The urlKey becomes a dotted path, so it must pass
+  `validateWorkspaceUrlKey`. A map that keeps a person's data under a workspace key also joins `PREFS_MAPS` in
+  `lib/account-erasure.js` and the maps in `scripts/dry-run-urlkey-duplicates.mjs`; their tests catch a missing map only
+  when the seed carries it, so seed it. Test the store on `tests/fixtures/mango-tmpdir.js`: an inline double doing
+  `Object.assign(doc, update.$set)` stores a dotted key literally.

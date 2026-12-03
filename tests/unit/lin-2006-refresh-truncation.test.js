@@ -208,6 +208,8 @@ async function runPrimaryDashboardRoute({ fetchResult }) {
     // unfiltered default since this suite only proves `truncated` threading.
     getProviderForWorkspace: () => ({ supports: () => false }),
     getWorkspaceCallScope: () => ({}),
+    // LIN-4643: the route asks resolveAssigneeChoice for the choice (the URL's, or the remembered one); nothing remembered.
+    resolveAssigneeChoice: async () => undefined,
     resolveAssigneeSelection: async () => ({ selectedAssignee: 'all', resolvedAssigneeName: null }),
     // LIN-4104 D2: the primary route reads the filled run button once per load; a workspace with no dispatch fills Next step.
     readFilledRung: async () => { calls.filledRungReads++; return 'next-step'; }, taskModeStore: null, accountStore: null,

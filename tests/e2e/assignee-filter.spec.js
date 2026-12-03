@@ -155,6 +155,80 @@ test.describe('LIN-2550 — an unmatched assignee degrades the board AND the lab
   });
 });
 
+// LIN-4643 — the chosen assignee is remembered per person per workspace, like the team filter: a bare Home or Backlog
+// URL (a new tab, the rail link, the next day) applies it until the person picks again. `all` clears it. The seed
+// reset (/test/set-local-session) clears it, so each test starts unfiltered.
+test.describe('LIN-4643 — the assignee choice is remembered', () => {
+  test.beforeEach(async ({ page, seedLocal, localWorkerUrlKey }) => {
+    await seedLocal(assigneeFilterLocalSeed(localWorkerUrlKey));
+    await page.goto(`/workspace/${localWorkerUrlKey}/`);
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('#assignee-toggle')).toHaveText('all');
+  });
+
+  async function pick(page, assignee) {
+    await page.locator('#assignee-toggle').click();
+    await page.locator(`#assignee-options .nav-option[data-assignee="${assignee}"]`).click();
+    await page.waitForLoadState('networkidle');
+  }
+
+  async function bare(page, path) {
+    await page.goto(path);
+    await page.waitForLoadState('networkidle');
+  }
+
+  test('a name picked on Home is applied again on a bare Home URL, rows and selector', async ({ page, localWorkerUrlKey }) => {
+    await pick(page, 'Other User');
+    await bare(page, `/workspace/${localWorkerUrlKey}/`);
+    await expect(page.locator('#assignee-toggle')).toHaveText('Other User');
+    await expect(page.locator('#assignee-options .nav-option[data-assignee="Other User"]')).toHaveClass(/selected/);
+    // The Backlog fold is fetched from the bare URL (/api/home-rows): it filters as the page does.
+    await openFolds(page);
+    await expect(page.locator('.line[data-identifier="FILT-5"]').first()).toBeAttached();
+    await expect(page.locator('.line[data-identifier="FILT-6"]')).toHaveCount(0);
+  });
+
+  test('a name picked on Backlog is applied on a bare Backlog URL', async ({ page, localWorkerUrlKey }) => {
+    await bare(page, `/workspace/${localWorkerUrlKey}/backlog`);
+    await openFolds(page);
+    // Control: unfiltered, Backlog lists FILT-6 (an unassigned Backlog-state task).
+    await expect(page.locator('.line[data-section="project"][data-identifier="FILT-6"]')).toBeAttached();
+    await pick(page, 'Other User');
+    await bare(page, `/workspace/${localWorkerUrlKey}/backlog`);
+    await expect(page.locator('#assignee-toggle')).toHaveText('Other User');
+    await openFolds(page);
+    // Other User's one task (FILT-5, Todo) is Home's Up next, not a Backlog row; the filter shows as FILT-6 gone.
+    await expect(page.locator('.line[data-section="project"][data-identifier="FILT-6"]')).toHaveCount(0);
+  });
+
+  test('`me` is remembered and applied on a bare load', async ({ page, localWorkerUrlKey }) => {
+    await pick(page, 'me');
+    await bare(page, `/workspace/${localWorkerUrlKey}/backlog`);
+    await expect(page.locator('#assignee-toggle')).toHaveText('me');
+    await openFolds(page);
+    await expect(page.locator('.line[data-section="project"][data-identifier="FILT-5"]')).toHaveCount(0);
+  });
+
+  test('`all` clears it: a later bare load is unfiltered', async ({ page, localWorkerUrlKey }) => {
+    await pick(page, 'Other User');
+    await pick(page, 'all');
+    await bare(page, `/workspace/${localWorkerUrlKey}/`);
+    await expect(page.locator('#assignee-toggle')).toHaveText('all');
+    await openFolds(page);
+    for (const identifier of ['FILT-5', 'FILT-6']) {
+      await expect(page.locator(`.line[data-identifier="${identifier}"]`).first()).toBeAttached();
+    }
+  });
+
+  // The local provider has no teams, so the team half is the unit witness's (lin-4643-remembered-assignee-store): here,
+  // a load that also persists a team does not lose the assignee written beside it.
+  test('a load carrying ?team= and ?assignee= keeps the assignee', async ({ page, localWorkerUrlKey }) => {
+    await bare(page, `/workspace/${localWorkerUrlKey}/?team=11111111-1111-4111-8111-111111111111&assignee=Other%20User`);
+    await bare(page, `/workspace/${localWorkerUrlKey}/`);
+    await expect(page.locator('#assignee-toggle')).toHaveText('Other User');
+  });
+});
+
 // LIN-2529 AC2: a second spec on a NON-viewer-capable provider, confirming the
 // `me` row is absent — proving the absence is gated on canFilterByMe, not on
 // an empty assignees list (GitHub issue #1 carries assignee: {login:'octocat'},

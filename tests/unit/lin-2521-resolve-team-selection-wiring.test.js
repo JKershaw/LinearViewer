@@ -157,7 +157,8 @@ describe('LIN-2526 — resolveAssigneeSelection is threaded the same way teamId 
     // for canFilterByMe) rather than re-deriving it inline, so it matches a
     // slightly different call shape than the other four routes.
     const genericCallSites = [...SERVER_SRC.matchAll(/const assigneeState = await resolveAssigneeSelection\(req, getProviderForWorkspace\(workspace\), getWorkspaceCallScope\(workspace\)\);/g)];
-    const dashboardCallSites = [...SERVER_SRC.matchAll(/const assigneeState = await resolveAssigneeSelection\(req, provider, getWorkspaceCallScope\(workspace\)\);/g)];
+    // LIN-4643: those three also hand in the remembered choice (resolveAssigneeChoice) as a fourth argument.
+    const dashboardCallSites = [...SERVER_SRC.matchAll(/const assigneeState = await resolveAssigneeSelection\(req, provider, getWorkspaceCallScope\(workspace\), assigneeChoice\);/g)];
     const total = genericCallSites.length + dashboardCallSites.length;
     assert.equal(total, 7, `expected 7 resolveAssigneeSelection call sites (dashboard, swipe, swim, ship, roadmap, home-rows, backlog), found ${total}`);
     // The dashboard, the Home rows route and the backlog page all reuse their provider local (each needs it for the page's own filter).

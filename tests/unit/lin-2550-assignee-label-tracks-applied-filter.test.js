@@ -131,6 +131,8 @@ function baseContext(calls, appliedAssigneeName, assigneeState) {
     handleUnauthorizedError: async () => {},
     renderUpstreamAwareErrorPage: () => '<error/>',
     resolveTeamSelection: async () => ({ teamId: null }),
+    // LIN-4643: the choice the route hands the resolver; the stubbed resolver below decides the state either way.
+    resolveAssigneeChoice: async () => undefined,
     resolveAssigneeSelection: async () => assigneeState,
     // LIN-4104 D2: the primary route reads the filled run button once per load; a workspace with no dispatch fills Next step.
     readFilledRung: async () => 'next-step', taskModeStore: null, accountStore: null,

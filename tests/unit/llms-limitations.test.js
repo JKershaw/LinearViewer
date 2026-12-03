@@ -16,6 +16,8 @@ import fs from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isAuthExemptPath } from '../../lib/guest-task-path.js';
+import { UserPreferencesStore } from '../../lib/user-preferences.js';
+import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (rel) => fs.readFileSync(join(ROOT, rel), 'utf8');
@@ -77,10 +79,31 @@ test('expand/collapse state is persisted in localStorage and reset restores defa
   assert.match(read('lib/render.js'), /class="btn--quiet reset-view" data-testid="backlog-reset"/);
 });
 
-test('team filter is remembered per workspace in localStorage and in server-side account preferences', () => {
+/** The real per-account store over a real MangoDB: a value set for one workspace reads back there and nowhere else. */
+async function rememberedPerWorkspace(set, get, value) {
+  const harness = createMangoTmpdir('llms-limitations-');
+  await harness.connect();
+  try {
+    const store = new UserPreferencesStore({ collection: harness.freshDb().collection('user-preferences') });
+    await store[set]('acc', 'acme', value);
+    assert.equal(await store[get]('acc', 'acme'), value);
+    assert.equal(await store[get]('acc', 'globex'), null);
+    assert.equal(await store[get]('other', 'acme'), null);
+  } finally {
+    await harness.close();
+  }
+}
+
+test('team filter is remembered per workspace in localStorage and in server-side account preferences', async () => {
   assert.match(read('public/common.js'), /const TEAM_STORAGE_KEY = 'linear-projects-selected-team'/);
   assert.match(read('public/common.js'), /localStorage\.setItem\(teamStorageKey\(urlKey\)/);
   // Witnesses are the real per-account store and its server.js caller, not a header comment.
-  assert.match(read('lib/user-preferences.js'), /selectedTeamByWorkspace: map/);
+  await rememberedPerWorkspace('setSelectedTeam', 'getSelectedTeam', '11111111-1111-4111-8111-111111111111');
   assert.match(read('server.js'), /userPreferencesStore\.getSelectedTeam\(/);
+});
+
+test('assignee filter is remembered per person per workspace in server-side account preferences (LIN-4643)', async () => {
+  assert.match(read('public/llms.txt'), /Assignee filter selection \(Home and Backlog\) is remembered per person per workspace/);
+  await rememberedPerWorkspace('setSelectedAssignee', 'getSelectedAssignee', 'Other User');
+  assert.match(read('server.js'), /userPreferencesStore\.getSelectedAssignee\(/);
 });

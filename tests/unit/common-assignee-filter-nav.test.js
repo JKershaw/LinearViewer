@@ -2,8 +2,10 @@
  * Unit tests for public/common.js's assignee-filter client wiring (LIN-2528):
  *   - initFilterLine's assignee option click handler (real navigation,
  *     path-preserving via the shared window.buildFilterUrl, LIN-2520/2526).
- *   - No localStorage write and no auto-restore counterpart — assignee lives
- *     in the URL only, unlike team (LIN-2526's boundary).
+ *   - No localStorage write and no client auto-restore counterpart, unlike
+ *     team. The server remembers the choice per person per workspace and
+ *     restores it on a bare URL (LIN-4643, resolveAssigneeChoice), so the
+ *     server render stays the one reader and the client must not add a second.
  *
  * Same vm-sandbox seam as tests/unit/common-team-filter-nav.test.js (see that
  * file's header for the full rationale): public/common.js is a browser
