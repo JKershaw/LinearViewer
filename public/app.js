@@ -1787,7 +1787,7 @@ function paintFeatureSwitch(btn, hiddenEnabled, on) {
   btn.setAttribute('aria-checked', on ? 'true' : 'false')
   const stateSpan = btn.querySelector('.toggle-state')
   if (stateSpan) stateSpan.textContent = on ? '● on' : '○ off'
-  if (hiddenEnabled) hiddenEnabled.value = on ? 'false' : 'true'
+  hiddenEnabled.value = on ? 'false' : 'true'
 }
 
 /**
