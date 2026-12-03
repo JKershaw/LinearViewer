@@ -883,8 +883,9 @@ describe('capability-aware rendering (LIN-177 S3)', () => {
     const degraded = renderBacklogPage([], [], [], 'Test', { ...opts, degradedSources: [{ provider: 'github', scope: 'JKershaw/LinearViewer' }] });
     assert.ok(degraded.includes('data-testid="dashboard-source-notice"'), 'notice present');
     assert.ok(degraded.includes('data-source="github"'));
-    assert.match(degraded, />reconnect GitHub Issues<\/a> in Settings/, 'display name in both places');
-    assert.ok(!degraded.includes('reconnect github'), 'raw key not used as the label');
+    // LIN-3826: the advice names a real Settings control; per-provider words are pinned in lin-3826-legacy-secondary-remedy.test.js.
+    assert.match(degraded, />remove GitHub Issues<\/a> in Settings and add it again/, 'display name in both places');
+    assert.ok(!degraded.includes('remove github'), 'raw key not used as the label');
     assert.ok(degraded.includes("GitHub Issues (JKershaw/LinearViewer) didn't load, so its tasks are missing"), 'says what failed');
     assert.ok(degraded.includes('the rest is up to date'), 'says what still works');
     assert.ok(degraded.includes('Reload, or'), 'says what the reader can do');
