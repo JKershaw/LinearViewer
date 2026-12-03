@@ -477,7 +477,7 @@ describe('Jira (stable id jira:<atlassianAccountId>)', () => {
     return res;
   }
 
-  test('a different account binding the same site is refused: 409, nothing written, the carried refresh token dropped', async () => {
+  test('a different account binding the same site is refused: 409, nothing written, the pending pick (carried refresh token included) dropped', async () => {
     const world = makeWorld();
     const alice = await newAccount(world);
     await holdByReferent(world, alice, JIRA_KEY, 'jira', SITE.url);
@@ -497,7 +497,7 @@ describe('Jira (stable id jira:<atlassianAccountId>)', () => {
     assert.equal(session.jiraPending, undefined, 'the pending pick, rotating token and access token included, does not outlive the refusal (LIN-2642)');
   });
 
-  test('fails closed with no resolver: 503, nothing written, the carried refresh token dropped', async () => {
+  test('fails closed with no resolver: 503, nothing written, the pending pick (carried refresh token included) dropped', async () => {
     const world = makeWorld();
     const session = jiraSession();
     const beforeCounts = await counts(world);
