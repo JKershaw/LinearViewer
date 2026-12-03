@@ -816,6 +816,9 @@ The workspace API proxy's recommend routes (`GET /api/proxy/issues/{identifier}/
 
 - 502 `OPENROUTER_KEY_REJECTED` (OpenRouter 401/403): Harbour's OpenRouter key was rejected; the workspace owner reconnects OpenRouter
 - 502 `OPENROUTER_NO_CREDIT` (402), 502 `OPENROUTER_MODEL_UNAVAILABLE` (404), 502 `OPENROUTER_REQUEST_REJECTED` (other 4xx): not retryable
+- 502 `OPENROUTER_NO_PRIVATE_PROVIDER` (a 404 or 503 naming the data policy): no provider for the model keeps to Harbour's data policy; choose another model. Not retryable (LIN-4639)
+
+Every OpenRouter request Harbour makes carries its data policy (`provider: { zdr: true, data_collection: "deny" }`): providers that train on or routinely keep prompts are never used, and a call none can serve is refused, never sent elsewhere.
 - 503 `OPENROUTER_RATE_LIMITED` (429), 503 `OPENROUTER_TIMEOUT`, 503 `OPENROUTER_UPSTREAM_ERROR` (5xx): `retryable: true`
 
 502 `OPENROUTER_*` = Harbour's AI credential or model is broken, the ticket is fine; 404 `Issue not found` = the ticket does not exist. Key on `code`. The Flight Companion and Task Chat turns put the same `code` and sentence in their `error` frame (and the proxy turn's JSON reply); any other failure there stays `Failed to generate a response`. Full shapes: `GET /api/proxy/instructions`.

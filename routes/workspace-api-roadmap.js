@@ -19,6 +19,9 @@ import { buildRoadmapGapMessages } from '../lib/prompts/roadmap-gap-template.js'
 import { buildRoadmapDigestMessages } from '../lib/prompts/roadmap-digest-template.js';
 import { buildRoadmapOrientationMessages, serializeOrientationCandidates, countOrientationCandidates, parseOrientationLines, ORIENTATION_BEARINGS } from '../lib/prompts/roadmap-orientation-template.js';
 import { resolveReasoningBudget, streamChat, isSuggestedModel } from '../lib/openrouter.js';
+// LIN-4639: an OpenRouter failure (a data-policy refusal included) reaches the reader by its
+// class; any other error keeps each frame's own generic wording.
+import { chatFailureFrameOf, openRouterFailureOf } from '../lib/openrouter-error.js';
 import { getCachedCatalogModel } from '../lib/openrouter-catalog.js';
 import { resolveAiOperationModel } from '../lib/workspace-preferences.js';
 import { getFeatureFlags } from '../lib/feature-defaults.js';
@@ -360,7 +363,7 @@ export function createRoadmapRoutes({ workspaceFromUrl, freeTierStore, userPrefe
       return { ok: true, text, finishReason };
     } catch (error) {
       console.error(`Roadmap ${layerName} stream error:`, error);
-      sendSSE(res, 'layer-error', { layer, message: `Failed to generate ${layerName}` });
+      sendSSE(res, 'layer-error', { layer, ...chatFailureFrameOf(error, `Failed to generate ${layerName}`) });
       return { ok: false, text: '', finishReason: null };
     }
   }
@@ -562,6 +565,12 @@ export function createRoadmapRoutes({ workspaceFromUrl, freeTierStore, userPrefe
       }
     } catch (error) {
       console.error('Roadmap orientation error:', error);
+      const openRouter = openRouterFailureOf(error);
+      if (openRouter) {
+        const { error: sentence, ...facts } = openRouter.body;
+        sendSSE(res, 'orientation', { orientation: [], notice: `Orientation bearings could not be generated: ${sentence}`, ...facts });
+        return;
+      }
       sendSSE(res, 'orientation', { orientation: [], notice: ORIENTATION_FAILURE_NOTICE });
       return;
     }
@@ -788,6 +797,10 @@ export function createRoadmapRoutes({ workspaceFromUrl, freeTierStore, userPrefe
       }
     } catch (error) {
       console.error('Roadmap generate stream error:', error);
+      // Each layer and the orientation catch their own model failures, so none reaches here
+      // today; if one ever does, the reader sees its class on the digest slot (the page's
+      // top), not a stream that just ends (LIN-4639). Other errors keep the old log-only path.
+      if (openRouterFailureOf(error)) sendSSE(res, 'layer-error', { layer: 'digest', ...chatFailureFrameOf(error) });
     } finally {
       sendSSE(res, 'done', {});
       res.end();
@@ -876,7 +889,7 @@ export function createRoadmapRoutes({ workspaceFromUrl, freeTierStore, userPrefe
       );
     } catch (error) {
       console.error('Roadmap chat error:', error);
-      sendSSE(res, 'error', { message: 'Failed to generate response' });
+      sendSSE(res, 'error', chatFailureFrameOf(error, 'Failed to generate response'));
       res.end();
     }
   });
