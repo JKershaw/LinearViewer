@@ -2118,8 +2118,8 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
   const JIRA_CLOUD_ID = '11111111-2222-3333-4444-555555555555';
   // The connection-keyed owner record's stand-in rotating token (T27 variant only).
   const JIRA_OAUTH_REFRESH_TOKEN = 'fake_jira_oauth_refresh_token';
-  // LIN-4648: every call the provider makes to the seeded fake Jira, counted, so a spec can show a page load made no Jira
-  // request (GET /test/jira-requests). Reset by each seed.
+  // LIN-4648: every call the provider makes to the seeded default fake Jira, counted, so a spec can show a page load made
+  // no Jira request (GET /test/jira-requests). Reset by each default seed; an `own: true` seed counts its own (LIN-4658).
   let jiraRequestCount = 0;
   const countJiraRequests = (client) => new Proxy(client, {
     get(target, prop) {

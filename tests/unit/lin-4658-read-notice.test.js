@@ -34,6 +34,15 @@ describe('the limits the notice names are the read\'s own', () => {
     assert.equal(JIRA_TIER_CAPS['in-progress'], 2000);
     assert.equal(JIRA_TIER_CAPS['to-do'], 200);
   });
+
+  test('every pass name has its own words in the notice, never the fallback for an unknown list', () => {
+    // The notice's labels (lib/components/read-notice.js LISTS) and the provider's names (JIRA_READ_TIERS) are two
+    // spellings of one list; a pass added to the provider without a label would read "<name> list" on every page.
+    for (const tier of JIRA_READ_TIERS) {
+      const html = renderReadNotice({ truncated: true, cappedTiers: [], failedTiers: [tier], provider: jira });
+      assert.doesNotMatch(html, new RegExp(`${tier} list`), `${tier} has no label of its own`);
+    }
+  });
 });
 
 describe('a cut and a failure read differently (witness: capped vs failed)', () => {

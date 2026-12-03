@@ -38,3 +38,7 @@ Area notes for `web-routes` in the registry. Format and rules: README.md.
   (`renderReadNotice` and `readCutOf`, `lib/components/read-notice.js`); never words of its own. A reader that cannot show
   the cut leaves `allowCut` off and fails loudly past the cap. `tests/unit/lin-4658-allow-cut-scan.test.js` fails any
   `allowCut` caller it does not list: a new page joins its list with what it draws (LIN-4658).
+- A Jira spec whose seed other specs must not see, or that counts Jira requests, seeds `own: true`
+  (`seedJiraWorkspace(page, seed, { own: true })`, `tests/fixtures/jira-harness.js`): its own fake, urlKey, account and
+  count (`/test/jira-requests?urlKey=`). On the shared default fake `tests/e2e/jira-page-copy.spec.js` failed 3 of 3 runs
+  beside `tests/e2e/jira-provider.spec.js` at four workers; drive navigation off the returned urlKey (LIN-4658).
