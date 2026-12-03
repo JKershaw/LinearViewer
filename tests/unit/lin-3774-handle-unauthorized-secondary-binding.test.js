@@ -151,7 +151,6 @@ function harness({ degraded = [], remintFails = false, fetchThrows = null, fetch
     customPromptsStore: context.customPromptsStore,
     getDeployInfo: context.getDeployInfo,
     getFeatureFlags: context.getFeatureFlags,
-    getProviderForWorkspace: context.getProviderForWorkspace,
     fetchAndPrepareProjects: context.fetchAndPrepareProjects,
     resolveRunControls: context.resolveRunControls,
     homeRowStates: context.homeRowStates,

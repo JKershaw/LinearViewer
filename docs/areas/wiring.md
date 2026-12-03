@@ -17,4 +17,6 @@ Area notes for `wiring` in the registry. Format and rules: README.md.
   `tests/unit/lin-4119-backlog-page.test.js`. Route handlers run in vm sandboxes
   (`tests/unit/lin-2550-assignee-label-tracks-applied-filter.test.js`) need a stub for each new helper they call. Before
   pushing a `server.js` change, grep `tests/unit` for the function's name and the old call text and run every hit; keep a
-  sliced function's body in the one function (nest a helper inside it).
+  sliced function's body in the one function (nest a helper inside it). Or put the helper after it, above the docstring
+  that ends the slice, with `//` comments only, since a `/**` there ends some slices early (LIN-4644: `meIsStoredNameOnly`
+  and `canFilterByMeFor` ride in every `resolveAssigneeSelection` slice that way).
