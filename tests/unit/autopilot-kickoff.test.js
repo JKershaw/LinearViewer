@@ -463,8 +463,9 @@ describe('buildAutopilotKickoff (providerUi capability gate, LIN-2804)', () => {
 
   describe('providerUi.search (LIN-2804 review Finding 1)', () => {
     // `/search` is itself capability-gated (routes/proxy-reads.js's
-    // `denyIfUnsupported(provider, 'search', ...)`) — GitHub Projects and Jira
-    // support neither `issueDetail` nor `search`, so the Setup guide's
+    // `denyIfUnsupported(provider, 'search', ...)`) — GitHub Projects
+    // supports neither `issueDetail` nor `search` (Jira, since LIN-4645, supports
+    // `issueDetail` but not `search`), so the Setup guide's
     // unconditional `GET /search` mention was the same defect class this
     // ticket exists to remove.
 
