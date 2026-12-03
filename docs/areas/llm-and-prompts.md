@@ -46,15 +46,15 @@ Area notes for `llm-and-prompts` in the registry. Format and rules: README.md.
 - Model facts come from the OpenRouter catalog: add no model list or rate (LIN-4358);
   tests seed `tests/unit/helpers/pinned-catalog.js`. Post via `postChatCompletions` (data
   policy); map a failure via `openRouterReplyOf` (LIN-4639).
-- `lib/library.js` takes a shelf doc's summary by position (`firstParagraphAfterTitle`): a paper
-  that opens with a figure keeps its alt text under 12 words, or the alt text becomes the
-  summary; a rewritten first paragraph re-pins `tests/fixtures/library-doc-summaries.json` (LIN-4428).
+- `lib/library.js` takes a shelf doc's summary by position (`firstParagraphAfterTitle`): an opening
+  figure's alt text stays under 12 words or becomes the summary; a new first paragraph
+  re-pins `tests/fixtures/library-doc-summaries.json` (LIN-4428).
 - A blind reader's limits are instructions, not access: with the repo checked out it still
   sees commit subjects (`git worktree add` prints the head's) and area notes (LIN-4436).
   Code hands a blind stage SHAs and PR URLs, never a PR body or commit log.
-- `lib/periodicals.js`: Stability defers to a repo's committed declaration of its measures and names
-  none (LIN-4424): change Harbour's measures in `docs/reviews/stability-measures/README.md` and its
-  script, never in the shared template; a test links the bullet's list to that README.
+- `lib/periodicals.js`: Stability names no measures; it defers to the repo's declaration (LIN-4424).
+  Edit Harbour's in `docs/reviews/stability-measures/README.md` and its script, never the shared
+  template; a test links them.
 - A new stage kind is one record in `lib/prompts/stage-kinds.js`, with every field: its template, lead,
   signals, labels, grounding, contract, intent, catalogue line and verb-override entry follow from it, and
   `tests/unit/lin-4467-stage-kind-record.test.js` fails on a missing field. The public catalogue is generated
@@ -64,10 +64,11 @@ Area notes for `llm-and-prompts` in the registry. Format and rules: README.md.
 - `formatCiGateCheck` (`lib/prompt-formatters.js`) renders in implementation, review and close-out;
   `formatLocalTestRule` in each prompt that pushes code, not review. A stage rule gets its own formatter. Prove the others unchanged by rendering every
   kind, fresh and fix round, at HEAD and on the branch, not by the budget test, whose ceilings are caps (LIN-4441).
-- `tests/fixtures/lin-4467-witness.json` stays as a ratchet: a sha256 for all 40 real-context renders, fresh and fix
-  round. A rendered-text change regenerates it (`node tests/fixtures/lin-4467-witness.js --write`) beside the byte
-  ceilings and the change log; its byte counts are the real-context witness the budget's caps are not (LIN-4469).
+- `tests/fixtures/lin-4467-witness.json` stays as a ratchet: a sha256 per real-context render, fresh and fix
+  round. A render change regenerates it (`node tests/fixtures/lin-4467-witness.js --write`) beside the byte
+  ceilings and the change log; its byte counts witness real context, which the budget's caps do not (LIN-4469).
 - The blind-read scan in `tests/unit/stage-kind-tables.test.js` reads `git ls-files`: a new file is not
   scanned until committed, so a pass before the first commit proves nothing (LIN-4467).
 - `lib/prompts/area-registry-path.js` imports nothing (`tests/unit/area-map-placement.test.js`); leaves import it (LIN-4470).
 - A prompt that sends a stage to records names the read (the query): the brief shows only the last stage's run (LIN-4533).
+- Ticket text enters a prompt only through `ticketText`; the capability pass shapes the skeleton (LIN-4666).

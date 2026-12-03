@@ -15,7 +15,8 @@ staleness section that `appendGroundingSections` adds to every template: breakdo
 triage 3,203, blocked 2,965, context 1,870.
 
 Shared plumbing all four go through: `formatHeader`, `formatSection`/`formatMultiLineSection`,
-`formatProject`, `formatParent`, `formatSiblings`, `formatChildren`, `formatLabels`,
+`formatProject` (since LIN-4666, `formatProjectSection`: the name, then the description block when
+there is one), `formatParent`, `formatSiblings`, `formatChildren`, `formatLabels`,
 `formatDiscussionReference` ("**Read before acting:** …"), one of `formatWorkflow(UNIVERSAL)` /
 `formatReadOnlyWorkflow` / a hand-rolled workflow, then in `generatePrompt()`
 (`lib/prompt-templates.js:248-303`) the grounding post-pass (`appendGroundingSections`:
