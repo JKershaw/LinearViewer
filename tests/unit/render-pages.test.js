@@ -206,3 +206,44 @@ describe('renderMergeConfirmPage — differentiated consent actions (LIN-2400)',
     assert.match(html, />No, keep them separate</);
   });
 });
+
+// LIN-3192: a double-clicked "Connect repository" / "Connect board" must send one
+// POST, not two — each POST to the held new-workspace bind (or the link arm) can
+// upsert its own container, referent and owner edge. The guard is the shared
+// same-origin /form-behaviours.js binding on form[data-submit-once]
+// (tests/unit/form-behaviours.test.js covers its behaviour). Server-side guarding
+// of no-JS / two-tab / retry submits is out of scope by decision-3492aa64.
+describe('GitHub pickers submit once (LIN-3192)', () => {
+  const formTag = (html, testId) => {
+    const m = html.match(new RegExp(`<form[^>]*data-testid="${testId}"[^>]*>`));
+    assert.ok(m, `form ${testId} rendered`);
+    return m[0];
+  };
+  const repos = [{ slug: 'o/r', name: 'r', private: false }];
+  const boards = [{ login: 'o', number: 1, title: 'Board' }];
+
+  for (const [label, html] of [
+    ['repo picker, link arm (default action)', renderGitHubRepoSelectPage(repos, {})],
+    ['repo picker, held bind action', renderGitHubRepoSelectPage(repos, { formAction: '/connect/github/held/bind' })],
+  ]) {
+    test(label, () => {
+      assert.match(formTag(html, 'github-repo-form'), /\sdata-submit-once[\s>]/);
+      assert.ok(html.includes('src="/form-behaviours.js"'), 'loads form-behaviours.js');
+    });
+  }
+
+  for (const [label, html] of [
+    ['board picker, link arm (default action)', renderGitHubProjectSelectPage(boards, {})],
+    ['board picker, held bind action', renderGitHubProjectSelectPage(boards, { formAction: '/connect/github-projects/held/bind' })],
+  ]) {
+    test(label, () => {
+      assert.match(formTag(html, 'github-projects-board-form'), /\sdata-submit-once[\s>]/);
+      assert.ok(html.includes('src="/form-behaviours.js"'), 'loads form-behaviours.js');
+    });
+  }
+
+  test('held bind action keeps the action it was given', () => {
+    const html = renderGitHubRepoSelectPage(repos, { formAction: '/connect/github/held/bind' });
+    assert.match(formTag(html, 'github-repo-form'), /action="\/connect\/github\/held\/bind"/);
+  });
+});
