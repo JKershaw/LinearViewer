@@ -1303,8 +1303,8 @@ describe('Flight Companion turn endpoint (LIN-2432 §A.7) — deterministic cens
     };
     const text = buildCensusSeedText(censusDoc);
     // The 2026-09-05 transcript's actual failure was "2,197 tasks terminal".
-    assert.match(text, /dispatch loops \(runs\)/i);
-    assert.match(text, /not sessions/i);
+    assert.match(text, /dispatch deliveries/i);
+    assert.match(text, /not runs/i);
     assert.match(text, /not tasks/i);
     // `blocked` is an alive lane, not a dead one — the companion must not
     // report a parked run as finished.
@@ -1396,7 +1396,7 @@ describe('Flight Companion turn endpoint (LIN-2432 §A.7) — deterministic cens
     assert.ok(system.content.includes(seed), 'the seed must be embedded verbatim');
     // And that really does carry the rows and the vocabulary line into the turn.
     assert.ok(system.content.includes('LIN-2515'));
-    assert.match(system.content, /dispatch loops \(runs\)/i);
+    assert.match(system.content, /dispatch deliveries/i);
   });
 
   test('the turn core renders the seed from a real censusDoc and hands it to the builder', () => {

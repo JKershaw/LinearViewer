@@ -242,12 +242,12 @@ describe('LIN-2618: one shared brief, rendered into both surfaces', () => {
     // session with none. Leaking either would make the byte-identity test above
     // a lie by construction.
     const shared = [COMPANION_PERSONA, ...COMPANION_BRIEF_SECTIONS].join('\n');
-    for (const leak of ['/api/proxy', 'curl', '401', 'list_active_sessions', 'send_follow_up', 'Bearer']) {
+    for (const leak of ['/api/proxy', 'curl', '401', 'list_active_runs', 'send_follow_up', 'Bearer']) {
       assert.ok(!shared.includes(leak), `shared brief must not mention "${leak}"`);
     }
     // ...and each renderer really does still carry its own.
     assert.ok(kickoff().includes('/api/proxy'));
-    assert.ok(chat().includes('list_active_sessions'));
+    assert.ok(chat().includes('list_active_runs'));
   });
 
   test('a clock that cannot be resolved degrades rather than rendering an Invalid Date', () => {

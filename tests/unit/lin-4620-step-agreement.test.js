@@ -302,7 +302,7 @@ async function readTaskPage() {
     const steps = new Map();
     for (const l of loops) { const k = l.lineageId ?? l.loopId; if (!steps.has(k)) steps.set(k, []); steps.get(k).push(l); }
     const sessions = [...steps].map(([stepId, ls]) => ({ stepId: stepId, kind: ls[0].kind, dispatches: ls.map(l => ({ itemId: l.loopId, kind: l.kind, dispatchedAt: l.dispatchedAt, requests: 0 })) }));
-    const timeline = taskTimeline({ sessions, openItemIds: openItemIdsOf(model), openStates: openStatesOf(model), now: new Date(NOW) });
+    const timeline = taskTimeline({ steps: sessions, openItemIds: openItemIdsOf(model), openStates: openStatesOf(model), now: new Date(NOW) });
     const laneOf = new Map();
     for (const lane of timeline.lanes) for (const [k, ls] of steps) if (k === lane.id) for (const l of ls) laneOf.set(l.loopId, lane);
     for (const sess of model.attempts) {
@@ -378,7 +378,7 @@ test('the Runs page card says the rule\'s run state, worded from STATE_WORDS; a 
 test('every run segment on the Runs page says its step\'s state as its run shows it; none runs under a finished run (LIN-4622)', async () => {
   const { cards } = await readRunsPage();
   const words = new Map();
-  for (const card of cards.values()) for (const r of card.runs) words.set(r.loopId, r.words);
+  for (const card of cards.values()) for (const r of card.segments) words.set(r.loopId, r.words);
   for (const c of CASES) {
     if (!words.has(c.row.id)) continue; // the card's anchor is the card itself, not a segment
     assert.equal(words.get(c.row.id), STEP_STATE_WORDS[c.step], `${c.row.id}: its segment`);
@@ -432,7 +432,7 @@ test('the stored Runs card says what the live one says 30 minutes after it was w
   const fromFeed = (await sessionsStore.findByWorkspace(URL_KEY)).runs.find(s => s.runId === 'd-sup');
   const read = (s) => {
     const card = buildRunPayload(s, { urlKey: URL_KEY, name: URL_KEY });
-    return { status: card.status, runState: card.runState, terminal: card.terminal, worker2: card.runs.find(r => r.loopId === 'd-worker-2')?.words ?? null, summaryGate: runIsTerminal(s) };
+    return { status: card.status, runState: card.runState, terminal: card.terminal, worker2: card.segments.find(r => r.loopId === 'd-worker-2')?.words ?? null, summaryGate: runIsTerminal(s) };
   };
   const want = { status: read(live).status, runState: 'done', terminal: true, worker2: STEP_STATE_WORDS.stopped, summaryGate: true };
   assert.deepEqual(read(live), want, 'the live card 30 minutes on');
@@ -1006,19 +1006,19 @@ describe('LIN-4623: the stage selector\'s recent runs read the rule (stageRuns o
 });
 
 describe('LIN-4623: the ship biscuit reads the rule (buildEditionModel over the run read)', () => {
-  test('each session beat\'s state is its loop\'s step state as its run shows it; a finished run never reads as running', async () => {
+  test('each run beat\'s state is its loop\'s step state as its run shows it; a finished run never reads as running', async () => {
     const store = await seededStore({ history: rowsOnScenarioTasks(), urlKey: URL_KEY });
-    const sessions = await getRunsForWorkspace(URL_KEY, { lean: true, dispatchStore: store, agentStatusStore: { listStatus: async () => ({ items: [] }) } });
-    const model = buildEditionModel({ window: 'week', now: NOW, sessions });
-    const slices = model.sources.filter(s => s.kind === 'session');
-    assert.ok(slices.length > 0, 'the run read gives the biscuit its sessions');
+    const runs = await getRunsForWorkspace(URL_KEY, { lean: true, dispatchStore: store, agentStatusStore: { listStatus: async () => ({ items: [] }) } });
+    const model = buildEditionModel({ window: 'week', now: NOW, runs });
+    const slices = model.sources.filter(s => s.kind === 'run');
+    assert.ok(slices.length > 0, 'the run read gives the biscuit its runs');
     // A slice's beats are its run's loops in order (the first twelve): each beat says its loop's step as its run shows it.
     for (const slice of slices) {
-      const run = sessions.find(s => s.runId === slice.snapshot.sessionId);
+      const run = runs.find(s => s.runId === slice.snapshot.runId);
       slice.snapshot.beats.forEach((beat, i) => assert.equal(beat.state, run.loops[i].stepState, `${run.runId} beat ${i} (${run.loops[i].loopId})`));
     }
-    const finished = model.sources.filter(s => s.kind === 'session' && CASES.some(c => c.run === s.snapshot.sessionId && c.runState === 'done'));
+    const finished = model.sources.filter(s => s.kind === 'run' && CASES.some(c => c.run === s.snapshot.runId && c.runState === 'done'));
     assert.ok(finished.length > 0, 'the finished runs (A, D2) are in the edition');
-    for (const s of finished) assert.notEqual(s.snapshot.outcome, 'is still running', `${s.snapshot.sessionId} is finished`);
+    for (const s of finished) assert.notEqual(s.snapshot.outcome, 'is still running', `${s.snapshot.runId} is finished`);
   });
 });

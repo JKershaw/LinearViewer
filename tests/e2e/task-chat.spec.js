@@ -139,7 +139,7 @@ test.describe('Task Chat Page (experimental)', () => {
       // Review gap: the write tool's only visible safety property is the
       // breadcrumb naming which session it targeted and the prompt — a generic
       // "↳ send_follow_up" would hide the side effect from the reader. LIN-3254
-      // RC1: the call frame is neutral ("follow-up to session …", never
+      // RC1: the call frame is neutral ("follow-up to run …", never
       // "sent"), because a run-scoped turn only proposes; the session + prompt
       // are what must stay pinned here.
       await page.locator('#task-chat-id').fill('TEST-1');
@@ -147,7 +147,7 @@ test.describe('Task Chat Page (experimental)', () => {
       await page.locator('#task-chat-send').click();
 
       const breadcrumb = page.locator('.task-chat-tool');
-      await expect(breadcrumb).toContainText('follow-up to session mock-session-1', { timeout: 5000 });
+      await expect(breadcrumb).toContainText('follow-up to run mock-session-1', { timeout: 5000 });
       await expect(breadcrumb).toContainText('Please post a status update');
       await expect(breadcrumb).not.toContainText('sent a follow-up');
     });

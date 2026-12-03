@@ -507,7 +507,7 @@ export function createTaskChatRoutes({ workspaceFromUrl, freeTierStore, workspac
         throw new Error(`Proposal targets session ${proposal.runId}, not this run`);
       }
       const session = await readRunById(workspace.urlKey, proposal.runId, { dispatchStore: dispatchQueueStore, agentStatusStore });
-      if (!session) throw new Error(`Session ${proposal.runId} not found`);
+      if (!session) throw new Error(`Run ${proposal.runId} not found`);
       // The turn's task: the context's identifier, else the path's (the page posts the identifier it shows).
       if (!rawRunId && propose && !(session.tasksTouched || []).includes(context.issue?.identifier || issueId)) {
         throw new Error(`Proposal targets session ${proposal.runId}, which does not touch this task`);
@@ -546,12 +546,12 @@ export function createTaskChatRoutes({ workspaceFromUrl, freeTierStore, workspac
           if (runScoped || propose) {
             try {
               await persistProposal(proposal);
-              sendSSE(res, 'tool', { phase: 'proposed', iteration: 1, name: 'send_follow_up', result: `proposed a follow-up to session ${proposal.runId}` });
+              sendSSE(res, 'tool', { phase: 'proposed', iteration: 1, name: 'send_follow_up', result: `proposed a follow-up to run ${proposal.runId}` });
             } catch (err) {
               sendSSE(res, 'tool', { phase: 'error', iteration: 1, name: 'send_follow_up', error: err.message });
             }
           } else {
-            sendSSE(res, 'tool', { phase: 'result', iteration: 1, name: 'send_follow_up', result: `queued a follow-up to session ${followUp.runId}` });
+            sendSSE(res, 'tool', { phase: 'result', iteration: 1, name: 'send_follow_up', result: `queued a follow-up to run ${followUp.runId}` });
           }
         } else if (related) {
           sendSSE(res, 'tool', { phase: 'call', iteration: 1, name: 'lookup_task', arguments: { issueId: related.identifier } });

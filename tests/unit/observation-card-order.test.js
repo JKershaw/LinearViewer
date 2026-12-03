@@ -7,7 +7,7 @@
 //
 // public/observation.js is a native ES module (LIN-4463 piece 4). It is imported
 // fresh through `importWorld` (tests/unit/helpers/import-world.js) over the shared
-// fake DOM (tests/unit/helpers/fake-dom.js), so the cards `diffSessionList` builds
+// fake DOM (tests/unit/helpers/fake-dom.js), so the cards `diffRunList` builds
 // are real elements in the world's document, and order is read back the way a
 // page shows it: the list's children, each card's `data-session` attribute
 // (`dataset.session`).
@@ -69,38 +69,38 @@ function runningLoop(sessionId) {
 }
 
 // The feed payloads for these ids, in the order given.
-const sessions = (...ids) => ids.map((id) => buildRunPayload({ runId: id, loops: [runningLoop(id)] }, WS, false));
+const runs = (...ids) => ids.map((id) => buildRunPayload({ runId: id, loops: [runningLoop(id)] }, WS, false));
 
-test.describe('diffSessionList — card-list ordering (LIN-964)', () => {
+test.describe('diffRunList — card-list ordering (LIN-964)', () => {
   test('order is preserved across polls when nothing is expanded (baseline)', async (t) => {
     const { world, page, list } = await loadObservation();
     t.after(() => world.restore());
-    const { diffSessionList } = page;
+    const { diffRunList } = page;
     const cardMap = new Map();
 
-    // `renderFeeds` always feeds this seam sessions in `sessionIndex` INSERTION
+    // `renderFeeds` always feeds this seam runs in `runIndex` INSERTION
     // order (a Map, iterated with no sort), so a persisting card keeps its slot
     // even when the server re-ranks it — the re-rank never changes this array's
     // order. With nothing expanded, re-appending in that same order is a no-op.
-    diffSessionList(LIST_ID, EMPTY_ID, cardMap, sessions('A', 'B', 'C', 'D'));
+    diffRunList(LIST_ID, EMPTY_ID, cardMap, runs('A', 'B', 'C', 'D'));
     assert.deepEqual(order(list), ['A', 'B', 'C', 'D']);
 
-    diffSessionList(LIST_ID, EMPTY_ID, cardMap, sessions('A', 'B', 'C', 'D'));
+    diffRunList(LIST_ID, EMPTY_ID, cardMap, runs('A', 'B', 'C', 'D'));
     assert.deepEqual(order(list), ['A', 'B', 'C', 'D']);
   });
 
   test('expanding a card does NOT reorder the list on the next poll', async (t) => {
     const { world, page, list } = await loadObservation();
     t.after(() => world.restore());
-    const { diffSessionList, expandedSessions } = page;
+    const { diffRunList, expandedRuns } = page;
     const cardMap = new Map();
 
-    diffSessionList(LIST_ID, EMPTY_ID, cardMap, sessions('A', 'B', 'C', 'D'));
+    diffRunList(LIST_ID, EMPTY_ID, cardMap, runs('A', 'B', 'C', 'D'));
     assert.deepEqual(order(list), ['A', 'B', 'C', 'D']);
 
     // User expands B (mid-list), then a poll lands within POLL_MS.
-    expandedSessions.add('B');
-    diffSessionList(LIST_ID, EMPTY_ID, cardMap, sessions('A', 'B', 'C', 'D'));
+    expandedRuns.add('B');
+    diffRunList(LIST_ID, EMPTY_ID, cardMap, runs('A', 'B', 'C', 'D'));
 
     // Pre-fix this returned [B,A,C,D] — B floated to the top. It must stay put.
     assert.deepEqual(order(list), ['A', 'B', 'C', 'D']);
@@ -109,12 +109,12 @@ test.describe('diffSessionList — card-list ordering (LIN-964)', () => {
   test('a genuinely new session still appends at the end while a card is expanded', async (t) => {
     const { world, page, list } = await loadObservation();
     t.after(() => world.restore());
-    const { diffSessionList, expandedSessions } = page;
+    const { diffRunList, expandedRuns } = page;
     const cardMap = new Map();
 
-    diffSessionList(LIST_ID, EMPTY_ID, cardMap, sessions('A', 'B', 'C'));
-    expandedSessions.add('B');
-    diffSessionList(LIST_ID, EMPTY_ID, cardMap, sessions('A', 'B', 'C', 'E'));
+    diffRunList(LIST_ID, EMPTY_ID, cardMap, runs('A', 'B', 'C'));
+    expandedRuns.add('B');
+    diffRunList(LIST_ID, EMPTY_ID, cardMap, runs('A', 'B', 'C', 'E'));
 
     assert.deepEqual(order(list), ['A', 'B', 'C', 'E']);
   });
@@ -122,13 +122,13 @@ test.describe('diffSessionList — card-list ordering (LIN-964)', () => {
   test('a session that ends still leaves the list while a card is expanded', async (t) => {
     const { world, page, list } = await loadObservation();
     t.after(() => world.restore());
-    const { diffSessionList, expandedSessions } = page;
+    const { diffRunList, expandedRuns } = page;
     const cardMap = new Map();
 
-    diffSessionList(LIST_ID, EMPTY_ID, cardMap, sessions('A', 'B', 'C', 'D'));
-    expandedSessions.add('B');
+    diffRunList(LIST_ID, EMPTY_ID, cardMap, runs('A', 'B', 'C', 'D'));
+    expandedRuns.add('B');
     // C drops out of the feed; remaining order is otherwise untouched.
-    diffSessionList(LIST_ID, EMPTY_ID, cardMap, sessions('A', 'B', 'D'));
+    diffRunList(LIST_ID, EMPTY_ID, cardMap, runs('A', 'B', 'D'));
 
     assert.deepEqual(order(list), ['A', 'B', 'D']);
   });

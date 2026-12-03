@@ -130,7 +130,7 @@ function projectSegment(l, step) {
   return { ...segmentIdentity(l), agentState: AGENT_STATE_OF_STEP[step] ?? 'running', words: STEP_STATE_WORDS[step] ?? null, ...segmentTelemetry(l) };
 }
 
-/** The client's segment state (public/observation.js RUN_STATE) for each step state. */
+/** The client's segment state (public/observation.js SEGMENT_STATE) for each step state. */
 const AGENT_STATE_OF_STEP = Object.freeze({ queued: 'queued', working: 'running', parked: 'running', waiting: 'waiting', done: 'complete', failed: 'error', stopped: 'stopped' });
 
 /** The word each card status says (LIN-4622: from STATE_WORDS). `stale` is a recency flag, not a state: the client's "idle". */
@@ -152,7 +152,7 @@ function segmentIdentity(l) {
     // Lineage identity (LIN-1487): carry the read-only `lineageId` derived
     // upstream (`lib/pipeline-loops.js` — `stepId ?? loopId`, emitted
     // ungated by `lean`) through the projection so the client can fold a
-    // multi-wake lineage into one group at RENDER time. `runs[]` stays N
+    // multi-wake lineage into one group at RENDER time. `segments[]` stays N
     // entries — this is additive, never a payload-side fold — so the repaint
     // signature and every per-run-keyed client site keep reading unfolded
     // runs. Null only for stale docs materialized before the field existed;
@@ -254,7 +254,7 @@ function runTelemetry(telemetry) {
     // on this endpoint: `buildRunPayload` is only ever called over a
     // `lean: true` build (run.loops[].feedback already dropped), which
     // empties before `_assembleRun` re-flattens it. The card reads the
-    // per-run `runs[].ticketWalk` instead (public/observation.js's
+    // per-segment `segments[].ticketWalk` instead (public/observation.js's
     // `laneTicketWalk`) — this field is kept only for callers of a non-lean
     // run build (e.g. the per-run page), where it is NOT dead.
     ticketWalk: telemetry.ticketWalk || null
@@ -352,7 +352,7 @@ export function buildRunPayload(run, ws, taskDone = false, lastActivityOverrideM
   // agent summary, and its issueUrl. This stays inside the per-poll cost
   // contract: it is pure Mongo, no Linear call and no LLM (the on-demand
   // run-summary recap is fetched lazily, per node, by the client; LIN-595).
-  const runs = children.map(l => projectSegment(l, stepOf(l)));
+  const segments = children.map(l => projectSegment(l, stepOf(l)));
 
   return {
     runId: run.runId,
@@ -384,8 +384,8 @@ export function buildRunPayload(run, ws, taskDone = false, lastActivityOverrideM
     producerLoopId,
     decision,
     decisionCase,
-    runCount: runs.length,
-    runs,
+    segmentCount: segments.length,
+    segments,
     recentKind: recentRunKind(children, stepOf),
     dispatchedAt: run.dispatchedAt || null,
     completedAt: run.completedAt || null,

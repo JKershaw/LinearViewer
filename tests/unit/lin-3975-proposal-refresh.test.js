@@ -197,7 +197,7 @@ describe('LIN-3975 — the fold\'s turns go out as propose, and only the fold\'s
 });
 
 describe('LIN-3975 — the fold tells the page when a turn proposed a follow-up', () => {
-  const PROPOSED = { phase: 'proposed', iteration: 1, name: 'send_follow_up', result: 'proposed a follow-up to session s-1' };
+  const PROPOSED = { phase: 'proposed', iteration: 1, name: 'send_follow_up', result: 'proposed a follow-up to run s-1' };
 
   test('the proposed frame calls onProposed once, with the frame; the call frame and the answer do not', async () => {
     const seen = [];

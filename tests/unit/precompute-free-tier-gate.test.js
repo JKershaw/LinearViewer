@@ -44,7 +44,7 @@ function summaryPath({ freeTierStore, cached = null }) {
   const pre = createSessionSummaryPrecompute({
     sessionSummaryStore: { get: async () => cached, put: async (...a) => { puts.push(a[2]); } },
     isTerminal: () => true,
-    hashSessionFn: () => 'h',
+    hashRunFn: () => 'h',
     childLoopsFn: () => [],
     freeTierStore,
     generateSummary: async () => { generated.push(1); return { summary: 's', model: 'm' }; }

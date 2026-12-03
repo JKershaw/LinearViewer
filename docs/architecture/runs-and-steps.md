@@ -114,7 +114,7 @@ decision-lifecycle stamp is the store's metadata, so neither counts), or the val
 `isQuiet` judge it against the clock: a finished step is neither, a queued step is neither, and an unfinished step with
 no recorded activity is quiet. Since LIN-4621 every "is this still going" reader uses this one clock: it replaced the
 Live console's 1h lane clock (a quiet unfinished lane now drops after 15 minutes) and the liveness detectors' own
-15-minute constant, and through them the observer sweep, the ticket closer, the chat tool's active-sessions list and the
+15-minute constant, and through them the observer sweep, the ticket closer, the chat tool's active-runs list and the
 fossil pass moved from 1h to 15 minutes too. The ticket closer, which acts on a quiet row, judges quiet from the step's
 `lastActivityAt` (the `stepLastActivityAt` its `steps` read carries, `lib/ticket-close-closer.js`; LIN-4623), so a row
 whose step posted anything in the last 15 minutes is left alone; the fossil pass's stamp needs 7 days of quiet, which the clock does not touch. The constant lives in the leaf `lib/recent-activity.js` (re-exported by
@@ -269,6 +269,25 @@ id `runId`.
 | `renderSessionPage`, `lib/render-session.js`, `lib/sessions-view.js` (`buildSessionCounts`, `toSessionView`), `routes/dashboard-session-state.js`, `public/sessions.js` (`SessionsSection`, `GET /api/sessions/:identifier`) | `renderRunPage`, `lib/render-run.js`, `lib/runs-view.js` (`buildRunCounts`, `toRunView`), `routes/dashboard-run-state.js`, `public/runs.js` (`RunsSection`, `GET /api/runs/:identifier`) |
 | the task page's `sessions`, `sessionStateOf`, `sessionFactsOf`, `toSessions`, `sessionMessage`, `sessionSummaryOf`, `runSessionsOf`, `sessionsVisible`, `sessionsLine`, the `/state` reply's `sessions` block | `attempts`, `attemptStateOf`, `attemptFactsOf`, `toAttempts`, `attemptMessage`, `attemptSummaryOf`, `runAttemptsOf`, `attemptsVisible`, `attemptsLine`, `attempts` |
 | the 24-hour Runs tab window `ACTIVE_WINDOW_MS`, `recentlyActiveAt`, the page's own `isRecentlyActive` | `ACTIVE_TAB_WINDOW_MS`, `inActiveTabAt`, `inActiveTab` |
+
+The rest followed under decision-4a2b325a (question-af04f3ff): the Ship's Biscuit's run sources, the run rollup and
+the task timeline's input. On the Runs page client (public/observation.js) a card's segment was called a run, so the
+segments were renamed first and then the run-meaning "session" names.
+
+| Old | New |
+|---|---|
+| the Runs page card's payload `runs`, `runCount` (routes/dashboard-feed.js `buildRunPayload`; one entry per segment) | `segments`, `segmentCount` |
+| public/observation.js segment names: `toggleRun`, `isTerminalRun`, `runsByLineage`, `runsByTask`, `runSummaryState`, `runSummaryFetched`, `ensureRunSummary`, `storeRunSummary`, `generateRunSummary`, `RUN_STATE`, `runState()`, `expandedRuns` | `toggleSegment`, `isTerminalSegment`, `segmentsByLineage`, `segmentsByTask`, `segmentSummaryState`, `segmentSummaryFetched`, `ensureSegmentSummary`, `storeSegmentSummary`, `generateSegmentSummary`, `SEGMENT_STATE`, `segmentState()`, `expandedSegments` |
+| public/observation.js run names: `sessionIndex`, `expandedSessions`, `knownSessions`, `warnedSessions`, `toggleSession`, `repaintSession`, `repaintSessionBody`, `refreshSessionCard`, `sessionSignature`, `sessionHref`, `fillSessionHead`, `makeSessionCard`, `applySessionState`, `diffSessionList`, `renderSessionBody`, `ensureSessionDetail`, `ensureSessionContext`, `sessionParkedWait`, `sessionsUrl`, `pollSessions`, `compactWaitSessions`, `waitingSessions`, `SESSION_PILL` | `runIndex`, `expandedRuns`, `knownRuns`, `warnedRuns`, `toggleRun`, `repaintRun`, `repaintRunBody`, `refreshRunCard`, `runSignature`, `runPageHref`, `fillRunHead`, `makeRunCard`, `applyRunState`, `diffRunList`, `renderRunBody`, `ensureRunDetail`, `ensureRunContext`, `runParkedWait`, `runsFeedUrl`, `pollRuns`, `compactWaitRuns`, `waitingRunPool`, `RUN_PILL` |
+| a Ship's Biscuit run source `session:<runId>`, kind `session`, `snapshot.sessionId`; `sessionToSource`, `sessionOutcome`; the edition model's `sessions` input and `counts.sessions`; "An autopilot session" | `run:<runId>`, kind `run` (`RUN_SOURCE_KIND`, lib/ship-biscuit.js), `snapshot.runId`; `runToSource`, `runOutcome`; `runs`, `counts.runs`; "An autopilot run". Editions stored before the rename are migrated by `scripts/migrate-biscuit-sources-lin4617.mjs` (`migrateRunSourceIds`, lib/ship-biscuit-history-store.js) |
+| the chat tools `list_task_sessions`, `get_session`, `list_active_sessions` and their `sessions` output key; get_run's per-row `runs`, a row's `runCount` and `parentSessionId`; `projectActiveSession`, `selectSessionLane`, `foldSessionLane`, `requireSessionStores`, `SESSION_LANE_PRECEDENCE` (lib/chat-tools.js) | `list_task_runs`, `get_run`, `list_active_runs`, `runs`; `deliveries`, `deliveryCount`, `parentRunId`; `projectActiveRun`, `selectRunLane`, `foldRunLane`, `requireRunStores`, `RUN_LANE_PRECEDENCE`. Saved chats never replay a tool call (`filterChatTurns`, lib/chat-transcript.js, keeps only plain user and assistant text), so no old tool name reaches the model |
+| the rollup's `hashSession` and its seam `hashSessionFn`; the rollup prompt's `Session: <runId>` line and its "autopilot session" words | `hashRun`, `hashRunFn`; `Run: <runId>`, "autopilot run" |
+| `taskTimeline({ sessions })` (lib/task-timeline.js; each is a cost read's worker session, which is a step) | `taskTimeline({ steps })` |
+
+Kept as stored data, on purpose: the rollup cache's hashed slice keeps the key `sessionId` for the run id
+(`hashRun`, lib/session-summary-cache.js). The key is inside the digest stored as every cached rollup's `inputHash`, so
+renaming it would regenerate every cached rollup (an LLM call each) and no reader would gain anything;
+`tests/unit/session-summary-cache.test.js` pins the digest of a fixed run.
 
 `RETIRED_CODE_NAMES` (`lib/retired-wire-names.js`) lists the retired function and module names, so the retired-names
 census fails if one comes back.

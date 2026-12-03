@@ -10,7 +10,7 @@
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert';
-import { createChatToolCatalog, CHAT_TOOL_SCHEMAS, CHAT_TOOL_SCOPE_TIERS, CHAT_TOOL_RESULT_BUDGETS, FOLLOW_UP_TOOL_SCHEMA, REMEMBER_TOOL_SCHEMA, PLAYBOOK_MAX_CHARS, projectActiveSession } from '../../lib/chat-tools.js';
+import { createChatToolCatalog, CHAT_TOOL_SCHEMAS, CHAT_TOOL_SCOPE_TIERS, CHAT_TOOL_RESULT_BUDGETS, FOLLOW_UP_TOOL_SCHEMA, REMEMBER_TOOL_SCHEMA, PLAYBOOK_MAX_CHARS, projectActiveRun } from '../../lib/chat-tools.js';
 import { deriveFollowUpDispatch } from '../../lib/follow-up-dispatch.js';
 import { TOOL_RESULT_MAX_CHARS } from '../../lib/openrouter.js';
 import { getRunsForWorkspace } from '../../lib/pipeline-loops.js';
@@ -72,8 +72,8 @@ describe('CHAT_TOOL_SCHEMAS', () => {
     const names = CHAT_TOOL_SCHEMAS.map(t => t.function.name).sort();
     assert.deepStrictEqual(names, [
       'get_children_status', 'get_comments', 'get_history', 'get_pr_status',
-      'get_relations', 'get_session', 'get_stack', 'list_active_sessions',
-      'list_pending_decisions', 'list_task_sessions', 'lookup_task',
+      'get_relations', 'get_run', 'get_stack', 'list_active_runs',
+      'list_pending_decisions', 'list_task_runs', 'lookup_task',
       'search_tasks',
     ]);
   });
@@ -101,27 +101,27 @@ describe('CHAT_TOOL_SCHEMAS', () => {
     // LIN-1067: get_history reads one named task's state-transition history.
     assert.deepStrictEqual(byName.get_history.parameters.required, ['issueId']);
     // LIN-1073: session reads over a different substrate (the sessions read-model).
-    assert.deepStrictEqual(byName.list_task_sessions.parameters.required, ['issueId']);
-    assert.deepStrictEqual(byName.get_session.parameters.required, ['runId']);
+    assert.deepStrictEqual(byName.list_task_runs.parameters.required, ['issueId']);
+    assert.deepStrictEqual(byName.get_run.parameters.required, ['runId']);
   });
 });
 
 describe('CHAT_TOOL_RESULT_BUDGETS (LIN-1065, LIN-1073, LIN-2617, LIN-2624)', () => {
   test('grants only the row-list, transcript and PR-status tools a larger-than-default budget', () => {
-    // Additive map: get_comments, get_session (full transcript, LIN-1073), the
+    // Additive map: get_comments, get_run (full transcript, LIN-1073), the
     // two LIN-2617 fleet-wide row lists, and LIN-2624's get_pr_status are the
     // ONLY overrides, each strictly larger than the global default.
     assert.deepStrictEqual(Object.keys(CHAT_TOOL_RESULT_BUDGETS).sort(), [
-      'get_comments', 'get_pr_status', 'get_session', 'list_active_sessions', 'list_pending_decisions',
+      'get_comments', 'get_pr_status', 'get_run', 'list_active_runs', 'list_pending_decisions',
     ]);
     assert.ok(CHAT_TOOL_RESULT_BUDGETS.get_comments > TOOL_RESULT_MAX_CHARS);
     assert.ok(CHAT_TOOL_RESULT_BUDGETS.get_comments >= 10000, 'within the recommended ~10-12k range');
-    assert.ok(CHAT_TOOL_RESULT_BUDGETS.get_session > TOOL_RESULT_MAX_CHARS);
+    assert.ok(CHAT_TOOL_RESULT_BUDGETS.get_run > TOOL_RESULT_MAX_CHARS);
     // LIN-2617: sized so twenty rows fit without truncation — a clipped row list
     // is a silently wrong answer to "what is in flight?", not a shorter one.
     // The exact figures are pinned by the full-cap serialization witnesses
     // below; here we only hold the line that both exceed the global default.
-    assert.ok(CHAT_TOOL_RESULT_BUDGETS.list_active_sessions > TOOL_RESULT_MAX_CHARS);
+    assert.ok(CHAT_TOOL_RESULT_BUDGETS.list_active_runs > TOOL_RESULT_MAX_CHARS);
     assert.ok(CHAT_TOOL_RESULT_BUDGETS.list_pending_decisions > TOOL_RESULT_MAX_CHARS);
     // LIN-2624: a matrix build's check-run rollup can carry dozens of named
     // rows — a truncated CI readout is a silently wrong answer, not a shorter one.
@@ -129,7 +129,7 @@ describe('CHAT_TOOL_RESULT_BUDGETS (LIN-1065, LIN-1073, LIN-2617, LIN-2624)', ()
   });
 
   test('does NOT override any other tool, so they keep the 4000 default', () => {
-    for (const name of ['lookup_task', 'search_tasks', 'get_relations', 'get_stack', 'get_history', 'list_task_sessions']) {
+    for (const name of ['lookup_task', 'search_tasks', 'get_relations', 'get_stack', 'get_history', 'list_task_runs']) {
       assert.strictEqual(CHAT_TOOL_RESULT_BUDGETS[name], undefined, `${name} must not be overridden`);
     }
   });
@@ -166,7 +166,7 @@ describe('createChatToolCatalog — construction', () => {
     const wired = createChatToolCatalog({ provider: makeFakeProvider(), scope: SCOPE, recordsStore: {} });
     assert.strictEqual(has(wired.tools), true);
     // The fleet read needs no new stores, so it is always advertised.
-    assert.ok(bare.tools.some(t => t.function.name === 'list_active_sessions'));
+    assert.ok(bare.tools.some(t => t.function.name === 'list_active_runs'));
   });
 });
 
@@ -553,7 +553,7 @@ describe('pass-2 stack tool — get_stack (LIN-1026)', () => {
 
 // A recording fake of the sessions read-model's two store deps. Mirrors
 // `makeMockStores` in tests/unit/pipeline-loops.test.js (dispatchStore.listItems/
-// listHistory + agentStatusStore.listStatus) so `list_task_sessions`/`get_session`
+// listHistory + agentStatusStore.listStatus) so `list_task_runs`/`get_run`
 // exercise the SAME real reconstruction (`getRunsForIssues`/
 // `getRunsForWorkspace`) the executors call directly, not a stubbed shortcut.
 function makeMockSessionStores({ history = [] } = {}) {
@@ -701,7 +701,7 @@ function orphanMultiLoopHistory() {
   ];
 }
 
-describe('pass-3 session reads — list_task_sessions / get_session (LIN-1073)', () => {
+describe('pass-3 session reads — list_task_runs / get_run (LIN-1073)', () => {
   function makeCatalog(history) {
     const provider = makeFakeProvider();
     const stores = makeMockSessionStores({ history });
@@ -713,44 +713,44 @@ describe('pass-3 session reads — list_task_sessions / get_session (LIN-1073)',
     return executeTool;
   }
 
-  test('list_task_sessions returns compact rows for the named task only', async () => {
+  test('list_task_runs returns compact rows for the named task only', async () => {
     const executeTool = makeCatalog(twoSessionHistory());
-    const result = await executeTool({ name: 'list_task_sessions', arguments: { issueId: 'LIN-500' } });
+    const result = await executeTool({ name: 'list_task_runs', arguments: { issueId: 'LIN-500' } });
     assert.strictEqual(result.issueId, 'LIN-500');
     assert.strictEqual(result.count, 1);
-    assert.strictEqual(result.sessions[0].runId, 'sess-done');
-    assert.strictEqual(result.sessions[0].terminal, true);
-    assert.strictEqual(result.sessions[0].runCount, 2);
+    assert.strictEqual(result.runs[0].runId, 'sess-done');
+    assert.strictEqual(result.runs[0].terminal, true);
+    assert.strictEqual(result.runs[0].deliveryCount, 2);
   });
 
-  test('list_task_sessions reflects a still-running session as non-terminal', async () => {
+  test('list_task_runs reflects a still-running session as non-terminal', async () => {
     const executeTool = makeCatalog(twoSessionHistory());
-    const result = await executeTool({ name: 'list_task_sessions', arguments: { issueId: 'LIN-501' } });
+    const result = await executeTool({ name: 'list_task_runs', arguments: { issueId: 'LIN-501' } });
     assert.strictEqual(result.count, 1);
-    assert.strictEqual(result.sessions[0].terminal, false);
+    assert.strictEqual(result.runs[0].terminal, false);
   });
 
-  test('list_task_sessions rejects a malformed id and fails cleanly when stores are absent', async () => {
+  test('list_task_runs rejects a malformed id and fails cleanly when stores are absent', async () => {
     const provider = makeFakeProvider();
     const { executeTool } = createChatToolCatalog({ provider, scope: SCOPE, urlKey: URL_KEY });
     await assert.rejects(
-      () => executeTool({ name: 'list_task_sessions', arguments: { issueId: 'bad id!' } }),
+      () => executeTool({ name: 'list_task_runs', arguments: { issueId: 'bad id!' } }),
       /Invalid issue id/,
     );
     await assert.rejects(
-      () => executeTool({ name: 'list_task_sessions', arguments: { issueId: 'LIN-1' } }),
-      /Session data is not configured/,
+      () => executeTool({ name: 'list_task_runs', arguments: { issueId: 'LIN-1' } }),
+      /Run data is not configured/,
     );
   });
 
-  test('get_session returns status/telemetry/transcript for the named session, from the WHOLE workspace', async () => {
+  test('get_run returns status/telemetry/transcript for the named session, from the WHOLE workspace', async () => {
     const executeTool = makeCatalog(twoSessionHistory());
-    const result = await executeTool({ name: 'get_session', arguments: { runId: 'sess-done' } });
+    const result = await executeTool({ name: 'get_run', arguments: { runId: 'sess-done' } });
     assert.strictEqual(result.runId, 'sess-done');
     assert.strictEqual(result.terminal, true);
     assert.ok(result.telemetry);
-    assert.strictEqual(result.runs.length, 2);
-    const workerRun = result.runs.find(r => r.kind !== 'autopilot' && r.terminalStatus === 'done');
+    assert.strictEqual(result.deliveries.length, 2);
+    const workerRun = result.deliveries.find(r => r.kind !== 'autopilot' && r.terminalStatus === 'done');
     assert.ok(workerRun, 'expected the worker run');
     assert.ok(Array.isArray(workerRun.transcript));
     assert.deepStrictEqual(workerRun.transcript[0], {
@@ -758,7 +758,7 @@ describe('pass-3 session reads — list_task_sessions / get_session (LIN-1073)',
     });
   });
 
-  test('LIN-1789: get_session forwards telemetry.resources unchanged — a wholesale object passthrough needs no field-specific code', async () => {
+  test('LIN-1789: get_run forwards telemetry.resources unchanged — a wholesale object passthrough needs no field-specific code', async () => {
     const history = twoSessionHistory();
     const workerLoop = history.find(h => h.id === 'w-done');
     workerLoop.feedback = [
@@ -766,18 +766,18 @@ describe('pass-3 session reads — list_task_sessions / get_session (LIN-1073)',
       { message: '[resources] {"peakRssBytes":536870912,"cpuCount":4}', kind: 'resources', timestamp: T_DONE },
     ];
     const executeTool = makeCatalog(history);
-    const result = await executeTool({ name: 'get_session', arguments: { runId: 'sess-done' } });
+    const result = await executeTool({ name: 'get_run', arguments: { runId: 'sess-done' } });
     assert.deepStrictEqual(result.telemetry.resources, { peakRssBytes: 536870912, cpuCount: 4 });
-    const workerRun = result.runs.find(r => r.kind !== 'autopilot' && r.terminalStatus === 'done');
+    const workerRun = result.deliveries.find(r => r.kind !== 'autopilot' && r.terminalStatus === 'done');
     assert.deepStrictEqual(workerRun.telemetry.resources, { peakRssBytes: 536870912, cpuCount: 4 });
   });
 
-  // LIN-2207: `get_session`'s transcript is an LLM tool payload, structurally
+  // LIN-2207: `get_run`'s transcript is an LLM tool payload, structurally
   // the same class of feedback[] consumer LIN-1728 already fixed elsewhere
   // (run-summary's LLM prompt, public/session.js's rendered transcript,
   // lib/runs-view.js) — a `decision-answer` stamp is metadata about a
   // decision, not a chat turn, and must never reach the model as one.
-  test('LIN-2207: get_session\'s transcript omits a decision-answer stamp', async () => {
+  test('LIN-2207: get_run\'s transcript omits a decision-answer stamp', async () => {
     const history = twoSessionHistory();
     const workerLoop = history.find(h => h.id === 'w-done');
     workerLoop.feedback = [
@@ -785,8 +785,8 @@ describe('pass-3 session reads — list_task_sessions / get_session (LIN-1073)',
       { kind: 'decision-answer', message: JSON.stringify({ decision_id: 'd-1' }), timestamp: T_DONE },
     ];
     const executeTool = makeCatalog(history);
-    const result = await executeTool({ name: 'get_session', arguments: { runId: 'sess-done' } });
-    const workerRun = result.runs.find(r => r.kind !== 'autopilot' && r.terminalStatus === 'done');
+    const result = await executeTool({ name: 'get_run', arguments: { runId: 'sess-done' } });
+    const workerRun = result.deliveries.find(r => r.kind !== 'autopilot' && r.terminalStatus === 'done');
     assert.ok(workerRun, 'expected the worker run');
     // The two real entries survive; the stamp does not appear as a third.
     assert.strictEqual(workerRun.transcript.length, 2);
@@ -797,7 +797,7 @@ describe('pass-3 session reads — list_task_sessions / get_session (LIN-1073)',
   // LIN-3037: the same exclusion must cover the other two decision-lifecycle
   // stamp kinds — a withdrawal's free-text `reason` must never reach the
   // LLM tool payload as a transcript entry.
-  test('LIN-3037: get_session\'s transcript omits a decision-withdrawn stamp', async () => {
+  test('LIN-3037: get_run\'s transcript omits a decision-withdrawn stamp', async () => {
     const history = twoSessionHistory();
     const workerLoop = history.find(h => h.id === 'w-done');
     workerLoop.feedback = [
@@ -805,15 +805,15 @@ describe('pass-3 session reads — list_task_sessions / get_session (LIN-1073)',
       { kind: 'decision-withdrawn', message: JSON.stringify({ decision_id: 'd-1', reason: 'scheduled wakeup, re-raise later' }), timestamp: T_DONE },
     ];
     const executeTool = makeCatalog(history);
-    const result = await executeTool({ name: 'get_session', arguments: { runId: 'sess-done' } });
-    const workerRun = result.runs.find(r => r.kind !== 'autopilot' && r.terminalStatus === 'done');
+    const result = await executeTool({ name: 'get_run', arguments: { runId: 'sess-done' } });
+    const workerRun = result.deliveries.find(r => r.kind !== 'autopilot' && r.terminalStatus === 'done');
     assert.ok(workerRun, 'expected the worker run');
     assert.strictEqual(workerRun.transcript.length, 2);
     assert.ok(!workerRun.transcript.some(t => t.message.includes('scheduled wakeup')),
       'a decision-withdrawn stamp\'s reason must never reach the LLM tool payload as a transcript entry');
   });
 
-  test('LIN-3037: get_session\'s transcript omits a decision-withdrawal-reversed stamp', async () => {
+  test('LIN-3037: get_run\'s transcript omits a decision-withdrawal-reversed stamp', async () => {
     const history = twoSessionHistory();
     const workerLoop = history.find(h => h.id === 'w-done');
     workerLoop.feedback = [
@@ -821,15 +821,15 @@ describe('pass-3 session reads — list_task_sessions / get_session (LIN-1073)',
       { kind: 'decision-withdrawal-reversed', message: JSON.stringify({ decision_id: 'd-1' }), timestamp: T_DONE },
     ];
     const executeTool = makeCatalog(history);
-    const result = await executeTool({ name: 'get_session', arguments: { runId: 'sess-done' } });
-    const workerRun = result.runs.find(r => r.kind !== 'autopilot' && r.terminalStatus === 'done');
+    const result = await executeTool({ name: 'get_run', arguments: { runId: 'sess-done' } });
+    const workerRun = result.deliveries.find(r => r.kind !== 'autopilot' && r.terminalStatus === 'done');
     assert.ok(workerRun, 'expected the worker run');
     assert.strictEqual(workerRun.transcript.length, 2);
     assert.ok(!workerRun.transcript.some(t => t.message.includes('decision_id')),
       'a decision-withdrawal-reversed stamp must never reach the LLM tool payload as a transcript entry');
   });
 
-  test('list_task_sessions does NOT forward resources — it only ever picks runtime, matching its narrower :735 field-by-field projection', async () => {
+  test('list_task_runs does NOT forward resources — it only ever picks runtime, matching its narrower :735 field-by-field projection', async () => {
     const history = twoSessionHistory();
     const workerLoop = history.find(h => h.id === 'w-done');
     workerLoop.feedback = [
@@ -837,30 +837,30 @@ describe('pass-3 session reads — list_task_sessions / get_session (LIN-1073)',
       { message: '[resources] {"peakRssBytes":536870912}', kind: 'resources', timestamp: T_DONE },
     ];
     const executeTool = makeCatalog(history);
-    const result = await executeTool({ name: 'list_task_sessions', arguments: { issueId: 'LIN-500' } });
-    assert.deepStrictEqual(Object.keys(result.sessions[0]).sort(), ['completedAt', 'dispatchedAt', 'runCount', 'runId', 'seedIssue', 'terminal', 'runtime'].sort());
+    const result = await executeTool({ name: 'list_task_runs', arguments: { issueId: 'LIN-500' } });
+    assert.deepStrictEqual(Object.keys(result.runs[0]).sort(), ['completedAt', 'dispatchedAt', 'deliveryCount', 'runId', 'seedIssue', 'terminal', 'runtime'].sort());
   });
 
-  test('get_session rejects a missing sessionId and an unknown session', async () => {
+  test('get_run rejects a missing sessionId and an unknown session', async () => {
     const executeTool = makeCatalog(twoSessionHistory());
     await assert.rejects(
-      () => executeTool({ name: 'get_session', arguments: {} }),
+      () => executeTool({ name: 'get_run', arguments: {} }),
       /non-empty "runId"/,
     );
     await assert.rejects(
-      () => executeTool({ name: 'get_session', arguments: { runId: 'no-such-session' } }),
-      /Session no-such-session not found/,
+      () => executeTool({ name: 'get_run', arguments: { runId: 'no-such-session' } }),
+      /Run no-such-session not found/,
     );
   });
 
-  test('get_session omits `terminal` (rather than throwing) when runIsTerminal is not injected', async () => {
+  test('get_run omits `terminal` (rather than throwing) when runIsTerminal is not injected', async () => {
     const provider = makeFakeProvider();
     const stores = makeMockSessionStores({ history: twoSessionHistory() });
     const { executeTool } = createChatToolCatalog({
       provider, scope: SCOPE, urlKey: URL_KEY,
       dispatchQueueStore: stores.dispatchQueueStore, agentStatusStore: stores.agentStatusStore,
     });
-    const result = await executeTool({ name: 'get_session', arguments: { runId: 'sess-done' } });
+    const result = await executeTool({ name: 'get_run', arguments: { runId: 'sess-done' } });
     assert.strictEqual(result.terminal, null);
   });
 });
@@ -998,7 +998,7 @@ describe('pass-3 write tool — send_follow_up (LIN-1073)', () => {
     const { executeTool, dispatchQueueStore } = makeCatalog({ history: twoSessionHistory() });
     await assert.rejects(
       () => executeTool({ name: 'send_follow_up', arguments: { runId: 'no-such', prompt: 'hi' } }),
-      /Session no-such not found/,
+      /Run no-such not found/,
     );
     await assert.rejects(
       () => executeTool({ name: 'send_follow_up', arguments: { runId: '', prompt: 'hi' } }),
@@ -1382,7 +1382,7 @@ describe('LIN-2432 §A.4: send_follow_up followUpMode (execute/propose)', () => 
     const { executeTool, dispatchQueueStore } = makeCatalog({ history: twoSessionHistory(), followUpMode: 'propose' });
     await assert.rejects(
       () => executeTool({ name: 'send_follow_up', arguments: { runId: 'no-such', prompt: 'hi' } }),
-      /Session no-such not found/,
+      /Run no-such not found/,
     );
     await assert.rejects(
       () => executeTool({ name: 'send_follow_up', arguments: { runId: 'sess-done', prompt: '  ' } }),
@@ -1885,7 +1885,7 @@ function multiLoopFleetHistory() {
 }
 
 // Two tail loops sharing the EXACT dispatch instant — the only case in which
-// SESSION_LANE_PRECEDENCE is consulted at all.
+// RUN_LANE_PRECEDENCE is consulted at all.
 function ambiguousTailHistory() {
   return [
     sessionHistoryItem({
@@ -1972,20 +1972,20 @@ function makeFleetCatalog(history, questions = []) {
   return { executeTool, stores };
 }
 
-describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
+describe('pass-4 fleet read — list_active_runs (LIN-2617)', () => {
   test('a bare wake loop is its own row, classified by its own lane (LIN-3368)', async () => {
     const { executeTool } = makeFleetCatalog(fleetHistory());
-    const result = await executeTool({ name: 'list_active_sessions', arguments: { lane: 'all' } });
+    const result = await executeTool({ name: 'list_active_runs', arguments: { lane: 'all' } });
 
     // B closes stale wake rows at the source, so nothing here hides one: a wake
     // that is still live IS the session's work and must be visible.
-    const wake = result.sessions.find(r => r.runId === 'wake-loose');
+    const wake = result.runs.find(r => r.runId === 'wake-loose');
     assert.ok(wake, 'a bare wake session is reported, not folded away');
-    assert.strictEqual(wake.runCount, 1);
+    assert.strictEqual(wake.deliveryCount, 1);
     assert.notStrictEqual(wake.lifecycle, 'unknown', 'it classifies on its own loop');
     assert.strictEqual('wakeLoopsFolded' in result.noise, false, 'the retired noise field is gone');
     assert.deepStrictEqual(
-      result.sessions.map(r => r.runId).sort(),
+      result.runs.map(r => r.runId).sort(),
       ['sess-blocked', 'sess-finished', 'sess-working', 'wake-loose']
     );
   });
@@ -1997,20 +1997,20 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
       feedback: [{ message: '[done] re-woke', timestamp: T_FLEET_MID }],
     })];
     const { executeTool } = makeFleetCatalog(history);
-    const working = await executeTool({ name: 'list_active_sessions', arguments: { lane: 'working' } });
-    assert.strictEqual(working.sessions.some(r => r.runId === 'wake-closed'), false);
-    const all = await executeTool({ name: 'list_active_sessions', arguments: { lane: 'all' } });
-    assert.strictEqual(all.sessions.some(r => r.runId === 'wake-closed'), true, 'history stays visible under lane:all');
+    const working = await executeTool({ name: 'list_active_runs', arguments: { lane: 'working' } });
+    assert.strictEqual(working.runs.some(r => r.runId === 'wake-closed'), false);
+    const all = await executeTool({ name: 'list_active_runs', arguments: { lane: 'all' } });
+    assert.strictEqual(all.runs.some(r => r.runId === 'wake-closed'), true, 'history stays visible under lane:all');
   });
 
   test('session lanes agree with classifyLoop on the same fixture — a hand-rolled classifier diverges', async () => {
     const { executeTool, stores } = makeFleetCatalog([
       ...fleetHistory(), ...multiLoopFleetHistory(), ...supersededBlockedHistory(),
     ]);
-    const result = await executeTool({ name: 'list_active_sessions', arguments: { lane: 'all' } });
+    const result = await executeTool({ name: 'list_active_runs', arguments: { lane: 'all' } });
 
     // Re-derive the expectation through the IMPORTED classifier with the SAME
-    // inputs production's `list_active_sessions` handler passes it, including
+    // inputs production's `list_active_runs` handler passes it, including
     // `questionStanding` (LIN-4538) — dropping any input, or hand-rolling the
     // rule, diverges from this. This fixture carries no question, so the standing
     // is empty and threading it is a parity check, not a red-first case.
@@ -2025,7 +2025,7 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
 
     assert.ok(superseded.size > 0, 'the fixture must actually exercise supersession');
     let sawMultiLoop = false;
-    for (const row of result.sessions) {
+    for (const row of result.runs) {
       const session = sessions.find(s => s.runId === row.runId);
       const workLoops = session.loops || [];
       if (workLoops.length > 1) sawMultiLoop = true;
@@ -2044,31 +2044,31 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
     }
     assert.ok(sawMultiLoop, 'the fixture must exercise a multi-loop session');
 
-    const lanes = new Set(result.sessions.map(r => r.lifecycle));
+    const lanes = new Set(result.runs.map(r => r.lifecycle));
     assert.ok(lanes.size >= 2, `expected several lanes, got ${[...lanes].join(',')}`);
   });
 
   test('the fold takes the lineage TAIL, not the first or the loudest loop', async () => {
     const { executeTool } = makeFleetCatalog(multiLoopFleetHistory());
-    const result = await executeTool({ name: 'list_active_sessions', arguments: { lane: 'all' } });
+    const result = await executeTool({ name: 'list_active_runs', arguments: { lane: 'all' } });
 
     // `sess-tail`: an orchestrator that finished 5h ago, then a child dispatched
     // 10m ago and still running. The tail is the CHILD, so the session is
     // working — a first-loop rule would say terminal, and an
     // any-loop-terminal rule would too.
-    const tail = result.sessions.find(r => r.runId === 'sess-tail');
+    const tail = result.runs.find(r => r.runId === 'sess-tail');
     assert.strictEqual(tail.lifecycle, 'working');
-    assert.strictEqual(tail.runCount, 2);
+    assert.strictEqual(tail.deliveryCount, 2);
   });
 
   test('an ambiguous tail (two loops sharing the dispatch instant) resolves by precedence, blocked first', async () => {
     const { executeTool } = makeFleetCatalog(ambiguousTailHistory());
-    const result = await executeTool({ name: 'list_active_sessions', arguments: { lane: 'all' } });
+    const result = await executeTool({ name: 'list_active_runs', arguments: { lane: 'all' } });
 
     // Both tail loops carry the SAME dispatchedAt: one blocked, one working.
     // blocked > working, because the parked run is the one that owes the human
-    // an answer. Inverting SESSION_LANE_PRECEDENCE turns this red.
-    const row = result.sessions.find(r => r.runId === 'sess-tie');
+    // an answer. Inverting RUN_LANE_PRECEDENCE turns this red.
+    const row = result.runs.find(r => r.runId === 'sess-tie');
     assert.strictEqual(row.lifecycle, 'blocked');
     assert.strictEqual(row.waitingOnHuman, true);
   });
@@ -2079,9 +2079,9 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
     // `blocked` ONLY when the superseded set is passed — computing it over an
     // empty set, or dropping it, turns this red.
     const { executeTool } = makeFleetCatalog(supersededBlockedHistory());
-    const result = await executeTool({ name: 'list_active_sessions', arguments: { lane: 'all' } });
+    const result = await executeTool({ name: 'list_active_runs', arguments: { lane: 'all' } });
 
-    const row = result.sessions.find(r => r.runId === 'sess-answered');
+    const row = result.runs.find(r => r.runId === 'sess-answered');
     assert.notStrictEqual(row.lifecycle, 'blocked');
     assert.strictEqual(row.waitingOnHuman, false, 'an answered decision is not still waiting');
   });
@@ -2089,28 +2089,28 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
   test('LIN-2671: an answered decision id clears waitingOnHuman with NO follow-up loop (the out-of-band answer)', async () => {
     // The class the ticket exists for: LIN-2632's dispatch `67b7b85a` was
     // answered and merged, but no follow-up ever named it, so supersession
-    // alone could not discharge it. `projectActiveSession` consumes
+    // alone could not discharge it. `projectActiveRun` consumes
     // `classifyLoop`, so the fix must move this surface with it.
     const { executeTool } = makeFleetCatalog(answeredDecisionHistory(), [settledQuestion('sess-dec-answered')]);
 
-    const all = await executeTool({ name: 'list_active_sessions', arguments: { lane: 'all' } });
-    const row = all.sessions.find(r => r.runId === 'sess-dec-answered');
+    const all = await executeTool({ name: 'list_active_runs', arguments: { lane: 'all' } });
+    const row = all.runs.find(r => r.runId === 'sess-dec-answered');
     assert.ok(row, 'sanity: the session is reported under lane:all');
     assert.strictEqual(row.lifecycle, 'resolved', 'the answered decision discharges the blocked lifecycle');
     assert.strictEqual(row.waitingOnHuman, false, 'answered out of band is not still waiting on a human');
 
     // And the default "still in flight" read now omits it entirely, because
     // `resolved` is a finished lane — before the fix it leaked in as blocked.
-    const dflt = await executeTool({ name: 'list_active_sessions', arguments: {} });
+    const dflt = await executeTool({ name: 'list_active_runs', arguments: {} });
     assert.strictEqual(
-      dflt.sessions.some(r => r.runId === 'sess-dec-answered'), false,
+      dflt.runs.some(r => r.runId === 'sess-dec-answered'), false,
       'a resolved answered row must not appear in the default in-flight read'
     );
 
     // The waiting filter — the headline "what is waiting on me?" — must not
     // list it either.
-    const waiting = await executeTool({ name: 'list_active_sessions', arguments: { lane: 'waiting' } });
-    assert.strictEqual(waiting.sessions.some(r => r.runId === 'sess-dec-answered'), false);
+    const waiting = await executeTool({ name: 'list_active_runs', arguments: { lane: 'waiting' } });
+    assert.strictEqual(waiting.runs.some(r => r.runId === 'sess-dec-answered'), false);
   });
 
   test("lane 'waiting' finds a session parked on a human whose latest run has since moved on", async () => {
@@ -2120,30 +2120,30 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
     // running. The tail rule (the plan of record) makes the session 'working',
     // so lane 'blocked' correctly does not match it — and "what needs me?"
     // would return nothing without a separate waiting filter.
-    const asLane = await executeTool({ name: 'list_active_sessions', arguments: { lane: 'blocked' } });
-    assert.strictEqual(asLane.sessions.some(r => r.runId === 'sess-parked'), false);
+    const asLane = await executeTool({ name: 'list_active_runs', arguments: { lane: 'blocked' } });
+    assert.strictEqual(asLane.runs.some(r => r.runId === 'sess-parked'), false);
 
-    const waiting = await executeTool({ name: 'list_active_sessions', arguments: { lane: 'waiting' } });
-    assert.strictEqual(waiting.sessions.some(r => r.runId === 'sess-parked'), true);
-    assert.ok(waiting.sessions.every(r => r.waitingOnHuman));
+    const waiting = await executeTool({ name: 'list_active_runs', arguments: { lane: 'waiting' } });
+    assert.strictEqual(waiting.runs.some(r => r.runId === 'sess-parked'), true);
+    assert.ok(waiting.runs.every(r => r.waitingOnHuman));
   });
 
   test('the default read omits finished sessions and counts them as noise; lane:all keeps them', async () => {
     const { executeTool } = makeFleetCatalog(fleetHistory());
 
-    const dflt = await executeTool({ name: 'list_active_sessions', arguments: {} });
-    assert.strictEqual(dflt.sessions.some(r => r.runId === 'sess-finished'), false);
+    const dflt = await executeTool({ name: 'list_active_runs', arguments: {} });
+    assert.strictEqual(dflt.runs.some(r => r.runId === 'sess-finished'), false);
     assert.strictEqual(dflt.noise.terminalOmitted, 1);
 
-    const all = await executeTool({ name: 'list_active_sessions', arguments: { lane: 'all' } });
-    assert.strictEqual(all.sessions.some(r => r.runId === 'sess-finished'), true);
+    const all = await executeTool({ name: 'list_active_runs', arguments: { lane: 'all' } });
+    assert.strictEqual(all.runs.some(r => r.runId === 'sess-finished'), true);
   });
 
   test('rows carry real ids and a waiting-on-human flag, sorted by last activity descending', async () => {
     const { executeTool } = makeFleetCatalog(fleetHistory());
-    const result = await executeTool({ name: 'list_active_sessions', arguments: {} });
+    const result = await executeTool({ name: 'list_active_runs', arguments: {} });
 
-    const blocked = result.sessions.find(r => r.runId === 'sess-blocked');
+    const blocked = result.runs.find(r => r.runId === 'sess-blocked');
     assert.strictEqual(blocked.lifecycle, 'blocked');
     assert.strictEqual(blocked.waitingOnHuman, true);
     assert.strictEqual(blocked.seedIssue, 'LIN-701');
@@ -2151,19 +2151,19 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
     assert.strictEqual(blocked.kind, 'autopilot');
     assert.strictEqual(blocked.latestMarker, 'blocked');
     assert.match(blocked.latestFeedback, /Needs a ruling on the merge order/);
-    assert.strictEqual(blocked.runCount, 1);
+    assert.strictEqual(blocked.deliveryCount, 1);
 
-    const working = result.sessions.find(r => r.runId === 'sess-working');
+    const working = result.runs.find(r => r.runId === 'sess-working');
     assert.strictEqual(working.waitingOnHuman, false);
 
-    const stamps = result.sessions.map(r => r.lastActivityAt);
+    const stamps = result.runs.map(r => r.lastActivityAt);
     assert.deepStrictEqual(stamps, [...stamps].sort().reverse(), 'sorted by lastActivityAt desc');
   });
 
   test('the lane filter is validated, and the read needs its stores', async () => {
     const { executeTool } = makeFleetCatalog(fleetHistory());
     await assert.rejects(
-      () => executeTool({ name: 'list_active_sessions', arguments: { lane: 'terminal' } }),
+      () => executeTool({ name: 'list_active_runs', arguments: { lane: 'terminal' } }),
       /lane/
     );
 
@@ -2171,13 +2171,13 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
       provider: makeFakeProvider(), scope: SCOPE, urlKey: URL_KEY,
     });
     await assert.rejects(
-      () => unconfigured({ name: 'list_active_sessions', arguments: {} }),
+      () => unconfigured({ name: 'list_active_runs', arguments: {} }),
       /not configured/
     );
   });
 
-  test('projectActiveSession is exported and pure, so LIN-1951 reuses this shape', () => {
-    const row = projectActiveSession(
+  test('projectActiveRun is exported and pure, so LIN-1951 reuses this shape', () => {
+    const row = projectActiveRun(
       {
         runId: 's1', seedIssue: 'LIN-9', tasksTouched: ['LIN-9'], dispatchedAt: T_FLEET_MID,
         loops: [{
@@ -2188,8 +2188,8 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
       { superseded: new Set(), now: Date.now(), staleMs: RECENT_ACTIVITY_MS }
     );
     assert.deepStrictEqual(Object.keys(row).sort(), [
-      'dispatchedAt', 'kind', 'lastActivityAt', 'latestFeedback', 'latestMarker', 'lifecycle',
-      'parentSessionId', 'runCount', 'runId', 'seedIssue', 'tasksTouched', 'tasksTouchedTotal',
+      'deliveryCount', 'dispatchedAt', 'kind', 'lastActivityAt', 'latestFeedback', 'latestMarker', 'lifecycle',
+      'parentRunId', 'runId', 'seedIssue', 'tasksTouched', 'tasksTouchedTotal',
       'waitingOnHuman',
     ]);
     assert.strictEqual(row.latestFeedback, 'hello');
@@ -2197,18 +2197,18 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
     assert.strictEqual(row.runId, 's1');
     assert.ok(!('sessionId' in row), 'the retired sessionId is not answered');
     // The schema tells the model which keys a row has: each key it lists must be on the row.
-    const described = CHAT_TOOL_SCHEMAS.find((t) => t.function.name === 'list_active_sessions').function.description;
+    const described = CHAT_TOOL_SCHEMAS.find((t) => t.function.name === 'list_active_runs').function.description;
     const listed = described.match(/as \{([^}]*)\}/)[1].split(',').map((k) => k.trim());
     assert.ok(listed.includes('runId'));
-    for (const key of listed) assert.ok(key in row, `list_active_sessions' schema names \`${key}\`, which a projected row lacks`);
+    for (const key of listed) assert.ok(key in row, `list_active_runs' schema names \`${key}\`, which a projected row lacks`);
   });
 
   // LIN-3037: `latestFeedbackLine` (the helper behind `latestFeedback` here)
   // must skip all three decision-lifecycle stamp kinds — otherwise a
   // withdrawal's free-text `reason` (later-timestamped than the real
-  // feedback) would win and leak into `list_active_sessions`' payload.
+  // feedback) would win and leak into `list_active_runs`' payload.
   test('LIN-3037: a decision-withdrawn stamp never becomes latestFeedback, even as the latest-timestamped entry', () => {
-    const row = projectActiveSession(
+    const row = projectActiveRun(
       {
         runId: 's2', seedIssue: 'LIN-9', tasksTouched: ['LIN-9'], dispatchedAt: T_FLEET_MID,
         loops: [{
@@ -2226,7 +2226,7 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
   });
 
   test('LIN-3037: a decision-withdrawal-reversed stamp never becomes latestFeedback', () => {
-    const row = projectActiveSession(
+    const row = projectActiveRun(
       {
         runId: 's3', seedIssue: 'LIN-9', tasksTouched: ['LIN-9'], dispatchedAt: T_FLEET_MID,
         loops: [{
@@ -2243,7 +2243,7 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
     assert.strictEqual(row.latestFeedback, 'real feedback line');
   });
 
-  test('LIN-2653 F1: a bookkeeping stamp flips both lifecycle and waitingOnHuman for projectActiveSession', () => {
+  test('LIN-2653 F1: a bookkeeping stamp flips both lifecycle and waitingOnHuman for projectActiveRun', () => {
     const baseLoop = {
       loopId: 's-fossil', kind: 'autopilot', dispatchedAt: T_FLEET_OLD, agentState: 'waiting',
       terminalStatus: null, wakeMarker: 'blocked', feedback: [{ message: '[blocked] waiting', timestamp: T_FLEET_OLD }],
@@ -2252,14 +2252,14 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
     };
     const opts = { superseded: new Set(), now: Date.now(), staleMs: RECENT_ACTIVITY_MS };
 
-    const unstamped = projectActiveSession(
+    const unstamped = projectActiveRun(
       { runId: 's1', seedIssue: 'LIN-9', tasksTouched: [], dispatchedAt: T_FLEET_OLD, loops: [baseLoop] },
       opts
     );
     assert.strictEqual(unstamped.lifecycle, 'blocked');
     assert.strictEqual(unstamped.waitingOnHuman, true);
 
-    const stamped = projectActiveSession(
+    const stamped = projectActiveRun(
       {
         runId: 's1', seedIssue: 'LIN-9', tasksTouched: [], dispatchedAt: T_FLEET_OLD,
         // LIN-4623: a closer's stamp on the step's newest delivery stops the step (closed, no outcome of its own).
@@ -2271,7 +2271,7 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
     assert.strictEqual(stamped.waitingOnHuman, false);
   });
 
-  // LIN-2991 F2 (plan-review 18a547e2): projectActiveSession's classifyLoop
+  // LIN-2991 F2 (plan-review 18a547e2): projectActiveRun's classifyLoop
   // call must thread answeredByLineage exactly like the census does, so a
   // decision answered on a SIBLING loop in the lineage discharges too — not
   // just a decision answered on the very loop that's the lineage tail.
@@ -2294,16 +2294,16 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
     // The lineage's question was asked by its root run and has been answered (question records, LIN-4538).
     const questionStanding = new Map([['g-lineage', 'settled']]);
 
-    const row = projectActiveSession(session, { superseded, now: Date.now(), staleMs: RECENT_ACTIVITY_MS, questionStanding });
+    const row = projectActiveRun(session, { superseded, now: Date.now(), staleMs: RECENT_ACTIVITY_MS, questionStanding });
     assert.strictEqual(row.lifecycle, 'resolved', 'the lineage tail’s own decision, answered on a sibling loop, must discharge the session');
     assert.strictEqual(row.waitingOnHuman, false);
   });
 
-  // LIN-3022 L2: the F2 test above calls `projectActiveSession` directly with
-  // a hand-built map, so it cannot see the `list_active_sessions` HANDLER stop
+  // LIN-3022 L2: the F2 test above calls `projectActiveRun` directly with
+  // a hand-built map, so it cannot see the `list_active_runs` HANDLER stop
   // computing/threading one (review mutation M11 stayed green). This drives
   // the tool end to end over the same sibling-answered lineage shape.
-  test('L2: list_active_sessions itself threads the lineage standing — a tail question answered on a SIBLING loop reads resolved', async () => {
+  test('L2: list_active_runs itself threads the lineage standing — a tail question answered on a SIBLING loop reads resolved', async () => {
     const { executeTool } = makeFleetCatalog([
       sessionHistoryItem({
         id: 'sess-l2', kind: 'autopilot', issueIdentifier: 'LIN-743', target: 'cli',
@@ -2319,10 +2319,10 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
         ],
       }),
     ], [settledQuestion('sess-l2')]);
-    const result = await executeTool({ name: 'list_active_sessions', arguments: { lane: 'all' } });
-    const row = result.sessions.find(r => r.runId === 'sess-l2');
+    const result = await executeTool({ name: 'list_active_runs', arguments: { lane: 'all' } });
+    const row = result.runs.find(r => r.runId === 'sess-l2');
     assert.ok(row, 'sanity: the session is reported');
-    assert.strictEqual(row.runCount, 2, 'sanity: both loops fold into the one session');
+    assert.strictEqual(row.deliveryCount, 2, 'sanity: both loops fold into the one session');
     assert.strictEqual(row.lifecycle, 'resolved', 'the tail\'s decision, answered on a sibling loop, must discharge the session — the handler must thread the lineage map');
     assert.strictEqual(row.waitingOnHuman, false);
   });
@@ -2339,7 +2339,7 @@ describe('pass-4 fleet read — list_active_sessions (LIN-2617)', () => {
     const superseded = new Set();
     const questionStanding = new Map([['solo-1', 'settled']]);
 
-    const row = projectActiveSession(session, { superseded, now: Date.now(), staleMs: RECENT_ACTIVITY_MS, questionStanding });
+    const row = projectActiveRun(session, { superseded, now: Date.now(), staleMs: RECENT_ACTIVITY_MS, questionStanding });
     assert.strictEqual(row.lifecycle, 'resolved');
     assert.strictEqual(row.waitingOnHuman, false);
   });
@@ -2371,13 +2371,13 @@ function answerEntry(decisionId, timestamp) {
 describe('pass-4 fleet reads — partial lists say so (LIN-2617)', () => {
   test('a capped list reports the full matching count AND flags itself truncated', async () => {
     const { executeTool } = makeFleetCatalog(fleetHistory());
-    const capped = await executeTool({ name: 'list_active_sessions', arguments: { lane: 'all', limit: 1 } });
+    const capped = await executeTool({ name: 'list_active_runs', arguments: { lane: 'all', limit: 1 } });
     // Quoting `count` must stay safe: it is the fleet total, not the row count.
     assert.strictEqual(capped.count, 4);
-    assert.strictEqual(capped.sessions.length, 1);
+    assert.strictEqual(capped.runs.length, 1);
     assert.strictEqual(capped.truncated, true);
 
-    const whole = await executeTool({ name: 'list_active_sessions', arguments: { lane: 'all' } });
+    const whole = await executeTool({ name: 'list_active_runs', arguments: { lane: 'all' } });
     assert.strictEqual(whole.truncated, false);
   });
 
@@ -2404,25 +2404,25 @@ describe('pass-4 fleet reads — review-ledger witnesses (LIN-2617)', () => {
   test('noise.terminalOmitted counts what THIS read withheld, never the fleet', async () => {
     const { executeTool } = makeFleetCatalog(fleetHistory());
 
-    const all = await executeTool({ name: 'list_active_sessions', arguments: { lane: 'all' } });
+    const all = await executeTool({ name: 'list_active_runs', arguments: { lane: 'all' } });
     assert.strictEqual(all.noise.terminalOmitted, 0, 'lane:all omits nothing for being finished');
 
-    const dflt = await executeTool({ name: 'list_active_sessions', arguments: {} });
+    const dflt = await executeTool({ name: 'list_active_runs', arguments: {} });
     assert.strictEqual(dflt.noise.terminalOmitted, 1);
 
-    const blocked = await executeTool({ name: 'list_active_sessions', arguments: { lane: 'blocked' } });
+    const blocked = await executeTool({ name: 'list_active_runs', arguments: { lane: 'blocked' } });
     assert.strictEqual(blocked.noise.terminalOmitted, 1, 'the finished row really was withheld here too');
   });
 
-  test('projectActiveSession is total — an empty loop list returns a lane, never a TypeError', () => {
-    const row = projectActiveSession({ runId: 's0', seedIssue: null, loops: [] }, {
+  test('projectActiveRun is total — an empty loop list returns a lane, never a TypeError', () => {
+    const row = projectActiveRun({ runId: 's0', seedIssue: null, loops: [] }, {
       superseded: new Set(), now: Date.now(), staleMs: RECENT_ACTIVITY_MS,
     });
     assert.strictEqual(row.lifecycle, 'unknown');
     assert.strictEqual(row.lastActivityAt, null);
-    assert.strictEqual(row.runCount, 0);
+    assert.strictEqual(row.deliveryCount, 0);
     // Called with no ctx at all (LIN-1951's twin may), it still returns a row.
-    assert.doesNotThrow(() => projectActiveSession({ runId: 's0', loops: [] }));
+    assert.doesNotThrow(() => projectActiveRun({ runId: 's0', loops: [] }));
   });
 });
 
@@ -2448,14 +2448,14 @@ describe('pass-4 — the session read keeps its own budget (LIN-2617)', () => {
       }
     }
     const { executeTool } = makeFleetCatalog(history);
-    const result = await executeTool({ name: 'list_active_sessions', arguments: { lane: 'all' } });
+    const result = await executeTool({ name: 'list_active_runs', arguments: { lane: 'all' } });
 
-    assert.strictEqual(result.sessions.length, 20);
-    assert.ok(result.sessions.every(r => r.tasksTouched.length <= 12), 'tasksTouched is capped');
-    assert.ok(result.sessions.some(r => r.tasksTouchedTotal > 12), 'and the true total still rides');
+    assert.strictEqual(result.runs.length, 20);
+    assert.ok(result.runs.every(r => r.tasksTouched.length <= 12), 'tasksTouched is capped');
+    assert.ok(result.runs.some(r => r.tasksTouchedTotal > 12), 'and the true total still rides');
     const size = JSON.stringify(result).length;
     assert.ok(
-      size <= CHAT_TOOL_RESULT_BUDGETS.list_active_sessions,
+      size <= CHAT_TOOL_RESULT_BUDGETS.list_active_runs,
       `20 session rows serialize to ${size}, over the declared budget`
     );
   });
@@ -2463,7 +2463,7 @@ describe('pass-4 — the session read keeps its own budget (LIN-2617)', () => {
 
 describe('pass-4 — bounds that must hold on real data, not just fixtures (LIN-2617)', () => {
 
-  test('list_active_sessions cannot exceed its result budget at the largest limit its schema advertises', async () => {
+  test('list_active_runs cannot exceed its result budget at the largest limit its schema advertises', async () => {
     // The schema advertises `maximum: 50`. `truncateToolResult` hard-slices an
     // over-budget payload, so the model would receive invalid JSON — and
     // `truncated` would still be reporting only the row-count cap. The fit is
@@ -2480,9 +2480,9 @@ describe('pass-4 — bounds that must hold on real data, not just fixtures (LIN-
     }
     const { executeTool } = makeFleetCatalog(history);
 
-    const fleet = await executeTool({ name: 'list_active_sessions', arguments: { lane: 'all', limit: 50 } });
+    const fleet = await executeTool({ name: 'list_active_runs', arguments: { lane: 'all', limit: 50 } });
     const fleetSize = JSON.stringify(fleet).length;
-    assert.ok(fleetSize <= CHAT_TOOL_RESULT_BUDGETS.list_active_sessions, `sessions serialized to ${fleetSize}`);
+    assert.ok(fleetSize <= CHAT_TOOL_RESULT_BUDGETS.list_active_runs, `runs serialized to ${fleetSize}`);
     assert.strictEqual(fleet.truncated, true, 'and it says so');
     assert.doesNotThrow(() => JSON.parse(JSON.stringify(fleet)), 'what the model receives is valid JSON');
 
@@ -2504,16 +2504,16 @@ describe('pass-4 — bounds that must hold on real data, not just fixtures (LIN-
       }),
     ];
     const { executeTool } = makeFleetCatalog(history);
-    const result = await executeTool({ name: 'list_active_sessions', arguments: { lane: 'all' } });
-    assert.strictEqual(result.sessions.length, 1);
-    assert.strictEqual(result.sessions[0].lifecycle, 'working', 'the in-flight wake is the session\'s live work');
-    assert.strictEqual(result.sessions[0].runCount, 2);
+    const result = await executeTool({ name: 'list_active_runs', arguments: { lane: 'all' } });
+    assert.strictEqual(result.runs.length, 1);
+    assert.strictEqual(result.runs[0].lifecycle, 'working', 'the in-flight wake is the session\'s live work');
+    assert.strictEqual(result.runs[0].deliveryCount, 2);
   });
 
   test('noise reports everything the filter withheld, not only the finished rows', async () => {
     const { executeTool } = makeFleetCatalog(fleetHistory());
-    const blocked = await executeTool({ name: 'list_active_sessions', arguments: { lane: 'blocked' } });
-    assert.strictEqual(blocked.sessions.length, 1);
+    const blocked = await executeTool({ name: 'list_active_runs', arguments: { lane: 'blocked' } });
+    assert.strictEqual(blocked.runs.length, 1);
     assert.strictEqual(blocked.noise.terminalOmitted, 1);
     // Three more were withheld by the lane filter itself (the bare wake session
     // is a row since LIN-3368); terminalOmitted alone would have the model

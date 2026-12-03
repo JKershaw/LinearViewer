@@ -26,7 +26,7 @@ const NOW = Date.UTC(2026, 6, 9, 12, 0, 0);
 function modelWithSources() {
   return buildEditionModel({
     window: 'month', now: NOW, workspaceName: 'Acme',
-    sessions: [{
+    runs: [{
       runId: 'sess-1', seedIssue: 'LIN-1', tasksTouched: ['LIN-1'],
       dispatchedAt: new Date(NOW - 86400000).toISOString(),
       completedAt: new Date(NOW - 86400000).toISOString(),
@@ -43,7 +43,7 @@ describe('buildEditorMessages', () => {
     assert.strictEqual(msgs.length, 2);
     assert.strictEqual(msgs[0].role, 'system');
     assert.strictEqual(msgs[1].role, 'user');
-    assert.match(msgs[1].content, /session:sess-1/);
+    assert.match(msgs[1].content, /run:sess-1/);
   });
 });
 
@@ -53,7 +53,7 @@ describe('parseEditorResponse — grounding guard', () => {
     const raw = JSON.stringify({
       frontPage: { lede: 'A busy month.' },
       index: [
-        { section: 'The Wire', headline: 'LIN-1 shipped', dek: 'The autopilot finished it.', weight: 5, sourceRefs: ['session:sess-1'] }
+        { section: 'The Wire', headline: 'LIN-1 shipped', dek: 'The autopilot finished it.', weight: 5, sourceRefs: ['run:sess-1'] }
       ]
     });
     const out = parseEditorResponse(raw, model);
@@ -63,7 +63,7 @@ describe('parseEditorResponse — grounding guard', () => {
     assert.strictEqual(stub.id, 'art-1');
     assert.strictEqual(stub.sourceRefs.length, 1);
     // Snapshotted by value — the full content, not a bare id.
-    assert.strictEqual(stub.sourceRefs[0].id, 'session:sess-1');
+    assert.strictEqual(stub.sourceRefs[0].id, 'run:sess-1');
     assert.ok(stub.sourceRefs[0].snapshot && Array.isArray(stub.sourceRefs[0].snapshot.beats));
   });
 
@@ -72,15 +72,15 @@ describe('parseEditorResponse — grounding guard', () => {
     const raw = JSON.stringify({
       frontPage: { lede: 'x' },
       index: [
-        { section: 'The Wire', headline: 'Real', weight: 3, sourceRefs: ['session:sess-1', 'session:GHOST'] },
-        { section: 'The Wire', headline: 'Fabricated', weight: 3, sourceRefs: ['session:NOPE'] }
+        { section: 'The Wire', headline: 'Real', weight: 3, sourceRefs: ['run:sess-1', 'run:GHOST'] },
+        { section: 'The Wire', headline: 'Fabricated', weight: 3, sourceRefs: ['run:NOPE'] }
       ]
     });
     const out = parseEditorResponse(raw, model);
     assert.strictEqual(out.index.length, 1, 'the ungrounded stub is dropped');
     assert.strictEqual(out.index[0].headline, 'Real');
     assert.strictEqual(out.index[0].sourceRefs.length, 1, 'the ghost id is dropped');
-    assert.strictEqual(out.index[0].sourceRefs[0].id, 'session:sess-1');
+    assert.strictEqual(out.index[0].sourceRefs[0].id, 'run:sess-1');
   });
 
   test('orders the index by descending weight and re-ids deterministically', () => {
@@ -89,7 +89,7 @@ describe('parseEditorResponse — grounding guard', () => {
       frontPage: { lede: 'x' },
       index: [
         { headline: 'low', weight: 1, sourceRefs: ['status:st-1'] },
-        { headline: 'high', weight: 5, sourceRefs: ['session:sess-1'] }
+        { headline: 'high', weight: 5, sourceRefs: ['run:sess-1'] }
       ]
     });
     const out = parseEditorResponse(raw, model);
@@ -119,7 +119,7 @@ describe('parseEditorResponse — lead story (headline + standfirst, LIN-1198)',
     const model = modelWithSources();
     const raw = JSON.stringify({
       frontPage: { headline: 'Autopilot clears the board', standfirst: 'A steady run of completed work.', lede: 'Details below.' },
-      index: [{ section: 'The Wire', headline: 'LIN-1 shipped', weight: 5, sourceRefs: ['session:sess-1'] }]
+      index: [{ section: 'The Wire', headline: 'LIN-1 shipped', weight: 5, sourceRefs: ['run:sess-1'] }]
     });
     const out = parseEditorResponse(raw, model);
     assert.strictEqual(out.frontPage.headline, 'Autopilot clears the board');
@@ -131,7 +131,7 @@ describe('parseEditorResponse — lead story (headline + standfirst, LIN-1198)',
     const model = modelWithSources();
     const raw = JSON.stringify({
       frontPage: { headline: 'Big week', dek: 'Alias for standfirst.', lede: 'x' },
-      index: [{ headline: 'LIN-1 shipped', weight: 5, sourceRefs: ['session:sess-1'] }]
+      index: [{ headline: 'LIN-1 shipped', weight: 5, sourceRefs: ['run:sess-1'] }]
     });
     const out = parseEditorResponse(raw, model);
     assert.strictEqual(out.frontPage.standfirst, 'Alias for standfirst.');
@@ -160,7 +160,7 @@ describe('assessEditorOutcome — non-quiet parse/degrade path (LIN-1185)', () =
     const full = JSON.stringify({
       frontPage: { lede: 'A tidy week on the autopilot, with steady progress across the board and several tasks carried over the line.' },
       index: [
-        { section: 'The Wire', headline: 'LIN-1 shipped', dek: 'The autopilot finished it.', weight: 5, sourceRefs: ['session:sess-1'] },
+        { section: 'The Wire', headline: 'LIN-1 shipped', dek: 'The autopilot finished it.', weight: 5, sourceRefs: ['run:sess-1'] },
         { section: 'Deep Dive', headline: 'Bug hunt on LIN-2', dek: 'Root cause found.', weight: 4, sourceRefs: ['status:st-1'] }
       ]
     });
@@ -192,7 +192,7 @@ describe('assessEditorOutcome — non-quiet parse/degrade path (LIN-1185)', () =
     const model = modelWithSources();
     const raw = JSON.stringify({
       frontPage: { lede: 'A busy week.' },
-      index: [{ section: 'The Wire', headline: 'LIN-1 shipped', dek: 'Done.', weight: 5, sourceRefs: ['session:sess-1'] }]
+      index: [{ section: 'The Wire', headline: 'LIN-1 shipped', dek: 'Done.', weight: 5, sourceRefs: ['run:sess-1'] }]
     });
     const outcome = assessEditorOutcome(parseEditorResponse(raw, model), 'stop');
     assert.strictEqual(outcome.ok, true);
@@ -231,14 +231,14 @@ describe('assessEditorOutcome — non-quiet parse/degrade path (LIN-1185)', () =
 
 describe('buildQuietEdition', () => {
   test('is an honest slow-news-day edition with an empty index', () => {
-    const model = buildEditionModel({ window: 'week', now: NOW, sessions: [], agentStatusItems: [], llmStats: null });
+    const model = buildEditionModel({ window: 'week', now: NOW, runs: [], agentStatusItems: [], llmStats: null });
     const q = buildQuietEdition(model);
     assert.strictEqual(q.index.length, 0);
     assert.match(q.frontPage.lede, /slow news day|quiet/i);
   });
 
   test('carries the lead-story shape (headline + standfirst) for renderer parity', () => {
-    const model = buildEditionModel({ window: 'week', now: NOW, sessions: [], agentStatusItems: [], llmStats: null });
+    const model = buildEditionModel({ window: 'week', now: NOW, runs: [], agentStatusItems: [], llmStats: null });
     const q = buildQuietEdition(model);
     assert.strictEqual(typeof q.frontPage.headline, 'string');
     assert.ok(q.frontPage.headline.length > 0, 'a quiet edition still leads with an honest headline');
@@ -270,7 +270,7 @@ describe('buildMockEdition', () => {
   });
 
   test('degrades to the honest quiet edition when the model is quiet', () => {
-    const model = buildEditionModel({ window: 'week', now: NOW, sessions: [], agentStatusItems: [], llmStats: null });
+    const model = buildEditionModel({ window: 'week', now: NOW, runs: [], agentStatusItems: [], llmStats: null });
     const mock = buildMockEdition(model);
     assert.strictEqual(mock.index.length, 0);
     assert.match(mock.frontPage.lede, /slow news day|quiet/i);
@@ -370,21 +370,21 @@ describe('mock edition leads with landed work (LIN-4500)', () => {
 
 describe('quiet edition describes neither landed work nor runs (LIN-4500)', () => {
   test('the quiet lede names nothing landed and nothing ran', () => {
-    const q = buildQuietEdition(buildEditionModel({ window: 'week', now: NOW, sessions: [], agentStatusItems: [], llmStats: null }));
+    const q = buildQuietEdition(buildEditionModel({ window: 'week', now: NOW, runs: [], agentStatusItems: [], llmStats: null }));
     assert.match(q.frontPage.lede, /Nothing landed and nothing ran/);
-    assert.doesNotMatch(q.frontPage.lede, /no autopilot sessions, no status/);
+    assert.doesNotMatch(q.frontPage.lede, /no autopilot runs, no status/);
   });
 });
 
 describe('editor prompt rules (LIN-4500)', () => {
   test('tells the editor to lead with landed work, keep runs as background, and disclose an unread tracker', () => {
     assert.match(EDITOR_SYSTEM_PROMPT, /LEAD WITH LANDED WORK/);
-    assert.match(EDITOR_SYSTEM_PROMPT, /Runs \(sessions, status updates, roadmap reports\) are background/);
+    assert.match(EDITOR_SYSTEM_PROMPT, /Runs, status updates and roadmap reports are background/);
     assert.match(EDITOR_SYSTEM_PROMPT, /tracker could not be read, say so plainly/);
   });
 
-  test('the example ids are landed:LIN-12 and session:abc, not the retired status example', () => {
-    assert.match(EDITOR_SYSTEM_PROMPT, /"landed:LIN-12", "session:abc"/);
+  test('the example ids are landed:LIN-12 and run:abc, not the retired status example', () => {
+    assert.match(EDITOR_SYSTEM_PROMPT, /"landed:LIN-12", "run:abc"/);
     assert.doesNotMatch(EDITOR_SYSTEM_PROMPT, /"status:def"/);
   });
 

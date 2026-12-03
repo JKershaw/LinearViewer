@@ -91,7 +91,7 @@ async function readTrackerIssues(fetchWorkspaceIssues, workspace) {
  * @param {Object}   deps.workspacePreferencesStore - workspace prefs store (model selection)
  * @param {Function} deps.getOpenRouterSource     - (req) → 'oauth'|'env'|'free'|null
  * @param {Function} deps.getDeployInfo           - () → deploy metadata
- * @param {Object}   deps.observationSessionsStore - materialized sessions read-model (findByWorkspace)
+ * @param {Object}   deps.observationSessionsStore - materialized runs read-model (findByWorkspace)
  * @param {Object}   deps.agentStatusStore        - agent-status log (listStatus)
  * @param {Object}   deps.llmCallLogStore         - LLM call log (summarize → Weather)
  * @param {Object}   deps.closeOutEventsStore     - close-out ledger (listMergedSince → the window's merged PRs, LIN-4500)
@@ -211,7 +211,7 @@ export function createShipBiscuitRoutes({
         merges: Array.isArray(merges) ? merges : [],
         issues: tracker.issues,
         sourcesUnread,
-        sessions: runsResult.runs || [],
+        runs: runsResult.runs || [],
         agentStatusItems: statusResult.items || [],
         llmStats,
         roadmapReport,

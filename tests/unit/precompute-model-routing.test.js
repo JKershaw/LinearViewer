@@ -54,7 +54,7 @@ async function setup({ env, stored = {}, resolveModel } = {}) {
   const precomputeSessionSummary = createSessionSummaryPrecompute({
     sessionSummaryStore: { get: async () => null, put: async (...a) => { summaryPuts.push(a[2]); } },
     isTerminal: () => true,
-    hashSessionFn: () => 'h',
+    hashRunFn: () => 'h',
     childLoopsFn: () => [],
     resolveModel: resolveModel || jobModelResolver(fx.preferencesStore),
     freeTierStore: ALLOWING_STORE,

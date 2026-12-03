@@ -47,7 +47,7 @@ describe('observation.js is a native module (LIN-4463 piece 4)', () => {
   test('its test seams are named exports: the namespace carries the helpers the suites read', async () => {
     const { world, page } = await loadPage();
     try {
-      for (const name of ['renderActivityLog', 'diffSessionList', 'fillSessionHead', 'getOpenLoopIds', 'setOpenLoopIds']) {
+      for (const name of ['renderActivityLog', 'diffRunList', 'fillRunHead', 'getOpenLoopIds', 'setOpenLoopIds']) {
         assert.equal(typeof page[name], 'function', `${name} is exported as a function`);
       }
     } finally {
@@ -74,7 +74,7 @@ describe('the converted page works with no bridge (window.CostFormat absent)', (
     const { world, page } = await loadPage();
     try {
       assert.equal(world.window.CostFormat, undefined, 'the bridge global is not installed for this page');
-      assert.equal(typeof page.fillSessionHead, 'function');
+      assert.equal(typeof page.fillRunHead, 'function');
     } finally {
       world.restore();
     }
@@ -85,13 +85,13 @@ describe('runtime wording is the shared leaf\'s, with one deliberate difference'
   test('for every finite, non-negative ms, the words are fmtDuration\'s (the copy this replaced)', async () => {
     const { world, page } = await loadPage();
     try {
-      // fillSessionHead draws the session's runtime through formatRuntime; the chip text is the words under test.
+      // fillRunHead draws the run's runtime through formatRuntime; the chip text is the words under test.
       const probe = (ms) => {
         const li = world.document.createElement('li');
         const head = world.document.createElement('div');
         head.className = 'obs-session-head';
         li.appendChild(head);
-        page.fillSessionHead(li, { sessionId: 's', runtime: { ms }, tasksTouched: [], runs: [] });
+        page.fillRunHead(li, { runId: 's', runtime: { ms }, tasksTouched: [], segments: [] });
         return head;
       };
       for (const ms of [0, 999, 60_000, 5 * 60_000 + 7_000, 2 * 3600_000 + 3 * 60_000, 26 * 3600_000]) {
@@ -110,7 +110,7 @@ describe('runtime wording is the shared leaf\'s, with one deliberate difference'
       const head = world.document.createElement('div');
       head.className = 'obs-session-head';
       li.appendChild(head);
-      page.fillSessionHead(li, { sessionId: 's', runtime: { ms: Number.NaN }, tasksTouched: [], runs: [] });
+      page.fillRunHead(li, { runId: 's', runtime: { ms: Number.NaN }, tasksTouched: [], segments: [] });
       assert.doesNotMatch(head.textContent, /NaN/);
     } finally {
       world.restore();

@@ -51,7 +51,7 @@ function sampleEdition(tag = '') {
     frontPage: { headline: 'Big week ' + tag, standfirst: 'Standfirst ' + tag, lede: 'A busy week ' + tag },
     index: [
       { id: 'art-1', section: 'The Wire', headline: 'Headline ' + tag, dek: 'A teaser.', weight: 5,
-        sourceRefs: [{ id: 'session:s1', kind: 'session', headline: 'seed', snapshot: { outcome: 'completed cleanly' } }] }
+        sourceRefs: [{ id: 'run:s1', kind: 'run', headline: 'seed', snapshot: { outcome: 'completed cleanly' } }] }
     ],
     weather: { totalCalls: 3, totalCost: 0.01, totalTokens: 900, byFeature: [] }
   };

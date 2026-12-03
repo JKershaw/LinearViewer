@@ -509,8 +509,8 @@ describe('GET /api/dashboard/sessions', () => {
     assert.equal(done.seedIssue, 'LIN-100');
     assert.deepEqual(done.tasksTouched, ['LIN-100', 'LIN-101']);
     // One worker run → one progress-bar segment (the anchor is excluded).
-    assert.equal(done.runCount, 1);
-    assert.equal(done.runs[0].issueIdentifier, 'LIN-101');
+    assert.equal(done.segmentCount, 1);
+    assert.equal(done.segments[0].issueIdentifier, 'LIN-101');
     // Telemetry runtime is attached (LIN-594).
     assert.ok(done.runtime, 'session carries a runtime telemetry block');
   });
@@ -658,7 +658,7 @@ describe('GET /api/dashboard/sessions', () => {
     assert.equal(res.statusCode, 200);
     const sess = findSession(res.jsonBody, 'sess-r');
     assert.ok(sess, 'session is present');
-    const run = sess.runs.find(r => r.loopId === 'w-rich');
+    const run = sess.segments.find(r => r.loopId === 'w-rich');
     assert.ok(run, 'worker run is present');
     // Recap fallback + evidence/metrics for the Level-3 node.
     assert.equal(run.agentSummary, 'all done');
@@ -674,7 +674,7 @@ describe('GET /api/dashboard/sessions', () => {
   // were the one link in the dispatch → telemetry → projection → render chain
   // with no test. Pins that `telemetry.resources` survives to the feed at both
   // levels, and that it degrades to null rather than undefined when absent.
-  test('a kind:"resources" feedback entry reaches the runs[] projection; the session-level one stays inert under lean', async () => {
+  test('a kind:"resources" feedback entry reaches the segments[] projection; the session-level one stays inert under lean', async () => {
     const resourcesPayload = {
       peakRssBytes: 536870912,
       hostMemAvailableBytes: 2147483648,
@@ -710,10 +710,10 @@ describe('GET /api/dashboard/sessions', () => {
     const sess = findSession(res.jsonBody, 'sess-res');
     assert.ok(sess, 'session is present');
 
-    // Per-run widening (routes/dashboard.js runs[] projection). This is the one
+    // Per-run widening (routes/dashboard-feed.js segments[] projection). This is the one
     // that carries data: per-loop telemetry is built from the raw feedback
     // BEFORE the lean drop (lib/pipeline-loops.js), so it survives the feed.
-    const run = sess.runs.find(r => r.loopId === 'w-res');
+    const run = sess.segments.find(r => r.loopId === 'w-res');
     assert.ok(run, 'worker run is present');
     assert.deepEqual(run.resources, resourcesPayload, 'run projects telemetry.resources');
 
@@ -747,12 +747,12 @@ describe('GET /api/dashboard/sessions', () => {
     const sess = findSession(res.jsonBody, 'sess-nores');
     assert.ok(sess, 'session is present');
     assert.equal(sess.resources, null, 'session resources is null, not undefined');
-    const run = sess.runs.find(r => r.loopId === 'w-nores');
+    const run = sess.segments.find(r => r.loopId === 'w-nores');
     assert.ok(run, 'worker run is present');
     assert.equal(run.resources, null, 'run resources is null, not undefined');
   });
 
-  // ─── ticketWalk reaches the runs[] projection (LIN-2243) ─────────────────────
+  // ─── ticketWalk reaches the segments[] projection (LIN-2243) ─────────────────────
   // Same shape as the resources widening above: per-run telemetry is built from
   // raw feedback BEFORE the lean drop, so a worker-lane's [ticket] markers
   // survive to the feed on the run; the session-level field is inert on the
@@ -784,14 +784,14 @@ describe('GET /api/dashboard/sessions', () => {
     const sess = findSession(res.jsonBody, 'sess-lane');
     assert.ok(sess, 'session is present');
 
-    const run = sess.runs.find(r => r.loopId === 'w-lane');
+    const run = sess.segments.find(r => r.loopId === 'w-lane');
     assert.ok(run, 'lane worker run is present');
     assert.deepEqual(run.ticketWalk.map(w => [w.identifier, w.state]), [['LIN-2242', 'done'], ['LIN-2243', 'started']]);
 
     assert.equal(sess.ticketWalk, null, 'session-level ticketWalk is inert on the lean feed, same as resources/model');
   });
 
-  // ─── parkedWait reaches the runs[] projection (LIN-2244) ────────────────────
+  // ─── parkedWait reaches the segments[] projection (LIN-2244) ────────────────────
   test('a worker currently parked on a scheduled-wakeup wait projects parkedWait on its run', async () => {
     const parkedWorker = {
       id: 'w-parked', reportsTo: 'sess-parked', issueIdentifier: 'LIN-2244', issueTitle: 'Parked worker',
@@ -816,7 +816,7 @@ describe('GET /api/dashboard/sessions', () => {
     assert.equal(res.statusCode, 200);
     const sess = findSession(res.jsonBody, 'sess-parked');
     assert.ok(sess, 'session is present');
-    const run = sess.runs.find(r => r.loopId === 'w-parked');
+    const run = sess.segments.find(r => r.loopId === 'w-parked');
     assert.ok(run, 'parked worker run is present');
     assert.deepEqual(run.parkedWait, { since: NOW_ISO, latest: NOW_ISO, what: 'a scheduled wakeup' });
   });
@@ -836,7 +836,7 @@ describe('GET /api/dashboard/sessions', () => {
 
     assert.equal(res.statusCode, 200);
     const sess = findSession(res.jsonBody, 'sess-noparked');
-    const run = sess.runs.find(r => r.loopId === 'w-noparked');
+    const run = sess.segments.find(r => r.loopId === 'w-noparked');
     assert.ok(run, 'worker run is present');
     assert.equal(run.parkedWait, null, 'run parkedWait is null, not undefined');
   });
@@ -856,13 +856,13 @@ describe('GET /api/dashboard/sessions', () => {
 
     assert.equal(res.statusCode, 200);
     const sess = findSession(res.jsonBody, 'sess-notick');
-    const run = sess.runs.find(r => r.loopId === 'w-notick');
+    const run = sess.segments.find(r => r.loopId === 'w-notick');
     assert.ok(run, 'worker run is present');
     assert.equal(run.ticketWalk, null, 'run ticketWalk is null, not undefined');
   });
 
-  // ─── issue binding pair reaches the runs[] projection (LIN-3331) ────────────
-  test('runs[] carries issueSource when stamped, sparsely when not', async () => {
+  // ─── issue binding pair reaches the segments[] projection (LIN-3331) ────────────
+  test('segments[] carries issueSource when stamped, sparsely when not', async () => {
     const stamped = { ...workerHistoryItem('w-bind', 'LIN-3331', 'sess-bind'), issueSource: 'linear' };
     const plain = workerHistoryItem('w-plain', 'LIN-3332', 'sess-bind');
     const perWorkspace = {
@@ -879,10 +879,10 @@ describe('GET /api/dashboard/sessions', () => {
 
     assert.equal(res.statusCode, 200);
     const sess = findSession(res.jsonBody, 'sess-bind');
-    const bound = sess.runs.find(r => r.loopId === 'w-bind');
+    const bound = sess.segments.find(r => r.loopId === 'w-bind');
     assert.equal(bound.issueSource, 'linear');
     // Sparse: an unstamped run adds NO key (byte-identical row shape).
-    const bare = sess.runs.find(r => r.loopId === 'w-plain');
+    const bare = sess.segments.find(r => r.loopId === 'w-plain');
     assert.ok(!('issueSource' in bare), 'no issueSource key when unstamped');
   });
 
@@ -956,7 +956,7 @@ describe('GET /api/dashboard/sessions', () => {
 
     assert.equal(res.statusCode, 200);
     const sess = findSession(res.jsonBody, 'sess-long');
-    const run = sess.runs.find(r => r.loopId === 'w-long');
+    const run = sess.segments.find(r => r.loopId === 'w-long');
     assert.ok(run, 'worker run present');
     assert.equal(run.metrics.length, 6, 'metrics trimmed to the recent tail');
     assert.equal(run.toolPeak, 10, 'peak tool count precomputed across ALL heartbeats');
@@ -973,7 +973,7 @@ describe('GET /api/dashboard/sessions', () => {
   // still report the true peak — only reachable by reading `l.toolPeak`
   // (the digest's own, always-full-window figure), never by recomputing
   // `peakToolCount` over the (now genuinely trimmed) `metrics` list.
-  test('L4: runs[].toolPeak reads the digest peak even when it falls outside the retained metrics window (routes/dashboard.js:720)', async () => {
+  test('L4: segments[].toolPeak reads the digest peak even when it falls outside the retained metrics window (routes/dashboard.js:720)', async () => {
     const oldPeakBeat = { message: '[working] 50 tools/1s · alive', timestamp: new Date(Date.now() - 7 * 60 * 60 * 1000).toISOString() };
     const recentBeats = [];
     for (let i = 1; i <= 9; i++) {
@@ -998,7 +998,7 @@ describe('GET /api/dashboard/sessions', () => {
 
     assert.equal(res.statusCode, 200);
     const sess = findSession(res.jsonBody, 'sess-trimmed');
-    const run = sess.runs.find(r => r.loopId === 'w-trimmed');
+    const run = sess.segments.find(r => r.loopId === 'w-trimmed');
     assert.ok(run, 'worker run present');
     // Sanity: prove retention genuinely trimmed the old peak beat out of the
     // served metrics tail, so a pass below can't come from "nothing was
@@ -1007,16 +1007,16 @@ describe('GET /api/dashboard/sessions', () => {
     assert.equal(run.toolPeak, 50, 'toolPeak must still be exact — read from the digest, not recomputed over the (now-trimmed) metrics list');
   });
 
-  // ─── Lineage identity survives into the runs[] projection (LIN-1487, T1) ─────
+  // ─── Lineage identity survives into the segments[] projection (LIN-1487, T1) ─────
   // LIN-1477 pins `lineageId` DERIVATION (lib/pipeline-loops.js). This pins the
-  // one novel thing S2c adds: the derived id reaches the FEED's runs[] projection
+  // one novel thing S2c adds: the derived id reaches the FEED's segments[] projection
   // so the client can fold on it. Two workers sharing a stepId must project
   // the same lineageId; a worker with no stepId projects lineageId === its
   // own loopId (never null), matching pipeline-loops' `stepId ?? loopId`.
-  test('runs[] carries lineageId — shared stepId folds to one id; absent → loopId (LIN-1487)', async () => {
+  test('segments[] carries lineageId — shared stepId folds to one id; absent → loopId (LIN-1487)', async () => {
     // Two workers in one session sharing a lineage (same stepId), plus a
     // third standalone worker with no stepId. All three are children of the
-    // autopilot anchor, so all three enter runs[].
+    // autopilot anchor, so all three enter segments[].
     const wA = {
       id: 'w-a', reportsTo: 'sess-fold', stepId: 'lineage-root', issueIdentifier: 'LIN-901',
       issueTitle: 'Wake 1', promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO,
@@ -1050,9 +1050,9 @@ describe('GET /api/dashboard/sessions', () => {
     assert.equal(res.statusCode, 200);
     const sess = findSession(res.jsonBody, 'sess-fold');
     assert.ok(sess, 'session present');
-    // Invariant: the fold is presentation-only — runs[] keeps N entries.
-    assert.equal(sess.runCount, 3, 'runs[] stays unfolded — three worker runs');
-    const byId = id => sess.runs.find(r => r.loopId === id);
+    // Invariant: the fold is presentation-only — segments[] keeps N entries.
+    assert.equal(sess.segmentCount, 3, 'segments[] stays unfolded — three worker runs');
+    const byId = id => sess.segments.find(r => r.loopId === id);
     const a = byId('w-a'), b = byId('w-b'), solo = byId('w-solo');
     assert.ok(a && b && solo, 'all three runs projected');
     // Shared stepId → identical lineageId (this is what the client groups on).
@@ -1250,7 +1250,7 @@ describe('GET /api/dashboard/sessions', () => {
   });
 
   // ── LIN-2184 (H5, beat 2): decision/decisionCase projection widenings ────────
-  test('LIN-2184: the per-run runs[] entry surfaces decision/decisionCase (H3 loop-level fields, widened through)', async () => {
+  test('LIN-2184: the per-segment segments[] entry surfaces decision/decisionCase (H3 loop-level fields, widened through)', async () => {
     const decisionWorker = {
       id: 'w-dec', reportsTo: 'sess-dec', issueIdentifier: 'LIN-461', issueTitle: 'Decision worker',
       promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken',
@@ -1270,8 +1270,8 @@ describe('GET /api/dashboard/sessions', () => {
     assert.equal(res.statusCode, 200);
     const s = findSession(res.jsonBody, 'sess-dec');
     assert.ok(s, 'session is present');
-    const run = s.runs.find(r => r.loopId === 'w-dec');
-    assert.ok(run, 'the decision-bearing run is in runs[]');
+    const run = s.segments.find(r => r.loopId === 'w-dec');
+    assert.ok(run, 'the decision-bearing run is in segments[]');
     assert.deepEqual(run.decision, { decision_id: 'd-461', question: 'Proceed?' });
     assert.deepEqual(run.decisionCase, ['Considered the schema diff.']);
   });
@@ -3467,7 +3467,7 @@ describe('bounded feed hydration (LIN-1258)', () => {
   // each poll from the 60s task-done cache. When a resolved card's cache entry EXPIRES
   // and that same poll has more errored-terminal cache-misses than the read cap, the
   // card can be deferred past the cap and briefly re-render `error` until re-read on a
-  // later poll (the client `warnedSessions` fallback only rescues it if the user had
+  // later poll (the client `warnedRuns` fallback only rescues it if the user had
   // drilled in). This is a known, low-probability, SELF-HEALING limitation (Done is
   // sticky). Per LIN-1259 we harden by DOCUMENTING it with a direct cross-TTL
   // regression test rather than adding a sticky-resolved marker (kept out of scope to
@@ -4125,7 +4125,7 @@ describe('LIN-4622 — the Runs feed reads the step views the store gives (findi
       const card = cards.get(c.run);
       got.runs[c.run] = card ? card.runState : null;
       want.runs[c.run] = c.runState;
-      const segment = card?.runs.find(r => r.loopId === c.row.id);
+      const segment = card?.segments.find(r => r.loopId === c.row.id);
       if (!segment) continue; // a run's anchor is the card, not a segment
       got.segments[c.row.id] = segment.words;
       want.segments[c.row.id] = STEP_STATE_WORDS[c.step];

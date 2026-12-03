@@ -1,7 +1,7 @@
 /**
  * LIN-3983 PR 1: the Observation waiting block and the view/filter model.
  *
- *   - compactWaitSessions: which waiting runs the waiting line counts beside the
+ *   - compactWaitRuns: which waiting runs the waiting line counts beside the
  *     questions. The cases here are the ones the plan named (day-dead, open
  *     questions, message-less waits, a producer covered while another loop waits).
  *   - viewFromParams: the URL contract, including the old `?view=` values
@@ -108,7 +108,7 @@ function jsonResponse(body, { ok = true, status = 200 } = {}) {
   return { ok, status, json: async () => body };
 }
 
-function waitingSession(over = {}) {
+function waitingRun(over = {}) {
   return {
     runId: 's-1',
     workspaceUrlKey: 'acme',
@@ -133,54 +133,54 @@ describe('stripFeedbackMarkers', () => {
   });
 });
 
-describe('compactWaitSessions — which waiting runs the line counts (LIN-3983, LIN-4553)', () => {
+describe('compactWaitRuns — which waiting runs the line counts (LIN-3983, LIN-4553)', () => {
   test('a waiting run whose only wait is not an open question is counted, with its run and title', async () => {
     const world = await makeWorld();
-    const { compactWaitSessions } = world.page;
-    const rows = compactWaitSessions([waitingSession()], new Set());
+    const { compactWaitRuns } = world.page;
+    const rows = compactWaitRuns([waitingRun()], new Set());
     assert.deepEqual(plain(rows), [{ runId: 's-1', workspaceUrlKey: 'acme', title: 'Remove the old route' }]);
   });
 
   test('a wait whose loop is an open question is not counted: the question count speaks for it', async () => {
     const world = await makeWorld();
-    const { compactWaitSessions } = world.page;
-    assert.deepEqual(plain(compactWaitSessions([waitingSession()], new Set(['loop-p']))), []);
+    const { compactWaitRuns } = world.page;
+    assert.deepEqual(plain(compactWaitRuns([waitingRun()], new Set(['loop-p']))), []);
   });
 
   test('a day-dead run never gets a row: its status is stale, though its wait flag is still set (LIN-608, F5.1)', async () => {
     const world = await makeWorld();
-    const { compactWaitSessions } = world.page;
+    const { compactWaitRuns } = world.page;
     // `waiting` is not gated on staleness in the feed, so the real shape is stale AND waiting.
-    assert.deepEqual(plain(compactWaitSessions([waitingSession({ status: 'stale', waiting: true })], new Set())), []);
+    assert.deepEqual(plain(compactWaitRuns([waitingRun({ status: 'stale', waiting: true })], new Set())), []);
   });
 
   test('a finished run never gets a row', async () => {
     const world = await makeWorld();
-    const { compactWaitSessions } = world.page;
-    assert.deepEqual(plain(compactWaitSessions([waitingSession({ status: 'done', waiting: false, waitingLoopIds: [] })], new Set())), []);
+    const { compactWaitRuns } = world.page;
+    assert.deepEqual(plain(compactWaitRuns([waitingRun({ status: 'done', waiting: false, waitingLoopIds: [] })], new Set())), []);
   });
 
   test('a message-less wait is still counted', async () => {
     const world = await makeWorld();
-    const { compactWaitSessions } = world.page;
-    const rows = compactWaitSessions([waitingSession({ waitingMessage: null, producerLoopId: null })], new Set());
+    const { compactWaitRuns } = world.page;
+    const rows = compactWaitRuns([waitingRun({ waitingMessage: null, producerLoopId: null })], new Set());
     assert.equal(rows.length, 1);
   });
 
   test('when the producer is covered by a question but another loop of the run waits, the run is counted', async () => {
     const world = await makeWorld();
-    const { compactWaitSessions } = world.page;
-    const session = waitingSession({ waitingLoopIds: ['loop-p', 'loop-b'] });
-    const rows = compactWaitSessions([session], new Set(['loop-p']));
+    const { compactWaitRuns } = world.page;
+    const session = waitingRun({ waitingLoopIds: ['loop-p', 'loop-b'] });
+    const rows = compactWaitRuns([session], new Set(['loop-p']));
     assert.equal(rows.length, 1, 'loop-b is not covered, so the run is counted');
   });
 
   test('a session from an older payload without waitingLoopIds gets no row rather than a wrong one', async () => {
     const world = await makeWorld();
-    const { compactWaitSessions } = world.page;
-    const old = waitingSession();
+    const { compactWaitRuns } = world.page;
+    const old = waitingRun();
     delete old.waitingLoopIds;
-    assert.deepEqual(plain(compactWaitSessions([old], new Set())), []);
+    assert.deepEqual(plain(compactWaitRuns([old], new Set())), []);
   });
 });
 
@@ -251,8 +251,8 @@ describe('the waiting line paint (LIN-3983, one line since LIN-4553)', () => {
 
   test('a waiting run no question speaks for is counted on the line, linking to its run page', async () => {
     const world = await makeWorld();
-    const { renderWaitingBlock, setOpenLoopIds, sessionIndex } = world.page;
-    sessionIndex.set('s-1', waitingSession());
+    const { renderWaitingBlock, setOpenLoopIds, runIndex } = world.page;
+    runIndex.set('s-1', waitingRun());
     setOpenLoopIds(new Set());
     renderWaitingBlock();
     assert.equal(byId(world, 'obs-waiting').hidden, false);
@@ -266,8 +266,8 @@ describe('the waiting line paint (LIN-3983, one line since LIN-4553)', () => {
 
   test('no waiting run is counted while openLoopIds is still loading (null), so none double-counts a question', async () => {
     const world = await makeWorld();
-    const { renderWaitingBlock, sessionIndex } = world.page;
-    sessionIndex.set('s-1', waitingSession());
+    const { renderWaitingBlock, runIndex } = world.page;
+    runIndex.set('s-1', waitingRun());
     renderWaitingBlock();
     assert.equal(byId(world, 'obs-waiting').hidden, true);
     assert.equal(byId(world, 'obs-waiting-runs').hidden, true);
@@ -275,8 +275,8 @@ describe('the waiting line paint (LIN-3983, one line since LIN-4553)', () => {
 
   test('off the runs view the line is hidden, whatever it holds', async () => {
     const world = await makeWorld();
-    const { renderWaitingBlock, setOpenLoopIds, sessionIndex, switchView } = world.page;
-    sessionIndex.set('s-1', waitingSession());
+    const { renderWaitingBlock, setOpenLoopIds, runIndex, switchView } = world.page;
+    runIndex.set('s-1', waitingRun());
     setOpenLoopIds(new Set());
     renderWaitingBlock();
     assert.equal(byId(world, 'obs-waiting').hidden, false);
@@ -286,8 +286,8 @@ describe('the waiting line paint (LIN-3983, one line since LIN-4553)', () => {
 
   test('a failed first rulings read settles openLoopIds to empty, so waiting runs are still counted', async () => {
     const world = await makeWorld({ fetchImpl: async () => jsonResponse({}, { ok: false, status: 500 }) });
-    const { pollRulings, sessionIndex, getOpenLoopIds } = world.page;
-    sessionIndex.set('s-1', waitingSession());
+    const { pollRulings, runIndex, getOpenLoopIds } = world.page;
+    runIndex.set('s-1', waitingRun());
     assert.equal(getOpenLoopIds(), null);
     await pollRulings();
     await flush();
@@ -344,8 +344,8 @@ describe('the waiting line paint (LIN-3983, one line since LIN-4553)', () => {
 
   test('questions and an uncovered waiting run share the one line, with a separator', async () => {
     const world = await makeWorld({ fetchImpl: async () => jsonResponse({ rulings: [questionRow(1)], openLoopIds: [] }) });
-    const { pollRulings, sessionIndex } = world.page;
-    sessionIndex.set('s-1', waitingSession());
+    const { pollRulings, runIndex } = world.page;
+    runIndex.set('s-1', waitingRun());
     await pollRulings();
     await flush();
     assert.equal(byId(world, 'obs-waiting-questions').textContent, '1 question waiting →');
@@ -357,22 +357,22 @@ describe('the waiting line paint (LIN-3983, one line since LIN-4553)', () => {
 describe('the runs filter and the URL (LIN-3983)', () => {
   test('the autopilot filter reads the plain feed; the others read the sessions source', async () => {
     const world = await makeWorld();
-    const { sessionsUrl, setFilter } = world.page;
-    assert.equal(sessionsUrl('acme'), '/workspace/acme/api/dashboard/sessions');
+    const { runsFeedUrl, setFilter } = world.page;
+    assert.equal(runsFeedUrl('acme'), '/workspace/acme/api/dashboard/sessions');
     setFilter('standalone');
-    assert.equal(sessionsUrl('acme'), '/workspace/acme/api/dashboard/sessions?view=sessions');
+    assert.equal(runsFeedUrl('acme'), '/workspace/acme/api/dashboard/sessions?view=sessions');
   });
 
   test('moving between standalone and all keeps the feed; moving to or from autopilot resets it', async () => {
     const world = await makeWorld();
-    const { setFilter, sessionIndex, sessionsUrl } = world.page;
+    const { setFilter, runIndex, runsFeedUrl } = world.page;
     setFilter('standalone');
-    sessionIndex.set('s-1', waitingSession());
+    runIndex.set('s-1', waitingRun());
     setFilter('all');
-    assert.equal(sessionIndex.size, 1, 'standalone → all shares a source, so the feed is kept');
+    assert.equal(runIndex.size, 1, 'standalone → all shares a source, so the feed is kept');
     setFilter('autopilot');
-    assert.equal(sessionIndex.size, 0, 'all → autopilot changes source, so the feed is torn down');
-    assert.equal(sessionsUrl('acme'), '/workspace/acme/api/dashboard/sessions');
+    assert.equal(runIndex.size, 0, 'all → autopilot changes source, so the feed is torn down');
+    assert.equal(runsFeedUrl('acme'), '/workspace/acme/api/dashboard/sessions');
   });
 
   test('a view change writes the view into the URL, and a bare runs/autopilot view writes none', async () => {
@@ -436,7 +436,7 @@ describe('the standalone waiting read (decision 8, LIN-3983)', () => {
     let ok = true;
     const world = await makeWorld({
       fetchImpl: async () => (ok
-        ? jsonResponse({ active: [waitingSession({ runId: 'sa-1' }), { ...waitingSession({ runId: 'ap-1' }), standalone: false }] })
+        ? jsonResponse({ active: [waitingRun({ runId: 'sa-1' }), { ...waitingRun({ runId: 'ap-1' }), standalone: false }] })
         : jsonResponse({}, { ok: false, status: 500 }))
     });
     const { pollWaitingSupplement, standaloneWaitSupplement, setOpenLoopIds } = world.page;
@@ -452,7 +452,7 @@ describe('the standalone waiting read (decision 8, LIN-3983)', () => {
   });
 
   test('on the standalone filter an autopilot run waiting on a plain [blocked] stays on the line (decision 8(i))', async () => {
-    const autopilotWait = waitingSession({ runId: 'ap-1', standalone: false, waitingLoopIds: ['loop-ap'], producerLoopId: 'loop-ap' });
+    const autopilotWait = waitingRun({ runId: 'ap-1', standalone: false, waitingLoopIds: ['loop-ap'], producerLoopId: 'loop-ap' });
     const world = await makeWorld({
       fetchImpl: async () => jsonResponse({ active: [autopilotWait], recent: [], rulings: [] })
     });

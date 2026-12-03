@@ -46,7 +46,7 @@ async function laneAndRow(records) {
   const read = await readCost({ fetchedRows: [row], requestSource: loaderOver(records), urlKey: URL_KEY, perDispatch: true });
   assert.equal(read.workerSessions.length, 1);
   assert.equal(read.workerSessions[0].dispatches.length, 1, 'the witness is one dispatch: its lane and row fold the same records');
-  const tl = taskTimeline({ sessions: read.workerSessions, now: atMin(60), totalUsd: read.totalUsd, pricedUsd: read.pricedUsd });
+  const tl = taskTimeline({ steps: read.workerSessions, now: atMin(60), totalUsd: read.totalUsd, pricedUsd: read.pricedUsd });
   assert.equal(tl.lanes.length, 1);
   const [lane] = tl.lanes;
   assert.equal(lane.dispatches.length, 1);

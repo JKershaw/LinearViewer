@@ -38,8 +38,8 @@ const { renderSummaryLine, excerptDecisionCase, DECISION_EXCERPT_CHARS } = page;
 // The page's open-question set (the rulings response's openLoopIds), a module `let` of observation.js, reached through its setter.
 const setOpen = (ids) => page.setOpenLoopIds(ids === null ? null : new Set(ids));
 const { laneTicketWalk, ticketProgressText } = page;
-const { sessionParkedWait } = page;
-const { fillSessionHead } = page;
+const { runParkedWait } = page;
+const { fillRunHead } = page;
 
 test.describe('renderActivityLog — §6.3 burst copy', () => {
   test('drops the redundant per-burst total when a breakdown sums it', () => {
@@ -259,19 +259,19 @@ test.describe('renderSummaryLine / excerptDecisionCase — waiting card decision
   });
 });
 
-// LIN-2243: worker-lane ticket-walk seam. Read off `runs[]`, never the
+// LIN-2243: worker-lane ticket-walk seam. Read off `segments[]`, never the
 // session-level field, because session-level telemetry is inert on this lean
 // feed (same pre-existing gap as resources/model) — see routes/dashboard.js
 // and its dashboard-routes.test.js precedent this ticket follows.
 test.describe('laneTicketWalk / ticketProgressText (LIN-2243)', () => {
   test('laneTicketWalk finds the first run carrying a non-empty ticketWalk', () => {
-    const s = { runs: [{ ticketWalk: null }, { ticketWalk: [{ identifier: 'LIN-1', state: 'done' }] }] };
+    const s = { segments: [{ ticketWalk: null }, { ticketWalk: [{ identifier: 'LIN-1', state: 'done' }] }] };
     assert.deepEqual(laneTicketWalk(s), [{ identifier: 'LIN-1', state: 'done' }]);
   });
 
   test('laneTicketWalk returns null for a non-lane session (no run carries one)', () => {
-    assert.equal(laneTicketWalk({ runs: [{ ticketWalk: null }] }), null);
-    assert.equal(laneTicketWalk({ runs: [] }), null);
+    assert.equal(laneTicketWalk({ segments: [{ ticketWalk: null }] }), null);
+    assert.equal(laneTicketWalk({ segments: [] }), null);
   });
 
   test('ticketProgressText says "so far", never "of M" — the wire has no planned total', () => {
@@ -291,25 +291,25 @@ test.describe('laneTicketWalk / ticketProgressText (LIN-2243)', () => {
   });
 });
 
-// LIN-2244: parked-wait seam, same read-off-runs[] reasoning as ticketWalk.
-test.describe('sessionParkedWait / renderSummaryLine parked branch (LIN-2244)', () => {
-  test('sessionParkedWait finds the first run carrying a non-null parkedWait', () => {
-    const s = { runs: [{ parkedWait: null }, { parkedWait: { since: 't1', latest: 't2' } }] };
-    assert.deepEqual(sessionParkedWait(s), { since: 't1', latest: 't2' });
+// LIN-2244: parked-wait seam, same read-off-segments[] reasoning as ticketWalk.
+test.describe('runParkedWait / renderSummaryLine parked branch (LIN-2244)', () => {
+  test('runParkedWait finds the first run carrying a non-null parkedWait', () => {
+    const s = { segments: [{ parkedWait: null }, { parkedWait: { since: 't1', latest: 't2' } }] };
+    assert.deepEqual(runParkedWait(s), { since: 't1', latest: 't2' });
   });
 
-  test('sessionParkedWait returns null when no run is currently parked', () => {
-    assert.equal(sessionParkedWait({ runs: [{ parkedWait: null }] }), null);
-    assert.equal(sessionParkedWait({ runs: [] }), null);
+  test('runParkedWait returns null when no run is currently parked', () => {
+    assert.equal(runParkedWait({ segments: [{ parkedWait: null }] }), null);
+    assert.equal(runParkedWait({ segments: [] }), null);
   });
 
   test('LIN-4558: the parked line says what the run waits on, escaped', () => {
-    const s = { stale: false, waiting: false, terminal: false, runs: [{ parkedWait: { since: 't1', latest: 't2', what: 'child run LIN-9 "<b>"' } }] };
+    const s = { stale: false, waiting: false, terminal: false, segments: [{ parkedWait: { since: 't1', latest: 't2', what: 'child run LIN-9 "<b>"' } }] };
     assert.match(renderSummaryLine(s), /Waiting on child run LIN-9 &quot;&lt;b&gt;&quot; · since stub-relative-time\(t1\)/);
   });
 
   test('renderSummaryLine renders the parked line, distinct from "waiting on you" and "working"', () => {
-    const s = { stale: false, waiting: false, terminal: false, runs: [{ parkedWait: { since: 't1', latest: 't2' } }] };
+    const s = { stale: false, waiting: false, terminal: false, segments: [{ parkedWait: { since: 't1', latest: 't2' } }] };
     const html = renderSummaryLine(s);
     assert.match(html, /obs-summary-parked/);
     assert.match(html, /Waiting · since stub-relative-time\(t1\)/);
@@ -318,14 +318,14 @@ test.describe('sessionParkedWait / renderSummaryLine parked branch (LIN-2244)', 
   });
 
   test('renderSummaryLine: "waiting on you" (blocked-on-a-human) wins over parked when both could apply', () => {
-    const s = { stale: false, waiting: true, waitingMessage: null, terminal: false, decision: null, runs: [{ parkedWait: { since: 't1', latest: 't2' } }] };
+    const s = { stale: false, waiting: true, waitingMessage: null, terminal: false, decision: null, segments: [{ parkedWait: { since: 't1', latest: 't2' } }] };
     const html = renderSummaryLine(s);
     assert.match(html, /obs-summary-waiting/);
     assert.ok(!html.includes('obs-summary-parked'));
   });
 
   test('renderSummaryLine: no parked branch at all when no run is currently parked', () => {
-    const s = { stale: false, waiting: false, terminal: false, statusLine: null, runs: [] };
+    const s = { stale: false, waiting: false, terminal: false, statusLine: null, segments: [] };
     const html = renderSummaryLine(s);
     assert.ok(!html.includes('obs-summary-parked'));
   });
@@ -334,14 +334,14 @@ test.describe('sessionParkedWait / renderSummaryLine parked branch (LIN-2244)', 
 // Third-pass review L3 (`0cd1d40f`): the taskPosition "n of N"
 // chip had ONLY ever been asserted against the JSON payload feeding it
 // (tests/unit/pipeline-sessions.test.js) — no test exercised the actual
-// rendered DOM `fillSessionHead` produces. Mutation M21 (deleting the chip's
+// rendered DOM `fillRunHead` produces. Mutation M21 (deleting the chip's
 // render branch entirely, public/observation.js:734) passed the full unit
 // suite AND CI's E2E shards, because `observation-card-order.test.js:75`
-// stubs `fillSessionHead` out to a no-op rather than calling the real one.
-// This describe block calls the REAL `fillSessionHead` against a minimal
+// stubs `fillRunHead` out to a no-op rather than calling the real one.
+// This describe block calls the REAL `fillRunHead` against a minimal
 // `li` stub (just enough of `.obs-session-head`'s `innerHTML` setter — the
 // only DOM surface this function touches) and asserts the rendered markup.
-test.describe('fillSessionHead — budget "n of N" chip (LIN-2934, L3)', () => {
+test.describe('fillRunHead — budget "n of N" chip (LIN-2934, L3)', () => {
   function makeLi() {
     const head = { innerHTML: '' };
     return { querySelector: (sel) => (sel === '.obs-session-head' ? head : null), head };
@@ -362,7 +362,7 @@ test.describe('fillSessionHead — budget "n of N" chip (LIN-2934, L3)', () => {
       decisionCase: [],
       statusLine: null,
       recentKind: null,
-      runs: [],
+      segments: [],
       tasksTouched: ['LIN-2934'],
       model: null,
       workspaceName: null,
@@ -375,13 +375,13 @@ test.describe('fillSessionHead — budget "n of N" chip (LIN-2934, L3)', () => {
 
   test('renders the task chip when maxTasks is declared', () => {
     const li = makeLi();
-    fillSessionHead(li, budgetSession({ taskPosition: { count: 3, maxTasks: 8 } }));
+    fillRunHead(li, budgetSession({ taskPosition: { count: 3, maxTasks: 8 } }));
     assert.match(li.head.innerHTML, /<span class="obs-meta obs-meta-budget">task 3 of 8<\/span>/);
   });
 
   test('renders no budget chip at all when no bound is declared', () => {
     const li = makeLi();
-    fillSessionHead(li, budgetSession());
+    fillRunHead(li, budgetSession());
     assert.doesNotMatch(li.head.innerHTML, /obs-meta-budget/);
   });
 });

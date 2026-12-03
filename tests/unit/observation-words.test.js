@@ -53,7 +53,7 @@ describe('stageWord and stageSince on a session (LIN-3983 PR 2)', () => {
 
   test('a session with no run has no stage: both fields are null, not a placeholder', () => {
     const p = buildRunPayload({ sessionId: 'S', loops: [] }, WS, false);
-    assert.equal(p.runs.length, 0);
+    assert.equal(p.segments.length, 0);
     assert.equal(p.stageWord, null);
     assert.equal(p.stageSince, null);
   });
@@ -65,7 +65,7 @@ describe('stageWord per run (LIN-3983 PR 2)', () => {
       sessionId: 'S',
       loops: [anchor(), loop({ loopId: 'a', kind: 'implementation' }), loop({ loopId: 'b', kind: null })]
     }, WS, false);
-    const byId = Object.fromEntries(p.runs.map(r => [r.loopId, r.stageWord]));
+    const byId = Object.fromEntries(p.segments.map(r => [r.loopId, r.stageWord]));
     assert.equal(byId.a, stageLabel('implementation'));
     assert.equal(byId.b, null);
   });

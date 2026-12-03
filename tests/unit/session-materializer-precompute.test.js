@@ -44,7 +44,7 @@ function makeComposed({ terminal = false, apiKey = 'k' } = {}) {
         summaryGenerated.push(opts);
         return { summary: 'a summary', model: 'm' };
       },
-      hashSessionFn: () => 'hash-1',
+      hashRunFn: () => 'hash-1',
       childLoopsFn: () => []
     }),
     resolveCredential: () => (apiKey ? { apiKey, isFreeTier: false } : null)

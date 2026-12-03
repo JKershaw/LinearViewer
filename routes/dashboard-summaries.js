@@ -23,7 +23,7 @@ import { generateRunSummary, parseRunSummaryResponse } from '../lib/run-summary.
 import { truncationFailureOf } from '../lib/openrouter.js';
 import { hashLoop } from '../lib/run-summary-cache.js';
 import { generateSessionSummary, parseSessionSummaryResponse, childLoops } from '../lib/session-summary.js';
-import { hashSession } from '../lib/session-summary-cache.js';
+import { hashRun } from '../lib/session-summary-cache.js';
 import { loopActivityMs } from './dashboard-run-state.js';
 
 // A summary that could not be generated: a cut-off answer says so (LIN-4358: nothing was cached),
@@ -334,7 +334,7 @@ async function handleRunRollup(ctx, req, res, { force }) {
     });
   }
 
-  const inputHash = hashSession(run);
+  const inputHash = hashRun(run);
 
   // Cache check (skip on force/POST).
   if (!force) {

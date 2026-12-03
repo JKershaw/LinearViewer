@@ -50,7 +50,7 @@ describe('formatSessionContext', () => {
   test('includes tasks, orchestrator narration, and cached child outcomes', () => {
     const s = makeSession();
     const ctx = formatSessionContext(s, { 'w-1': 'Fixed the auth bug and opened a PR' });
-    assert.match(ctx, /Session: sess-1/);
+    assert.match(ctx, /Run: sess-1/);
     assert.match(ctx, /Tasks touched \(2\): LIN-100, LIN-101/);
     assert.match(ctx, /Orchestrated the epic descent/);
     assert.match(ctx, /LIN-101 @ implementation: Fixed the auth bug/);

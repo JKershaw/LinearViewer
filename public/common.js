@@ -80,7 +80,7 @@ window.taskPageHref = function taskPageHref(opts) {
 };
 
 /**
- * LIN-3977: the run page for a session, the same URL Observation's `sessionHref`
+ * LIN-3977: the run page for a session, the same URL Observation's `runPageHref`
  * builds. Returns '' when either id is missing, so the caller omits the link.
  * @global
  * @param {string} urlKey - workspace url key

@@ -126,7 +126,7 @@ describe('ship-biscuit generate survives H12 via the flushed keepalive branch (L
       workspacePreferencesStore: null,
       getOpenRouterSource: () => 'oauth',
       getDeployInfo: () => ({}),
-      observationSessionsStore: { async findByWorkspace() { await gate; return { sessions: [] }; } },
+      observationSessionsStore: { async findByWorkspace() { await gate; return { runs: [] }; } },
       agentStatusStore: { async listStatus() { return { items: [] }; } },
       llmCallLogStore: { async listInHorizon() { return []; } },
       fetchWorkspaceIssues: async () => [],
@@ -194,7 +194,7 @@ describe('ship-biscuit generate threads the latest roadmap report into the editi
     workspacePreferencesStore: null,
     getOpenRouterSource: () => 'oauth',
     getDeployInfo: () => ({}),
-    observationSessionsStore: { async findByWorkspace() { return { sessions: [] }; } },
+    observationSessionsStore: { async findByWorkspace() { return { runs: [] }; } },
     agentStatusStore: { async listStatus() { return { items: [] }; } },
     llmCallLogStore: { async listInHorizon() { return []; } },
     fetchWorkspaceIssues: async () => [],
@@ -297,7 +297,7 @@ describe('ship-biscuit generate 429s a free-tier denial with the exact error + f
         workspacePreferencesStore: null,
         getOpenRouterSource: () => 'free',
         getDeployInfo: () => ({}),
-        observationSessionsStore: { async findByWorkspace() { return { sessions: [] }; } },
+        observationSessionsStore: { async findByWorkspace() { return { runs: [] }; } },
         agentStatusStore: { async listStatus() { return { items: [] }; } },
         llmCallLogStore: { async listInHorizon() { return []; } },
         fetchWorkspaceIssues: async () => [],
@@ -355,7 +355,7 @@ describe('ship-biscuit Weather reads the calls through cost-read (LIN-4179, chan
         workspacePreferencesStore: null,
         getOpenRouterSource: () => 'oauth',
         getDeployInfo: () => ({}),
-        observationSessionsStore: { async findByWorkspace() { return { sessions: [] }; } },
+        observationSessionsStore: { async findByWorkspace() { return { runs: [] }; } },
         agentStatusStore: { async listStatus() { return { items: [] }; } },
         llmCallLogStore: {
           async listInHorizon(urlKey, opts) {
@@ -388,7 +388,7 @@ describe('ship-biscuit Weather reads the calls through cost-read (LIN-4179, chan
       assert.equal(weather.unpricedCalls, 1, 'the null-cost call is counted as not priced');
       assert.equal(weather.pricedUsd, 0.33, 'the null cost adds nothing to the priced sum');
       // The editor context line the model is given (formatEditionContext is what buildEditorMessages sends).
-      assert.match(formatEditionContext({ ...saved[0], counts: { sessions: 0, status: 0, tasks: 0, roadmap: 0, total: 0 }, sources: [], isQuiet: false, windowDays: 7, generatedAt: saved[0].since }),
+      assert.match(formatEditionContext({ ...saved[0], counts: { runs: 0, status: 0, tasks: 0, roadmap: 0, total: 0 }, sources: [], isQuiet: false, windowDays: 7, generatedAt: saved[0].since }),
         /By the numbers: 2 AI call\(s\), \$0\.3300, 1 not priced, 15 token\(s\)\./);
     } finally {
       process.env.NODE_ENV = prev;
@@ -422,7 +422,7 @@ function landedStores(overrides = {}) {
       workspacePreferencesStore: null,
       getOpenRouterSource: () => 'oauth',
       getDeployInfo: () => ({}),
-      observationSessionsStore: { async findByWorkspace() { return { sessions: [] }; } },
+      observationSessionsStore: { async findByWorkspace() { return { runs: [] }; } },
       agentStatusStore: { async listStatus() { return { items: [] }; } },
       llmCallLogStore: { async listInHorizon() { return []; } },
       closeOutEventsStore: { async listMergedSince(args) { merges.push(args); return []; } },

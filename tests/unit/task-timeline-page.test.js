@@ -56,7 +56,7 @@ function loop(over = {}) {
 
 /** The LIN-4393 timeline: a real, priced task. */
 const pricedTimeline = () => taskTimeline({
-  sessions: LIN_4393_SESSIONS, merges: mergeMarksOf({ events: LIN_4393_MERGE_EVENTS }), now: LIN_4393_NOW, totalUsd: LIN_4393_PRICED_USD, pricedUsd: LIN_4393_PRICED_USD,
+  steps: LIN_4393_SESSIONS, merges: mergeMarksOf({ events: LIN_4393_MERGE_EVENTS }), now: LIN_4393_NOW, totalUsd: LIN_4393_PRICED_USD, pricedUsd: LIN_4393_PRICED_USD,
 });
 
 /** A dollar figure as the formatter writes one (`$0.84`, `<$0.01`). */
@@ -286,7 +286,7 @@ describe('the guest: no dollars in any of the three responses', () => {
       costUsd: 1, durationMs: dur * MIN, dispatches, telemetry: true, incomplete: false, ...extra,
     });
     const tl = taskTimeline({
-      sessions: [
+      steps: [
         s('priced', 'plan', 0, 5, [d('priced', 'plan', 0, 1, 4)], { costUsd: 2 }),
         s('partial', 'implementation', 6, 5, [d('partial', 'implementation', 6, 7, 10)], { costUsd: null, incomplete: true }),
         s('silent', 'review', 12, 5, [d('silent', 'review', 12, 13, 15, { costUsd: null })], { costUsd: null, telemetry: false }),
@@ -341,7 +341,7 @@ describe('LIN-4622 — a running lane says what its step is doing, in STATE_WORD
   test('a lane still running by the open ids whose step waits on you says "needs you"; a stopped lane says no running word', async () => {
     const { STEP_STATE_WORDS } = await import('../../lib/step-state.js');
     const tl = taskTimeline({
-      sessions: [session('asks', 'implementation', 0), session('quiet', 'review', 6)],
+      steps: [session('asks', 'implementation', 0), session('quiet', 'review', 6)],
       openItemIds: ['asks'], openStates: new Map([['asks', 'waiting']]), now: at(20),
     });
     const html = renderTaskTimeline(tl);

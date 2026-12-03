@@ -1976,8 +1976,8 @@ describe('flight-companion.js — tool-wire phases (F5) + the proposal control',
   test('"result" settles the matching "call" breadcrumb in place (no new note), dropping the pending ellipsis', async () => {
     const { exports: m, chatUICalls, thread } = await loadClient({
       fetchImpl: () => sseResponse([
-        sseFrame('tool', { phase: 'call', id: '1', name: 'list_task_sessions', arguments: { issueId: 'LIN-9' } }),
-        sseFrame('tool', { phase: 'result', id: '1', name: 'list_task_sessions', result: '[]' }),
+        sseFrame('tool', { phase: 'call', id: '1', name: 'list_task_runs', arguments: { issueId: 'LIN-9' } }),
+        sseFrame('tool', { phase: 'result', id: '1', name: 'list_task_runs', result: '[]' }),
         sseFrame('done', { surface: true }),
       ]),
     });
@@ -1988,7 +1988,7 @@ describe('flight-companion.js — tool-wire phases (F5) + the proposal control',
     assert.strictEqual(chatUICalls.appendNote.length, 0);
     const rows = thread.children.filter(l => l.className.includes('chat-tool-row'));
     assert.strictEqual(rows.length, 1);
-    assert.equal(toolSummary(rows[0]).textContent, '↳ checked sessions for LIN-9', 'settled text keeps the call-time specifics and drops the ellipsis');
+    assert.equal(toolSummary(rows[0]).textContent, '↳ checked runs for LIN-9', 'settled text keeps the call-time specifics and drops the ellipsis');
     const pres = rows[0].children[0].children[1].children;
     assert.equal(pres[0].textContent, JSON.stringify({ issueId: 'LIN-9' }, null, 2), 'the arguments are in the body');
     assert.equal(pres[1].textContent, '[]', 'the result is in the body');
@@ -1997,8 +1997,8 @@ describe('flight-companion.js — tool-wire phases (F5) + the proposal control',
   test('"error" marks the matching "call" breadcrumb failed, recomputed from the error event', async () => {
     const { exports: m, chatUICalls, thread } = await loadClient({
       fetchImpl: () => sseResponse([
-        sseFrame('tool', { phase: 'call', id: '2', name: 'get_session', arguments: { runId: 'abc' } }),
-        sseFrame('tool', { phase: 'error', id: '2', name: 'get_session', error: 'boom' }),
+        sseFrame('tool', { phase: 'call', id: '2', name: 'get_run', arguments: { runId: 'abc' } }),
+        sseFrame('tool', { phase: 'error', id: '2', name: 'get_run', error: 'boom' }),
         sseFrame('done', { surface: true }),
       ]),
     });
@@ -2006,7 +2006,7 @@ describe('flight-companion.js — tool-wire phases (F5) + the proposal control',
     await flush();
     assert.strictEqual(chatUICalls.appendNote.length, 0);
     const li = thread.children.find(l => l.className.includes('chat-tool-row'));
-    assert.equal(toolSummary(li).textContent, '↳ get_session failed: boom');
+    assert.equal(toolSummary(li).textContent, '↳ get_run failed: boom');
     assert.equal(li.dataset.error, '1');
   });
 
@@ -2026,9 +2026,9 @@ describe('flight-companion.js — tool-wire phases (F5) + the proposal control',
     const { chatUICalls, thread, exports: m } = await loadClient({
       fetchImpl: () => sseResponse([
         sseFrame('tool', { phase: 'call', id: 'a', name: 'get_stack', arguments: {} }),
-        sseFrame('tool', { phase: 'call', id: 'b', name: 'get_session', arguments: { runId: 'xyz' } }),
+        sseFrame('tool', { phase: 'call', id: 'b', name: 'get_run', arguments: { runId: 'xyz' } }),
         sseFrame('tool', { phase: 'result', id: 'a', name: 'get_stack', result: '{}' }),
-        sseFrame('tool', { phase: 'error', id: 'b', name: 'get_session', error: 'timeout' }),
+        sseFrame('tool', { phase: 'error', id: 'b', name: 'get_run', error: 'timeout' }),
         sseFrame('done', { surface: true }),
       ]),
     });
@@ -2043,7 +2043,7 @@ describe('flight-companion.js — tool-wire phases (F5) + the proposal control',
     assert.equal(groups[0].dataset.hasError, '1');
     const notes = groups[0].children[0].children[1].children.map(r => toolSummary(r).textContent);
     assert.ok(notes.includes('↳ checked the task stack'), 'the "a" breadcrumb settled');
-    assert.ok(notes.includes('↳ get_session failed: timeout'), 'the "b" breadcrumb failed independently');
+    assert.ok(notes.includes('↳ get_run failed: timeout'), 'the "b" breadcrumb failed independently');
   });
 
   test('a valid proposal renders Approve/Dismiss; Dismiss is zero-fetch and terminal', async () => {
@@ -2529,36 +2529,36 @@ describe('window.ChatUI.toolBreadcrumbLabel (LIN-2632) — lifted from task-chat
     );
   });
 
-  test('list_task_sessions: names the task when an issueId was requested', () => {
+  test('list_task_runs: names the task when an issueId was requested', () => {
     const ChatUI = loadChatUI();
     assert.equal(
-      ChatUI.toolBreadcrumbLabel({ phase: 'call', name: 'list_task_sessions', arguments: { issueId: 'LIN-123' } }),
-      'checked sessions for LIN-123'
+      ChatUI.toolBreadcrumbLabel({ phase: 'call', name: 'list_task_runs', arguments: { issueId: 'LIN-123' } }),
+      'checked runs for LIN-123'
     );
   });
 
-  test('list_task_sessions: falls back to a plain description with no issueId', () => {
+  test('list_task_runs: falls back to a plain description with no issueId', () => {
     const ChatUI = loadChatUI();
     assert.equal(
-      ChatUI.toolBreadcrumbLabel({ phase: 'call', name: 'list_task_sessions', arguments: {} }),
-      'checked task sessions'
+      ChatUI.toolBreadcrumbLabel({ phase: 'call', name: 'list_task_runs', arguments: {} }),
+      'checked task runs'
     );
   });
 
-  test('get_session: names the session when a runId was requested', () => {
+  test('get_run: names the session when a runId was requested', () => {
     const ChatUI = loadChatUI();
     assert.equal(
-      ChatUI.toolBreadcrumbLabel({ phase: 'call', name: 'get_session', arguments: { runId: 'abc-123' } }),
-      'checked session abc-123'
+      ChatUI.toolBreadcrumbLabel({ phase: 'call', name: 'get_run', arguments: { runId: 'abc-123' } }),
+      'checked run abc-123'
     );
   });
 
   // LIN-4627: the old argument name is retired with the rest; a call naming only it reads as naming no run.
-  test('get_session and send_follow_up: a call naming only the retired sessionId argument names no run', () => {
+  test('get_run and send_follow_up: a call naming only the retired sessionId argument names no run', () => {
     const ChatUI = loadChatUI();
     assert.equal(
-      ChatUI.toolBreadcrumbLabel({ phase: 'call', name: 'get_session', arguments: { sessionId: 'abc-123' } }),
-      'checked a session'
+      ChatUI.toolBreadcrumbLabel({ phase: 'call', name: 'get_run', arguments: { sessionId: 'abc-123' } }),
+      'checked a run'
     );
     assert.equal(
       ChatUI.toolBreadcrumbLabel({ phase: 'call', name: 'send_follow_up', arguments: { sessionId: 'sess-1', prompt: 'keep going' } }),
@@ -2566,19 +2566,19 @@ describe('window.ChatUI.toolBreadcrumbLabel (LIN-2632) — lifted from task-chat
     );
   });
 
-  test('get_session: falls back to a plain description with no runId', () => {
+  test('get_run: falls back to a plain description with no runId', () => {
     const ChatUI = loadChatUI();
     assert.equal(
-      ChatUI.toolBreadcrumbLabel({ phase: 'call', name: 'get_session', arguments: {} }),
-      'checked a session'
+      ChatUI.toolBreadcrumbLabel({ phase: 'call', name: 'get_run', arguments: {} }),
+      'checked a run'
     );
   });
 
-  test('list_active_sessions never prints the bare tool name', () => {
+  test('list_active_runs never prints the bare tool name', () => {
     const ChatUI = loadChatUI();
-    const label = ChatUI.toolBreadcrumbLabel({ phase: 'call', name: 'list_active_sessions', arguments: {} });
-    assert.equal(label, 'checked active sessions');
-    assert.notEqual(label, 'list_active_sessions');
+    const label = ChatUI.toolBreadcrumbLabel({ phase: 'call', name: 'list_active_runs', arguments: {} });
+    assert.equal(label, 'checked active runs');
+    assert.notEqual(label, 'list_active_runs');
   });
 
   test('list_pending_decisions never prints the bare tool name', () => {
@@ -2590,7 +2590,7 @@ describe('window.ChatUI.toolBreadcrumbLabel (LIN-2632) — lifted from task-chat
 
   test('every companion catalog tool name resolves to a non-empty, non-bare label on call', () => {
     const ChatUI = loadChatUI();
-    const COMPANION_TOOLS = ['get_stack', 'list_task_sessions', 'get_session', 'list_active_sessions', 'list_pending_decisions'];
+    const COMPANION_TOOLS = ['get_stack', 'list_task_runs', 'get_run', 'list_active_runs', 'list_pending_decisions'];
     for (const name of COMPANION_TOOLS) {
       const label = ChatUI.toolBreadcrumbLabel({ phase: 'call', name, arguments: {} });
       assert.ok(label, `${name} must produce a non-empty label`);
@@ -2633,7 +2633,7 @@ describe('window.ChatUI.toolBreadcrumbLabel (LIN-2632) — lifted from task-chat
     const call = ChatUI.toolBreadcrumbLabel({
       phase: 'call', name: 'send_follow_up', arguments: { runId: 'sess-1', prompt: 'keep going' }
     });
-    assert.equal(call, 'follow-up to session sess-1: "keep going"');
+    assert.equal(call, 'follow-up to run sess-1: "keep going"');
     // RC1: the call frame must not claim the follow-up was SENT — a run-scoped
     // turn only proposes, so only the settled frame may carry the verdict.
     assert.ok(!/sent/i.test(call), 'the pending call frame never says "sent"');
@@ -2646,7 +2646,7 @@ describe('window.ChatUI.toolBreadcrumbLabel (LIN-2632) — lifted from task-chat
   test('send_follow_up: the settled proposed frame carries the verdict (LIN-3254)', () => {
     const ChatUI = loadChatUI();
     assert.equal(
-      ChatUI.toolBreadcrumbLabel({ phase: 'proposed', name: 'send_follow_up', result: 'proposed a follow-up to session sess-1' }),
+      ChatUI.toolBreadcrumbLabel({ phase: 'proposed', name: 'send_follow_up', result: 'proposed a follow-up to run sess-1' }),
       'proposed a follow-up'
     );
   });
@@ -3976,9 +3976,9 @@ describe('flight-companion.js — scannable thread (LIN-3361)', () => {
     const { exports: m, thread } = await loadClient({
       fetchImpl: () => sseResponse([
         sseFrame('tool', { phase: 'call', id: 'a', name: 'get_stack', arguments: {} }),
-        sseFrame('tool', { phase: 'call', id: 'b', name: 'list_active_sessions', arguments: {} }),
+        sseFrame('tool', { phase: 'call', id: 'b', name: 'list_active_runs', arguments: {} }),
         sseFrame('tool', { phase: 'result', id: 'a', name: 'get_stack', result: '{}' }),
-        sseFrame('tool', { phase: 'result', id: 'b', name: 'list_active_sessions', result: '[]' }),
+        sseFrame('tool', { phase: 'result', id: 'b', name: 'list_active_runs', result: '[]' }),
         sseFrame('done', { surface: true }),
       ]),
     });
@@ -4008,8 +4008,8 @@ describe('flight-companion.js — scannable thread (LIN-3361)', () => {
   test('tool-row and fold text never reach chatHistory', async () => {
     const { exports: m, questionInput } = await loadClient({
       fetchImpl: () => sseResponse([
-        sseFrame('tool', { phase: 'call', id: 'a', name: 'list_task_sessions', arguments: { issueId: 'LIN-9' } }),
-        sseFrame('tool', { phase: 'result', id: 'a', name: 'list_task_sessions', result: '{"secret":"row-body"}' }),
+        sseFrame('tool', { phase: 'call', id: 'a', name: 'list_task_runs', arguments: { issueId: 'LIN-9' } }),
+        sseFrame('tool', { phase: 'result', id: 'a', name: 'list_task_runs', result: '{"secret":"row-body"}' }),
         sseFrame('token', { token: 'answer' }),
         sseFrame('done', {}),
       ]),
@@ -4018,7 +4018,7 @@ describe('flight-companion.js — scannable thread (LIN-3361)', () => {
     m.submitQuestion();
     await flush();
     assert.strictEqual(JSON.stringify(m.getChatHistory()).includes('row-body'), false);
-    assert.strictEqual(JSON.stringify(m.getChatHistory()).includes('checked sessions'), false);
+    assert.strictEqual(JSON.stringify(m.getChatHistory()).includes('checked runs'), false);
   });
 
   test('identifiers from structured args/results are collected and persisted with the session; prose ones are not', async () => {
@@ -4026,8 +4026,8 @@ describe('flight-companion.js — scannable thread (LIN-3361)', () => {
     const { exports: m, questionInput } = await loadClient({
       storageImpl: storage,
       fetchImpl: () => sseResponse([
-        sseFrame('tool', { phase: 'call', id: 'a', name: 'list_task_sessions', arguments: { issueId: 'LIN-9' } }),
-        sseFrame('tool', { phase: 'result', id: 'a', name: 'list_task_sessions', result: '{"sessions":[{"issueIdentifier":"LIN-12","note":"also LIN-13"}]}' }),
+        sseFrame('tool', { phase: 'call', id: 'a', name: 'list_task_runs', arguments: { issueId: 'LIN-9' } }),
+        sseFrame('tool', { phase: 'result', id: 'a', name: 'list_task_runs', result: '{"runs":[{"issueIdentifier":"LIN-12","note":"also LIN-13"}]}' }),
         sseFrame('token', { token: 'see LIN-9' }),
         sseFrame('done', {}),
       ]),
@@ -4090,7 +4090,7 @@ describe('flight-companion.js — scannable thread (LIN-3361)', () => {
     const { exports: m } = await loadClient({
       storageImpl: storage,
       fetchImpl: () => sseResponse([
-        sseFrame('tool', { phase: 'call', id: 'a', name: 'list_task_sessions', arguments: { issueId: 'LIN-9' } }),
+        sseFrame('tool', { phase: 'call', id: 'a', name: 'list_task_runs', arguments: { issueId: 'LIN-9' } }),
         sseFrame('done', { surface: true }),
       ]),
     });

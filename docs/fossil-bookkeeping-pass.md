@@ -156,7 +156,7 @@ entry is not independently guarded beyond gates 7 and 8.
 * `GET /workspace/:urlKey/api/dispatch/history` (session auth) returns
   `listHistoryWithBodies` (`withLineage`, LIN-2122) wholesale, so it carries the field;
   the stamp never changes `status` or `outcome`.
-* `lib/chat-tools.js` — a second `classifyLoop` consumer. `projectActiveSession`
+* `lib/chat-tools.js` — a second `classifyLoop` consumer. `projectActiveRun`
   (`:833` calls `classifyLoop` per loop) folds the per-loop lanes into two
   human-facing signals: `lifecycle` and `waitingOnHuman` (`:876`,
   `[...laneByLoopId.values()].includes('blocked')`). A stamped row now

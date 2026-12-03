@@ -501,8 +501,8 @@
   //
   // Lifted out of task-chat.js (LIN-2632, per LIN-1578's direction that this
   // shared layer must not be forked) and extended with the Flight Companion
-  // tool catalog (get_stack, list_task_sessions, get_session,
-  // list_active_sessions, list_pending_decisions) so their generic fallback
+  // tool catalog (get_stack, list_task_runs, get_run,
+  // list_active_runs, list_pending_decisions) so their generic fallback
   // never prints a bare tool name.
   function toolBreadcrumbLabel(data) {
     if (!data || typeof data !== 'object') return '';
@@ -518,9 +518,9 @@
       if (name === 'send_follow_up') {
         // LIN-1073 review: this is the catalog's one WRITE tool — the generic
         // fallback below would hide a real side effect behind an anonymous
-        // tool name, so it always names the session it targeted and a snippet
+        // tool name, so it always names the run it targeted and a snippet
         // of the prompt. LIN-3254: the wording must stay NEUTRAL ("follow-up
-        // to session X") because a run-scoped turn only PROPOSES — nothing has
+        // to run X") because a run-scoped turn only PROPOSES — nothing has
         // been sent at call time. The verdict belongs on the settled frame: the
         // 'proposed' phase below for a proposal; the route's own 'queued'
         // result for an executed follow-up.
@@ -529,7 +529,7 @@
         if (!runId) return name;
         var prompt = typeof args.prompt === 'string' ? args.prompt.trim() : '';
         var snippet = prompt ? ': "' + (prompt.length > 60 ? prompt.slice(0, 60) + '…' : prompt) + '"' : '';
-        return 'follow-up to session ' + runId + snippet;
+        return 'follow-up to run ' + runId + snippet;
       }
       // Flight Companion catalog (LIN-2632) — same discipline as send_follow_up
       // above: name the specifics available on the call, never just the tool.
@@ -538,15 +538,15 @@
           ? 'checked the top ' + args.limit + ' tasks on the stack'
           : 'checked the task stack';
       }
-      if (name === 'list_task_sessions') {
-        return args.issueId ? 'checked sessions for ' + args.issueId : 'checked task sessions';
+      if (name === 'list_task_runs') {
+        return args.issueId ? 'checked runs for ' + args.issueId : 'checked task runs';
       }
-      if (name === 'get_session') {
+      if (name === 'get_run') {
         var checked = args.runId; // LIN-4624: `runId` (the old argument name is retired, LIN-4627)
-        return checked ? 'checked session ' + checked : 'checked a session';
+        return checked ? 'checked run ' + checked : 'checked a run';
       }
-      if (name === 'list_active_sessions') {
-        return 'checked active sessions';
+      if (name === 'list_active_runs') {
+        return 'checked active runs';
       }
       if (name === 'list_pending_decisions') {
         return 'checked pending decisions';

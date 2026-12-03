@@ -136,8 +136,8 @@ describe('appendToolRow', () => {
     const { ChatUI, thread } = setup();
     ChatUI.appendToolRow(thread, { label: 'a' }).settle('{}');
     const b = ChatUI.appendToolRow(thread, { label: 'b' });
-    b.fail('get_session failed: boom');
-    assert.equal(rowSummary(b.li).textContent, '↳ get_session failed: boom');
+    b.fail('get_run failed: boom');
+    assert.equal(rowSummary(b.li).textContent, '↳ get_run failed: boom');
     assert.equal(b.li.dataset.error, '1');
     assert.equal(thread.children[0].dataset.hasError, '1');
   });

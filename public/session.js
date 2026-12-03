@@ -73,7 +73,7 @@ function sendSave(opts, btn, textarea, feedback, thread) {
 
 // ── Per-run expand/collapse toggle (LIN-1133; LIN-1163 whole-card click) ───
 // Clicking anywhere on the card toggles it (mirrors the Observation-page
-// model, observation.js's makeSessionCard), not just the head — but a click
+// model, observation.js's makeRunCard), not just the head — but a click
 // on an interactive descendant (reply textarea/send button, transcript link)
 // must not collapse the card out from under the user. The head stays the
 // keyboard affordance (role="button", tabindex, Enter/Space) and owns

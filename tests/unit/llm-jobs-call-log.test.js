@@ -171,7 +171,7 @@ describe('LIN-3852: every Harbour LLM call writes a row listInHorizon(urlKey) re
     const precompute = createSessionSummaryPrecompute({
       sessionSummaryStore: new InMemorySessionSummaryCacheStore(),
       isTerminal: () => true,
-      hashSessionFn: () => 'h1',
+      hashRunFn: () => 'h1',
       childLoopsFn: () => []
     });
     await precompute(URL_KEY, TERMINAL_SESSION, { apiKey: 'test-key-never-sent' });

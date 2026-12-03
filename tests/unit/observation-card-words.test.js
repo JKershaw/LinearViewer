@@ -2,7 +2,7 @@
  * LIN-3983 PR 2: a card says one thing once, in words.
  *
  * Each card is built from the real `buildRunPayload` (the feed's own payload) and painted by the real
- * `fillSessionHead` into a fake head node, so these checks read what a person sees:
+ * `fillRunHead` into a fake head node, so these checks read what a person sees:
  *   - the state is the pill, and the summary line never repeats the pill's words;
  *   - no visible text carries a runner marker ([blocked] / [done] / [working]) or a bracketed option list;
  *   - an untitled run is named "Untitled run", never by its id;
@@ -103,11 +103,11 @@ const CARDS = {
   standalone: () => ({ runId: 'w', seedIssue: null, tasksTouched: ['LIN-900'], loops: [loop({ loopId: 'w', sessionId: null })] }),
 };
 
-// Paints a payload's card head with the real fillSessionHead, and returns the painted HTML.
+// Paints a payload's card head with the real fillRunHead, and returns the painted HTML.
 function paint(page, payload) {
   const head = { innerHTML: '' };
   const li = { querySelector: (sel) => (sel === '.obs-session-head' ? head : null) };
-  page.fillSessionHead(li, payload);
+  page.fillRunHead(li, payload);
   return head.innerHTML;
 }
 
@@ -252,13 +252,13 @@ describe('a failed card keeps its summarise control (LIN-3983 PR 2)', () => {
 // ─── LIN-4622 (finding-8dfdc4b3, part 1): with no server words, the card says the STATE_WORDS word ─────────────────
 
 /**
- * The card and its run segments paint the server's words (`stateWords`, `runs[].words`). A payload without them (an
+ * The card and its run segments paint the server's words (`stateWords`, `segments[].words`). A payload without them (an
  * older server, a cached payload) falls back to the client's own table, and that table's words are the shared ones
  * (lib/state-words.js, served to the page as a shared leaf), never words spelled per page (lesson LIN-4552,
  * docs/areas/front-end-pages.md). Each card here is the feed's payload with the server's words taken out.
  */
 describe('with no server words, the card and its segments say the STATE_WORDS word (LIN-4622, finding-8dfdc4b3)', () => {
-  const withoutWords = (payload) => ({ ...payload, stateWords: undefined, runs: payload.runs.map(({ words: _w, ...r }) => r) });
+  const withoutWords = (payload) => ({ ...payload, stateWords: undefined, segments: payload.segments.map(({ words: _w, ...r }) => r) });
   const segmentTitles = (html) => [...html.matchAll(/title="([^"]*)"/g)].map(m => m[1]);
   const want = async () => {
     const { STATE_WORDS, IDLE_WORD } = await import('../../lib/state-words.js');

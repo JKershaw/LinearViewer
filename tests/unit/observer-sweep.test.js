@@ -67,7 +67,7 @@ import { RecordsStore, RECORDS_COLLECTION, REFS_COLLECTION, QUERY_LOG_COLLECTION
 import { QUESTION_SETTLED, questionStandingByRun } from '../../lib/records/question-standing.js';
 import { guardNetwork } from '../fixtures/network-guard.js';
 import { digestFeedback } from '../../lib/digest-feedback.js';
-import { projectActiveSession } from '../../lib/chat-tools.js';
+import { projectActiveRun } from '../../lib/chat-tools.js';
 import { withStepViewByRule } from '../fixtures/step-view-stub.js';
 
 // LIN-4623: the production read carries each history row's step view (`listHistory` with `withLineage`, the store's
@@ -529,7 +529,7 @@ describe('LIN-4538: question standing discharges a blocked lineage, its siblings
     assert.ok(!payload.attentionKeysFull.some((tuple) => tuple[0] === 'ans-blocked'), 'the settled row leaves the gate\'s key set');
   });
 
-  test('caller — projectActiveSession: a blocked session whose question settled reads lifecycle resolved, waitingOnHuman false', () => {
+  test('caller — projectActiveRun: a blocked session whose question settled reads lifecycle resolved, waitingOnHuman false', () => {
     const mkSession = () => {
       const loops = _buildLoops({
         historyItems: [historyItem({ id: 'w-session', issueIdentifier: 'LIN-356', dispatchedAt: '2026-04-11T11:55:00.000Z',
@@ -539,11 +539,11 @@ describe('LIN-4538: question standing discharges a blocked lineage, its siblings
       return { sessionId: 'sess-w', seedIssue: 'LIN-356', dispatchedAt: NOW.toISOString(), tasksTouched: [], loops };
     };
 
-    const control = projectActiveSession(mkSession(), { superseded: new Set(), now: NOW_MS, staleMs: STALE_MS, questionStanding: new Map() });
+    const control = projectActiveRun(mkSession(), { superseded: new Set(), now: NOW_MS, staleMs: STALE_MS, questionStanding: new Map() });
     assert.strictEqual(control.lifecycle, 'blocked', 'control: with no settled question the session is waiting on a human');
     assert.strictEqual(control.waitingOnHuman, true);
 
-    const row = projectActiveSession(mkSession(), { superseded: new Set(), now: NOW_MS, staleMs: STALE_MS, questionStanding: new Map([['w-session', 'settled']]) });
+    const row = projectActiveRun(mkSession(), { superseded: new Set(), now: NOW_MS, staleMs: STALE_MS, questionStanding: new Map([['w-session', 'settled']]) });
     assert.strictEqual(row.lifecycle, 'resolved', 'the settled question is done-with — the fleet read must not show it blocked');
     assert.strictEqual(row.waitingOnHuman, false, 'and it must not count as waiting on a human');
   });
