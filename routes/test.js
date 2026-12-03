@@ -2101,7 +2101,7 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
   // client (no network, no Basic auth) and establishes a `provider: 'jira'`
   // session whose binding is scoped to a Jira site. The dashboard then renders
   // the site through the real getProviderForWorkspace + getWorkspaceCallScope
-  // read seam — proving the statusCategory→canonical mapping offline.
+  // read seam — proving the status→canonical mapping (jiraStatusToType) offline.
   // ---------------------------------------------------------------------------
   const JIRA_WS_UUID = '66666666-6666-6666-6666-666666666666';
   // Stand-in Basic-auth credential (mirrors the Projects harness's stand-in

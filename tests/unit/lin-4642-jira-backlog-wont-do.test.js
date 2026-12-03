@@ -22,6 +22,7 @@ import { githubProjectStatusToCanonical } from '../../lib/providers/github-proje
 import { BACKLOG_STATUS_WORDS, CANCELED_STATUS_WORDS, normalizeStatusName } from '../../lib/providers/status-words.js';
 import { buildForest, partitionCompleted } from '../../lib/tree.js';
 import { buildHomeView } from '../../lib/home-view.js';
+import { isTerminalState } from '../../lib/providers/state-map.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SITE = 'https://acme.atlassian.net';
@@ -180,7 +181,7 @@ describe('LIN-4642 acceptance: a Jira project with Backlog and Won\'t Do, read t
   test('Home: the Backlog-status task is in the Backlog fold and not Up next; the To Do task is Up next', async () => {
     const read = await providerFor().fetchProjects(SCOPE);
     const trees = treesOf(read);
-    const open = read.issues.filter(i => !['completed', 'canceled', 'duplicate'].includes(i.state.type));
+    const open = read.issues.filter(i => !isTerminalState(i.state.type));
     const orderedCards = open.map(i => ({ id: i.id, identifier: i.identifier, isSeed: false }));
     const view = buildHomeView({ inProgressTrees: [], trees, states: new Map(), orderedCards });
 

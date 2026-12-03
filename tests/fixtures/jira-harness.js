@@ -31,8 +31,9 @@ const EPIC_ISSUETYPE = { id: '10000', name: 'Epic', hierarchyLevel: 1 };
 /**
  * Canonical seed for a Jira Cloud site, in the REST v3 shape createFakeJiraClient
  * expects (the fake returns it close to verbatim, so the provider's mapping runs
- * unchanged): one project with three issues exercising the statusCategory
- * mapping — new (→ unstarted), indeterminate (→ started), done (→ completed) —
+ * unchanged): one project with issues exercising the status mapping — new
+ * (→ unstarted), indeterminate (→ started), done (→ completed), and a Backlog
+ * status in new (→ backlog, ENG-7, LIN-4642) —
  * plus a native one-level subtask (best-effort parent/children), plus a native
  * epic (ENG-0) that ENG-1 is parented to (LIN-2011: epic -> canonical
  * project). ENG-0's summary is deliberately "Engineering", matching the Jira

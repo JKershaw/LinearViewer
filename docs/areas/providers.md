@@ -51,3 +51,8 @@
   with `issue: B`. So a Jira link takes its type's OUTWARD phrase on either side, never the inward one, which would
   reverse it on an inverse relation (the LIN-4645 plan's own example did). `jiraIssueLinks` in
   `lib/providers/jira/index.js` is the one mapper. (LIN-4645.)
+- A Jira status reads through one function, `jiraStatusToType` in `lib/providers/jira/index.js`: the category decides,
+  and the status name and the issue's resolution refine only within it (backlog in To Do, canceled or duplicate in
+  Done). The issue read, completedAt and `states()` all call it, so the status menu and an agent's `stateId` can never
+  disagree with what Home shows. Words that mean backlog or canceled live once, in `lib/providers/status-words.js`,
+  shared with GitHub Projects. A census test fails on a second reader of `statusCategory`. (LIN-4642.)

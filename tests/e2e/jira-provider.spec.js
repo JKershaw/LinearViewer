@@ -20,7 +20,7 @@ const SWITCH_ROWS = `${SELECTORS.nav.workspaceMenu} ul[aria-label="Switch worksp
 // whose binding is scoped to a Jira site. The dashboard therefore renders the
 // site's issues mapped into the canonical model via the real
 // getProviderForWorkspace + getWorkspaceCallScope read seam — proving the
-// statusCategory→canonical state mapping with no network and no live Jira
+// status→canonical state mapping (jiraStatusToType) with no network and no live Jira
 // credential (the link-form/auth flow is a separate concern, covered by
 // tests/unit/jira-auth.test.js).
 
