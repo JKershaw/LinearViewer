@@ -38,3 +38,9 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
   loses its own CAS. Test it on `tests/fixtures/mango-tmpdir.js` behind the sealed collection in
   `tests/unit/lin-4659-revision-stamp-cas.test.js`, where a value filter cannot match; a byte-identity comparison
   ignores `stamp` like a timestamp (LIN-4659).
+- A `sessions` row is read or written only through `lib/session-codec.js` (`readSessionRows`, `writeSessionContent`
+  and friends; `tests/unit/lin-4660-session-codec-census.test.js` fails on any other read or write). Keep each reader's
+  expiry rule: a sweep passes its tick time as `now`, and `resolveWorkspaceAccess` passes `includeExpired`, as it scanned
+  before. Several tests run server.js function bodies in a `node:vm` context with named collaborators
+  (`tests/unit/lin-3126-proxy-harness.js` and four more); a new name in those bodies must be injected there too, or
+  they fail with an unreachable store, not a missing name (LIN-4660).
