@@ -226,7 +226,7 @@ import { buildRoadmapModel } from './lib/roadmap.js'
 import { renderProxyPage } from './lib/render-proxy.js'
 import { renderSearchPage } from './lib/render-search.js'
 import { suggestedModels, SUGGESTED_MODEL_IDS, FREE_TIER_MODEL_IDS, setLlmCallRecorder, setPromptTraceRecorder, getPaidEnvKey, getFreeTierModelConfigWarning, streamChatWithTools } from './lib/openrouter.js'
-import { resolveOpenRouterSource, isFreeTierOffered } from './lib/chat-request.js'
+import { resolveOpenRouterSource } from './lib/chat-request.js'
 import { resolveWorkspaceModel, resolveAiOperationModel, jobModelResolver, getWorkspaceFeatures, isWorkspaceFeatureEnabled, setWorkspaceFeature, resolveDispatchDefaults } from './lib/workspace-preferences.js'
 import { getFeatureFlags, isValidFeatureKey, WORKSPACE_FEATURES } from './lib/feature-defaults.js'
 import { projectLegacy, prefillDefaults } from './lib/model-routing.js'
@@ -319,7 +319,7 @@ const landingTrees = landingData.projects
     return { project, incomplete, completed, completedCount }
   })
 
-// The bespoke landing showcase (LIN-980) owns the brand hero itself; it gates
+// The landing (LIN-980) owns the brand hero itself; it gates
 // the GitHub CTA on the SAME `isGitHubConfigured()` predicate as the
 // /auth/github route guard and the settings add affordance (LIN-761), threaded
 // per-request at the render call sites below so the three can never disagree.
@@ -2167,7 +2167,7 @@ async function handleWorkspaceRemoval(session, workspaceId, res, deleteDurable =
   return new Promise((resolve) => {
     session.destroy((err) => {
       if (err) console.error('Session destroy error:', err);
-      const html = renderLandingPage({ deployInfo, githubEnabled: getProvider('github').entryCta.isConfigured(), jiraEnabled: getProvider('jira').entryCta.isConfigured(), emailEnabled: isEmailSignInAvailable(), freeTierEnabled: isFreeTierOffered() });
+      const html = renderLandingPage({ deployInfo, githubEnabled: getProvider('github').entryCta.isConfigured(), jiraEnabled: getProvider('jira').entryCta.isConfigured(), emailEnabled: isEmailSignInAvailable() });
       res.send(html);
       resolve();
     });
@@ -2541,8 +2541,8 @@ app.get('/', (req, res) => {
   const hasNoAuth = !patToken() && oauthEnvVars.some(v => !process.env[v])
   const setupNotice = (isLocalhost && hasNoAuth) ? 'setup' : null
 
-  // Unauthenticated users see the bespoke Harbour showcase landing (LIN-980).
-  const html = renderLandingPage({ origin: requestOriginOrNull(req), agentOrigin: publicOrigin(req, { safeHost: true }), deployInfo, setupNotice, githubEnabled: getProvider('github').entryCta.isConfigured(), jiraEnabled: getProvider('jira').entryCta.isConfigured(), emailEnabled: isEmailSignInAvailable(), freeTierEnabled: isFreeTierOffered() })
+  // Unauthenticated users see the landing (LIN-980, trimmed in LIN-4649).
+  const html = renderLandingPage({ origin: requestOriginOrNull(req), agentOrigin: publicOrigin(req, { safeHost: true }), deployInfo, setupNotice, githubEnabled: getProvider('github').entryCta.isConfigured(), jiraEnabled: getProvider('jira').entryCta.isConfigured(), emailEnabled: isEmailSignInAvailable() })
   res.send(html)
 })
 

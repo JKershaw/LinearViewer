@@ -36,11 +36,11 @@ node --test tests/measures/css-measures.test.mjs                # the script's o
 | Spacing, token | the value contains `var(--space-` | **676** (58 declarations are both) |
 | Distinct font sizes | distinct trimmed `font-size` values, comments stripped | **74** distinct in **810** declarations; 3 `--font-size-*` tokens |
 | Button-like classes | distinct class names in `public/*.css` selectors containing `btn` or `button` | **37** |
-| Breakpoints | distinct px values of `min-width`/`max-width` in `@media` preludes | **14** (360, 400, 480, 560, 600, 640, 641, 720, 760, 900, 960, 1024, 1040, 1280) |
+| Breakpoints | distinct px values of `min-width`/`max-width` in `@media` preludes | **13** (360, 400, 480, 560, 600, 640, 641, 720, 760, 900, 960, 1024, 1280) |
 
 The parent ticket (LIN-3886) said "about 860" literal and "33" button classes, from a rule it never wrote down; the written rules give 904 and 37. From now on the series uses these rules. **The Rebuild PR reports against this base.**
 
-Per-width breakpoint counts (`@media` preludes, all files): 640 is used 19 times in 14 files, 400 seven times, 480/600/641 six times each, 720 four, 760 and 900 twice, and 360, 560, 960, 1024, 1040, 1280 once each.
+Per-width breakpoint counts (`@media` preludes, all files): 640 is used 19 times in 14 files, 400 seven times, 480/600/641 six times each, 720 four, 760 and 900 twice, and 360, 560, 960, 1024, 1280 once each (1040 went with the landing's loop steps, LIN-4649).
 
 ## How the set of decisions is bounded
 
@@ -454,13 +454,11 @@ Three things to expect when reading the judge's output:
 
 The signed-out landing (`lib/render-landing.js`, `lib/components/landing-hero.js`) reuses shared pieces, so a later change to one of them reaches the landing:
 
-- **Status pill** (`renderStatusPill`): the Observation and Swim glimpses. The run-status pill's ⚠ marker (`warn`) is shared by the server helper and its client replica (LIN-3983 PR 2).
-- **Stage words and model names**: stage words come from `STAGE_LABELS` (`lib/run-view.js`); model family names stay typed locally by design (the signed-out landing is not a routing surface, so it does not use `getModelDisplayName`, the one name authority for every routing page). The glimpses show family names, never raw ids or versions.
 - **Head metadata** (`lib/components/head-meta.js`): description, canonical and social-preview tags, shared with the Library.
 - **Dark mode**: the pre-paint script in `lib/components/page.js`, opted in with `followSystemTheme`.
-- **Buttons** (decision 6): every sign-in button (`renderSignInCtas`, hero and "Try it yourself") and the Library, Lighthouse and Archive calls to action are `renderButton`. Linear is `.btn--primary`, the others `.btn`. `.landing-cta` sets only the hero's size, and `.landing-cta-linear` only its ink (`--on-brand`, which clears AA on the teal fill where `.btn--primary`'s own ink does not). Both are scoped under `.landing-ctas`, so they beat `.btn`'s own rules.
+- **Buttons** (decision 6): every sign-in button (`renderSignInCtas`, in the hero) and the Archive, Library and Lighthouse links are `renderButton`. Linear is `.btn--primary`, the others `.btn`. `.landing-cta` sets only the hero's size, and `.landing-cta-linear` only its ink (`--on-brand`, which clears AA on the teal fill where `.btn--primary`'s own ink does not). Both are scoped under `.landing-ctas`, so they beat `.btn`'s own rules.
 
-Not moved, with the reason: the Library list's item titles (`.lx-library__link`) stay a landing list style. Decision 13's link (`.settings-link`) is an inline blue text link with a left margin, and the list titles are bold text with their own hover, so using it would change the list. The `--on-brand` ink is landing-scoped, not a change to `.btn--primary`, which is 3.74:1 on the teal fill. Fixing that is a stylesheet-review item (LIN-3892).
+LIN-4649 trimmed the page to the hero, three short steps, the agent block and the three links, so the glimpses (and with them the status pill, stage words and model names) and the Library list are gone from it. The `--on-brand` ink is landing-scoped, not a change to `.btn--primary`, which is 3.74:1 on the teal fill. Fixing that is a stylesheet-review item (LIN-3892).
 
 ## Ranked row, pending bar and model change words (LIN-3952): one authority each
 

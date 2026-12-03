@@ -13,7 +13,6 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { getAllProviders, getProvider } from '../../lib/providers/index.js';
-import { renderLandingPage } from '../../lib/render-landing.js';
 import { renderAllAreas as renderSettingsPage } from '../helpers/render-settings-areas.js';
 
 describe('LIN-2010 provider identity registry — barrel guard', () => {
@@ -42,15 +41,15 @@ describe('LIN-2010 provider identity registry — step-3 declarations (beat 2)',
 });
 
 describe('LIN-2010 provider identity registry — step 8 (beat 4)', () => {
-  test('the landing strip renders providers in the pinned literal sequence (carried correction N2)', () => {
-    // Deliberately NOT `getAllProviders().sort(...).map(p => p.ui.displayName)`
-    // — recomputing the expectation with the same rule the renderer uses would
-    // let a silent reorder (a changed declared `order`) move both sides
-    // together and still pass. Pinning the literal array is what the plan's
-    // F4 resolution ("exact array equality") actually promises; this is the
-    // assertion that would have caught Jira's original landing-strip omission.
-    const html = renderLandingPage({ deployInfo: {}, githubEnabled: true, jiraEnabled: true, freeTierEnabled: false });
-    const names = [...html.matchAll(/lx-provider__name">([^<]+)</g)].map((m) => m[1]);
+  test('the declared landingCatalogue order is pinned as a literal (carried correction N2)', () => {
+    // LIN-4649 removed the landing's providers strip, the one reader of
+    // `landingCatalogue`. The getter stays (a close-out finding on LIN-4649 asks
+    // whether to retire it); until then its declared order stays pinned as a
+    // literal, never recomputed by the same sort a reader would use.
+    const names = [...getAllProviders()]
+      .filter((p) => p.landingCatalogue)
+      .sort((a, b) => a.landingCatalogue.order - b.landingCatalogue.order)
+      .map((p) => p.ui.displayName);
     assert.deepEqual(names, ['Linear', 'GitHub Issues', 'GitHub Projects', 'Jira', 'Local']);
   });
 
