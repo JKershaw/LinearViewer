@@ -1,7 +1,9 @@
+import { request as playwrightRequest } from '@playwright/test';
 import { test, expect } from '../fixtures/test-base.js';
 import { SELECTORS } from '../helpers.js';
 import {
   seedJiraWorkspace,
+  defaultJiraSeed,
   JIRA_WORKSPACE_URL_KEY,
   jiraDashboardUrl,
 } from '../fixtures/jira-harness.js';
@@ -402,23 +404,18 @@ test.describe('Jira provider — browser write lane (LIN-1942)', () => {
 // thing that suite structurally cannot: that the sequence survives a real
 // cookie round-trip over real HTTP.
 test.describe('LIN-2001 — Jira OAuth callback driven as real HTTP', () => {
-  test('begin -> callback -> dashboard lands a zero-Linear mode=new session on a real HTTP round-trip', async ({ page, browser }) => {
+  test('begin -> callback -> dashboard lands a zero-Linear mode=new session on a real HTTP round-trip', async ({ page }) => {
     // Pin the `clientFactory` seam deterministically before touching the OAuth
     // flow at all. `provider.configure({ clientFactory })` (routes/test.js) is
     // a PROCESS-LEVEL side effect, not a per-session one — without seeding it
     // first, the identity lookup in `completeJiraOAuthLink` falls back to a
     // real `createJiraClient` and attempts genuine outbound HTTPS to
-    // Atlassian. A SEPARATE, isolated browser context (not this test's own
-    // `page`/`page.request`) keeps that call's session-side effects out of
-    // this flow's own cookie jar. That isolation is cheap hygiene, not a fix
-    // for a urlKey collision: the seeding call's own seeded workspace uses the
-    // fixture's fixed `jira-workspace` urlKey, which never collides with this
-    // flow's resolved `jira-<cloudId>-<hash>` (resolveWorkspaceUrlKey, lib/workspace-urlkey.js) — the
-    // fake's only load-bearing effect is the process-level `clientFactory`
-    // registration, and the response/session it creates is discarded.
-    const seedContext = await browser.newContext();
-    await seedContext.request.post('/test/set-jira-session', { data: { authType: 'oauth' } });
-    await seedContext.close();
+    // Atlassian. LIN-4637: the sign-in cloud has its own fake
+    // (/test/seed-jira-sign-in), which sets no session and which a reseed from
+    // another spec file never replaces, so the callback and the dashboard read
+    // below both resolve to this seed.
+    const seeded = await page.request.post('/test/seed-jira-sign-in');
+    expect(seeded.ok(), await seeded.text()).toBe(true);
 
     // Begin: the same call landing.spec.js/settings-providers.spec.js already
     // make, on THIS test's own `page.request` context so it shares cookies
@@ -445,6 +442,10 @@ test.describe('LIN-2001 — Jira OAuth callback driven as real HTTP', () => {
     // tests/unit/workspace-urlkey.test.js.
     const landed = callbackRes.headers()['location'];
     expect(landed).toMatch(/^\/workspace\/jira-test-oauth-cloud-id-[0-9a-f]{6}\/$/);
+    // The per-key reset for the workspace the callback put in the session (finding-7515d097): another sign-in spec lands
+    // on the same urlKey and account, and its held page copy must not answer this seed's reads.
+    const reset = await page.request.post('/test/reset-session-keys');
+    expect(reset.ok(), await reset.text()).toBe(true);
 
     // Dashboard: the post-redirect read resolves through the SAME seeded
     // `clientFactory` fake (JiraProvider._clientFor's OAuth arm), proving the
@@ -460,5 +461,273 @@ test.describe('LIN-2001 — Jira OAuth callback driven as real HTTP', () => {
     // above): exactly one connected workspace, named from the fake site.
     await expect(page.locator(SWITCH_ROWS)).toHaveCount(1);
     await expect(page.locator(SELECTORS.nav.workspaceName)).toContainText('Acme');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// LIN-4637 — the daily Jira path, walked once end to end.
+//
+// Every describe above proves one piece (reads, the write lane, the OAuth callback, the prompt leg). This one walks
+// the path a person takes at work on a company Jira, in order, so a break between two pieces fails here at the step
+// that broke: sign in with Jira; Home's Up next; pick an assignee and find it still applied on a later visit; search;
+// open the task; the ✦ next step (the recommend stream stubbed in the browser, so nothing reaches OpenRouter); Copy;
+// then the agent, holding only what Copy gave it, reads the task and marks it done through Harbour's API.
+//
+// The Jira fake is a process-level singleton (`provider.configure` in routes/test.js) and Playwright runs files in
+// parallel, so another file's default reseed mid-walk used to wipe this seed's tasks (finding-915f5fe5; measured: the
+// walk failed at search when run beside the other Jira-seeding files). The walk signs in through the real callback,
+// whose cloud (`test-oauth-cloud-id`) no other spec's credential uses, so it seeds that cloud's own fake
+// (/test/seed-jira-sign-in), which no other seed replaces. It stays in this file beside LIN-2001, the one other spec
+// that seeds that fake, so the two never run at once.
+//
+// The seed is defaultJiraSeed plus what the walk needs, by spread (the shared seed's statuses and counts are pinned by
+// other specs and by tests/unit/proxy-jira-write-routes.test.js): a second epic, unstarted tasks under each epic
+// assigned to two people, so the filter visibly changes Up next, and an In Progress task with a word nothing else
+// carries. It keeps both done-category statuses ("Done" and "Won't Do"), as a real company Jira has.
+//
+// The opened task is In Progress on purpose. A viewer with no runner gets the copy-first view (public/prompt-section.js
+// renderCopyIdle), whose one action writes the step's prompt: a To Do task's step is the Plan template (no AI), and a
+// started task's is the selector's next step (`__ai__`, lib/task-board-view.js COPY_NEXT). So the AI next step the
+// path asks for is the started task's "Write the prompt".
+// ---------------------------------------------------------------------------
+const PAYMENTS_EPIC = { id: '10510', key: 'ENG-10', fields: { issuetype: { id: '10000', name: 'Epic', hierarchyLevel: 1 }, summary: 'Payments' } };
+const ENGINEERING_EPIC = { id: '10500', key: 'ENG-0', fields: { issuetype: { id: '10000', name: 'Epic', hierarchyLevel: 1 }, summary: 'Engineering' } };
+const ENG_PROJECT = { id: '10001', key: 'ENG', name: 'Engineering' };
+const TODO = { id: '101', name: 'To Do', statusCategory: { key: 'new' } };
+const IN_PROGRESS = { id: '102', name: 'In Progress', statusCategory: { key: 'indeterminate' } };
+const ADA = { accountId: 'acc-ada', displayName: 'Ada Lovelace' };
+const GRACE = { accountId: 'acc-grace', displayName: 'Grace Hopper' };
+
+function walkIssue(id, key, summary, status, assignee, epic, extra = {}) {
+  return {
+    id, key,
+    fields: {
+      summary,
+      description: { type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text: `${summary}.` }] }] },
+      status, project: ENG_PROJECT,
+      created: `2026-02-${String(Number(id) % 28 || 1).padStart(2, '0')}T00:00:00.000Z`, duedate: null, resolutiondate: null,
+      labels: [], assignee, parent: epic,
+      ...extra,
+    },
+  };
+}
+
+const WALK_TASK = 'ENG-14';
+const WALK_WORD = 'zeppelin';
+const dailyPathSeed = {
+  ...defaultJiraSeed,
+  issues: [
+    ...defaultJiraSeed.issues,
+    { id: PAYMENTS_EPIC.id, key: PAYMENTS_EPIC.key, fields: {
+      summary: 'Payments', description: null, issuetype: PAYMENTS_EPIC.fields.issuetype, status: TODO, project: ENG_PROJECT,
+      created: '2025-12-02T00:00:00.000Z', duedate: null, resolutiondate: null, labels: [], assignee: null, parent: null,
+    } },
+    walkIssue('20011', 'ENG-11', 'Draft the onboarding checklist', TODO, ADA, ENGINEERING_EPIC),
+    walkIssue('20012', 'ENG-12', 'Reconcile the ledger totals', TODO, GRACE, PAYMENTS_EPIC),
+    walkIssue('20013', 'ENG-13', 'Retire the legacy invoice job', TODO, ADA, PAYMENTS_EPIC),
+    walkIssue('20014', WALK_TASK, `Fix the ${WALK_WORD} checkout timeout`, IN_PROGRESS, GRACE, PAYMENTS_EPIC, {
+      // Both done-category moves a company workflow offers; the agent must pick "Done", not "Won't Do".
+      _transitions: [
+        { id: '41', name: 'Done', to: { id: '103', name: 'Done', statusCategory: { key: 'done' } } },
+        { id: '42', name: "Won't Do", to: { id: '104', name: "Won't Do", statusCategory: { key: 'done' } } },
+      ],
+    }),
+  ],
+};
+
+const WALK_REASONING = 'The checkout timeout is the task in flight; plan the fix before changing code.';
+const WALK_PROMPT = `## Next step for ${WALK_TASK}\n\nFind where the ${WALK_WORD} checkout call times out and write the plan.`;
+const WALK_SSE = [
+  { phase: 'reasoning' },
+  { section: 'reasoning', content: WALK_REASONING },
+  { phase: 'prompt' },
+  { section: 'prompt', content: WALK_PROMPT },
+  '[DONE]',
+].map((f) => (typeof f === 'string' ? `data: ${f}\n\n` : `data: ${JSON.stringify(f)}\n\n`)).join('');
+
+const upNextIds = (page) => page.locator(SELECTORS.homeDesk.upNextRows).evaluateAll((rows) => rows.map((r) => r.dataset.identifier));
+const runningIds = (page) => page.locator(`${SELECTORS.homeDesk.runningItems} [data-testid="issue-line"]`).evaluateAll((rows) => rows.map((r) => r.dataset.identifier));
+
+test.describe('LIN-4637 — the daily Jira path, end to end', () => {
+  test('sign in, Home, a remembered assignee, search, open, ✦ next step, Copy, and the agent marks it done', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const recommendRequests = [];
+    page.on('request', (req) => {
+      const path = new URL(req.url()).pathname;
+      if (path.includes('/api/recommend/') && !path.endsWith('/api/recommend/status')) recommendRequests.push(req.url());
+    });
+
+    let urlKey;
+    await test.step('sign in with Jira (the real begin and callback)', async () => {
+      // The sign-in cloud's own fake (no session is set), so no other file's reseed can swap it mid-walk.
+      const seeded = await page.request.post('/test/seed-jira-sign-in', { data: { seed: dailyPathSeed } });
+      expect(seeded.ok(), await seeded.text()).toBe(true);
+
+      const begin = await page.request.get('/auth/jira/oauth?mode=new', { maxRedirects: 0 });
+      expect(begin.status()).toBe(302);
+      const state = new URL(begin.headers()['location']).searchParams.get('state');
+      const callback = await page.request.get(`/auth/jira/oauth/callback?code=fake-code&state=${encodeURIComponent(state)}`, { maxRedirects: 0 });
+      expect(callback.status()).toBe(302);
+      const landed = callback.headers()['location'];
+      urlKey = landed.match(/^\/workspace\/(jira-[^/]+)\/$/)?.[1];
+      expect(urlKey, `callback landed at ${landed}`).toBeTruthy();
+      // The per-key reset for the workspace just signed in to (finding-7515d097). The LIN-2001 test above signs in on the
+      // same cloud, urlKey and account with the default seed, and LIN-4648 holds a page copy per (urlKey, account, team),
+      // so without this Home serves that seed's tasks, not this walk's.
+      const reset = await page.request.post('/test/reset-session-keys');
+      expect(reset.ok(), await reset.text()).toBe(true);
+      expect((await reset.json()).urlKeys).toEqual([urlKey]);
+
+      // Clear any assignee an earlier run or retry stored for this account: the sign-in path runs no seed reset.
+      await page.goto(`/workspace/${urlKey}/?assignee=all`);
+      await expect(page.locator(SELECTORS.nav.workspaceName)).toContainText('Acme');
+    });
+
+    const home = () => `/workspace/${urlKey}/`;
+
+    await test.step('Home: Running holds the work in flight, Up next a task from each epic', async () => {
+      await page.goto(home());
+      await page.waitForLoadState('networkidle');
+      await expect(page.locator('#assignee-toggle')).toHaveText('all');
+      expect(await runningIds(page)).toEqual(expect.arrayContaining(['ENG-2', WALK_TASK]));
+      const upNext = await upNextIds(page);
+      expect(upNext.some((id) => ['ENG-1', 'ENG-11'].includes(id)), `Up next ${upNext}`).toBe(true);
+      expect(upNext.some((id) => ['ENG-12', 'ENG-13'].includes(id)), `Up next ${upNext}`).toBe(true);
+    });
+
+    await test.step('pick an assignee; a later visit with no query still has it applied', async () => {
+      await page.locator('#assignee-toggle').click();
+      await page.locator(`#assignee-options .nav-option[data-assignee="${GRACE.displayName}"]`).click();
+      await expect(page.locator('#assignee-toggle')).toHaveText(GRACE.displayName);
+
+      // A later visit: a new tab on the plain Home URL, so nothing carries over but what the server remembered.
+      const later = await context.newPage();
+      await later.goto(home());
+      await later.waitForLoadState('networkidle');
+      await expect(later).toHaveURL(new RegExp(`/workspace/${urlKey}/$`));
+      await expect(later.locator('#assignee-toggle')).toHaveText(GRACE.displayName);
+      expect(await upNextIds(later)).toEqual(['ENG-12']);
+      expect(await runningIds(later)).toEqual([WALK_TASK]);
+      await later.close();
+    });
+
+    await test.step('search from the rail finds the task', async () => {
+      await page.goto(home());
+      await page.locator(SELECTORS.nav.railSearch).fill(WALK_WORD);
+      await page.locator(SELECTORS.nav.railSearch).press('Enter');
+      await expect(page).toHaveURL(new RegExp(`/workspace/${urlKey}/search\\?q=${WALK_WORD}`));
+      const rows = page.locator(SELECTORS.search.result);
+      await expect(rows).toHaveCount(1);
+      await expect(rows.first()).toHaveAttribute('data-identifier', WALK_TASK);
+      await expect(rows.first()).toHaveAttribute('data-done', 'false');
+    });
+
+    let component;
+    await test.step('open the task', async () => {
+      // The ✦ action needs AI configured. The callback regenerated the session, so the key is set after it.
+      expect((await page.request.post('/test/set-openrouter-key')).ok()).toBe(true);
+      await page.locator(SELECTORS.search.resultFor(WALK_TASK)).locator('[data-testid="search-result-link"]').click();
+      await expect(page).toHaveURL(new RegExp(`/workspace/${urlKey}/task/${WALK_TASK}`));
+      await expect(page.locator(SELECTORS.nav.heading)).toHaveText(`Fix the ${WALK_WORD} checkout timeout`);
+      component = page.locator('.prompt-section').first();
+      await expect(component).toBeVisible();
+    });
+
+    await test.step('✦ next step writes the AI prompt (stream stubbed), and only on the click', async () => {
+      await page.route('**/api/recommend/*/stream*', (route) =>
+        route.fulfill({ status: 200, contentType: 'text/event-stream', body: WALK_SSE }));
+      const write = component.locator('[data-testid="opened-task-write"]');
+      await expect(write).toHaveAttribute('data-prompt', '__ai__');
+      await expect(write).toBeEnabled();
+      expect(recommendRequests).toEqual([]);
+      await write.click();
+      await expect(component).toHaveAttribute('data-phase', 'fresh', { timeout: 15000 });
+      await expect(component.locator('[data-prompt-body]')).toContainText(`Find where the ${WALK_WORD} checkout call times out`);
+      await expect(component).toContainText(WALK_REASONING);
+      expect(recommendRequests.length).toBe(1);
+    });
+
+    let clip;
+    await test.step('Copy puts the prompt and the agent access block on the clipboard', async () => {
+      // The person never turned agent access off, so it is on here, as on Home (unset means ON).
+      await expect(component.locator('[data-testid="opened-task-progress-key"]')).toBeChecked();
+      await component.locator('[data-testid="opened-task-copy"]').click();
+      await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('Workspace API access');
+      clip = await page.evaluate(() => navigator.clipboard.readText());
+      expect(clip).toContain(`Find where the ${WALK_WORD} checkout call times out`);
+      expect(clip).toContain('/api/proxy/instructions');
+    });
+
+    await test.step('the agent, with only what Copy gave it, reads the task and marks it done', async () => {
+      // The bootstrap and the server it names, pinned from the copied text (the opened task's own wording).
+      const [, bootstrap, base] = clip.match(/-H "Authorization: Bearer (\S+)" (\S+)\/api\/proxy\/token\n/) || [];
+      expect(bootstrap, 'the copy carries a bootstrap token').toBeTruthy();
+      // A fresh request context with no cookies: the agent is not the browser.
+      const agent = await playwrightRequest.newContext({ baseURL: base });
+      try {
+        const exchanged = await agent.post('/api/proxy/token', { headers: { Authorization: `Bearer ${bootstrap}` } });
+        expect(exchanged.status(), await exchanged.text()).toBe(200);
+        const { token, scope } = await exchanged.json();
+        expect(scope).toBe('readWrite');
+        const auth = { Authorization: `Bearer ${token}` };
+
+        const read = await agent.get(`/api/proxy/issues/${WALK_TASK}`, { headers: auth });
+        expect(read.status(), await read.text()).toBe(200);
+        const issue = await read.json();
+        expect(issue.identifier).toBe(WALK_TASK);
+        expect(issue.title).toBe(`Fix the ${WALK_WORD} checkout timeout`);
+        expect(issue.state?.type).toBe('started');
+
+        // The done status by id: a company Jira has two done-category statuses, and the agent picks "Done".
+        // (By name, "Done" is refused 422 as ambiguous on such a workflow today: finding-7e861aa4, off this path.)
+        const teams = await (await agent.get('/api/proxy/teams', { headers: auth })).json();
+        const team = teams.teams.find((t) => t.key === 'ENG');
+        expect(team, JSON.stringify(teams)).toBeTruthy();
+        const { states } = await (await agent.get(`/api/proxy/states/${team.id}`, { headers: auth })).json();
+        const done = states.find((st) => st.name === 'Done');
+        expect(done?.type).toBe('completed');
+
+        const patched = await agent.patch(`/api/proxy/issues/${WALK_TASK}`, { headers: auth, data: { stateId: done.id } });
+        expect(patched.status(), await patched.text()).toBe(200);
+
+        const reread = await (await agent.get(`/api/proxy/issues/${WALK_TASK}`, { headers: auth })).json();
+        expect(reread.state?.name).toBe('Done');
+        expect(reread.state?.type).toBe('completed');
+      } finally {
+        await agent.dispose();
+      }
+
+      // And the person sees it: the search page marks the task done.
+      await page.goto(`/workspace/${urlKey}/search?q=${WALK_WORD}`);
+      await expect(page.locator(SELECTORS.search.resultFor(WALK_TASK))).toHaveAttribute('data-done', 'true');
+    });
+  });
+
+  // finding-7515d097: a second sign-in on the same cloud lands on the same urlKey and account, and LIN-4648 holds Home's
+  // page copy per (urlKey, account, team) for minutes. The reset after the callback is what makes the second seed's data
+  // reach Home; without it Home serves the first seed's copy. This pins that order-free, in one test.
+  test('a second sign-in with a different seed sees the new seed on Home, not the first one\'s held copy', async ({ page }) => {
+    const signIn = async (seed) => {
+      const seeded = await page.request.post('/test/seed-jira-sign-in', { data: { seed } });
+      expect(seeded.ok(), await seeded.text()).toBe(true);
+      const begin = await page.request.get('/auth/jira/oauth?mode=new', { maxRedirects: 0 });
+      const state = new URL(begin.headers()['location']).searchParams.get('state');
+      const callback = await page.request.get(`/auth/jira/oauth/callback?code=fake-code&state=${encodeURIComponent(state)}`, { maxRedirects: 0 });
+      expect(callback.status()).toBe(302);
+      const reset = await page.request.post('/test/reset-session-keys');
+      expect(reset.ok(), await reset.text()).toBe(true);
+      return callback.headers()['location'];
+    };
+
+    const first = await signIn(defaultJiraSeed);
+    await page.goto(`${first}?assignee=all`);
+    await page.waitForLoadState('networkidle');
+    expect(await runningIds(page)).not.toContain(WALK_TASK);
+
+    const second = await signIn(dailyPathSeed);
+    expect(second).toBe(first);
+    await page.goto(`${second}?assignee=all`);
+    await page.waitForLoadState('networkidle');
+    expect(await runningIds(page)).toContain(WALK_TASK);
   });
 });

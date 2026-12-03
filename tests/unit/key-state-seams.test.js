@@ -172,6 +172,39 @@ describe('the seed seams call the one per-key reset (LIN-4168)', () => {
     assert.deepEqual(log, [`reset:${calls[0].urlKey}`, 'save']);
   });
 
+  // LIN-4637 (finding-7515d097): the real Jira sign-in puts its workspace in the session at the callback, after the
+  // sign-in seed ran, so the spec calls this seam straight after it; it is the sign-in path's per-key reset.
+  test('/test/reset-session-keys calls the reset once per workspace the session already holds, with its account', async () => {
+    const { router, calls, log } = harness();
+    const signedIn = { id: 'ws-1', urlKey: 'jira-test-oauth-cloud-id-abc123', provider: 'jira' };
+    const { req, res } = makeReqRes(log);
+    req.session.workspaces = [signedIn];
+    req.session.accountId = 'acc-1';
+    await getHandler(router, 'post', '/test/reset-session-keys')(req, res);
+
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.body, { ok: true, urlKeys: [signedIn.urlKey] });
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].workspace, signedIn, 'the session workspace, not a copy');
+    assert.equal(calls[0].accountId, 'acc-1');
+    assert.deepEqual(req.session.workspaces, [signedIn], 'the session is left as it was');
+  });
+
+  test('/test/reset-session-keys refuses a session with no workspace (400), and answers 500 when the reset throws', async () => {
+    const empty = harness();
+    const a = makeReqRes(empty.log);
+    await getHandler(empty.router, 'post', '/test/reset-session-keys')(a.req, a.res);
+    assert.equal(a.res.statusCode, 400);
+    assert.equal(empty.calls.length, 0);
+
+    const failing = harness({ fail: true });
+    const b = makeReqRes(failing.log);
+    b.req.session.workspaces = [{ urlKey: 'jira-x' }];
+    await getHandler(failing.router, 'post', '/test/reset-session-keys')(b.req, b.res);
+    assert.equal(b.res.statusCode, 500);
+    assert.match(b.res.body.error, /clear failed/);
+  });
+
   test('a router built without a reset still seeds (the reset is optional at the router, required at the server)', async () => {
     const db = dbClient.db(`keystate_${counter++}`);
     const router = createTestRoutes({

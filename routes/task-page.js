@@ -186,6 +186,8 @@ export function createTaskPageRoutes({ workspaceFromUrl, getOpenRouterSource, ge
       // LIN-4563: the frame's tab names the workspace, and the rail lights Home or Backlog by where the person came from.
       workspaceName: workspace.name || 'Workspace',
       from: taskFromReferer(req.get('referer'), workspace.urlKey),
+      // LIN-4637: the agent-access default the opened task's Copy reads (unset means ON).
+      proxyDefault: req.session.proxyDefault,
     };
 
     // A malformed id is just a task that doesn't exist: 404 body, no detail.
