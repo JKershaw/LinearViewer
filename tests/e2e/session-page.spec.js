@@ -1297,10 +1297,10 @@ test.describe('Lineage-continuous rendering (LIN-1478)', () => {
     expect(s, `no session found for anchor ${anchor.id}: ${JSON.stringify(body.counts)}`).toBeTruthy();
     expect(s.stale).toBe(false);
     expect(s.status).toBe('in-progress');
-    const wake1 = s.runs.find(r => r.loopId === anchor.id);
-    const wake2 = s.runs.find(r => r.loopId === followUp.id);
-    expect(wake1, 'first wake present in the session\'s own runs').toBeTruthy();
-    expect(wake2, 'second wake present in the session\'s own runs').toBeTruthy();
+    const wake1 = s.segments.find(r => r.loopId === anchor.id);
+    const wake2 = s.segments.find(r => r.loopId === followUp.id);
+    expect(wake1, 'first wake present in the run\'s own segments').toBeTruthy();
+    expect(wake2, 'second wake present in the run\'s own segments').toBeTruthy();
     expect(wake1.toolPeak).toBe(4);
     expect(wake2.toolPeak).toBe(9);
     expect(wake2.toolPeak).toBeGreaterThan(wake1.toolPeak);
