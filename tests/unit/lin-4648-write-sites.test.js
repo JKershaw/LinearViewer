@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { trackerPortOf } from '../../lib/records-tracker.js';
+import { PartialWriteError } from '../../lib/partial-write-error.js';
 import { setWorkspaceChangeListener, workspaceChanged } from '../../lib/tracker-changes.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -122,6 +123,20 @@ describe('the records tracker port marks its writes (child tickets, plan summari
       assert.deepEqual(await port.createChild('ENG-1', { title: 'Child', description: '' }), { identifier: 'ENG-9' });
       await port.comment('ENG-1', 'Plan summary', 'acme');
       assert.deepEqual(changes, [{ urlKey: 'acme', accountId: 'acct-1' }, { urlKey: 'acme', accountId: 'acct-1' }]);
+    } finally {
+      setWorkspaceChangeListener(previous);
+    }
+  });
+
+  test('a child ticket made but not confirmed (partial write) says the workspace changed, and is not retryable', async () => {
+    const changes = [];
+    const previous = setWorkspaceChangeListener((change) => changes.push(change));
+    try {
+      const partial = async () => { throw new PartialWriteError('Jira created ENG-9 but the confirmation re-read failed', { applied: ['created'], failed: 're-read', status: 429 }); };
+      const port = trackerPortOf({ provider: { ...provider, createIssue: partial }, scope: 'token', changedBy: { urlKey: 'acme', accountId: 'acct-1' } });
+      const answer = await port.createChild('ENG-1', { title: 'Child', description: '' });
+      assert.ok(answer.error, 'the partial write is reported as an error');
+      assert.deepEqual(changes, [{ urlKey: 'acme', accountId: 'acct-1' }]);
     } finally {
       setWorkspaceChangeListener(previous);
     }

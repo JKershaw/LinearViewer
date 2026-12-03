@@ -3543,7 +3543,7 @@ const homeRowStates = createHomeRowStates({
 // LIN-4118: the server's reads for the shared Home-view gather (lib/home-pipeline.js). Built per call, so each route
 // reads these bindings when it runs.
 // LIN-4648: the pages' fetch is `fetchPageProjects`, which serves a held copy where the workspace's provider declares it.
-const homePipelineDeps = () => ({ fetchAndPrepareProjects: fetchPageProjects, orderIssuesForSwipe, homeRowStates, writeTaskFacts })
+const homePipelineDeps = () => ({ fetchPageProjects, orderIssuesForSwipe, homeRowStates, writeTaskFacts })
 app.use(createTaskPageRoutes({
   workspaceFromUrl,
   getOpenRouterSource,

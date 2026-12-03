@@ -88,7 +88,7 @@ function fetchResult(appliedAssigneeName) {
 function injectPipelineSandbox(context) {
   context.gatherHomePage = gatherHomePage;
   context.homePipelineDeps = () => ({
-    fetchAndPrepareProjects: context.fetchAndPrepareProjects,
+    fetchPageProjects: context.fetchAndPrepareProjects,
     orderIssuesForSwipe: context.orderIssuesForSwipe,
     homeRowStates: context.homeRowStates,
     writeTaskFacts: context.writeTaskFacts,
