@@ -16,7 +16,7 @@
  * Mobile-first: single column by default; the three links sit in a row at ≥760px.
  */
 
-.landing-showcase {
+.landing-main {
   max-width: 1040px;
   margin: 0 auto;
   padding: 0 var(--space-4) var(--space-5);
@@ -24,8 +24,8 @@
 
 /* ---- Section scaffold ---------------------------------------------------- */
 /* Mobile-first rhythm (LIN-1508): tighter vertical gaps at phone widths so the
-   showcase doesn't feel loose/endless at 390px; the roomier 4.5rem cadence is
-   restored at ≥760px where the multi-column layout earns the breathing room. */
+   page doesn't feel loose at 390px; the roomier 4.5rem cadence is restored at
+   ≥760px, where the three links sit in a row. */
 .lx-section {
   margin: 3.25rem 0;
 }
@@ -146,7 +146,7 @@
 
 /* ---- Desktop -------------------------------------------------------------- */
 @media (min-width: 760px) {
-  .landing-showcase {
+  .landing-main {
     padding-left: var(--space-5);
     padding-right: var(--space-5);
   }

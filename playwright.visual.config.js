@@ -36,7 +36,7 @@ export default defineConfig({
   },
   webServer: {
     // LINEAR_ACCESS_TOKEN is cleared so `/` renders the unauthenticated
-    // landing showcase deterministically. If a local .env sets a PAT, the
+    // landing deterministically. If a local .env sets a PAT, the
     // server would auto-authenticate and 302 `/` to the workspace home, so the
     // `landing`/`landing-dark` captures would silently grab the authenticated
     // page instead — and dark would equal light there (the authed shell reads

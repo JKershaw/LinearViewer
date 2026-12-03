@@ -26,8 +26,8 @@ test('leads with the Harbour brand hero (the settled top area)', () => {
   const html = renderLandingPage({ githubEnabled: true });
   assert.match(html, /data-testid="landing-hero"/);
   assert.match(html, /class="landing-wordmark"/);
-  // The hero precedes the showcase body.
-  assert.ok(html.indexOf('landing-hero') < html.indexOf('landing-showcase'));
+  // The hero precedes the page body.
+  assert.ok(html.indexOf('landing-hero') < html.indexOf('landing-main'));
 });
 
 test('drops the shared top bar on the homepage — the hero is the sole sign-in path', () => {

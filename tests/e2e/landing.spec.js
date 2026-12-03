@@ -6,7 +6,7 @@ import { SELECTORS } from '../helpers.js';
 // harbour.cat brand hero with its sign-in buttons, three short steps, the agent
 // hand-off block and links to the Archive, the Library and Lighthouse.
 
-test.describe('Landing Page (bespoke showcase)', () => {
+test.describe('Landing Page', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
     await page.evaluate(() => localStorage.clear());
@@ -24,10 +24,10 @@ test.describe('Landing Page (bespoke showcase)', () => {
   test('does NOT render the fake project-tree landing', async ({ page }) => {
     await page.goto('/');
     // The old landing rendered content/landing.md through the tree renderer.
-    // The showcase replaces it — no project rows on the home page.
+    // The bespoke page replaces it — no project rows on the home page.
     await expect(page.locator('.project-header')).toHaveCount(0);
     await expect(page.locator('.project')).toHaveCount(0);
-    await expect(page.locator('.landing-showcase')).toBeVisible();
+    await expect(page.locator('.landing-main')).toBeVisible();
   });
 
   test('drops the shared top bar on the homepage — hero is the sole sign-in path (LIN-1508)', async ({ page }) => {
@@ -113,11 +113,8 @@ test.describe('Landing Page (bespoke showcase)', () => {
       await expect(page.locator(`[data-testid="landing-${id}-link"]`)).toBeVisible();
       await expect(page.locator(`[data-testid="landing-${id}-link"]`)).toHaveAttribute('href', href);
     }
-    // Nothing of the old showcase is left. These sections were removed in LIN-4649, so the
-    // count-0 checks pin the removal rather than a class that can no longer appear by chance.
-    for (const id of ['landing-loop', 'landing-observation', 'landing-swim', 'landing-prompt', 'landing-try', 'landing-providers', 'landing-library', 'landing-lighthouse', 'landing-archive']) {
-      await expect(page.locator(`[data-testid="${id}"]`)).toHaveCount(0);
-    }
+    // Nothing of the old page is left: tests/unit/render-landing.test.js allow-lists every landing-* test id, so a
+    // removed section's id there fails; no count-0 check on the old ids here, as one can never fail again.
     const text = await page.locator('body').innerText();
     expect(text).not.toMatch(/\$|OpenRouter|free tier/i);
     // The public landing names no Harbour OS and links no os.harbour.cat (LIN-4487).

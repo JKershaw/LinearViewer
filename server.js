@@ -317,7 +317,7 @@ const landingTrees = landingData.projects
     return { project, incomplete, completed, completedCount }
   })
 
-// The bespoke landing showcase (LIN-980) owns the brand hero itself; it gates
+// The landing (LIN-980) owns the brand hero itself; it gates
 // the GitHub CTA on the SAME `isGitHubConfigured()` predicate as the
 // /auth/github route guard and the settings add affordance (LIN-761), threaded
 // per-request at the render call sites below so the three can never disagree.
@@ -2440,7 +2440,7 @@ app.get('/', (req, res) => {
   const hasNoAuth = !patToken() && oauthEnvVars.some(v => !process.env[v])
   const setupNotice = (isLocalhost && hasNoAuth) ? 'setup' : null
 
-  // Unauthenticated users see the bespoke Harbour showcase landing (LIN-980).
+  // Unauthenticated users see the landing (LIN-980, trimmed in LIN-4649).
   const html = renderLandingPage({ origin: requestOriginOrNull(req), agentOrigin: publicOrigin(req, { safeHost: true }), deployInfo, setupNotice, githubEnabled: getProvider('github').entryCta.isConfigured(), jiraEnabled: getProvider('jira').entryCta.isConfigured(), emailEnabled: isEmailSignInAvailable() })
   res.send(html)
 })
