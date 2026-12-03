@@ -104,6 +104,10 @@ const uuidForUrlKey = (key) => {
  * @param {Object|null} [options.taskModeStore] - Task-mode event store (LIN-2942), for /test/clear-task-mode-events
  * @returns {Router} Express router
  */
+// The stand-in OpenRouter key every seam that turns AI on puts on the session (set-session, set-local-session and
+// LIN-4637's set-openrouter-key). It never reaches OpenRouter: the specs that need AI stub or mock the stream.
+const TEST_OPENROUTER_KEY = 'test-openrouter-key';
+
 export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeTierStore, userPreferencesStore, workspacePreferencesStore, modelRoutingStore = null, customPromptsStore, collectiveCharactersStore, collectivePresetsStore, dispatchPresetsStore, proxyTokenStore, proxyEventStore, agentStatusStore, observationSessionsStore, sessionsFeedCache, runSummaryCacheStore, sessionSummaryCacheStore, reportHistoryStore, shipBiscuitHistoryStore, savedChatStore, localStore, recordsStore = null, getWorkspaceAccessToken, accountStore, accountWorkspaceStore, ownerCredentialStore, connectionStore, clearWorkspaceIssuesMemo, resetKeyState = null, observerStateStore, dispatchHistoryCollection, proxyEventsCollection, resetKpiCache, workspaceHaltStore, emailTransport = null, commentDedupe = null, taskModeStore = null, taskShareCollection = null, kpiDailyRollupCollection = null, clearWorkspaceKpis = () => {}, workspaceStore = null }) {
   const router = Router();
 
@@ -193,7 +197,8 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
   // needs its two path SUFFIXES to stay distinct, which one shared base
   // achieves for free. No `myself`/REST-gateway fake is needed here — the
   // identity lookup and the post-redirect dashboard reads both resolve
-  // through the existing `clientFactory` seam above once a spec seeds it.
+  // through the Jira `clientFactory` seam below, to the sign-in cloud's own
+  // fake once a spec seeds it with /test/seed-jira-sign-in (LIN-4637).
   const JIRA_OAUTH_TEST_CLOUD_ID = 'test-oauth-cloud-id';
   router.post('/test/atlassian/oauth/token', (req, res) => {
     res.json({ access_token: 'fake-oauth-access-token', refresh_token: 'fake-oauth-refresh-token', expires_in: 3600 });
@@ -406,7 +411,7 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
 
     // Set or clear OpenRouter API key in session based on flag
     if (openRouterConnected) {
-      req.session.openRouterApiKey = 'test-openrouter-key'
+      req.session.openRouterApiKey = TEST_OPENROUTER_KEY
     } else {
       delete req.session.openRouterApiKey
     }
@@ -1791,7 +1796,7 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
       // exempting the gate itself.
       const openRouterConnected = req.query.openRouterConnected || (req.body && req.body.openRouterConnected);
       if (openRouterConnected) {
-        req.session.openRouterApiKey = 'test-openrouter-key';
+        req.session.openRouterApiKey = TEST_OPENROUTER_KEY;
       } else {
         delete req.session.openRouterApiKey;
       }
@@ -2269,7 +2274,7 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
   // replaces the session's workspaces. The key only lets the ✦ action render enabled: the spec stubs the recommend
   // stream in the browser, so no request ever reaches OpenRouter with it.
   router.post('/test/set-openrouter-key', (req, res) => {
-    req.session.openRouterApiKey = 'test-openrouter-key';
+    req.session.openRouterApiKey = TEST_OPENROUTER_KEY;
     req.session.save(() => res.json({ ok: true }));
   });
 

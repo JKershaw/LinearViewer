@@ -7,7 +7,8 @@
  *
  * Addendum 16: renderers emit `data-proxy-active="true"` unless the session value
  * is explicitly `false` — so a fresh session with no key (or a local workspace
- * that never rehydrated) is on. The 4 `bodyAttrs` sites take the session value in
+ * that never rehydrated) is on. The `bodyAttrs` sites (five since LIN-4637 added the task page, one spelling:
+ * `proxyActiveAttr` in lib/components/frame.js) take the session value in
  * their options; `isLanding` pages omit the attribute.
  *
  * Authored against the pre-P3 code: the store has no `proxyDefault` methods, the
@@ -16,6 +17,7 @@
  */
 import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { UserPreferencesStore, applyUserPreferencesToSession } from '../../lib/user-preferences.js';
 import { renderPage } from '../../lib/render.js';
 import { renderSwipePage } from '../../lib/render-swipe.js';
@@ -110,7 +112,7 @@ describe('LIN-2944 P3 — login rehydrate carries proxyDefault (next to theme)',
 });
 
 // ---------------------------------------------------------------------------
-// bodyAttrs emission — the four render sites
+// bodyAttrs emission — the five render sites
 // ---------------------------------------------------------------------------
 
 const WORKSPACE = { urlKey: 'ws', name: 'WS', provider: 'linear' };
@@ -160,6 +162,20 @@ describe('LIN-2944 P3 — data-proxy-active is emitted from the render bodyAttrs
     assert.match(bodyTag(frame({ proxyDefault: true })), /data-proxy-active="true"/);
     assert.match(bodyTag(frame({ proxyDefault: false })), /data-proxy-active="false"/);
     assert.doesNotMatch(bodyTag(frame({ proxyDefault: true }, 'guest')), /data-proxy-active/, 'a shared page mints no key');
+  });
+
+  // LIN-4637: the rule had five copies, one per page. It has one now, so a sixth page cannot spell it differently.
+  test('only proxyActiveAttr (lib/components/frame.js) spells the attribute in lib/', () => {
+    const spellers = [];
+    const walk = (dir) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const path = `${dir}/${entry.name}`;
+        if (entry.isDirectory()) walk(path);
+        else if (entry.name.endsWith('.js') && /data-proxy-active="/.test(readFileSync(path, 'utf8'))) spellers.push(path);
+      }
+    };
+    walk(new URL('../../lib', import.meta.url).pathname.replace(/\/$/, ''));
+    assert.deepEqual(spellers.map((p) => p.slice(p.indexOf('/lib/') + 1)), ['lib/components/frame.js']);
   });
 
   test('landing pages omit data-proxy-active (same rule as data-proxy-feature)', () => {
