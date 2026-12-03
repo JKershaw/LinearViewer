@@ -70,8 +70,9 @@ export async function runRevert({ db, execute = false, log = console.log }) {
   const ownerCredentialStore = new OwnerCredentialStore({ collection: db.collection('owner-credentials') })
   const connectionStore = new ConnectionStore({ collection: connections })
 
-  // LIN-4659: connections are read through the store's readers, never raw.
-  const affectedRows = (await connectionStore.readReferencedConnections())
+  // LIN-4659: connections are read through the store's readers, never raw; a failed
+  // read rethrows so a rollback never reports "nothing to revert" on a database error.
+  const affectedRows = (await connectionStore.readReferencedConnections({ rethrow: true }))
     .filter(row => Array.isArray(row.referents) && row.referents.length > 0)
   const report = {
     execute,
@@ -107,7 +108,7 @@ export async function runRevert({ db, execute = false, log = console.log }) {
         const where = { urlKey: workspace.urlKey, provider: binding.provider, scope: binding.scope }
         const skip = (reason) => report.skipped.push({ ...where, reason })
 
-        const connection = await connectionStore.readConnectionById(binding.connectionId)
+        const connection = await connectionStore.readConnectionById(binding.connectionId, { rethrow: true })
         if (!connection) { skip('connection-missing'); continue }
         if (connection.accountId !== session.accountId) { skip('account-mismatch'); continue }
 

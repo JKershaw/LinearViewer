@@ -167,6 +167,26 @@ describe('LIN-3124 T28 — scripts/revert-connection-backed.js', () => {
     assert.equal(ws.activeBinding, undefined, 'no dangling marker');
   });
 
+  test('LIN-4659: a failed connection read fails the run; it never reads as "nothing to revert"', async () => {
+    const { db } = await seed();
+    const failing = (name, method) => {
+      const real = db.collection.bind(db);
+      return {
+        collection(n) {
+          const c = real(n);
+          if (n !== name) return c;
+          return new Proxy(c, { get: (t, k) => (k === method ? () => { throw new Error('db down'); } : typeof t[k] === 'function' ? t[k].bind(t) : t[k]) });
+        },
+      };
+    };
+    const before = await dump(db);
+    // The listing read (find) throws: the run rejects instead of reporting 0 affected.
+    await assert.rejects(runRevert({ db: failing('connections', 'find'), execute: true, log: () => {} }), /db down/);
+    // The per-binding point read (findOne) throws: the run rejects instead of skipping 'connection-missing'.
+    await assert.rejects(runRevert({ db: failing('connections', 'findOne'), execute: true, log: () => {} }), /db down/);
+    assert.deepEqual(await dump(db), before, 'a failed read wrote nothing');
+  });
+
   test('the report is secret-safe: no token, refresh token, session id or account id', async () => {
     const { db } = await seed();
     const report = JSON.stringify(await runRevert({ db, execute: true, log: () => {} }));
