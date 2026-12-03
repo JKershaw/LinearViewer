@@ -944,6 +944,11 @@ function init(container, opts) {
   // `startRun` does its own fresh read at press time (LIN-3446).
   let pollTimer = null;
   let pollFailures = 0;
+  // LIN-4261: the markup each poll-painted slot was last written from whole; null when unknown (none yet, or a state write
+  // that kept the old card; render() records what it just wrote), so the next paint writes. A poll writes a slot only when its markup changed: a
+  // write detaches every node in the slot, and a detached node takes the reader's text selection with it (the DOM's range
+  // removal steps) and an idle question card is bound again, so an unchanged poll must leave the slot alone.
+  const written = { state: null, run: null, go: null };
 
   // Restore from durable per-task memory (F11): the in-memory-only Cache is
   // replaced by the persisted record, so a mount hydrates from storage, not
@@ -992,20 +997,24 @@ function init(container, opts) {
     // to copy. Everything that runs, costs or names a session is absent from it.
     const copyFirst = copyFirstView();
     const runFirst = runControlOn();
+    const runBlock = runFirst ? renderRunBlock() : '';
     if (state.phase === 'idle') {
-      const idle = runFirst ? renderRunBlock() : (copyFirst ? renderCopyIdle(opts, state) + renderRunnerFoot() : renderIdle(opts, state));
+      const idle = runFirst ? runBlock : (copyFirst ? renderCopyIdle(opts, state) + renderRunnerFoot() : renderIdle(opts, state));
       applyState(container, stateBlock + idle, 'idle');
     } else if (state.phase === 'generating') {
-      applyState(container, stateBlock + (runFirst ? renderRunBlock() : '') + renderGenerating(state, opts), 'generating');
+      applyState(container, stateBlock + runBlock + renderGenerating(state, opts), 'generating');
     } else if (state.phase === 'fresh') {
       let fresh;
-      if (runFirst) fresh = renderRunBlock() + renderPromptBox(state, opts);
+      if (runFirst) fresh = runBlock + renderPromptBox(state, opts);
       else fresh = copyFirst ? renderCopyFresh(state, opts) + renderRunnerFoot() : renderFresh(state, opts);
       applyState(container, stateBlock + fresh, 'fresh');
     } else if (state.phase === 'error') {
       applyState(container, stateBlock + renderError(state, opts), 'error');
     }
-    keepTypedQuestion(oldQuestion, focus);
+    written.state = keepTypedQuestion(oldQuestion, focus) ? null : stateBlock;
+    written.run = runFirst && state.phase !== 'error' ? runBlock : null;
+    const go = written.run ? renderGo(opts, state) : null; // the run block holds the Go slot (renderGo's markup, verbatim)
+    written.go = go && written.run.includes(go) ? go : null;
   }
 
   // The question card sits in the state block, so a repaint writes it again. The same card (one QuestionCards.rulingKeyOf
@@ -1014,8 +1023,10 @@ function init(container, opts) {
   // that cannot be read after the write: the write detaches the old card, which blurs it, so the caller captures it first
   // (readerFocusIn) and it is put back here after the card is moved back (LIN-4246). `focus` is that capture: its `el` is the
   // element that had focus before the write, and null when focus was not inside the card (LIN-4293: the rule takes that element).
-  // An idle card is replaced, and bound again, on every repaint: a bound card never matches fresh server markup, so there is
-  // no unchanged-markup keep here (LIN-4024's clause was dead, and LIN-4246 removed it). The LIN-4246 call-site tests pin this.
+  // An idle card is replaced, and bound again, when its markup changed: a bound card never matches fresh server markup, so
+  // there is no unchanged-markup keep here (LIN-4024's clause was dead, and LIN-4246 removed it). An unchanged poll never gets
+  // here: paintState skips a slot whose markup it last wrote (LIN-4261), so the card, and a selection in it, stay. Returns
+  // whether the old card was kept, since the slot then no longer holds the markup just written.
   function keepTypedQuestion(oldQuestion, focus) {
     const fresh = container.querySelector('[data-question-slot]');
     if (!fresh) return;
@@ -1025,8 +1036,9 @@ function init(container, opts) {
     const keyOf = QC && typeof QC.rulingKeyOf === 'function' ? QC.rulingKeyOf : null;
     const sameCard = !!(oldCard && freshCard && keyOf && keyOf(oldCard) === keyOf(freshCard));
     const keepsPlace = sameCard && holdsCard(oldCard, focus ? focus.el : null);
-    if (oldQuestion && keepsPlace) { fresh.replaceWith(oldQuestion); restoreReaderFocus(focus); return; }
+    if (oldQuestion && keepsPlace) { fresh.replaceWith(oldQuestion); restoreReaderFocus(focus); return true; }
     if (QC && typeof QC.initQuestionCards === 'function') QC.initQuestionCards(container);
+    return false;
   }
 
   // The reader's focus inside the question card, read before a repaint detaches it: the element, and its caret or selection
@@ -1156,11 +1168,14 @@ function init(container, opts) {
     const slot = container.querySelector('[data-state-slot]');
     // LIN-4293: with no state slot the write is render()'s, and render() keeps the card itself. Keeping here as well would
     // run keepTypedQuestion a second time (a second initQuestionCards) on the fallback path.
-    if (slot) { slot.outerHTML = renderOpenedState(); keepTypedQuestion(oldQuestion, focus); }
-    else render();
+    const html = renderOpenedState();
+    if (slot && html !== written.state) {
+      slot.outerHTML = html;
+      written.state = keepTypedQuestion(oldQuestion, focus) ? null : html;
+    } else if (!slot) render();
     // LIN-4010: Home's running box and "Last" line live in the run block, so it follows the state too (focus and
     // the Change panel's draft survive a run-block repaint, as they do for a preview).
-    if (caps.runBox && runControlOn()) paintRun();
+    if (caps.runBox && runControlOn()) paintRun({ unchangedSkips: true });
     paintFoldCount();
     if (typeof window.initLocalTimes === 'function') window.initLocalTimes(container);
   }
@@ -1200,16 +1215,24 @@ function init(container, opts) {
   // repaint replaces every control in the block, so the control that had the focus is focused again in the
   // new block, with its live value and caret; otherwise the rest of the typing went nowhere and "Use for
   // this run" applied a cut-off model, or none.
-  function paintRun() {
+  // LIN-4261: `unchangedSkips` is the poll's call (paintState): identical markup leaves the block, and the reader's selection
+  // in it, alone. Every other caller writes, since a press may have changed the block in place and counts on the write.
+  function paintRun({ unchangedSkips = false } = {}) {
     if (destroyed || !runControlOn()) return;
     const slot = container.querySelector('[data-run-slot]');
     if (!slot) { render(); applyPanelDraft(); return; }
+    const html = renderRunBlock();
+    if (unchangedSkips && html === written.run) return;
     const active = typeof document !== 'undefined' ? document.activeElement : null;
     const testid = active && active.dataset && slot.contains(active) ? active.dataset.testid : null;
     const typed = testid && typeof active.value === 'string'
       ? { value: active.value, start: active.selectionStart, end: active.selectionEnd }
       : null;
-    slot.outerHTML = renderRunBlock();
+    slot.outerHTML = html;
+    written.run = html;
+    // The Go slot sits in the run block (renderGo's markup, verbatim), so this write wrote it too.
+    const go = renderGo(opts, state);
+    written.go = html.includes(go) ? go : null;
     // The panel's draft goes back into the new controls first; a focused control then keeps its live value and caret.
     applyPanelDraft();
     if (!testid) return;
@@ -2054,11 +2077,19 @@ function init(container, opts) {
   // would rebuild [data-prompt-body] and wipe the streamed text (N4), so every
   // Go state change touches only [data-go-slot] (falling back to a full render
   // when the slot is absent, e.g. a caller that skins the component).
-  function paintGo() {
+  // LIN-4261: `unchangedSkips` is the poll's call (runPoll), as for paintRun.
+  function paintGo({ unchangedSkips = false } = {}) {
     if (destroyed) return;
     const slot = container.querySelector('[data-go-slot]');
-    if (slot) slot.outerHTML = renderGo(opts, state);
-    else render();
+    if (slot) {
+      const html = renderGo(opts, state);
+      if (unchangedSkips && html === written.go) return;
+      // The Go slot sits in the run block: its memo follows the swap, or is forgotten when the swap cannot be followed.
+      const was = written.go;
+      written.run = written.run && was && written.run.split(was).length === 2 ? written.run.replace(was, () => html) : null;
+      slot.outerHTML = html;
+      written.go = html;
+    } else render();
     if (typeof window.initLocalTimes === 'function') window.initLocalTimes(container);
   }
 
@@ -2425,7 +2456,7 @@ function init(container, opts) {
       if (InProgress.ended(data)) { endRun(); return; }
       if (data.headerHtml) {
         state.go = goState('running', { headerHtml: data.headerHtml });
-        paintGo();
+        paintGo({ unchangedSkips: true });
       }
       schedulePoll(10000);
     });
