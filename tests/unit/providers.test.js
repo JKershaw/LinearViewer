@@ -430,15 +430,15 @@ describe('provider.ui surface (LIN-332)', () => {
   });
 
   describe('provider.ui.issueDetail / .relations (LIN-2804)', () => {
-    test('Linear and Local implement both real reads — ui reports true', () => {
-      assert.strictEqual(linearProvider.ui.issueDetail, true);
-      assert.strictEqual(linearProvider.ui.relations, true);
-      assert.strictEqual(localProvider.ui.issueDetail, true);
-      assert.strictEqual(localProvider.ui.relations, true);
+    test('Linear, Local and Jira (LIN-4645) implement both real reads — ui reports true', () => {
+      for (const p of [linearProvider, localProvider, jiraProvider]) {
+        assert.strictEqual(p.ui.issueDetail, true, `${p.name}.ui.issueDetail`);
+        assert.strictEqual(p.ui.relations, true, `${p.name}.ui.relations`);
+      }
     });
 
-    test('GitHub, GitHub Projects, and Jira implement neither — ui reports false', () => {
-      for (const p of [githubProvider, githubProjectsProvider, jiraProvider]) {
+    test('GitHub and GitHub Projects implement neither — ui reports false', () => {
+      for (const p of [githubProvider, githubProjectsProvider]) {
         assert.strictEqual(p.ui.issueDetail, false, `${p.name}.ui.issueDetail`);
         assert.strictEqual(p.ui.relations, false, `${p.name}.ui.relations`);
       }

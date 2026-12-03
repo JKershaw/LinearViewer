@@ -36,3 +36,6 @@
 - The dispatch seat reads the ticket's comments through the provider (lib/dispatch-factory.js). A test that dispatches
   with a Linear token other than the hermetic one must install the transport (`setLinearFetchImpl`, lib/linear-fetch.js),
   or the read reaches api.linear.app and the hermetic watcher fails CI. (LIN-4535.)
+- The real Jira client throws `status: 404` for a missing issue; the fake returns null. A provider read whose
+  route answers `404 Issue not found` on null catches that 404 and returns null (`_getIssueOrNull` in
+  `lib/providers/jira/index.js`), and its test drives a throwing stub, since the fake alone passes either way. (LIN-4645.)
