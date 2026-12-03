@@ -38,7 +38,11 @@ function updateRulingsBadgeSource() {
   const start = COMMON_JS_SRC.indexOf('window.questionsWords = function questionsWords(');
   const end = COMMON_JS_SRC.indexOf('\n};', COMMON_JS_SRC.indexOf('window.updateRulingsBadge = async function updateRulingsBadge('));
   assert.ok(start !== -1 && end !== -1, 'updateRulingsBadge not found in public/common.js');
-  return COMMON_JS_SRC.slice(start, end + 3);
+  // LIN-2712: the badge reads the shared flushed-failure predicate, declared with window.api.
+  const predStart = COMMON_JS_SRC.indexOf('function flushedFailureStatus(body) {');
+  const predEnd = COMMON_JS_SRC.indexOf('\n}\n', predStart);
+  assert.ok(predStart !== -1 && predEnd !== -1, 'flushedFailureStatus not found in public/common.js');
+  return `${COMMON_JS_SRC.slice(predStart, predEnd + 3)}\n${COMMON_JS_SRC.slice(start, end + 3)}`;
 }
 
 /** The route's GET handler, the way express calls it, over the given stores. */
@@ -133,5 +137,28 @@ describe('LIN-4562: the frame draws the count twice (Home\'s rail item and the p
     body = { workspaceCount: 0, count: 0 };
     await world.window.updateRulingsBadge('ws-a');
     for (const copy of copies) assert.equal(copy.classList.contains('hidden'), true, 'hidden at zero');
+  });
+});
+
+describe('LIN-2712: a failure inside a keepalive-committed 200 is a failed read, so the badge keeps what it showed', () => {
+  // The rulings route is keepalive-armed (routes/dashboard-rulings.js): after the flush a failure arrives as HTTP 200 with
+  // `{ error, statusCode }`. Before the fix the badge read `body.count` off it and wrote "undefined questions".
+  test('a flushed 503 leaves the number and visibility as the last good read painted them; a flushed 201 is not a failure', async () => {
+    let body = { workspaceCount: 2, count: 5 };
+    const world = loadWorld({ scripts: [], globals: { fetch: async () => ({ ok: true, status: 200, json: async () => body }) } });
+    world.document.body.innerHTML = renderRail({ urlKey: 'ws-a', workspaces: [{ urlKey: 'ws-a', name: 'Alpha' }], featureFlags: { runControls: true } });
+    world.run(updateRulingsBadgeSource());
+    await world.window.updateRulingsBadge('ws-a');
+    const badge = world.document.querySelector('[data-rulings-badge][data-url-key="ws-a"]');
+    assert.equal(String(badge.querySelector('.rulings-count').textContent), '2 questions');
+
+    body = { error: 'Could not read rulings', statusCode: 503 };
+    await world.window.updateRulingsBadge('ws-a');
+    assert.equal(String(badge.querySelector('.rulings-count').textContent), '2 questions', 'the flushed failure wrote nothing');
+    assert.equal(badge.classList.contains('hidden'), false);
+
+    body = { workspaceCount: 1, count: 1, statusCode: 201 };
+    await world.window.updateRulingsBadge('ws-a');
+    assert.equal(String(badge.querySelector('.rulings-count').textContent), '1 question', 'a 2xx statusCode is a good read');
   });
 });

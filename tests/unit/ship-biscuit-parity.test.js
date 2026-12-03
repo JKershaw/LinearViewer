@@ -27,6 +27,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import vm from 'node:vm';
 import { renderEditionHtml } from '../../lib/render-ship-biscuit.js';
+import { loadCommonWindow } from '../fixtures/client-common.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -180,5 +181,53 @@ describe('Ship\'s Biscuit — server↔client structural parity (LIN-1198 ledger
     const html = renderEditionHtml(FIXTURES['landed-first edition beside a legacy task: reference — mixed kinds render alike']);
     assert.match(html, /Seal the hatch — finished, and its PR merged/);
     assert.match(html, /LIN-3 — still In Review/);
+  });
+});
+
+// LIN-2712: the generate route is keepalive-armed (routes/ship-biscuit.js). After its flush a failure arrives as HTTP 200
+// with `{ error, statusCode }`; before the fix the client called renderEdition(undefined), wiping the painted edition
+// for "no edition yet" and clearing the feedback, so the failure read as an empty success.
+describe('generate: a failure inside a keepalive-committed 200 (LIN-2712)', () => {
+  /** A fresh run of the IIFE whose Generate press is captured, over a fetch that answers `answer`. */
+  function pressGenerate(answer) {
+    let onClick = null;
+    const els = {
+      'ship-biscuit-generate': { disabled: false, addEventListener(type, fn) { if (type === 'click') onClick = fn; } },
+      'ship-biscuit-window': { value: 'week' },
+      'ship-biscuit-feedback': { textContent: '', className: '' },
+      'ship-biscuit-edition': { innerHTML: '<p>the edition already on the page</p>', addEventListener() {} },
+    };
+    const box = {
+      module: { exports: {} },
+      window: { __SHIP_BISCUIT_DATA__: { urlKey: 'k' }, flushedFailureStatus: loadCommonWindow().flushedFailureStatus },
+      document: { getElementById: (id) => els[id] || null },
+      fetch: async () => ({ ok: answer.ok, status: answer.status, json: async () => answer.body }),
+      console,
+    };
+    vm.runInNewContext(readFileSync(join(__dirname, '../../public/ship-biscuit.js'), 'utf8'), box, { filename: 'ship-biscuit.js' });
+    onClick();
+    return new Promise((r) => setTimeout(r, 10)).then(() => els);
+  }
+
+  test('a flushed 503 shows its error and keeps the painted edition', async () => {
+    const els = await pressGenerate({ ok: true, status: 200, body: { error: 'AI unavailable', statusCode: 503 } });
+    assert.strictEqual(els['ship-biscuit-feedback'].textContent, 'AI unavailable');
+    assert.match(els['ship-biscuit-feedback'].className, /\berror\b/);
+    assert.strictEqual(els['ship-biscuit-edition'].innerHTML, '<p>the edition already on the page</p>', 'renderEdition was not called');
+    assert.strictEqual(els['ship-biscuit-generate'].disabled, false);
+  });
+
+  test('a flushed failure with no error words shows its status, as a pre-flush one does', async () => {
+    const flushed = await pressGenerate({ ok: true, status: 200, body: { statusCode: 502 } });
+    const early = await pressGenerate({ ok: false, status: 502, body: {} });
+    assert.strictEqual(flushed['ship-biscuit-feedback'].textContent, 'generation failed (502)');
+    assert.strictEqual(flushed['ship-biscuit-feedback'].textContent, early['ship-biscuit-feedback'].textContent);
+  });
+
+  test('a good edition (flushed or not) still renders', async () => {
+    const edition = FIXTURES[Object.keys(FIXTURES)[0]];
+    const els = await pressGenerate({ ok: true, status: 200, body: { edition } });
+    assert.notStrictEqual(els['ship-biscuit-edition'].innerHTML, '<p>the edition already on the page</p>');
+    assert.strictEqual(els['ship-biscuit-feedback'].textContent, '');
   });
 });

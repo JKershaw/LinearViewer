@@ -184,7 +184,12 @@
       body: JSON.stringify({ window: win })
     })
       .then(function (res) {
-        return res.json().then(function (body) { return { ok: res.ok, status: res.status, body: body }; });
+        return res.json().then(function (body) {
+          // LIN-2712: the generate route is keepalive-armed; a failure after its flush arrives as a 200 carrying
+          // `statusCode` (window.flushedFailureStatus, public/common.js). Read it as that failure.
+          var flushed = res.ok ? window.flushedFailureStatus(body) : null;
+          return { ok: res.ok && flushed === null, status: flushed === null ? res.status : flushed, body: body };
+        });
       })
       .then(function (r) {
         if (!r.ok) {

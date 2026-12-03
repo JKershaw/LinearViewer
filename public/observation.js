@@ -1198,6 +1198,11 @@ function ensureSessionDetail(s) {
   ensureHydration(s);
 }
 
+/** Test seam (LIN-2712): the drill-down context state for a session ({ pending, graph, error }), or undefined. */
+function getContextState(sessionId) {
+  return contextState.get(sessionId);
+}
+
 async function ensureSessionContext(s) {
   if (contextFetched.has(s.sessionId)) return;
   contextFetched.add(s.sessionId);
@@ -1209,6 +1214,9 @@ async function ensureSessionContext(s) {
     const res = await fetch(`/workspace/${encodeURIComponent(urlKey)}/api/dashboard/session-context/${encodeURIComponent(s.sessionId)}`);
     if (!res.ok) throw new Error('context ' + res.status);
     const data = await res.json();
+    // LIN-2712: a failure inside a keepalive-committed 200 is a failed read (window.flushedFailureStatus, common.js).
+    const flushed = window.flushedFailureStatus(data);
+    if (flushed !== null) throw new Error('context ' + flushed);
     contextState.set(s.sessionId, { pending: false, graph: data.graph || null, error: false });
   } catch {
     contextState.set(s.sessionId, { pending: false, graph: null, error: true });
@@ -1389,6 +1397,10 @@ async function pollSessions() {
     if (pollKey !== feedKey()) return;
 
     const data = await res.json();
+    // LIN-2712: a failure inside a keepalive-committed 200 reads as the same failure before the flush.
+    const flushed = window.flushedFailureStatus(data);
+    if (flushed === 401) { window.location.href = '/logout'; return; }
+    if (flushed !== null) { setPollStatus('● disconnected'); return; }
     const active = Array.isArray(data.active) ? data.active : [];
     const recent = Array.isArray(data.recent) ? data.recent : [];
     archiveTotal = Number.isFinite(data.recentTotal) ? data.recentTotal : recent.length;
@@ -1424,6 +1436,7 @@ async function loadMoreArchive() {
     const res = await fetch(sessionsUrl(urlKey, `offset=${archiveOffset}&limit=${ARCHIVE_PAGE_SIZE}`));
     if (!res.ok) return;
     const data = await res.json();
+    if (window.flushedFailureStatus(data) !== null) return; // LIN-2712: a flushed failure is a failed read
     const page = Array.isArray(data.recent) ? data.recent : [];
     archiveTotal = Number.isFinite(data.recentTotal) ? data.recentTotal : archiveTotal;
     for (const s of page) {
@@ -1576,6 +1589,7 @@ async function pollWaitingSupplement() {
     // A failed read keeps the block as it was; it shows no banner.
     if (!res.ok || key !== feedKey()) return;
     const data = await res.json();
+    if (window.flushedFailureStatus(data) !== null) return; // LIN-2712: a flushed failure is a failed read too
     standaloneWaitSupplement.clear();
     for (const s of Array.isArray(data.active) ? data.active : []) {
       if (s.standalone) standaloneWaitSupplement.set(String(s.sessionId), s);
@@ -1608,6 +1622,10 @@ async function pollRulings() {
     if (pollView !== currentView) return; // view switched mid-flight — discard
 
     const data = await res.json();
+    // LIN-2712: a failure inside a keepalive-committed 200 reads as the same failure before the flush.
+    const flushed = window.flushedFailureStatus(data);
+    if (flushed === 401) { window.location.href = '/logout'; return; }
+    if (flushed !== null) { rulingsReadFailed(onRulingsTab); return; }
     lastRulings = Array.isArray(data.rulings) ? data.rulings : [];
     settleOpenLoopIds(Array.isArray(data.openLoopIds) ? new Set(data.openLoopIds) : null);
     if (onRulingsTab) {
@@ -1985,4 +2003,7 @@ export {
     pollCurrentView, pollRulings, pollWaitingSupplement, switchView, setFilter, sessionsUrl, feedKey, rulingsUrl,
     getOpenLoopIds, setOpenLoopIds,
     lastRulingsRef, standaloneWaitSupplement, sessionIndex,
+    // LIN-2712: the drill-down context read and the archive page read, so a failure inside a keepalive-committed 200 is
+    // witnessed on each raw reader of an armed route.
+    ensureSessionContext, getContextState, loadMoreArchive,
 };

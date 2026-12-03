@@ -27,6 +27,7 @@ import { TRANSCRIPT_WATCH_MAX_IDS } from '../../lib/transcript.js';
 import { renderStatusPill } from '../../lib/components/status-pill.js';
 import { renderSurface } from '../../lib/components/surface.js';
 import { importWorld } from './helpers/import-world.js';
+import { loadCommonWindow } from '../fixtures/client-common.js';
 import { pageHtml, loopWith, own, child } from '../fixtures/lin-4559-run-page.js';
 
 const URLKEY = 'acme';
@@ -345,6 +346,43 @@ describe('createTranscriptFollower: one read in flight, paused while hidden, one
     b.f.start(); await b.fire(); await b.settle();
     assert.equal(b.f.state().stopped, false);
     assert.deepEqual(b.timers.map((x) => x.ms), [b.live.TRANSCRIPT_RETRY_MS]);
+  });
+});
+
+// LIN-2712: GET api/dispatch/transcripts is keepalive-armed (routes/dispatch.js), and the pages hand the follower
+// `fetchJson = window.api` (public/dispatch.js, public/session.js). After the flush a failure arrives as HTTP 200 with
+// `{ error, statusCode }`. Before the fix window.api resolved it, the follower saw no rows and read again at once with no
+// backoff and no stop. Here the follower reads through the REAL window.api (public/common.js) over a stubbed fetch.
+describe('createTranscriptFollower through window.api: a failure inside a keepalive-committed 200 (LIN-2712)', () => {
+  async function throughApi(body) {
+    world = importWorld({ window: HOST });
+    const live = await world.importPage('transcript-live.js');
+    const common = loadCommonWindow();
+    common.location = { href: '/page' };
+    common.fetch = async () => ({ ok: true, status: 200, json: async () => body });
+    const timers = [];
+    const f = live.createTranscriptFollower({
+      urlKey: 'ws', liveIds: () => ['r1'], apply() {}, visible: () => true,
+      fetchJson: common.api,
+      setTimer: (fn, ms) => { const t = { fn, ms }; timers.push(t); return t; },
+      clearTimer: (t) => { const i = timers.indexOf(t); if (i >= 0) timers.splice(i, 1); },
+    });
+    f.start();
+    timers.shift().fn();
+    for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r));
+    return { f, timers, live };
+  }
+
+  test('a flushed 404 stops the follower', async () => {
+    const t = await throughApi({ error: 'Not found', statusCode: 404 });
+    assert.equal(t.f.state().stopped, true);
+    assert.deepEqual(t.timers, []);
+  });
+
+  test('a flushed 503 backs off by the retry pause instead of reading again at once', async () => {
+    const t = await throughApi({ error: 'Service unavailable', statusCode: 503 });
+    assert.equal(t.f.state().stopped, false);
+    assert.deepEqual(t.timers.map((x) => x.ms), [t.live.TRANSCRIPT_RETRY_MS]);
   });
 });
 
