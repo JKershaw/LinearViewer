@@ -20,7 +20,8 @@ import { runRevert } from '../../scripts/revert-connection-backed.js';
 import { ConnectionStore } from '../../lib/connection-store.js';
 import { OwnerCredentialStore } from '../../lib/owner-credential-store.js';
 import { activeConnectionBackedBinding } from '../../lib/connection-binding.js';
-import { convertToConnectionBacked, sanitizeSessionForPersist } from '../../lib/connection-credential.js';
+import { convertToConnectionBacked } from '../../lib/connection-credential.js';
+import { sanitizeSessionForPersist } from '../../lib/session-codec.js';
 import { linkProvider, getWorkspaceToken, getWorkspaceCallScope } from '../../lib/workspace.js';
 import { refreshOwnerCredential } from '../../lib/workspace-token-refresh.js';
 

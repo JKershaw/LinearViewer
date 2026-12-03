@@ -15,7 +15,7 @@ import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
 import {
   encodeSessionRow, decodeSessionRow, readSessionRows, readSessionRow, writeSessionRow, writeSessionContent, sanitizeSessionForPersist,
 } from '../../lib/session-codec.js';
-import { sanitizeSessionForPersist as reExported } from '../../lib/connection-credential.js';
+import * as connectionCredential from '../../lib/connection-credential.js';
 import { MongoSessionStore } from '../../lib/session-store.js';
 import { refreshOwnerWorkspaceToken, mirrorRefreshedCredentialIntoOwnerRows, _resetInflightForTests } from '../../lib/workspace-token-refresh.js';
 import { attemptSuspectCredentialRefresh } from '../../lib/suspect-credential-refresh.js';
@@ -87,8 +87,8 @@ describe('encodeSessionRow: sanitize the live session, store a copy', () => {
     assert.equal(Object.getPrototypeOf(stored), Object.prototype);
   });
 
-  test('the sanitizer moved unchanged: connection-credential.js re-exports the codec\'s one function', () => {
-    assert.equal(reExported, sanitizeSessionForPersist);
+  test('the sanitizer has one home: the codec (connection-credential.js no longer carries a copy or a re-export)', () => {
+    assert.equal(connectionCredential.sanitizeSessionForPersist, undefined);
     assert.equal(sanitizeSessionForPersist(null), null);
     assert.equal(sanitizeSessionForPersist('x'), 'x');
   });

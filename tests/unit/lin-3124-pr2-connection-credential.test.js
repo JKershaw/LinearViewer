@@ -19,10 +19,10 @@ import { OwnerCredentialStore } from '../../lib/owner-credential-store.js';
 import {
   createConnectionRefresher,
   hydrateSession,
-  sanitizeSessionForPersist,
   authorizeConnection,
   collectSessionConnectionIds,
 } from '../../lib/connection-credential.js';
+import { sanitizeSessionForPersist } from '../../lib/session-codec.js';
 import { readBindingCredential, readWorkspaceCredential } from '../../lib/connection-binding.js';
 import { MongoSessionStore } from '../../lib/session-store.js';
 
