@@ -6,7 +6,7 @@ Scope: environment variables and configuration. Moved verbatim from CLAUDE.md (L
 LINEAR_CLIENT_ID        OAuth client ID from Linear
 LINEAR_CLIENT_SECRET    OAuth client secret from Linear
 LINEAR_REDIRECT_URI     Callback URL (must match Linear OAuth app config)
-LINEAR_ACCESS_TOKEN     Personal API key for auto-authentication (optional, bypasses OAuth)
+LINEAR_ACCESS_TOKEN     Personal API key for auto-authentication (optional, bypasses OAuth; local development only). Refused when NODE_ENV=production: the server exits 1 at boot if it is set to any non-empty value, because PAT auto-login would sign every signed-out visitor in as the token's owner (`assertNoPATInProduction` in lib/pat-session.js, LIN-4073). Unset or empty in production boots as before
 SESSION_SECRET          Secret for signing session cookies. Required when NODE_ENV=production: the server refuses to start without a real value (unset, blank, or an example value from .env.example or README.md). Dev and test fall back to a public default (LIN-619)
 PORT                    Server port (default: 3000)
 MONGODB_URI             MongoDB connection string (optional, uses file storage if not set). Production today: `${{MongoDB-harbour.MONGO_URL}}` (the root user). Planned (LIN-3772, not yet cut over): `${{MongoDB-harbour.HARBOUR_CAT_MONGO_URL}}`, a `readWrite@linear-viewer` user; see docs/runbooks/mongodb-app-user.md

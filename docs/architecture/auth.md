@@ -28,6 +28,7 @@ PAT mode:
 - Token never expires (no refresh needed)
 - OAuth still works alongside PAT if OAuth vars are configured
 - Logout destroys session, but next visit re-creates it automatically
+- Refused in production: with `NODE_ENV=production` and the token set, the server will not start (LIN-4073; see `docs/architecture/configuration.md`)
 
 ### OpenRouter OAuth (PKCE)
 
