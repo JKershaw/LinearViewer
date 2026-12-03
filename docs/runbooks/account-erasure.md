@@ -258,6 +258,7 @@ infrastructure. For the deletion changes of LIN-3423:
 | Sentence on `/privacy` | Source |
 | --- | --- |
 | "...kept for the life of the service, except what a deletion request removes (see Getting your data deleted)" | `INVENTORY` rows of kind `history` and `workspace`: Standard `keep`, Full removes the Alone workspaces' rows |
+| "The one exception is prompt traces ... kept forever unless the workspace owner chooses a shorter time" | `lib/prompt-trace-retention.js` (`TRACE_RETENTION_DAYS`, the hourly sweep through `PromptTraceStore.deleteOlderThan`) and the owner-only setting `preferences.traceRetentionDays` (LIN-4638); erasure is unchanged: the `prompt-traces` rows are history, `standard: keep` |
 | "Sign-in tokens are kept until you remove the workspace, unlink the provider or ask for deletion" | `INVENTORY` `owner-credentials`, `connections`, `proxy-tokens`, `dispatch-tokens`: `delete` at both levels |
 | "Deletion is by request, not a button: write to <contact> and choose a level" | This runbook, (a) to (b); the contact is `PRIVACY_CONTACT_EMAIL`; no self-serve control exists |
 | "Standard removes your account, your email address, your sign-in identities and sessions, and the tokens and credentials you own" | `INVENTORY` kind `group` rows (`accounts`, `account-workspaces`, `sessions`, `owner-credentials`, `connections`, `user-preferences`, `saved-chats`, `proxy-tokens`, `dispatch-tokens`, `task_share_links`, `email-magic-links`) |

@@ -33,3 +33,8 @@ Area notes for `platform-and-plumbing` in the registry. Format and rules: README
 - Retiring a shared table: its importers are not all its users. LIN-4633 deleted the retired wire-names table and
   edited every test that imported it, yet eleven tests still asserted the old name inline (`'sessionId' in …`), so one
   rule ended up spelled two ways. Sweep the whole tree for the pattern the table stood for, not only `import` lines.
+- A delete that a setting can switch on fails safe toward keeping. It is a scoped method that takes the workspace and a
+  cutoff and deletes nothing without both (`PromptTraceStore.deleteOlderThan`), run from its own block in
+  `lib/hourly-cleanup.js`; an unreadable, unlisted or malformed value means keep, never a default that deletes. The
+  evidence stores still have no collection-wide `cleanup()` (`tests/unit/server-lifetime-retention-wiring.test.js`), and a
+  shorter default would delete existing rows on deploy, so it is the team's call, not a builder's (LIN-4638).

@@ -116,6 +116,7 @@ import { LlmCallLogStore } from './lib/llm-call-log.js'
 import { TaskModeStore, readFilledRung } from './lib/task-mode-store.js'
 import { CloseOutEventsStore } from './lib/close-out-events-store.js'
 import { PromptTraceStore } from './lib/prompt-trace-store.js'
+import { sweepTraceRetention } from './lib/prompt-trace-retention.js'
 import { getProvider, getProviderForWorkspace, getAllProviders, localProvider } from './lib/providers/index.js' // barrel: owns the five self-registering provider imports (LIN-2010)
 import { createProviderAuthRouter } from './routes/provider-auth-routers.js'
 import { LocalStore } from './lib/local-store.js'
@@ -5000,7 +5001,8 @@ const server = app.listen(PORT, () => {
     observerShadowLogStore,
     sessionStore,
     consumerHeartbeatStore,
-    recordsStore
+    recordsStore,
+    sweepTraceRetention: () => sweepTraceRetention({ workspacePreferencesStore, promptTraceStore })
   })
   cleanupTimer = setInterval(runHourlyCleanup, CLEANUP_INTERVAL_MS)
 })

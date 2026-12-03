@@ -137,6 +137,8 @@ describe('privacy page', () => {
 
     test('the retention bullets carry the deletion exceptions; the pinned cleanup sentence is untouched', () => {
       assert.match(text, /kept for the life of the service, except what a deletion request removes \(see Getting your data deleted\)/);
+      // LIN-4638: prompt traces follow the workspace owner's setting; the page must not say they are always kept.
+      assert.match(text, /The one exception is prompt traces[^.]*: they are kept forever unless the workspace owner chooses a shorter time \(7 days, 30 days, 90 days or 1 year\), and then traces older than that are deleted within the hour\./);
       assert.match(text, /Sign-in tokens are kept until you remove the workspace, unlink the provider or ask for deletion\./);
       assert.match(text, /A session stops working after 30 days, but the expired session record, with its tokens, is deleted by an hourly cleanup\./);
     });
