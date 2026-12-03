@@ -32,6 +32,7 @@ import { requestOriginOrNull, ORIGIN_UNRESOLVED_REFUSAL } from '../lib/public-or
 import { buildMockFeedbackTitle } from '../lib/workspace-api-mocks.js';
 import { normalizeWritePayload } from '../lib/proxy-graphql-errors.js';
 import { answerPartialWrite } from '../lib/partial-write-error.js';
+import { workspaceChanged } from '../lib/tracker-changes.js';
 
 // ===========================================================================
 // Feedback intake constants (LIN-636 route / LIN-635 widget)
@@ -533,6 +534,8 @@ export function registerFeedbackRoutes(router, { workspaceFromUrl, freeTierStore
       if (!created.success || !created.issue) {
         return jsonError(res, 502, 'Failed to create feedback ticket');
       }
+      // LIN-4648: a new ticket; every page copy of the workspace is dirty, and the person's refreshes.
+      workspaceChanged({ urlKey: workspace.urlKey, accountId: req.session?.accountId ?? null, workspace });
 
       // Post-create action (LIN-918); every branch is best-effort and never fails
       // the submission, the ticket already existing. An explicit widget action picks the lane: 'save' files only,

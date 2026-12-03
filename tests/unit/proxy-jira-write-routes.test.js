@@ -1126,3 +1126,64 @@ describe('Jira-backed proxy — PARTIAL_WRITE reporting (LIN-2012)', () => {
     assert.equal(warnMock.mock.callCount(), 1, 'the provider-level warn is the only audit trail this lane has');
   });
 });
+
+// =============================================================================
+// LIN-4648 decision 7: a change made through Harbour dirties every page copy of the workspace (all accounts, all teams)
+// and refreshes one key only, the writer's own unscoped copy, when the write site holds the writer's workspace (a session
+// write). An agent API write holds a call scope, not a workspace, so it only dirties. A refused write changes nothing.
+// =============================================================================
+describe('LIN-4648: a Jira write through Harbour dirties every page copy of the workspace', () => {
+  let holder;
+  let refreshCalls;
+  let restore;
+  const seedCopies = (urlKey) => {
+    const raw = { issues: [], teams: [], projects: [], selectedTeamId: null, truncated: false, failedTiers: [], degradedSources: [], stateMock: false, pageCopy: true };
+    for (const [accountId, teamId] of [['u1', null], ['u1', 'ENG'], ['someone-else', null]]) {
+      assert.equal(holder.writePage({ urlKey, accountId, teamId }, raw, { generation: holder.generationOf(urlKey) }).written, true);
+    }
+  };
+  const dirtyOf = (urlKey) => [['u1', null], ['u1', 'ENG'], ['someone-else', null]]
+    .map(([accountId, teamId]) => holder.pageStateOf({ urlKey, accountId, teamId }).dirty);
+
+  beforeEach(async () => {
+    const { createTaskFactsHolder, createWorkspaceChangeHandler } = await import('../../lib/task-facts-holder.js');
+    const { setWorkspaceChangeListener } = await import('../../lib/tracker-changes.js');
+    holder = createTaskFactsHolder();
+    refreshCalls = [];
+    const refresh = { page: (args) => { refreshCalls.push({ urlKey: args.urlKey, accountId: args.accountId, teamId: args.teamId }); return { started: true }; } };
+    const previous = setWorkspaceChangeListener(createWorkspaceChangeHandler({ holder, refresh, servesPageCopy: () => true }));
+    restore = () => setWorkspaceChangeListener(previous);
+    seedCopies('acme-jira');
+  });
+  afterEach(() => restore());
+
+  test('agent API PATCH (title): every copy is dirty; no refresh starts (the agent holds no workspace)', async () => {
+    const { status } = await call(buildApp(), 'PATCH', '/api/proxy/issues/ENG-10', { title: 'Renamed by an agent' });
+    assert.equal(status, 200);
+    assert.deepEqual(dirtyOf('acme-jira'), [true, true, true]);
+    assert.deepEqual(refreshCalls, []);
+  });
+
+  test('agent API comment: every copy is dirty', async () => {
+    const { status } = await call(buildApp(), 'POST', '/api/proxy/issues/ENG-10/comments', { body: 'A note from the agent' });
+    assert.equal(status, 201);
+    assert.deepEqual(dirtyOf('acme-jira'), [true, true, true]);
+  });
+
+  test('a refused agent API write (422) changes nothing and dirties nothing', async () => {
+    const { status } = await call(buildApp(), 'PATCH', '/api/proxy/issues/ENG-13', { stateId: 'todo' });
+    assert.equal(status, 422);
+    assert.deepEqual(dirtyOf('acme-jira'), [false, false, false]);
+  });
+
+  test('session PATCH (title): every copy is dirty, and only the writer\'s own unscoped copy refreshes', async () => {
+    const app = express();
+    app.use(express.json());
+    app.use((req, _res, next) => { req.session = { accountId: 'u1' }; next(); });
+    app.use(buildWorkspaceApiApp());
+    const { status } = await call(app, 'PATCH', '/workspace/acme-jira/api/issues/ENG-10', { title: 'Renamed by the person' });
+    assert.equal(status, 200);
+    assert.deepEqual(dirtyOf('acme-jira'), [true, true, true]);
+    assert.deepEqual(refreshCalls, [{ urlKey: 'acme-jira', accountId: 'u1', teamId: null }]);
+  });
+});

@@ -26,6 +26,7 @@ import { STAGE_STATE_WORD } from '../lib/run-view.js';
 import { resolveIssueBinding } from '../lib/workspace.js';
 import { resolveStateRef } from '../lib/proxy-ref-resolver.js';
 import { requestFeatureFlags } from '../lib/run-controls.js';
+import { workspaceChanged } from '../lib/tracker-changes.js';
 
 // ===========================================================================
 // Close-out helpers (LIN-3248, P3 of LIN-2949)
@@ -224,13 +225,15 @@ export function registerRunEvidenceRoutes(router, { workspaceFromUrl, dispatchQu
   // R1: set Done only when all four bounds hold (the caller checks them). F2: write
   // it once per merge — skip when this merge already carries a successful `doneAt`,
   // and retry only after a failed attempt. Returns what the response reports.
-  async function settleDone({ workspace, provider, callScope, issueIdentifier, seam, mergedEvent }) {
+  async function settleDone({ workspace, accountId = null, provider, callScope, issueIdentifier, seam, mergedEvent }) {
     if (mergedEvent?.doneAt) {
       // already written for this merge; never repeat the provider write
       return { done: true, doneNow: false, doneError: null, mergedEvent };
     }
     try {
       const written = await (seam.markDone || defaultMarkDone)({ provider, callScope, issueIdentifier });
+      // LIN-4648: the task is Done in the tracker; every page copy of the workspace is dirty, and the person's refreshes.
+      workspaceChanged({ urlKey: workspace.urlKey, accountId, workspace });
       // Seam 3 (LIN-3366): fires only on this fresh write, never on the
       // `doneAt` branch above, so a merge that already carries `doneAt` never
       // re-fires. `defaultMarkDone` returns `{success, issue}`; the helper unwraps.
@@ -305,7 +308,7 @@ export function registerRunEvidenceRoutes(router, { workspaceFromUrl, dispatchQu
 
         // LIN-4460: the decision names whether the person's check sets Done (merged landing, approving review).
         if (state.setDone) {
-          ({ mergedEvent, ...outcome } = await settleDone({ workspace, provider, callScope, issueIdentifier, seam, mergedEvent }));
+          ({ mergedEvent, ...outcome } = await settleDone({ workspace, accountId: req.session?.accountId ?? null, provider, callScope, issueIdentifier, seam, mergedEvent }));
         }
 
         // Show a press-then-merge as a close-out merge.

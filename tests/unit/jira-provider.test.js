@@ -578,6 +578,7 @@ describe('JiraProvider reads (fake client)', () => {
     const scope = { email: 'a@b.com', apiToken: 't', site: SITE }
     const result = await provider.fetchProjects(scope)
     assert.equal(result.truncated, false, 'the shared fake client never sets .truncated, so the untruncated path must coerce to false, not undefined')
+    assert.deepEqual(result.failedTiers, [], 'LIN-4648: a whole read names no failed tier')
   })
 
   // LIN-2155: routes by JQL (see the SCOPED-branch test above for why an
@@ -623,6 +624,8 @@ describe('JiraProvider reads (fake client)', () => {
     const result = await provider.fetchProjects(scope)
     assert.equal(result.truncated, true, 'the .truncated flag must survive the canonical .map() mapping, not be silently dropped')
     assert.equal(result.issues.length, 1, 'the mapped issues themselves are unaffected by reading the flag first')
+    // LIN-4648: a cap alone is truncated with no failed tier, so a page copy may hold it (with its notice).
+    assert.deepEqual(result.failedTiers, [], 'a capped tier is not a failed tier')
   })
 
   test('fetchIssueContext maps the issue, best-effort subtask children, and comments', async () => {
@@ -949,6 +952,8 @@ describe('JiraProvider — tiered fetch (LIN-2155)', () => {
       assert.equal(result.truncated, true, `a ${tierLabel} tier failure must not discard the good in-progress result — it must set truncated instead`)
       assert.equal(result.issues.length, 1, 'the in-progress issue still renders')
       assert.equal(result.issues[0].identifier, 'ENG-1')
+      // LIN-4648: the failed pass is named apart from caps, so a page copy never holds this read.
+      assert.deepEqual(result.failedTiers, [tierLabel], `the ${tierLabel} pass is named as failed`)
     })
   }
 
@@ -2350,4 +2355,14 @@ describe('createJiraClient 429 handling', () => {
       assert.equal(classifyUpstreamError(err).retryable, true)
     }
   })
+})
+
+// LIN-4648: Jira declares that a page may be served from a held copy of its read (lib/task-facts-holder.js).
+test('JiraProvider declares pageCopy (LIN-4648); the other providers do not', async () => {
+  assert.equal(new JiraProvider({ site: SITE }).pageCopy, true)
+  const { getAllProviders } = await import('../../lib/providers/registry.js')
+  await import('../../lib/providers/index.js')
+  for (const p of getAllProviders()) {
+    if (p.name !== 'jira') assert.notEqual(p.pageCopy, true, `${p.name} serves its pages live`)
+  }
 })

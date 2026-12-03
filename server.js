@@ -180,7 +180,7 @@ import { rowDataByNodeKey } from './lib/task-board-view.js'
 import { createHomeRowStates, createWaitingStanding, gatherTaskStates } from './lib/home-row-states.js'
 import { waitingFragmentOf } from './lib/waiting-section.js'
 import { titlesFromIssues } from './lib/open-questions.js'
-import { createTaskFactsHolder, createTaskFactsRefresh } from './lib/task-facts-holder.js'
+import { createTaskFactsHolder, createTaskFactsRefresh, createPageCopyReader, createWorkspaceChangeHandler } from './lib/task-facts-holder.js'
 import { createWorkspaceIssuesMemo } from './lib/workspace-issues-memo.js'
 import { createKeyState } from './lib/key-state.js'
 import { registerKeyStateHolders } from './lib/key-state-holders.js'
@@ -188,6 +188,7 @@ import { createQuestionTaskTitles } from './lib/question-task-titles.js'
 import { createTaskDoneCache } from './lib/task-done-cache.js'
 import { dispatchGuardTaskDoneCache } from './lib/dispatch-factory.js'
 import { gatherHomeInputs, gatherHomePage, homeRowDataFor } from './lib/home-pipeline.js'
+import { setWorkspaceChangeListener } from './lib/tracker-changes.js'
 import { renderDashboardAfterRefresh as renderRefreshedDashboard } from './lib/dashboard-refresh.js'
 import { homeRowsFor, searchTasks, HOME_ROW_KINDS, SEARCH_MAX_LENGTH } from './lib/home-rows.js'
 import { renderSwimPage } from './lib/render-swim.js'
@@ -1770,6 +1771,60 @@ app.use(createOpenRouterAuthRoutes({ userPreferencesStore }))
  * @returns {Promise<{trees, inProgressTrees, organizationName, teams, selectedTeamId, appliedAssigneeName}>} Prepared data for rendering. `appliedAssigneeName` is the assignee filter that was actually APPLIED to `trees` — null whenever no filter was requested, or a requested one matched nothing and degraded to unfiltered (LIN-2550).
  */
 async function fetchAndPrepareProjects(workspace, teamId = null, mockOverride = null, urlKey = null, { slim = false, assigneeName = null, accountId = null, degradeSecondary = false } = {}) {
+  // LIN-4648: the read and the preparation are two steps, so a held read (the page copy, lib/task-facts-holder.js) can be
+  // prepared again for each page without a provider call. Composed here, every caller sees exactly what it saw before.
+  const raw = await fetchRawProjects(workspace, teamId, mockOverride, { slim, accountId, degradeSecondary });
+  return prepareProjects(raw, { urlKey, assigneeName });
+}
+
+/**
+ * LIN-4648: whether this workspace's pages may be served from a held copy: every binding's provider declares it
+ * (`provider.pageCopy`, Jira today). Any other workspace's pages read live, as they always have.
+ * @param {import('./lib/workspace.js').Workspace} workspace
+ */
+function servesPageCopy(workspace) {
+  const bindings = workspace ? getBindingsForWorkspace(workspace) : [];
+  if (bindings.length === 0) return false;
+  return bindings.every((binding) => {
+    try {
+      return getProvider(binding.provider)?.pageCopy === true;
+    } catch {
+      return false;
+    }
+  });
+}
+
+/**
+ * LIN-4648: the fetch a page in scope calls (Home, Backlog, `/api/home-rows` through lib/home-pipeline.js, and Search).
+ * Same arguments and result as `fetchAndPrepareProjects`. For a workspace that serves page copies, the raw read comes
+ * from the page reader (`readPageCopy`, lib/task-facts-holder.js `createPageCopyReader`) by the request's own entry key,
+ * and is prepared here for this page's assignee filter. Anything else (a mock set, a degraded retry, another provider)
+ * is the live read, unchanged. A result served from a copy is marked `fromCopy`, so the task-facts gate does not write
+ * an older read as if it were new.
+ */
+async function fetchPageProjects(workspace, teamId = null, mockOverride = null, urlKey = null, opts = {}) {
+  if (mockOverride || opts.degradeSecondary || !servesPageCopy(workspace)) {
+    return fetchAndPrepareProjects(workspace, teamId, mockOverride, urlKey, opts);
+  }
+  const { raw, source } = await readPageCopy({ workspace, teamId, accountId: opts.accountId ?? null, slim: !!opts.slim });
+  const prepared = await prepareProjects(raw, { urlKey, assigneeName: opts.assigneeName ?? null });
+  if (source !== 'live') prepared.fromCopy = true;
+  return prepared;
+}
+
+/**
+ * LIN-4648: the provider fan-out alone, with no preparation: what a page copy holds. The result is read-only to every
+ * consumer (`prepareProjects` copies before it changes anything), because one held read is prepared for many pages.
+ *
+ * `failedTiers` is the list of provider tiers whose pass threw, merged across bindings, or null when a truncated binding
+ * did not say why it was truncated (every provider but Jira). `pageCopy` is whether every binding's provider declares
+ * that its read may be held (`provider.pageCopy`); a copy is held for nothing else.
+ *
+ * @returns {Promise<{teams: Array, organizationName: string, projects: Array, issues: Array, selectedTeamId: string|null,
+ *   showSource: boolean, truncated: boolean, failedTiers: string[]|null, degradedSources: Array, stateMock: boolean,
+ *   pageCopy: boolean}>}
+ */
+async function fetchRawProjects(workspace, teamId = null, mockOverride = null, { slim = false, accountId = null, degradeSecondary = false } = {}) {
   // Fan out across ALL of the workspace's provider bindings and merge the
   // results, rather than resolving a single provider (LIN-544). A legacy/Linear
   // workspace has exactly one synthesized binding here, so the merge is a no-op
@@ -1790,6 +1845,10 @@ async function fetchAndPrepareProjects(workspace, teamId = null, mockOverride = 
   // push/filter below, which would silently drop an array-property flag the
   // same way `.map()` does inside the provider.
   let truncated = false;
+  // LIN-4648: which tiers failed, as each binding reports it; null once a truncated binding gives no reason.
+  let failedTiers = [];
+  // LIN-4648: whether every binding's provider declares that its read may be held as a page copy.
+  let pageCopy = bindings.length > 0;
   // LIN-2025: the raw, unvalidated teamId is resolved against the PRIMARY
   // binding's already-fetched team list (below) — graceful drop-to-unscoped
   // on no match, byte-identical passthrough on a teamless provider's empty
@@ -1844,7 +1903,7 @@ async function fetchAndPrepareProjects(workspace, teamId = null, mockOverride = 
       // `slim` (LIN-442) is the homepage's description-trim: it only reaches the
       // dashboard + its token-refresh retry, never swim/ship/swipe, which keep the
       // full query.
-      let { organizationName: orgName, projects, issues, truncated: bindingTruncated } = isTestMode
+      let { organizationName: orgName, projects, issues, truncated: bindingTruncated, failedTiers: bindingFailedTiers } = isTestMode
         ? (mockOverride || testMockData)
         : await provider.fetchProjects(bindingCallScope, bindingTeamId, { slim });
 
@@ -1862,6 +1921,12 @@ async function fetchAndPrepareProjects(workspace, teamId = null, mockOverride = 
       mergedProjects.push(...projects);
       mergedIssues.push(...issues);
       truncated = truncated || !!bindingTruncated;
+      if (Array.isArray(bindingFailedTiers)) {
+        if (failedTiers) failedTiers.push(...bindingFailedTiers);
+      } else if (bindingTruncated) {
+        failedTiers = null;
+      }
+      if (provider.pageCopy !== true) pageCopy = false;
     } catch (error) {
       // LIN-3774: tag the failure with its binding so handleUnauthorizedError can
       // re-mint THAT binding (and not spend the active binding's refresh) and
@@ -1887,6 +1952,23 @@ async function fetchAndPrepareProjects(workspace, teamId = null, mockOverride = 
   // Multi-source workspace → render a per-task source badge (suppressed for a
   // single-provider workspace so the Linear-only render stays byte-identical).
   const showSource = bindings.length > 1;
+
+  return {
+    teams, organizationName, projects: mergedProjects, issues: mergedIssues, selectedTeamId: resolvedTeamId, showSource,
+    truncated, failedTiers, degradedSources, stateMock, pageCopy,
+  };
+}
+
+/**
+ * LIN-4648: the preparation over one raw read (`fetchRawProjects`): the hidden-state drop, the assignee cut, the forests,
+ * the trees and the Periodicals flag. It never changes `raw`, so a held read can be prepared again for the next page.
+ * The result carries `raw` (not enumerable), so a caller that holds the read holds exactly what was prepared.
+ *
+ * @param {Object} raw - `fetchRawProjects`'s result
+ * @param {{urlKey?: string|null, assigneeName?: string|null}} [opts]
+ */
+async function prepareProjects(raw, { urlKey = null, assigneeName = null } = {}) {
+  const { teams, organizationName, projects: mergedProjects, issues: mergedIssues, selectedTeamId: resolvedTeamId, showSource, truncated, failedTiers, degradedSources, stateMock } = raw;
 
   // Defensive copy before the synthetic-group injections below (No Project,
   // Periodicals) push onto `projects`. In production `fetchProjects` returns a
@@ -2000,7 +2082,9 @@ async function fetchAndPrepareProjects(workspace, teamId = null, mockOverride = 
       return { project: { ...project, collapsed }, incomplete, completed, completedCount };
     });
 
-  return { trees, inProgressTrees, recentActivityTrees, organizationName, teams, selectedTeamId: resolvedTeamId, periodicalsEnabled, showSource, truncated, availableAssignees, appliedAssigneeName, degradedSources, stateIssues, stateMock };
+  const prepared = { trees, inProgressTrees, recentActivityTrees, organizationName, teams, selectedTeamId: resolvedTeamId, periodicalsEnabled, showSource, truncated, failedTiers, availableAssignees, appliedAssigneeName, degradedSources, stateIssues, stateMock };
+  Object.defineProperty(prepared, 'raw', { value: raw, enumerable: false });
+  return prepared;
 }
 
 /**
@@ -3392,6 +3476,15 @@ app.use(createTaskCreateRoutes({ workspaceFromUrl, getOpenRouterSource, getDeplo
 const taskFacts = createTaskFactsHolder()
 const refreshTaskFacts = createTaskFactsRefresh({ holder: taskFacts, fetchAndPrepareProjects })
 const writeTaskFacts = (urlKey, fetched, opts) => taskFacts.write(urlKey, fetched, opts)
+// LIN-4648: Home, Backlog, Search and "see more" read their tracker data through this reader (`fetchPageProjects`), from
+// the same holder, by entry key (urlKey, account, resolved team).
+const readPageCopy = createPageCopyReader({ holder: taskFacts, refresh: refreshTaskFacts, fetchRawProjects })
+// LIN-4648: a change made through Harbour (lib/tracker-changes.js, called after every successful tracker write) dirties
+// every page copy of the workspace, and refreshes one key only: the writer's own unscoped copy, under the writer's own
+// credential, when the write had the writer's workspace in hand (a session write). An agent API write holds a call scope,
+// not a workspace, so it only dirties: the next page anyone opens is a live read under their own credential, which
+// refreshes their copy (the plan's decision 7: the person's next page reads live after an agent write either way).
+setWorkspaceChangeListener(createWorkspaceChangeHandler({ holder: taskFacts, refresh: refreshTaskFacts, servesPageCopy }))
 // LIN-4168: the one per-key reset. Every seed seam calls it once per workspace it puts in the session. The holders it resets
 // (task facts among them, refilled from the new seed for LIN-4110) are registered in lib/key-state-holders.js.
 // LIN-4405: "Sessions on one clock". One reader over the task's own whole-life cost read (lib/task-cost-read.js) and
@@ -3435,7 +3528,8 @@ const homeRowStates = createHomeRowStates({
 })
 // LIN-4118: the server's reads for the shared Home-view gather (lib/home-pipeline.js). Built per call, so each route
 // reads these bindings when it runs.
-const homePipelineDeps = () => ({ fetchAndPrepareProjects, orderIssuesForSwipe, homeRowStates, writeTaskFacts })
+// LIN-4648: the pages' fetch is `fetchPageProjects`, which serves a held copy where the workspace's provider declares it.
+const homePipelineDeps = () => ({ fetchAndPrepareProjects: fetchPageProjects, orderIssuesForSwipe, homeRowStates, writeTaskFacts })
 app.use(createTaskPageRoutes({
   workspaceFromUrl,
   getOpenRouterSource,
@@ -4353,7 +4447,9 @@ app.get('/workspace/:urlKey/search', workspaceFromUrl, async (req, res) => {
   try {
     // Every project, unfiltered and untrimmed (no `slim`: search matches descriptions too); urlKey null like the other
     // non-dashboard reads, so no Periodicals group is drawn in (searchTasks skips it either way).
-    const { trees } = await fetchAndPrepareProjects(workspace, null, null, null, { accountId: req.session.accountId });
+    // LIN-4648: through the page reader, so a Jira workspace's search is served from the account's unscoped copy (a
+    // provider that declares `pageCopy` ignores `slim`, so the copy Home holds is the read Search makes).
+    const { trees } = await fetchPageProjects(workspace, null, null, null, { accountId: req.session.accountId });
     res.send(renderSearchPage({ ...page, result: searchTasks({ q, trees }) }));
   } catch (error) {
     if (isAuthError(error)) return res.redirect(`/workspace/${encodeURIComponent(workspace.urlKey)}/`);

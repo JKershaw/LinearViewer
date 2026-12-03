@@ -203,11 +203,19 @@
     "disposition": "registered",
     "holder": "task-facts"
   },
+  "lib/task-facts-holder.js::generations": {
+    "disposition": "registered",
+    "holder": "task-facts"
+  },
   "lib/task-facts-holder.js::inFlight": {
     "disposition": "registered",
     "holder": "task-facts"
   },
   "lib/task-facts-holder.js::lastAttemptAt": {
+    "disposition": "registered",
+    "holder": "task-facts"
+  },
+  "lib/task-facts-holder.js::pages": {
     "disposition": "registered",
     "holder": "task-facts"
   },
@@ -406,6 +414,10 @@
   "server.js::refreshOnResolveGate": {
     "disposition": "registered",
     "holder": "refresh-on-resolve:cooldown"
+  },
+  "server.js::readPageCopy": {
+    "disposition": "delegated",
+    "to": "server.js::taskFacts"
   },
   "server.js::refreshTaskFacts": {
     "disposition": "registered",

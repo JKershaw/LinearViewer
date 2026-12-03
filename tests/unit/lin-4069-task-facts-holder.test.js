@@ -106,7 +106,11 @@ describe('the read-only accessor (LIN-4068 D4, B2)', () => {
   test('the read-only holder exposes no way to fetch', () => {
     const c = clock();
     const holder = createTaskFactsHolder({ now: c.now });
-    assert.deepEqual(Object.keys(holder).sort(), ['ageOf', 'invalidate', 'read', 'write']);
+    // LIN-4648: the page copies live in the same holder; none of its accessors fetches either.
+    assert.deepEqual(Object.keys(holder).sort(), ['ageOf', 'clearWorkspace', 'countFor', 'dropPage', 'generationOf', 'invalidate', 'markChanged', 'pageStateOf', 'read', 'readPage', 'write', 'writePage']);
+    for (const name of Object.keys(holder)) {
+      assert.ok(!/\bfetch\w*\s*\(/.test(holder[name].toString()), `${name} makes no fetch`);
+    }
     const source = readFileSync(new URL('../../lib/task-facts-holder.js', import.meta.url), 'utf8');
     assert.ok(!/fetchWorkspaceIssues/.test(source), 'the holder never uses the active-binding, truncation-blind fetch');
   });
@@ -304,9 +308,13 @@ describe('the wiring: who may write, and who may refresh (LIN-4068 D4, B2; LIN-4
   };
 
   test('fetchAndPrepareProjects writes nothing: its callers hand the result to the holder’s gate', () => {
-    const body = functionSource(read('server.js'), 'fetchAndPrepareProjects');
-    assert.ok(!/taskFacts|writeTaskFacts|refreshTaskFacts/.test(body), 'the fetch returns stateIssues and no holder write');
-    assert.match(body, /const stateIssues = issues;/, 'the set is captured before the assignee filter');
+    // LIN-4648: the fetch is the raw read then the preparation; neither step writes, and the preparation captures the set.
+    const server = read('server.js');
+    for (const name of ['fetchAndPrepareProjects', 'fetchRawProjects', 'prepareProjects']) {
+      const body = functionSource(server, name);
+      assert.ok(!/taskFacts|writeTaskFacts|refreshTaskFacts/.test(body), `${name} returns its result and makes no holder write`);
+    }
+    assert.match(functionSource(server, 'prepareProjects'), /const stateIssues = issues;/, 'the set is captured before the assignee filter');
   });
 
   test('the refresh trigger is not handed to the task-page loader, the share router, or the Sessions fold', () => {
