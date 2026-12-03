@@ -8,7 +8,8 @@
   });
 
   // One click, one POST: a second submit while the first is in flight would
-  // carry the already-spent confirm nonce (LIN-1892 beat-1 note).
+  // carry the already-spent confirm nonce on the email forms (LIN-1892 beat-1
+  // note), or make a second workspace from a GitHub picker (LIN-3192).
   document.querySelectorAll('form[data-submit-once]').forEach(function (form) {
     form.addEventListener('submit', function (event) {
       var button = form.querySelector('button[type=submit]');
