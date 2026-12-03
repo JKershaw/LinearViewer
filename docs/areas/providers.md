@@ -51,3 +51,10 @@
   with `issue: B`. So a Jira link takes its type's OUTWARD phrase on either side, never the inward one, which would
   reverse it on an inverse relation (the LIN-4645 plan's own example did). `jiraIssueLinks` in
   `lib/providers/jira/index.js` is the one mapper. (LIN-4645.)
+- A Jira read narrowed to one person after the fact misses their older tasks: the site-wide passes keep only the newest
+  200. `_epicsForProjects` adds a `mine` pass (`assignee = currentUser()`, open only) so their own are read in full. A
+  cut pass is named in `cappedTiers`, a thrown one in `failedTiers`, never both; read the cap off the raw array before
+  any map (`lib/providers/jira/index.js`). (LIN-4657.)
+- A test stub that routes Jira passes by JQL substring must test `assignee = currentUser()` first: the `mine` JQL
+  carries `statusCategory != "Done"`, which misses `statusCategory = "Done"` only by its `!`, and a looser match would
+  answer it as the done pass (`tests/unit/lin-4657-jira-own-tasks.test.js` `routingStub`). (LIN-4657.)

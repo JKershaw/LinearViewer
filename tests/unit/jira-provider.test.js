@@ -541,14 +541,14 @@ describe('JiraProvider reads (fake client)', () => {
     assert.deepEqual(result.issues.map(i => i.identifier).sort(), ['ENG-1', 'OPS-1'])
   })
 
-  // LIN-2155: `_epicsForProjects` now issues UP TO FOUR distinct JQL calls
-  // (in-progress, to-do, done, epics) rather than one — a stub that ignores
+  // LIN-2155: `_epicsForProjects` now issues UP TO FIVE distinct JQL calls
+  // (in-progress, to-do, done, epics and, since LIN-4657, mine) rather than one — a stub that ignores
   // the `jql` argument and returns the same capped array unconditionally
   // would (a) make the in-progress tier see `.truncated: true` and throw
   // `JiraInProgressCapExceededError` (D7: an in-progress cap hit is
   // failure-level, not ordinary truncation) instead of exercising the
   // LOWER-tier truncation path this test means to cover, and (b) collapse
-  // the four tiers' worth of "different JQL, different fixture" down to one
+  // the five passes' worth of "different JQL, different fixture" down to one
   // coincidentally-passing assertion. Routes explicitly by JQL instead.
   test('fetchProjects(scope, teamId) preserves the truncated flag (LIN-2006) on the SCOPED branch too — a LOWER tier (to-do) hitting its cap', async () => {
     const cappedTodoIssues = [{
