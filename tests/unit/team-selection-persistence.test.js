@@ -75,7 +75,7 @@ describe('UserPreferencesStore team selection persistence (LIN-727)', () => {
     assert.strictEqual(await store.getSelectedTeam(USER_ID, 'globex'), TEAM_B);
   });
 
-  test('setSelectedTeam read-merges, preserving unrelated preferences', async () => {
+  test('setSelectedTeam writes one key, preserving unrelated preferences', async () => {
     await store.saveUserPreferences(USER_ID, {
       features: { collective: true },
       northStarByWorkspace: { acme: 'Ship it' },

@@ -7,9 +7,8 @@
  * `recentCustomPrompts` window: a starred prompt survives the recents roll-off
  * instead of disappearing. Stored per {user, workspace} under a new sibling key
  * `favoriteCustomPrompts`, mirroring `recentCustomPrompts` /
- * `selectedTeamByWorkspace`. Exercises the real UserPreferencesStore against an
- * real MangoDB collection
- * (tests/fixtures/mango-tmpdir.js).
+ * `selectedTeamByWorkspace`. Exercises the real UserPreferencesStore against a
+ * real MangoDB collection (tests/fixtures/mango-tmpdir.js).
  */
 import { test, describe, before, after, beforeEach } from 'node:test';
 import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
