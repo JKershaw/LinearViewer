@@ -637,6 +637,51 @@ function initDeployTime() {
 // =============================================================================
 
 /**
+ * The failure status a keepalive-committed 200 carries in its body, or null (LIN-2712).
+ *
+ * `armKeepalive` (lib/http-keepalive.js) commits HTTP 200 once its first-byte flush
+ * fires; from then on `keepalive.send(status, body)` can only deliver a failure as a
+ * 200 whose body is `{...body, statusCode: status}`. This is the one reader of that
+ * shape in `public/`: `window.api` and the `{ok, status}` readers use it through
+ * settledStatus below, and every other raw-fetch reader of an armed route calls it
+ * directly, each taking its own existing failed-read branch when it fires.
+ *
+ * By value, not presence: a flushed SUCCESS carries one too (`lib/dispatch-entrance.js`
+ * sends `keepalive.send(201, receipt)`, which arrives as a 200 with `statusCode: 201`),
+ * so only an integer outside 2xx is a failure. Apply it only to a 2xx response; a
+ * non-2xx response already says what it is.
+ *
+ * @global
+ * @param {*} body  The parsed JSON body of a 2xx response.
+ * @returns {number|null} The failure status, or null when the body is not a flushed failure.
+ */
+function flushedFailureStatus(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
+  const code = body.statusCode;
+  if (!Number.isInteger(code) || (code >= 200 && code <= 299)) return null;
+  return code;
+}
+window.flushedFailureStatus = flushedFailureStatus;
+
+/**
+ * The status a JSON response settled on (LIN-2712): its HTTP status, or the failure a keepalive-committed 200 carries
+ * in its body. A reader that keeps the response's `{ok, status}` takes both from here (ok is 2xx of this), so the rule
+ * is written once; a reader that has already handled `!res.ok` calls flushedFailureStatus on the body instead.
+ *
+ * @global
+ * @param {{status: number}} response  The fetch Response.
+ * @param {*} body                     Its parsed JSON body.
+ * @returns {number}
+ */
+function settledStatus(response, body) {
+  const status = response.status;
+  if (status < 200 || status > 299) return status;
+  const flushed = flushedFailureStatus(body);
+  return flushed === null ? status : flushed;
+}
+window.settledStatus = settledStatus;
+
+/**
  * Shared JSON fetch wrapper — one error/401 contract for the client.
  *
  * The client carried five divergent fetch error/401 shapes across ~69 call
@@ -657,9 +702,15 @@ function initDeployTime() {
  *                                            targets are supported (e.g. audit.js → `/`).
  * @param {boolean} [opts.toastOnError=false] When true, surface the error via
  *                                            `window.toast(msg, {type:'error'})` before throwing.
+ * A failure that arrives inside a keepalive-committed 200 (`flushedFailureStatus`
+ * below, LIN-2712) counts as non-2xx: it throws, redirects on 401 and toasts exactly
+ * as the same failure would before the flush, with `.status` set to the body's
+ * `statusCode`.
+ *
  * @returns {Promise<*>} Parsed JSON body on success (null if the body is empty/non-JSON).
- * @throws {Error} On a non-2xx response. The error carries `.status` and `.body`
- *                 (the parsed error payload, or null if it wasn't JSON).
+ * @throws {Error} On a non-2xx response, or a 2xx whose body carries a flushed failure.
+ *                 The error carries `.status` and `.body` (the parsed error payload,
+ *                 or null if it wasn't JSON).
  */
 window.api = async function api(url, opts = {}) {
   const { on401 = '/logout', toastOnError = false, ...fetchOpts } = opts;
@@ -675,7 +726,9 @@ window.api = async function api(url, opts = {}) {
     // Non-JSON or empty body — leave body null.
   }
 
-  const status = response.status;
+  // A keepalive-committed 200 delivers a late failure in its body (LIN-2712): read it
+  // as that status, so everything below treats it as the pre-flush failure.
+  const status = settledStatus(response, body);
 
   // 401 → redirect by default (session expired). `on401:false` falls through to
   // the normal throw path so the caller can branch on `err.status === 401`.
@@ -1041,7 +1094,11 @@ window.ReplyDelivery = (function () {
       body: JSON.stringify(body)
     }).then(function (resp) {
       return resp.json().catch(function () { return {}; }).then(function (data) {
-        return { ok: resp.ok, status: resp.status, data: data };
+        // LIN-2712: the dispatch route is keepalive-armed, so a refusal after its flush arrives as a 200 carrying
+        // `statusCode`. Read it as that refusal, or a lost dispatch reads as delivered. A flushed 201 receipt is
+        // success (flushedFailureStatus reads by value).
+        var status = settledStatus(resp, data);
+        return { ok: status >= 200 && status <= 299, status: status, data: data };
       });
     });
   }
@@ -2609,6 +2666,8 @@ window.updateRulingsBadge = async function updateRulingsBadge(urlKey) {
     // LIN-4103 beat 3: the badge counts the page's own workspace (`workspaceCount`, scoped server-side by the URL); a feed
     // without it (an older server) falls back to the all-workspaces `count`.
     const body = await response.json();
+    // LIN-2712: a failure inside a keepalive-committed 200 is a failed read too: keep the badge as it was.
+    if (flushedFailureStatus(body) !== null) return;
     const count = typeof body.workspaceCount === 'number' ? body.workspaceCount : body.count;
     // LIN-4562: every copy — the frame draws it on Home's rail item and in the phone band.
     document.querySelectorAll(`[data-rulings-badge][data-url-key="${urlKey}"]`).forEach((badge) => {
