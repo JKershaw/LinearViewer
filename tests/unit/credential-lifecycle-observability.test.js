@@ -124,14 +124,14 @@ function fakeJournalStore(seed) {
   let record = seed;
   return {
     async get() { return record; },
-    async putIfRefreshToken(accountId, urlKey, expected, next) {
-      if (!record || record.refreshToken !== expected) return false;
+    async putIfUnchanged(accountId, urlKey, observed, next) {
+      if (!record || record.refreshToken !== observed?.refreshToken) return false;
       record = { ...next, pendingSpend: null };
       return true;
     },
-    async markSpendIntent(accountId, urlKey, provider, spentRefreshToken) {
+    async markSpendIntent(accountId, urlKey, provider, observed) {
       if (!record) return false;
-      record = { ...record, pendingSpend: { refreshToken: spentRefreshToken, attemptedAt: new Date() } };
+      record = { ...record, pendingSpend: { stamp: observed?.stamp ?? null, attemptedAt: new Date() } };
       return true;
     },
     async clearSpendIntent() {

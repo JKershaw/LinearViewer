@@ -220,10 +220,10 @@ function fakeStore(seed = {}) {
     async get(accountId, urlKey, provider = 'linear') {
       return records.get(`${accountId}::${urlKey}::${provider}`) ?? null;
     },
-    async putIfRefreshToken(accountId, urlKey, expected, next) {
+    async putIfUnchanged(accountId, urlKey, observed, next) {
       const key = `${accountId}::${urlKey}::${next.provider || 'linear'}`;
       const current = records.get(key);
-      if (!current || current.refreshToken !== expected) return false;
+      if (!current || current.refreshToken !== observed?.refreshToken) return false;
       records.set(key, { ...next, pendingSpend: null });
       return true;
     },

@@ -70,7 +70,9 @@ export async function runRevert({ db, execute = false, log = console.log }) {
   const ownerCredentialStore = new OwnerCredentialStore({ collection: db.collection('owner-credentials') })
   const connectionStore = new ConnectionStore({ collection: connections })
 
-  const affectedRows = await connections.find({ referents: { $exists: true, $ne: [] } }).toArray()
+  // LIN-4659: connections are read through the store's readers, never raw.
+  const affectedRows = (await connectionStore.readReferencedConnections())
+    .filter(row => Array.isArray(row.referents) && row.referents.length > 0)
   const report = {
     execute,
     affected: affectedRows.map(row => ({
@@ -105,7 +107,7 @@ export async function runRevert({ db, execute = false, log = console.log }) {
         const where = { urlKey: workspace.urlKey, provider: binding.provider, scope: binding.scope }
         const skip = (reason) => report.skipped.push({ ...where, reason })
 
-        const connection = await connections.findOne({ _id: binding.connectionId })
+        const connection = await connectionStore.readConnectionById(binding.connectionId)
         if (!connection) { skip('connection-missing'); continue }
         if (connection.accountId !== session.accountId) { skip('account-mismatch'); continue }
 

@@ -146,10 +146,10 @@ describe('LIN-1373 real-refresh integration witness (unstubbed refreshAccessToke
       },
       // LIN-1546: optimistic CAS — writes only if the stored refreshToken still
       // matches the witness (it does here; no concurrent rotation in this test).
-      async putIfRefreshToken(accountId, urlKey, expected, next) {
+      async putIfUnchanged(accountId, urlKey, observed, next) {
         const key = `${accountId}::${urlKey}`;
         const current = durableRecords.get(key);
-        if (!current || current.refreshToken !== expected) return false;
+        if (!current || current.refreshToken !== observed?.refreshToken) return false;
         storeCalls.push({ accountId, urlKey, credential: next });
         durableRecords.set(key, next);
         return true;
@@ -431,10 +431,10 @@ describe('LIN-1524 durable-only real-refresh witness (logged-out owner, unstubbe
       async get(accountId, urlKey) { return durableRecords.get(`${accountId}::${urlKey}`) ?? null; },
       async put(accountId, urlKey, credential) { storeCalls.push({ accountId, urlKey, credential }); durableRecords.set(`${accountId}::${urlKey}`, credential); },
       // LIN-1546: optimistic CAS — the durable write the seam actually uses now.
-      async putIfRefreshToken(accountId, urlKey, expected, next) {
+      async putIfUnchanged(accountId, urlKey, observed, next) {
         const key = `${accountId}::${urlKey}`;
         const current = durableRecords.get(key);
-        if (!current || current.refreshToken !== expected) return false;
+        if (!current || current.refreshToken !== observed?.refreshToken) return false;
         storeCalls.push({ accountId, urlKey, credential: next });
         durableRecords.set(key, next);
         return true;
@@ -586,10 +586,10 @@ describe('LIN-1544 durable-credential resolve witness (logout -> headless resolv
       async get(accountId, urlKey) { return durableRecords.get(`${accountId}::${urlKey}`) ?? null; },
       async put(accountId, urlKey, credential) { storeCalls.push({ accountId, urlKey, credential }); durableRecords.set(`${accountId}::${urlKey}`, credential); },
       // LIN-1546: optimistic CAS — the durable write the seam actually uses now.
-      async putIfRefreshToken(accountId, urlKey, expected, next) {
+      async putIfUnchanged(accountId, urlKey, observed, next) {
         const key = `${accountId}::${urlKey}`;
         const current = durableRecords.get(key);
-        if (!current || current.refreshToken !== expected) return false;
+        if (!current || current.refreshToken !== observed?.refreshToken) return false;
         storeCalls.push({ accountId, urlKey, credential: next });
         durableRecords.set(key, next);
         return true;

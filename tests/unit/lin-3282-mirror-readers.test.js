@@ -44,7 +44,7 @@ function accessWith({ connections = [], byId = {}, records = {}, mirrorImpl } = 
     connectionStore: {
       readConnectionsByReferent: async () => connections,
       readConnectionById: async (id) => byId[id] ?? null,
-      mirrorCredentialIfToken: mirrorImpl || (async (id, observed, next) => {
+      mirrorCredentialIfUnchanged: mirrorImpl || (async (id, observed, next) => {
         mirrorCalls.push({ id, observed, next });
         return true;
       }),
@@ -79,6 +79,8 @@ describe('LIN-3282: resolveConnectionBackedWorkspace (title lane) serves the rec
     assert.equal(ws.bindings[0].credentials.token, 'HEALTHY');
     assert.equal(mirrorCalls.length, 1, 'the stale mirror is CAS-repaired to the record');
     assert.equal(mirrorCalls[0].next.token, 'HEALTHY');
+    // LIN-4659: the repair compares the row it read (its stamp), never the token.
+    assert.equal(mirrorCalls[0].observed, c, 'the CAS witness is the Connection row as read');
   });
 
   test('mirror == record stays byte-identical and triggers no repair', async () => {

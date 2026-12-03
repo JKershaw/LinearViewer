@@ -34,7 +34,7 @@ const ownerWorkspace = (scope) => ({
 function build({ workspace, fetchImpl }) {
   const row = { session: { workspaces: [workspace] }, workspaceIndex: 0 };
   const access = createConnectionAccess({
-    connectionStore: { readConnectionsByReferent: async () => [connection], readConnectionById: async () => connection, mirrorCredentialIfToken: async () => true },
+    connectionStore: { readConnectionsByReferent: async () => [connection], readConnectionById: async () => connection, mirrorCredentialIfUnchanged: async () => true },
     ownerCredentialStore: { getByConnection: async () => null },
     refreshConnection: async () => null,
     resolveCanonicalAccountId: async (id) => id,

@@ -52,8 +52,8 @@ function makeDeps({ durable = null, exchange, provider = 'linear', registry } = 
   const lifecycleEventStore = recordingLifecycleStore();
   const store = {
     get: spy(async () => record),
-    async putIfRefreshToken(accountId, urlKey, expected, next) {
-      if (!record || record.refreshToken !== expected) return false;
+    async putIfUnchanged(accountId, urlKey, observed, next) {
+      if (!record || record.refreshToken !== observed?.refreshToken) return false;
       record = { ...record, ...next };
       return true;
     },

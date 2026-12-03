@@ -1358,7 +1358,7 @@ describe(
     });
 
     // -----------------------------------------------------------------------
-    // LIN-1546: OwnerCredentialStore.putIfRefreshToken optimistic CAS on REAL
+    // LIN-1546: OwnerCredentialStore.putIfUnchanged optimistic CAS on REAL
     // MongoDB. The owner-credential unit suite proves this on MangoDB; this
     // pins the load-bearing MangoDB-vs-Mongo-divergent behaviours on the engine
     // production actually runs: a field-filter CAS that MISSES yields
@@ -1372,7 +1372,7 @@ describe(
       const urlKey = `acme-${randomUUID().slice(0, 8)}`;
 
       // CAS on a MISSING record: false, and NO record is created (no upsert).
-      const missWon = await store.putIfRefreshToken(accountId, urlKey, 'R0', {
+      const missWon = await store.putIfUnchanged(accountId, urlKey, { stamp: 'never-written' }, {
         provider: 'linear', scope: 'org-1', token: 'a', refreshToken: 'R1', tokenExpiresAt: Date.now() + 3600_000,
       });
       assert.strictEqual(missWon, false, 'CAS on a missing record must miss on real MongoDB');
@@ -1380,19 +1380,30 @@ describe(
 
       // Seed R0, then a matching-witness CAS WINS and rotates in place.
       await store.put(accountId, urlKey, { provider: 'linear', scope: 'org-1', token: 'access-0', refreshToken: 'R0', tokenExpiresAt: Date.now() + 3600_000 });
-      const won = await store.putIfRefreshToken(accountId, urlKey, 'R0', {
+      const read = await store.get(accountId, urlKey);
+      const won = await store.putIfUnchanged(accountId, urlKey, read, {
         provider: 'linear', scope: 'org-1', token: 'access-1', refreshToken: 'R1', tokenExpiresAt: Date.now() + 3600_000,
       });
       assert.strictEqual(won, true);
       assert.strictEqual((await store.get(accountId, urlKey)).refreshToken, 'R1');
 
-      // A stale-witness CAS (loser still holding R0, but the record is now R1)
-      // LOSES and leaves the winner's record intact.
-      const lost = await store.putIfRefreshToken(accountId, urlKey, 'R0', {
+      // A stale-witness CAS (loser still holding the R0 read, but the record is
+      // now R1 under a new stamp) LOSES and leaves the winner's record intact.
+      const lost = await store.putIfUnchanged(accountId, urlKey, read, {
         provider: 'linear', scope: 'org-1', token: 'access-loser', refreshToken: 'R_loser', tokenExpiresAt: Date.now() + 3600_000,
       });
       assert.strictEqual(lost, false, 'a stale-witness CAS must miss on real MongoDB');
       assert.strictEqual((await store.get(accountId, urlKey)).refreshToken, 'R1', 'the winner\'s credential is untouched by the loser');
+
+      // A row written before LIN-4659 has no stamp: `{stamp: null}` must match
+      // the absent field on real MongoDB, and the winning write mints one.
+      await store.collection.updateOne({ _id: `${accountId}::${urlKey}::linear` }, { $unset: { stamp: '' } });
+      const unstamped = await store.get(accountId, urlKey);
+      assert.strictEqual(unstamped.stamp, undefined);
+      assert.strictEqual(await store.putIfUnchanged(accountId, urlKey, unstamped, {
+        provider: 'linear', scope: 'org-1', token: 'access-2', refreshToken: 'R2', tokenExpiresAt: Date.now() + 3600_000,
+      }), true, 'the unstamped-row CAS matches an absent stamp on real MongoDB');
+      assert.ok((await store.get(accountId, urlKey)).stamp, 'and the winning write mints a stamp');
 
       // Exactly one record exists throughout — no CAS ever forked a duplicate.
       const all = await store.collection.find({ accountId, urlKey }).toArray();
