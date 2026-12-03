@@ -2110,6 +2110,16 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
   const JIRA_CLOUD_ID = '11111111-2222-3333-4444-555555555555';
   // The connection-keyed owner record's stand-in rotating token (T27 variant only).
   const JIRA_OAUTH_REFRESH_TOKEN = 'fake_jira_oauth_refresh_token';
+  // LIN-4648: every call the provider makes to the seeded fake Jira, counted, so a spec can show a page load made no Jira
+  // request (GET /test/jira-requests). Reset by each seed.
+  let jiraRequestCount = 0;
+  const countJiraRequests = (client) => new Proxy(client, {
+    get(target, prop) {
+      const value = target[prop];
+      if (typeof value !== 'function') return value;
+      return (...args) => { jiraRequestCount += 1; return value.apply(target, args); };
+    },
+  });
 
   // POST → seeds a custom `{ seed }` body (the clean {projects,issues} shape,
   //        falls back to defaultJiraSeed). GET → seeds the default.
@@ -2137,7 +2147,8 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
       // boot-configured call; `site` backs getCreateTaskUrl's fallback.
       const provider = getProvider('jira');
       if (!provider) throw new Error('jira provider not registered');
-      const fake = createFakeJiraClient(seed);
+      const fake = countJiraRequests(createFakeJiraClient(seed));
+      jiraRequestCount = 0;
       // LIN-1890 E6b — the seam now ASSERTS the credential it is handed.
       //
       // `clientFactory: () => fake` discarded its argument, which made the
@@ -2229,6 +2240,8 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
   };
   router.get('/test/set-jira-session', setJiraSession);
   router.post('/test/set-jira-session', setJiraSession);
+  // LIN-4648: how many calls the provider has made to the seeded fake Jira since the last seed.
+  router.get('/test/jira-requests', (req, res) => res.json({ count: jiraRequestCount }));
 
   // LIN-2625: e2e-only seeding for the Flight Companion playbook (the
   // `companion:v1:<urlKey>` record's `notes` field), so a spec can prove the

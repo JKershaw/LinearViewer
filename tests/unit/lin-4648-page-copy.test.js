@@ -229,7 +229,10 @@ describe('copies are keyed by account: one member never waits on, nor is served,
     world.fake.listAllProjects = original;
 
     const readsBefore = world.reads.length;
-    const b = await world.readPageCopy({ workspace: world.workspace, accountId: 'acct-b' });
+    // A deadline, so a page that waits on A's held-open read fails here instead of hanging the run.
+    let timer;
+    const deadline = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('B waited on A\'s refresh')), 2000); });
+    const b = await Promise.race([world.readPageCopy({ workspace: world.workspace, accountId: 'acct-b' }), deadline]).finally(() => clearTimeout(timer));
     assert.equal(b.source, 'live', 'B resolved without A\'s refresh landing');
     assert.deepEqual(world.reads.slice(readsBefore), [{ accountId: 'acct-b', teamId: null }], 'B\'s read is made under B\'s account');
     // A's slot and floor are A's: B's own refresh can start while A's is still in flight.
