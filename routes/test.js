@@ -2118,6 +2118,16 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
   const JIRA_CLOUD_ID = '11111111-2222-3333-4444-555555555555';
   // The connection-keyed owner record's stand-in rotating token (T27 variant only).
   const JIRA_OAUTH_REFRESH_TOKEN = 'fake_jira_oauth_refresh_token';
+  // LIN-4648: every call the provider makes to the seeded fake Jira, counted, so a spec can show a page load made no Jira
+  // request (GET /test/jira-requests). Reset by each seed.
+  let jiraRequestCount = 0;
+  const countJiraRequests = (client) => new Proxy(client, {
+    get(target, prop) {
+      const value = target[prop];
+      if (typeof value !== 'function') return value;
+      return (...args) => { jiraRequestCount += 1; return value.apply(target, args); };
+    },
+  });
 
   // The fakes the Jira provider's request-time client resolves to (its `clientFactory` seam). `jiraDefaultFake` is the
   // last seed's: every /test/set-jira-session replaces it. LIN-4637: `jiraSignInFake` is the one the in-process
@@ -2199,7 +2209,9 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
         req.session.features = validated
       }
 
-      jiraDefaultFake = createFakeJiraClient(seed);
+      // LIN-4648 counts the seeded fake's calls (GET /test/jira-requests); each seed restarts the count.
+      jiraDefaultFake = countJiraRequests(createFakeJiraClient(seed));
+      jiraRequestCount = 0;
       installJiraFakes();
 
       // Jira Basic-auth binding shape (LIN-1885 beat 2): the credential is
@@ -2252,18 +2264,36 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
   };
   router.get('/test/set-jira-session', setJiraSession);
   router.post('/test/set-jira-session', setJiraSession);
+  // LIN-4648: how many calls the provider has made to the seeded fake Jira since the last seed.
+  router.get('/test/jira-requests', (req, res) => res.json({ count: jiraRequestCount }));
 
   // LIN-4637: seed the fake the real Jira OAuth sign-in reads (POST `{ seed }`, else defaultJiraSeed), and nothing else:
   // no session, no workspace, no per-key reset, and every other spec's default fake left as it is. A spec that drives
   // the begin and callback legs seeds here first. Before any default seed exists one is made, so the factory is installed
   // (without it the callback's identity probe would build a real client and reach Atlassian).
+  // The callback puts the workspace in the session; the spec then calls /test/reset-session-keys for it (below).
   router.post('/test/seed-jira-sign-in', (req, res) => {
     try {
       const seed = (req.body?.seed && typeof req.body.seed === 'object') ? req.body.seed : defaultJiraSeed;
       jiraSignInFake = createFakeJiraClient(seed);
-      if (!jiraDefaultFake) jiraDefaultFake = createFakeJiraClient(defaultJiraSeed);
+      if (!jiraDefaultFake) jiraDefaultFake = countJiraRequests(createFakeJiraClient(defaultJiraSeed));
       installJiraFakes();
       res.json({ ok: true });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // LIN-4637 (finding-7515d097): the per-key reset for the workspaces the CURRENT session holds, and nothing else. The
+  // sign-in seed above runs before any workspace exists, so it cannot reset one; the callback is what puts the workspace
+  // in the session. Every spec that signs in through the real callback calls this straight after it, so the workspace's
+  // held state (LIN-4648's page copies among it) is dropped and refilled from this seed: two sign-in specs land on the
+  // same urlKey and account, and without it the second is served the first one's Home.
+  router.post('/test/reset-session-keys', async (req, res) => {
+    try {
+      if (!req.session.workspaces?.length) return res.status(400).json({ error: 'no workspace in this session: sign in first' });
+      await resetSessionKeys(req);
+      res.json({ ok: true, urlKeys: req.session.workspaces.map((ws) => ws.urlKey) });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }

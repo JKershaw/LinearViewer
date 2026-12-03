@@ -242,7 +242,15 @@ describe('LIN-3774 every fetchAndPrepareProjects call site passes accountId', ()
     // lib/home-pipeline.js. That gather is the one dashboard call site, so the sites are scanned in all three files.
     const pipeline = readFileSync(join(__dirname, '../../lib/home-pipeline.js'), 'utf8');
     const sources = SERVER_SRC + readFileSync(join(__dirname, '../../lib/dashboard-refresh.js'), 'utf8') + pipeline;
-    const calls = [...sources.matchAll(/(?<!function )fetchAndPrepareProjects\((workspace,[^\n]*)/g)].map(m => m[1]);
+    // LIN-4648: a page in scope (Search here; the gather through homePipelineDeps) calls `fetchPageProjects`, which has the
+    // same arguments; its fallback and `fetchRawProjects` delegate to `fetchAndPrepareProjects` with the arguments they
+    // were given, so those two delegations are not call sites of their own.
+    const DELEGATIONS = new Set([
+      'workspace, teamId, mockOverride, urlKey, opts);',
+      'workspace, teamId, mockOverride, null, { slim, accountId, degradeSecondary, readOnly: true });',
+    ]);
+    const calls = [...sources.matchAll(/(?<!function )(?:fetchAndPrepareProjects|fetchPageProjects)\((workspace,[^\n]*)/g)].map(m => m[1])
+      .filter((c) => !DELEGATIONS.has(c));
     // LIN-4562: the search page is the fourth non-dashboard read.
     assert.equal(calls.length, 5, `expected 5 call sites (the shared gather + four non-dashboard reads), found ${calls.length}`);
     // The gather builds its fetch options once; its accountId rides in that object, so a call that passes `fetchOpts`

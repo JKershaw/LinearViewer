@@ -442,6 +442,10 @@ test.describe('LIN-2001 — Jira OAuth callback driven as real HTTP', () => {
     // tests/unit/workspace-urlkey.test.js.
     const landed = callbackRes.headers()['location'];
     expect(landed).toMatch(/^\/workspace\/jira-test-oauth-cloud-id-[0-9a-f]{6}\/$/);
+    // The per-key reset for the workspace the callback put in the session (finding-7515d097): another sign-in spec lands
+    // on the same urlKey and account, and its held page copy must not answer this seed's reads.
+    const reset = await page.request.post('/test/reset-session-keys');
+    expect(reset.ok(), await reset.text()).toBe(true);
 
     // Dashboard: the post-redirect read resolves through the SAME seeded
     // `clientFactory` fake (JiraProvider._clientFor's OAuth arm), proving the
@@ -567,6 +571,12 @@ test.describe('LIN-4637 — the daily Jira path, end to end', () => {
       const landed = callback.headers()['location'];
       urlKey = landed.match(/^\/workspace\/(jira-[^/]+)\/$/)?.[1];
       expect(urlKey, `callback landed at ${landed}`).toBeTruthy();
+      // The per-key reset for the workspace just signed in to (finding-7515d097). The LIN-2001 test above signs in on the
+      // same cloud, urlKey and account with the default seed, and LIN-4648 holds a page copy per (urlKey, account, team),
+      // so without this Home serves that seed's tasks, not this walk's.
+      const reset = await page.request.post('/test/reset-session-keys');
+      expect(reset.ok(), await reset.text()).toBe(true);
+      expect((await reset.json()).urlKeys).toEqual([urlKey]);
 
       // Clear any assignee an earlier run or retry stored for this account: the sign-in path runs no seed reset.
       await page.goto(`/workspace/${urlKey}/?assignee=all`);
@@ -691,5 +701,33 @@ test.describe('LIN-4637 — the daily Jira path, end to end', () => {
       await page.goto(`/workspace/${urlKey}/search?q=${WALK_WORD}`);
       await expect(page.locator(SELECTORS.search.resultFor(WALK_TASK))).toHaveAttribute('data-done', 'true');
     });
+  });
+
+  // finding-7515d097: a second sign-in on the same cloud lands on the same urlKey and account, and LIN-4648 holds Home's
+  // page copy per (urlKey, account, team) for minutes. The reset after the callback is what makes the second seed's data
+  // reach Home; without it Home serves the first seed's copy. This pins that order-free, in one test.
+  test('a second sign-in with a different seed sees the new seed on Home, not the first one\'s held copy', async ({ page }) => {
+    const signIn = async (seed) => {
+      const seeded = await page.request.post('/test/seed-jira-sign-in', { data: { seed } });
+      expect(seeded.ok(), await seeded.text()).toBe(true);
+      const begin = await page.request.get('/auth/jira/oauth?mode=new', { maxRedirects: 0 });
+      const state = new URL(begin.headers()['location']).searchParams.get('state');
+      const callback = await page.request.get(`/auth/jira/oauth/callback?code=fake-code&state=${encodeURIComponent(state)}`, { maxRedirects: 0 });
+      expect(callback.status()).toBe(302);
+      const reset = await page.request.post('/test/reset-session-keys');
+      expect(reset.ok(), await reset.text()).toBe(true);
+      return callback.headers()['location'];
+    };
+
+    const first = await signIn(defaultJiraSeed);
+    await page.goto(`${first}?assignee=all`);
+    await page.waitForLoadState('networkidle');
+    expect(await runningIds(page)).not.toContain(WALK_TASK);
+
+    const second = await signIn(dailyPathSeed);
+    expect(second).toBe(first);
+    await page.goto(`${second}?assignee=all`);
+    await page.waitForLoadState('networkidle');
+    expect(await runningIds(page)).toContain(WALK_TASK);
   });
 });

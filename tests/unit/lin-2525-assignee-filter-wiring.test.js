@@ -40,7 +40,7 @@ function sliceFunction(name, signatureLine) {
 describe('LIN-2525 — fetchAndPrepareProjects assignee filtering wiring', () => {
   const body = sliceFunction(
     'fetchAndPrepareProjects',
-    'async function fetchAndPrepareProjects(workspace, teamId = null, mockOverride = null, urlKey = null, { slim = false, assigneeName = null, accountId = null, degradeSecondary = false } = {}) {'
+    'async function fetchAndPrepareProjects(workspace, teamId = null, mockOverride = null, urlKey = null, { slim = false, assigneeName = null, accountId = null, degradeSecondary = false, heldRead = null, readOnly = false } = {}) {'
   );
 
   test('nodeKey and expandToTreeContext are imported from lib/tree.js, never reimplemented', () => {
@@ -86,6 +86,7 @@ describe('LIN-2525 — fetchAndPrepareProjects assignee filtering wiring', () =>
     // applied (null when an unmatched name degraded to unfiltered), which the
     // dashboard routes label the selector off.
     // LIN-4068 appended `stateIssues` and `stateMock`: the set the holder's write gate reads (fetch writes nothing).
-    assert.match(body, /return \{ trees, inProgressTrees, recentActivityTrees, organizationName, teams, selectedTeamId: resolvedTeamId, periodicalsEnabled, showSource, truncated, availableAssignees, appliedAssigneeName, degradedSources, stateIssues, stateMock \};/);
+    // LIN-4648 added `failedTiers` (the provider tiers that failed, apart from caps) and `raw` (the read it was prepared from).
+    assert.match(body, /return \{ trees, inProgressTrees, recentActivityTrees, organizationName, teams, selectedTeamId: resolvedTeamId, periodicalsEnabled, showSource, truncated, failedTiers, raw, availableAssignees, appliedAssigneeName, degradedSources, stateIssues, stateMock \};/);
   });
 });

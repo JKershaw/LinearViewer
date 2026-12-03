@@ -449,7 +449,7 @@ describe('Routing and pipeline', () => {
     const trees = [project('p', 'p', [node('G-1', 'unstarted'), node('G-2', 'unstarted')])];
     const recentActivityTrees = recentOf(['G-2']);
     const deps = {
-      fetchAndPrepareProjects: async () => ({ trees, inProgressTrees: [], recentActivityTrees, stateIssues: [] }),
+      fetchPageProjects: async () => ({ trees, inProgressTrees: [], recentActivityTrees, stateIssues: [] }),
       orderIssuesForSwipe,
       homeRowStates: async () => ({ states: new Map(), roots: null }),
     };

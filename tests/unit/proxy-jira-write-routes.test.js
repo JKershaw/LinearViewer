@@ -38,6 +38,8 @@ import { createProxyRoutes } from '../../routes/proxy.js';
 import { createWorkspaceApiRoutes } from '../../routes/workspace-api.js';
 import { jiraProvider } from '../../lib/providers/jira/index.js';
 import { createFakeJiraClient } from '../../lib/providers/jira/fake-client.js';
+import { ProviderInterface } from '../../lib/providers/interface.js';
+import { registerProvider, getProvider } from '../../lib/providers/registry.js';
 import { defaultJiraSeed } from '../fixtures/jira-harness.js';
 
 const SITE = 'https://acme.atlassian.net';
@@ -90,6 +92,8 @@ function seed() {
       { id: '10002', key: 'AMB', name: 'Ambiguous' },
     ],
     projectStatuses: { ENG: ENG_PROJECT_STATUSES, AMB: AMB_PROJECT_STATUSES },
+    // LIN-4648: the create witnesses file a Task in ENG, so the fake needs the create screen's issue type.
+    createMeta: { ENG: { issueTypes: [{ id: '10', name: 'Task', subtask: false, hierarchyLevel: 0 }], fields: { 10: [] } } },
     issues: [
       {
         id: '30001', key: 'ENG-10',
@@ -418,7 +422,7 @@ afterEach(() => {
 /** The stored fake issue — the round-trip witness, read straight from the store. */
 const stored = (idOrKey) => fake.getIssue(idOrKey);
 
-function buildApp(recordedEvents) {
+function buildApp(recordedEvents, { provider = 'jira', scope = SCOPE } = {}) {
   const app = express();
   app.use(express.json());
   app.use(createProxyRoutes({
@@ -430,8 +434,8 @@ function buildApp(recordedEvents) {
     // LIN-2012: an optional capturing store, for the PARTIAL_WRITE audit-note
     // assertion — mirrors tests/unit/proxy-dispatch-defaults.test.js:476.
     proxyEventStore: { recordEvent: async (evt) => { recordedEvents?.push(evt); } },
-    resolveWorkspaceAccess: async () => ({ token: SCOPE, reason: 'ok', provider: 'jira' }),
-    getWorkspaceAccessToken: async () => SCOPE,
+    resolveWorkspaceAccess: async () => ({ token: scope, reason: 'ok', provider }),
+    getWorkspaceAccessToken: async () => scope,
     agentStatusStore: {},
     dispatchQueueStore: {},
     workspaceFromUrl: (req, res, next) => next(),
@@ -1124,5 +1128,256 @@ describe('Jira-backed proxy — PARTIAL_WRITE reporting (LIN-2012)', () => {
     assert.equal(body.context.failed, 'stateId');
     assert.equal((await stored('ENG-10')).fields.summary, 'New title', 'the field write actually landed on this lane too');
     assert.equal(warnMock.mock.callCount(), 1, 'the provider-level warn is the only audit trail this lane has');
+  });
+});
+
+// =============================================================================
+// LIN-4648 decision 7: a change made through Harbour dirties every page copy of the workspace (all accounts, all teams)
+// and refreshes one key only, the writer's own unscoped copy, when the write site holds the writer's workspace (a session
+// write). An agent API write holds a call scope, not a workspace, so it only dirties. A refused write changes nothing.
+// =============================================================================
+describe('LIN-4648: a Jira write through Harbour dirties every page copy of the workspace', () => {
+  let holder;
+  let refreshCalls;
+  let restore;
+  const seedCopies = (urlKey) => {
+    const raw = { issues: [], teams: [], projects: [], selectedTeamId: null, truncated: false, failedTiers: [], degradedSources: [], stateMock: false, pageCopy: true };
+    for (const [accountId, teamId] of [['u1', null], ['u1', 'ENG'], ['someone-else', null]]) {
+      assert.equal(holder.writePage({ urlKey, accountId, teamId }, raw, { generation: holder.generationOf(urlKey) }).written, true);
+    }
+  };
+  const dirtyOf = (urlKey) => [['u1', null], ['u1', 'ENG'], ['someone-else', null]]
+    .map(([accountId, teamId]) => holder.pageStateOf({ urlKey, accountId, teamId }).dirty);
+
+  beforeEach(async () => {
+    const { createTaskFactsHolder, createWorkspaceChangeHandler } = await import('../../lib/task-facts-holder.js');
+    const { setWorkspaceChangeListener } = await import('../../lib/tracker-changes.js');
+    holder = createTaskFactsHolder();
+    refreshCalls = [];
+    const refresh = { page: (args) => { refreshCalls.push({ urlKey: args.urlKey, accountId: args.accountId, teamId: args.teamId }); return { started: true }; } };
+    const previous = setWorkspaceChangeListener(createWorkspaceChangeHandler({ holder, refresh, servesPageCopy: () => true }));
+    restore = () => setWorkspaceChangeListener(previous);
+    seedCopies('acme-jira');
+  });
+  afterEach(() => restore());
+
+  test('agent API PATCH (title): every copy is dirty; no refresh starts (the agent holds no workspace)', async () => {
+    const { status } = await call(buildApp(), 'PATCH', '/api/proxy/issues/ENG-10', { title: 'Renamed by an agent' });
+    assert.equal(status, 200);
+    assert.deepEqual(dirtyOf('acme-jira'), [true, true, true]);
+    assert.deepEqual(refreshCalls, []);
+  });
+
+  test('agent API comment: every copy is dirty', async () => {
+    const { status } = await call(buildApp(), 'POST', '/api/proxy/issues/ENG-10/comments', { body: 'A note from the agent' });
+    assert.equal(status, 201);
+    assert.deepEqual(dirtyOf('acme-jira'), [true, true, true]);
+  });
+
+  test('a refused agent API write (422) changes nothing and dirties nothing', async () => {
+    const { status } = await call(buildApp(), 'PATCH', '/api/proxy/issues/ENG-13', { stateId: 'todo' });
+    assert.equal(status, 422);
+    assert.deepEqual(dirtyOf('acme-jira'), [false, false, false]);
+  });
+
+  test('session PATCH (title): every copy is dirty, and only the writer\'s own unscoped copy refreshes', async () => {
+    const app = express();
+    app.use(express.json());
+    app.use((req, _res, next) => { req.session = { accountId: 'u1' }; next(); });
+    app.use(buildWorkspaceApiApp());
+    const { status } = await call(app, 'PATCH', '/workspace/acme-jira/api/issues/ENG-10', { title: 'Renamed by the person' });
+    assert.equal(status, 200);
+    assert.deepEqual(dirtyOf('acme-jira'), [true, true, true]);
+    assert.deepEqual(refreshCalls, [{ urlKey: 'acme-jira', accountId: 'u1', teamId: null }]);
+  });
+
+  // ---------------------------------------------------------------------------
+  // One route witness per write site (LIN-4648 close-out: the scan in lin-4648-write-sites.test.js only counts marks, so
+  // removing any one mark alone stayed green for these). Each drives the real route, then asserts every copy is dirty.
+  // ---------------------------------------------------------------------------
+  const sessionApp = () => {
+    const app = express();
+    app.use(express.json());
+    app.use((req, _res, next) => { req.session = { accountId: 'u1' }; next(); });
+    app.use(buildWorkspaceApiApp());
+    return app;
+  };
+  const transitionFails = () => {
+    fake.doTransition = async () => {
+      const err = new Error('Jira API POST .../transitions failed: rate limited');
+      err.status = 429;
+      throw err;
+    };
+  };
+  const rereadFailsAfterCreate = () => {
+    fake.getIssue = async () => {
+      const err = new Error('Jira API GET issue failed: rate limited');
+      err.status = 429;
+      throw err;
+    };
+  };
+
+  test('agent API create (routes/proxy-writes.js, POST /api/proxy/issues): every copy is dirty, no refresh', async () => {
+    const { status } = await call(buildApp(), 'POST', '/api/proxy/issues', { teamId: 'ENG', title: 'Filed by an agent' });
+    assert.equal(status, 201);
+    assert.deepEqual(dirtyOf('acme-jira'), [true, true, true]);
+    assert.deepEqual(refreshCalls, []);
+  });
+
+  test('agent API description append (routes/proxy-writes.js editDescription): every copy is dirty', async () => {
+    const { status } = await call(buildApp(), 'POST', '/api/proxy/issues/ENG-10/description/append', { block: 'One more line.' });
+    assert.equal(status, 200);
+    assert.deepEqual(dirtyOf('acme-jira'), [true, true, true]);
+  });
+
+  test('agent API partial write (routes/proxy-writes.js fail): the field write landed, so every copy is dirty', async () => {
+    transitionFails();
+    const { status, body } = await call(buildApp(), 'PATCH', '/api/proxy/issues/ENG-10', { title: 'New title', stateId: 'in-progress' });
+    assert.equal(status, 429);
+    assert.equal(body.code, 'PARTIAL_WRITE');
+    assert.deepEqual(dirtyOf('acme-jira'), [true, true, true]);
+  });
+
+  test('session comment (routes/workspace-api-issue-write.js): every copy is dirty, the writer\'s own unscoped copy refreshes', async () => {
+    const { status } = await call(sessionApp(), 'POST', '/workspace/acme-jira/api/comments/ENG-10', { body: 'A note from the person' });
+    assert.equal(status, 201);
+    assert.deepEqual(dirtyOf('acme-jira'), [true, true, true]);
+    assert.deepEqual(refreshCalls, [{ urlKey: 'acme-jira', accountId: 'u1', teamId: null }]);
+  });
+
+  test('session create (routes/workspace-api-issue-write.js): a task made through Harbour dirties every copy, so it is on the next Home', async () => {
+    const { status } = await call(sessionApp(), 'POST', '/workspace/acme-jira/api/issues', { teamId: 'ENG', title: 'Filed by the person' });
+    assert.equal(status, 201);
+    assert.deepEqual(dirtyOf('acme-jira'), [true, true, true]);
+    assert.deepEqual(refreshCalls, [{ urlKey: 'acme-jira', accountId: 'u1', teamId: null }]);
+  });
+
+  test('session create, partial (the issue was made, its confirming re-read failed): every copy is dirty', async (t) => {
+    t.mock.method(console, 'warn', () => {});
+    rereadFailsAfterCreate();
+    const { status, body } = await call(sessionApp(), 'POST', '/workspace/acme-jira/api/issues', { teamId: 'ENG', title: 'Filed, re-read fails' });
+    assert.equal(status, 500, JSON.stringify(body));
+    assert.equal(body.code, 'PARTIAL_WRITE');
+    assert.equal(body.retryable, false, 'the create landed: a retry would file a duplicate');
+    assert.deepEqual(dirtyOf('acme-jira'), [true, true, true]);
+    assert.deepEqual(refreshCalls, [{ urlKey: 'acme-jira', accountId: 'u1', teamId: null }]);
+  });
+
+  test('session PATCH, partial (routes/workspace-api-issue-write.js): the field write landed, so every copy is dirty', async (t) => {
+    t.mock.method(console, 'warn', () => {});
+    transitionFails();
+    const { status, body } = await call(sessionApp(), 'PATCH', '/workspace/acme-jira/api/issues/ENG-10', { title: 'New title', stateId: 'in-progress' });
+    assert.equal(status, 429);
+    assert.equal(body.code, 'PARTIAL_WRITE');
+    assert.deepEqual(dirtyOf('acme-jira'), [true, true, true]);
+    assert.deepEqual(refreshCalls, [{ urlKey: 'acme-jira', accountId: 'u1', teamId: null }]);
+  });
+});
+
+// =============================================================================
+// The write routes Jira does not implement (comment edit and delete, relations, labels) are witnessed on a stand-in
+// provider that does, through the same real routes: the route's mark is what is under test, not the provider.
+// =============================================================================
+describe('LIN-4648: the agent API writes Jira does not offer also dirty every page copy', () => {
+  const STUB = 'lin4648-write-stub';
+  const COMMENT = '44444444-4444-4444-4444-444444444444';
+  const RELATION = '33333333-3333-3333-3333-333333333333';
+  const LABEL = '55555555-5555-5555-5555-555555555555';
+  let holder;
+  let restore;
+  let refuse;
+  let savedStub;
+
+  class StubProvider extends ProviderInterface {
+    constructor() { super(); this.name = STUB; }
+    async issueWriteGuard(_token, id) { return { id, trashed: false }; }
+    async issueLabels(_token, id) { return { id, trashed: false, labels: { nodes: [{ id: LABEL }] } }; }
+    async updateIssueLabels(_token, id, ids) {
+      if (refuse) return { success: false };
+      return { success: true, issue: { id, identifier: id, labels: { nodes: ids.map((x) => ({ id: x })) } } };
+    }
+    async updateComment(_token, id, body) { return refuse ? { success: false } : { success: true, comment: { id, body } }; }
+    async deleteComment() { return refuse ? { success: false } : { success: true }; }
+    async createRelation(_token, id, { type, relatedIssueId }) { return refuse ? { success: false } : { success: true, relation: { id: RELATION, type, issueId: id, relatedIssueId } }; }
+    async deleteRelation() { return refuse ? { success: false } : { success: true }; }
+    async addLabel() { return { success: true }; }
+    async removeLabel() { return { success: true }; }
+  }
+
+  const dirtyOf = () => [['u1', null], ['u1', 'ENG'], ['someone-else', null]]
+    .map(([accountId, teamId]) => holder.pageStateOf({ urlKey: 'acme-jira', accountId, teamId }).dirty);
+  const app = () => buildApp(undefined, { provider: STUB, scope: 'stub-token' });
+
+  beforeEach(async () => {
+    const { createTaskFactsHolder, createWorkspaceChangeHandler } = await import('../../lib/task-facts-holder.js');
+    const { setWorkspaceChangeListener } = await import('../../lib/tracker-changes.js');
+    holder = createTaskFactsHolder();
+    refuse = false;
+    savedStub = getProvider(STUB);
+    registerProvider(new StubProvider());
+    const refresh = { page: () => ({ started: true }) };
+    const previous = setWorkspaceChangeListener(createWorkspaceChangeHandler({ holder, refresh, servesPageCopy: () => true }));
+    restore = () => setWorkspaceChangeListener(previous);
+    const raw = { issues: [], teams: [], projects: [], selectedTeamId: null, truncated: false, failedTiers: [], degradedSources: [], stateMock: false, pageCopy: true };
+    for (const [accountId, teamId] of [['u1', null], ['u1', 'ENG'], ['someone-else', null]]) {
+      assert.equal(holder.writePage({ urlKey: 'acme-jira', accountId, teamId }, raw, { generation: holder.generationOf('acme-jira') }).written, true);
+    }
+  });
+  afterEach(() => {
+    restore();
+    if (savedStub) registerProvider(savedStub);
+  });
+
+  test('comment delete (DELETE /api/proxy/issues/:id/comments/:commentId)', async () => {
+    const { status } = await call(app(), 'DELETE', `/api/proxy/issues/ENG-10/comments/${COMMENT}`);
+    assert.equal(status, 200);
+    assert.deepEqual(dirtyOf(), [true, true, true]);
+  });
+
+  test('comment edit (PATCH /api/proxy/issues/:id/comments/:commentId)', async () => {
+    const { status } = await call(app(), 'PATCH', `/api/proxy/issues/ENG-10/comments/${COMMENT}`, { body: 'Edited by an agent' });
+    assert.equal(status, 200);
+    assert.deepEqual(dirtyOf(), [true, true, true]);
+  });
+
+  test('relation create (POST /api/proxy/issues/:id/relations)', async () => {
+    const { status } = await call(app(), 'POST', '/api/proxy/issues/ENG-10/relations', { type: 'blocks', relatedIssueId: 'ENG-11' });
+    assert.equal(status, 201);
+    assert.deepEqual(dirtyOf(), [true, true, true]);
+  });
+
+  test('relation delete (DELETE /api/proxy/issues/:id/relations/:relationId)', async () => {
+    const { status } = await call(app(), 'DELETE', `/api/proxy/issues/ENG-10/relations/${RELATION}`);
+    assert.equal(status, 200);
+    assert.deepEqual(dirtyOf(), [true, true, true]);
+  });
+
+  test('label add (POST /api/proxy/issues/:id/labels)', async () => {
+    const other = '66666666-6666-6666-6666-666666666666';
+    const { status } = await call(app(), 'POST', '/api/proxy/issues/ENG-10/labels', { labelId: other });
+    assert.equal(status, 200);
+    assert.deepEqual(dirtyOf(), [true, true, true]);
+  });
+
+  test('label remove (DELETE /api/proxy/issues/:id/labels/:labelId)', async () => {
+    const { status } = await call(app(), 'DELETE', `/api/proxy/issues/ENG-10/labels/${LABEL}`);
+    assert.equal(status, 200);
+    assert.deepEqual(dirtyOf(), [true, true, true]);
+  });
+
+  test('each of these writes, refused by the provider, dirties nothing', async () => {
+    refuse = true;
+    const calls = [
+      ['DELETE', `/api/proxy/issues/ENG-10/comments/${COMMENT}`],
+      ['PATCH', `/api/proxy/issues/ENG-10/comments/${COMMENT}`, { body: 'x' }],
+      ['POST', '/api/proxy/issues/ENG-10/relations', { type: 'blocks', relatedIssueId: 'ENG-11' }],
+      ['DELETE', `/api/proxy/issues/ENG-10/relations/${RELATION}`],
+      ['POST', '/api/proxy/issues/ENG-10/labels', { labelId: '66666666-6666-6666-6666-666666666666' }],
+    ];
+    for (const [method, path, body] of calls) {
+      const { status } = await call(app(), method, path, body);
+      assert.ok(status >= 400, `${method} ${path} must be refused, got ${status}`);
+    }
+    assert.deepEqual(dirtyOf(), [false, false, false]);
   });
 });
