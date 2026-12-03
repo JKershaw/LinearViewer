@@ -17,6 +17,12 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
   for one pick. The pickers' `data-submit-once` (`public/form-behaviours.js`) stops a double click only; no-JS, retries
   and two tabs still reach the server twice, and each run makes its own container, owner edge and referent (LIN-3192,
   server side left open by decision). Code there must not assume one POST per pick.
+- "PAT mode is on" is one test, `patToken` in `lib/pat-session.js`: the middleware, the production boot refusal
+  (`assertNoPATInProduction`, LIN-4073) and `server.js` all ask it, so what production refuses is exactly what would
+  sign a visitor in as the token's owner. A new reader of LINEAR_ACCESS_TOKEN calls `patToken`, never the env var
+  (`tests/unit/lin-4073-pat-production-guard.test.js` fails on `process.env.LINEAR_ACCESS_TOKEN` in `server.js`). A test
+  that boots `server.js` takes its port and wait helpers from `tests/unit/helpers/server-boot.js`, and points
+  `DOTENV_CONFIG_PATH` at a missing file so a developer's `.env` token cannot leak in.
 - A per-workspace map in `lib/user-preferences.js` that one request may write beside another (the team and assignee
   filters) goes through `setWorkspaceMapEntry`, one key per write: two overlapping whole-document read-merge-writes for
   one account lose one (LIN-4643, reproduced on real MangoDB). The urlKey becomes a dotted path, so it must pass

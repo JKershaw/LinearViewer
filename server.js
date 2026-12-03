@@ -135,7 +135,7 @@ import { refreshJiraAccessToken, isJiraOAuthConfigured } from './lib/providers/j
 import { createWorkspaceRoutes } from './routes/workspace.js'
 import { createHeldConnectionRoutes } from './routes/held-connection.js'
 import { createAccountMergeRoutes } from './routes/account-merge.js'
-import { createEnsurePATSession } from './lib/pat-session.js'
+import { createEnsurePATSession, assertNoPATInProduction, patToken } from './lib/pat-session.js'
 import { createEmailAuthRoutes, accountHomeRedirect } from './routes/email-auth.js'
 import { createEmailTransport } from './lib/email-transport.js'
 import { MagicLinkStore, MAGIC_LINK_COLLECTION } from './lib/email-auth.js'
@@ -247,9 +247,12 @@ const oauthEnvVars = ['LINEAR_CLIENT_ID', 'LINEAR_CLIENT_SECRET', 'LINEAR_REDIRE
 
 // SESSION_SECRET (LIN-619): production refuses to start without a real secret.
 // Other environments fall back to the public default, with a warning.
+// LINEAR_ACCESS_TOKEN (LIN-4073): production refuses to start with one set, since
+// PAT auto-login would sign every signed-out visitor in as its owner.
 let sessionSecret;
 try {
   sessionSecret = resolveSessionSecret(process.env);
+  assertNoPATInProduction(process.env);
 } catch (err) {
   console.error(err.message);
   process.exit(1);
@@ -286,7 +289,7 @@ if (process.env.NODE_ENV !== 'test') {
 }
 
 // Personal Access Token mode: auto-authenticate without OAuth
-if (process.env.LINEAR_ACCESS_TOKEN) {
+if (patToken()) {
   console.log('PAT mode: LINEAR_ACCESS_TOKEN is set. Users will be auto-authenticated.');
 }
 
@@ -1330,6 +1333,7 @@ function getOpenRouterSource(req) {
 // PAT (Personal Access Token) Auto-Login Middleware
 // =============================================================================
 // When LINEAR_ACCESS_TOKEN is set and the user has no session, auto-create one.
+// Local development only: production refuses to boot with the token set (LIN-4073).
 
 // LIN-3382 (S1.2 of LIN-2954): the ONE urlKey resolver every workspace-creation
 // path asks for a workspace key. Built once here, ABOVE the PAT middleware, and
@@ -2433,7 +2437,7 @@ app.get('/', (req, res) => {
 
   // Show setup notice on localhost when nothing is configured
   const isLocalhost = ['localhost', '127.0.0.1'].some(h => req.get('host')?.startsWith(h))
-  const hasNoAuth = !process.env.LINEAR_ACCESS_TOKEN && oauthEnvVars.some(v => !process.env[v])
+  const hasNoAuth = !patToken() && oauthEnvVars.some(v => !process.env[v])
   const setupNotice = (isLocalhost && hasNoAuth) ? 'setup' : null
 
   // Unauthenticated users see the bespoke Harbour showcase landing (LIN-980).
