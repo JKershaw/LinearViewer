@@ -176,6 +176,69 @@ describe('WorkspacePreferencesStore.setTraceRetentionDays writes one key', () =>
     assert.equal(features.modelRoutingProxyWrites, true);
   });
 
+  // Witness for the one-key write (finding-d317c8f5). A whole-document
+  // setTraceRetentionDays (read, merge, save) fails this: the feature write that lands
+  // right after its read is overwritten by the stale document it then saves.
+  test('a features write landing between a stale read and the retention write is kept', async () => {
+    await prefs.saveWorkspacePreferences('w', { modelId: 'm', features: { periodicals: true } });
+    const racing = new WorkspacePreferencesStore({ collection: prefsCollection });
+    const realGet = racing.getWorkspacePreferences.bind(racing);
+    let raced = false;
+    const toggle = () => setWorkspaceFeature({ urlKey: 'w', featureKey: 'modelRoutingProxyWrites', enabled: true, store: prefs });
+    racing.getWorkspacePreferences = async (urlKey) => {
+      const stale = await realGet(urlKey);
+      raced = true;
+      await toggle();
+      return stale;
+    };
+    await racing.setTraceRetentionDays('w', 90);
+    // A one-key write never reads, so nothing interleaves; the toggle then simply lands after.
+    if (!raced) await toggle();
+    const p = await prefs.getWorkspacePreferences('w');
+    assert.equal(p.traceRetentionDays, 90);
+    assert.equal(p.modelId, 'm');
+    assert.equal(p.features.modelRoutingProxyWrites, true);
+    assert.equal(p.features.periodicals, true);
+  });
+
+  // The other direction (finding-bb4cd702): a feature toggle must not put back the
+  // retention it read. Putting back a longer time is harmless; putting back a shorter one
+  // makes the next sweep delete by it.
+  test('a retention save landing between a feature toggle\'s read and write is kept', async () => {
+    await prefs.setTraceRetentionDays('w', 30);
+    const racing = new WorkspacePreferencesStore({ collection: prefsCollection });
+    const realGet = racing.getWorkspacePreferences.bind(racing);
+    let raced = false;
+    racing.getWorkspacePreferences = async (urlKey) => {
+      const stale = await realGet(urlKey);
+      raced = true;
+      await prefs.setTraceRetentionDays('w', 365);
+      return stale;
+    };
+    assert.equal(await setWorkspaceFeature({ urlKey: 'w', featureKey: 'periodicals', enabled: true, store: racing }), true);
+    if (!raced) await prefs.setTraceRetentionDays('w', 365);
+    const p = await prefs.getWorkspacePreferences('w');
+    assert.equal(p.traceRetentionDays, 365);
+    assert.equal(p.features.periodicals, true);
+  });
+
+  test('each writer sets exactly its own key', async () => {
+    const calls = [];
+    const spy = { updateOne: (...a) => { calls.push(a[1]); return prefsCollection.updateOne(...a); } };
+    const store = new WorkspacePreferencesStore({ collection: Object.assign(Object.create(prefsCollection), spy) });
+    await store.setTraceRetentionDays('w', 90);
+    await setWorkspaceFeature({ urlKey: 'w', featureKey: 'periodicals', enabled: true, store });
+    assert.deepEqual(Object.keys(calls[0].$set), ['preferences.traceRetentionDays', 'updatedAt']);
+    assert.deepEqual(Object.keys(calls[1].$set), ['preferences.features.periodicals', 'updatedAt']);
+  });
+
+  test('a feature key that is not a plain name is refused, with no write', async () => {
+    for (const bad of ['', 'a.b', '$x', undefined, 7]) {
+      assert.equal(await setWorkspaceFeature({ urlKey: 'w', featureKey: bad, enabled: true, store: prefs }), false);
+    }
+    assert.equal(await prefsCollection.countDocuments({}), 0);
+  });
+
   test('null is forever, and a forever workspace is not listed for the sweep', async () => {
     await prefs.setTraceRetentionDays('w', 30);
     assert.deepEqual(await prefs.listTraceRetentionSettings(), [{ urlKey: 'w', days: 30 }]);

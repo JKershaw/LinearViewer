@@ -42,7 +42,16 @@ export function memoryCollection({ unique = [] } = {}) {
         doc = { _id: query._id, ...(update.$setOnInsert || {}) };
         docs.push(doc);
       }
-      Object.assign(doc, structuredClone(update.$set || {}));
+      // A dotted key reaches into a nested object, as MongoDB's $set does (setWorkspaceFeature writes one key).
+      for (const [path, value] of Object.entries(structuredClone(update.$set || {}))) {
+        const parts = path.split('.');
+        let node = doc;
+        for (const part of parts.slice(0, -1)) {
+          if (node[part] === null || typeof node[part] !== 'object') node[part] = {};
+          node = node[part];
+        }
+        node[parts[parts.length - 1]] = value;
+      }
       return { matchedCount: 1 };
     },
     async deleteOne(query) {

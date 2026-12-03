@@ -47,7 +47,7 @@ import { jsonError } from '../lib/errors.js';
 import { isValidIssueId } from '../lib/workspace.js';
 import { isWellFormedTaskShareToken } from '../lib/task-share-store.js';
 import { maskSecretsInHtml } from '../lib/mask-secrets-in-html.js';
-import { resolveOwnerMintRefusal } from '../lib/owner-mint-refusals.js';
+import { resolveOwnerMintRefusal, sendOwnerRefusal } from '../lib/owner-mint-refusals.js';
 import { readOwnerSeamStatus } from '../lib/workspace-owner.js';
 import { pageStatusOf } from '../lib/task-state.js';
 import { withoutSpend } from '../lib/task-timeline.js';
@@ -78,11 +78,7 @@ function shareItem(record) {
 
 function ownerRefusalResponse(res, refusal, workspace) {
   console.warn(`Task share refused: ${refusal.code} (urlKey=${workspace.urlKey}) — LIN-3330`);
-  return jsonError(res, refusal.status, refusal.error, {
-    code: refusal.code,
-    category: refusal.category,
-    retryable: refusal.retryable,
-  });
+  return sendOwnerRefusal(res, refusal);
 }
 
 /**

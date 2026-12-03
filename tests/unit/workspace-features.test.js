@@ -48,7 +48,16 @@ function createMockCollection() {
         doc = { _id: query._id, ...(update.$setOnInsert || {}) };
         docs.push(doc);
       }
-      Object.assign(doc, update.$set || {});
+      // Dotted keys reach into nested objects, as MongoDB's $set does (setWorkspaceFeature writes one key).
+      for (const [path, value] of Object.entries(update.$set || {})) {
+        const parts = path.split('.');
+        let node = doc;
+        for (const part of parts.slice(0, -1)) {
+          if (node[part] === null || typeof node[part] !== 'object') node[part] = {};
+          node = node[part];
+        }
+        node[parts[parts.length - 1]] = value;
+      }
       return { matchedCount: 1 };
     },
     async deleteOne(query) {
