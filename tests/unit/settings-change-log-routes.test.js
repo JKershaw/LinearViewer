@@ -470,3 +470,33 @@ describe('the retired size-of-the-move setting', () => {
     assert.equal('sizePolicy' in (await getWorkspaceFeatures({ urlKey: 'alpha', store: fx.preferencesStore })), false);
   });
 });
+
+// LIN-3589: `?error=` is read from CHANGE_ERRORS by an own-property lookup. A code that names an
+// Object.prototype member (`constructor`, `__proto__`, `toString`) is an unknown code like any other:
+// no error line, never the inherited member (a function's source, or `[object Object]`).
+describe('an ?error= code that names a prototype member shows no error line (LIN-3589)', () => {
+  const page = async (area, code) => (await fetch(`${base}/workspace/alpha/settings/${area}?error=${encodeURIComponent(code)}`)).text();
+  // The text of the area's error line (statusLine's <span>), or null when the page draws none.
+  const errorLine = (html, testid) => new RegExp(`data-testid="${testid}"><span>([^<]*)</span>`).exec(html)?.[1] ?? null;
+  const AREAS = [['change-log', 'settings-flash'], ['running', 'settings-flash'], ['agent-access', 'settings-flash'], ['models', 'models-error']];
+  const PROTO_CODES = ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf'];
+
+  test('a known code still shows its message on every area that reads it (the control)', async () => {
+    for (const [area, testid] of AREAS) {
+      assert.match(errorLine(await page(area, 'conflict'), testid) || '', /undo would overwrite it/, area);
+    }
+  });
+
+  test('?error=constructor on the Change log renders no error line, as an unknown code does', async () => {
+    assert.equal(errorLine(await page('change-log', 'nope'), 'settings-flash'), null, 'an unknown code draws none');
+    assert.equal(errorLine(await page('change-log', 'constructor'), 'settings-flash'), null);
+  });
+
+  test('every prototype key, on every area that reads ?error=, renders no error line', async () => {
+    for (const code of PROTO_CODES) {
+      for (const [area, testid] of AREAS) {
+        assert.equal(errorLine(await page(area, code), testid), null, `${area}?error=${code}`);
+      }
+    }
+  });
+});
