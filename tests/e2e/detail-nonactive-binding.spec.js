@@ -180,8 +180,8 @@ test.describe('Sibling id-scoped routes on a non-active (Jira) binding (LIN-1904
 
     // Landed on the Jira binding's own task-edit page…
     await expect(page.locator('[data-testid="task-edit-title"]')).toHaveValue('Jira task to do');
-    // …with NO priority control. Jira's priority is unmapped, so `ui.priority`
-    // is false and rendering the <select> would invite a value the provider
+    // …with NO priority control. Jira's priority is read but never written
+    // back (LIN-4641; D3), so `ui.priority` is false and rendering the <select> would invite a value the provider
     // silently drops (D3). The workspace's ACTIVE provider here is local,
     // whose `ui.priority` is not false — so this passes only because the page
     // reads `ui` off the per-binding provider, which is the merge resolution

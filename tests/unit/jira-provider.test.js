@@ -354,7 +354,7 @@ describe('JiraProvider capability profile', () => {
     assert.equal(p.ui.comments, true)
     assert.equal(p.ui.estimates, false)
     assert.equal(p.ui.subtasks, true)
-    assert.equal(p.ui.priority, false, 'priority is unmapped (D3) — the edit form must hide the control')
+    assert.equal(p.ui.priority, false, 'priority is read (LIN-4641) but never written back (D3) — the edit form must hide the control')
   })
 
   test('ui.issueDetail / .relations / .search are all false (LIN-2804 review Finding 1) — no dispatch-prompt read hint should assume Jira has any of the three', () => {
