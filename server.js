@@ -135,7 +135,7 @@ import { refreshJiraAccessToken, isJiraOAuthConfigured } from './lib/providers/j
 import { createWorkspaceRoutes } from './routes/workspace.js'
 import { createHeldConnectionRoutes } from './routes/held-connection.js'
 import { createAccountMergeRoutes } from './routes/account-merge.js'
-import { createEnsurePATSession } from './lib/pat-session.js'
+import { createEnsurePATSession, assertNoPATInProduction } from './lib/pat-session.js'
 import { createEmailAuthRoutes, accountHomeRedirect } from './routes/email-auth.js'
 import { createEmailTransport } from './lib/email-transport.js'
 import { MagicLinkStore, MAGIC_LINK_COLLECTION } from './lib/email-auth.js'
@@ -247,9 +247,12 @@ const oauthEnvVars = ['LINEAR_CLIENT_ID', 'LINEAR_CLIENT_SECRET', 'LINEAR_REDIRE
 
 // SESSION_SECRET (LIN-619): production refuses to start without a real secret.
 // Other environments fall back to the public default, with a warning.
+// LINEAR_ACCESS_TOKEN (LIN-4073): production refuses to start with one set, since
+// PAT auto-login would sign every signed-out visitor in as its owner.
 let sessionSecret;
 try {
   sessionSecret = resolveSessionSecret(process.env);
+  assertNoPATInProduction(process.env);
 } catch (err) {
   console.error(err.message);
   process.exit(1);
