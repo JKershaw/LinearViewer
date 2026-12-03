@@ -55,3 +55,6 @@
   200. `_epicsForProjects` adds a `mine` pass (`assignee = currentUser()`, open only) so their own are read in full. A
   cut pass is named in `cappedTiers`, a thrown one in `failedTiers`, never both; read the cap off the raw array before
   any map (`lib/providers/jira/index.js`). (LIN-4657.)
+- A test stub that routes Jira passes by JQL substring must test `assignee = currentUser()` first: the `mine` JQL
+  carries `statusCategory != "Done"`, which misses `statusCategory = "Done"` only by its `!`, and a looser match would
+  answer it as the done pass (`tests/unit/lin-4657-jira-own-tasks.test.js` `routingStub`). (LIN-4657.)
