@@ -308,13 +308,9 @@ describe('the wiring: who may write, and who may refresh (LIN-4068 D4, B2; LIN-4
   };
 
   test('fetchAndPrepareProjects writes nothing: its callers hand the result to the holder’s gate', () => {
-    // LIN-4648: the fetch is the raw read then the preparation; neither step writes, and the preparation captures the set.
-    const server = read('server.js');
-    for (const name of ['fetchAndPrepareProjects', 'fetchRawProjects', 'prepareProjects']) {
-      const body = functionSource(server, name);
-      assert.ok(!/taskFacts|writeTaskFacts|refreshTaskFacts/.test(body), `${name} returns its result and makes no holder write`);
-    }
-    assert.match(functionSource(server, 'prepareProjects'), /const stateIssues = issues;/, 'the set is captured before the assignee filter');
+    const body = functionSource(read('server.js'), 'fetchAndPrepareProjects');
+    assert.ok(!/taskFacts|writeTaskFacts|refreshTaskFacts/.test(body), 'the fetch returns stateIssues and no holder write');
+    assert.match(body, /const stateIssues = issues;/, 'the set is captured before the assignee filter');
   });
 
   test('the refresh trigger is not handed to the task-page loader, the share router, or the Sessions fold', () => {
