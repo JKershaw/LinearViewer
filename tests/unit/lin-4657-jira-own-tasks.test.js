@@ -239,6 +239,11 @@ describe('LIN-4657 witness: capped is not failed', () => {
 
   test('every name a read reports is one of the fixed words', async () => {
     assert.deepEqual([...JIRA_READ_TIERS], ['in-progress', 'to-do', 'done', 'epics', 'mine', 'projects'])
+    // The list is derived from the same table the passes are named from, so what a read reports is always inside it.
+    const result = await provider(routingStub({ mine: async () => capped() })).fetchProjects(scope)
+    for (const name of [...result.cappedTiers, ...result.failedTiers]) {
+      assert.ok(JIRA_READ_TIERS.includes(name), `${name} is not in JIRA_READ_TIERS`)
+    }
   })
 })
 
