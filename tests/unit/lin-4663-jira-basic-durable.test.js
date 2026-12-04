@@ -515,3 +515,30 @@ describe('the Basic-shape predicate is the one discriminator', () => {
     assert.equal(sessionHoldsJiraBasicToken({ workspaces: [w] }), true);
   });
 });
+
+describe('the test fixtures seed Jira Basic connection-backed (routes/test.js)', () => {
+  // CI found this (E2E shard 1, detail-nonactive-binding after connection-backed-fixtures): in one browser context a
+  // local seed with a connection-backed OAuth Jira extra links onto the SAME account's Jira Connection under another
+  // workspace's referent, so a later Basic seed met a referenced OAuth grant (production rightly refuses that).
+  test('a Basic seed starts the (account, site) Connection over, even when another seed left a referenced OAuth grant', async () => {
+    const { createTestRoutes } = await import('../../routes/test.js');
+    const { LocalStore } = await import('../../lib/local-store.js');
+    const w = world();
+    const router = createTestRoutes({ ...w.stores, localStore: new LocalStore({ collection: w.db.collection('local-issues') }), resetKeyState: async () => {} });
+    let session;
+    const context = () => { session = {}; Object.defineProperty(session, 'save', { value: (cb) => cb?.() }); };
+    const post = async (path, body) => {
+      const res = { statusCode: 200, body: null, status(c) { this.statusCode = c; return this; }, json(b) { this.body = b; return this; }, send(b) { this.body = b; return this; }, redirect() { return this; }, type() { return this; }, set() { return this; }, end() { return this; } };
+      await getHandler(router, 'post', path)({ query: {}, body, session }, res);
+      return res;
+    };
+    context();
+    assert.equal((await post('/test/set-jira-session', {})).statusCode, 200);
+    const oauthExtra = { provider: 'jira', scope: SITE, connectionBacked: true, refreshToken: 'r', credentials: { token: 'a', authType: 'oauth', cloudId: 'c', tokenExpiresAt: Date.now() + 3600_000 } };
+    assert.equal((await post('/test/set-local-session', { urlKey: 'local-workspace', extraBindings: [oauthExtra] })).statusCode, 200);
+    context();
+    const res = await post('/test/set-jira-session', {});
+    assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+    assert.equal(res.body.connectionBacked, true);
+  });
+});
