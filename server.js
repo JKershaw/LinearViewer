@@ -3531,6 +3531,9 @@ async function getNorthStarDocVersionForWorkspace(urlKey, accountId) {
 // ticket-write seams call (fire-and-forget). The polling sweep was retired in
 // LIN-3399: a tracker-side close with no Harbour write is LIN-3403's, not ours.
 // Closes rows and withdraws decisions only for a ticket whose state type is terminal.
+// LIN-4671: the same write ends the waits it unblocks (`blocker-cleared`): each seam passes
+// `readRelations` (`relationsReaderFor(provider, scope)`, built per write because only the
+// seam holds the provider and the call scope); a provider without relations passes none.
 const onTicketWrite = createOnTicketWrite({
   dispatchStore: dispatchQueueStore,
   recordsStore,

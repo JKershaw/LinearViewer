@@ -27,6 +27,7 @@ import { resolveIssueBinding } from '../lib/workspace.js';
 import { resolveStateRef } from '../lib/proxy-ref-resolver.js';
 import { requestFeatureFlags } from '../lib/run-controls.js';
 import { workspaceChanged } from '../lib/tracker-changes.js';
+import { relationsReaderFor } from '../lib/ticket-close-closer.js';
 
 // ===========================================================================
 // Close-out helpers (LIN-3248, P3 of LIN-2949)
@@ -239,7 +240,7 @@ export function registerRunEvidenceRoutes(router, { workspaceFromUrl, dispatchQu
       // re-fires. `defaultMarkDone` returns `{success, issue}`; the helper unwraps.
       if (onTicketWrite) {
         void Promise.resolve()
-          .then(() => onTicketWrite({ urlKey: workspace.urlKey, written, readBack: () => provider.fetchIssueContext(callScope, issueIdentifier) }))
+          .then(() => onTicketWrite({ urlKey: workspace.urlKey, written, readBack: () => provider.fetchIssueContext(callScope, issueIdentifier), readRelations: relationsReaderFor(provider, callScope) }))
           .catch(e => console.error('[ticket-closer] seam 3 failure:', e?.message || e));
       }
       const stamped = await stampMergeDone(workspace, mergedEvent, { doneAt: new Date(), doneError: null });

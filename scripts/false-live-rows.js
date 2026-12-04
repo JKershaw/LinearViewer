@@ -48,7 +48,11 @@
  * ticket that is not terminal now (reported as "non-terminal now (reopened or
  * false close)", unsplit, because Linear clears completedAt on reopen: it only
  * counts toward target 0 once the issue read can show it was never terminal);
- * the same test on question records a ticket closer ended "ticket closed" (LIN-4538).
+ * the same test on question records a ticket closer ended "ticket closed" (LIN-4538);
+ * `superseded` with no root run taken on its step's ticket by the stamp (LIN-4670); `blocker-cleared` on a step whose
+ * root ticket has a declared blocker that is not terminal now (LIN-4671; read through the proxy's relations read, so a
+ * blocker reopened since the stamp counts too: unsplit, as `ticket-closed`'s reopen is; an unreadable ticket is
+ * `unknown`).
  *
  * Paired measure (LIN-3433, slice I of LIN-3358). c1, c2, c4 and the false-close
  * lines are unchanged:
@@ -84,7 +88,7 @@ import { getLoopsForWorkspace } from '../lib/pipeline-loops.js';
 import { RecordsStore, RECORDS_COLLECTION, REFS_COLLECTION, QUERY_LOG_COLLECTION } from '../lib/records-store.js';
 import { questionFacts, openQuestionFacts, TICKET_CLOSED_QUESTION_REASON } from '../lib/records/question-facts.js';
 import { questionStandingOf } from '../lib/records/question-standing.js';
-import { prepareCloserCandidates, TICKET_CLOSED_REASON } from '../lib/ticket-close-closer.js';
+import { prepareCloserCandidates, blockersOf, TICKET_CLOSED_REASON } from '../lib/ticket-close-closer.js';
 import { isDecisionLifecycleStampEntry } from '../lib/digest-feedback.js';
 import { TERMINAL_TYPES } from '../lib/providers/models.js';
 import { READ_HORIZON_MS } from '../lib/read-horizon.js';
@@ -116,7 +120,27 @@ const TICKET_READ_RETRY_CAP_MS = 30000;
  *
  * @returns {Promise<{issueId: string|null, stateType: string}|null>}
  */
-export async function defaultReadTicketState(urlKey, issueIdentifier, {
+export async function defaultReadTicketState(urlKey, issueIdentifier, opts = {}) {
+  const issue = await readProxyJson(urlKey, issueIdentifier, 'issues', opts);
+  const stateType = issue?.state?.type || null;
+  if (!stateType) return null;
+  return { issueId: issue.id || null, stateType };
+}
+
+/**
+ * LIN-4671: a ticket's declared blockers and their state types now, from the workspace API's relations read
+ * (`GET /api/proxy/relations/:id`), the same encodings the blocker-cleared closer reads (`blockersOf`). The same
+ * workspace guard, pacing-friendly retry and failure-is-null posture as `defaultReadTicketState`.
+ * @returns {Promise<{blockers: Array<{identifier: string, stateType: string|null}>, truncated: boolean}|null>}
+ */
+export async function defaultReadTicketBlockers(urlKey, issueIdentifier, opts = {}) {
+  const rel = await readProxyJson(urlKey, issueIdentifier, 'relations', opts);
+  if (!rel || typeof rel !== 'object') return null;
+  return { blockers: blockersOf(rel), truncated: !!rel.truncated };
+}
+
+/** One workspace-API read (`/api/proxy/<path>/<issue>`) for the default readers: JSON, or null on any failure. */
+async function readProxyJson(urlKey, issueIdentifier, path, {
   base = process.env.HARBOUR_LOCAL_BASE,
   fetchImpl = globalThis.fetch,
   ticketUrlKey = process.env.FALSE_LIVE_TICKET_URLKEY,
@@ -129,7 +153,7 @@ export async function defaultReadTicketState(urlKey, issueIdentifier, {
   if (!base || !issueIdentifier || typeof fetchImpl !== 'function') return null;
   try {
     for (let attempt = 0; ; attempt += 1) {
-      const res = await fetchImpl(`${base}/api/proxy/issues/${encodeURIComponent(issueIdentifier)}`);
+      const res = await fetchImpl(`${base}/api/proxy/${path}/${encodeURIComponent(issueIdentifier)}`);
       if (res.status === 429) {
         if (attempt >= maxRetries) return null;
         const retryAfterS = Number(res.headers?.get?.('retry-after'));
@@ -140,10 +164,7 @@ export async function defaultReadTicketState(urlKey, issueIdentifier, {
         continue;
       }
       if (!res.ok) return null;
-      const issue = await res.json();
-      const stateType = issue?.state?.type || null;
-      if (!stateType) return null;
-      return { issueId: issue.id || null, stateType };
+      return await res.json();
     }
   } catch {
     return null;
@@ -222,7 +243,7 @@ async function ticketClauses({ urlKey, loops, now, readTicket, dispatchStore, re
 }
 
 /** False closes among rows already stamped / decision records already written. */
-async function falseCloses({ dispatchStore, recordsStore, urlKey, now, readTicket }) {
+async function falseCloses({ dispatchStore, recordsStore, urlKey, now, readTicket, readBlockers = null }) {
   const history = dispatchStore.historyCollection;
   const horizon = new Date(now - READ_HORIZON_MS);
   const stamped = await history.find({ urlKey, 'bookkeeping.reason': { $in: [...LINEAGE_CLOSE_REASONS] }, dispatchedAt: { $gte: horizon } }).toArray();
@@ -231,9 +252,9 @@ async function falseCloses({ dispatchStore, recordsStore, urlKey, now, readTicke
   const byRoot = new Map();
   for (const r of lineage) { if (!byRoot.has((r?.stepId || null))) byRoot.set((r?.stepId || null), []); byRoot.get((r?.stepId || null)).push(r); }
 
-  // `blocker-cleared` (LIN-4671's reason) has its bucket so its stamps are read, and is judged by that piece.
   const found = { 'handed-on': [], 'lineage-terminal': [], 'ticket-closed': [], [SUPERSEDED_REASON]: [], [BLOCKER_CLEARED_REASON]: [], 'reopened': [], 'unknown': 0 };
   const superseded = [];
+  const blockerCleared = [];
   const ticketOutcome = async (issue) => {
     const st = issue ? await readTicket(urlKey, issue).catch(() => null) : null;
     if (!st) { found.unknown += 1; return null; }
@@ -254,12 +275,14 @@ async function falseCloses({ dispatchStore, recordsStore, urlKey, now, readTicke
       if (st && !TERMINAL_TYPES.includes(st.stateType)) found.reopened.push(r._id);
     } else if (reason === SUPERSEDED_REASON) {
       superseded.push(r);
+    } else if (reason === BLOCKER_CLEARED_REASON) {
+      blockerCleared.push(r);
     }
   }
+  const rootOf = (stepId) => (byRoot.get(stepId) || []).find(p => p._id === stepId && isStepRootRow(p)) || null;
   // LIN-4670: a `superseded` stamp is false when no root run on its step's ticket (the ROOT row's ticket, never a
   // wake's) was taken, outside the step, by the stamp's time. One read of the candidate successors for every ticket.
   if (superseded.length) {
-    const rootOf = (stepId) => (byRoot.get(stepId) || []).find(p => p._id === stepId && isStepRootRow(p)) || null;
     const tickets = [...new Set(superseded.map(r => rootOf(r?.stepId || null)?.issueIdentifier).filter(Boolean))];
     const takers = tickets.length ? (await history.find({ urlKey, issueIdentifier: { $in: tickets }, status: 'taken' }).toArray()).filter(takesOverTicket) : [];
     for (const r of superseded) {
@@ -271,6 +294,15 @@ async function falseCloses({ dispatchStore, recordsStore, urlKey, now, readTicke
         && toMs(p.dispatchedAt) > toMs(root.dispatchedAt) && toMs(p.resolvedAt) <= atMs);
       if (!overtaken) found[SUPERSEDED_REASON].push(r._id);
     }
+  }
+  // LIN-4671: a `blocker-cleared` stamp is false when its step's ticket (the ROOT row's) still has a declared blocker
+  // that is not terminal. Read now, not at the stamp: a blocker reopened since counts too (unsplit). An unreadable or
+  // cut-short read, or a step whose root is not read, is `unknown`.
+  for (const r of blockerCleared) {
+    const ticket = rootOf(r?.stepId || null)?.issueIdentifier;
+    const read = ticket && readBlockers ? await readBlockers(urlKey, ticket).catch(() => null) : null;
+    if (!read || read.truncated) { found.unknown += 1; continue; }
+    if (read.blockers.some(b => !TERMINAL_TYPES.includes(b.stateType))) found[BLOCKER_CLEARED_REASON].push(r._id);
   }
   // Questions a ticket closer ended "ticket closed" (LIN-4538), whose ticket is not terminal now. Ended in the horizon only.
   if (recordsStore) {
@@ -427,6 +459,8 @@ export async function withoutTicketClosedStamp(loops, { history = null, urlKey =
  * @param {Object} p.dispatchStore
  * @param {Object} [p.agentStatusStore]
  * @param {(urlKey:string, issue:string)=>Promise<{issueId:string|null, stateType:string}|null>} [p.readTicketState]
+ * @param {(urlKey:string, issue:string)=>Promise<{blockers: Array<{identifier: string, stateType: string|null}>, truncated: boolean}|null>} [p.readTicketBlockers]
+ *   LIN-4671: a ticket's declared blockers now, for judging `blocker-cleared` stamps
  * @param {Object} [p.recordsStore] - the question records: clause 4 (open questions on a terminal ticket) and the false closes
  * @param {(urlKey:string)=>Promise<Array<Object>>} [p.readLoops] - defaults to getLoopsForWorkspace (lean)
  */
@@ -438,6 +472,7 @@ export async function runFalseLiveRows({
   now = Date.now(),
   headSha = null,
   readTicketState = defaultReadTicketState,
+  readTicketBlockers = defaultReadTicketBlockers,
   readLoops = null,
   sessionsPath = null,
   readSessions = readRunnerSessions,
@@ -445,6 +480,7 @@ export async function runFalseLiveRows({
 }) {
   // One memo for the whole run, shared by the clause checks and the false-close checks.
   const readTicketMemo = createPacedMemoReader(readTicketState, { paceMs: 0 });
+  const readBlockersMemo = createPacedMemoReader(readTicketBlockers, { paceMs: 0 });
   const keys = urlKeys || await dispatchStore.listObservedWorkspaceKeys();
   const loopsOf = readLoops || ((urlKey) => getLoopsForWorkspace(urlKey, { lean: true, steps: true, dispatchStore, agentStatusStore }));
   const perWorkspace = [];
@@ -456,7 +492,7 @@ export async function runFalseLiveRows({
       const clause8 = sel.writable.filter(c => c.reason === SUPERSEDED_REASON);
       const loops = await loopsOf(urlKey);
       const t = await ticketClauses({ urlKey, loops, now, readTicket: readTicketMemo, dispatchStore, recordsStore });
-      const fc = await falseCloses({ dispatchStore, recordsStore, urlKey, now, readTicket: readTicketMemo });
+      const fc = await falseCloses({ dispatchStore, recordsStore, urlKey, now, readTicket: readTicketMemo, readBlockers: readBlockersMemo });
       const pae = postsAfterEnd(await dispatchStore.historyCollection.find(
         { urlKey, dispatchedAt: { $gte: new Date(now - READ_HORIZON_MS) } },
         { projection: { feedback: 1, bookkeeping: 1 } }).toArray());
@@ -484,7 +520,7 @@ export function buildReport({ perWorkspace, now, headSha, runner = null }) {
   const failed = perWorkspace.filter(w => w.readFailed);
   const sum = (f) => ok.reduce((n, w) => n + f(w), 0);
   const fc = (k) => sum(w => w.falseCloses[k].length);
-  const falseCloseTotal = fc('handed-on') + fc('lineage-terminal') + fc('ticket-closed') + fc(SUPERSEDED_REASON);
+  const falseCloseTotal = fc('handed-on') + fc('lineage-terminal') + fc('ticket-closed') + fc(SUPERSEDED_REASON) + fc(BLOCKER_CLEARED_REASON);
   // c3 is the stamp-disabled reading (LIN-3433; plan I and research §5: c3 is recomputed with C's row stamp
   // disabled). `clause3` (stamp honoured) is kept as a field and a detail line so the writer/measurer tie
   // (closeTicketRows takes it to 0) stays visible until J deletes the writer; it is not counted.
@@ -542,6 +578,7 @@ export function buildReport({ perWorkspace, now, headSha, runner = null }) {
   L.push(`  handed-on with no later tagged lineage row     ${fc('handed-on')}`);
   L.push(`  lineage-terminal with no lineage terminal      ${fc('lineage-terminal')}`);
   L.push(`  superseded with no root run taken on its ticket ${fc(SUPERSEDED_REASON)}`);
+  L.push(`  blocker-cleared with a declared blocker not terminal now (a blocker reopened since counts too) ${fc(BLOCKER_CLEARED_REASON)}`);
   L.push(`  ticket-closed / withdrawal on a non-terminal ticket now (reopened or false close; unsplit, not counted toward 0 until shown never terminal): ${fc('reopened')}`);
   return L.join('\n');
 }
@@ -585,6 +622,7 @@ async function main() {
       headSha: readHeadSha(),
       sessionsPath: parseSessionsPath(process.argv) || process.env.FALSE_LIVE_SESSIONS_PATH || null,
       readTicketState: createPacedMemoReader((k, issue) => defaultReadTicketState(k, issue, { ticketUrlKey })),
+      readTicketBlockers: createPacedMemoReader((k, issue) => defaultReadTicketBlockers(k, issue, { ticketUrlKey })),
       log: (m) => console.error(m) });
     console.log(report);
   } finally {
