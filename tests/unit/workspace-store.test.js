@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { MangoClient } from '@jkershaw/mangodb';
-import { WorkspaceStore } from '../../lib/workspace-store.js';
+import { WorkspaceStore, withoutCredentials, workspaceRowHoldsCredentials } from '../../lib/workspace-store.js';
 
 function makeSession(initial = {}) {
   const session = {
@@ -107,7 +107,7 @@ describe('workspace-store', () => {
   });
 
   // W3
-  test('bindings[] survive byte-intact, including a two-kind workspace (one binding per provider)', async () => {
+  test('bindings[] survive intact but for their credentials (LIN-4661), including a two-kind workspace (one binding per provider)', async () => {
     const store = freshStore();
     const ws = sampleWorkspace({
       bindings: [
@@ -120,7 +120,10 @@ describe('workspace-store', () => {
     const fetched = await store.getWorkspace(ws.id);
 
     assert.strictEqual(fetched.bindings.length, 2);
-    assert.deepStrictEqual(fetched.bindings, ws.bindings);
+    assert.deepStrictEqual(fetched.bindings, [
+      { provider: 'github', scope: 'owner/repo' },
+      { provider: 'github-projects', scope: 'org/42' }
+    ]);
   });
 
   // W4
@@ -199,7 +202,7 @@ describe('workspace-store', () => {
     assert.strictEqual(result.ok, true);
     assert.strictEqual(result.workspace._id, ws.id);
     assert.strictEqual(result.workspace.name, 'Acme Renamed');
-    assert.deepStrictEqual(result.workspace.bindings, ws.bindings);
+    assert.deepStrictEqual(result.workspace.bindings, withoutCredentials(ws).bindings);
     assert.ok(result.workspace.updatedAt.getTime() > created.workspace.updatedAt.getTime());
 
     // Re-read the persisted document rather than trusting the returned
@@ -207,7 +210,7 @@ describe('workspace-store', () => {
     const fetched = await store.getWorkspace(ws.id);
     assert.strictEqual(fetched._id, ws.id);
     assert.strictEqual(fetched.name, 'Acme Renamed');
-    assert.deepStrictEqual(fetched.bindings, ws.bindings);
+    assert.deepStrictEqual(fetched.bindings, withoutCredentials(ws).bindings);
   });
 
   // W9
@@ -236,6 +239,31 @@ describe('workspace-store', () => {
 
     const impostor = await store.getWorkspace('HIJACKED');
     assert.strictEqual(impostor, null, 'no document should exist under the hijacked _id');
+  });
+
+  // LIN-4661 (finding-e831caf3): updateWorkspace is held to the same no-credentials rule as createWorkspace
+  test('updateWorkspace never persists a credential, whether a field, a dotted key into one, or a binding\'s credentials', async () => {
+    const store = freshStore();
+    const ws = sampleWorkspace();
+    await store.createWorkspace(ws);
+
+    const result = await store.updateWorkspace(ws.id, {
+      name: 'Renamed',
+      accessToken: 'leak-access',
+      refreshToken: 'leak-refresh',
+      apiToken: 'leak-api',
+      credentials: { token: 'leak-cred' },
+      'credentials.token': 'leak-dotted',
+      'bindings.0.credentials': { token: 'leak-binding' },
+      'bindings.0.credentials.token': 'leak-binding-dotted',
+      bindings: [{ provider: 'github', scope: 'o/r', credentials: { token: 'leak-array' } }]
+    });
+
+    assert.strictEqual(result.ok, true);
+    const row = await store.collection.findOne({ _id: ws.id });
+    assert.strictEqual(row.name, 'Renamed', 'the non-credential part of the patch still lands');
+    assert.strictEqual(workspaceRowHoldsCredentials(row), false);
+    assert.ok(!JSON.stringify(row).includes('leak-'), 'no secret value in the stored row');
   });
 
   // W10
@@ -386,13 +414,46 @@ describe('workspace-store', () => {
       }
     });
 
-    test('createWorkspace is unchanged: it still keys on workspace.id and stores the whole workspace', async () => {
+    test('createWorkspace still keys on workspace.id and stores the whole workspace but its credentials (LIN-4661)', async () => {
       const store = freshStore();
       const ws = sampleWorkspace();
       const result = await store.createWorkspace(ws);
       assert.strictEqual(result.ok, true);
       const doc = await store.collection.findOne({ _id: ws.id });
-      assert.deepStrictEqual(doc.bindings, ws.bindings);
+      assert.deepStrictEqual(doc.bindings, [{ provider: 'linear', scope: 'org-1' }]);
+    });
+
+    test('createWorkspace persists no credential of a session workspace: scalar mirror, legacy tokens or binding credentials (LIN-4661, finding-5d926f38)', async () => {
+      const store = freshStore();
+      const SENTINEL = 'sentinel-workspace-token-4661';
+      const ws = sampleWorkspace({
+        accessToken: SENTINEL,
+        refreshToken: SENTINEL,
+        apiToken: SENTINEL,
+        credentials: { token: SENTINEL, tokenExpiresAt: 1 },
+        tokenExpiresAt: 1,
+        bindings: [
+          { provider: 'linear', scope: 'org-1', credentials: { token: SENTINEL } },
+          { provider: 'jira', scope: 'https://acme.atlassian.net', credentials: { token: SENTINEL, email: 'a@b.c' } },
+          { provider: 'github', scope: 'o/r', connectionId: 'acct::github::9' }
+        ]
+      });
+      const result = await store.createWorkspace(ws);
+      const doc = await store.collection.findOne({ _id: ws.id });
+      assert.ok(!JSON.stringify(doc).includes(SENTINEL), 'no credential in the stored row');
+      assert.ok(!JSON.stringify(result.workspace).includes(SENTINEL), 'nor in the returned one');
+      assert.strictEqual(workspaceRowHoldsCredentials(doc), false);
+      assert.deepStrictEqual(doc.bindings[2], { provider: 'github', scope: 'o/r', connectionId: 'acct::github::9' }, 'non-credential binding fields kept');
+      assert.strictEqual(doc.name, 'Acme Inc');
+      assert.strictEqual(ws.bindings[0].credentials.token, SENTINEL, 'the caller\'s workspace is not changed');
+    });
+
+    test('workspaceRowHoldsCredentials finds a credential at the top level or on any binding', () => {
+      assert.strictEqual(workspaceRowHoldsCredentials({ _id: 'k', id: 'w', urlKey: 'k', provider: 'linear' }), false);
+      assert.strictEqual(workspaceRowHoldsCredentials({ accessToken: 'x' }), true);
+      assert.strictEqual(workspaceRowHoldsCredentials({ credentials: {} }), true);
+      assert.strictEqual(workspaceRowHoldsCredentials({ bindings: [{ provider: 'linear' }, { provider: 'jira', credentials: { token: 'x' } }] }), true);
+      assert.strictEqual(workspaceRowHoldsCredentials({ bindings: [{ provider: 'linear', scope: 's' }] }), false);
     });
   });
 });

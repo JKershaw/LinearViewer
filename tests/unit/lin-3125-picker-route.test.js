@@ -27,6 +27,7 @@ import { createHeldConnectionRoutes } from '../../routes/held-connection.js';
 import { ConnectionStore } from '../../lib/connection-store.js';
 import { convertToConnectionBacked, listAuthorizedAccountConnections, heldConnectionCredentials } from '../../lib/connection-credential.js';
 import { withResolver } from './lin-3382-resolver-harness.js';
+import { sealConnectionRow } from './helpers/stored-credentials.js';
 
 const ACCT = 'acct-1';
 const INSTALL = '77';
@@ -103,12 +104,13 @@ describe('LIN-3125 Phase 3 — held picker route', () => {
   }
 
   async function seedConnection(connectionStore, over = {}) {
-    await connectionStore.collection.insertOne({
+    // LIN-4661: seeded as the store writes it, the token sealed for the row.
+    await connectionStore.collection.insertOne(sealConnectionRow({
       _id: CONN_ID, accountId: ACCT, provider: 'github', unitId: INSTALL,
       origin: 'github', referents: [],
       credentials: { token: 'ghs_fresh', installationId: INSTALL, tokenExpiresAt: Date.now() + 3600_000 },
       ...over,
-    });
+    }));
   }
 
   function buildRoute(connectionStore, { provider, writes = true, writesFn, refreshConnection, convert = convertToConnectionBacked, reader } = {}) {

@@ -25,6 +25,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { freePort, waitFor } from './helpers/server-boot.js';
 import { assertNoPATInProduction, patToken } from '../../lib/pat-session.js';
+import { randomBytes } from 'node:crypto';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const REFUSAL = /LINEAR_ACCESS_TOKEN must not be set when NODE_ENV=production/;
@@ -123,8 +124,12 @@ describe('booting server.js (LIN-4073)', () => {
   });
 
   test('production with no LINEAR_ACCESS_TOKEN boots and serves /health, with no PAT mode', async () => {
+    // LIN-4661: production also refuses to boot without a credential key, and the
+    // first boot seals the key check under it, so this boot gets its own database
+    // (the next case boots with the development key).
     const { stdout, stderr, status } = await bootAndProbe({
-      ...baseEnv, NODE_ENV: 'production', SESSION_SECRET: 'a-real-random-secret-value', LINEAR_ACCESS_TOKEN: ''
+      ...baseEnv, HARBOUR_DATA_DIR: join(dataDir, 'production'), NODE_ENV: 'production', SESSION_SECRET: 'a-real-random-secret-value', LINEAR_ACCESS_TOKEN: '',
+      CREDENTIAL_ENCRYPTION_KEY: randomBytes(32).toString('base64')
     });
     assert.strictEqual(status, 200);
     assert.doesNotMatch(stdout, /PAT mode/);

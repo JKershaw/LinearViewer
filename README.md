@@ -211,9 +211,10 @@ For production, update your `.env`:
 ```
 LINEAR_REDIRECT_URI=https://yourdomain.com/auth/callback  # If you use Linear
 SESSION_SECRET=generate-a-secure-random-string
+CREDENTIAL_ENCRYPTION_KEY=<output of: openssl rand -base64 32>
 ```
 
-`SESSION_SECRET` is required in production: the server refuses to start without a real value, so replace the example above with your own random string. If you use Linear, add `https://yourdomain.com/auth/callback` to your Linear OAuth app's redirect URIs. HTTPS and secure cookies are enforced in production. See [GitHub App (optional)](#github-app-optional) and [Jira Cloud (optional)](#jira-cloud-optional) above for those providers' production setup.
+`SESSION_SECRET` is required in production: the server refuses to start without a real value, so replace the example above with your own random string. `CREDENTIAL_ENCRYPTION_KEY` is required too: it encrypts the provider credentials Harbour stores, and the server refuses to start without 32 random bytes in base64, or against a database written with a different key. Keep a copy of it somewhere other than the host. If you use Linear, add `https://yourdomain.com/auth/callback` to your Linear OAuth app's redirect URIs. HTTPS and secure cookies are enforced in production. See [GitHub App (optional)](#github-app-optional) and [Jira Cloud (optional)](#jira-cloud-optional) above for those providers' production setup.
 
 ## Tech Stack
 

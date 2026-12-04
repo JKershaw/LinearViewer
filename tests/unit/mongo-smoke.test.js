@@ -35,6 +35,7 @@ import { AccountWorkspaceStore } from '../../lib/account-workspace-store.js';
 import { AccountStore } from '../../lib/account-store.js';
 import { DispatchQueueStore } from '../../lib/dispatch-store.js';
 import { OwnerCredentialStore } from '../../lib/owner-credential-store.js';
+import { ConnectionStore } from '../../lib/connection-store.js';
 import { ObserverStateStore } from '../../lib/observer-state-store.js';
 import { LINEAGE_QUERY_LIMIT } from '../../lib/task-cost-read.js';
 import { establishAccount } from '../../lib/account-session.js';
@@ -1395,19 +1396,37 @@ describe(
       assert.strictEqual(lost, false, 'a stale-witness CAS must miss on real MongoDB');
       assert.strictEqual((await store.get(accountId, urlKey)).refreshToken, 'R1', 'the winner\'s credential is untouched by the loser');
 
-      // A row written before LIN-4659 has no stamp: `{stamp: null}` must match
-      // the absent field on real MongoDB, and the winning write mints one.
+      // LIN-4661 deleted piece 1's unstamped-row branch: a record read with no
+      // stamp builds no expectation, so the CAS refuses it as a safe miss and
+      // never writes (an unstamped production row is plaintext and reads as
+      // absent anyway).
       await store.collection.updateOne({ _id: `${accountId}::${urlKey}::linear` }, { $unset: { stamp: '' } });
       const unstamped = await store.get(accountId, urlKey);
       assert.strictEqual(unstamped.stamp, undefined);
       assert.strictEqual(await store.putIfUnchanged(accountId, urlKey, unstamped, {
         provider: 'linear', scope: 'org-1', token: 'access-2', refreshToken: 'R2', tokenExpiresAt: Date.now() + 3600_000,
-      }), true, 'the unstamped-row CAS matches an absent stamp on real MongoDB');
-      assert.ok((await store.get(accountId, urlKey)).stamp, 'and the winning write mints a stamp');
+      }), false, 'an unstamped owner record is never matched on real MongoDB');
+      assert.strictEqual((await store.get(accountId, urlKey)).refreshToken, 'R1', 'and is left as it was');
 
       // Exactly one record exists throughout — no CAS ever forked a duplicate.
       const all = await store.collection.find({ accountId, urlKey }).toArray();
       assert.strictEqual(all.length, 1);
+    });
+
+    // LIN-4661: the Connection mirror repair on a row written before LIN-4659
+    // matches `{stamp: null}` alone (no token compare), so `null` must match the
+    // absent field on the engine production runs, and the repair mints a stamp.
+    test('connection mirror repair: a stampless row matches {stamp: null}, the repair stamps it, a second repair from the same read misses (real MongoDB)', async () => {
+      const store = new ConnectionStore({ collection: freshCollection('connections') });
+      const id = `${randomUUID()}::linear::org-1`;
+      await store.collection.insertOne({ _id: id, accountId: 'a', provider: 'linear', unitId: 'org-1', credentials: { tokenExpiresAt: 1000 } });
+      const observed = await store.readConnectionById(id);
+      assert.strictEqual(observed.stamp, undefined);
+      assert.strictEqual(await store.mirrorCredentialIfUnchanged(id, observed, { token: 'FRESH', tokenExpiresAt: 3000 }), true, '{stamp: null} matches an absent stamp on real MongoDB');
+      const repaired = await store.readConnectionById(id);
+      assert.strictEqual(repaired.credentials.token, 'FRESH');
+      assert.ok(repaired.stamp, 'the repair mints a stamp');
+      assert.strictEqual(await store.mirrorCredentialIfUnchanged(id, observed, { token: 'OLDER', tokenExpiresAt: 2000 }), false);
     });
 
     // -----------------------------------------------------------------------

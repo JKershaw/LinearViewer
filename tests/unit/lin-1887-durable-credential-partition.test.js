@@ -27,6 +27,7 @@ import { OwnerCredentialStore } from '../../lib/owner-credential-store.js';
 import { refreshOwnerCredential, refreshOwnerWorkspaceToken, _resetInflightForTests } from '../../lib/workspace-token-refresh.js';
 import { persistOwnerCredential } from '../../lib/workspace.js';
 import { TokenRefreshError } from '../../lib/token-refresh.js';
+import { sealOwnerRow } from './helpers/stored-credentials.js';
 
 /**
  * Minimal in-memory collection with the two semantics this store depends on:
@@ -37,8 +38,15 @@ import { TokenRefreshError } from '../../lib/token-refresh.js';
 // (LIN-4659's CAS on a row with no stamp yet filters `{stamp: null}`).
 const fieldMatches = (doc, k, v) => (v === null ? doc[k] === null || doc[k] === undefined : doc[k] === v);
 
-function fakeCollection(seed = {}) {
-  const docs = new Map(Object.entries(seed));
+/**
+ * LIN-4661: a seeded record is stored as `put` writes it, its secrets sealed for
+ * its `_id` and a revision stamp on it, unless `raw` (a row as production held it
+ * before encryption: plaintext, no stamp).
+ */
+const asStored = (doc) => sealOwnerRow({ stamp: `stamp-${doc._id}`, ...doc });
+
+function fakeCollection(seed = {}, { raw = false } = {}) {
+  const docs = new Map(Object.entries(seed).map(([id, doc]) => [id, raw ? doc : asStored({ _id: id, ...doc })]));
   return {
     docs,
     ids: () => [...docs.keys()].sort(),
@@ -150,70 +158,33 @@ describe('LIN-1887 F1 — a Jira link must not clobber Linear’s durable creden
   });
 });
 
-describe('LIN-1887 G1 — the legacy read-through is gated on the record’s own provider', () => {
+describe('LIN-1887 G1/N3, retired by LIN-4661 — a legacy 2-part record is never read through or migrated', () => {
   beforeEach(() => _resetInflightForTests());
 
-  test('a jira-scoped read on a workspace whose only record is a legacy 2-part LINEAR one returns null and leaves that record where it is', async () => {
-    // The required clause. Ungated, this read migrates Linear's rotating
-    // credential into the `::jira` partition and deletes the legacy id — after
-    // which Linear's own read returns null, `ensureValidToken` throws, and the
-    // Linear workspace is removed. F1's outcome, through F1's fix.
-    const collection = fakeCollection({ 'acct-1::acme': { ...LEGACY_LINEAR } });
+  // Until LIN-4661 a provider-gated read-through migrated a pre-LIN-1887 2-part
+  // record onto its partitioned id on read. Every such record predates
+  // encryption, so it is plaintext: it reads as absent for every provider, is
+  // never moved or spent, and `deleteAll` and the purge script remove it.
+  test('every provider’s read over a legacy 2-part record returns null and leaves the record exactly where it is', async () => {
+    const collection = fakeCollection({ 'acct-1::acme': { ...LEGACY_LINEAR } }, { raw: true });
     const store = new OwnerCredentialStore({ collection });
-
-    const jiraRead = await store.get('acct-1', 'acme', 'jira');
-    assert.equal(jiraRead, null, 'the Jira partition has nothing — the legacy record belongs to Linear');
-    assert.deepEqual(collection.ids(), ['acct-1::acme'], 'the legacy record must be left exactly where it is');
-
-    // And the owner of that record still finds it.
-    const linearRead = await store.get('acct-1', 'acme', 'linear');
-    assert.equal(linearRead.refreshToken, 'LINEAR-RT');
-    assert.equal(linearRead._id, 'acct-1::acme::linear', 'Linear’s own read is what migrates it');
-  });
-
-  test('a legacy PROVIDERLESS record reads as Linear’s, not as nobody’s', async () => {
-    const collection = fakeCollection({
-      'acct-1::acme': { ...LEGACY_LINEAR, provider: undefined },
-    });
-    const store = new OwnerCredentialStore({ collection });
-
     assert.equal(await store.get('acct-1', 'acme', 'jira'), null);
-    const linear = await store.get('acct-1', 'acme', 'linear');
-    assert.equal(linear.refreshToken, 'LINEAR-RT');
-    assert.equal(linear.provider, 'linear', 'migration normalizes the absent label rather than carrying it forward');
+    assert.equal(await store.get('acct-1', 'acme', 'linear'), null, 'no read-through for its own provider either');
+    assert.equal(await store.get('acct-1', 'acme'), null, 'nor for a providerless read');
+    assert.deepEqual(collection.ids(), ['acct-1::acme'], 'nothing migrated, nothing deleted');
   });
-});
 
-describe('LIN-1887 N3 — migrate-on-read keeps the CAS witness and the read id on the same document', () => {
-  beforeEach(() => _resetInflightForTests());
-
-  test('a legacy record is read, migrated, and rotated through a CAS that MATCHES', async () => {
-    // Without migrate-on-read the read would hit `acct-1::acme` while
-    // `putIfUnchanged` wrote `acct-1::acme::linear`, so the CAS would miss
-    // forever — a silent, permanent failure.
-    const collection = fakeCollection({ 'acct-1::acme': { ...LEGACY_LINEAR } });
+  test('a refresh over a legacy 2-part record spends nothing', async () => {
+    const collection = fakeCollection({ 'acct-1::acme': { ...LEGACY_LINEAR } }, { raw: true });
     const store = new OwnerCredentialStore({ collection });
-
+    let spent = 0;
     const result = await refreshOwnerCredential({
       ownerAccountId: 'acct-1', urlKey: 'acme', provider: 'linear', store,
-      refreshAccessToken: async () => ({ access_token: 'fresh-linear', refresh_token: 'LINEAR-RT-2', expires_in: 3600 }),
+      refreshAccessToken: async () => { spent++; return { access_token: 'x', refresh_token: 'y', expires_in: 3600 }; },
     });
-
-    assert.equal(result.token, 'fresh-linear');
-    assert.equal(result.refreshToken, 'LINEAR-RT-2', 'the CAS matched — the rotation landed');
-    assert.deepEqual(collection.ids(), ['acct-1::acme::linear'], 'the legacy id is gone, exactly one partitioned record remains');
-    const stored = await store.get('acct-1', 'acme', 'linear');
-    assert.equal(stored.refreshToken, 'LINEAR-RT-2');
-    assert.equal(stored.scope, 'org-1', 'the migration carries every field, not just the credential');
-  });
-
-  test('migration is idempotent — a second read over an already-migrated record is a plain point read', async () => {
-    const collection = fakeCollection({ 'acct-1::acme': { ...LEGACY_LINEAR } });
-    const store = new OwnerCredentialStore({ collection });
-    await store.get('acct-1', 'acme', 'linear');
-    const second = await store.get('acct-1', 'acme', 'linear');
-    assert.equal(second.refreshToken, 'LINEAR-RT');
-    assert.deepEqual(collection.ids(), ['acct-1::acme::linear']);
+    assert.equal(result, null);
+    assert.equal(spent, 0);
+    assert.deepEqual(collection.ids(), ['acct-1::acme']);
   });
 });
 
@@ -282,11 +253,11 @@ describe('LIN-1887 N2 — delete semantics under a partitioned key', () => {
     assert.deepEqual(collection.ids(), ['acct-1::other::linear'], 'a single-partition delete here would orphan the sibling');
   });
 
-  test('deleteAll also reaps a not-yet-migrated legacy record', async () => {
-    const collection = fakeCollection({ 'acct-1::acme': { ...LEGACY_LINEAR } });
+  test('deleteAll also reaps a legacy 2-part record', async () => {
+    const collection = fakeCollection({ 'acct-1::acme': { ...LEGACY_LINEAR } }, { raw: true });
     const store = new OwnerCredentialStore({ collection });
     await store.deleteAll('acct-1', 'acme');
-    assert.deepEqual(collection.ids(), [], 'a workspace removed before its credential was ever read leaves nothing behind');
+    assert.deepEqual(collection.ids(), [], 'a workspace removed while a legacy record is stored leaves nothing behind');
   });
 
   test('delete is per-partition — unlinking one binding leaves the other provider’s credential alone', async () => {
@@ -334,7 +305,7 @@ describe('LIN-1887 — the seam’s failure contract is unchanged by the paramet
         // shared refreshOwnerCredential boundary now nulls out any converged
         // result whose expiry isn't in the future, and this test's own point
         // is the convergence itself, not that boundary check.
-        collection.docs.set('acct-1::acme::jira', { _id: 'acct-1::acme::jira', accountId: 'acct-1', urlKey: 'acme', provider: 'jira', token: 'winner-access', refreshToken: 'R1', tokenExpiresAt: Date.now() + 3600_000 });
+        collection.docs.set('acct-1::acme::jira', asStored({ _id: 'acct-1::acme::jira', stamp: 'winner-stamp', accountId: 'acct-1', urlKey: 'acme', provider: 'jira', token: 'winner-access', refreshToken: 'R1', tokenExpiresAt: Date.now() + 3600_000 }));
         throw new TokenRefreshError('invalid_grant', 'EXPIRED');
       },
     });

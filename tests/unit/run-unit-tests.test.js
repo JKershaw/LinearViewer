@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { unitTestConcurrency, unitTestEnv, nodeTestArgs } from '../../scripts/run-unit-tests.mjs';
+import { CREDENTIAL_KEY_ENV, TEST_CREDENTIAL_KEY } from '../../lib/credential-envelope.js';
 
 const script = fileURLToPath(new URL('../../scripts/run-unit-tests.mjs', import.meta.url));
 
@@ -60,10 +61,14 @@ describe('unitTestEnv', () => {
   test('leaves every other variable alone and does not mutate its input', () => {
     const input = { OPENROUTER_API_KEY: 'sk-live', OPENROUTER_API_URL: 'https://example.test', OPENAI_API_KEY: 'x', CI: 'true' };
     const env = unitTestEnv(input);
-    assert.deepEqual(env, { ...input, OPENROUTER_API_KEY: '', OPENROUTER_FREE_TIER_KEY: '' });
+    assert.deepEqual(env, { ...input, OPENROUTER_API_KEY: '', OPENROUTER_FREE_TIER_KEY: '', [CREDENTIAL_KEY_ENV]: TEST_CREDENTIAL_KEY });
     assert.equal(input.OPENROUTER_API_KEY, 'sk-live');
     assert.equal(input.OPENROUTER_FREE_TIER_KEY, undefined);
   });
+});
+
+test('unitTestEnv sets the test credential key over the caller\'s own (LIN-4661)', () => {
+  assert.equal(unitTestEnv({ [CREDENTIAL_KEY_ENV]: 'a-developer-key' })[CREDENTIAL_KEY_ENV], TEST_CREDENTIAL_KEY);
 });
 
 describe('nodeTestArgs', () => {

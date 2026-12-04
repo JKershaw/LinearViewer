@@ -45,9 +45,22 @@ describe('privacy page', () => {
   });
 
   test('labels unencrypted tokens and says own tokens are hashed', () => {
+    // LIN-4661: the durable stores are encrypted; the session copies (Linear/Jira access
+    // token, Jira API token, OpenRouter key, GitHub installation token) are not yet.
     const unencrypted = html.match(/<strong>(?:Stored )?unencrypted<\/strong>/gi) || [];
-    assert.strictEqual(unencrypted.length, 3, 'Linear/Jira OAuth, Jira API token, OpenRouter key');
+    assert.strictEqual(unencrypted.length, 4, 'session copies: Linear/Jira access token, Jira API token, OpenRouter key, GitHub token');
     assert.match(text, /own tokens .* one-way hash/);
+  });
+
+  test('says the durable stores are encrypted, and no more than encryption gives (LIN-4661)', () => {
+    const encrypted = html.match(/<strong>(?:Stored )?encrypted<\/strong>/gi) || [];
+    assert.strictEqual(encrypted.length, 3, 'Linear/Jira tokens, OpenRouter key, GitHub installation token');
+    // finding-5d926f38(b): the installation token is stored, not only the installation id.
+    assert.doesNotMatch(text, /keeps only the app(?:&rsquo;|')s installation id/);
+    assert.match(text, /installation token it is using/);
+    // The key shares the hosting settings with the database address: database-leak protection only.
+    assert.match(text, /does not protect them if those settings leak/);
+    assert.match(text, /Backups taken before tokens were encrypted still hold them unencrypted/);
   });
 
   test('makes no absolute claims the code does not support', () => {

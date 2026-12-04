@@ -22,6 +22,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { MangoClient } from '@jkershaw/mangodb';
 import { ConnectionStore, CONNECTION_ORIGIN } from '../../lib/connection-store.js';
+import { openConnectionRow } from './helpers/stored-credentials.js';
 
 describe('LIN-3124 PR2 T7 — ConnectionStore referent/delete lifecycle', () => {
   let dbDir;
@@ -247,14 +248,14 @@ describe('LIN-3124 PR2 T7 — ConnectionStore referent/delete lifecycle', () => 
     await store.put(acct, 'github', 'install-1', { token: 'legacy', tokenExpiresAt: 500 });
 
     // The accepted window: put clobbered the linked credential.
-    const raced = await real.findOne({ _id: id });
+    const raced = openConnectionRow(await real.findOne({ _id: id }));
     assert.strictEqual(raced.credentials.token, 'legacy');
 
     // Self-repair: the authoritative writer has no managed-row skip and writes a
     // newer credential.
     const repaired = new ConnectionStore({ collection: real });
     assert.strictEqual(await repaired.updateCredentials(id, { token: 'fresh', tokenExpiresAt: 2000 }), true);
-    assert.strictEqual((await real.findOne({ _id: id })).credentials.token, 'fresh');
+    assert.strictEqual(openConnectionRow(await real.findOne({ _id: id })).credentials.token, 'fresh');
   });
 
   test('updateCredentials is monotonic: a stale tokenExpiresAt is refused', async () => {

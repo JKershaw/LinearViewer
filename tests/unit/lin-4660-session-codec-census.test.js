@@ -18,7 +18,8 @@
  *   4. Those receivers stay inside their lane: lib/session-store.js touches its collection only to delete or to set
  *      `expires` (its get and set are the codec's), and lib/kpi-stats.js reads sessions only by an expiry projection.
  *   5. No database filter on a stored secret (`credentials.token`, `refreshToken`, `openRouterApiKey`, or any dotted
- *      path to a secret), except piece 1's stampless rule inside the two expectation helpers, which piece 3 deletes.
+ *      path to a secret). Piece 3 (LIN-4661) deleted piece 1's stampless rule, the one exception there was; what it
+ *      allows instead is the one declaration per store of the path an envelope is bound to (SECRET_PATH_CONSTANTS).
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -52,10 +53,20 @@ export const HANDOFFS = Object.freeze({
   sessions: 'lib/kpi-stats.js (collectKpiStats): reads `expires` by projection only',
 });
 
-/** Piece 1's stampless compare (LIN-4659), the only place a filter may name a secret until piece 3 deletes it. */
-export const SECRET_FILTER_HELPERS = Object.freeze({
-  'lib/connection-store.js': 'connectionExpectation',
-  'lib/owner-credential-store.js': 'ownerCredentialExpectation',
+/**
+ * Piece 1's stampless compare (LIN-4659) was the only place a filter could name a secret; piece 3 (LIN-4661) deleted
+ * it, so no helper is allowed one any more. Kept as the place a future exception would be argued, empty.
+ */
+export const SECRET_FILTER_HELPERS = Object.freeze({});
+
+/**
+ * LIN-4661: the one line per store that declares the path an envelope is bound to (lib/credential-envelope.js: the
+ * associated data, and the `$set`/`$unset` key a write uses). Exactly `[export ]const NAME = '<path>';` is allowed;
+ * the same path on any other line of the file is still a hit. The stores' filters match a revision stamp only.
+ */
+export const SECRET_PATH_CONSTANTS = Object.freeze({
+  'lib/connection-store.js': 'CONNECTION_TOKEN_PATH',
+  'lib/user-preferences.js': 'OPENROUTER_KEY_FIELD',
 });
 
 const SECRET_FILTERS = [
@@ -89,6 +100,8 @@ export function findViolations(files) {
     const allowed = Object.hasOwn(ALLOW, file);
     const helper = SECRET_FILTER_HELPERS[file];
     const helperRange = helper ? functionRange(text, helper) : null;
+    const pathConstant = SECRET_PATH_CONSTANTS[file];
+    const pathDeclaration = pathConstant ? new RegExp(`^(?:export )?const ${pathConstant} = '[\\w.]+';$`) : null;
     lines.forEach((line, i) => {
       const n = i + 1;
       if (isComment(line)) return;
@@ -130,7 +143,7 @@ export function findViolations(files) {
 
       // Rule 5.
       const inHelper = helperRange && n >= helperRange[0] && n <= helperRange[1];
-      if (!inHelper) {
+      if (!inHelper && !(pathDeclaration && pathDeclaration.test(line))) {
         for (const { rule, re } of SECRET_FILTERS) if (re.test(line)) hit(`secret filter: ${rule}`);
       }
     });
@@ -187,6 +200,9 @@ describe('LIN-4660 W2: every session row read and write goes through the session
     for (const [file, name] of Object.entries(SECRET_FILTER_HELPERS)) {
       assert.ok(functionRange(all[file], name), `${file} still defines ${name}`);
     }
+    for (const [file, name] of Object.entries(SECRET_PATH_CONSTANTS)) {
+      assert.match(all[file], new RegExp(`^(?:export )?const ${name} = '`, 'm'), `${file} still declares ${name}`);
+    }
     for (const key of Object.keys(HANDOFFS)) {
       assert.match(all['server.js'], new RegExp(`\\b${key}\\s*:\\s*sessionsCollection\\b`), `server.js still hands the collection off as ${key}`);
     }
@@ -205,8 +221,13 @@ describe('LIN-4660 W2: every session row read and write goes through the session
       'lib/p6.js': 'await c.findOne({ _id: id, refreshToken: expected });\n',
       'lib/p7.js': "await c.find({ 'session.workspaces.accessToken': t });\n",
       'lib/p8.js': 'await prefs.findOne({ openRouterApiKey: key });\n',
+      // LIN-4661: piece 1's stampless value compare is deleted; inside the old helper it is now a hit too.
+      'lib/connection-store.js': "export function connectionExpectation(observed) {\n  return { stamp: null, 'credentials.token': observed.credentials.token };\n}\n",
+      // The path-constant allowance covers its declaration only: the same path on another line is still a hit.
+      'lib/user-preferences.js': "export const OPENROUTER_KEY_FIELD = 'preferences.openRouterApiKey';\nawait c.findOne({ 'preferences.openRouterApiKey': key });\n",
     };
     assert.deepStrictEqual(findViolations(planted).map((h) => `${h.file}:${h.line} ${h.rule}`).sort(), [
+      'lib/connection-store.js:2 secret filter: credentials.token path',
       'lib/kpi-stats.js:1 kpi-stats raw sessions.find',
       'lib/p1.js:1 raw sessionsCollection access',
       'lib/p2.js:1 raw sessionsCollection access',
@@ -216,6 +237,7 @@ describe('LIN-4660 W2: every session row read and write goes through the session
       'lib/p8.js:1 secret filter: filter led by a secret',
       'lib/session-store.js:2 session-store raw findOne',
       'lib/session-store.js:5 session-store raw updateOne',
+      'lib/user-preferences.js:2 secret filter: dotted secret path',
       "routes/p3.js:1 collection('sessions') outside the codec",
       "scripts/p4.mjs:1 collection('sessions') outside the codec",
       'server.js:1 unlisted hand-off as store',
@@ -229,13 +251,9 @@ describe('LIN-4660 W2: every session row read and write goes through the session
       'lib/kpi-stats.js': '    sessions.find({}, { projection: { expires: 1 } }).toArray(),\n',
       'lib/q4.js': 'const { refreshToken: _omit, ...rest } = credentials || {};\n',
       'lib/q3.js': '// sessionsCollection.find({}).toArray() in a comment is prose, not code\n * db.collection(\'sessions\').find() in a docblock too\n',
-      'lib/connection-store.js': "export function connectionExpectation(observed) {\n  return { stamp: null, 'credentials.token': observed.credentials.token };\n}\n",
+      'lib/connection-store.js': "export const CONNECTION_TOKEN_PATH = 'credentials.token';\nexport function connectionExpectation(observed) {\n  return { stamp: null };\n}\n",
     };
     assert.deepStrictEqual(findViolations(clean), []);
-
-    // The helper allowance is scoped to the helper's body: the same filter one function down is caught.
-    const outside = { 'lib/connection-store.js': `${clean['lib/connection-store.js']}function other() {\n  return { 'credentials.token': t };\n}\n` };
-    assert.deepStrictEqual(findViolations(outside).map((h) => h.line), [5]);
   });
 
   test('a planted raw read in a real reader\'s text is seen on the line it was added', () => {

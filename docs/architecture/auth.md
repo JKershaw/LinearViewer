@@ -51,7 +51,8 @@ POST /auth/openrouter/disconnect → Remove stored API key (clears the consent f
 - Uses PKCE flow with S256 code challenge method
 - Returns a permanent API key (no expiry, no refresh needed)
 - API key persisted durably per account in `lib/user-preferences.js` as the single source of
-  truth (LIN-498); `req.session.openRouterApiKey` is only a request-scoped mirror
+  truth (LIN-498), stored only as an encrypted envelope (`lib/credential-envelope.js`, LIN-4661;
+  one that does not open reads as no key); `req.session.openRouterApiKey` is only a request-scoped mirror
 - **Consent, not the key, is the opt-in bit** (LIN-2412). `openRouterDurableConsentAt` is a
   sibling account-owned preference gating *unattended* use only; it is deliberately NEVER
   mirrored into `req.session` (pinned by `tests/unit/settings-route-consent-census.test.js`)

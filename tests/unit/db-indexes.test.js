@@ -59,7 +59,9 @@ const EXCLUDED_COLLECTIONS = [
   'workspace-halt',
   // model-routing (LIN-3853): read and written by the bare `_id: urlKey`, served by the
   // automatic `_id_` index, like workspace-halt and workspace-preferences above.
-  'model-routing'
+  'model-routing',
+  // credential-key-check (LIN-4661): one document read at boot by `_id: 'canary'`.
+  'credential-key-check'
 ];
 
 // MangoDB serialises an index key into a name; compare by key spec instead.
