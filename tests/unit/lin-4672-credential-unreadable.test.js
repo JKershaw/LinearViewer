@@ -177,6 +177,7 @@ describe('LIN-4672: no readable stored credential at the point of use', () => {
       sliceServerFunction('activeConnectionIdForWorkspace'),
       sliceServerFunction('sendRelinkNotice'),
       sliceServerFunction('sendUnreadableCredentialNotice'),
+      sliceServerFunction('sendNotice'),
       sliceServerFunction(name),
       name,
     ].join('\n'), context);
@@ -445,6 +446,51 @@ describe('LIN-4672: no readable stored credential at the point of use', () => {
       const { res } = await ladder(s, session.workspaces[0], session, calls);
       assertCredentialNotice(calls, res, { actionUrl: '/auth/linear' });
       assert.equal(session.workspaces.length, 1);
+    });
+
+    test('legacy Linear, a READABLE record that is gone or sealed elsewhere when the refresh re-reads it (the `No durable` throw): the notice, the workspace is kept', async () => {
+      const s = stores();
+      const session = await legacyLinearSession(s);
+      const calls = {};
+      // The record reads at the top of the ladder (so `durableRecord.refreshToken` is truthy), then the refresh seam finds
+      // it sealed elsewhere and throws the plain `No durable ...` Error. The retry is the only thing between the two reads.
+      const { res } = await ladder(s, session.workspaces[0], session, calls, {
+        handleTokenRefreshAndRetry: async () => {
+          await plantUnreadableLegacy(s);
+          throw new Error('No durable linear credential to refresh workspace ws-1');
+        },
+      });
+      assertCredentialNotice(calls, res, { actionUrl: '/auth/linear' });
+      assert.equal(session.workspaces.length, 1);
+      assert.equal(calls.removal, undefined);
+    });
+
+    test('guard: the same plain failure with a READABLE record afterwards is not "unreadable": it keeps the old 503 page and the workspace', async () => {
+      const s = stores();
+      const session = await legacyLinearSession(s);
+      const calls = {};
+      const { res } = await ladder(s, session.workspaces[0], session, calls, {
+        handleTokenRefreshAndRetry: async () => { throw new Error('post-refresh render failed'); },
+      });
+      assert.equal(res.statusCode, 503);
+      assert.notEqual(calls.pages?.[0]?.title, 'Credential Not Readable');
+      assert.equal(calls.removal, undefined);
+    });
+
+    test('legacy Linear, the durableRecord miss with a FAILED read: "unknown", not "unreadable" — the pre-LIN-4672 removal, as ensureValidToken does', async () => {
+      const s = stores();
+      const session = await legacyLinearSession(s);
+      await plantUnreadableLegacy(s);
+      const calls = {};
+      // `get` swallows a failed read into null (the miss), but the readability check asks for the error to surface.
+      const failing = Object.create(s.ownerCredentialStore);
+      failing.get = async (...args) => {
+        if (args[3]?.rethrow) throw new Error('store is down');
+        return null;
+      };
+      await ladder(s, session.workspaces[0], session, calls, { ownerCredentialStore: failing });
+      assert.equal(calls.pages, undefined, 'an outage is not "your credential is unreadable"');
+      assert.deepEqual(calls.removal, { id: 'ws-1', deleteDurable: undefined });
     });
 
     test('guard: a definitive revocation on the ladder still removes the Linear workspace', async () => {

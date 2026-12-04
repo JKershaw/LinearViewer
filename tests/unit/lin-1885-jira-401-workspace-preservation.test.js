@@ -71,10 +71,19 @@ function sliceHandleWorkspaceRemoval(source = SERVER_SRC) {
 // plus the non-destructive terminal every such provider reaches. The behavioural
 // assertions below are unchanged and still pass, which is the point — the
 // guarantee survived the generalisation.
-// LIN-4672 then made that terminal one statement: with no readable credential record NO provider removes the workspace
-// any more (Linear used to), so the terminal is the credential notice, and `relinkNotice` keeps Basic Jira's own copy.
+// LIN-4672 then put a question in front of that terminal: with the record missing or unreadable (asked of
+// `credentialReadability`, the one owner of that verdict) NO provider removes the workspace any more (Linear used to), so
+// the answer is the credential notice, and `relinkNotice` keeps Basic Jira's own copy. A readable store or a failed read
+// falls to the old non-destructive / removal split below it. The terminal is therefore the whole tail of the function from
+// that question on, taken from the source so the mutation harness below replaces (or prepends to) all of it, never half.
 // (At two-space indent: the same call sits deeper inside the connection and legacy refresh arms.)
-const NON_DESTRUCTIVE_TERMINAL = "\n  return sendUnreadableCredentialNotice(workspace, res);";
+const TERMINAL_OPENING = "\n  if (await credentialReadability(workspace, session.accountId) === 'unreadable') {";
+const NON_DESTRUCTIVE_TERMINAL = (() => {
+  const body = sliceHandleUnauthorizedErrorBody();
+  const start = body.indexOf(TERMINAL_OPENING);
+  assert.notEqual(start, -1, 'expected the terminal question inside handleUnauthorizedError');
+  return body.slice(start, body.lastIndexOf('\n}'));
+})();
 const GITHUB_FAMILY_GUARD = "if (declaration.strategy === REFRESH_STRATEGY.REMINT) {";
 
 /**
@@ -292,7 +301,8 @@ describe('LIN-1885: Jira 401/403 does not destroy the workspace (executed, not j
     // to tell an OAuth binding (refreshable) from a Basic one (not). What must
     // never happen is that read touching LINEAR's partition, which the
     // provider-scoped `get` makes structurally impossible.
-    assert.deepEqual(calls.durableGetProviders, ['jira'], 'the read must be jira-partitioned — never Linear’s');
+    // (LIN-4672: the second read is the readability check at the terminal, the same partition.)
+    assert.ok(calls.durableGetProviders.length > 0 && calls.durableGetProviders.every(p => p === 'jira'), 'every read must be jira-partitioned — never Linear’s');
   });
 
   test('regression: isPAT is unaffected by the new branch (still destroys the session, unlike Jira)', async () => {

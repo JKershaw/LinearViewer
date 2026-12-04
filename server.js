@@ -1429,16 +1429,15 @@ function refreshExchangeFor(provider) {
  * into the failing workspace. (A separate function, not a parameter: `sendRelinkNotice`'s text is a slice anchor.)
  */
 function sendRelinkNotice(workspace, res) {
-  const notice = relinkNotice(workspace)
-  const html = renderErrorPage(notice.title, notice.message, {
-    action: notice.action,
-    actionUrl: notice.actionUrl
-  })
-  return res.status(401).send(html)
+  return sendNotice(relinkNotice(workspace), res)
 }
 
 function sendUnreadableCredentialNotice(workspace, res) {
-  const notice = relinkNotice(workspace, { cause: RELINK_CAUSE.NO_READABLE_CREDENTIAL })
+  return sendNotice(relinkNotice(workspace, { cause: RELINK_CAUSE.NO_READABLE_CREDENTIAL }), res)
+}
+
+// The one renderer both notices share: the error page plus a 401.
+function sendNotice(notice, res) {
   const html = renderErrorPage(notice.title, notice.message, {
     action: notice.action,
     actionUrl: notice.actionUrl
@@ -1664,9 +1663,10 @@ async function ensureValidToken(req, res, next) {
     }
 
     // LIN-1887 Step 1: a failed refresh may only tear the workspace down for a
-    // provider that DECLARES it. Linear (and legacy-providerless) keep today's
-    // removal semantics byte-for-byte — a Linear workspace with no refreshable
-    // credential genuinely is disconnected. Jira does not: a Jira binding is one
+    // provider that DECLARES it. Linear (and legacy-providerless) still remove the
+    // workspace here, but (LIN-4672) only when the store reads readable or the read
+    // failed ('unknown'): a store the guard above found unreadable never reaches this
+    // line, it got the credential notice. Jira does not: a Jira binding is one
     // binding on an otherwise multi-provider workspace, so removing the
     // workspace over it deletes the co-resident Linear binding too — the same
     // user-visible outcome F1/G1 exist to prevent, reached from the other end.
@@ -1716,8 +1716,10 @@ async function ensureValidToken(req, res, next) {
     // destroy arm below.
     // LIN-1545 (S1): but only a DEFINITIVE revocation (invalid_grant → EXPIRED)
     // may delete it. A non-TokenRefreshError that reaches here (the
-    // `No durable Linear credential` throw above, or a post-refresh
-    // rotate/save failure) still removes the now-unusable workspace, but must
+    // `No durable Linear credential` throw above when the store reads readable or the
+    // read failed, since LIN-4672 sends an unreadable store to the credential notice
+    // before this point; or a post-refresh rotate/save failure) still removes the
+    // now-unusable workspace, but must
     // not delete a durable record that is either already absent or was just
     // successfully rotated — preserving pre-cutover self-heal-on-re-login.
     // LIN-1887 N2: PER-PARTITION, and the partition is the one that was ROUTED
@@ -2608,10 +2610,19 @@ async function handleUnauthorizedError(workspace, session, teamId, assigneeState
   // (LIN-1545/LIN-1524: "genuinely disconnected"); it no longer does, see below.
   //
   // LIN-4672: a miss here (the read above found no record with a refresh token: absent, or it did not open, or a
-  // legacy session with no accountId) is "no readable credential", not a revocation, so it no longer removes the
-  // workspace. Linear keeps it and shows the credential notice, and so does a Jira OAuth binding. A Jira Basic
-  // binding never had a durable record, so `relinkNotice` keeps its generic Basic copy for it.
-  return sendUnreadableCredentialNotice(workspace, res);
+  // legacy session with no accountId) is asked of `credentialReadability`, the one owner of that verdict. Unreadable
+  // -> the credential notice, workspace kept, nothing deleted (Linear and Jira OAuth alike; a Jira Basic binding
+  // never had a durable record, so `relinkNotice` keeps its generic Basic copy for it). A readable store or a failed
+  // read ('unknown') keeps the pre-LIN-4672 handling below.
+  if (await credentialReadability(workspace, session.accountId) === 'unreadable') {
+    return sendUnreadableCredentialNotice(workspace, res);
+  }
+  // A readable store or a failed read ('unknown') is not evidence of a missing credential: do what this arm did
+  // before LIN-4672, the same ladder `ensureValidToken` follows for the same state.
+  if (!declaration.destructiveOnFailure) {
+    return sendRelinkNotice(workspace, res);
+  }
+  return handleWorkspaceRemoval(session, workspace.id, res);
 }
 
 /**
