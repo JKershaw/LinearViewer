@@ -30,6 +30,7 @@ import { MagicLinkStore, MAGIC_LINK_COLLECTION } from '../../lib/email-auth.js';
 import { createCaptureTransport } from '../../lib/email-transport.js';
 import { establishAccount } from '../../lib/account-session.js';
 import { withResolver } from './lin-3382-resolver-harness.js';
+import { stampSeededOAuthState } from './helpers/oauth-state-seed.js';
 
 function getHandler(router, method, path) {
   const layer = router.stack.find(l => l.route?.path === path && l.route.methods[method]);
@@ -49,6 +50,10 @@ function makeRes() {
 }
 
 function makeSession(initial = {}) {
+  return stampSeededOAuthState(makeSessionUnstamped(initial), initial);
+}
+
+function makeSessionUnstamped(initial = {}) {
   const session = {
     ...initial,
     save(cb) { if (cb) cb(); },

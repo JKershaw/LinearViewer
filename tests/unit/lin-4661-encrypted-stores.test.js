@@ -31,6 +31,8 @@ import { createGitHubAuthRoutes } from '../../routes/github-auth.js';
 import { createGitHubProjectsAuthRoutes } from '../../routes/github-projects-auth.js';
 import { createOpenRouterAuthRoutes } from '../../routes/openrouter-auth.js';
 import { withResolver } from './lin-3382-resolver-harness.js';
+import { stampSeededOAuthState } from './helpers/oauth-state-seed.js';
+import { seedOAuthState } from '../../lib/oauth-state.js';
 
 const HOUR = 3600_000;
 const randomKey = () => randomBytes(32).toString('base64');
@@ -57,6 +59,10 @@ function makeRes() {
 }
 
 function makeSession(initial = {}) {
+  return stampSeededOAuthState(makeSessionUnstamped(initial), initial);
+}
+
+function makeSessionUnstamped(initial = {}) {
   return {
     ...initial,
     save(cb) { if (cb) cb(); },
@@ -387,7 +393,7 @@ describe('after linking Linear, GitHub, GitHub Projects and OpenRouter, no durab
     await withWrites(flag, async () => {
       // Linear (routes/auth.js callback).
       const linSession = makeSession({});
-      linSession.oauthState = 'st';
+      seedOAuthState(linSession, 'st');
       const linRes = makeRes();
       await getHandler(createAuthRoutes({ ...withResolver(), provider: linearProvider({ id: 'org-a', name: 'Org A', urlKey: 'org-a' }), ...stores }), 'get', '/auth/callback')({ query: { code: 'c', state: 'st' }, session: linSession }, linRes);
       assert.ok(linSession.accountId, `Linear linked: ${linRes.redirectedTo} ${linRes.statusCode} ${linRes.body}`);

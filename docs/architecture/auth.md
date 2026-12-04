@@ -12,7 +12,11 @@ GET /logout          → Destroy session, redirect to login
 
 - Sessions stored in MongoDB (production) or MangoDB file-based storage (development)
 - Tokens expire after 24 hours (with automatic refresh)
-- State parameter validated to prevent CSRF
+- State parameter validated to prevent CSRF. One module, `lib/oauth-state.js` (LIN-4691), holds the OAuth state for the
+  Linear, Jira and GitHub sign-ins: each callback checks `state` first, before it shows any provider `?error=` text (a
+  failed check gets the "Session Expired" page); the check consumes the nonce, pass or fail, so it is good for one
+  callback; and the nonce expires 30 minutes after begin. GitHub first-time connect is the one round trip that reuses
+  it (the App install hop), re-armed with its original begin time only after the install URL was built.
 - A workspace whose stored credential does not open (LIN-4661 reads it as absent) or is missing, Linear or Jira, gets a 401 page that says so
   and offers the provider's sign-in (`/auth/linear`, or the Jira OAuth add), never a link back into the workspace
   (`relinkNotice` with `RELINK_CAUSE.NO_READABLE_CREDENTIAL`, `lib/refresh-strategy.js`). The verdict is `credentialReadability`

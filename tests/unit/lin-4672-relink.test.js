@@ -140,7 +140,7 @@ describe('LIN-4672: the re-link repairs the stored credential', () => {
     }
   }
   const sessionFor = (accountId, workspaces) => ({
-    accountId, workspaces, activeWorkspaceId: 'org-a', oauthState: 'st',
+    accountId, workspaces, activeWorkspaceId: 'org-a', oauthState: 'st', oauthStateAt: Date.now(),
     save(cb) { cb && cb(); },
     regenerate(cb) { for (const k of Object.keys(this)) if (typeof this[k] !== 'function') delete this[k]; cb(); },
   });

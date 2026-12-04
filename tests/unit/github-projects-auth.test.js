@@ -29,6 +29,7 @@ import { ConnectionStore } from '../../lib/connection-store.js';
 import { getWorkspaceCallScope, resolveIssueBinding } from '../../lib/workspace.js';
 import { withResolver } from './lin-3382-resolver-harness.js';
 import { openedConnectionRows } from './helpers/stored-credentials.js';
+import { stampSeededOAuthState } from './helpers/oauth-state-seed.js';
 
 // Ephemeral RSA keypair so completeInstallation's App-JWT signing runs for real
 // against a valid PEM — generated, never on disk.
@@ -247,6 +248,10 @@ function makeRes() {
 }
 
 function makeSession(initial = {}) {
+  return stampSeededOAuthState(makeSessionUnstamped(initial), initial);
+}
+
+function makeSessionUnstamped(initial = {}) {
   const session = {
     ...initial,
     save(cb) { if (cb) cb(); },
@@ -857,8 +862,9 @@ describe('GitHub Projects auth routes', () => {
     assert.match(res.body, /Account Conflict/);
     assert.equal(session.accountId, undefined, 'stale accountId cleared');
     assert.equal(session.identityAuthenticatedAt, undefined, 'freshness stamp cleared');
-    assert.equal(session.oauthState, undefined, 'OAuth state cleared');
-    assert.equal(session.oauthIntent, undefined, 'OAuth intent cleared');
+    // LIN-4691: gone because the fixation-preventing regenerate wiped the session, not because the helper clears it.
+    assert.equal(session.oauthState, undefined, 'OAuth state wiped by the regenerate');
+    assert.equal(session.oauthIntent, undefined, 'OAuth intent wiped by the regenerate');
     assert.deepEqual(session.workspaces, [linearWs], 'session.workspaces restored to its pre-login snapshot');
     assert.ok(!JSON.stringify(session.workspaces).includes('ghs_inst'), 'the arriving credential does not leak into the session');
   });
@@ -982,8 +988,8 @@ describe('GitHub Projects auth routes', () => {
     assert.match(res.body, /Account Conflict/);
     assert.equal(session.accountId, undefined, 'stale accountId cleared');
     assert.equal(session.identityAuthenticatedAt, undefined, 'freshness stamp cleared');
-    assert.equal(session.oauthState, undefined, 'OAuth state cleared');
-    assert.equal(session.oauthIntent, undefined, 'OAuth intent cleared');
+    assert.equal(session.oauthState, 'state-abc', 'OAuth state left alone (LIN-4691: a later request must not drop a newer round trip\'s nonce)');
+    assert.ok(session.oauthIntent, 'OAuth intent left alone (LIN-4691)');
     assert.equal(linearWs.bindings, undefined, 'no binding written');
   });
 
@@ -1035,8 +1041,8 @@ describe('GitHub Projects auth routes', () => {
     assert.match(res.body, /Account Conflict/);
     assert.equal(session.accountId, undefined, 'stale accountId cleared');
     assert.equal(session.identityAuthenticatedAt, undefined, 'freshness stamp cleared');
-    assert.equal(session.oauthState, undefined, 'OAuth state cleared');
-    assert.equal(session.oauthIntent, undefined, 'OAuth intent cleared');
+    assert.equal(session.oauthState, 'state-abc', 'OAuth state left alone (LIN-4691: a later request must not drop a newer round trip\'s nonce)');
+    assert.ok(session.oauthIntent, 'OAuth intent left alone (LIN-4691)');
     assert.equal(existing.bindings.length, 1, 'no new binding written');
   });
 
@@ -1272,7 +1278,8 @@ describe('GitHub Projects auth routes', () => {
     const router = createGitHubProjectsAuthRoutes({ ...withResolver(), provider: fakeProvider(), ...freshAccountStores() });
     const handler = getHandler(router, 'get', '/auth/github-projects/callback');
     const res = makeRes();
-    await handler({ query: { error: 'access_denied' }, session: makeSession() }, res);
+    // LIN-4691: the provider's error is shown only after a live state passes the check.
+    await handler({ query: { error: 'access_denied', state: 'real' }, session: makeSession({ oauthState: 'real' }) }, res);
     assert.equal(res.statusCode, 400);
     assert.match(res.body, /Installation Cancelled/);
     assert.match(res.body, /You cancelled the GitHub App installation request\./);
@@ -1283,7 +1290,8 @@ describe('GitHub Projects auth routes', () => {
     const router = createGitHubProjectsAuthRoutes({ ...withResolver(), provider: fakeProvider(), ...freshAccountStores() });
     const handler = getHandler(router, 'get', '/auth/github-projects/callback');
     const res = makeRes();
-    await handler({ query: { error: 'server_error' }, session: makeSession() }, res);
+    // LIN-4691: the provider's error is shown only after a live state passes the check.
+    await handler({ query: { error: 'server_error', state: 'real' }, session: makeSession({ oauthState: 'real' }) }, res);
     assert.equal(res.statusCode, 400);
     assert.match(res.body, /Installation Cancelled/);
     assert.match(res.body, /GitHub App installation failed: server_error/);
