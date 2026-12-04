@@ -5,11 +5,12 @@
  *    rendered (backslash escapes dropped), and maps each hit back over the original, backslashes included.
  * 2. The three guest responses (`/t/:token`, `/state`, `/timeline`) mask a secret that went through the real Jira reader
  *    (`adfToMarkdown`, which escapes every `_`).
- * 3. A share link that reads Jira is stamped `expiresAt` when it is made and, from then on, answers the revoked link's
- *    404 byte for byte on all three surfaces; other links never expire.
+ * 3. Every share link, whatever the provider, is stamped `expiresAt` 30 days after it is made (John's answer to
+ *    question-0faaca68, decision-c559db80) and from then on answers the revoked link's 404 byte for byte on all three
+ *    surfaces; a row made before LIN-4676 has no stamp and keeps serving until the backfill.
  * 4. The owner's list words an expired row and offers no Revoke on it (the client helpers; the e2e row is in
  *    tests/e2e/task-share.spec.js).
- * 5. The one-off backfill stamps only unrevoked, unstamped Jira rows, writes nothing on a dry run, and is idempotent.
+ * 5. The one-off backfill stamps every unrevoked, unstamped row, writes nothing on a dry run, and is idempotent.
  *
  * Synthetic secrets only (tests/fixtures/secret-scan-fixtures.js), built at run time.
  */
@@ -21,13 +22,13 @@ import { maskSecretsInHtml } from '../../lib/mask-secrets-in-html.js';
 import { findSecretMatches } from '../../lib/secret-scan.js';
 import { adfToMarkdown } from '../../lib/providers/jira/adf.js';
 import { createTaskShareRoutes } from '../../routes/task-share.js';
-import { TaskShareStore, TASK_SHARE_JIRA_TTL_MS, isTaskShareExpired } from '../../lib/task-share-store.js';
+import { TaskShareStore, TASK_SHARE_TTL_MS, isTaskShareExpired } from '../../lib/task-share-store.js';
 import { taskTimeline } from '../../lib/task-timeline.js';
 import { createMockCollection } from '../fixtures/mock-collection.js';
 import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
 import { FIXTURE_SECRETS as F } from '../fixtures/secret-scan-fixtures.js';
 import { shareRowState, shareExpiryWords } from '../../public/task-page.js';
-import { backfillTaskShareExpiry, jiraWorkspaceKeys, shareReadsJira } from '../../scripts/backfill-task-share-expiry-lin4676.mjs';
+import { backfillTaskShareExpiry } from '../../scripts/backfill-task-share-expiry-lin4676.mjs';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NOW = new Date('2026-12-04T12:00:00.000Z');
@@ -212,15 +213,16 @@ describe('2. the three guest responses mask a Jira-escaped secret', () => {
 
 // ── Expiry ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-describe('3a. the store stamps a lifetime only when given one', () => {
-  test('create with ttlMs stores createdAt + ttl; without, no expiresAt key; the list returns it', async () => {
+describe('3a. the store stamps every link with the one lifetime', () => {
+  test('create stores createdAt + 30 days by default; an explicit null lifetime stores no key; the list returns it', async () => {
     const collection = createMockCollection();
     let clock = NOW;
     const store = new TaskShareStore({ collection, now: () => clock });
-    const jiraLink = await store.create({ urlKey: 'acme', ownerAccountId: 'a', issueIdentifier: 'JIRA-1', ttlMs: TASK_SHARE_JIRA_TTL_MS });
-    assert.equal(jiraLink.record.expiresAt.getTime(), NOW.getTime() + 30 * DAY_MS);
+    assert.equal(TASK_SHARE_TTL_MS, 30 * DAY_MS);
+    const stamped = await store.create({ urlKey: 'acme', ownerAccountId: 'a', issueIdentifier: 'JIRA-1' });
+    assert.equal(stamped.record.expiresAt.getTime(), NOW.getTime() + 30 * DAY_MS);
     clock = new Date(NOW.getTime() + 1000);
-    const plain = await store.create({ urlKey: 'acme', ownerAccountId: 'a', issueIdentifier: 'JIRA-1' });
+    const plain = await store.create({ urlKey: 'acme', ownerAccountId: 'a', issueIdentifier: 'JIRA-1', ttlMs: null });
     assert.equal('expiresAt' in plain.record, false, 'sparse: the same shape as a pre-LIN-4676 row');
     const list = await store.listForTask('acme', 'JIRA-1');
     assert.deepEqual(list.map(r => Object.keys(r).sort()), [['createdAt', 'expiresAt', 'id', 'revokedAt'], ['createdAt', 'expiresAt', 'id', 'revokedAt']]);
@@ -240,9 +242,14 @@ describe('3a. the store stamps a lifetime only when given one', () => {
   });
 });
 
-describe('3b. a Jira link expires through the real route; others do not', () => {
-  const JIRA_WS = { id: 'jira:acct', urlKey: 'acme', provider: 'jira' };
-  const LINEAR_WS = { id: UUID, urlKey: 'acme', provider: 'linear' };
+describe('3b. every link expires through the real route, whatever the provider', () => {
+  const WORKSPACES = {
+    jira: { id: 'jira:acct', urlKey: 'acme', provider: 'jira' },
+    linear: { id: UUID, urlKey: 'acme', provider: 'linear' },
+    github: { id: 'github:org', urlKey: 'acme', provider: 'github' },
+    local: { id: UUID, urlKey: 'acme', provider: 'local' },
+    legacy: { id: UUID, urlKey: 'acme' },
+  };
 
   async function mint({ workspace, query = '', body = {} }) {
     const collection = createMockCollection();
@@ -269,69 +276,48 @@ describe('3b. a Jira link expires through the real route; others do not', () => 
     return out;
   }
 
-  test('a Jira workspace link: 200 before expiresAt, then the revoked link\'s exact 404 on all three surfaces', async () => {
-    const app = await mint({ workspace: JIRA_WS, body: { source: 'jira' } });
+  test('each provider\'s link: 200 before expiresAt, then the revoked link\'s exact 404 on all three surfaces', async () => {
+    // The revoked twin: the same row, revoked, read at the same moment.
+    const revokedStore = { async getByToken() { return { ...RECORD, revokedAt: NOW }; } };
+    const revoked = await serve({ store: revokedStore, timelineFragment: { async read() { return timelineWith('quiet'); } } });
     try {
-      const expiresAt = new Date(app.created.expiresAt);
-      assert.equal(expiresAt.getTime(), NOW.getTime() + TASK_SHARE_JIRA_TTL_MS, 'the create response says when');
-      app.setClock(new Date(expiresAt.getTime() - 1));
-      const before = await surfaces(app.base, app.created.path);
-      for (const [k, v] of Object.entries(before)) assert.equal(v.status, 200, `before: ${k}`);
-
-      // The revoked twin: the same row, revoked, read at the same moment.
-      const revokedStore = { async getByToken() { return { ...RECORD, revokedAt: NOW }; } };
-      const revoked = await serve({ store: revokedStore, timelineFragment: { async read() { return timelineWith('quiet'); } } });
-      try {
-        const gone = await surfaces(revoked.base, `/t/${TOKEN}`);
-        for (const at of [expiresAt, new Date(expiresAt.getTime() + DAY_MS)]) {
-          app.setClock(at);
-          const after = await surfaces(app.base, app.created.path);
-          for (const k of ['page', '/state', '/timeline']) {
-            assert.equal(after[k].status, 404, `${at.toISOString()} ${k}`);
-            assert.equal(after[k].text, gone[k].text, `${k}: byte-identical to a revoked link`);
+      const gone = await surfaces(revoked.base, `/t/${TOKEN}`);
+      for (const [name, workspace] of Object.entries(WORKSPACES)) {
+        const app = await mint({ workspace, query: '?source=linear' });
+        try {
+          const expiresAt = new Date(app.created.expiresAt);
+          assert.equal(expiresAt.getTime(), NOW.getTime() + TASK_SHARE_TTL_MS, `${name}: the create response says when`);
+          app.setClock(new Date(expiresAt.getTime() - 1));
+          const before = await surfaces(app.base, app.created.path);
+          for (const [k, v] of Object.entries(before)) assert.equal(v.status, 200, `${name} before: ${k}`);
+          for (const at of [expiresAt, new Date(expiresAt.getTime() + DAY_MS)]) {
+            app.setClock(at);
+            const after = await surfaces(app.base, app.created.path);
+            for (const k of ['page', '/state', '/timeline']) {
+              assert.equal(after[k].status, 404, `${name} ${at.toISOString()} ${k}`);
+              assert.equal(after[k].text, gone[k].text, `${name} ${k}: byte-identical to a revoked link`);
+            }
           }
-        }
-      } finally { await revoked.close(); }
-
-      // The row is kept, and the owner's list reads its expiry.
-      assert.equal((await app.collection.find({}).toArray()).length, 1, 'no delete');
-      const list = await (await fetch(`${app.base}/workspace/acme/api/task/JIRA-50/shares`)).json();
-      assert.equal(new Date(list.shares[0].expiresAt).getTime(), expiresAt.getTime());
-      assert.equal(list.shares[0].revokedAt, null, 'an expired link is not a revoked one');
-    } finally { await app.close(); }
+          // The row is kept, and the owner's list reads its expiry.
+          assert.equal((await app.collection.find({}).toArray()).length, 1, `${name}: no delete`);
+          const list = await (await fetch(`${app.base}/workspace/acme/api/task/JIRA-50/shares`)).json();
+          assert.equal(new Date(list.shares[0].expiresAt).getTime(), expiresAt.getTime());
+          assert.equal(list.shares[0].revokedAt, null, 'an expired link is not a revoked one');
+        } finally { await app.close(); }
+      }
+    } finally { await revoked.close(); }
   });
 
-  test('a client sending ?source=linear (or a linear body source) from a Jira workspace still gets an expiry', async () => {
-    for (const opts of [{ query: '?source=linear' }, { body: { source: 'linear' } }, {}]) {
-      const app = await mint({ workspace: JIRA_WS, ...opts });
+  test('nothing a client sends changes the lifetime', async () => {
+    for (const opts of [{ query: '?source=jira' }, { body: { source: 'linear', ttlMs: 10 * 365 * DAY_MS, expiresAt: null } }, {}]) {
+      const app = await mint({ workspace: WORKSPACES.linear, ...opts });
       try {
-        assert.ok(app.created.expiresAt, JSON.stringify(opts));
+        assert.equal(new Date(app.created.expiresAt).getTime(), NOW.getTime() + TASK_SHARE_TTL_MS, JSON.stringify(opts));
       } finally { await app.close(); }
     }
   });
 
-  test('a Jira task on a workspace whose primary is Linear expires too (the guest read goes to its Jira binding)', async () => {
-    const app = await mint({ workspace: LINEAR_WS, body: { source: 'jira' } });
-    try {
-      assert.ok(app.created.expiresAt);
-    } finally { await app.close(); }
-  });
-
-  test('a Linear, GitHub, local or legacy (no provider) workspace link never expires', async () => {
-    for (const workspace of [LINEAR_WS, { ...LINEAR_WS, provider: 'github' }, { ...LINEAR_WS, provider: 'local' }, { id: UUID, urlKey: 'acme' }]) {
-      const app = await mint({ workspace, query: '?source=linear' });
-      try {
-        assert.equal(app.created.expiresAt, null, workspace.provider || 'legacy');
-        const row = (await app.collection.find({}).toArray())[0];
-        assert.equal('expiresAt' in row, false);
-        app.setClock(new Date(NOW.getTime() + 365 * DAY_MS));
-        const later = await surfaces(app.base, app.created.path);
-        for (const [k, v] of Object.entries(later)) assert.equal(v.status, 200, `${workspace.provider}: ${k} a year on`);
-      } finally { await app.close(); }
-    }
-  });
-
-  test('a legacy Jira row with no expiresAt still serves (until the backfill stamps it)', async () => {
+  test('a row made before LIN-4676, with no expiresAt, still serves (until the backfill stamps it)', async () => {
     const { base, close } = await serve({ store: { async getByToken() { return { ...RECORD }; } }, now: () => new Date(NOW.getTime() + 400 * DAY_MS) });
     try {
       assert.equal((await get(base, `/t/${TOKEN}`)).status, 200);
@@ -356,7 +342,7 @@ describe('4. the owner list words an expired row', () => {
 
 // ── The backfill ──────────────────────────────────────────────────────────────────────────────────────────────────
 
-describe('5. the backfill stamps unrevoked, unstamped Jira rows only', () => {
+describe('5. the backfill stamps every unrevoked, unstamped row', () => {
   const harness = createMangoTmpdir('lin-4676-backfill-');
   before(() => harness.connect());
   after(() => harness.close());
@@ -365,42 +351,26 @@ describe('5. the backfill stamps unrevoked, unstamped Jira rows only', () => {
   async function seed() {
     const db = harness.freshDb();
     const shares = db.collection('task_share_links');
-    const workspaces = db.collection('workspaces');
     const base = { tokenHash: 'h', ownerAccountId: 'a', issueIdentifier: 'X-1', issueId: null, createdAt: new Date('2026-01-01') };
-    await workspaces.insertOne({ _id: 'container-uuid', urlKey: 'jira-container', provider: 'jira', bindings: [] });
-    await workspaces.insertOne({ _id: 'registered', id: 'reg-id', urlKey: 'registered', provider: 'jira' });
-    await workspaces.insertOne({ _id: UUID, urlKey: 'lin', provider: 'linear', bindings: [] });
     const rows = [
-      { _id: 'prefix', urlKey: 'j1', workspaceId: 'jira:acct', source: null, revokedAt: null },
-      { _id: 'container', urlKey: 'jira-container', workspaceId: 'container-uuid', source: null, revokedAt: null },
-      { _id: 'registry', urlKey: 'registered', workspaceId: 'reg-id', source: null, revokedAt: null },
-      { _id: 'by-source', urlKey: 'lin', workspaceId: UUID, source: 'jira', revokedAt: null },
+      { _id: 'jira', urlKey: 'j1', workspaceId: 'jira:acct', source: 'jira', revokedAt: null },
+      { _id: 'linear', urlKey: 'lin', workspaceId: UUID, source: 'linear', revokedAt: null },
+      { _id: 'github', urlKey: 'gh', workspaceId: 'github:org', source: 'github', revokedAt: null },
+      { _id: 'no-source', urlKey: 'lin', workspaceId: UUID, source: null, revokedAt: null },
       { _id: 'no-revoked-key', urlKey: 'j1', workspaceId: 'jira:acct', source: 'jira' },
       { _id: 'revoked', urlKey: 'j1', workspaceId: 'jira:acct', source: 'jira', revokedAt: new Date('2026-02-01') },
       { _id: 'stamped', urlKey: 'j1', workspaceId: 'jira:acct', source: 'jira', revokedAt: null, expiresAt: new Date('2026-12-10') },
-      { _id: 'linear', urlKey: 'lin', workspaceId: UUID, source: 'linear', revokedAt: null },
-      { _id: 'github', urlKey: 'gh', workspaceId: 'github:org', source: 'github', revokedAt: null },
     ];
     for (const r of rows) await shares.insertOne({ ...base, ...r });
-    return { shares, workspaces };
+    return shares;
   }
 
-  const STAMPED = ['by-source', 'container', 'no-revoked-key', 'prefix', 'registry'];
-
-  test('the Jira test agrees with the route: the provider, the jira: prefix and the source each count', () => {
-    const keys = jiraWorkspaceKeys([{ _id: 'u', urlKey: 'k', provider: 'jira' }, { _id: 'k2', id: 'w2', urlKey: 'k2', provider: 'jira' }, { _id: 'l', urlKey: 'l', provider: 'linear' }]);
-    assert.deepEqual([...keys.ids].sort(), ['k2', 'u', 'w2']);
-    assert.ok(shareReadsJira({ workspaceId: 'jira:x' }, keys));
-    assert.ok(shareReadsJira({ workspaceId: 'w2' }, keys));
-    assert.ok(shareReadsJira({ urlKey: 'k' }, keys));
-    assert.ok(shareReadsJira({ source: 'jira' }, keys));
-    assert.ok(!shareReadsJira({ workspaceId: 'l', urlKey: 'l', source: 'linear' }, keys));
-  });
+  const STAMPED = ['github', 'jira', 'linear', 'no-revoked-key', 'no-source'];
 
   test('dry run writes nothing and counts what it would stamp', async () => {
-    const { shares, workspaces } = await seed();
+    const shares = await seed();
     const before = await shares.find({}).toArray();
-    const report = await backfillTaskShareExpiry({ shareCollection: shares, workspaceCollection: workspaces, now: () => NOW, dryRun: true, logger: silent });
+    const report = await backfillTaskShareExpiry({ collection: shares, now: () => NOW, dryRun: true, logger: silent });
     assert.equal(report.toStamp, STAMPED.length);
     assert.equal(report.stamped, 0);
     assert.equal(report.revoked, 1);
@@ -408,20 +378,19 @@ describe('5. the backfill stamps unrevoked, unstamped Jira rows only', () => {
     assert.deepEqual(await shares.find({}).toArray(), before);
   });
 
-  test('--execute stamps exactly the unrevoked, unstamped Jira rows with now + 30 days; a second run changes nothing', async () => {
-    const { shares, workspaces } = await seed();
+  test('--execute stamps exactly the unrevoked, unstamped rows with now + 30 days; a second run changes nothing', async () => {
+    const shares = await seed();
     const lines = [];
-    const report = await backfillTaskShareExpiry({ shareCollection: shares, workspaceCollection: workspaces, now: () => NOW, dryRun: false, logger: { log: (l) => lines.push(l) } });
+    const report = await backfillTaskShareExpiry({ collection: shares, now: () => NOW, dryRun: false, logger: { log: (l) => lines.push(l) } });
     assert.equal(report.stamped, STAMPED.length);
-    const rows = await shares.find({}).toArray();
-    const byId = Object.fromEntries(rows.map(r => [r._id, r]));
+    const byId = Object.fromEntries((await shares.find({}).toArray()).map(r => [r._id, r]));
     for (const id of STAMPED) assert.equal(new Date(byId[id].expiresAt).getTime(), NOW.getTime() + 30 * DAY_MS, id);
     assert.equal(new Date(byId.stamped.expiresAt).toISOString(), '2026-12-10T00:00:00.000Z', 'an existing stamp is kept');
-    for (const id of ['revoked', 'linear', 'github']) assert.equal(byId[id].expiresAt, undefined, id);
-    assert.ok(!lines.join('\n').match(/jira:acct|container-uuid|registered|\bh\b/), 'counts only in the log');
+    assert.equal(byId.revoked.expiresAt, undefined, 'a revoked row is left alone');
+    assert.ok(!lines.join('\n').match(/jira:acct|github:org|\bh\b|j1|lin\b/), 'counts only in the log');
 
     const snapshot = await shares.find({}).toArray();
-    const again = await backfillTaskShareExpiry({ shareCollection: shares, workspaceCollection: workspaces, now: () => new Date(NOW.getTime() + DAY_MS), dryRun: false, logger: silent });
+    const again = await backfillTaskShareExpiry({ collection: shares, now: () => new Date(NOW.getTime() + DAY_MS), dryRun: false, logger: silent });
     assert.equal(again.toStamp, 0);
     assert.equal(again.stamped, 0);
     assert.deepEqual(await shares.find({}).toArray(), snapshot);

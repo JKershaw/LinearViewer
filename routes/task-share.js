@@ -25,11 +25,11 @@
  * Revoked is deliberately indistinguishable from never-issued. There is no
  * stored-only fallback and no rate limit (John's rulings).
  *
- * Expiry (LIN-4676): a link that reads Jira is stamped `expiresAt` when it is made
- * (`TASK_SHARE_JIRA_TTL_MS`, lib/task-share-store.js), and at or after it the link is
+ * Expiry (LIN-4676): every link is stamped `expiresAt` when it is made, whatever the
+ * provider (`TASK_SHARE_TTL_MS`, 30 days, set by the store), and at or after it the link is
  * treated exactly like a revoked one, in `resolveScopedRecord`, the one gate all three
  * guest routes pass first: the same 404, so a guest cannot tell expired from revoked from
- * unknown. Linear, GitHub and local links get no stamp and never expire.
+ * unknown. A row made before LIN-4676 has no stamp and serves until the backfill gives it one.
  *
  * Render-time masking (LIN-3389): the page, the HTML fields of `/state` and the
  * timeline fragment (LIN-4405) pass through `maskSecretsInHtml` (existing secret-scan rules, over
@@ -51,7 +51,7 @@ import { renderErrorPage } from '../lib/render.js';
 import { frameViewer } from '../lib/components/frame.js';
 import { jsonError } from '../lib/errors.js';
 import { isValidIssueId } from '../lib/workspace.js';
-import { isWellFormedTaskShareToken, isTaskShareExpired, TASK_SHARE_JIRA_TTL_MS } from '../lib/task-share-store.js';
+import { isWellFormedTaskShareToken, isTaskShareExpired } from '../lib/task-share-store.js';
 import { maskSecretsInHtml } from '../lib/mask-secrets-in-html.js';
 import { resolveOwnerMintRefusal, sendOwnerRefusal } from '../lib/owner-mint-refusals.js';
 import { readOwnerSeamStatus } from '../lib/workspace-owner.js';
@@ -80,19 +80,6 @@ function stringValue(value) {
  */
 function shareItem(record) {
   return { id: record._id, createdAt: record.createdAt, revokedAt: record.revokedAt || null, expiresAt: record.expiresAt || null };
-}
-
-/**
- * LIN-4676: whether a new link on this workspace reads Jira, so it gets a lifetime. Either
- * signal is enough. The declared workspace's own provider (`workspace.provider`, as
- * routes/proxy-tokens-admin.js reads it) means a client's `?source=` can never opt a Jira
- * workspace out. The task's own kind (`source`) names the binding the guest read goes to
- * (`createGuestTaskAccess` forwards it, LIN-3335), so a Jira task on a workspace whose
- * primary is another kind reads Jira too. A `source=jira` sent for a non-Jira task only
- * shortens its own link: the safe direction.
- */
-function readsJira(workspace, source) {
-  return workspace?.provider === 'jira' || source === 'jira';
 }
 
 function ownerRefusalResponse(res, refusal, workspace) {
@@ -357,7 +344,6 @@ export function createTaskShareRoutes({
         issueIdentifier: identifier,
         issueId: issueId && isValidIssueId(issueId) ? issueId : null,
         source: source || null,
-        ttlMs: readsJira(workspace, source) ? TASK_SHARE_JIRA_TTL_MS : null,
       });
       return res.status(201).json({ id: record._id, path: `/t/${token}`, createdAt: record.createdAt, expiresAt: record.expiresAt || null });
     } catch (error) {

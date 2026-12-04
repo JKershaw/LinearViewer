@@ -154,12 +154,15 @@ test.describe('Task share link (LIN-3330)', () => {
     const url = await page.locator('[data-testid="task-share-url"]').inputValue();
     expect(url).toMatch(new RegExp(`^${BASE.replace(/\./g, '\\.')}/t/[A-Za-z0-9_-]{43}$`));
     await expect(page.locator('[data-testid="task-share-row"]')).toHaveCount(1);
+    // LIN-4676: a new link, on any provider (this one is local), lives 30 days and says so.
+    await expect(page.locator('[data-testid="task-share-row"]')).toContainText('expires 20');
+    await expect(page.locator('[data-testid="task-share-row"]')).toHaveAttribute('data-expired', 'false');
     await page.locator('[data-testid="task-share-revoke"]').click();
     await expect(page.locator('[data-testid="task-share-row"]')).toHaveAttribute('data-revoked', 'true');
   });
 
-  // LIN-4676: a link to a Jira task expires. A local workspace mints none that expire, so the list reply is given one
-  // expired and one live-but-expiring row; the page must word them and offer Revoke only on the live one.
+  // LIN-4676: every link expires 30 days after it is made. A link minted now cannot be expired in a spec, so the list
+  // reply is given one expired and one live row; the page must word them and offer Revoke only on the live one.
   test('the owner list says "expired" on an expired link, with no Revoke, and the date on a live one', async ({ page }) => {
     await seedTask(page);
     const DAY = 24 * 60 * 60 * 1000;
