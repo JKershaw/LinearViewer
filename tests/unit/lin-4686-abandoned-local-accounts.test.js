@@ -37,7 +37,8 @@ import { createHourlyCleanupRun } from '../../lib/hourly-cleanup.js';
 import {
   sweepAbandonedLocalAccounts,
   ABANDONED_LOCAL_GRACE_MS,
-  ABANDONED_LOCAL_BATCH_SIZE
+  ABANDONED_LOCAL_BATCH_SIZE,
+  CANDIDATE_PAGE
 } from '../../lib/abandoned-local-accounts.js';
 
 const harness = createMangoTmpdir('lin-4686-');
@@ -420,6 +421,25 @@ describe('LIN-4686 witness: bounded batches', () => {
     assert.deepEqual(tick.swept, [eligible.accountId]);
     for (const a of kept) assert.equal(await accountExists(db, a.accountId), true);
   });
+
+  test('the read pages past a first page that is all kept: an eligible account on the next page is swept on the first tick', async () => {
+    const db = harness.freshDb();
+    const kept = [];
+    for (let i = 0; i < 2; i++) {
+      const a = await makeLocalAccount(db, { name: `page-live${i}`, expires: FUTURE });
+      await db.collection('accounts').updateOne({ _id: a.accountId }, { $set: { createdAt: new Date(Date.now() - (30 - i) * DAY_MS) } });
+      kept.push(a);
+    }
+    // Older than the grace period, newer than the kept ones, so it sits on the second page of two.
+    const eligible = await makeLocalAccount(db, { name: 'page-eligible' });
+    await db.collection('accounts').updateOne({ _id: eligible.accountId }, { $set: { createdAt: new Date(Date.now() - 5 * DAY_MS) } });
+
+    const tick = await sweepAbandonedLocalAccounts({ db, now: later(), batchSize: 5, pageSize: 2 });
+
+    assert.deepEqual(tick.swept, [eligible.accountId], 'the account past the first full page is swept');
+    for (const a of kept) assert.equal(await accountExists(db, a.accountId), true);
+    assert.equal(CANDIDATE_PAGE, 200, 'the default page is the one the sweep documents');
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -513,6 +533,33 @@ function failingDb(db, { collection, method }) {
   });
 }
 
+/** The real db, with `before()` run once ahead of the first call of one collection method; everything else real. */
+function hookedDb(db, { collection, method, before }) {
+  let fired = false;
+  return new Proxy(db, {
+    get(target, prop) {
+      if (prop !== 'collection') {
+        const value = target[prop];
+        return typeof value === 'function' ? value.bind(target) : value;
+      }
+      return (name) => {
+        const real = target.collection(name);
+        if (name !== collection) return real;
+        return new Proxy(real, {
+          get(c, p) {
+            const value = c[p];
+            if (p !== method) return typeof value === 'function' ? value.bind(c) : value;
+            return async (...args) => {
+              if (!fired) { fired = true; await before(); }
+              return c[p](...args);
+            };
+          }
+        });
+      };
+    }
+  });
+}
+
 describe('LIN-4686: a failure keeps accounts, and a stopped delete is finished on the next tick', () => {
   test('a driver failure part-way through one account\'s delete stops the tick, touches no other account, and the next tick finishes it', async () => {
     const db = harness.freshDb();
@@ -587,6 +634,61 @@ describe('LIN-4686: a failure keeps accounts, and a stopped delete is finished o
     const result = await sweepAbandonedLocalAccounts({ db, now: later() });
     assert.deepEqual(result.swept, [control.accountId]);
     assert.equal(await accountExists(db, a.accountId), true);
+  });
+
+  // Merge history, each rule alone. The canonical account shares no edge with anything else in these two, so the
+  // "another account has an edge" rule cannot be what keeps it (finding-5f7f5212).
+  test('kept: an alias row names it in mergedInto, and no edge is shared', async () => {
+    const db = harness.freshDb();
+    const canonical = await makeLocalAccount(db, { name: 'canonical' });
+    const alias = await makeLocalAccount(db, { name: 'alias' });
+    await db.collection('accounts').updateOne({ _id: alias.accountId }, { $set: { mergedInto: canonical.accountId } });
+    await db.collection('account-workspaces').deleteMany({ accountId: alias.accountId });
+    const control = await makeLocalAccount(db, { name: 'control' });
+    const before = await footprint(db, canonical);
+
+    const result = await sweepAbandonedLocalAccounts({ db, now: later() });
+
+    assert.deepEqual(result.swept, [control.accountId], 'only the control is swept');
+    assert.equal(await accountExists(db, canonical.accountId), true);
+    assert.deepEqual(await footprint(db, canonical), before);
+  });
+
+  test('kept: only an account-merge-events row names it as the canonical account (no alias row, no shared edge)', async () => {
+    const db = harness.freshDb();
+    const canonical = await makeLocalAccount(db, { name: 'canonical' });
+    await storesOf(db).mergeLogStore.recordMerge({ canonicalId: canonical.accountId, mergedId: `gone-${randomUUID()}`, workspaceIds: [] });
+    const control = await makeLocalAccount(db, { name: 'control' });
+    const before = await footprint(db, canonical);
+
+    const result = await sweepAbandonedLocalAccounts({ db, now: later() });
+
+    assert.deepEqual(result.swept, [control.accountId], 'only the control is swept');
+    assert.equal(await accountExists(db, canonical.accountId), true);
+    assert.deepEqual(await footprint(db, canonical), before);
+  });
+
+  test('the re-read before each delete: a token made for the second account while the first is deleted keeps the second', async () => {
+    const db = harness.freshDb();
+    const a = await makeLocalAccount(db, { name: 'recheck-a' });
+    const b = await makeLocalAccount(db, { name: 'recheck-b' });
+    // A is older, so it is chosen and deleted first.
+    await db.collection('accounts').updateOne({ _id: a.accountId }, { $set: { createdAt: new Date(Date.now() - 4 * DAY_MS) } });
+    await db.collection('accounts').updateOne({ _id: b.accountId }, { $set: { createdAt: new Date(Date.now() - 3 * DAY_MS) } });
+    const bBefore = await footprint(db, b);
+    // While A's sessions are deleted (after both were chosen from the page read), a live token for B appears.
+    const racing = hookedDb(db, {
+      collection: 'sessions',
+      method: 'deleteMany',
+      before: () => db.collection('proxy-tokens').insertOne({ _id: 'pt-late', tokenHash: 'h-late', urlKey: b.urlKey, label: 'late', scope: 'readWrite', kind: 'standard', createdBy: b.accountId, createdAt: new Date(), expiresAt: FUTURE, consumed: false })
+    });
+
+    const result = await sweepAbandonedLocalAccounts({ db: racing, now: later(), batchSize: 2 });
+
+    assert.deepEqual(result.swept, [a.accountId], 'A is swept and B is not');
+    assert.equal(await accountExists(db, a.accountId), false);
+    assert.equal(await accountExists(db, b.accountId), true);
+    assert.deepEqual(await footprint(db, b), bBefore, 'B is untouched');
   });
 
   test('swept: an expired session, an expired dispatch token, a spent single-use proxy token and a revoked link reach nothing', async () => {

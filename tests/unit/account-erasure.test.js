@@ -184,7 +184,7 @@ describe('INVENTORY completeness (Done-when 5)', () => {
 
   // LIN-4686: the hourly sweep of abandoned local-only accounts (lib/abandoned-local-accounts.js) shares the delete
   // through `deleteInventoryRows`, so the importer list gains exactly that module, and this test now proves the property
-  // the list stood for directly: the sweep takes that one name, only server.js's hourly wiring imports the sweep, and
+  // the list stood for directly: the sweep takes the shared delete and its step list, only server.js's hourly wiring imports the sweep, and
   // the shared delete reaches no queue sink and no cancel, plan or apply step.
   test('only the operator script and the sweep\'s sink-free delete reach lib/account-erasure.js: no session can reach its queue cancel (the LIN-3383 census exempts it on this basis)', () => {
     const importersOf = (re) => {
@@ -205,10 +205,11 @@ describe('INVENTORY completeness (Done-when 5)', () => {
     assert.ok(!/account-erasure\.js/.test(serverSrc), 'server.js must not import it');
     assert.deepStrictEqual(importersOf(importRe('account-erasure')), ['lib/abandoned-local-accounts.js', 'scripts/erase-account.mjs']);
 
-    // The sweep imports the shared delete and nothing else from it.
+    // The sweep imports the shared delete and its step list, and nothing else from it.
     const sweepSrc = readFileSync(join(ROOT, 'lib/abandoned-local-accounts.js'), 'utf8');
     const fromErasure = [...sweepSrc.matchAll(/^import \{([^}]*)\} from '\.\/account-erasure\.js';$/gm)].map((m) => m[1].trim());
-    assert.deepStrictEqual(fromErasure, ['deleteInventoryRows']);
+    // The shared delete and the one list of its steps (DELETE_STEPS), by name set, never a second copy of the order.
+    assert.deepStrictEqual(fromErasure.map((f) => f.split(',').map((n) => n.trim()).filter(Boolean).sort()), [['DELETE_STEPS', 'deleteInventoryRows']]);
     // Only server.js imports the sweep (its hourly cleanup wiring); no route, lib module or script does.
     assert.deepStrictEqual(importersOf(importRe('abandoned-local-accounts')), []);
     assert.match(serverSrc, /^import \{ sweepAbandonedLocalAccounts \} from '\.\/lib\/abandoned-local-accounts\.js'$/m);
