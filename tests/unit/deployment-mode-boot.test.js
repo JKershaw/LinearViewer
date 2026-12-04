@@ -103,18 +103,26 @@ describe('booting server.js under each deployment mode (LIN-4679)', () => {
     redirect: 'manual'
   });
 
+  // Not mounted means a signed-out request never reaches a route: no public row names /test/*, so the
+  // signed-out gate (LIN-4683) refuses it with a redirect to / (302), where an unmounted path used to fall
+  // through to a 404. The mounted case below answers 200, so 302 still tells the two apart.
+  const assertNotMounted = (res) => {
+    assert.strictEqual(res.status, 302);
+    assert.strictEqual(res.headers.get('location'), '/');
+  };
+
   test('development boots; the test-route flag alone does not mount /test/*', async () => {
     const server = await boot({ NODE_ENV: 'development', HARBOUR_TEST_ROUTES: '1' });
     try {
       assert.strictEqual((await fetch(`${server.base}/health`)).status, 200);
-      assert.strictEqual((await seed(server.base)).status, 404);
+      assertNotMounted(await seed(server.base));
     } finally { await server.stop(); }
   });
 
   test('NODE_ENV=test without HARBOUR_TEST_ROUTES=1 does not mount /test/set-local-session', async () => {
     const server = await boot({ NODE_ENV: 'test' });
     try {
-      assert.strictEqual((await seed(server.base)).status, 404);
+      assertNotMounted(await seed(server.base));
     } finally { await server.stop(); }
   });
 
