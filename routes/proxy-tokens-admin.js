@@ -32,8 +32,9 @@ const PROMPT_PROXY_TOKEN_TTL_SECONDS = 48 * 60 * 60;
 
 /**
  * The default ("prompt-proxy") copy mint, as the client sends it: the toggle
- * path's `getOrCreateToken` posts exactly `{ label: 'prompt-proxy',
- * scope: 'readWrite', bootstrap: true }` (public/common.js). Both halves are
+ * path's `getOrCreateToken` posts `{ label: 'prompt-proxy', scope: 'readWrite',
+ * bootstrap: true }` (public/common.js), plus the copied prompt's `ticket` and
+ * `kind` when the page knows them (LIN-4673, `copyStampOf`). Both halves are
  * required so the per-account allowance below is scoped to the actual
  * default-copy token and not to any other request that merely borrows the
  * label (the label is client-supplied). Exported so `routes/proxy.js` can key

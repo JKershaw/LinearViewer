@@ -145,6 +145,15 @@ describe('LIN-4673: the toggle-path mint body carries the copied prompt\'s ticke
     assert.deepEqual(calls[0].body, { label: 'prompt-proxy', scope: 'readWrite', bootstrap: true, ticket: 'LIN-7' });
   });
 
+  test('a bound copy\'s block names the ticket its token writes to; an unbound one says nothing new', async () => {
+    const sandbox = load({ proxyActive: 'true' });
+    captureMints(sandbox);
+    const bound = await sandbox.window.ProxyToggle.maybeAppend('PROMPT', 'acme', { binding: { ticket: 'LIN-7', kind: 'plan' } });
+    assert.ok(bound.endsWith(' It writes only to LIN-7, the ticket this prompt is for; the instructions name what it may do there.'), bound.slice(-200));
+    const unbound = await sandbox.window.ProxyToggle.maybeAppend('PROMPT', 'acme');
+    assert.ok(unbound.endsWith('the dispatch routes return 403 `DISPATCH_GRANT_REQUIRED`.'), unbound.slice(-200));
+  });
+
   test('a forced copy mints the driver copy and ignores the binding (LIN-4674 owns that path)', async () => {
     const sandbox = load({ proxyActive: 'false' });
     const calls = captureMints(sandbox);

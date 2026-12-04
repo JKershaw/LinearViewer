@@ -277,14 +277,23 @@ export function createProxyWriteRoutes({
    * UUID, provider key) passes and nothing else does. Returns true when the write is outside the stamp.
    */
   async function outsideStageTarget(ctx, issue) {
-    const { req, token, provider } = ctx;
+    const { req } = ctx;
     if (!isHeldToTarget(req.proxyWrites, req.proxyWritesTarget)) return false;
     const target = req.proxyWritesTarget;
     if (!target) return true;
     if (sameTicketKey(req.params.issueId, target)) return false;
-    if (!issue?.id || typeof provider.issueWriteGuard !== 'function') return true;
-    const resolved = await provider.issueWriteGuard(token, target);
-    return !(resolved?.id && String(resolved.id).toLowerCase() === String(issue.id).toLowerCase());
+    return !(await resolvesToIssue(ctx, target, issue?.id));
+  }
+
+  /**
+   * The one ticket-identity rule for a stamped target: `ref` (the target, in any form) resolves through the provider's
+   * write guard to the issue whose id is `id`. False when there is no id or no guard, so both callers fail closed:
+   * the ticket match (`outsideStageTarget`) and the Copy create's parent (`refusedByCopyParent`, LIN-4673).
+   */
+  async function resolvesToIssue({ token, provider }, ref, id) {
+    if (!id || typeof provider.issueWriteGuard !== 'function') return false;
+    const resolved = await provider.issueWriteGuard(token, ref);
+    return Boolean(resolved?.id) && String(resolved.id).toLowerCase() === String(id).toLowerCase();
   }
 
   /** The 403 for a write outside a restricted stamp's ticket. It names the ticket the stage may write to, so the agent can retry. */
@@ -306,15 +315,11 @@ export function createProxyWriteRoutes({
    * `createIssue` before this), pass through.
    */
   async function refusedByCopyParent(ctx, input, writable) {
-    const { req, token, provider } = ctx;
+    const { req } = ctx;
     const target = req.proxyWritesTarget;
     if (!isTicketBoundStamp(req.proxyWrites, target)) return false;
     const field = ['parentId', 'projectId'].find(name => writable.includes(name)) ?? null;
-    const parent = field ? input[field] : null;
-    if (parent && typeof provider.issueWriteGuard === 'function') {
-      const resolved = await provider.issueWriteGuard(token, target);
-      if (resolved?.id && String(resolved.id).toLowerCase() === String(parent).toLowerCase()) return false;
-    }
+    if (field && await resolvesToIssue(ctx, target, input[field])) return false;
     const how = field
       ? `send ${field} as ${target}'s id`
       : 'this provider has no child form, so a copied prompt cannot create a ticket here';

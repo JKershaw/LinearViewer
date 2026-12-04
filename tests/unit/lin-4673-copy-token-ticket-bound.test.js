@@ -457,8 +457,9 @@ describe('LIN-4673: the instructions page names the ticket a Copy token is held 
     const plain = buildInstructions({ baseUrl: 'https://h', scope: 'readWrite' });
     assert.equal(buildInstructions({ baseUrl: 'https://h', scope: 'readWrite', writes: 'work', writesTarget: null }), plain);
     const bound = buildInstructions({ baseUrl: 'https://h', scope: 'readWrite', writes: 'work', writesTarget: 'LIN-9' });
-    assert.match(bound, /Your stage write allowance: work, held to ticket LIN-9\. You may change, comment on, label, relate and attach to LIN-9, create a ticket only as its child, and write records\./);
-    assert.match(bound, /editing or deleting a comment, deleting a relation/);
+    assert.match(bound, /Your stage write allowance: work, held to ticket LIN-9\. You may write to LIN-9 only, create a ticket only as its child, and write records\. The proxy refuses any other write with a 403 that names it/);
+    // The open operations live once (TICKET_BOUND_OPS); the page names the allowance and never lists them.
+    for (const op of ['deleteComment', 'updateComment', 'deleteRelation']) assert.doesNotMatch(bound.split('\n## ')[0], new RegExp(op));
   });
 });
 

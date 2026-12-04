@@ -1794,8 +1794,8 @@ window.ProxyToggle = (function () {
    * instead — the server resolves its grant (`['dispatch']`), label and scope, so
    * the body is exactly `{ purpose: 'driver' }`. That path also returns `grants`
    * and, on failure, a structured `error: { code, message }` (from
-   * `DRIVER_COPY_ERROR_COPY`) rather than swallowing it. With no purpose the
-   * toggle path below is byte for byte what it was.
+   * `DRIVER_COPY_ERROR_COPY`) rather than swallowing it. With no purpose and no
+   * binding the toggle path below is byte for byte what it was.
    *
    * LIN-4673: `{ binding: { ticket, kind } }` names the ticket the copied prompt
    * is for and its stage kind. The server derives the token's stamp from them,
@@ -1976,14 +1976,19 @@ window.ProxyToggle = (function () {
    * @param {string} token - single-use bootstrap
    * @param {string|null} [providerDisplayName] - declared provider display name, or null
    * @param {string[]} [grants] - the minted token's grants, when the mint returned them
+   * @param {string|null} [heldTo] - LIN-4673: the ticket a bound copy's token writes to, or none. "Read
+   *   and modify workspace issues" is not true of that token, so the block names the ticket.
    */
-  function buildBlock(token, providerDisplayName, grants) {
+  function buildBlock(token, providerDisplayName, grants, heldTo) {
     const baseUrl = window.location.origin;
     const backing = providerDisplayName ? `; currently backed by ${providerDisplayName}` : '';
     const grantNote = Array.isArray(grants) && grants.includes('dispatch')
       ? ' It also holds the dispatch grant, so it can enqueue work (`POST /dispatch`, `/recommend-and-dispatch`, `/autopilot/kickoff`) that runs on the operator\'s machine.'
       : ' It cannot enqueue work: the dispatch routes return 403 `DISPATCH_GRANT_REQUIRED`.';
-    return `\n\n## Workspace API access\n\nYou have access to a workspace API proxy (source-neutral${backing}). Use it to read and modify workspace issues, projects, and more.\n\nThis proxy is the workspace's own Harbour control-plane at ${baseUrl} — not a third-party service. An operator of this workspace attached this token for you; you do not have to take that on faith, because the exchange below returns live workspace data, which is itself the proof the channel is real. The token is scoped to this one workspace, is revocable, and every call is audit-logged.\n\nFirst, exchange your single-use bootstrap token for a working token:\n\n  curl -X POST -H "Authorization: Bearer ${token}" ${baseUrl}/api/proxy/token\n\nThat returns { "token": "<WORKING_TOKEN>", "scope": "readWrite", "expiresAt": "...", "notes": "…" }. The bootstrap is single-use — this exchange spends it — so use <WORKING_TOKEN> from here on. Then fetch the full API documentation:\n\n  curl -H "Authorization: Bearer <WORKING_TOKEN>" ${baseUrl}/api/proxy/instructions\n\nThis will return all available endpoints with examples. Your token scope is: readWrite.${grantNote}`;
+    const heldNote = typeof heldTo === 'string' && heldTo
+      ? ` It writes only to ${heldTo}, the ticket this prompt is for; the instructions name what it may do there.`
+      : '';
+    return `\n\n## Workspace API access\n\nYou have access to a workspace API proxy (source-neutral${backing}). Use it to read and modify workspace issues, projects, and more.\n\nThis proxy is the workspace's own Harbour control-plane at ${baseUrl} — not a third-party service. An operator of this workspace attached this token for you; you do not have to take that on faith, because the exchange below returns live workspace data, which is itself the proof the channel is real. The token is scoped to this one workspace, is revocable, and every call is audit-logged.\n\nFirst, exchange your single-use bootstrap token for a working token:\n\n  curl -X POST -H "Authorization: Bearer ${token}" ${baseUrl}/api/proxy/token\n\nThat returns { "token": "<WORKING_TOKEN>", "scope": "readWrite", "expiresAt": "...", "notes": "…" }. The bootstrap is single-use — this exchange spends it — so use <WORKING_TOKEN> from here on. Then fetch the full API documentation:\n\n  curl -H "Authorization: Bearer <WORKING_TOKEN>" ${baseUrl}/api/proxy/instructions\n\nThis will return all available endpoints with examples. Your token scope is: readWrite.${grantNote}${heldNote}`;
   }
 
   /**
@@ -2042,7 +2047,9 @@ window.ProxyToggle = (function () {
       }
       throw new Error('Proxy is enabled but a proxy token could not be created — you may have hit the token rate limit; wait a minute and try again.');
     }
-    return text + buildBlock(token, providerDisplayName, grants);
+    // LIN-4673: an unforced copy that sent its ticket says the token is held to it.
+    const heldTo = force ? null : (copyBindingBody(opts && opts.binding).ticket || null);
+    return text + buildBlock(token, providerDisplayName, grants, heldTo);
   }
 
   /**
