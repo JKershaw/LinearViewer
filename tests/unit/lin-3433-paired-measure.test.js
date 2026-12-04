@@ -109,7 +109,7 @@ describe('paired measure (LIN-3433)', () => {
       const r = await run({ readLoops: async () => [stamped] });
       assert.equal(w(r).clause3, 0, 'honoured: the stamp hides it');
       assert.equal(w(r).clause3NoStamp, 1);
-      assert.match(head(r), /\(c1 0, c2 0, c3 1, c4 0\)/);
+      assert.match(head(r), /\(c1 0, c2 0, c3 1, c4 0, c8 0\)/);
       assert.match(head(r), /false-live: 1 /);
       assert.match(r.report, /^ {2}acme\s+0 0 1 0 0$/m, 'the By workspace line shows the stamp-disabled c3');
     });
@@ -214,7 +214,7 @@ describe('paired measure (LIN-3433)', () => {
 
   test('F7: clean board with a readable, empty sessions.json: every measure 0, false closes 0', async () => {
     const r = await run({ sessionsPath: sessionsFile({}) });
-    assert.equal(head(r), '# False live rows — unknown: 0 | false-live: 0 (c1 0, c2 0, c3 0, c4 0) | false closes: 0');
+    assert.equal(head(r), '# False live rows — unknown: 0 | false-live: 0 (c1 0, c2 0, c3 0, c4 0, c8 0) | false closes: 0');
     assert.match(r.report.split('\n')[1], /^Paired measure \(target 0 each\) — runner unknown: 0 \| runner active zombies: 0 \| parked on terminal tickets: 0 \| posts after the end: 0 rows$/);
     assert.deepEqual([w(r).postsAfterEnd.rows.length, w(r).clause3NoStamp], [0, 0]);
   });

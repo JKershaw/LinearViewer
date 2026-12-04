@@ -88,7 +88,7 @@ describe('false-live-rows: c1, c2, c4 and false closes are pinned (LIN-3433)', (
     const r = await run();
     assert.equal(w(r).clause4, 2);
     assert.equal(w(r).unknown, 1);
-    assert.match(r.report.split('\n')[0], /^# False live rows — unknown: 1 \| false-live: \d+ \(c1 0, c2 0, c3 \d+, c4 2\) \| false closes: 0$/);
+    assert.match(r.report.split('\n')[0], /^# False live rows — unknown: 1 \| false-live: \d+ \(c1 0, c2 0, c3 \d+, c4 2, c8 0\) \| false closes: 0$/);
   });
 
   test('c4 ignores a question a person answered, and a question raised less than the grace ago', async () => {
@@ -102,9 +102,11 @@ describe('false-live-rows: c1, c2, c4 and false closes are pinned (LIN-3433)', (
   test('clean board: every clause 0, no false closes, exact headline and clause lines', async () => {
     const r = await run();
     const p = w(r);
-    assert.deepEqual([p.clause1, p.clause2, p.clause3, p.clause4, p.unknown], [0, 0, 0, 0, 0]);
-    assert.deepEqual(p.falseCloses, { 'handed-on': [], 'lineage-terminal': [], 'ticket-closed': [], reopened: [], unknown: 0 });
-    assert.equal(r.report.split('\n')[0], '# False live rows — unknown: 0 | false-live: 0 (c1 0, c2 0, c3 0, c4 0) | false closes: 0');
+    assert.deepEqual([p.clause1, p.clause2, p.clause3, p.clause4, p.clause8, p.unknown], [0, 0, 0, 0, 0, 0]);
+    // LIN-4670: the superseded and blocker-cleared buckets, and clause 8 (a waiting row a fresh root run overtook).
+    assert.deepEqual(p.falseCloses, { 'handed-on': [], 'lineage-terminal': [], 'ticket-closed': [], superseded: [], 'blocker-cleared': [], reopened: [], unknown: 0 });
+    assert.equal(r.report.split('\n')[0], '# False live rows — unknown: 0 | false-live: 0 (c1 0, c2 0, c3 0, c4 0, c8 0) | false closes: 0');
+    assert.match(r.report, /^ {2}8 waiting row a fresh root run on its ticket overtook \(LIN-4670\) +0$/m);
     assert.match(r.report, /^ {2}1 wake row, a later lineage row has posted \(B\(a\)\) +0$/m);
     assert.match(r.report, /^ {2}2 un-terminated row taken before a lineage terminal \(B\(b\)\) +0$/m);
     assert.match(r.report, /^ {2}4 open question on a terminal ticket +0$/m);

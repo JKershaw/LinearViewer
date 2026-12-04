@@ -37,6 +37,10 @@
  *   4. an open question (a question record, LIN-4538; before that a loop-backed
  *      decision or a scan row) whose ticket type is in TERMINAL_TYPES. NO "a newer
  *      decision supersedes" half (revision 3).
+ *   8. (LIN-4670; numbered after the paired measures 5-7) an unstamped, un-terminated row of a step that was WAITING when a
+ *      fresh root run took its ticket over, taken before that take
+ *      (`selectSupersededCloses`, the take-time closer's rule, through the same
+ *      `selectForWorkspace` read the backfill uses).
  * Informational, not counted: a non-wake row with a later lineage row, no
  * lineage terminal (the ticket's state is not consulted here).
  * False closes (target 0): `handed-on` with no later tagged lineage row;
@@ -449,6 +453,7 @@ export async function runFalseLiveRows({
       const sel = await selectForWorkspace({ dispatchStore, urlKey, now });
       const clause1 = sel.writable.filter(c => c.reason === 'handed-on');
       const clause2 = sel.writable.filter(c => c.reason === 'lineage-terminal');
+      const clause8 = sel.writable.filter(c => c.reason === SUPERSEDED_REASON);
       const loops = await loopsOf(urlKey);
       const t = await ticketClauses({ urlKey, loops, now, readTicket: readTicketMemo, dispatchStore, recordsStore });
       const fc = await falseCloses({ dispatchStore, recordsStore, urlKey, now, readTicket: readTicketMemo });
@@ -457,7 +462,7 @@ export async function runFalseLiveRows({
         { projection: { feedback: 1, bookkeeping: 1 } }).toArray());
       perWorkspace.push({
         urlKey, readFailed: false,
-        clause1: clause1.length, clause2: clause2.length, clause3: t.clause3.length, clause4: t.clause4.length,
+        clause1: clause1.length, clause2: clause2.length, clause3: t.clause3.length, clause4: t.clause4.length, clause8: clause8.length,
         clause3NoStamp: t.clause3NoStamp.length, postsAfterEnd: pae,
         unknown: t.unknown.size + fc.unknown, ticketsChecked: t.checked.size,
         humanReopened: t.humanReopened.length, unverified: t.unverified,
@@ -483,11 +488,11 @@ export function buildReport({ perWorkspace, now, headSha, runner = null }) {
   // c3 is the stamp-disabled reading (LIN-3433; plan I and research §5: c3 is recomputed with C's row stamp
   // disabled). `clause3` (stamp honoured) is kept as a field and a detail line so the writer/measurer tie
   // (closeTicketRows takes it to 0) stays visible until J deletes the writer; it is not counted.
-  const total = sum(w => w.clause1 + w.clause2 + w.clause3NoStamp + w.clause4);
+  const total = sum(w => w.clause1 + w.clause2 + w.clause3NoStamp + w.clause4 + w.clause8);
 
   const L = [];
   // Headline: unknown FIRST, so an all-unreadable run cannot pass for a clean zero.
-  L.push(`# False live rows — unknown: ${sum(w => w.unknown)} | false-live: ${total} (c1 ${sum(w => w.clause1)}, c2 ${sum(w => w.clause2)}, c3 ${sum(w => w.clause3NoStamp)}, c4 ${sum(w => w.clause4)}) | false closes: ${falseCloseTotal}`);
+  L.push(`# False live rows — unknown: ${sum(w => w.unknown)} | false-live: ${total} (c1 ${sum(w => w.clause1)}, c2 ${sum(w => w.clause2)}, c3 ${sum(w => w.clause3NoStamp)}, c4 ${sum(w => w.clause4)}, c8 ${sum(w => w.clause8)}) | false closes: ${falseCloseTotal}`);
   if (runner) {
     L.push(`Paired measure (target 0 each) — runner unknown: ${runner.read ? runner.unknown : 'sessions.json not read'} | runner active zombies: ${runner.read ? runner.activeZombies : 'unknown'} | parked on terminal tickets: ${runner.read ? runner.parkedOnTerminal : 'unknown'} | posts after the end: ${sum(w => w.postsAfterEnd.rows.length)} rows`);
   }
@@ -506,6 +511,7 @@ export function buildReport({ perWorkspace, now, headSha, runner = null }) {
   L.push(`  2 un-terminated row taken before a lineage terminal (B(b)) ${String(sum(w => w.clause2)).padStart(5)}`);
   L.push(`  3 blocked/silent row on a terminal ticket past grace, C's stamp disabled ${String(sum(w => w.clause3NoStamp)).padStart(5)}`);
   L.push(`  4 open question on a terminal ticket                      ${String(sum(w => w.clause4)).padStart(5)}`);
+  L.push(`  8 waiting row a fresh root run on its ticket overtook (LIN-4670) ${String(sum(w => w.clause8)).padStart(5)}`);
   L.push('');
   L.push(`Human-reopened (a reversed row on a terminal ticket; a decision, not staleness, not counted): ${sum(w => w.humanReopened)}`);
   L.push(`Unverified (legacy digest not resolvable from raw feedback; held out, not counted): ${sum(w => w.unverified)}`);
