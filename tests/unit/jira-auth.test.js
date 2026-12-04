@@ -422,8 +422,9 @@ describe('routes/jira-auth.js', () => {
       assert.match(res.body, /Sign In Required/)
       assert.equal(session.accountId, undefined, 'stale accountId cleared')
       assert.equal(session.identityAuthenticatedAt, undefined, 'freshness stamp cleared')
-      assert.equal(session.oauthState, undefined, 'OAuth state cleared')
-      assert.equal(session.oauthIntent, undefined, 'OAuth intent cleared')
+      // LIN-4691: only the callback's take consumes OAuth state; a later request leaves a round trip alone
+      assert.equal(session.oauthState, 'state-abc', 'OAuth state left alone (LIN-4691)')
+      assert.deepEqual(session.oauthIntent, { mode: 'add-source' }, 'OAuth intent left alone (LIN-4691)')
       assert.equal(session.workspaces[0].provider, undefined, 'no binding written')
       assert.equal(await accountStore.findAccountByIdentity('jira', 'jira-acct-1'), null, 'no identity written')
     })
