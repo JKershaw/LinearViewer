@@ -130,20 +130,20 @@ export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspa
       // BEFORE destroy() destroys the session data.
       const accountId = req.session.accountId
       const workspaces = req.session.workspaces || []
-      for (const workspace of workspaces) {
-        evictWorkspaceTokenPair(evictWorkspaceToken, workspace.urlKey, accountId)
+      for (const held of workspaces) {
+        evictWorkspaceTokenPair(evictWorkspaceToken, held.urlKey, accountId)
         // LIN-1523: this IS a disconnect (unlike /logout) — the durable
         // credential must not outlive it, or a proxy token keeps resolving
         // indefinitely against a workspace the user believes is gone.
         // LIN-1887 N2: whole-workspace teardown, so EVERY provider partition
         // goes — a single-partition delete would orphan the others.
-        if (ownerCredentialStore) await ownerCredentialStore.deleteAll(accountId, workspace.urlKey)
+        if (ownerCredentialStore) await ownerCredentialStore.deleteAll(accountId, held.urlKey)
         // LIN-3421: the proxy tokens, dispatch tokens and /t/ links this account
         // made for the workspace die with it (its own rows only).
-        if (revokeWorkspaceArtifacts) await revokeWorkspaceArtifacts({ urlKey: workspace.urlKey, workspaceId: workspace.id, accountId })
+        if (revokeWorkspaceArtifacts) await revokeWorkspaceArtifacts({ urlKey: held.urlKey, workspaceId: held.id, accountId })
         // LIN-3124 PR2 (D4, whole-workspace removal): last-referent per
         // connection-backed binding. Inert for a legacy workspace.
-        await releaseConnectionCredential({ connectionStore, ownerCredentialStore, workspace, mode: 'remove', evict: (urlKey) => evictWorkspaceTokenPair(evictWorkspaceToken, urlKey, accountId) })
+        await releaseConnectionCredential({ connectionStore, ownerCredentialStore, workspace: held, mode: 'remove', evict: (urlKey) => evictWorkspaceTokenPair(evictWorkspaceToken, urlKey, accountId) })
       }
       return req.session.destroy(() => res.redirect('/'))
     }

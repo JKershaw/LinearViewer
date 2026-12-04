@@ -374,6 +374,7 @@ describe('the signed-out route census, live (LIN-4640)', () => {
     const run = (urlKey) => inBatches(ordered, 8, async (r) => [keyOf(r), await send(r.method === 'ALL' ? 'GET' : r.method, censusUrl(r.path, { ...values(), urlKey }), { cookie: other.cookie })]);
     const missing = new Map(await run(missingKey));
     const cross = new Map(await run(owner.urlKey));
+    assert.deepStrictEqual([...missing].filter(([, a]) => !refusalOf(a).refuses).map(([k, a]) => `${k}: a key nobody holds got ${refusalOf(a).why}`), [], 'a workspace route that answers a key the session does not hold');
     assert.deepStrictEqual(crossAccountLeaks(cross, missing), [], 'a workspace route that answers another account differently from a key nobody holds');
     for (const who of [owner, other]) await assertReadsOwn(who, 'after the cross-account sweep');
   });

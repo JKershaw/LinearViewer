@@ -20,6 +20,8 @@
  *     refuses a well-formed WRONG value that happens to exist. That is the row's own tests' job.
  *   - A `sign-in` row answers whatever its flow answers to an empty request; the census records
  *     that it is open, not that the flow is sound (tests/unit/*jira-auth*, *email-auth* do that).
+ *   - Root middleware that answers a path by testing req.path itself is invisible here (it is not
+ *     a route or a path-scoped mount); default-deny (LIN-4683) is what closes it.
  *
  * A plain (non-`.test.js`) module on purpose, like entrance-route-sweep.js beside it: importing a
  * `.test.js` file would register its tests a second time.
@@ -124,7 +126,7 @@ export const PUBLIC_ROUTES = Object.freeze([
  * @type {readonly {path: string, name: string, reason: string}[]}
  */
 export const KNOWN_MOUNTS = Object.freeze([
-  { path: '/workspace/:urlKey', name: '<anonymous>', reason: 'the workspace resolver: binds the urlKey to the session or 404s (server.js)' },
+  { path: '/workspace/:urlKey', name: '<anonymous>', reason: 'the LIN-3774 secondary-binding freshness step: re-mints a held workspace\'s GitHub-family tokens; never answers, always calls next() (server.js)' },
   { path: '/workspace/:urlKey/api/proxy/tokens', name: '<anonymous>', reason: 'the Settings token admin\'s session gate (routes/proxy-tokens-admin.js)' },
   { path: '/api/proxy/runner', name: '<anonymous>', reason: 'the runner mount\'s gate (routes/proxy-runner.js)' },
   { path: '/api/proxy/runner', name: 'authenticateProxyToken', reason: 'the runner mount\'s bearer check' },
