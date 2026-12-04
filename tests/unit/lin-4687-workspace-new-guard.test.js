@@ -123,13 +123,13 @@ describe('the form nonce (lib/form-nonce.js)', () => {
     const nonce = nonceAt(t0);
     const [time, mac] = nonce.split('.');
     // express-session signs the sid as HMAC-SHA256 under the raw secret (cookie-signature).
-    const cookieSig = createHmac('sha256', SECRET).update(time).digest('base64url');
-    const rawHmac = createHmac('sha256', SECRET).update(`${WORKSPACE_NEW_NONCE_PURPOSE}\n${time}`).digest('base64url');
+    const cookieSig = createHmac('sha256', SECRET).update(time).digest().subarray(0, 16).toString('base64url');
+    const rawHmac = createHmac('sha256', SECRET).update(`${WORKSPACE_NEW_NONCE_PURPOSE}\n${time}`).digest().subarray(0, 16).toString('base64url');
     assert.notStrictEqual(mac, cookieSig);
-    assert.strictEqual(verifyFormNonce(WORKSPACE_NEW_NONCE_PURPOSE, `${time}.${cookieSig}`, { secret: SECRET, now: t0 }).ok, false);
+    assert.deepStrictEqual(verifyFormNonce(WORKSPACE_NEW_NONCE_PURPOSE, `${time}.${cookieSig}`, { secret: SECRET, now: t0 }), { ok: false, reason: 'mac' });
     assert.notStrictEqual(mac, rawHmac, 'the key is derived under its own label, not the raw secret');
     assert.ok(FORM_NONCE_KEY_LABEL.length > 0);
-    assert.strictEqual(verifyFormNonce(WORKSPACE_NEW_NONCE_PURPOSE, `${time}.${rawHmac}`, { secret: SECRET, now: t0 }).ok, false);
+    assert.deepStrictEqual(verifyFormNonce(WORKSPACE_NEW_NONCE_PURPOSE, `${time}.${rawHmac}`, { secret: SECRET, now: t0 }), { ok: false, reason: 'mac' }, 'right shape, refused on its MAC');
   });
 });
 
@@ -159,7 +159,7 @@ describe('the installed secret (server.js installs the session secret at boot)',
     const saved = process.env.NODE_ENV;
     try {
       delete process.env.NODE_ENV;
-      assert.match(mintFormNonce(WORKSPACE_NEW_NONCE_PURPOSE), /^\d+\.[A-Za-z0-9_-]{43}$/);
+      assert.match(mintFormNonce(WORKSPACE_NEW_NONCE_PURPOSE), /^\d+\.[A-Za-z0-9_-]{22}$/);
     } finally {
       process.env.NODE_ENV = saved;
     }
@@ -182,7 +182,7 @@ describe('POST /workspace/new: the nonce is required, and a refusal writes nothi
   for (const [label, nonceOf] of [
     ['no nonce', () => undefined],
     ['a garbled nonce', () => 'not-a-nonce'],
-    ['a right-shaped nonce with the wrong MAC', (ms) => `${ms}.${'A'.repeat(43)}`],
+    ['a right-shaped nonce with the wrong MAC', (ms) => `${ms}.${'A'.repeat(22)}`],
     ['an expired nonce', (ms) => nonceAt(ms - FORM_NONCE_MAX_AGE_MS - 1000)],
     ['a future-dated nonce', (ms) => nonceAt(ms + 60 * 60 * 1000)],
     ['another purpose\'s nonce', (ms) => nonceAt(ms, { purpose: 'email-send' })],

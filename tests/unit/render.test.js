@@ -26,6 +26,7 @@ import '../../lib/providers/local/index.js';
 import '../../lib/providers/github/index.js';
 import '../../lib/providers/github-projects/index.js';
 import '../../lib/providers/jira/index.js';
+import { holdClock } from '../fixtures/form-nonce-normalise.js';
 
 // LIN-4119: the project sections are the backlog page's. A test that asserts them renders through this, which is
 // renderPage in backlog page mode (Home renders no project sections from S3a-3 on).
@@ -874,7 +875,8 @@ describe('capability-aware rendering (LIN-177 S3)', () => {
     assert.ok(!defaultRender.includes('truncation-notice'), 'notice suppressed by default (truncated omitted)');
   });
 
-  test('source notice names each degraded source, escapes it, and an empty or absent list is byte-identical (LIN-3774)', () => {
+  test('source notice names each degraded source, escapes it, and an empty or absent list is byte-identical (LIN-3774)', (t) => {
+    holdClock(t); // LIN-4687: both renders mint the same form nonce
     const opts = { isLanding: false, urlKey: 'ws', workspaces: [{ id: 'w1', name: 'WS', urlKey: 'ws' }] };
     const baseline = renderBacklogPage([], [], [], 'Test', opts);
 

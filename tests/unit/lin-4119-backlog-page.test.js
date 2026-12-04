@@ -25,6 +25,7 @@ import { placeFor } from '../../lib/places.js';
 // LIN-4568: the old bar went. Its filters are the page filter line's (renderFilterLine), its workspace menu the rail's.
 import { buildInProgressForest } from '../../lib/tree.js';
 import '../../lib/providers/linear/index.js';
+import { holdClock } from '../fixtures/form-nonce-normalise.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SERVER_SRC = readFileSync(join(__dirname, '../../server.js'), 'utf8');
@@ -63,7 +64,8 @@ describe('LIN-4119 — renderPage page mode', () => {
     assert.ok(html.includes('<div class="running-section" role="region" aria-label="Running and recently moved" data-testid="running-section">'));
   });
 
-  test('an explicit home page mode renders byte-identically to the default', () => {
+  test('an explicit home page mode renders byte-identically to the default', (t) => {
+    holdClock(t); // LIN-4687: both renders mint the same form nonce
     const implicit = renderPage([projectTree], inProgressTrees, [], 'Acme', baseOptions);
     const explicit = renderPage([projectTree], inProgressTrees, [], 'Acme', { ...baseOptions, pageMode: 'home' });
     assert.equal(explicit, implicit);

@@ -46,6 +46,7 @@ import { enrichLoop, deriveRunWaiting } from '../../routes/dashboard.js';
 import { standingOfLoops } from './helpers/question-records.js';
 import { buildRunEvidence } from '../../lib/run-evidence.js';
 import { CLOSE_OUT_STATUS, deriveCloseOutState } from '../../lib/run-closeout-state.js';
+import { normaliseFormNonces } from '../fixtures/form-nonce-normalise.js';
 import { withStep, oneViewPerStep } from '../fixtures/legacy-loop-step.js'; // LIN-4623: legacy per-row fixture words → the step view a run read gives
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -241,8 +242,9 @@ function bodyOf(html) {
   return html.slice(start, end);
 }
 
+// LIN-4687: the rail's local-workspace form carries a nonce minted at render time; every other byte is pinned.
 function render(name, viewer = 'owner') {
-  return renderTaskPage(model(name), {
+  return normaliseFormNonces(renderTaskPage(model(name), {
     viewer,
     urlKey: 'acme',
     binding: BINDING,
@@ -251,7 +253,7 @@ function render(name, viewer = 'owner') {
     pageOptions: PAGE_OPTIONS,
     promptOpts: viewer === 'owner' ? PROMPT_OPTS : null,
     taskState: stateOf(name),
-  });
+  }));
 }
 
 describe('task page owner golden (LIN-3329)', () => {

@@ -278,9 +278,15 @@ describe('the signed-out route census, live (LIN-4640)', () => {
     return out;
   }
 
-  /** An account with one local workspace, made the way a visitor makes one. */
+  /**
+   * An account with one local workspace, made the way a visitor makes one: open a page carrying the create form
+   * (a signed-out preview), then post its form with the nonce that page rendered (LIN-4687).
+   */
   async function newAccount(name) {
-    const res = await send('POST', '/workspace/new', { form: { name } });
+    const page = await fetch(`${base}/swim`, { headers: { accept: 'text/html', 'x-forwarded-proto': 'https', 'x-forwarded-for': '10.255.255.1' } });
+    const nonce = (/<form\b[^>]*\baction="\/workspace\/new"[^>]*>[\s\S]*?<input type="hidden" name="nonce" value="([^"]*)">/.exec(await page.text()) || [])[1];
+    assert.ok(nonce, `the signed-out preview renders the create form with a nonce (got ${page.status})`);
+    const res = await send('POST', '/workspace/new', { form: { name, nonce } });
     const urlKey = decodeURIComponent((/^\/workspace\/([^/]+)\/$/.exec(res.location) || [])[1] || '');
     assert.ok(urlKey && res.session, `POST /workspace/new signs in (got ${res.status} to ${res.location})`);
     // The one-time email prompt (routes/email-auth.js) redirects the first workspace-root page of a
