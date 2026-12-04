@@ -77,6 +77,7 @@ import { convertToConnectionBacked, bindingShapeAt, jiraConnectionHeldByOAuth, C
 import { applyUserPreferencesToSession } from '../lib/user-preferences.js'
 import { calculateExpiresAt } from '../lib/token-refresh.js'
 import { resolveKeyOrRespond } from '../lib/workspace-urlkey.js'
+import { isTestMode } from '../lib/deployment-mode.js'
 import {
   getMissingJiraOAuthConfig,
   buildJiraAuthorizeUrl,
@@ -101,16 +102,19 @@ export const JIRA_LINK_WINDOW_MS = 15 * 60 * 1000
  * one that needs it.
  *
  * Built like `createEmailSendLimiter` (`routes/email-auth.js`): 10 per 15
- * minutes per address, skipped under `NODE_ENV=test` by default so e2e specs
- * that link Jira repeatedly from one address keep working; a unit witness
- * passes `skip: () => false`. Keyed with `ipKeyGenerator` as
- * `routes/proxy.js` does, so an IPv6 caller cannot rotate through addresses in its subnet
- * (`req.ip` honours `trust proxy`, set to 1 in production by `server.js`).
+ * minutes per address, skipped in test mode by default so e2e specs that link
+ * Jira repeatedly from one address keep working; a unit witness passes
+ * `skip: () => false`. Test mode is read through `isTestMode`
+ * (`lib/deployment-mode.js`), never `NODE_ENV` itself (the LIN-4679 lesson in
+ * `docs/areas/wiring.md`, enforced by `tests/unit/deployment-mode-guard.test.js`).
+ * Keyed with `ipKeyGenerator` as `routes/proxy.js` does, so an IPv6 caller
+ * cannot rotate through addresses in its subnet (`req.ip` honours
+ * `trust proxy`, set to 1 in production by `server.js`).
  * The limiter runs before the handler, so a 429 never reaches the probe.
  * @param {{ skip?: (req: import('express').Request) => boolean }} [options]
  * @returns {import('express').RequestHandler}
  */
-export function createJiraLinkLimiter({ skip = () => process.env.NODE_ENV === 'test' } = {}) {
+export function createJiraLinkLimiter({ skip = () => isTestMode() } = {}) {
   return rateLimit({
     windowMs: JIRA_LINK_WINDOW_MS,
     limit: JIRA_LINK_LIMIT,

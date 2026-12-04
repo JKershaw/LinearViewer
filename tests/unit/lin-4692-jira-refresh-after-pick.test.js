@@ -401,7 +401,7 @@ describe('LIN-4692 — per-address limiter on POST /auth/jira/link', () => {
     }
   });
 
-  test('the default limiter is skipped under NODE_ENV=test (e2e links Jira from one address)', async () => {
+  test('the default limiter is skipped in test mode (e2e links Jira from one address)', async () => {
     const saved = process.env.NODE_ENV;
     process.env.NODE_ENV = 'test';
     try {
