@@ -13,7 +13,11 @@
  *   POST /auth/jira/link   → validate the credential via a lightweight read
  *                             probe (provider.validateCredential — GET
  *                             /rest/api/3/myself), then linkProvider it onto
- *                             that same workspace.
+ *                             that same workspace and land the binding
+ *                             connection-backed: the API token is sealed in
+ *                             its Connection row and never kept in the
+ *                             session, or the link fails (LIN-4663,
+ *                             decision-15b9423e).
  *
  * The BASIC routes above are ADD-SOURCE ONLY, and the reason is a FLOW
  * decision, not a property of API tokens.
@@ -65,7 +69,7 @@ import { recordWorkspace } from '../lib/workspace-registry.js'
 import { respondToAccountConflict, reproofUrlForAccount } from '../lib/account-conflict.js'
 import { writeConnection } from '../lib/connection-store.js'
 import { isConnectionBacked } from '../lib/connection-binding.js'
-import { convertToConnectionBacked, bindingShapeAt, CONNECTION_RETRY_TITLE, CONNECTION_RETRY_MESSAGE } from '../lib/connection-credential.js'
+import { convertToConnectionBacked, bindingShapeAt, jiraConnectionHeldByOAuth, CONNECTION_RETRY_TITLE, CONNECTION_RETRY_MESSAGE } from '../lib/connection-credential.js'
 import { applyUserPreferencesToSession } from '../lib/user-preferences.js'
 import { calculateExpiresAt } from '../lib/token-refresh.js'
 import { resolveKeyOrRespond } from '../lib/workspace-urlkey.js'
@@ -270,23 +274,23 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
     // re-link (a credential refresh) is idempotent.
     if (refuseSecondJiraSource(req, res, provider, workspace, normalizedSite)) return
 
-    // LIN-3124 PR3 (D2a): refuse a Basic link onto a (jira, normalizedSite)
-    // already held by a CONNECTION-BACKED OAuth binding. linkProvider merges
-    // credentials, so this state — which cannot exist before the read cutover —
-    // would otherwise produce an OAuth/Basic hybrid binding. Silently merging
-    // Basic credentials onto the OAuth binding would reproduce that hybrid, so
-    // the conservative choice is to refuse and ask the user to remove the OAuth
-    // connection first. User-visible post-cutover edge (plan §9, Flag).
-    const alreadyConnectionBacked = (workspace.bindings || []).some(
-      b => b && b.provider === 'jira' && b.scope === normalizedSite && isConnectionBacked(b)
-    )
-    if (alreadyConnectionBacked) {
-      return res.status(409).send(renderErrorPage(
-        'Jira already connected',
-        'This Jira site is already connected through OAuth. Remove that connection first, then add it with an API token.',
-        { action: 'Back to settings', actionUrl: `/workspace/${encodeURIComponent(workspace.urlKey)}/settings` }
-      ))
-    }
+    // LIN-3124 PR3 (D2a), narrowed by LIN-4663 (LIN-1522 D6, trap 1): refuse
+    // a Basic link onto a (jira, normalizedSite) this workspace holds through
+    // OAuth: a legacy OAuth binding, or a connection-backed binding whose
+    // CONNECTION RECORD is OAuth (read from the record, never the session).
+    // Basic and OAuth for one site share one connection id, and linkProvider
+    // merges credentials, so going on would produce an OAuth/Basic hybrid. A
+    // connection-backed BASIC binding is not refused: since LIN-4663 every Basic
+    // binding is connection-backed, and re-entering a rotated API token is
+    // exactly that re-link.
+    const refuseOAuthSite = () => res.status(409).send(renderErrorPage(
+      'Jira already connected',
+      'This Jira site is already connected through OAuth. Remove that connection first, then add it with an API token.',
+      { action: 'Back to settings', actionUrl: `/workspace/${encodeURIComponent(workspace.urlKey)}/settings` }
+    ))
+    const sameSite = (workspace.bindings || []).find(b => b && b.provider === 'jira' && b.scope === normalizedSite)
+    if (sameSite && !isConnectionBacked(sameSite) && sameSite.credentials?.authType === 'oauth') return refuseOAuthSite()
+    if (sameSite && isConnectionBacked(sameSite) && await jiraConnectionHeldByOAuth({ connectionStore, connectionId: sameSite.connectionId })) return refuseOAuthSite()
 
     // Validate BEFORE linking — a lightweight read probe (GET /rest/api/3/myself)
     // rather than the settings refresh route's generic READ_PROBES list, which
@@ -323,41 +327,53 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
     // LIN-3700: record {urlKey -> id, provider} in the registry, best-effort and write-only, straight after the refusal blocks and before the bind is persisted (see lib/workspace-registry.js).
     await recordWorkspace(workspaceStore, workspace)
 
-    // linkProvider (lib/workspace.js) is the single seam: it writes
-    // `credentials` into the (provider, scope) BINDING (the durable source of
-    // truth) and, for the active binding, copies `tokenExpiresAt` onto the
-    // legacy scalar mirror too — one write, both projections (LIN-1885
-    // research finding 3: the MAX_SAFE_INTEGER stamp must land in
-    // `binding.credentials`, not only the scalar mirror, so a later
-    // setActiveProvider/mirrorActiveBinding re-point carries it forward, and
-    // so the headless-resolve token-expiry check — which reads the scalar
-    // mirror — sees it too). `site` is the binding's `scope` (third arg),
-    // exactly like a GitHub binding's `scope` is its repo — not duplicated
-    // into `credentials`, so there is only one place it can drift from.
+    // LIN-4663 (LIN-1522 D6, trap 1, second half): the Connection this link
+    // would write is `${accountId}::jira::${site}`, account-wide, so another
+    // workspace of this account may hold it through OAuth. Refuse before any
+    // credential write, like the same-workspace check above.
+    if (await jiraConnectionHeldByOAuth({ connectionStore, accountId: established.accountId, site: normalizedSite })) return refuseOAuthSite()
+
+    // linkProvider (lib/workspace.js) is phase A: it writes `credentials` into
+    // the (provider, scope) binding in memory. `site` is the binding's `scope`
+    // (third arg), exactly like a GitHub binding's `scope` is its repo.
+    // `tokenExpiresAt: MAX_SAFE_INTEGER` (LIN-1885 research finding 3): an API
+    // token does not expire, and the Connection row carries it.
     const basicCredentials = {
       token: apiToken,
       email,
       tokenExpiresAt: Number.MAX_SAFE_INTEGER,
     }
-    const priorBinding = bindingShapeAt(workspace, 'jira', normalizedSite)
+    // A snapshot of the workspace before phase A, so a failed conversion leaves
+    // the session exactly as it was (nothing persisted, LIN-4663 rule 1).
+    const workspaceBefore = structuredClone(workspace)
+    // LIN-4663 (D6 rule 1): Basic is exempt from the phase-A "a re-link of a
+    // legacy binding stays legacy" rule. A legacy-shape Basic prior (a session
+    // from before LIN-4663; the codec normally drops those) is exactly the case
+    // that must convert, so it reads as `none`. A legacy OAuth prior was
+    // refused above, so any other legacy prior here is Basic.
+    const shapeBefore = bindingShapeAt(workspace, 'jira', normalizedSite)
+    const priorBinding = shapeBefore === 'legacy' ? 'none' : shapeBefore
     linkProvider(workspace, 'jira', normalizedSite, basicCredentials)
 
-    // LIN-3124 PR3 (D2a phase B): Jira Basic is never connection-backed (its
-    // token is omitted, ruling 04461f8f), so this always takes the legacy write
-    // below; it is called so every writeConnection seam converges on one rule.
+    // LIN-4663 (decision-15b9423e, reversing ruling lin3127-jira-basic-retention):
+    // phase B lands the binding connection-backed, the API token sealed in the
+    // Connection row and gone from the session, or the link fails. There is NO
+    // legacy fallback and no `writeConnection` dual-write: a legacy Basic
+    // binding would keep the token in the session (two copies). That holds with
+    // CONNECTION_BACKED_WRITES off too (the converter returns legacy there, and
+    // legacy is a failure here).
     const conversion = await convertToConnectionBacked({
       connectionStore, ownerCredentialStore, session: req.session, accountId: established.accountId,
       workspaceId: workspace.id, provider: 'jira', scope: normalizedSite, credentials: basicCredentials, prior: priorBinding,
     })
-
-    // LIN-3127: additive, write-only Connection dual-write (best-effort), after
-    // the establishAccount conflict return above and after linkProvider. This is
-    // the BASIC seam, so it passes { omitToken: true } unconditionally:
-    // linkProvider MERGES credentials, so a Basic link onto a site that already
-    // holds an OAuth binding would otherwise inherit `authType: 'oauth'` and
-    // slip the Basic API token past the helper's authType check
-    // (lin3127-jira-basic-retention — the token is never persisted).
-    if (!conversion.connectionBacked && connectionStore) await writeConnection(connectionStore, established.accountId, workspace, 'jira', normalizedSite, { omitToken: true })
+    if (!conversion.connectionBacked || conversion.error) {
+      for (const key of Object.keys(workspace)) delete workspace[key]
+      Object.assign(workspace, workspaceBefore)
+      await saveSession(req.session)
+      return res.status(503).send(renderErrorPage(CONNECTION_RETRY_TITLE, CONNECTION_RETRY_MESSAGE, {
+        action: 'Back to settings', actionUrl: `/workspace/${encodeURIComponent(workspace.urlKey)}/settings`
+      }))
+    }
 
     // One-shot session flash (LIN-2803): Basic add binds onto the viewed
     // workspace exactly like every other add-source arm — it just isn't an

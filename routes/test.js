@@ -43,6 +43,7 @@ import { establishAccount } from '../lib/account-session.js';
 import { respondToAccountConflict } from '../lib/account-conflict.js';
 import { convertToConnectionBacked, isConnectionBacked } from '../lib/connection-credential.js';
 import { sealCredential } from '../lib/credential-envelope.js';
+import { unitIdForBinding, isJiraBasicCredential } from '../lib/connection-binding.js';
 import { primeFailOpenPrStatus, clearFailOpenPrStatus } from '../lib/github-pr-status.js';
 import { primePrStateCache, clearPrStateCache, prStateUpstreamFetchCount } from './dashboard.js';
 import { setLinearFetchImpl } from '../lib/linear-fetch.js';
@@ -129,6 +130,22 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
     workspaceId, provider: binding.provider, scope: binding.scope, credentials: binding.credentials,
     refreshToken, prior: 'none', writesEnabled: true,
   });
+
+  // LIN-4663 (decision-15b9423e): a Jira Basic binding is only ever connection-backed. A session holding a legacy
+  // Basic token is not live (lib/session-codec.js drops it), and the real Basic link seam lands connection-backed or
+  // fails, so every Basic fixture converts its binding the same way. A Basic seed starts the seeded (account, site)
+  // Connection over: an earlier seed may have left an OAuth grant there that still names a workspace as a referent
+  // (this key's, or another seed's that ran in the same browser context and so on the same account), and a Basic link
+  // never overwrites a referenced OAuth grant (LIN-4663 trap 1, the production rule). Test-only: production refuses.
+  const convertJiraBasicFixture = async (req, workspaceId, urlKey, binding) => {
+    const unitId = unitIdForBinding(binding);
+    if (unitId && req.session.accountId) {
+      await connectionStore?.deleteConnection?.(`${req.session.accountId}::jira::${unitId}`);
+    }
+    const conversion = await convertFixtureBinding(req, workspaceId, binding);
+    if (!conversion.connectionBacked) throw new Error('jira Basic fixture did not convert');
+    return conversion;
+  };
 
   // ── Unreadable stored credentials (LIN-4672) ───────────────────────────────
   // LIN-4661 seals every stored provider secret to its place; one that does not open reads ABSENT. `credentialUnreadable`
@@ -1790,9 +1807,11 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
         localWorkspace.bindings = [
           { provider: 'local', scope: urlKey, credentials: { token: urlKey, tokenExpiresAt: Number.MAX_SAFE_INTEGER } },
           ...body.extraBindings.map(b => {
-            if (!b || b.connectionBacked !== true) return b;
+            // LIN-4663: a Jira Basic extra is always connection-backed (see convertJiraBasicFixture).
+            const basic = !!b && isJiraBasicCredential(b.provider, b.credentials);
+            if (!b || (b.connectionBacked !== true && !basic)) return b;
             const { connectionBacked, refreshToken, ...binding } = b;
-            connectionBackedExtras.push({ binding, refreshToken });
+            connectionBackedExtras.push({ binding, refreshToken, basic });
             return binding;
           }),
         ];
@@ -1834,7 +1853,11 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
       if (typeof body.runnerKey === 'boolean') {
         await seedRunnerKey({ urlKey, workspaceId: wsId, ownerAccountId: req.session.accountId, want: body.runnerKey, claimOwner: true, queueToken: body.queueToken === true, keepQueueTokens: body.keepQueueTokens === true });
       }
-      for (const { binding, refreshToken } of connectionBackedExtras) {
+      for (const { binding, refreshToken, basic } of connectionBackedExtras) {
+        if (basic) {
+          await convertJiraBasicFixture(req, wsId, urlKey, binding);
+          continue;
+        }
         const conversion = await convertFixtureBinding(req, wsId, binding, refreshToken);
         if (!conversion.connectionBacked) throw new Error(`connection-backed extra binding ${binding.provider} did not convert`);
       }
@@ -2329,12 +2352,14 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
       // LIN-1329 fixture re-point: `jira` identity scope is the human's Jira
       // accountId (mirrors routes/jira-auth.js's real establishAccount call).
       await establishAccount(req.session, accountStore, accountWorkspaceStore, 'jira', own ? `test-jira-account-${ownTag}` : 'test-jira-account-id', {}, wsId);
-      // Jira Basic is never connection-backed (ruling 04461f8f): the variant
-      // requires the OAuth arm, and refuses rather than silently staying legacy.
-      const connectionBacked = wantsConnectionBacked(req);
-      if (connectionBacked) {
-        if (own) throw new Error('an own jira fixture is never connection-backed');
-        if (authType !== 'oauth') throw new Error('a connection-backed jira fixture needs authType=oauth (Basic never converts)');
+      // LIN-4663 (decision-15b9423e, reversing ruling lin3127-jira-basic-retention): a Basic seed is ALWAYS
+      // connection-backed, own seeds included, as the real Basic link seam now writes it; the API token lives in the
+      // Connection row, not the session. An OAuth seed keeps the opt-in `connectionBacked` variant.
+      const connectionBacked = authType !== 'oauth' || wantsConnectionBacked(req);
+      if (authType !== 'oauth') {
+        if (wantsUnreadable(req)) throw new Error('credentialUnreadable needs connectionBacked: the unreadable jira fixture is the connection-backed OAuth one');
+        await convertJiraBasicFixture(req, wsId, urlKey, req.session.workspaces[0].bindings[0]);
+      } else if (connectionBacked) {
         const conversion = await convertFixtureBinding(req, wsId, req.session.workspaces[0].bindings[0], JIRA_OAUTH_REFRESH_TOKEN);
         if (!conversion.connectionBacked) throw new Error('connection-backed jira fixture did not convert');
         // LIN-4672: leave the stored credential as a key or storage fault would (see `plantUnreadableCredentials`).

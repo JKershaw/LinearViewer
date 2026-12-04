@@ -223,9 +223,24 @@ describe('LIN-3124 PR3 checkpoint E — convertToConnectionBacked', () => {
       assert.equal((await s2.ownerCredentialStore.getByConnection(out.connectionId)).refreshToken, 'RJ');
     });
 
+    // LIN-4663 (decision-15b9423e, reversing ruling lin3127-jira-basic-retention / 04461f8f): Jira Basic converts. Its
+    // Connection row holds the API token (an envelope) and it has NO owner record: an API token has no refresh.
+    test('Jira Basic converts: the Connection row is the one copy of the token, and no owner record is written', async () => {
+      const s = stores();
+      const a = phaseA({ provider: 'jira', scope: 'https://a.atlassian.net', credentials: { token: 'api', email: 'e', tokenExpiresAt: Number.MAX_SAFE_INTEGER } });
+      const out = await convert(s, a, { provider: 'jira', scope: 'https://a.atlassian.net', refreshToken: undefined });
+      assert.equal(out.connectionBacked, true);
+      assert.equal(out.connectionId, 'acct-1::jira::https://a.atlassian.net');
+      assert.deepEqual(a.workspace.bindings, [{ provider: 'jira', scope: 'https://a.atlassian.net', connectionId: out.connectionId }]);
+      const row = await s.connectionStore.readConnectionById(out.connectionId);
+      assert.equal(row.credentials.token, 'api');
+      assert.equal(row.credentials.email, 'e');
+      assert.equal(row.credentials.authType, undefined, 'Basic carries no authType');
+      assert.equal((await dump(s)).owner.length, 0, 'Basic writes no owner record');
+    });
+
     const LEGACY_CASES = [
       ['re-link of a legacy binding stays legacy', { existingBindings: [{ provider: 'linear', scope: 'org-1', credentials: { token: 'old' } }] }, {}],
-      ['Jira Basic stays legacy (token omitted, ruling 04461f8f)', { provider: 'jira', scope: 'https://a.atlassian.net', credentials: { token: 'api', email: 'e', tokenExpiresAt: Number.MAX_SAFE_INTEGER } }, { provider: 'jira', scope: 'https://a.atlassian.net' }],
       ['local never converts', { provider: 'local', scope: 'acme', credentials: { token: 'acme' } }, { provider: 'local', scope: 'acme' }],
       ['flag off (writesEnabled=false)', {}, { writesEnabled: false }],
       ['a GitHub credential with no installationId has no connection unit', { provider: 'github', scope: 'o/r', credentials: { token: 'g' } }, { provider: 'github', scope: 'o/r' }],
@@ -613,7 +628,8 @@ describe('LIN-3124 PR3 checkpoint E — convertToConnectionBacked', () => {
     // unchanged. The guarantees are preserved below, relocated to the new seam.
     const SEAMS = {
       'routes/auth.js': 2,
-      'routes/jira-auth.js': 4,
+      // LIN-4663: the Basic seam has no legacy fallback (it lands connection-backed or fails).
+      'routes/jira-auth.js': 3,
       'routes/account-merge.js': 1,
       'lib/persist-binding.js': 1,
     };
@@ -630,7 +646,7 @@ describe('LIN-3124 PR3 checkpoint E — convertToConnectionBacked', () => {
         const blockGuards = (src.match(/if \(!conversion\.connectionBacked\) \{/g) || []).length;
         assert.ok(guarded + blockGuards >= n, `${rel}: every legacy write sits behind the conversion result`);
       }
-      assert.equal(total, 8);
+      assert.equal(total, 7);
       // LIN-3125 Phase 2: the flow drives all three GitHub sites through the
       // shared seam and keeps no inline legacy write of its own.
       const flow = read('lib/github-install-flow.js');
@@ -693,12 +709,16 @@ describe('LIN-3124 PR3 checkpoint E — convertToConnectionBacked', () => {
         assert.match(read(rel), /from '\.\.?\/(lib\/)?connection-credential\.js'/, rel);
       }
       // Checkpoint F (T27): the 4 routes/test.js fixture writers default to the
-      // legacy shape; they convert ONLY behind the explicit opt-in.
+      // legacy shape; they convert ONLY behind the explicit opt-in. LIN-4663:
+      // except Jira Basic, which is always connection-backed (a legacy Basic
+      // session is not live), through `convertJiraBasicFixture`.
       const fixtures = read('routes/test.js');
       assert.ok(guard.includes("'routes/test.js'"));
       for (const call of fixtures.match(/await convertFixtureBinding\(/g) || []) assert.ok(call);
-      assert.equal((fixtures.match(/if \(connectionBacked\) \{/g) || []).length, 3, 'github, github-projects, jira: opt-in only');
-      assert.match(fixtures, /if \(!b \|\| b\.connectionBacked !== true\) return b;/, 'local extras: opt-in per binding');
+      assert.equal((fixtures.match(/^\s*if \(connectionBacked\) \{/gm) || []).length, 2, 'github, github-projects: opt-in only');
+      assert.equal((fixtures.match(/\} else if \(connectionBacked\) \{/g) || []).length, 1, 'jira OAuth: opt-in only');
+      assert.equal((fixtures.match(/await convertJiraBasicFixture\(/g) || []).length, 2, 'jira Basic (the jira seed and a local extra): always');
+      assert.match(fixtures, /if \(!b \|\| \(b\.connectionBacked !== true && !basic\)\) return b;/, 'local extras: opt-in per binding, Basic always');
     });
   });
 });

@@ -15,6 +15,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MangoClient } from '@jkershaw/mangodb';
 import { createTestRoutes } from '../../routes/test.js';
+import { ConnectionStore } from '../../lib/connection-store.js';
+import { OwnerCredentialStore } from '../../lib/owner-credential-store.js';
 import { LocalStore } from '../../lib/local-store.js';
 import { AccountStore } from '../../lib/account-store.js';
 import { AccountWorkspaceStore } from '../../lib/account-workspace-store.js';
@@ -75,6 +77,9 @@ describe('the seed seams call the one per-key reset (LIN-4168)', () => {
       accountStore: new AccountStore({ collection: db.collection('accounts') }),
       accountWorkspaceStore: new AccountWorkspaceStore({ collection: db.collection('account-workspaces') }),
       localStore: new LocalStore({ collection: db.collection('local-issues') }),
+      // LIN-4663: a Jira Basic seed is always connection-backed, so the fixture needs the Connection store.
+      connectionStore: new ConnectionStore({ collection: db.collection('connections') }),
+      ownerCredentialStore: new OwnerCredentialStore({ collection: db.collection('owner-credentials') }),
       resetKeyState,
     });
     return { router, log, calls };

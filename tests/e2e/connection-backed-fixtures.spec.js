@@ -82,11 +82,21 @@ test.describe('Connection-backed fixture variants (LIN-3124 T27)', () => {
     await expect(page.locator('.line:has-text("Jira task in progress")').first()).toBeAttached();
   });
 
-  test('jira Basic never becomes connection-backed: the variant refuses rather than silently staying legacy', async ({ page }) => {
-    const resp = await page.request.post('/test/set-jira-session', { data: { seed: defaultJiraSeed, connectionBacked: true } });
-    expect(resp.status()).toBe(500);
-    expect(await resp.text()).toContain('Basic never converts');
-  });
+  // LIN-4663 (decision-15b9423e, reversing ruling lin3127-jira-basic-retention): a Jira Basic seed is always
+  // connection-backed, with or without the opt-in, because a session holding a Basic token is no longer live.
+  for (const data of [{ seed: defaultJiraSeed }, { seed: defaultJiraSeed, connectionBacked: true }]) {
+    test(`jira Basic is always connection-backed: the API token is in the Connection, the session holds none (${data.connectionBacked ? 'opt-in' : 'default'})`, async ({ page }) => {
+      const resp = await page.request.post('/test/set-jira-session', { data });
+      expect(resp.ok()).toBeTruthy();
+      const [ws] = await bindingsOf(page);
+      expectConnectionBacked(ws.bindings[0], 'jira', JIRA_SITE);
+      expect(ws.hasScalarMirror).toBe(false);
+
+      await page.goto(`${jiraDashboardUrl()}backlog`);
+      await page.waitForLoadState('networkidle');
+      await expect(page.locator('.project-header:has-text("Engineering")')).toBeVisible();
+    });
+  }
 
   test('local + a connection-backed NON-active Jira OAuth extra binding: the fan-out renders it through the per-binding lane', async ({ page, seedLocal }) => {
     // Configure the Jira singleton's fake (a process-level side effect).
@@ -110,7 +120,7 @@ test.describe('Connection-backed fixture variants (LIN-3124 T27)', () => {
     await expect(jiraRow.locator('[data-testid="issue-source"]')).toHaveText('jira');
   });
 
-  test('the legacy fixtures are unchanged: the default calls still write the session-carried shape', async ({ page, seedLocal }) => {
+  test('the legacy fixtures are unchanged (except Jira Basic, LIN-4663): the default calls still write the session-carried shape', async ({ page, seedLocal }) => {
     expect((await page.request.post('/test/set-github-session', { data: defaultGitHubSeed })).ok()).toBeTruthy();
     let [ws] = await bindingsOf(page);
     expect(ws.bindings[0]).toMatchObject({ provider: 'github', connectionId: null, hasCredentials: true });
@@ -121,8 +131,10 @@ test.describe('Connection-backed fixture variants (LIN-3124 T27)', () => {
     [ws] = await bindingsOf(page);
     expect(ws.bindings[0]).toMatchObject({ provider: 'jira', connectionId: null, hasCredentials: true });
 
+    // A Jira Basic extra is the exception: always connection-backed (a legacy Basic binding is not live, LIN-4663).
     await seedLocal(null, { extraBindings: [{ provider: 'jira', scope: JIRA_SITE, credentials: { token: 't', email: 'e@x', tokenExpiresAt: Number.MAX_SAFE_INTEGER } }] });
     [ws] = await bindingsOf(page);
-    expect(ws.bindings.map(b => b.connectionId)).toEqual([null, null]);
+    expect(ws.bindings[0]).toMatchObject({ provider: 'local', connectionId: null, hasCredentials: true });
+    expectConnectionBacked(ws.bindings[1], 'jira', JIRA_SITE);
   });
 });

@@ -7,7 +7,8 @@
  * is loaded and saved through the real `MongoSessionStore` (what express-session calls), so session rows are written
  * exactly as production writes them, through the codec (lib/session-codec.js). The sweep is not a path list: a new
  * secret name, carrier or collection that holds a sentinel in clear fails it wherever it is. Piece 5 (LIN-4663) adds
- * the Jira Basic link.
+ * the Jira Basic link: with connection-backed writes on, its API token is stored once, sealed, in `connections` and in
+ * no session; with them off, the link fails on the retry page and the token is stored nowhere.
  *
  * It also checks the sweep is not vacuous (every sentinel was stored somewhere, sealed), that every session row is
  * live through the codec, and that the parked carriers are gone after the hourly cleanup once 30 minutes old.
@@ -47,6 +48,7 @@ const S = {
   pickAccess: 'SENTINEL-4662-jira-pick-access',
   pickRefresh: 'SENTINEL-4662-jira-pick-refresh',
   or: 'SENTINEL-4662-openrouter-key',
+  jiraBasic: 'SENTINEL-4663-jira-basic-api-token',
 };
 
 const ENV = {
@@ -201,6 +203,14 @@ async function linkEverything(flag) {
     r = await a.request(getHandler(openrouter, 'get', '/auth/openrouter/callback'), { query: { code: 'c' } });
     assert.ok(r.res.redirectedTo, `OpenRouter linked: ${r.res.body}`);
 
+    // Jira Basic (LIN-4663) onto browser A's Linear workspace: POST /auth/jira/link (routes/jira-auth.js).
+    const basic = createJiraAuthRoutes({ ...withResolver(), provider: { validateCredential: async () => ({ accountId: 'atl-basic', emailAddress: 'b@x', displayName: 'B' }) }, ...stores });
+    const aUrlKey = r.session.workspaces[0].urlKey;
+    r = await a.request(getHandler(basic, 'post', '/auth/jira/link'), { method: 'POST', body: { workspace: aUrlKey, email: 'b@x', apiToken: S.jiraBasic, site: 'https://basic.atlassian.net' } });
+    out.basicLink = r.res;
+    if (flag === 'off') assert.equal(r.res.statusCode, 503, 'writes off: no legacy fallback, the retry page');
+    else assert.equal(r.res.redirectedTo, `/workspace/${aUrlKey}/settings/sources?provider_ok=jira`, `Jira Basic linked: ${r.res.statusCode} ${r.res.body}`);
+
     // A merge offer: browser M signs viewer B in (a second account); then browser A, freshly authenticated, adds a
     // Linear source as viewer B, which belongs to that other account (lib/account-conflict.js parks `pendingMerge`).
     Object.assign(next, { org: { id: 'org-b', name: 'Org B', urlKey: 'org-b' }, viewer: 'viewer-b', access: S.mergerAccess, refresh: S.mergerRefresh });
@@ -280,6 +290,12 @@ for (const [label, flag] of [['connection-backed writes on', undefined], ['conne
       for (const name of ['linAccess', 'linRefresh', 'mergerRefresh', 'jiraRefresh', 'pickRefresh', 'gh', 'ghp', 'jiraAccess']) {
         assert.ok((opened + ownerOpened + connOpened).includes(S[name]), `${name} was stored and opens`);
       }
+      // LIN-4663: the Jira Basic token is in no session and no owner record; with writes on it is in exactly one
+      // Connection row, sealed; with writes off (the link failed) it is stored nowhere.
+      assert.ok(!(opened + ownerOpened).includes(S.jiraBasic), 'jiraBasic is in no session and no owner record');
+      const basicRows = (docs.connections || []).filter((_, i) => JSON.stringify(JSON.parse(connOpened)[i]).includes(S.jiraBasic));
+      assert.equal(basicRows.length, flag === 'off' ? 0 : 1, 'jiraBasic: one Connection row (writes on) or none (writes off)');
+      for (const row of basicRows) assert.ok(isCredentialEnvelope(row.credentials.token), 'the Basic row holds an envelope');
       // Every secret-named string in a session row is an envelope (the codec's rule, checked on the stored rows).
       const walk = (v, secret, path) => {
         if (typeof v === 'string') { if (secret) assert.ok(isCredentialEnvelope(v), `${path} is an envelope`); return; }
