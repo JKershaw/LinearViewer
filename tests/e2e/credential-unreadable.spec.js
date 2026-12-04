@@ -17,7 +17,8 @@ import { defaultJiraSeed, JIRA_WORKSPACE_URL_KEY } from '../fixtures/jira-harnes
 // all the way through the fake Atlassian door to prove the sign-in repairs the stored credential.
 
 const NOTICE = '.error-message';
-const RELINK = '.login-button';
+// LIN-4682: a re-link to a sign-in start is a POST form; its action is the re-link URL.
+const RELINK = 'form.post-only-form:has(.login-button)';
 const SIGN_OUT = '[data-testid="frame-sign-out"]';
 const READABLE = /no readable stored credential/;
 
@@ -26,11 +27,11 @@ async function expectCredentialNotice(page, response, { relink }) {
   expect(response.status()).toBe(401);
   await expect(page.locator(NOTICE)).toContainText(READABLE);
   const link = page.locator(RELINK);
-  await expect(link).toHaveAttribute('href', relink);
-  expect(await link.getAttribute('href')).not.toContain('/settings');
+  await expect(link).toHaveAttribute('action', relink);
+  expect(await link.getAttribute('action')).not.toContain('/settings');
   await expect(page.locator(SIGN_OUT)).toBeVisible();
-  await expect(page.locator(SIGN_OUT)).toHaveAttribute('href', '/logout');
-  return link.getAttribute('href');
+  await expect(page.locator(`form[action="/logout"] ${SIGN_OUT}`)).toHaveCount(1);
+  return link.getAttribute('action');
 }
 
 /** Sign out from the band: the landing sign-in, and the workspace is no longer reachable. */
@@ -71,7 +72,7 @@ test.describe('LIN-4672 — a workspace whose stored credential cannot be read (
       const relink = await expectCredentialNotice(page, response, { relink: '/auth/linear' });
 
       // The re-link goes to Linear's authorize page (Harbour's own redirect), not back into the workspace.
-      const begin = await page.request.get(relink, { maxRedirects: 0 });
+      const begin = await page.request.post(relink, { maxRedirects: 0 });
       expect(begin.status()).toBe(302);
       expect(new URL(begin.headers()['location']).origin).toBe('https://linear.app');
 
@@ -106,7 +107,7 @@ test.describe('LIN-4672 — a Jira OAuth workspace whose stored credential canno
     await expectCredentialNotice(page, response, { relink });
     await expect(page.locator(NOTICE)).toContainText(/Jira/);
 
-    const begin = await page.request.get(relink, { maxRedirects: 0 });
+    const begin = await page.request.post(relink, { maxRedirects: 0 });
     expect(begin.status()).toBe(302);
     expect(new URL(begin.headers()['location']).origin).toBe('https://auth.atlassian.com');
 
@@ -122,7 +123,7 @@ test.describe('LIN-4672 — a Jira OAuth workspace whose stored credential canno
     const seeded = await page.request.post('/test/seed-jira-sign-in', { data: { seed: defaultJiraSeed } });
     expect(seeded.ok(), await seeded.text()).toBe(true);
 
-    const begin = await page.request.get(relink, { maxRedirects: 0 });
+    const begin = await page.request.post(relink, { maxRedirects: 0 });
     expect(begin.status()).toBe(302);
     const state = new URL(begin.headers()['location']).searchParams.get('state');
     const callback = await page.request.get(`/auth/jira/oauth/callback?code=fake-code&state=${encodeURIComponent(state)}`, { maxRedirects: 0 });

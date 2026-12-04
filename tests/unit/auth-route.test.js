@@ -104,11 +104,11 @@ describe('routes/auth.js — Linear OAuth callback', () => {
   // LIN-3424: the hourly loop (lib/hourly-cleanup.js) is the only trigger for
   // sweeping expired sessions. A sessionStore handed to the router (a stale
   // caller) must never be swept by the sign-in start or the callback.
-  test('GET /auth/linear never sweeps sessions (LIN-3424)', async () => {
+  test('POST /auth/linear never sweeps sessions (LIN-3424)', async () => {
     const sessionStore = { calls: [], cleanup: async () => { sessionStore.calls.push('cleanup'); } };
     const router = createAuthRoutes({ ...withResolver(), provider: fakeProvider(), sessionStore, ...freshAccountStores() });
     const res = makeRes();
-    await getHandler(router, 'get', '/auth/linear')({ query: {}, session: makeSession() }, res);
+    await getHandler(router, 'post', '/auth/linear')({ query: {}, session: makeSession() }, res);
     assert.match(res.redirectedTo, /^https:\/\/linear\.app\//, 'the start route redirected to the provider');
     assert.deepStrictEqual(sessionStore.calls, []);
   });
@@ -746,7 +746,7 @@ describe('routes/auth.js — Linear OAuth callback', () => {
     await handler({ query: { code: 'good-code', state: 'real' }, session }, res);
 
     assert.strictEqual(res.statusCode, 409);
-    assert.match(res.body, /href="\/auth\/linear"/, 'a provider P keeps the arm\'s existing re-auth URL');
+    assert.match(res.body, /action="\/auth\/linear"/, 'a provider P keeps the arm\'s existing re-auth URL');
     assert.doesNotMatch(res.body, /href="\/auth\/email\/reproof"/);
   });
 

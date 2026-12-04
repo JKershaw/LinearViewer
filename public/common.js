@@ -682,6 +682,24 @@ function settledStatus(response, body) {
 window.settledStatus = settledStatus;
 
 /**
+ * Sign out, then leave for `to` (LIN-4682). `/logout` signs out on POST only, so a cross-site link cannot; its GET
+ * asks first. A page whose session has just answered 401 has nothing to ask about: it posts the sign-out itself and
+ * goes on, whether or not the post succeeds. Every 401 redirect to `/logout` comes here.
+ *
+ * @global
+ * @param {string} [to='/']
+ * @returns {Promise<void>}
+ */
+window.signOutAndLeave = async function signOutAndLeave(to = '/') {
+  try {
+    await fetch('/logout', { method: 'POST', credentials: 'same-origin', redirect: 'manual' });
+  } catch (e) {
+    // Signed out or not, the page leaves: the next page asks the server who this is.
+  }
+  window.location.href = to;
+};
+
+/**
  * Shared JSON fetch wrapper — one error/401 contract for the client.
  *
  * The client carried five divergent fetch error/401 shapes across ~69 call
@@ -696,7 +714,7 @@ window.settledStatus = settledStatus;
  * @global
  * @param {string} url                       Request URL
  * @param {Object} [opts]                     Passed to fetch (method, headers, body, …) plus:
- * @param {string|false} [opts.on401='/logout'] On a 401, redirect here; `false` opts out
+ * @param {string|false} [opts.on401='/logout'] On a 401, go here; `'/logout'` signs out (a POST, LIN-4682) and lands on `/`; `false` opts out
  *                                            (the error is thrown like any other so the
  *                                            caller can branch on `.status`). Other 401
  *                                            targets are supported (e.g. audit.js → `/`).
@@ -733,7 +751,9 @@ window.api = async function api(url, opts = {}) {
   // 401 → redirect by default (session expired). `on401:false` falls through to
   // the normal throw path so the caller can branch on `err.status === 401`.
   if (status === 401 && on401 !== false) {
-    window.location.href = on401;
+    // `/logout` is POST only (LIN-4682): sign out by POST, then land on `/` as the GET's redirect did.
+    if (on401 === '/logout') window.signOutAndLeave('/');
+    else window.location.href = on401;
     const err = new Error('Unauthorized');
     err.status = 401;
     throw err;

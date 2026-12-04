@@ -221,7 +221,7 @@ const stubs = (sites = ONE_SITE, bag = TOKEN_BAG) => ({
 /** Drive begin → callback for a `mode: 'new'` login, returning the final response. */
 async function signInWithJira({ session, store = makeStore(), prefsStore, stores = makeAccountStores(), sites = ONE_SITE }) {
   const app = makeApp({ session, store, provider: fakeProvider(), prefsStore, stores, fetches: stubs(sites) });
-  const begin = await request(app, { path: '/auth/jira/oauth?mode=new' });
+  const begin = await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=new' });
   const callback = await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
   return { app, begin, callback, store, stores };
 }
@@ -234,7 +234,7 @@ describe('LIN-1890 E1 — mode selects the entry point', () => {
   test('a landing login needs no workspace and records a `new` intent', async () => {
     const session = jiraOnlySession();
     const app = makeApp({ session, store: makeStore(), provider: fakeProvider() });
-    const res = await request(app, { path: '/auth/jira/oauth?mode=new' });
+    const res = await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=new' });
 
     assert.equal(res.status, 302, 'a Jira-only visitor with no workspace must reach Atlassian, not a 400');
     assert.equal(new URL(res.location).origin, 'https://auth.atlassian.com');
@@ -245,7 +245,7 @@ describe('LIN-1890 E1 — mode selects the entry point', () => {
   test('`new` is the DEFAULT — a bare /auth/jira/oauth is a login, not a 400', async () => {
     const session = jiraOnlySession();
     const app = makeApp({ session, store: makeStore(), provider: fakeProvider() });
-    const res = await request(app, { path: '/auth/jira/oauth' });
+    const res = await request(app, { method: 'POST', path: '/auth/jira/oauth' });
     assert.equal(res.status, 302);
     assert.equal(session.oauthIntent.mode, 'new');
   });
@@ -253,7 +253,7 @@ describe('LIN-1890 E1 — mode selects the entry point', () => {
   test('state stays an opaque nonce carrying no intent', async () => {
     const session = jiraOnlySession();
     const app = makeApp({ session, store: makeStore(), provider: fakeProvider() });
-    const res = await request(app, { path: '/auth/jira/oauth?mode=new' });
+    const res = await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=new' });
     const state = new URL(res.location).searchParams.get('state');
     assert.equal(state, session.oauthState);
     assert.doesNotMatch(state, /new|add-source|jira/, 'intent lives in the session (LIN-562), never in state');
@@ -263,14 +263,14 @@ describe('LIN-1890 E1 — mode selects the entry point', () => {
     // The guard LIN-1887 shipped, unchanged. `mode` gating it must not have
     // turned it into a soft fallback.
     const app = makeApp({ session: withLinearSession(), store: makeStore(), provider: fakeProvider() });
-    const res = await request(app, { path: '/auth/jira/oauth?mode=add-source&workspace=not-mine' });
+    const res = await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=add-source&workspace=not-mine' });
     assert.equal(res.status, 400);
   });
 
   test('CHARACTERIZATION: add-source carries the target workspace, new does not', async () => {
     const session = withLinearSession();
     const app = makeApp({ session, store: makeStore(), provider: fakeProvider() });
-    await request(app, { path: '/auth/jira/oauth?mode=add-source&workspace=acme-linear' });
+    await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=add-source&workspace=acme-linear' });
     assert.deepEqual(session.oauthIntent, { mode: 'add-source', provider: 'jira', workspaceUrlKey: 'acme-linear' });
   });
 
@@ -279,7 +279,7 @@ describe('LIN-1890 E1 — mode selects the entry point', () => {
     // is only rendered when this passes, so the two cannot drift.
     delete process.env.JIRA_CLIENT_SECRET;
     const app = makeApp({ session: jiraOnlySession(), store: makeStore(), provider: fakeProvider() });
-    const asNew = await request(app, { path: '/auth/jira/oauth?mode=new' });
+    const asNew = await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=new' });
     assert.equal(asNew.status, 503);
     // LIN-3980: the page names no variable; the missing name goes to the server log.
     assert.match(asNew.text, /Jira sign-in is not set up/);
@@ -387,7 +387,7 @@ describe('LIN-1890 E2 — a Jira-only sign-in lands in a working workspace', () 
     const session = jiraOnlySession();
     const store = makeStore();
     const app = makeApp({ session, store, provider: fakeProvider(), fetches: stubs(TWO_SITES) });
-    await request(app, { path: '/auth/jira/oauth?mode=new' });
+    await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=new' });
     const callback = await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
 
     assert.equal(callback.status, 200, 'two sites means a pick page, not an immediate link');
@@ -411,7 +411,7 @@ describe('LIN-1890 E2 — a Jira-only sign-in lands in a working workspace', () 
     const session = makeSession({ workspaces: [] });
     session.regenerate = () => { throw new Error('session store unavailable'); };
     const app = makeApp({ session, store: makeStore(), provider: fakeProvider(), fetches: stubs() });
-    await request(app, { path: '/auth/jira/oauth?mode=new' });
+    await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=new' });
     const res = await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
     assert.equal(res.status, 500);
     assert.match(res.text, /Session Error/);
@@ -420,7 +420,7 @@ describe('LIN-1890 E2 — a Jira-only sign-in lands in a working workspace', () 
   test('a client cannot assert a site the grant does not reach', async () => {
     const session = jiraOnlySession();
     const app = makeApp({ session, store: makeStore(), provider: fakeProvider(), fetches: stubs(TWO_SITES) });
-    await request(app, { path: '/auth/jira/oauth?mode=new' });
+    await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=new' });
     await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
     const forged = await request(app, { method: 'POST', path: '/auth/jira/oauth/link', body: { cloudId: 'cid-not-granted' } });
     assert.equal(forged.status, 400);
@@ -487,7 +487,7 @@ describe('LIN-2267 — mode:new carries session.accountId across regenerate', ()
       session, store: makeStore(), provider: fakeProvider(OTHER_HUMAN), stores,
       fetches: stubs([{ id: 'cid-9', url: 'https://othercorp.atlassian.net', name: 'OtherCorp' }]),
     });
-    await request(app2, { path: '/auth/jira/oauth?mode=new' });
+    await request(app2, { method: 'POST', path: '/auth/jira/oauth?mode=new' });
     const callback = await request(app2, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
 
     assert.equal(callback.status, 302);
@@ -647,7 +647,7 @@ describe('LIN-2304 — Jira mode:new regenerate branch reaches the shared merge 
     const { callback } = await signInWithJira({ session, stores })
 
     assert.equal(callback.status, 409)
-    assert.match(callback.text, /href="\/auth\/jira\/oauth\?mode=new"/, 'a provider P keeps the arm\'s existing re-auth URL')
+    assert.match(callback.text, /action="\/auth\/jira\/oauth\?mode=new"/, 'a provider P keeps the arm\'s existing re-auth URL')
     assert.doesNotMatch(callback.text, /href="\/auth\/email\/reproof"/)
   })
 
@@ -730,7 +730,7 @@ describe('LIN-2300 — OAuth add-source and existing-container unknown-account 4
     const stores = makeUnknownAccountStores();
     const app = makeApp({ session, store: makeStore(), provider: fakeProvider(), stores, fetches: stubs(ONE_SITE) });
 
-    await request(app, { path: '/auth/jira/oauth?mode=add-source&workspace=acme-linear' });
+    await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=add-source&workspace=acme-linear' });
     const callback = await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
 
     assert.equal(callback.status, 409);
@@ -755,7 +755,7 @@ describe('LIN-2300 — OAuth add-source and existing-container unknown-account 4
     // rotating refresh token is parked in session.jiraPending before the pick
     // — the precondition that makes token residue on this exit observable.
     const app = makeApp({ session, store: makeStore(), provider: fakeProvider(), stores, fetches: stubs(TWO_SITES) });
-    await request(app, { path: '/auth/jira/oauth?mode=new' });
+    await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=new' });
     const pending = await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
     assert.equal(pending.status, 200, 'the premise: two sites, so the token IS parked in the session');
     assert.equal(session.jiraPending.refreshToken, 'atlassian-refresh-ROTATING');
@@ -791,7 +791,7 @@ describe('LIN-2300 close-out F1 — OAuth add-source preserves session.accountId
     stores.accountStore.findAccountByIdentity = async () => ({ _id: 'acct-B' });
     const app = makeApp({ session, store: makeStore(), provider: fakeProvider(), stores, fetches: stubs(ONE_SITE) });
 
-    await request(app, { path: '/auth/jira/oauth?mode=add-source&workspace=acme-linear' });
+    await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=add-source&workspace=acme-linear' });
     const callback = await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
 
     assert.equal(callback.status, 409);
@@ -817,13 +817,13 @@ describe('LIN-2300 close-out — OAuth add-source self-heals across a same-sessi
     const stores = makeUnknownAccountStores();
     const app = makeApp({ session, store: makeStore(), provider: fakeProvider(), stores, fetches: stubs(ONE_SITE) });
 
-    await request(app, { path: '/auth/jira/oauth?mode=add-source&workspace=acme-linear' });
+    await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=add-source&workspace=acme-linear' });
     const attempt1 = await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
     assert.equal(attempt1.status, 409, 'attempt 1: the stale accountId fails as before');
     assert.equal(session.accountId, undefined, 'attempt 1: stale accountId cleared, opening the door to a retry');
 
     // Same session object, second attempt — the account is re-established fresh.
-    await request(app, { path: '/auth/jira/oauth?mode=add-source&workspace=acme-linear' });
+    await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=add-source&workspace=acme-linear' });
     const attempt2 = await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
 
     assert.equal(attempt2.status, 302, 'attempt 2: succeeds and redirects');
@@ -929,7 +929,7 @@ describe('LIN-2340 — the add-source path never parks a rotating refresh token'
     const session = withLinearSession();
     const app = makeApp({ session, store: makeStore(), provider: fakeProvider(), stores: makeAccountStores(), fetches: stubs(TWO_SITES) });
 
-    await request(app, { path: '/auth/jira/oauth?mode=add-source&workspace=acme-linear' });
+    await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=add-source&workspace=acme-linear' });
     const pending = await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
 
     assert.equal(pending.status, 200, 'the pick is genuinely still ahead');
@@ -942,7 +942,7 @@ describe('LIN-2340 — the add-source path never parks a rotating refresh token'
     const session = makeSession({});
     const app = makeApp({ session, store: makeStore(), provider: fakeProvider(), stores: makeAccountStores(), fetches: stubs(TWO_SITES) });
 
-    await request(app, { path: '/auth/jira/oauth?mode=new' });
+    await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=new' });
     await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
 
     assert.equal(session.jiraPending.refreshToken, 'atlassian-refresh-ROTATING',
@@ -967,7 +967,7 @@ describe('LIN-2340 — the add-source 409 exit drops a carried token regardless'
     });
     const app = makeApp({ session, store: makeStore(), provider: fakeProvider(), stores: makeUnknownAccountStores(), fetches: stubs(TWO_SITES) });
 
-    await request(app, { path: '/auth/jira/oauth?mode=add-source&workspace=acme-linear' });
+    await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=add-source&workspace=acme-linear' });
     await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
     seedCarriedToken(session);
 
@@ -989,7 +989,7 @@ describe('LIN-2340 — the add-source 409 exit drops a carried token regardless'
     stores.accountStore.findAccountByIdentity = async () => ({ _id: 'acct-B' });
     const app = makeApp({ session, store: makeStore(), provider: fakeProvider(), stores, fetches: stubs(TWO_SITES) });
 
-    await request(app, { path: '/auth/jira/oauth?mode=add-source&workspace=acme-linear' });
+    await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=add-source&workspace=acme-linear' });
     await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
     seedCarriedToken(session);
 
@@ -1004,7 +1004,7 @@ describe('LIN-2340 — the add-source 409 exit drops a carried token regardless'
     const session = withLinearSession();
     const app = makeApp({ session, store: makeStore(), provider: fakeProvider(), stores: makeAccountStores(), fetches: stubs(TWO_SITES) });
 
-    await request(app, { path: '/auth/jira/oauth?mode=add-source&workspace=acme-linear' });
+    await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=add-source&workspace=acme-linear' });
     await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
     seedCarriedToken(session);
 
@@ -1039,7 +1039,7 @@ describe('LIN-2642 — every exit that does not finish the pick drops jiraPendin
   async function pendingPick({ session, mode = 'new', workspace, provider = fakeProvider(), stores = makeAccountStores(), store = makeStore() }) {
     const app = makeApp({ session, store, provider, stores, fetches: stubs(TWO_SITES) });
     const query = mode === 'add-source' ? `mode=add-source&workspace=${workspace}` : 'mode=new';
-    await request(app, { path: `/auth/jira/oauth?${query}` });
+    await request(app, { method: 'POST', path: `/auth/jira/oauth?${query}` });
     const callback = await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
     assert.equal(callback.status, 200, 'the premise: two sites, so the pick is pending');
     assert.equal(session.jiraPending.accessToken, 'jira-access-1', 'and the pending pick holds the live access token');
@@ -1173,7 +1173,7 @@ describe('LIN-3127 — Jira OAuth Connection dual-write', () => {
     const session = withLinearSession();
     const app = makeApp({ session, store: makeStore(), provider: fakeProvider(), stores: makeAccountStores(), fetches: stubs(ONE_SITE), connectionStore });
 
-    await request(app, { path: '/auth/jira/oauth?mode=add-source&workspace=acme-linear' });
+    await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=add-source&workspace=acme-linear' });
     const callback = await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
 
     assert.equal(callback.status, 302);
@@ -1196,7 +1196,7 @@ describe('LIN-3127 — Jira OAuth Connection dual-write', () => {
     });
     const app = makeApp({ session, store: makeStore(), provider: fakeProvider(), stores: makeAccountStores(), fetches: stubs(ONE_SITE), connectionStore });
 
-    await request(app, { path: '/auth/jira/oauth?mode=new' });
+    await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=new' });
     const callback = await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
 
     assert.equal(callback.status, 302, 'the existing-container arm completes — no TDZ ReferenceError/hang');
@@ -1211,7 +1211,7 @@ describe('LIN-3127 — Jira OAuth Connection dual-write', () => {
     const session = jiraOnlySession();
     const app = makeApp({ session, store: makeStore(), provider: fakeProvider(), stores: makeAccountStores(), fetches: stubs(ONE_SITE), connectionStore });
 
-    await request(app, { path: '/auth/jira/oauth?mode=new' });
+    await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=new' });
     const callback = await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
 
     assert.equal(callback.status, 302);
@@ -1235,7 +1235,7 @@ describe('LIN-3127 — Jira OAuth Connection dual-write', () => {
     });
     const app = makeApp({ session, store: makeStore(), provider: fakeProvider(), stores: makeAccountStores(), fetches: stubs(ONE_SITE), connectionStore });
 
-    await request(app, { path: '/auth/jira/oauth?mode=add-source&workspace=acme' });
+    await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=add-source&workspace=acme' });
     const callback = await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
 
     assert.equal(callback.status, 302);
@@ -1255,7 +1255,7 @@ describe('LIN-3127 — Jira OAuth Connection dual-write', () => {
     stores.accountStore.findAccountByIdentity = async () => ({ _id: 'acct-B' });
     const app = makeApp({ session, store: makeStore(), provider: fakeProvider(), stores, fetches: stubs(ONE_SITE), connectionStore });
 
-    await request(app, { path: '/auth/jira/oauth?mode=add-source&workspace=acme-linear' });
+    await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=add-source&workspace=acme-linear' });
     const callback = await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
 
     assert.equal(callback.status, 409);
@@ -1274,7 +1274,7 @@ describe('LIN-3127 — Jira OAuth Connection dual-write', () => {
     stores.accountStore.findAccountByIdentity = async () => ({ _id: 'acct-B' });
     const app = makeApp({ session, store: makeStore(), provider: fakeProvider(), stores, fetches: stubs(ONE_SITE), connectionStore });
 
-    await request(app, { path: '/auth/jira/oauth?mode=new' });
+    await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=new' });
     const callback = await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
 
     assert.equal(callback.status, 409);
@@ -1288,7 +1288,7 @@ describe('LIN-3127 — Jira OAuth Connection dual-write', () => {
     const session = makeSession({ accountId: 'acct-canonical', identityAuthenticatedAt: Date.now(), workspaces: [] });
     const app = makeApp({ session, store: makeStore(), provider: fakeProvider(), stores, fetches: stubs(ONE_SITE), connectionStore });
 
-    await request(app, { path: '/auth/jira/oauth?mode=new' });
+    await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=new' });
     const callback = await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
 
     assert.equal(callback.status, 409);

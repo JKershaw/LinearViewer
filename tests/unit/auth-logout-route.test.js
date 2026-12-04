@@ -48,7 +48,7 @@ function makeSession(initial = {}) {
 
 function makeLogoutHandler(evictWorkspaceToken) {
   const router = createAuthRoutes({ ...withResolver(), evictWorkspaceToken });
-  return getHandler(router, 'get', '/logout');
+  return getHandler(router, 'post', '/logout');
 }
 
 describe('routes/auth.js — /logout eviction (LIN-1507, witness D(i))', () => {
@@ -75,7 +75,7 @@ describe('routes/auth.js — /logout eviction (LIN-1507, witness D(i))', () => {
   test('captures accountId + workspaces BEFORE destroy() — survives a destroy() that wipes session data first', () => {
     const evicted = [];
     const router = createAuthRoutes({ ...withResolver(), evictWorkspaceToken: (key) => evicted.push(key) });
-    const handler = getHandler(router, 'get', '/logout');
+    const handler = getHandler(router, 'post', '/logout');
     // A destroy() that synchronously clears session fields BEFORE invoking its
     // callback, mirroring a real store's post-destroy state — this would
     // return no data if the handler captured accountId/workspaces AFTER
@@ -163,7 +163,7 @@ describe('routes/auth.js — /logout is explicitly NOT a durable-deletion site (
       evictWorkspaceToken: (key) => evicted.push(key),
       ownerCredentialStore, // deliberately unused by /logout — passed to prove it's ignored, not merely absent
     });
-    const handler = getHandler(router, 'get', '/logout');
+    const handler = getHandler(router, 'post', '/logout');
     const session = makeSession({ accountId: 'acct-1', workspaces: [{ urlKey: 'acme' }] });
     const res = makeRes();
 
