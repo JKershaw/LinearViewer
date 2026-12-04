@@ -66,7 +66,8 @@ describe('TaskShareStore', () => {
   });
 
   test('listForTask: newest-first, and never a token or hash', async () => {
-    const times = [new Date('2026-10-01T00:00:00Z'), new Date('2026-10-03T00:00:00Z'), new Date('2026-10-02T00:00:00Z')];
+    // LIN-4676: a fourth time for the LIN-99 create; every create now reads its clock for `expiresAt`.
+    const times = [new Date('2026-10-01T00:00:00Z'), new Date('2026-10-03T00:00:00Z'), new Date('2026-10-02T00:00:00Z'), new Date('2026-10-04T00:00:00Z')];
     let i = 0;
     const { store } = makeStore(() => times[i++]);
     const a = (await store.create(CREATE)).record;
@@ -76,7 +77,8 @@ describe('TaskShareStore', () => {
     const rows = await store.listForTask('acme', 'LIN-50');
     assert.deepEqual(rows.map(r => r.id), [b._id, c._id, a._id], 'newest createdAt first, _id tie-break');
     for (const row of rows) {
-      assert.deepEqual(Object.keys(row).sort(), ['createdAt', 'id', 'revokedAt']);
+      // LIN-4676: `expiresAt` joins the projection (null for a link that never expires); still no token or hash.
+      assert.deepEqual(Object.keys(row).sort(), ['createdAt', 'expiresAt', 'id', 'revokedAt']);
       assert.ok(!JSON.stringify(row).includes('tokenHash'));
     }
   });
