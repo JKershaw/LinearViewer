@@ -43,14 +43,13 @@ Area notes for `agent-api` in the registry. Format and rules: README.md.
   row (`stampForWakeParent`; a held release reads the producing build's id from the store). A mint
   with neither is unrestricted: right only for a person's own or `custom` mint, listed in
   `tests/unit/dispatch-entrance-mint-sweep.test.js` (LIN-4468). Not a Copy, which leaves the person's
-  hands: its `work` token is bound to its ticket (`copyMintOptions`,
-  LIN-4673).
+  hands: its `work` token is bound to its ticket (`copyMintOptions`, LIN-4673).
 - A proxy token records its `origin` and, for a dispatch token, its `passId`, set at mint and copied once by the
   exchange (LIN-4492). A person's mint goes through `personMint()` (`lib/stage-writes.js`), which the census pins to the tokens
   page and the test seams; a bare `origin: 'person'` is ignored. Find every mint by its call (`tests/unit/lin-4492-mint-census.test.js`):
   a helper-name search misses a bare `createToken` (LIN-4468).
   An owner-issued runner or agent grant copy is a `person` credential: it acts as the owner, so a record written with it is filed as
-  `person:<owner>` by design, and a comment posted with it is the owner's finding (one person test, `personOfCredential`, LIN-4548). `lib/run-lineage.js` `writerOf` is the pure refusal check; the records routes (`routes/proxy-records.js`,
+  `person:<owner>` by design, and a comment posted with it is the owner's finding (LIN-4548). `lib/run-lineage.js` `writerOf` is the pure refusal check; the records routes (`routes/proxy-records.js`,
   LIN-4493) call it, reading the runs from the records store, and a refusal names its reason (403).
 - The dispatch factory allocates a row's id before its prompt is finalized (LIN-4492, `lib/dispatch-factory.js`). The prompt and every
   credential minted for the row name it; `addItem` takes that id only as its trusted third argument, never from a body field.
@@ -64,5 +63,5 @@ Area notes for `agent-api` in the registry. Format and rules: README.md.
   on its own task: a run's end ends them (LIN-4536).
 - Who a credential speaks for is `personOfCredential` (`lib/run-lineage.js`): a new route asks it, never its own origin
   test, and a comment post passes it as `by` to `lib/harbour-comment-post.js`. `proxyAskerOf` is a known copy (LIN-4548).
-- A new GET returning tracker text frames its body with `withUntrustedText` (a header on raw bytes) or the read census
-  fails (`tests/unit/lin-4680-untrusted-text-census.test.js`, LIN-4680).
+- A GET returning tracker text uses `withUntrustedText` (raw bytes: a header), or
+  `tests/unit/lin-4680-untrusted-text-census.test.js` fails (LIN-4680).

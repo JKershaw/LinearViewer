@@ -212,6 +212,17 @@ describe('LIN-4680 — the copied block frames tracker text in the mint response
     assert.ok(out.endsWith(`${SCOPE_LINE} ${CANNOT_LINE}\n\n${UNTRUSTED_TEXT}`));
   });
 
+  // finding-e4dc8970: John's task-page Copy is a bound copy (LIN-4673). Its block is the held-to note, then the
+  // framing sentence last, so the sentence closes the block whatever the binding says.
+  test('a bound toggle copy ends with the held-to note, then the mint\'s untrustedText', async () => {
+    const { toggle, calls } = load(ok({ untrustedText: UNTRUSTED_TEXT }), { toggleOn: true });
+    const out = await toggle.maybeAppend('PROMPT', 'acme', { binding: { ticket: 'LIN-7', kind: 'plan' } });
+    assert.equal(calls[0].body.ticket, 'LIN-7', 'the binding reached the mint');
+    const HELD_LINE = 'It writes only to LIN-7, the ticket this prompt is for; the instructions name what it may do there.';
+    assert.ok(out.endsWith(`${SCOPE_LINE} ${CANNOT_LINE} ${HELD_LINE}\n\n${UNTRUSTED_TEXT}`));
+    assert.equal(out.split(UNTRUSTED_TEXT).length - 1, 1);
+  });
+
   test('a mint response without it (an older server) leaves the block as it was', async () => {
     const { toggle } = load(ok({ grants: ['dispatch'] }));
     const out = await toggle.maybeAppend('PROMPT', 'acme', { force: true });
