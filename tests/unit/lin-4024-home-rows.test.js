@@ -3,7 +3,8 @@
  *
  * Witnesses: the rows a fold opens (`homeRowsFor`) are the open rows the page leaves out and never a done task;
  * a backlog or up-next fold pages in HOME_ROWS_PAGE roots; a started parent's "N more" counts only its open
- * folded children; search is no fold (LIN-4563: the search page's `searchTasks` is the one search); the Home page sends no
+ * folded children; search is no fold (LIN-4563: the search page's `searchTasks` is the one search; LIN-4650's Home filter
+ * narrows drawn rows in the browser and fetches none); the Home page sends no
  * `--depth` style, no "show N completed" toggle and no done task, and carries the folds the rows open from.
  */
 import { test, describe } from 'node:test';

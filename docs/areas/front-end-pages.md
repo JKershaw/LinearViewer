@@ -4,14 +4,14 @@ Area notes for `front-end-pages` in the registry. Format and rules: README.md.
 
 ## Lessons
 
-- A control a page renders per row (a select or input in each Settings row) needs its own accessible name: a `<label>`, `aria-label` or `aria-labelledby`. A placeholder or a visible word beside it is not enough. Settings › Models renders 86 unnamed controls, one set per job row (Design & Interface Review, 8 Nov 2026; `lib/render-settings.js`, `docs/reviews/design-interface-review-2026-11-08.md`).
+- A control a page renders per row (a select or input in each Settings row) needs its own accessible name: a `<label>`, `aria-label` or `aria-labelledby`. A placeholder or a visible word beside it is not enough: Settings › Models drew 86 unnamed (`lib/render-settings.js`, `docs/reviews/design-interface-review-2026-11-08.md`).
 - The task page carries money (LIN-4405). A guest sees none: the guest route strips the timeline with `withoutSpend`
   (`lib/task-timeline.js`, a copy, since the page result is cached), and `lib/render-task-timeline.js` never puts a cost
   in an attribute. Any new figure on the page goes through the same strip, and the three-response guest test
   (`tests/unit/task-timeline-page.test.js`) is the gate.
 - The task page's desktop grid (`public/task-page.css`, ≥1024px) places every child by `grid-area`. A new section needs
   its own area in the template, or it renders at the top of the page (LIN-4405).
-- A landing band (`lib/render-landing.js`) is named beyond its renderer: its `data-testid`, `.lx-*` classes in `public/landing.css`, specs, `public/llms.txt`, the architecture docs, `tests/screenshots/pages/` and comments (LIN-4487 left two). Dropping a `@media` width edits `docs/architecture/ui-pieces.md` (LIN-4649).
+- A landing band (`lib/render-landing.js`) is named beyond its renderer: its `data-testid`, `.lx-*` classes in `public/landing.css`, specs, `public/llms.txt`, the architecture docs, `tests/screenshots/pages/` and comments (LIN-4487). Dropping a `@media` width edits `docs/architecture/ui-pieces.md` (LIN-4649).
 - An open question record reaches a page through one reader, `openQuestionsFor` (`lib/open-questions.js`), and one card,
   `renderQuestionRecordCard` (`lib/question-record-card.js`); a new surface uses both and loads `public/question-records.js`
   as a module, never a second card or handler (LIN-4532). A question's `in` is its task RECORD id, not the ticket: a page
@@ -31,8 +31,7 @@ Area notes for `front-end-pages` in the registry. Format and rules: README.md.
 - A run waiting on something reads the same words everywhere: "waiting on <what>" from `parkedWait`, which one reader
   builds (`parseParkedWait`, `lib/session-telemetry.js`) from the runner's own lines, matched by exact shape
   (`PARKED_WAIT_SHAPES`). A surface draws `what` and the age (`fmtAge`, `lib/time-words.js`), never its own regex, and a
-  runner rewording moves that shape in the same ticket. Before LIN-4558 only "scheduled wakeup" matched, so a run waiting
-  on a child read as working, and its lane dropped off Live Console because a wait line mints no heartbeat metric.
+  runner rewording moves that shape in the same ticket (LIN-4558: a run waiting on a child read as working).
 - The run page is pinned byte for byte (`tests/unit/render-run-golden.test.js`). An optional fragment in a run row goes
   on an existing template line, and an `id` only on the rows that need one: LIN-4558's first pass put an empty
   interpolation on its own line and an `id` on every row, and all 24 goldens moved.
@@ -55,3 +54,5 @@ Area notes for `front-end-pages` in the registry. Format and rules: README.md.
 - Deleting chrome leaves `toHaveCount(0)` checks on its classes that can never fail again, and labels naming it
   (`lib/feature-defaults.js`, `lib/render-settings-you.js`): grep `tests/e2e/` and the labels for its class and its
   words (LIN-4568).
+- The rail's field is the one search field: Home's filter (`public/home-filter.js`, LIN-4650) binds to it, hides by
+  `data-filtered-out` (not `.hidden`) and draws no row twice (LIN-4563: a panel hid the desk).

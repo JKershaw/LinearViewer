@@ -1734,6 +1734,17 @@ a.wordmark:hover {
 /* Utility class for hiding elements (used by JS for expand/collapse) */
 .hidden { display: none !important; }
 
+/* LIN-4650: Home's search filter hides what does not match with its own attribute (public/home-filter.js), never
+   `.hidden`, which is the collapse state expand, collapse and the live placement own. */
+[data-filtered-out] { display: none !important; }
+
+/* LIN-4650: the filter line under Home's header: what the filter left, and the full search one step away. */
+.home-filter-line {
+  margin: 0 0 var(--space-3);
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}
+
 /* =============================================================================
    Node Container Structure & CSS Tree Lines
    =============================================================================

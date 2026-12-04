@@ -1,7 +1,8 @@
 /**
  * LIN-4562: `searchTasks` (lib/home-rows.js), the search page's reader. It finds tasks in the workspace’s active projects: done work
  * and every project included, open first, then done (most recently finished first), each once, capped. LIN-4563 retired
- * Home's own in-page search (`searchRows`, the `search` fold kind): this is the one search.
+ * Home's own in-page search (`searchRows`, the `search` fold kind): this is the one search. (LIN-4650's Home filter only
+ * narrows the rows already drawn, in the browser, public/home-filter.js; it searches nothing.)
  *
  * Witness: before this reader, the only search (Home's) dropped "Finished item 42" (done) entirely; the done-task test
  * here is the case it could not answer.
@@ -42,6 +43,13 @@ describe('searchTasks', () => {
     const t = [{ project: { id: 'p', name: 'P' }, incomplete: [node(issue('X-9', 'Plain', 'unstarted', { assignee: { name: 'Charlie' }, labels: { nodes: [{ name: 'urgent' }] } }))], completed: [] }];
     for (const q of ['x-9', 'CHARLIE', 'Urgent']) assert.equal(searchTasks({ q, trees: t }).matches.length, 1, q);
     assert.deepEqual(searchTasks({ q: '   ', trees: t }), { matches: [], open: 0, done: 0, remaining: 0 });
+  });
+
+  test('each word matches on its own, in any order, so two title words in another order are found (LIN-4650)', () => {
+    // Home's filter matches each word on its own; the full search for the same words must not need them side by side.
+    assert.deepEqual(searchTasks({ q: 'drawer   RAIL', trees }).matches.map(m => m.issue.identifier), ['A-2']);
+    assert.deepEqual(searchTasks({ q: 'rail the', trees }).matches.map(m => m.issue.identifier), ['A-1']);
+    assert.equal(searchTasks({ q: 'rail zzz', trees }).matches.length, 0, 'a word that is nowhere finds nothing');
   });
 
   test('capped at the limit, with the rest counted', () => {

@@ -30,16 +30,14 @@ Area notes for `front-end-browser` in the registry. Format and rules: README.md.
   script listed after it registers its DOMContentLoaded listener first. Check each such page reads nothing the module
   sets up, and witness it in a browser (`tests/e2e/lin-4463-app-module-pages.spec.js`).
 - A 390px witness compares each element's `scrollWidth` with its `clientWidth`, not only box edges: an ancestor's
-  `overflow-x: hidden` clips overflowing text while every box stays in view (the edge check passed with the wrap rules
-  deleted). Skip inside a `pre`, which scrolls by design (`tests/e2e/lin-4560-transcript-390.spec.js`, LIN-4560).
-- A module that page modules import (`public/prompt-section.js`) touches no global at load: it reads common.js helpers when
-  called, so a suite can import a page for its pure exports in Node.
+  `overflow-x: hidden` clips overflowing text while every box stays in view. Skip inside a `pre`, which scrolls by design (`tests/e2e/lin-4560-transcript-390.spec.js`, LIN-4560).
 - A converted page is tested by plain `import` over the fake DOM (`tests/unit/helpers/import-world.js`), not
   `loadWorld`: each import is a fresh instance, and restoring the world puts every global back. The classic-loader
   census (`tests/unit/classic-loader-census.test.js`) is a ratchet on the suites that still load classic scripts: it may
   only fall. `importWorld` installs only what it is given (no stub `fetch` or clipboard; real timers unless `timers` is
   passed), so an init could reach the network or leave a poll running.
-  Test pure exports by a static import; drive an init through one shared world with inert defaults
+  Test pure exports by a static import (a module pages import touches no global at load, `public/prompt-section.js`, so
+  this works); drive an init through one shared world with inert defaults
   (`tests/unit/helpers/task-page-world.js`, LIN-4472), made before the import so the page's DOMContentLoaded listener
   lands on the fake document. The world is the
   real `globalThis`: a suite that collects `timers` flushes with `setImmediate`.
@@ -62,3 +60,5 @@ Area notes for `front-end-browser` in the registry. Format and rules: README.md.
 - An `armKeepalive` route sends a late failure as a 200 with `statusCode`: its browser readers use `settledStatus` or
   `flushedFailureStatus` (`public/common.js`; a flushed 201 is success), and it is listed in
   `tests/unit/lin-2712-keepalive-readers.test.js` (LIN-2712).
+- Home's filter (`public/home-filter.js`, LIN-4650) re-applies from one MutationObserver on `<main>`, so a new row
+  path needs no call; it writes only attributes, or it wakes itself.

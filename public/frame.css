@@ -292,8 +292,8 @@ body.frame-body {
 
 /* ---- Search ---------------------------------------------------------------- */
 
-/* The field's body is the one text control (style.css, `.token-label-input`); here only its width. The search page's own
-   field is sized in public/search.css. */
+/* The rail's field, and Home's band field (LIN-4650), whose body is the one text control (style.css, `.token-label-input`);
+   here only its width. The search page's own field is sized in public/search.css. */
 .frame-search__input {
   width: 100%;
   min-width: 0;
@@ -386,7 +386,10 @@ header.frame-band {
   cursor: pointer;
 }
 
-.frame-scrim[hidden] {
+/* The band's Search link and Home's band field (LIN-4650) swap by `hidden`, which a phone display rule would otherwise beat. */
+.frame-scrim[hidden],
+.frame-band__find[hidden],
+.frame-band__search[hidden] {
   display: none;
 }
 
@@ -443,6 +446,18 @@ header.frame-band {
   .frame-band__search {
     flex: none;
     color: var(--brand-dim);
+  }
+
+  /* LIN-4650: Home's band field, opened by Search (public/home-filter.js). It is the rail field's control
+     (`.frame-search__input`) and takes the page name's room, so the band keeps its one row at 390px. */
+  .frame-band--finding .frame-band__name {
+    display: none;
+  }
+
+  .frame-band__find {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
   }
 
   /* The drawer: off screen and out of the Tab order until ☰ opens it. */

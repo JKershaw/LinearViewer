@@ -3,11 +3,12 @@ import { searchLocalSeed } from '../fixtures/local-harness.js';
 import { SELECTORS } from '../helpers.js';
 
 // LIN-4563 (LIN-4342 piece 2): the search, rewritten for the rail. Home's and Backlog's in-page search panel (the
-// `search` toggle, `#search-input`, the "/" shortcut, the client-side row filter) is retired; the rail's search field,
-// on every page in the frame, goes to the server-rendered search page `/workspace/:urlKey/search?q=` (LIN-4562), which
+// `search` toggle, `#search-input`, the "/" shortcut) is retired; the rail's search field, on every page in the frame,
+// goes on Enter to the server-rendered search page `/workspace/:urlKey/search?q=` (LIN-4562), which
 // lists matching tasks in the workspace’s active projects, open first and then done. The old spec's intents are kept, each against
 // that page: matching by title, case, assignee and label; a folded child task is found; nothing found says so; and the
-// search is reached from Home and from Backlog.
+// search is reached from Home and from Backlog. LIN-4650 brought a filter back to Home, bound to the same field: typing
+// narrows the rows already drawn, in place (tests/e2e/lin-4650-home-filter.spec.js); Enter still lands here.
 //
 // The seed is the bespoke `searchLocalSeed` (tests/fixtures/local-harness.js): proj-alpha holds TEST-1 "Parent task in
 // progress" (Alice, feature) with its child TEST-2 "Child task todo" and the done TEST-3 "Completed task" (Bob, bug);
@@ -30,13 +31,12 @@ test.describe('Search (the rail\'s search page)', () => {
     await page.setViewportSize({ width: 1280, height: 900 });
   });
 
-  test('Home and Backlog carry the rail\'s search field and no in-page search panel', async ({ page }) => {
+  test('Home and Backlog carry the rail\'s search field, the one search field', async ({ page }) => {
     for (const path of ['/', '/backlog']) {
       await page.goto(`/workspace/${urlKey}${path}`);
       await expect(page.locator(SELECTORS.nav.railSearch)).toBeVisible();
-      await expect(page.locator('.search-toggle')).toHaveCount(0);
-      await expect(page.locator('#search-panel')).toHaveCount(0);
-      await expect(page.locator('[data-lazy-results]')).toHaveCount(0);
+      // One search field in view: Home's filter (LIN-4650) is bound to the rail's, not a second one in the body.
+      await expect(page.locator('input[type="search"]:visible')).toHaveCount(1);
       // The retired "/" shortcut opens nothing: the page does not move.
       await page.keyboard.press('/');
       await expect(page).toHaveURL(new RegExp(`/workspace/${urlKey}${path === '/' ? '/$' : '/backlog$'}`));
@@ -63,7 +63,7 @@ test.describe('Search (the rail\'s search page)', () => {
   });
 
   test('search is case-insensitive', async ({ page }) => {
-    await page.goto(`/workspace/${urlKey}/search?q=beta+TASK+IN`);
+    await page.goto(`/workspace/${urlKey}/search?q=BETA+Task+IN+progress`);
     expect(await ids(page)).toEqual(['TEST-4']);
   });
 

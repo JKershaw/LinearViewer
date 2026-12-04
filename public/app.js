@@ -15,6 +15,7 @@ import { mergeWaitingCards, noteSettled, questionKeyOf } from './waiting-merge.j
 import { bindNotes, mergeNotes } from './waiting-notes.js'
 import { buildPromptFilename } from '../lib/prompt-filename.js'
 import { sourceQuery } from '../lib/task-page-href.js'
+import { initHomeFilter } from './home-filter.js'
 
 const STORAGE_KEY = 'linear-projects-state'
 // TEAM_STORAGE_KEY and the team-selection helpers live in common.js (with initFilterLine), LIN-288.
@@ -824,7 +825,7 @@ function createDeskPlacement({ main, countLine, live, anchor, initialKeys }) {
 }
 
 // LIN-4242: the Waiting section hides when it holds nothing. (LIN-4563: its second hide reason, an in-page search, retired
-// with the search.)
+// with the search; LIN-4650's filter never hides Waiting.)
 function syncWaitingSection(section) {
   if (!section) return
   // LIN-4532 (P2b): an open question record (`.waiting-question`) is a reason to show the section. LIN-4552: a note for the
@@ -1892,9 +1893,11 @@ async function initFreeTierStatus() {
 document.addEventListener('DOMContentLoaded', () => {
   init()
   // initFilterLine() runs from common.js's DOMContentLoaded handler (LIN-288);
-  // initRulingsBadge() runs from there too now (LIN-1728 review F7). LIN-4563: the in-page search (initSearch) retired;
-  // search is the rail's form and the search page (lib/components/frame.js, lib/render-search.js).
+  // initRulingsBadge() runs from there too now (LIN-1728 review F7). LIN-4563: the in-page search panel (initSearch)
+  // retired; search is the rail's form and the search page (lib/components/frame.js, lib/render-search.js).
   initWaitingOnYou()
+  // LIN-4650: on Home, the rail's field also filters the drawn rows in place (after Waiting, so its live region exists).
+  initHomeFilter()
   initPrompts()
   initDispatchDisclosures()
   initFeatureToggles()
