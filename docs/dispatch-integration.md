@@ -463,7 +463,11 @@ replacement for them.
 
 The vocabulary is six states: `[ticket] LIN-XXXX started`, `[ticket] LIN-XXXX done — <one line>`,
 `[ticket] LIN-XXXX blocked — <reason>`, `[ticket] LIN-XXXX refused — <reason>`,
-`[ticket] LIN-XXXX dissolved — <reason>`, and `[ticket] LIN-XXXX trimmed — <reason>`. Those six are
+`[ticket] LIN-XXXX dissolved — <reason>`, and `[ticket] LIN-XXXX trimmed — <reason>`. `LIN-XXXX` is
+a placeholder for the task's identifier exactly as Harbour renders it, whatever the provider:
+`LIN-123` (Linear), `#55` (GitHub), `ABC-12` (Jira), `LOCAL-1` (local). Both the relay and the parser
+accept `#<digits>` or `<KEY>-<digits>` (`#\d+|[A-Z][A-Z0-9]*-\d+`, case-blind, LIN-2805); the
+placeholder itself has no digits, so a lane that echoes it relays nothing. Those six are
 listed inline, in backticks, rather than as a fenced block — a fenced list of them would itself be
 an example of the one shape that never relays. `docs/worker-lane-prompt.md`'s Step 5 presents them
 the same way, for the same reason (LIN-2450).

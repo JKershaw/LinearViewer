@@ -791,6 +791,41 @@ describe('GET /api/dashboard/sessions', () => {
     assert.equal(sess.ticketWalk, null, 'session-level ticketWalk is inert on the lean feed, same as resources/model');
   });
 
+  // LIN-2805: the same projection for a lane on a GitHub or Jira workspace, whose markers carry `#55` / `ABC-12`.
+  test('LIN-2805: a worker carrying GitHub (#55) and Jira (ABC-12) [ticket] markers projects them on its ticketWalk', async () => {
+    const laneWorker = {
+      id: 'w-gh-lane', reportsTo: 'sess-gh-lane', issueIdentifier: '#55', issueTitle: 'Lane worker',
+      promptName: 'implementation', prompt: 'p', dispatchedAt: NOW_ISO, resolvedAt: NOW_ISO, status: 'taken',
+      feedback: [
+        { message: '[ticket] #55 started', timestamp: NOW_ISO },
+        { message: '[ticket] #55 done — merged PR #1212', timestamp: NOW_ISO },
+        { message: '[ticket] ABC-12 started', timestamp: NOW_ISO },
+        { message: '[ticket] LIN-XXXX done', timestamp: NOW_ISO },
+      ]
+    };
+    const perWorkspace = {
+      'ws-a': {
+        live: [],
+        history: [autopilotHistoryItem('sess-gh-lane', '#54'), laneWorker],
+        agentStatus: [agentStatusDone('sess-gh-lane', '#54'), agentStatusDone('w-gh-lane', '#55')]
+      }
+    };
+    const router = makeRouter(perWorkspace);
+    const handler = getHandler(router, 'get', '/workspace/:urlKey/api/dashboard/sessions');
+    const { req, res } = makeReqRes({ session: { ...ENABLED, workspaces: [{ urlKey: 'ws-a', name: 'Alpha' }] } });
+    await handler(req, res);
+
+    assert.equal(res.statusCode, 200);
+    const sess = findSession(res.jsonBody, 'sess-gh-lane');
+    assert.ok(sess, 'session is present');
+    const run = sess.segments.find(r => r.loopId === 'w-gh-lane');
+    assert.ok(run, 'lane worker run is present');
+    assert.deepEqual(run.ticketWalk.map(w => [w.identifier, w.state, w.outcomeLine]), [
+      ['#55', 'done', 'merged PR #1212'],
+      ['ABC-12', 'started', null],
+    ]);
+  });
+
   // ─── parkedWait reaches the segments[] projection (LIN-2244) ────────────────────
   test('a worker currently parked on a scheduled-wakeup wait projects parkedWait on its run', async () => {
     const parkedWorker = {

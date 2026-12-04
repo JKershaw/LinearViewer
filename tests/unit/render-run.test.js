@@ -1,6 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderRunPage as renderSessionPage__unplumbed } from '../../lib/render-run.js';
+import { parseTicketMarkers } from '../../lib/session-telemetry.js';
 import { NO_REQUEST_RECORDS, withDefaults } from '../fixtures/request-usage-loader.js';
 import { renderSessionPageOf } from '../fixtures/cost-read-cores.js';
 import { sessionWithSteps } from '../fixtures/legacy-loop-step.js';
@@ -374,6 +375,18 @@ describe('render-run: telemetry + model omission', () => {
     assert.match(html, /data-testid="session-ticket-row"[^>]*data-state="blocked"/);
     assert.match(html, /status-pill--error/);
     assert.match(html, /needs Linux host \+ tmux/);
+  });
+
+  test('LIN-2805: a GitHub/Jira walk parsed from real markers renders each identifier as written', () => {
+    const session = fixtureSession();
+    session.loops[0].telemetry.ticketWalk = parseTicketMarkers([
+      { message: '[ticket] #55 done — shipped' },
+      { message: '[ticket] ABC-12 blocked — needs a host' },
+    ]);
+    const html = renderRunPage({ run: session, urlKey: 'ws-a' });
+    const idents = [...html.matchAll(/data-testid="session-ticket-ident">([^<]*)</g)].map((m) => m[1]);
+    assert.deepEqual(idents, ['#55', 'ABC-12']);
+    assert.match(html, /data-testid="session-ticket-row"[^>]*data-state="blocked"/);
   });
 
   test('LIN-2243: ticket-walk content is escaped', () => {

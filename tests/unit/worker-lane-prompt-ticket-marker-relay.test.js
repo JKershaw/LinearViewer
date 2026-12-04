@@ -5,26 +5,29 @@
  * guard silently drops.
  *
  * `walkTicketMarkers` lives in a sibling repo (`simple-dispatcher`), so it
- * cannot be imported here. This file instead carries a small, deliberately
- * byte-faithful MIRROR of its guard (`TICKET_MARKER_LINE` / `blankFencedCodeLines`
- * / the isolation check), copied from `simple-dispatcher/transcript.js` HEAD
- * `63a56da` — never modified for this ticket, per LIN-2450's constraint not to
- * touch the real guard. The mirror's own correctness is pinned first, against
- * the exact test vectors from LIN-2450's problem statement, before it is used
- * to grade the doc's examples.
+ * cannot be imported here. This file instead carries a small MIRROR of its
+ * fence/isolation guard (`blankFencedCodeLines` / the isolation check), copied
+ * from `simple-dispatcher/transcript.js` HEAD `63a56da`. The marker line itself
+ * is NOT hand-copied (LIN-2504's in-repo half, landed with LIN-2805): it is
+ * Harbour's own `TICKET_PREFIX`, which the relay's `TICKET_MARKER_LINE` carries
+ * byte-for-byte, so a widening there can no longer leave a stale copy here. The
+ * mirror's own correctness is pinned first, against the exact test vectors from
+ * LIN-2450's problem statement, before it is used to grade the doc's examples.
  *
  * Run with: node --test tests/unit/worker-lane-prompt-ticket-marker-relay.test.js
  */
 import { test, describe } from 'node:test';
 import assert from 'node:assert';
 import { buildWorkerLaneKickoff } from '../../lib/prompts/worker-lane-kickoff.js';
+import { __internal as SESSION_TELEMETRY_INTERNAL } from '../../lib/session-telemetry.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 // ─── Mirror of simple-dispatcher/transcript.js's relay guard (HEAD 63a56da) ───
 
-const TICKET_MARKER_LINE = /^\s*\[ticket\]\s*(LIN-\d+)\s+(started|done|blocked|refused|dissolved|trimmed)\b\s*(?:[—-]\s*(.*))?$/i;
+// The marker line is the reader's one definition, not a copy (LIN-2504's in-repo half).
+const TICKET_MARKER_LINE = SESSION_TELEMETRY_INTERNAL.TICKET_PREFIX;
 
 function blankFencedCodeLines(paraLines) {
   const out = [];
@@ -81,7 +84,7 @@ describe('relayableMarkers mirror — pinned against LIN-2450/LIN-2423\'s own te
 });
 
 // The doc's examples use `LIN-XXXX`/`LIN-YYYY` as fill-in-the-real-ticket-id placeholders —
-// `TICKET_MARKER_LINE` requires `LIN-\d+`, so `XXXX` itself never matches (same as it never
+// `TICKET_MARKER_LINE` requires digits after a key's dash (or after `#`), so `XXXX` itself never matches (same as it never
 // would in a real worker's turn, who fills in a real numbered ticket). Substitute real digits
 // before grading, exactly as a worker would when actually emitting the marker.
 const withRealTicketIds = (text) => text.replace(/LIN-XXXX/g, 'LIN-2450').replace(/LIN-YYYY/g, 'LIN-2451');
@@ -141,6 +144,24 @@ describe('docs/worker-lane-prompt.md Step 5 — the example must actually be rel
 
   test('still preserves the pinned [ticket] LIN-XXXX done literal (tests/unit/worker-lane-kickoff.test.js:31)', () => {
     assert.ok(prompt.includes('[ticket] LIN-XXXX done'));
+  });
+
+  // LIN-2805: a worker on a GitHub or Jira workspace writes its own identifier in the same shape.
+  test('LIN-2805: the multi-ticket example relays with GitHub (#55) and Jira (ABC-12) identifiers', () => {
+    const match = /never stack them on consecutive lines:\n\n([\s\S]*?)\n\nThis is a lightweight/.exec(prompt);
+    assert.ok(match, 'expected to find the multi-ticket example block in the generated prompt');
+    const asGitHubAndJira = match[1].replace(/LIN-XXXX/g, '#55').replace(/LIN-YYYY/g, 'ABC-12');
+    assert.deepStrictEqual(relayableMarkers(asGitHubAndJira), ['[ticket] #55 done', '[ticket] ABC-12 blocked — <specific reason>']);
+  });
+
+  test('LIN-2805: the prompt tells the worker the identifier is the one Harbour shows, any provider', () => {
+    assert.match(prompt, /identifier exactly as Harbour renders it/);
+    assert.ok(prompt.includes('`#55`') && prompt.includes('`ABC-12`'), 'expected GitHub and Jira examples beside LIN-');
+  });
+
+  test('LIN-2805: the placeholders themselves still never relay, as written', () => {
+    assert.deepStrictEqual(relayableMarkers('[ticket] LIN-XXXX done'), []);
+    assert.deepStrictEqual(relayableMarkers('[ticket] LIN-YYYY blocked — <specific reason>'), []);
   });
 });
 
