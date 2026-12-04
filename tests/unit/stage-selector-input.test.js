@@ -20,11 +20,12 @@ import { planFactsOf } from '../../lib/records/plan-facts.js';
 import { planReviewRunOf } from '../../lib/records/plan-review-run.js';
 import { personFindingsOf } from '../../lib/comment-ingest.js';
 import { fixedIdOf } from '../../lib/records/refs.js';
-import { formatSelectorView as rawFormatSelectorView, formatIssueContext, buildSelectorArgs } from '../../lib/openrouter.js';
+import { formatSelectorView as rawFormatSelectorView, formatIssueContext as rawFormatIssueContext, buildSelectorArgs } from '../../lib/openrouter.js';
 import { decodeTicketText } from '../../lib/prompt-formatters.js';
 
 // LIN-4666: a formatter's output carries ticketText tokens until the capability pass decodes them; read it decoded.
 const formatSelectorView = (...args) => decodeTicketText(rawFormatSelectorView(...args));
+const formatIssueContext = (...args) => decodeTicketText(rawFormatIssueContext(...args));
 
 const at = (d) => `2026-10-0${d}T10:00:00.000Z`;
 const PR = 'https://github.com/JKershaw/LinearViewer/pull/1747';

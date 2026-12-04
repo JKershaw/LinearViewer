@@ -2111,7 +2111,8 @@ import { resolvePromptUi, applyPromptCapabilities, DEFAULT_PROMPT_UI, formatSubt
 // LIN-4666: a formatter's output carries ticketText tokens until the capability pass decodes them; read it decoded.
 const appendGroundingSections = (...args) => decodeTicketText(rawAppendGroundingSections(...args));
 const formatAttachmentsSection = (...args) => decodeTicketText(rawFormatAttachmentsSection(...args));
-import { formatIssueContext, buildSelectorArgs } from '../../lib/openrouter.js';
+const formatIssueContext = (...args) => decodeTicketText(rawFormatIssueContext(...args));
+import { formatIssueContext as rawFormatIssueContext, buildSelectorArgs } from '../../lib/openrouter.js';
 import { buildRouterPrompt } from '../../lib/stage-router.js';
 
 /** The stage selector's prompt for a small open leaf (LIN-3300). */

@@ -225,12 +225,11 @@ describe('LIN-4666 no leak: no render output carries a marker character', () => 
   const lone = `a ${OPEN} b ${CLOSE} c`;
   const withMarkers = ticket((f) => [...CANARY_LINES(f), lone]);
 
-  test('every kind, the router, a custom prompt and the task chat view, under every provider', () => {
+  test('every kind, the router, a custom prompt and the task chat prompt, under every provider', () => {
     const leaks = [];
     for (const [provider, ui] of Object.entries(PROVIDERS)) {
       const outs = {
         ...renders(withMarkers, ui),
-        'task-chat view': formatIssueContext(withMarkers.issue, withMarkers.router),
         'task-chat prompt': buildTaskChatMessages(withMarkers.issue, withMarkers.router, 'q', [], ui.displayName)[0].content
       };
       for (const [name, text] of Object.entries(outs)) {
@@ -293,7 +292,7 @@ describe('LIN-4666 parent without title: never "null"', () => {
     const outs = {
       ...Object.fromEntries(Object.keys(STAGE_KINDS).map(k => [k, generatePrompt(k, NEUTRAL.issue, context, {}, PROVIDERS.Jira).prompt])),
       router: buildRouterPrompt(buildSelectorArgs(NEUTRAL.issue, routerCtx, {}, PROVIDERS.Jira)),
-      'task-chat view': formatIssueContext(NEUTRAL.issue, routerCtx)
+      'task-chat view': formatters.decodeTicketText(formatIssueContext(NEUTRAL.issue, routerCtx))
     };
     const bad = Object.entries(outs).filter(([, text]) => /ENG-1\b[^\n]*\bnull\b/.test(text)).map(([k]) => k);
     assert.deepEqual(bad, [], 'renders printing the parent as null');

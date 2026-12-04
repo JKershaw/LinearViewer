@@ -20,7 +20,11 @@ import {
   planReviewFactsOf, reviewLoopExhausted, reviewLoopConverging, reviewLoopStop, REVIEW_LOOP_BOUND, REVIEW_LOOP_CEILING
 } from '../../lib/recommendation-facts.js';
 import { planReviewRunOf } from '../../lib/records/plan-review-run.js';
-import { formatIssueContext, getRecommendation, getRecommendationStream, setFetchImpl } from '../../lib/openrouter.js';
+import { formatIssueContext as rawFormatIssueContext, getRecommendation, getRecommendationStream, setFetchImpl } from '../../lib/openrouter.js';
+import { decodeTicketText } from '../../lib/prompt-formatters.js';
+
+// LIN-4666: formatIssueContext returns ticketText tokens (its caller decodes); read it decoded.
+const formatIssueContext = (...args) => decodeTicketText(rawFormatIssueContext(...args));
 
 import { routeStage, parseRouteDecision, parseRecommendedAction } from '../../lib/stage-router.js';
 import { generatePrompt } from '../../lib/prompt-templates.js';

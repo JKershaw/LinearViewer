@@ -7,11 +7,12 @@
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatIssueContext, formatSelectorView as rawFormatSelectorView } from '../../lib/openrouter.js';
+import { formatIssueContext as rawFormatIssueContext, formatSelectorView as rawFormatSelectorView } from '../../lib/openrouter.js';
 import { decodeTicketText } from '../../lib/prompt-formatters.js';
 
 // LIN-4666: a formatter's output carries ticketText tokens until the capability pass decodes them; read it decoded.
 const formatSelectorView = (...args) => decodeTicketText(rawFormatSelectorView(...args));
+const formatIssueContext = (...args) => decodeTicketText(rawFormatIssueContext(...args));
 import { textWithoutPlan } from '../../lib/legacy-plan-text.js';
 import { SEALED_END } from '../helpers/sealed-description.js';
 
