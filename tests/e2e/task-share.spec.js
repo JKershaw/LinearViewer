@@ -5,7 +5,7 @@ import { expectNoClippedOverflow, SELECTORS } from '../helpers.js';
 // LIN-3330: a task share link, end to end. The owner mints a link from the task
 // page; a fresh SIGNED-OUT browser context opens it at 360px and sees the same
 // task page with only the owner controls hidden; the owner revokes it and the
-// same URL is gone. `/s/<anything>` stays 404 (the retired share surface).
+// same URL is gone. `/s/<anything>` serves nothing (the retired share surface; signed out, the gate redirects it).
 //
 // A local-provider workspace backs the tracker read (a real LocalStore), so the
 // guest's owner-away credential resolution (`resolveWorkspaceAccess`) is
@@ -112,8 +112,11 @@ test.describe('Task share link (LIN-3330)', () => {
     expect((await gone.goto(`${BASE}${path}`)).status()).toBe(404);
     const never = `${BASE}/t/${'A'.repeat(43)}`;
     expect((await gone.goto(never)).status()).toBe(404);
-    // The retired /s/ surface stays 404.
-    expect((await gone.goto(`${BASE}/s/${'A'.repeat(43)}`)).status()).toBe(404);
+    // The retired /s/ surface serves nothing: no public row names it, so a signed-out visitor gets the signed-out
+    // gate's redirect to the landing page (LIN-4683).
+    const retired = await gone.request.get(`${BASE}/s/${'A'.repeat(43)}`, { maxRedirects: 0 });
+    expect(retired.status()).toBe(302);
+    expect(retired.headers().location).toBe('/');
     await goneCtx.close();
   });
 

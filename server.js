@@ -217,6 +217,7 @@ import { TaskShareStore } from './lib/task-share-store.js'
 import { createWorkspaceRemovalRevoker } from './lib/workspace-removal-revocation.js'
 import { createGuestTaskAccess } from './lib/task-share-access.js'
 import { isAuthExemptPath } from './lib/guest-task-path.js'
+import { signedOutGate, refuseSignedOut } from './lib/public-routes.js'
 import { createLiveConsoleRoutes } from './routes/live-console.js'
 import { createShipJourneyRoutes } from './routes/ship-journey.js'
 import { createFlightCompanionRoutes } from './routes/flight-companion.js'
@@ -1399,6 +1400,14 @@ const resolveWorkspaceUrlKey = createWorkspaceUrlKeyResolver({
 })
 
 app.use(createEnsurePATSession({ accountStore, accountWorkspaceStore, resolveWorkspaceUrlKey, workspaceStore }));
+
+// LIN-4683: default-deny for signed-out requests. A request with no signed-in session goes on only
+// if the one public list (lib/public-routes.js, also the signed-out route census's table) names its
+// method and path; any other gets the JSON 401 (API path) or the redirect to / that
+// workspaceFromUrl gives. Every route and root layer below is behind it. It needs the session, so
+// the layers above it (static, parsers, session, hydration, PAT) run first: they are pinned in
+// tests/unit/lib/signed-out-routes.js (PRE_GATE_LAYERS), so a new one fails the census.
+app.use(signedOutGate)
 
 // =============================================================================
 // Token Refresh Middleware
@@ -2860,12 +2869,8 @@ function workspaceFromUrl(req, res, next) {
 
     // Check if user is authenticated (has any workspaces)
     if (!req.session.workspaces || req.session.workspaces.length === 0) {
-      // For API routes, return JSON error
-      if (req.path.includes('/api/')) {
-        return unauthorized.json(res, 'Not authenticated')
-      }
-      // For page routes, redirect to login
-      return res.redirect('/')
+      // The one signed-out answer (shared with signedOutGate): JSON 401 for API, redirect to login for pages
+      return refuseSignedOut(req, res)
     }
 
     // Find workspace in session
