@@ -9,9 +9,10 @@
  * Run with: node scripts/run-unit-tests.mjs tests/unit/lin-4683-signed-out-gate.test.js
  */
 import { test, describe } from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert';
 import express from 'express';
-import { PUBLIC_ROUTES, isPublicRoute, isSignedIn, routePattern, signedOutGate } from '../../lib/public-routes.js';
+import { PUBLIC_ROUTES, isPublicRoute, isSignedIn, refuseSignedOut, routePattern, signedOutGate } from '../../lib/public-routes.js';
 import { censusUrl, keyOf } from './lib/signed-out-routes.js';
 import { listen } from './lib/entrance-route-sweep.js';
 import { isAuthExemptPath } from '../../lib/guest-task-path.js';
@@ -118,6 +119,20 @@ describe('the signed-out gate (LIN-4683)', () => {
     };
     assert.deepStrictEqual(await answers(gatedApp(), { workspaces: [{ id: 'w', urlKey: 'alpha' }] }), open);
     assert.deepStrictEqual(await answers(gatedApp(), { accountId: 'acct-1' }), open);
+  });
+
+  test('one refusal: the gate and workspaceFromUrl both answer through refuseSignedOut', () => {
+    const answer = path => {
+      const out = {};
+      const res = { redirect: to => { out.redirect = to; }, status: code => { out.status = code; return res; }, json: body => { out.body = body; } };
+      refuseSignedOut({ path }, res);
+      return out;
+    };
+    assert.deepStrictEqual(answer('/workspace/a/api/x'), { status: 401, body: { error: 'Not authenticated' } });
+    assert.deepStrictEqual(answer('/workspace/a/'), { redirect: '/' });
+    const server = readFileSync(new URL('../../server.js', import.meta.url), 'utf8');
+    const fn = server.slice(server.indexOf('function workspaceFromUrl('));
+    assert.match(fn.slice(0, fn.indexOf('\n}\n')), /return refuseSignedOut\(req, res\)/);
   });
 
   test('isSignedIn: a workspace or an account; an empty or missing session is signed out', () => {
