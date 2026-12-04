@@ -2121,11 +2121,12 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
   // LIN-4648: every call the provider makes to the seeded default fake Jira, counted, so a spec can show a page load made
   // no Jira request (GET /test/jira-requests). Reset by each default seed; an `own: true` seed counts its own (LIN-4658).
   let jiraRequestCount = 0;
-  const countJiraRequests = (client) => new Proxy(client, {
+  // `onCall` is where the count lives: the default count unless an own entry passes its own.
+  const countJiraRequests = (client, onCall = () => { jiraRequestCount += 1; }) => new Proxy(client, {
     get(target, prop) {
       const value = target[prop];
       if (typeof value !== 'function') return value;
-      return (...args) => { jiraRequestCount += 1; return value.apply(target, args); };
+      return (...args) => { onCall(); return value.apply(target, args); };
     },
   });
 
@@ -2225,14 +2226,7 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
       const email = own ? `own-${ownTag}@example.com` : JIRA_EMAIL;
       if (own) {
         const entry = { urlKey, count: 0, client: null };
-        const fake = createFakeJiraClient(seed);
-        entry.client = new Proxy(fake, {
-          get(target, prop) {
-            const value = target[prop];
-            if (typeof value !== 'function') return value;
-            return (...args) => { entry.count += 1; return value.apply(target, args); };
-          },
-        });
+        entry.client = countJiraRequests(createFakeJiraClient(seed), () => { entry.count += 1; });
         jiraOwnFakes.set(email, entry);
         while (jiraOwnFakes.size > JIRA_OWN_FAKES_KEPT) jiraOwnFakes.delete(jiraOwnFakes.keys().next().value);
         if (!jiraDefaultFake) jiraDefaultFake = countJiraRequests(createFakeJiraClient(defaultJiraSeed));

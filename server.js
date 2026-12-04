@@ -2015,7 +2015,9 @@ async function fetchAndPrepareProjects(workspace, teamId = null, mockOverride = 
         // `slim` (LIN-442) is the homepage's description-trim: it only reaches the
         // dashboard + its token-refresh retry, never swim/ship/swipe, which keep the
         // full query.
-        // LIN-4658: `allowCut`, because every reader of this read is a page that draws the notice (see the JSDoc above).
+        // LIN-4658: `allowCut`, because every reader of this read either draws the notice (the pages) or refuses a cut read
+        // before using it: createTaskFactsRefresh (lib/task-facts-holder.js) draws nothing, and its gate (gateRefusalOf)
+        // refuses a truncated read, so a cut read never reaches the held facts (see the JSDoc above).
         let { organizationName: orgName, projects, issues, truncated: bindingTruncated, failedTiers: bindingFailedTiers, cappedTiers: bindingCappedTiers } = isTestMode
           ? (mockOverride || testMockData)
           : await provider.fetchProjects(bindingCallScope, bindingTeamId, { slim, allowCut: true });

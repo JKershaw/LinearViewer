@@ -8,6 +8,11 @@
  * written cannot opt in without being named here. The readers left failing loudly (finding-a57e2297) are named too,
  * and one of them is run against a Jira fake past the cap to show it still throws.
  *
+ * The second census (finding-8c0e6eb3): server.js's `fetchAndPrepareProjects` always passes `allowCut`, so a new caller of
+ * it, of `fetchPageProjects` or `fetchRawProjects` (called directly or taken as an injected dependency) gets the cut read
+ * with no `allowCut` in its own file for the first scan to see. Each file that names one of the three is pinned, with its
+ * count, to `READ_WRAPPER_USERS` below, each saying what shows the cut.
+ *
  * Run with: node scripts/run-unit-tests.mjs tests/unit/lin-4658-allow-cut-scan.test.js
  */
 import { test, describe } from 'node:test';
@@ -29,7 +34,8 @@ const READERS_THAT_SHOW_THE_CUT = {
   'server.js': {
     calls: 2,
     shows: 'fetchAndPrepareProjects (Home, Backlog, search, swipe, swim, ship, the post-401 re-render and the page copy) '
-      + 'and the roadmap page: each draws lib/components/read-notice.js',
+      + 'and the roadmap page: each draws lib/components/read-notice.js. Its other reader, createTaskFactsRefresh '
+      + '(lib/task-facts-holder.js), draws nothing and may take a cut read only because gateRefusalOf refuses a truncated read',
   },
   'routes/workspace-api-roadmap.js': { calls: 1, shows: 'the roadmap narrative stream, filling the roadmap page that drew the notice' },
   'routes/proxy-compute.js': { calls: 1, shows: '/api/proxy/stack: truncated, cappedTiers and failedTiers in its response' },
@@ -44,6 +50,54 @@ const READERS_LEFT_FAILING_LOUDLY = [
   { file: 'lib/chat-tools.js', line: 'workspaceProvider.fetchProjects(workspaceScope)', what: 'the chat get_stack tool and its title reads' },
   { file: 'routes/workspace-api.js', line: 'found.provider.fetchProjects(found.callScope)', what: 'the context route' },
 ];
+
+/**
+ * Every file that names `fetchAndPrepareProjects`, `fetchPageProjects` or `fetchRawProjects` outside a comment (a call, the
+ * declaration, or a dependency key that carries it), with how many times, and what shows the cut. `allowCut` is passed once,
+ * inside server.js's `fetchAndPrepareProjects`, so every one of these gets Jira's cut read.
+ */
+const READ_WRAPPER_USERS = {
+  'server.js': {
+    count: 14,
+    shows: 'the swipe, swim, ship and search routes draw the notice from the read (fetched.truncated, cappedTiers, failedTiers); '
+      + 'the fetchPageProjects, fetchRawProjects and prepareProjects wrappers pass the read through; the deps wiring '
+      + '(dashboard-refresh, home-pipeline, task-facts-holder) hands the readers to the files below',
+  },
+  'lib/home-pipeline.js': {
+    count: 2,
+    shows: 'Home and Backlog, through renderPage, which draws the notice; /api/home-rows reads the same data and needs no notice (plan-c2cefa3c)',
+  },
+  'lib/dashboard-refresh.js': { count: 3, shows: 'the post-401 re-render: renderDashboardAfterRefresh keeps readCutOf, so the notice is drawn' },
+  'lib/task-facts-holder.js': {
+    count: 5,
+    shows: 'refresh and refresh.page draw nothing and never show the read: gateRefusalOf refuses a truncated read, so a cut read '
+      + 'is not held; the page copy reader (createPageCopyReader) holds the cut read only with its cappedTiers, and the page it serves draws the notice',
+  },
+};
+
+const READ_WRAPPER_NAME = /\b(fetchAndPrepareProjects|fetchPageProjects|fetchRawProjects)\b/g;
+
+/** `src` without its comment lines (a line that starts with `*`, `//` or `/*`), so a mention in a comment is not a use. */
+function withoutCommentLines(src) {
+  return src.replace(/^\s*(\*|\/\/|\/\*).*$/gm, '');
+}
+
+/** The failures of the census over `files` ({rel: source}): an unlisted user, a count that moved, or a listed file that lost every use. */
+function readWrapperFailures(files, listed = READ_WRAPPER_USERS) {
+  const failures = [];
+  for (const [rel, src] of Object.entries(files)) {
+    const count = (withoutCommentLines(src).match(READ_WRAPPER_NAME) || []).length;
+    if (!listed[rel]) {
+      if (count > 0) failures.push(`${rel} uses fetchAndPrepareProjects, fetchPageProjects or fetchRawProjects ${count} time(s) and is not a named reader: say what shows its cut`);
+    } else if (count !== listed[rel].count) {
+      failures.push(`${rel} uses them ${count} time(s), the list names ${listed[rel].count}: name each one`);
+    }
+  }
+  for (const rel of Object.keys(listed)) {
+    if (!(rel in files)) failures.push(`${rel} is listed but was not read`);
+  }
+  return failures;
+}
 
 function sourceFiles() {
   const out = ['server.js'];
@@ -136,6 +190,37 @@ describe('the scan: only a named reader that shows the cut passes allowCut', () 
   test('[guard] a second opt-in in a listed file fails until it is named', () => {
     const planted = { ...files, 'routes/proxy-compute.js': `${files['routes/proxy-compute.js']}\nconst again = (p) => p.fetchProjects(null, null, { allowCut: true });\n` };
     assert.match(scanFailures(planted).join('\n'), /routes\/proxy-compute\.js has 2 allowCut reader\(s\), the list names 1/);
+  });
+
+  test('the read wrappers are used only by the named readers (second census)', () => {
+    assert.deepEqual(readWrapperFailures(files), []);
+  });
+
+  test('[guard] an unlisted lib/new-reader.js calling fetchAndPrepareProjects fails the second census', () => {
+    const planted = { ...files, 'lib/new-reader.js': "export const read = (ws) => fetchAndPrepareProjects(ws);\n" };
+    const failures = readWrapperFailures(planted);
+    assert.equal(failures.length, 1);
+    assert.match(failures[0], /^lib\/new-reader\.js uses fetchAndPrepareProjects, fetchPageProjects or fetchRawProjects 1 time\(s\) and is not a named reader/);
+  });
+
+  test('[guard] a reader taking the read as an injected dependency fails too, and a mention in a comment does not', () => {
+    const asDep = { ...files, 'routes/new-route.js': "export const make = ({ fetchPageProjects }) => () => 1;\n" };
+    assert.match(readWrapperFailures(asDep).join('\n'), /routes\/new-route\.js uses/);
+    const inComment = { ...files, 'lib/new-doc.js': "// reads like fetchRawProjects does\n/**\n * fetchPageProjects\n */\nexport const x = 1;\n" };
+    assert.deepEqual(readWrapperFailures(inComment), []);
+  });
+
+  test('[guard] a listed file gaining or losing a use, or a listing deleted, turns the census red', () => {
+    const more = { ...files, 'lib/dashboard-refresh.js': `${files['lib/dashboard-refresh.js']}\nconst again = fetchAndPrepareProjects;\n` };
+    assert.match(readWrapperFailures(more).join('\n'), /lib\/dashboard-refresh\.js uses them 4 time\(s\), the list names 3/);
+    for (const rel of Object.keys(READ_WRAPPER_USERS)) {
+      const without = Object.fromEntries(Object.entries(READ_WRAPPER_USERS).filter(([k]) => k !== rel));
+      assert.match(readWrapperFailures(files, without).join('\n'), new RegExp(`${rel.replace(/[.]/g, '\\.')} uses .* is not a named reader`), `deleting the ${rel} entry must fail`);
+    }
+  });
+
+  test('every census entry says what shows the cut', () => {
+    for (const [rel, { shows }] of Object.entries(READ_WRAPPER_USERS)) assert.ok(shows && shows.length > 20, `${rel} needs a shows`);
   });
 
   for (const { file, line, what } of READERS_LEFT_FAILING_LOUDLY) {
