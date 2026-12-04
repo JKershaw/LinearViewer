@@ -72,6 +72,15 @@ else
   fi
 fi
 
+# NODE_ENV (LIN-4679): the server refuses to boot unless it is exactly
+# production, development or test (lib/deployment-mode.js).
+if [ -n "$NODE_ENV" ] || { [ -f ".env" ] && grep -qE '^NODE_ENV=(production|development|test)$' .env; }; then
+  ready+=("NODE_ENV")
+else
+  optional+=("Set NODE_ENV (the server will not start without it)")
+  optional_commands+=("Add to .env: NODE_ENV=development (or use npm run dev)")
+fi
+
 # Check environment variables for OAuth (optional - only needed for web app)
 if [ -n "$SESSION_SECRET" ]; then
   ready+=("SESSION_SECRET")

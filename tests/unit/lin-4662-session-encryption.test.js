@@ -53,7 +53,7 @@ async function gone(sid) {
   return (await collection.findOne({ _id: sid })) === null;
 }
 async function withKey(b64, fn) {
-  const previous = installCredentialKey(resolveCredentialKey({ [CREDENTIAL_KEY_ENV]: b64 }));
+  const previous = installCredentialKey(resolveCredentialKey({ NODE_ENV: 'test', [CREDENTIAL_KEY_ENV]: b64 }));
   try { return await fn(); } finally { if (previous) installCredentialKey(previous); }
 }
 
