@@ -337,12 +337,14 @@ describe('owner management surface', () => {
   });
 
   test('list returns the projection only', async () => {
-    const store = fakeStore({ listForTask: async () => ([{ id: 'a', createdAt: NOW, revokedAt: null }]) });
+    // LIN-4676: the list goes through the route's one projection (shareItem): a stray field never leaves, and
+    // `expired` is the guest gate's verdict at the route's clock.
+    const store = fakeStore({ listForTask: async () => ([{ id: 'a', createdAt: NOW, revokedAt: null, tokenHash: 'leak' }]) });
     const { base, close } = await build({ store });
     try {
       const res = await fetch(`${base}/workspace/acme/api/task/LIN-50/shares`);
       assert.equal(res.status, 200);
-      assert.deepEqual(await res.json(), { shares: [{ id: 'a', createdAt: NOW.toISOString(), revokedAt: null }] });
+      assert.deepEqual(await res.json(), { shares: [{ id: 'a', createdAt: NOW.toISOString(), revokedAt: null, expiresAt: null, expired: false }] });
     } finally { await close(); }
   });
 
@@ -353,7 +355,7 @@ describe('owner management surface', () => {
     try {
       const ok = await fetch(`${base}/workspace/acme/api/task/LIN-50/shares/s1/revoke`, { method: 'POST' });
       assert.equal(ok.status, 200);
-      assert.deepEqual(await ok.json(), { success: true, share: { id: 's1', createdAt: NOW.toISOString(), revokedAt: NOW.toISOString(), expiresAt: null } });
+      assert.deepEqual(await ok.json(), { success: true, share: { id: 's1', createdAt: NOW.toISOString(), revokedAt: NOW.toISOString(), expiresAt: null, expired: false } });
       const missing = await fetch(`${base}/workspace/acme/api/task/LIN-50/shares/nope/revoke`, { method: 'POST' });
       assert.equal(missing.status, 404);
     } finally { await close(); }

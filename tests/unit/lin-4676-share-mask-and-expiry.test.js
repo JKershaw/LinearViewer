@@ -21,6 +21,7 @@ import { secretRangesIn, maskSecretsInText, MASK } from '../../lib/mask-secrets.
 import { maskSecretsInHtml } from '../../lib/mask-secrets-in-html.js';
 import { findSecretMatches } from '../../lib/secret-scan.js';
 import { adfToMarkdown } from '../../lib/providers/jira/adf.js';
+import { markdownEscapeRegex } from '../../lib/utils/markdown-escapes.js';
 import { createTaskShareRoutes } from '../../routes/task-share.js';
 import { TaskShareStore, TASK_SHARE_TTL_MS, isTaskShareExpired } from '../../lib/task-share-store.js';
 import { taskTimeline } from '../../lib/task-timeline.js';
@@ -55,7 +56,7 @@ function adf(text) {
 const jira = (secret) => adfToMarkdown(adf(secret));
 
 /** The characters of `secret` with no markup: what a reader of the rendered markdown would read. */
-const visible = (s) => s.replace(/\\([!-/:-@[-`{-~])/g, '$1');
+const visible = (s) => s.replace(markdownEscapeRegex(), '$1');
 
 describe('1. the masker core scans the text as a reader sees it', () => {
   test('the premise: Jira escapes each shape and the raw scan alone misses it', () => {
@@ -214,7 +215,7 @@ describe('2. the three guest responses mask a Jira-escaped secret', () => {
 // ── Expiry ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 describe('3a. the store stamps every link with the one lifetime', () => {
-  test('create stores createdAt + 30 days by default; an explicit null lifetime stores no key; the list returns it', async () => {
+  test('create stores createdAt + 30 days, and the caller cannot choose otherwise; the list returns expiresAt, null on an old row', async () => {
     const collection = createMockCollection();
     let clock = NOW;
     const store = new TaskShareStore({ collection, now: () => clock });
@@ -222,13 +223,15 @@ describe('3a. the store stamps every link with the one lifetime', () => {
     const stamped = await store.create({ urlKey: 'acme', ownerAccountId: 'a', issueIdentifier: 'JIRA-1' });
     assert.equal(stamped.record.expiresAt.getTime(), NOW.getTime() + 30 * DAY_MS);
     clock = new Date(NOW.getTime() + 1000);
-    const plain = await store.create({ urlKey: 'acme', ownerAccountId: 'a', issueIdentifier: 'JIRA-1', ttlMs: null });
-    assert.equal('expiresAt' in plain.record, false, 'sparse: the same shape as a pre-LIN-4676 row');
+    const asked = await store.create({ urlKey: 'acme', ownerAccountId: 'a', issueIdentifier: 'JIRA-1', ttlMs: null, expiresAt: null });
+    assert.equal(asked.record.expiresAt.getTime(), clock.getTime() + 30 * DAY_MS, 'extra input is ignored');
+    // A row made before LIN-4676: no `expiresAt` key at all.
+    await collection.insertOne({ _id: 'old', tokenHash: 'h', urlKey: 'acme', issueIdentifier: 'JIRA-1', createdAt: new Date(NOW.getTime() + 2000), revokedAt: null });
     const list = await store.listForTask('acme', 'JIRA-1');
-    assert.deepEqual(list.map(r => Object.keys(r).sort()), [['createdAt', 'expiresAt', 'id', 'revokedAt'], ['createdAt', 'expiresAt', 'id', 'revokedAt']]);
+    for (const r of list) assert.deepEqual(Object.keys(r).sort(), ['createdAt', 'expiresAt', 'id', 'revokedAt']);
+    assert.deepEqual(list.map(r => r.id), ['old', asked.record._id, stamped.record._id]);
     assert.equal(list[0].expiresAt, null);
-    assert.equal(list[1].expiresAt.getTime(), NOW.getTime() + 30 * DAY_MS);
-    await assert.rejects(store.create({ urlKey: 'acme', ownerAccountId: 'a', issueIdentifier: 'JIRA-1', ttlMs: -5 }), /ttlMs/);
+    assert.equal(list[2].expiresAt.getTime(), NOW.getTime() + 30 * DAY_MS);
   });
 
   test('isTaskShareExpired: at the instant is expired, before is not, absent never, unreadable fails closed', () => {
@@ -290,6 +293,8 @@ describe('3b. every link expires through the real route, whatever the provider',
           app.setClock(new Date(expiresAt.getTime() - 1));
           const before = await surfaces(app.base, app.created.path);
           for (const [k, v] of Object.entries(before)) assert.equal(v.status, 200, `${name} before: ${k}`);
+          const listedLive = await (await fetch(`${app.base}/workspace/acme/api/task/JIRA-50/shares`)).json();
+          assert.equal(listedLive.shares[0].expired, false, `${name}: the list says live while the gate serves`);
           for (const at of [expiresAt, new Date(expiresAt.getTime() + DAY_MS)]) {
             app.setClock(at);
             const after = await surfaces(app.base, app.created.path);
@@ -303,6 +308,7 @@ describe('3b. every link expires through the real route, whatever the provider',
           const list = await (await fetch(`${app.base}/workspace/acme/api/task/JIRA-50/shares`)).json();
           assert.equal(new Date(list.shares[0].expiresAt).getTime(), expiresAt.getTime());
           assert.equal(list.shares[0].revokedAt, null, 'an expired link is not a revoked one');
+          assert.equal(list.shares[0].expired, true, `${name}: the list says expired once the gate 404s`);
         } finally { await app.close(); }
       }
     } finally { await revoked.close(); }
@@ -327,12 +333,13 @@ describe('3b. every link expires through the real route, whatever the provider',
 
 describe('4. the owner list words an expired row', () => {
   const live = { id: 'a', createdAt: NOW.toISOString(), revokedAt: null, expiresAt: new Date(NOW.getTime() + DAY_MS).toISOString() };
-  test('shareRowState: revoked wins, then expired at or after expiresAt, else live', () => {
-    assert.equal(shareRowState(live, NOW), 'live');
-    assert.equal(shareRowState({ ...live, expiresAt: null }, NOW), 'live');
-    assert.equal(shareRowState(live, new Date(live.expiresAt)), 'expired');
-    assert.equal(shareRowState({ ...live, revokedAt: NOW.toISOString() }, new Date(NOW.getTime() + 2 * DAY_MS)), 'revoked');
-    assert.equal(shareRowState({ ...live, expiresAt: 'garbage' }, NOW), 'expired', 'unreadable reads expired, as the server gate does');
+  test('shareRowState: revoked wins, then the server\'s expired verdict, else live; the browser\'s clock is never read', () => {
+    assert.equal(shareRowState({ ...live, expired: false }), 'live');
+    assert.equal(shareRowState({ ...live, expiresAt: null, expired: false }), 'live');
+    assert.equal(shareRowState({ ...live, expired: true }), 'expired');
+    assert.equal(shareRowState({ ...live, revokedAt: NOW.toISOString(), expired: true }), 'revoked');
+    const pastButLive = { ...live, expiresAt: new Date(NOW.getTime() - 10 * DAY_MS).toISOString(), expired: false };
+    assert.equal(shareRowState(pastButLive), 'live', 'a skewed browser clock cannot word a link the gate still serves');
   });
   test('shareExpiryWords: the date for a link that expires, nothing for one that does not', () => {
     assert.equal(shareExpiryWords(live), ' · expires 2026-12-05');

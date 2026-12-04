@@ -360,21 +360,17 @@ function shareTime(doc, value, now) {
 }
 
 /**
- * LIN-4676: a listed share's state for its row: 'revoked', 'expired' (an `expiresAt` at or before `now`; the server's
- * guest gate, `isTaskShareExpired` in lib/task-share-store.js, is the authority, this only words the row) or 'live'.
- * Revoked wins: a link revoked before it expired reads revoked.
+ * LIN-4676: a listed share's state for its row: 'revoked', 'expired' or 'live'. Expiry is the server's verdict
+ * (`expired`, from the guest gate's own `isTaskShareExpired`, routes/task-share.js shareItem), never worked out here
+ * against the browser's clock. Revoked wins: a link revoked before it expired reads revoked.
  */
-function shareRowState(share, now) {
+function shareRowState(share) {
   if (share.revokedAt) return 'revoked';
-  if (share.expiresAt) {
-    var at = Date.parse(share.expiresAt);
-    var nowMs = now instanceof Date ? now.getTime() : (typeof now === 'number' ? now : Date.now());
-    if (!(at > nowMs)) return 'expired';
-  }
+  if (share.expired) return 'expired';
   return 'live';
 }
 
-/** LIN-4676: a live link's expiry as words for its row (" · expires 2026-12-31"), or '' for a link that never expires. */
+/** LIN-4676: a live link's expiry as words for its row (" · expires 2026-12-31"), or '' for a row with no stamp yet. */
 function shareExpiryWords(share) {
   if (!share.expiresAt) return '';
   var at = new Date(share.expiresAt);

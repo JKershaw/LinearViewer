@@ -172,8 +172,8 @@ test.describe('Task share link (LIN-3330)', () => {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({ shares: [
-        { id: 'live', createdAt: created, revokedAt: null, expiresAt: expiresLater.toISOString() },
-        { id: 'gone', createdAt: created, revokedAt: null, expiresAt: new Date(Date.now() - 10 * DAY).toISOString() },
+        { id: 'live', createdAt: created, revokedAt: null, expiresAt: expiresLater.toISOString(), expired: false },
+        { id: 'gone', createdAt: created, revokedAt: null, expiresAt: new Date(Date.now() - 10 * DAY).toISOString(), expired: true },
       ] }),
     }));
     await page.goto(`/workspace/${URL_KEY}/task/LOCAL-SHARE1`);
