@@ -160,8 +160,10 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
    * nothing pending, a retry meets "Session Expired" and starts a fresh grant.
    *
    * What this CANNOT reach, and why that is accepted: a pick the human simply
-   * abandons sends no further request, so nothing runs to clear it. Its
-   * `jiraPending` — the short-lived access token included — lives until the
+   * abandons sends no further request, so no request clears it. Its
+   * `jiraPending` — the short-lived access token included, stored encrypted
+   * like every session secret (lib/session-codec.js) — lives until the hourly
+   * session cleanup unsets it once it is older than 30 minutes (LIN-4662), the
    * session expires, the next successful sign-in replaces it, or the next
    * callback that reaches the pick replaces it (a callback that refuses or
    * fails before then leaves it in place). That is allowed deliberately: the access token
@@ -547,12 +549,16 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
     // answers without finishing the pick drops it whole (`abandonPendingPick`,
     // LIN-2642); only an abandoned pick leaves it behind, and why that is
     // accepted is recorded there.
+    // `createdAt` (epoch ms, as `pendingMerge` carries) lets the hourly session
+    // cleanup unset a pick abandoned for more than 30 minutes (LIN-4662,
+    // `unsetStalePendingCarriers` in lib/session-codec.js).
     req.session.jiraPending = {
       mode,
       workspaceUrlKey: workspace?.urlKey,
       sites,
       accessToken: tokenBag.access_token,
       expiresIn: tokenBag.expires_in,
+      createdAt: Date.now(),
     }
 
     // The one `mode: 'new'` exception, stated rather than discovered later. With

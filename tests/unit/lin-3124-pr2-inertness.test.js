@@ -18,6 +18,7 @@ import {
 } from '../../lib/connection-credential.js';
 import { sanitizeSessionForPersist } from '../../lib/session-codec.js';
 import { MongoSessionStore } from '../../lib/session-store.js';
+import { openSessionRow } from './helpers/stored-credentials.js';
 
 const LEGACY_SESSION = () => ({
   accountId: 'acct-legacy',
@@ -72,13 +73,14 @@ describe('LIN-3124 PR2 — legacy inertness', () => {
     assert.strictEqual(JSON.stringify(session), before);
   });
 
-  test('MongoSessionStore.set persists a legacy session byte-identically', async () => {
+  test('MongoSessionStore.set persists a legacy session unchanged in content (secrets sealed, LIN-4662)', async () => {
     const session = LEGACY_SESSION();
     const before = JSON.parse(JSON.stringify(session));
     let written;
     const store = new MongoSessionStore({ collection: { async updateOne(_f, update) { written = update.$set.session; } } });
     await new Promise((resolve, reject) => store.set('sid', session, (err) => err ? reject(err) : resolve()));
-    assert.deepStrictEqual(written, before);
+    assert.deepStrictEqual(openSessionRow({ _id: 'sid', session: written }).session, before, 'what is stored opens to the session as it was');
+    assert.deepStrictEqual(session, before, 'the live legacy session is untouched');
   });
 
   test('the hydration middleware is wired AFTER the session middleware (static pin)', () => {

@@ -7,6 +7,7 @@ import { resolveRosterFromSessions, createObserverSweepRun } from '../../lib/obs
 import { createObserverPassRun } from '../../lib/observer-pass.js';
 import { getUnattendedOpenRouterKey } from '../../lib/openrouter-key-resolver.js';
 import { createWorkspaceTitleResolver } from '../../lib/workspace-title-resolver.js';
+import { sealSessionRows } from './helpers/stored-credentials.js';
 
 const NOW = Date.parse('2040-01-01T00:00:00Z');
 const DAY = 24 * 60 * 60 * 1000;
@@ -25,7 +26,8 @@ function row(expires, urlKey = 'only-in-expired') {
 const expiredRow = () => row(new Date(NOW - 40 * DAY));
 const liveRow = () => row(new Date(NOW + DAY));
 const noExpiresRow = () => row(undefined);
-const coll = rows => ({ find: () => ({ toArray: async () => rows }) });
+// LIN-4662: a stored row holds its secrets sealed, as the session codec writes them.
+const coll = rows => ({ find: () => ({ toArray: async () => sealSessionRows(rows) }) });
 
 const CASES = [
   ['expired', expiredRow, false],

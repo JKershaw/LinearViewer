@@ -65,7 +65,7 @@ import { createRefreshOnResolveGate } from '../../lib/refresh-on-resolve-gate.js
 import { fingerprintCredential } from '../../lib/credential-diagnostics.js';
 import { getWorkspaceCallScope, normalizeProvider } from '../../lib/workspace.js';
 import { withResolver } from './lin-3382-resolver-harness.js';
-import { openedConnectionRows } from './helpers/stored-credentials.js';
+import { openedConnectionRows, sealSessionRow, openSessionRow } from './helpers/stored-credentials.js';
 
 const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const RSA_PEM = privateKey.export({ type: 'pkcs1', format: 'pem' });
@@ -173,7 +173,8 @@ describe('LIN-3124 T15 — acceptance witness: one GitHub connection, two worksp
     }
     const { save, regenerate, ...data } = session;
     const persisted = sanitizeSessionForPersist(structuredClone(data));
-    await stores.sessions.insertOne({ _id: 'sid-owner', session: persisted, expires: new Date(Date.now() + 86400_000) });
+    // LIN-4662: stored as the session codec writes it, secrets sealed.
+    await stores.sessions.insertOne(sealSessionRow({ _id: 'sid-owner', session: persisted, expires: new Date(Date.now() + 86400_000) }));
     return { ...stores, accountId: session.accountId, urlKeys: session.workspaces.map(w => w.urlKey) };
   }
 
@@ -199,7 +200,7 @@ describe('LIN-3124 T15 — acceptance witness: one GitHub connection, two worksp
       selectOwnerSessionRow, normalizeProvider, fingerprintCredential, gate: createRefreshOnResolveGate(),
       bufferMs: TOKEN_REFRESH_BUFFER_MS,
     });
-    const sessions = await s.sessions.find({}).toArray();
+    const sessions = (await s.sessions.find({}).toArray()).map(openSessionRow);
 
     // Resolve both workspaces concurrently through the connection-first arm.
     const [a, b] = await Promise.all(s.urlKeys.map(urlKey => access.resolveConnectionBackedAccess({ urlKey, ownerAccountId: s.accountId, sessions })));
@@ -212,7 +213,7 @@ describe('LIN-3124 T15 — acceptance witness: one GitHub connection, two worksp
 
     // 2. both workspaces' getWorkspaceCallScope return the new token (the next
     //    request's hydration reads the Connection row).
-    const [{ session: stored }] = await s.sessions.find({}).toArray();
+    const [{ session: stored }] = (await s.sessions.find({}).toArray()).map(openSessionRow);
     const liveSession = structuredClone(stored);
     await hydrateSession(liveSession, { connectionStore: s.connectionStore, resolveCanonicalAccountId: (id) => s.accountStore.resolveCanonicalAccountId(id) });
     for (const ws of liveSession.workspaces) {
@@ -249,7 +250,7 @@ describe('LIN-3124 T15 — acceptance witness: one GitHub connection, two worksp
     process.env.CONNECTION_BACKED_WRITES = 'off';
     const s = await seedWitness();
     const mint = mintEndpoint();
-    const sessions = await s.sessions.find({}).toArray();
+    const sessions = (await s.sessions.find({}).toArray()).map(openSessionRow);
 
     // The pre-cutover headless lane refreshes per urlKey: two mints.
     await Promise.all(s.urlKeys.map(urlKey => refreshOwnerWorkspaceToken({

@@ -26,7 +26,7 @@ import { convertToConnectionBacked } from '../../lib/connection-credential.js';
 import { sanitizeSessionForPersist } from '../../lib/session-codec.js';
 import { linkProvider, getWorkspaceToken, getWorkspaceCallScope } from '../../lib/workspace.js';
 import { refreshOwnerCredential } from '../../lib/workspace-token-refresh.js';
-import { sealConnectionRow } from './helpers/stored-credentials.js';
+import { sealConnectionRow, sealSessionRow, openSessionRow } from './helpers/stored-credentials.js';
 
 const ACCT = 'acct-revert';
 const SECRETS = ['lin-tok', 'R-lin', 'jira-tok', 'R-jira', 'ghs-tok', 'legacy-tok', 'R-legacy', 'R-other'];
@@ -65,7 +65,7 @@ describe('LIN-3124 T28 — scripts/revert-connection-backed.js', () => {
     await link('github', 'o/r', { installationId: '9', token: 'ghs-tok', tokenExpiresAt: 3000 });
     await ownerCredentialStore.put(ACCT, 'old', { provider: 'linear', scope: 'org-old', token: 'legacy-tok', refreshToken: 'R-legacy', tokenExpiresAt: 5 });
     sanitizeSessionForPersist(session);
-    await db.collection('sessions').insertOne({ _id: 'sid-1', session, expires: new Date(Date.now() + 86400_000) });
+    await db.collection('sessions').insertOne(sealSessionRow({ _id: 'sid-1', session, expires: new Date(Date.now() + 86400_000) }));
     return { db, connectionStore, ownerCredentialStore };
   }
 
@@ -89,7 +89,7 @@ describe('LIN-3124 T28 — scripts/revert-connection-backed.js', () => {
     const { db, ownerCredentialStore } = await seed();
     const report = await runRevert({ db, execute: true, log: () => {} });
     assert.equal(report.legacyRecordsWritten, 2, 'linear + jira; github has none');
-    const [{ session }] = await db.collection('sessions').find({}).toArray();
+    const [{ session }] = (await db.collection('sessions').find({}).toArray()).map(openSessionRow);
     const ws = session.workspaces[0];
     assert.deepEqual(ws.bindings, [
       { provider: 'linear', scope: 'org-1', credentials: { token: 'lin-tok', tokenExpiresAt: 1000 } },
@@ -132,7 +132,7 @@ describe('LIN-3124 T28 — scripts/revert-connection-backed.js', () => {
     const report = await runRevert({ db, execute: true, log: () => {} });
     assert.deepEqual(report.skipped.map(s => [s.provider, s.reason]).sort(), [['github', 'connection-missing'], ['jira', 'legacy-key-occupied']]);
     assert.equal((await ownerCredentialStore.get(ACCT, 'acme', 'jira')).refreshToken, 'R-other', 'a co-resident grant is never clobbered');
-    const [{ session }] = await db.collection('sessions').find({}).toArray();
+    const [{ session }] = (await db.collection('sessions').find({}).toArray()).map(openSessionRow);
     assert.equal(typeof session.workspaces[0].bindings[1].connectionId, 'string', 'the skipped binding is left for the user to re-link');
     assert.ok(await db.collection('connections').findOne({ _id: `${ACCT}::jira::https://j.atlassian.net` }), 'a skipped binding keeps its Connection');
     assert.ok(await ownerCredentialStore.getByConnection(`${ACCT}::jira::https://j.atlassian.net`), 'and its connection-keyed record');
@@ -158,11 +158,11 @@ describe('LIN-3124 T28 — scripts/revert-connection-backed.js', () => {
       ],
     };
     assert.equal(activeConnectionBackedBinding(workspace), null, 'precondition: the shared predicate refuses the stale marker');
-    await db.collection('sessions').insertOne({ _id: 'sid-stale', session: { accountId: ACCT, workspaces: [workspace] }, expires: new Date(Date.now() + 86400_000) });
+    await db.collection('sessions').insertOne(sealSessionRow({ _id: 'sid-stale', session: { accountId: ACCT, workspaces: [workspace] }, expires: new Date(Date.now() + 86400_000) }));
 
     const report = await runRevert({ db, execute: true, log: () => {} });
     assert.deepEqual(report.reverted.map(r => r.provider), ['github'], 'the github binding is still reverted');
-    const [{ session }] = await db.collection('sessions').find({}).toArray();
+    const [{ session }] = (await db.collection('sessions').find({}).toArray()).map(openSessionRow);
     const ws = session.workspaces[0];
     assert.equal(ws.accessToken, 'linear-legacy', 'scalar mirror untouched');
     assert.equal(ws.credentials.token, 'linear-legacy');

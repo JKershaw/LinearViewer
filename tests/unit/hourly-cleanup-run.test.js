@@ -82,7 +82,8 @@ describe('MongoSessionStore.cleanup() return shape (LIN-3424)', () => {
 
   test('returns 0 (not undefined) and logs when the collection errors', async () => {
     const boom = new Error('db down');
-    const store = new MongoSessionStore({ collection: { deleteMany: async () => { throw boom; } } });
+    // LIN-4662: cleanup also unsets stale pending-pick carriers (updateMany); each half logs its own error.
+    const store = new MongoSessionStore({ collection: { deleteMany: async () => { throw boom; }, updateMany: async () => { throw boom; } } });
     const logged = [];
     const realError = console.error;
     console.error = (...args) => logged.push(args);
@@ -93,9 +94,11 @@ describe('MongoSessionStore.cleanup() return shape (LIN-3424)', () => {
       console.error = realError;
     }
     assert.strictEqual(removed, 0);
-    assert.strictEqual(logged.length, 1);
+    assert.strictEqual(logged.length, 2);
     assert.strictEqual(logged[0][0], 'Session cleanup error:');
     assert.strictEqual(logged[0][1], boom);
+    assert.strictEqual(logged[1][0], 'Session carrier cleanup error:');
+    assert.strictEqual(logged[1][1], boom);
   });
 });
 

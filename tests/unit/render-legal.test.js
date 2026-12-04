@@ -44,17 +44,23 @@ describe('privacy page', () => {
     assert.match(text, new RegExp(`heartbeat is replaced by the next one and stops being served ${HEARTBEAT_TTL_MS / 60000} minutes after the last; the expired record is deleted by an hourly cleanup`));
   });
 
-  test('labels unencrypted tokens and says own tokens are hashed', () => {
-    // LIN-4661: the durable stores are encrypted; the session copies (Linear/Jira access
-    // token, Jira API token, OpenRouter key, GitHub installation token) are not yet.
+  test('says no stored token is unencrypted, and own tokens are hashed (LIN-4662)', () => {
+    // LIN-4662: the session copies (Linear/Jira access token, Jira API token, OpenRouter key,
+    // GitHub installation token) are encrypted now too, so no line says a token is unencrypted.
     const unencrypted = html.match(/<strong>(?:Stored )?unencrypted<\/strong>/gi) || [];
-    assert.strictEqual(unencrypted.length, 4, 'session copies: Linear/Jira access token, Jira API token, OpenRouter key, GitHub token');
+    assert.strictEqual(unencrypted.length, 0);
     assert.match(text, /own tokens .* one-way hash/);
   });
 
-  test('says the durable stores are encrypted, and no more than encryption gives (LIN-4661)', () => {
+  test('says the durable stores and the session copies are encrypted, and no more than encryption gives (LIN-4661, LIN-4662)', () => {
     const encrypted = html.match(/<strong>(?:Stored )?encrypted<\/strong>/gi) || [];
-    assert.strictEqual(encrypted.length, 3, 'Linear/Jira tokens, OpenRouter key, GitHub installation token');
+    assert.strictEqual(encrypted.length, 6, 'durable: Linear/Jira tokens, OpenRouter key, GitHub installation token; session: Linear/Jira access token, Jira API token, OpenRouter key');
+    assert.match(text, /your session also holds the access token, encrypted\b/);
+    assert.match(text, /Jira API token .*kept only in your session, encrypted\b/);
+    assert.match(text, /OpenRouter API key.*your session also holds it, encrypted\b/);
+    assert.match(text, /The stored copy of that token is encrypted ?, and so is the copy your session holds/);
+    // The pending pick's carrier life (PENDING_CARRIER_MAX_AGE_MS in lib/session-codec.js).
+    assert.match(text, /an hourly cleanup removes a pick left unfinished for more than 30 minutes/);
     // finding-5d926f38(b): the installation token is stored, not only the installation id.
     assert.doesNotMatch(text, /keeps only the app(?:&rsquo;|')s installation id/);
     assert.match(text, /installation token it is using/);
