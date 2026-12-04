@@ -482,3 +482,138 @@ describe('LIN-4686: the sweep runs in the hourly cleanup', () => {
     assert.equal(traceSwept, true, 'the block after it still ran');
   });
 });
+
+// ---------------------------------------------------------------------------
+// Beat 3: fail safe toward keeping, and resume a delete that stopped part-way
+// (docs/areas/platform-and-plumbing.md, the LIN-4638 lesson)
+// ---------------------------------------------------------------------------
+
+/** The real db, with one collection method failing like a driver (`MongoServerError`), every other call real. */
+function failingDb(db, { collection, method }) {
+  const driverError = () => Object.assign(new Error('planted driver failure'), { name: 'MongoServerError', code: 11600 });
+  return new Proxy(db, {
+    get(target, prop) {
+      if (prop !== 'collection') {
+        const value = target[prop];
+        return typeof value === 'function' ? value.bind(target) : value;
+      }
+      return (name) => {
+        const real = target.collection(name);
+        if (name !== collection) return real;
+        return new Proxy(real, {
+          get(c, p) {
+            const value = c[p];
+            if (p !== method) return typeof value === 'function' ? value.bind(c) : value;
+            if (method === 'find') return () => ({ toArray: () => Promise.reject(driverError()), sort() { return this; }, skip() { return this; }, limit() { return this; } });
+            return () => Promise.reject(driverError());
+          }
+        });
+      };
+    }
+  });
+}
+
+describe('LIN-4686: a failure keeps accounts, and a stopped delete is finished on the next tick', () => {
+  test('a driver failure part-way through one account\'s delete stops the tick, touches no other account, and the next tick finishes it', async () => {
+    const db = harness.freshDb();
+    const first = await makeLocalAccount(db, { name: 'first' });
+    await plantInventoryRows(db, { ...first, tag: 'first' });
+    await db.collection('accounts').updateOne({ _id: first.accountId }, { $set: { createdAt: new Date(Date.now() - 3 * DAY_MS) } });
+    const second = await makeLocalAccount(db, { name: 'second' });
+    await plantInventoryRows(db, { ...second, tag: 'second' });
+    const secondBefore = await inventoryRowsLeft(db, second);
+    const now = later();
+
+    // proxy-tokens is in the group-rows step: after the sessions and workspace data went, before the edges and account.
+    const broken = await sweepAbandonedLocalAccounts({ db: failingDb(db, { collection: 'proxy-tokens', method: 'deleteMany' }), now });
+
+    assert.deepEqual(broken.swept, []);
+    assert.equal(broken.failed?.accountId, first.accountId, 'the failure names the account it stopped on');
+    assert.equal(broken.failed.error.code, 'DRIVER_ERROR');
+    assert.equal(broken.more, true);
+    assert.equal(await accountExists(db, first.accountId), true, 'the account row, deleted last, is still there');
+    assert.equal(await db.collection('account-workspaces').countDocuments({ accountId: first.accountId }), 1, 'its edge, deleted after the tokens, is still there');
+    assert.equal(await db.collection('local-issues').countDocuments({ scope: first.urlKey }), 0, 'the steps before the failure did run');
+    assert.deepEqual(await inventoryRowsLeft(db, second), secondBefore, 'the next account was not started');
+
+    const resumed = await sweepAbandonedLocalAccounts({ db, now });
+
+    assert.deepEqual(resumed.swept, [first.accountId, second.accountId], 'the stopped account is still eligible and goes first');
+    assert.equal(resumed.failed, null);
+    assert.deepEqual(await inventoryRowsLeft(db, first), {});
+    assert.deepEqual(await inventoryRowsLeft(db, second), {});
+  });
+
+  for (const fail of [
+    { collection: 'task_share_links', method: 'find' },
+    { collection: 'account-merge-events', method: 'find' },
+    { collection: 'sessions', method: 'find' }
+  ]) {
+    test(`a read that fails (${fail.collection}) deletes nothing`, async () => {
+      const db = harness.freshDb();
+      const a = await makeLocalAccount(db);
+      const before = await footprint(db, a);
+      await assert.rejects(sweepAbandonedLocalAccounts({ db: failingDb(db, fail), now: later() }), /planted driver failure/);
+      assert.deepEqual(await footprint(db, a), before);
+    });
+  }
+
+  test('ambiguity keeps: no createdAt, a non-date createdAt, an identity whose scope is not a urlKey, no identities', async () => {
+    const db = harness.freshDb();
+    const kept = [];
+    for (const [name, change] of [
+      ['no-created', { $unset: { createdAt: '' } }],
+      ['string-created', { $set: { createdAt: '2001-01-01T00:00:00Z' } }],
+      ['bad-scope', { $set: { 'identities.0.scope': 'not:a/urlkey' } }],
+      ['no-identities', { $set: { identities: [] } }]
+    ]) {
+      const a = await makeLocalAccount(db, { name });
+      await db.collection('accounts').updateOne({ _id: a.accountId }, change);
+      kept.push(a);
+    }
+    const control = await makeLocalAccount(db, { name: 'control' });
+
+    const result = await sweepAbandonedLocalAccounts({ db, now: later() });
+
+    assert.deepEqual(result.swept, [control.accountId]);
+    for (const a of kept) assert.equal(await accountExists(db, a.accountId), true);
+  });
+
+  test('kept: another account has an edge to its workspace', async () => {
+    const db = harness.freshDb();
+    const a = await makeLocalAccount(db);
+    await db.collection('account-workspaces').insertOne({ _id: 'edge-other', accountId: 'someone-else', workspaceId: a.workspaceId, role: 'member', createdAt: new Date() });
+    const control = await makeLocalAccount(db, { name: 'control' });
+    const result = await sweepAbandonedLocalAccounts({ db, now: later() });
+    assert.deepEqual(result.swept, [control.accountId]);
+    assert.equal(await accountExists(db, a.accountId), true);
+  });
+
+  test('swept: an expired session, an expired dispatch token, a spent single-use proxy token and a revoked link reach nothing', async () => {
+    const db = harness.freshDb();
+    const a = await makeLocalAccount(db);
+    await db.collection('dispatch-tokens').insertOne({ _id: 'dt-x', tokenHash: 'h1', urlKey: a.urlKey, createdBy: a.accountId, createdAt: PAST, expiresAt: PAST });
+    await db.collection('proxy-tokens').insertOne({ _id: 'pt-x', tokenHash: 'h2', urlKey: a.urlKey, createdBy: a.accountId, createdAt: PAST, expiresAt: FUTURE, singleUse: true, consumed: true });
+    await db.collection('task_share_links').insertOne({ _id: 'sl-x', tokenHash: 'h3', urlKey: a.urlKey, ownerAccountId: a.accountId, createdAt: PAST, revokedAt: PAST });
+    const result = await sweepAbandonedLocalAccounts({ db, now: later() });
+    assert.deepEqual(result.swept, [a.accountId]);
+    assert.deepEqual(await inventoryRowsLeft(db, a), {});
+  });
+
+  test('the hourly block logs a returned failure as an error and keeps going', async () => {
+    const errors = [];
+    let traceSwept = false;
+    const noopStore = () => ({ cleanup: async () => 0 });
+    const run = createHourlyCleanupRun({
+      dispatchQueueStore: noopStore(), freeTierStore: noopStore(), proxyTokenStore: noopStore(), observationSessionsStore: noopStore(),
+      harbourFeedbackTokenStore: noopStore(), observerStateStore: noopStore(), observerShadowLogStore: noopStore(), sessionStore: noopStore(),
+      consumerHeartbeatStore: noopStore(),
+      sweepAbandonedLocalAccounts: async () => ({ swept: ['a'], more: true, failed: { accountId: 'b', error: new Error('driver') } }),
+      sweepTraceRetention: async () => { traceSwept = true; return {}; },
+      logger: { log() {}, error: (...a) => errors.push(a.map(String).join(' ')) }
+    });
+    await run();
+    assert.ok(errors.some((e) => /abandoned local/i.test(e) && /next tick/.test(e)), JSON.stringify(errors));
+    assert.equal(traceSwept, true);
+  });
+});

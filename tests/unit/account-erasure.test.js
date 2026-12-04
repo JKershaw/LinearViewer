@@ -182,19 +182,46 @@ describe('INVENTORY completeness (Done-when 5)', () => {
     assert.ok(!/export \{[^}]*sessionWorkspaceRefs/.test(ownership + duplicates));
   });
 
-  test('only the operator script imports lib/account-erasure.js: no session can reach its queue cancel (the LIN-3383 census exempts it on this basis)', () => {
-    const importers = [];
-    const visit = (dir) => {
-      for (const name of readdirSync(dir)) {
-        const path = join(dir, name);
-        if (statSync(path).isDirectory()) { if (name !== 'node_modules') visit(path); continue; }
-        if (!/\.(js|mjs)$/.test(name)) continue;
-        if (/from ['"][^'"]*account-erasure\.js['"]|import\(['"][^'"]*account-erasure\.js['"]\)/.test(readFileSync(path, 'utf8'))) importers.push(path.slice(ROOT.length + 1));
-      }
+  // LIN-4686: the hourly sweep of abandoned local-only accounts (lib/abandoned-local-accounts.js) shares the delete
+  // through `deleteInventoryRows`, so the importer list gains exactly that module, and this test now proves the property
+  // the list stood for directly: the sweep takes that one name, only server.js's hourly wiring imports the sweep, and
+  // the shared delete reaches no queue sink and no cancel, plan or apply step.
+  test('only the operator script and the sweep\'s sink-free delete reach lib/account-erasure.js: no session can reach its queue cancel (the LIN-3383 census exempts it on this basis)', () => {
+    const importersOf = (re) => {
+      const out = [];
+      const visit = (dir) => {
+        for (const name of readdirSync(dir)) {
+          const path = join(dir, name);
+          if (statSync(path).isDirectory()) { if (name !== 'node_modules') visit(path); continue; }
+          if (!/\.(js|mjs)$/.test(name)) continue;
+          if (re.test(readFileSync(path, 'utf8'))) out.push(path.slice(ROOT.length + 1));
+        }
+      };
+      for (const dir of ['lib', 'routes', 'scripts']) visit(join(ROOT, dir));
+      return out.sort();
     };
-    for (const dir of ['lib', 'routes', 'scripts']) visit(join(ROOT, dir));
-    assert.ok(!/account-erasure\.js/.test(readFileSync(join(ROOT, 'server.js'), 'utf8')), 'server.js must not import it');
-    assert.deepStrictEqual(importers, ['scripts/erase-account.mjs']);
+    const importRe = (mod) => new RegExp(`from ['"][^'"]*${mod}\\.js['"]|import\\(['"][^'"]*${mod}\\.js['"]\\)`);
+    const serverSrc = readFileSync(join(ROOT, 'server.js'), 'utf8');
+    assert.ok(!/account-erasure\.js/.test(serverSrc), 'server.js must not import it');
+    assert.deepStrictEqual(importersOf(importRe('account-erasure')), ['lib/abandoned-local-accounts.js', 'scripts/erase-account.mjs']);
+
+    // The sweep imports the shared delete and nothing else from it.
+    const sweepSrc = readFileSync(join(ROOT, 'lib/abandoned-local-accounts.js'), 'utf8');
+    const fromErasure = [...sweepSrc.matchAll(/^import \{([^}]*)\} from '\.\/account-erasure\.js';$/gm)].map((m) => m[1].trim());
+    assert.deepStrictEqual(fromErasure, ['deleteInventoryRows']);
+    // Only server.js imports the sweep (its hourly cleanup wiring); no route, lib module or script does.
+    assert.deepStrictEqual(importersOf(importRe('abandoned-local-accounts')), []);
+    assert.match(serverSrc, /^import \{ sweepAbandonedLocalAccounts \} from '\.\/lib\/abandoned-local-accounts\.js'$/m);
+
+    // The shared delete calls no queue sink (the LIN-3383 census's sink set) and no cancel, plan or apply step.
+    const erasureSrc = readFileSync(join(ROOT, 'lib/account-erasure.js'), 'utf8');
+    const start = erasureSrc.indexOf('export async function deleteInventoryRows(');
+    assert.notEqual(start, -1);
+    const end = erasureSrc.indexOf('\n}\n', start);
+    const body = erasureSrc.slice(start, end);
+    assert.ok(body.length > 200, 'the delete body was found');
+    assert.doesNotMatch(body, /\b(cancelRows|computeCancelSet|countInFlight|applyErasure|planErasure|DispatchQueueStore|createDispatchItem|dispatchSessionFollowUp|expandCascadeAborts|addFeedback|_mintWake)\b/);
+    assert.doesNotMatch(body, /\.(addItem|removeItem|trimSessionBudget|setWorkspaceHalt|clearWorkspaceHalt|revokeToken)\(/);
   });
 
   test('importing lib/account-erasure.js opens nothing and does not import from scripts/', () => {

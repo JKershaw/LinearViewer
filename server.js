@@ -81,6 +81,7 @@ import { createObserverPassRun } from './lib/observer-pass.js'
 import { ObserverShadowLogStore } from './lib/observer-shadow-log.js'
 import { createCredentialInvariantSweepRun } from './lib/credential-invariant-sweep.js'
 import { createHourlyCleanupRun } from './lib/hourly-cleanup.js'
+import { sweepAbandonedLocalAccounts } from './lib/abandoned-local-accounts.js'
 import { createPricingConformanceSweepRun } from './lib/pricing-conformance-sweep.js'
 import { readFileSync } from 'node:fs'
 import { DISPATCH_MODEL_SUGGESTIONS, DISPATCH_CLAUDE_ALIAS_MODELS } from './lib/model-routing-harnesses.js'
@@ -5189,6 +5190,8 @@ const server = app.listen(PORT, () => {
     sessionStore,
     consumerHeartbeatStore,
     recordsStore,
+    // LIN-4686: the abandoned local-only account sweep, a bounded batch per tick (lib/abandoned-local-accounts.js).
+    sweepAbandonedLocalAccounts: () => sweepAbandonedLocalAccounts({ db }),
     sweepTraceRetention: () => sweepTraceRetention({ workspacePreferencesStore, promptTraceStore })
   })
   cleanupTimer = setInterval(runHourlyCleanup, CLEANUP_INTERVAL_MS)
