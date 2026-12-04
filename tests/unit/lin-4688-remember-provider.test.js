@@ -238,7 +238,7 @@ describe('LIN-4688 parity: a signed-out Jira read fails, refreshes and maps erro
   });
 });
 
-describe('LIN-4688 ambiguity (decision-fa404b11): signed out, two owner Connections on one urlKey fail closed', () => {
+describe('LIN-4688 ambiguity (decision-fa404b11, decision-8a9f3612): signed out, owner Connections on two units of one urlKey fail closed', () => {
   const stale = (provider) => provider === 'jira'
     ? jiraConnection({ _id: `${OWNER}::jira::https://stale.atlassian.net`, unitId: 'https://stale.atlassian.net', credentials: { token: 'stale-access', authType: 'oauth', cloudId: 'cloud-stale', tokenExpiresAt: EXPIRES_AT + 3_600_000 } })
     : linearConnection({ _id: `${OWNER}::linear::org-stale`, unitId: 'org-stale', credentials: { token: 'stale-access', tokenExpiresAt: EXPIRES_AT + 3_600_000 } });
@@ -261,6 +261,41 @@ describe('LIN-4688 ambiguity (decision-fa404b11): signed out, two owner Connecti
       const out = await resolve(accessWith({ ownerRow, connections: [bound, stale(provider)] }).access);
       assert.equal(out.result.token, bound.credentials.token);
       assert.equal(out.result.source, 'connection');
+    });
+  }
+
+  // finding-75b9e166 / decision-8a9f3612: ambiguity is across tenants (distinct unitIds), not Connections. After an
+  // ordinary account merge the merged account's Connection keeps its referent beside the canonical owner's own, same
+  // org/site, both authorizing to the owner. Main served that workspace signed out; it still does.
+  const MERGED = 'acct-merged';
+  const mergedTwin = (provider) => provider === 'jira'
+    ? jiraConnection({ _id: `${MERGED}::jira::${SITE}`, accountId: MERGED, credentials: { token: 'merged-access', authType: 'oauth', cloudId: 'cloud-1', tokenExpiresAt: EXPIRES_AT + 3_600_000 } })
+    : linearConnection({ _id: `${MERGED}::linear::org-1`, accountId: MERGED, credentials: { token: 'merged-access', tokenExpiresAt: EXPIRES_AT + 3_600_000 } });
+  const canonical = async (id) => (id === MERGED ? OWNER : id);
+
+  for (const provider of ['jira', 'linear']) {
+    const own = provider === 'jira' ? jiraConnection() : linearConnection();
+
+    test(`${provider}: two owner Connections on the SAME unit (merged accounts), signed out, are served as on main`, async () => {
+      const { access } = accessWith({ connections: [own, mergedTwin(provider)], deps: { rememberedProvider: async () => provider, resolveCanonicalAccountId: canonical } });
+      const out = await resolve(access);
+      // selectBestConnection: the later expiry wins, exactly as before the guard existed.
+      assert.equal(out?.result?.provider, provider);
+      assert.equal(out.result.token, 'merged-access');
+      assert.equal(out.result.source, 'connection');
+      assert.deepEqual(out.connectionSummary, { ownerCount: 2, ownerLive: true, otherLive: false, storeError: false });
+      assert.equal(signedOutOutcome(out), `served ${provider}`);
+    });
+
+    test(`${provider}: same-unit merged twins plus a stale other-unit Connection still fail closed`, async () => {
+      const staleOther = provider === 'jira'
+        ? jiraConnection({ _id: `${OWNER}::jira::https://stale.atlassian.net`, unitId: 'https://stale.atlassian.net', credentials: { token: 'stale-access', authType: 'oauth', cloudId: 'cloud-stale', tokenExpiresAt: EXPIRES_AT } })
+        : linearConnection({ _id: `${OWNER}::linear::org-stale`, unitId: 'org-stale', credentials: { token: 'stale-access', tokenExpiresAt: EXPIRES_AT } });
+      const { access } = accessWith({ connections: [own, mergedTwin(provider), staleOther], deps: { rememberedProvider: async () => provider, resolveCanonicalAccountId: canonical } });
+      const out = await resolve(access);
+      assert.equal(out?.result, undefined);
+      assert.equal(out.connectionSummary.ambiguous, true);
+      assert.equal(signedOutOutcome(out), 'owner_signed_out');
     });
   }
 
