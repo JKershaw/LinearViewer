@@ -21,6 +21,8 @@
  *     supervised re-run under the same supervisor (an older worker's wait stays, as expected);
  *   - take is safe: a take whose closer read (or closer write) throws still returns its item;
  *   - answer after the stamp: the decision stands and one forced follow-up goes to the old tail.
+ *     Beat 4 adds the same through HTTP (routes/question-answers.js -> enqueueFollowUp -> the real createDispatchItem):
+ *     200, resumed, ONE forced follow-up to the old tail, no RUN_STOPPED (a superseded run is closed, not stopped).
  *
  * Run with: node scripts/run-unit-tests.mjs tests/unit/lin-4670-superseded-wait.test.js
  */
@@ -522,5 +524,46 @@ describe('a later resume of the superseded run (the run page does not contradict
     const newest = after.run.loops.find(l => l.loopId === resumed.id);
     assert.doesNotMatch(renderRunTimesBody(newest), /closed /, 'the resumed delivery is not shown closed');
     for (const id of OLD_OPEN_ROWS) assert.equal((await stampOf(id))?.reason, 'superseded', `${id}: its stamp stays (history), the step reads by its newest delivery`);
+  });
+});
+
+describe('answer after the stamp, through the route and the real factory (beat 4)', () => {
+  test('a superseded run\'s question is answered over HTTP: 200, the decision stands, ONE forced follow-up to the old tail, no RUN_STOPPED', async (t) => {
+    const { createQuestionAnswerRoutes } = await import('../../routes/question-answers.js');
+    const { createDispatchItem } = await import('../../lib/dispatch-factory.js');
+    await seedHistory(lin4647Docs().map(d => (d.kind === 'wake' ? { ...d, passId: 'old-sup' } : d)));
+    const q = await askQuestionOf('old-sup');
+    // The fresh kickoff, through the real factory and the store's take: the take-time closer supersedes the old run.
+    const kick = await createDispatchItem({
+      store, urlKey: URL_KEY, kind: 'autopilot', prompt: 'Pick the ticket up again.', applyDefaultHarness: false,
+      fields: { promptName: 'autopilot', issueIdentifier: TICKET, target: 'cli' }, finalizePrompt: async () => ({ prompt: 'Pick the ticket up again.' })
+    });
+    assert.ok(await store.takeItem(kick._id, URL_KEY), 'the kickoff was taken');
+    for (const id of OLD_OPEN_ROWS) assert.equal((await stampOf(id))?.reason, 'superseded', `${id}: superseded before the answer`);
+    assert.equal(await store.isRunStopped(URL_KEY, 'old-sup'), false, 'a superseded run is closed, not stopped');
+
+    const app = express();
+    app.use(express.json());
+    app.use(createQuestionAnswerRoutes({
+      workspaceFromUrl: (req, res, next) => { req.workspace = { urlKey: URL_KEY, id: 'ws-4670' }; req.session = { accountId: OWNER, workspaces: [] }; next(); },
+      recordsStore: records,
+      dispatchQueueStore: store,
+      workspacePreferencesStore: null,
+      proxyTokenStore: { async createToken() { return { token: 'minted' }; } },
+      workspaceOwnerCheck: async ({ accountId }) => ({ status: accountId === OWNER ? 'owner' : 'not-owner' })
+    }));
+    const server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
+    t.after(() => new Promise((resolve) => server.close(resolve)));
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/workspace/${URL_KEY}/questions/${q}/answer`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ option: 'carry on', words: 'It merged; carry on.' })
+    });
+    const body = await res.json();
+    assert.equal(res.status, 200, JSON.stringify(body));
+    assert.equal(body.resumed, true, 'the superseded run is resumed');
+    const follow = [...await queue.find({ urlKey: URL_KEY }).toArray(), ...await history.find({ urlKey: URL_KEY }).toArray()].filter(r => r.followUpTo === 'old-wake-2');
+    assert.equal(follow.length, 1, 'exactly one follow-up, to the old tail');
+    assert.equal(follow[0].force, true, 'forced: the tail\'s step ended (superseded)');
+    assert.equal((await records.current(URL_KEY, fixedIdOf('decision', q, 'answer')))?.fields?.answer, 'carry on', 'the decision stands');
+    assert.equal((await records.current(URL_KEY, q)).state, 'answered');
   });
 });
