@@ -2,12 +2,12 @@
  * LIN-2802 — GitHub signed-in "new workspace" mints a fresh container.
  *
  * The switcher's new "+ GitHub Issues" row (tests/unit/lin-2802-workspace-add-rows.test.js)
- * points at `GET /auth/github?mode=new` while signed in. Before this ticket the
+ * points at `/auth/github?mode=new` (POST since LIN-4682) while signed in. Before this ticket the
  * new-mode link handler always found-or-created the per-account `github:<userId>`
  * container, so a second "+ GitHub Issues" click silently rejoined the first
  * GitHub workspace instead of minting a second one. This file pins the fix:
  *
- *   1. `intent.fresh` is captured at flow START (`GET /auth/github`), gated on
+ *   1. `intent.fresh` is captured at flow START (`POST /auth/github`), gated on
  *      `mode === 'new' && session.accountId && supportsFreshContainer` — never
  *      inferred later at the link step.
  *   2. The fresh container's urlKey, now the LIN-3382 resolver's

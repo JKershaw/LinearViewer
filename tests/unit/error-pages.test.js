@@ -127,7 +127,7 @@ describe('renderUpstreamAwareErrorPage', () => {
       time: '2026-06-26T00:00:00.000Z'
     });
     assert.ok(html.includes('Re-authentication Needed'));
-    assert.ok(html.includes('href="/logout"'));
+    assert.ok(html.includes('action="/logout"'));
     assert.ok(/log out and sign in again/i.test(html));
     // The dead-end retry into the same workspace must NOT be the primary action.
     assert.ok(!html.includes('href="/workspace/acme/"'));
@@ -139,7 +139,7 @@ describe('renderUpstreamAwareErrorPage', () => {
     const err = new Error('Forbidden');
     err.response = { status: 403 };
     const html = renderUpstreamAwareErrorPage(err, { actionUrl: '/workspace/acme/', time: 't' });
-    assert.ok(html.includes('href="/logout"'));
+    assert.ok(html.includes('action="/logout"'));
     assert.ok(html.includes('LINEAR_AUTH'));
   });
 

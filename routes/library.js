@@ -29,7 +29,8 @@ import { DEFAULT_DOCS_ROOT, FIGURE_TYPES, loadLibrary } from '../lib/library.js'
 import { babyScriptHash } from '../lib/library-baby.js';
 import { renderLibraryDoc, renderLibraryIndex } from '../lib/render-library.js';
 import { isPublicLibraryPath } from '../lib/guest-task-path.js';
-import { publicOrigin } from '../lib/public-origin.js';
+import { publicOrigin, configuredPublicOrigin } from '../lib/public-origin.js';
+import { isProduction } from '../lib/deployment-mode.js';
 
 /**
  * The HTML CSP: only the shell's inline theme script and the Baby emulator may
@@ -44,9 +45,16 @@ export const MARKDOWN_CSP = "default-src 'none'; sandbox";
 /** The figure CSP: an SVG may style itself, but may not run script or load. */
 export const FIGURE_CSP = "default-src 'none'; style-src 'unsafe-inline'";
 
-/** The absolute origin for canonical tags: the configured public origin, else a validated Host header (LIN-3692). */
-function baseUrl(req) {
-  return publicOrigin(req, { safeHost: true });
+/**
+ * The origin the crawler files may name (LIN-4682). The configured public origin; outside production, the public-page
+ * origin (a validated Host), so local use and tests are unchanged. In production with none configured: null, and the
+ * caller says nothing rather than guess, since a sitemap naming the wrong site is worse than none.
+ * @returns {string|null}
+ */
+function crawlerOrigin(req, env) {
+  const configured = configuredPublicOrigin(env);
+  if (configured !== null) return configured;
+  return isProduction(env) ? null : publicOrigin(req, { env, safeHost: true });
 }
 
 /** XML-escape a value destined for a sitemap `<loc>`/`<lastmod>`. */
@@ -96,7 +104,10 @@ export function sitemapEntries(catalog) {
  * @param {string} [deps.docsRoot] - Injectable docs root (defaults to `<repo>/docs`).
  * @returns {import('express').Router}
  */
-export function createLibraryRouter({ docsRoot = DEFAULT_DOCS_ROOT } = {}) {
+export function createLibraryRouter({ docsRoot = DEFAULT_DOCS_ROOT, env = process.env } = {}) {
+  /** The absolute origin for canonical tags: the configured public origin, else the public-page rule (LIN-3692, LIN-4682). */
+  const baseUrl = (req) => publicOrigin(req, { env, safeHost: true });
+
   // Prime the catalog at mount, off the request path (the walk + render is
   // ~150 ms; a first request should not pay it).
   const catalog = loadLibrary(docsRoot);
@@ -137,9 +148,14 @@ export function createLibraryRouter({ docsRoot = DEFAULT_DOCS_ROOT } = {}) {
 
   // ── Crawler files (LIN-3345) ───────────────────────────────────────────────
   // Public, session-less, and nosniff'd by the shared predicate above. The
-  // sitemap reuses this router's `baseUrl`/catalog; no new auth surface.
+  // sitemap reuses this router's catalog; no new auth surface. Its URLs come only from the configured origin in
+  // production (LIN-4682): with none, a 503 that no cache keeps, so a forged Host can never be cached as the sitemap.
   router.get('/sitemap.xml', (req, res) => {
-    const base = baseUrl(req);
+    const base = crawlerOrigin(req, env);
+    if (base === null) {
+      res.set('Cache-Control', 'no-store');
+      return res.status(503).type('text/plain').send('The sitemap is not available: PUBLIC_ORIGIN is not set.\n');
+    }
     const urls = sitemapEntries(catalog).map(({ path, lastmod }) => {
       const loc = `<loc>${escapeXml(`${base}${path}`)}</loc>`;
       return `  <url>${loc}${lastmod ? `<lastmod>${escapeXml(lastmod)}</lastmod>` : ''}</url>`;
@@ -154,9 +170,11 @@ export function createLibraryRouter({ docsRoot = DEFAULT_DOCS_ROOT } = {}) {
   // from fetching a results page never sees its `X-Robots-Tag: noindex`, so
   // blocking it would weaken A's mechanism. It lists no app paths either — a
   // site-wide crawl policy is outside this ticket.
+  // With no origin to name (production, none configured; LIN-4682) it drops the Sitemap line rather than fail: a
+  // robots.txt 5xx reads as "disallow all" to crawlers.
   router.get('/robots.txt', (req, res) => {
-    const base = baseUrl(req);
-    const body = `User-agent: *\nAllow: /\nSitemap: ${base}/sitemap.xml\n`;
+    const base = crawlerOrigin(req, env);
+    const body = `User-agent: *\nAllow: /\n${base === null ? '' : `Sitemap: ${base}/sitemap.xml\n`}`;
     res.set('Content-Type', 'text/plain; charset=utf-8');
     return res.send(body);
   });

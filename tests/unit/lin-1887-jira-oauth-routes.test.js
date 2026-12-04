@@ -169,11 +169,11 @@ const stubs = (sites = ONE_SITE, bag = TOKEN_BAG) => ({
   '/oauth/token': async () => ({ ok: true, status: 200, json: async () => bag }),
 });
 
-describe('LIN-1887 Step 4 — GET /auth/jira/oauth (begin)', () => {
+describe('LIN-1887 Step 4 — POST /auth/jira/oauth (begin)', () => {
   test('redirects to Atlassian consent, minting an opaque state that carries no intent', async () => {
     const session = makeSession();
     const app = makeApp({ session, store: makeStore(), provider: fakeProvider() });
-    const res = await request(app, { path: '/auth/jira/oauth?mode=add-source&workspace=acme' });
+    const res = await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=add-source&workspace=acme' });
 
     assert.equal(res.status, 302);
     const url = new URL(res.location);
@@ -186,7 +186,7 @@ describe('LIN-1887 Step 4 — GET /auth/jira/oauth (begin)', () => {
   test('an unconfigured server refuses to begin a flow it cannot finish', async () => {
     delete process.env.JIRA_CLIENT_SECRET;
     const app = makeApp({ session: makeSession(), store: makeStore(), provider: fakeProvider() });
-    const res = await request(app, { path: '/auth/jira/oauth?mode=add-source&workspace=acme' });
+    const res = await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=add-source&workspace=acme' });
     assert.equal(res.status, 503);
     // LIN-3980: the page says the sign-in is not set up and names no variable; the name goes to the log.
     assert.match(res.text, /Jira sign-in is not set up/);
@@ -195,7 +195,7 @@ describe('LIN-1887 Step 4 — GET /auth/jira/oauth (begin)', () => {
 
   test('add-source only: an unknown workspace is refused before any redirect', async () => {
     const app = makeApp({ session: makeSession(), store: makeStore(), provider: fakeProvider() });
-    const res = await request(app, { path: '/auth/jira/oauth?mode=add-source&workspace=not-mine' });
+    const res = await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=add-source&workspace=not-mine' });
     assert.equal(res.status, 400);
   });
 });

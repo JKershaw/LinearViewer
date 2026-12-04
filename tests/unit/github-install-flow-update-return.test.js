@@ -108,16 +108,26 @@ async function get(router, path, query, session) {
   return res;
 }
 
+// LIN-4682: the begin route starts on POST; its GET only draws a Continue form that posts to the same URL. A browser
+// redirected to the begin path presses that button, so this driver begins with the POST handler and the same query.
+async function startBegin(router, path, query, session) {
+  const res = makeRes();
+  await getHandler(router, 'post', path)({ query, session }, res);
+  return res;
+}
+
 async function post(router, path, body, session) {
   const res = makeRes();
   await getHandler(router, 'post', path)({ body, session }, res);
   return res;
 }
 
-// The action link an error page renders (`renderErrorPage`'s `.login-button`),
+// The action an error page renders (`renderErrorPage`'s `.login-button`),
 // un-escaped so it can be compared against a raw `?mode=…&workspace=…` target.
 function actionUrlOf(res) {
-  const m = String(res.body || '').match(/<a href="([^"]*)" class="login-button">/);
+  // LIN-4682: an action to the begin route is a POST form; any other is still a link.
+  const m = String(res.body || '').match(/<form method="post" action="([^"]*)" class="post-only-form"><button type="submit" class="post-only-button login-button">/)
+    || String(res.body || '').match(/<a href="([^"]*)" class="login-button">/);
   return m ? m[1].replace(/&amp;/g, '&') : null;
 }
 
@@ -145,7 +155,9 @@ async function follow(router, basePath, session, first) {
       res = await get(router, `${basePath}/callback`, { code: `authorize-code-${hop}`, state: query.state }, session);
     } else if (url.hostname === 'github.com' && url.pathname.endsWith('/installations/new')) {
       res = await get(router, `${basePath}/callback`, { code: `install-code-${hop}`, installation_id: INSTALLATION_ID, setup_action: 'install', state: query.state }, session);
-    } else if (url.hostname === 'harbour.test' && (url.pathname === basePath || url.pathname === `${basePath}/callback`)) {
+    } else if (url.hostname === 'harbour.test' && url.pathname === basePath) {
+      res = await startBegin(router, url.pathname, query, session);
+    } else if (url.hostname === 'harbour.test' && url.pathname === `${basePath}/callback`) {
       res = await get(router, url.pathname, query, session);
     } else {
       break; // left this surface (e.g. /workspace/...) — caller inspects
@@ -226,7 +238,7 @@ describe('LIN-2882 acceptance witness: a GitHub-initiated update return complete
       const provider = spyProvider(s.providerName);
       const router = s.createRoutes({ ...withResolver(), provider, ...freshAccountStores() });
       const session = makeSession();
-      const begin = await get(router, s.basePath, {}, session);
+      const begin = await startBegin(router, s.basePath, {}, session);
       const { res: picker } = await follow(router, s.basePath, session, begin);
       assert.equal(picker.statusCode, 200);
       assert.ok(picker.body.includes(`value="${s.newSlug}"`));
@@ -389,7 +401,7 @@ describe('LIN-2882 acceptance witness: a GitHub-initiated update return complete
       const session = makeSession({
         [s.pendingKey]: { ...addSourceKey, workspaceUrlKey: 'stale-acme' },
       });
-      await get(router, s.basePath, {}, session);
+      await startBegin(router, s.basePath, {}, session);
       assert.equal(session.oauthIntent.mode, 'new');
       const res = await get(router, callbackPath, { code: 'c', state: session.oauthState }, session);
       assert.equal(errorTitle(res), 'Authentication Failed');
@@ -424,7 +436,7 @@ describe('LIN-2882 acceptance witness: a GitHub-initiated update return complete
         activeWorkspaceId: 'ws-other',
       });
       // 1. add-source begin for the viewed (non-active) workspace.
-      const begin = await get(router, s.basePath, { mode: 'add-source', workspace: 'tangle' }, session);
+      const begin = await startBegin(router, s.basePath, { mode: 'add-source', workspace: 'tangle' }, session);
       assert.equal(session.oauthIntent.workspaceUrlKey, 'tangle');
       // 2. picker renders: nonce consumed, intent stashed on the pending key.
       const { res: picker } = await follow(router, s.basePath, session, begin);
@@ -530,14 +542,14 @@ describe('LIN-2882 acceptance witness: a GitHub-initiated update return complete
     // session that holds a workspace; accountId with zero workspaces (email-
     // only) now reuses github:<userId> (tests/unit/lin-1892-github-from-account.test.js).
     const session = makeSession({ accountId: 'acct-1', workspaces: [{ id: 'ws-existing', name: 'Existing', urlKey: 'existing', provider: 'linear', bindings: [] }] });
-    const begin = await get(router, s.basePath, {}, session);
+    const begin = await startBegin(router, s.basePath, {}, session);
     assert.equal(session.oauthIntent.fresh, true, 'begin mints fresh for a signed-in new flow');
     const { res: picker } = await follow(router, s.basePath, session, begin);
     assert.equal(picker.statusCode, 200, `expected picker, got ${picker.statusCode} ${errorTitle(picker)}`);
     assert.equal(session[s.pendingKey].fresh, true, 'pending snapshots the fresh intent');
     const ret = await get(router, `${s.basePath}/callback`, { installation_id: INSTALLATION_ID, setup_action: 'update' }, session);
     assert.equal(ret.redirectedTo, s.basePath, 'a mode=new restart lands on the bare begin path');
-    await get(router, s.basePath, {}, session);
+    await startBegin(router, s.basePath, {}, session);
     assert.equal(session.oauthIntent.fresh, true, 'the re-entered begin handler re-derives fresh');
   });
 

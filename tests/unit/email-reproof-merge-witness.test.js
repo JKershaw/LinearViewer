@@ -59,9 +59,9 @@ describe('S3-4 end-to-end witness (D3): stale email-only P re-proofs, then the L
     }
   });
 
-  /** GET /auth/linear and return the opaque state it stored, read off the redirect. */
+  /** POST /auth/linear (the start is POST only, LIN-4682) and return the opaque state it stored, read off the redirect. */
   async function oauthState(browser) {
-    const begin = await browser.get('/auth/linear');
+    const begin = await browser.post('/auth/linear', {});
     assert.strictEqual(begin.status, 302, 'the Linear begin redirects to the authorize URL');
     const match = /[?&]state=([^&]+)/.exec(begin.location);
     assert.ok(match, 'beginAuth carries the CSRF state');

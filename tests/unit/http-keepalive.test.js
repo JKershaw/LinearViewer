@@ -360,9 +360,16 @@ describe('a failure after the flush, read by the browser (LIN-2712)', () => {
   test('a flushed 401 redirects by default, and throws a branchable 401 with on401:false', async () => {
     const srv = await lateServer();
     try {
-      const w = commonWindow(fetch);
+      const posted = [];
+      const w = commonWindow((url, init) => {
+        if (url === '/logout') { posted.push(init?.method); return Promise.resolve({ status: 302 }); }
+        return fetch(url, init);
+      });
       await assert.rejects(w.api(`${srv.base}/late-401`), (err) => err.status === 401);
-      assert.equal(w.location.href, '/logout', 'redirected as a pre-flush 401 is');
+      await new Promise(resolve => setImmediate(resolve));
+      // LIN-4682: /logout signs out on POST only, so the 401 posts it and then leaves for `/`, as the GET's redirect did.
+      assert.deepEqual(posted, ['POST'], 'signed out by POST, as a pre-flush 401 is');
+      assert.equal(w.location.href, '/', 'then left for the landing page');
       const w2 = commonWindow(fetch);
       await assert.rejects(w2.api(`${srv.base}/late-401`, { on401: false }), (err) => err.status === 401 && err.body.error === 'Token expired or invalid');
       assert.equal(w2.location.href, '/page', 'on401:false does not redirect');

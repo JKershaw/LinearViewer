@@ -78,6 +78,7 @@ import { applyUserPreferencesToSession } from '../lib/user-preferences.js'
 import { calculateExpiresAt } from '../lib/token-refresh.js'
 import { resolveKeyOrRespond } from '../lib/workspace-urlkey.js'
 import { isTestMode } from '../lib/deployment-mode.js'
+import { servePostOnly } from '../lib/post-only-routes.js'
 import {
   getMissingJiraOAuthConfig,
   buildJiraAuthorizeUrl,
@@ -502,8 +503,13 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
    * required — and attached — only on the `add-source` branch. Every other line
    * here is LIN-1887's, deliberately untouched; the byte-for-byte shape of the
    * ternary matches `routes/github-auth.js:100`, which is the point.
+   *
+   * POST only (LIN-4682): it overwrites `oauthState` and `oauthIntent`, so a cross-site link could break a sign-in
+   * in progress. servePostOnly runs it only for a same-origin POST: a cross-site one carries no Lax cookie, so it
+   * would mint a new session and replace the person's cookie (finding-1284b529). The GET draws
+   * a Continue form that posts here with the same query (`mode`, `workspace`).
    */
-  router.get('/auth/jira/oauth', (req, res) => {
+  servePostOnly(router, '/auth/jira/oauth', (req, res) => {
     if (getMissingJiraOAuthConfig().length > 0) return notConfigured(res)
 
     const mode = req.query.mode === 'add-source' ? 'add-source' : 'new'
@@ -531,6 +537,16 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
     if (mode === 'add-source') intent.workspaceUrlKey = workspaceUrlKey
     beginOAuthState(req.session, intent, { nonce: state })
     req.session.save(() => res.redirect(authorizeUrl))
+  }, {
+    title: 'Continue to Jira',
+    subtitle: 'Harbour will send you to Atlassian to sign in with Jira.',
+    button: 'Continue to Jira',
+    testid: 'continue-jira',
+    unavailable: (req, res) => {
+      if (getMissingJiraOAuthConfig().length === 0) return false
+      notConfigured(res)
+      return true
+    },
   })
 
   /**

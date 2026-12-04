@@ -1,0 +1,3829 @@
+{
+  "full": {
+    "writes": [
+      {
+        "collection": "sessions",
+        "method": "deleteMany",
+        "filter": {
+          "session.accountId": {
+            "$in": [
+              "11111111-aaaa-4aaa-8aaa-111111111111",
+              "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "dispatch-queue",
+        "method": "deleteOne",
+        "filter": {
+          "_id": "dispatch-queue-0025",
+          "urlKey": "acme"
+        }
+      },
+      {
+        "collection": "dispatch-history",
+        "method": "insertOne",
+        "_id": "dispatch-queue-0025"
+      },
+      {
+        "collection": "dispatch-queue",
+        "method": "deleteOne",
+        "filter": {
+          "_id": "dispatch-queue-0027",
+          "urlKey": "shared-ws"
+        }
+      },
+      {
+        "collection": "dispatch-history",
+        "method": "insertOne",
+        "_id": "dispatch-queue-0027"
+      },
+      {
+        "collection": "dispatch-queue",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "dispatch-history",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "task-mode-events",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "close-out-events",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "credential-lifecycle-events",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "workspace-halt",
+        "method": "deleteMany",
+        "filter": {
+          "_id": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "dismissal-suggestions",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "model-routing-log",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "model-routing-presets",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "workspace-change-log",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "foreman-status",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "observation-sessions",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "proxy-events",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "llm-call-log",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "prompt-traces",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "liveness-alarms",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "custom-prompts",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "report-history",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "run-paragraph",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "workspaces",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "task-snapshots",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "observer-shadow-log",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "dispatch-presets",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "run-proposals",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "ship-biscuit-editions",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "collective-characters",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "collective-presets",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "harbour-feedback-tokens",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "kpi-daily-rollup",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "request-usage",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "usage-snapshot-intake",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "local-issues",
+        "method": "deleteMany",
+        "filter": {
+          "scope": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "workspace-preferences",
+        "method": "deleteMany",
+        "filter": {
+          "_id": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "model-routing",
+        "method": "deleteMany",
+        "filter": {
+          "_id": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "harbour-comments",
+        "method": "deleteMany",
+        "filter": {
+          "$or": [
+            {
+              "urlKey": {
+                "$in": [
+                  "acme"
+                ]
+              }
+            },
+            {
+              "_id": {
+                "$regex": "/(?:^acme::)/"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "collection": "task-decisions",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "shelved-rulings",
+        "method": "deleteMany",
+        "filter": {
+          "$or": [
+            {
+              "urlKey": {
+                "$in": [
+                  "acme"
+                ]
+              }
+            },
+            {
+              "_id": {
+                "$regex": "/(?:^acme::)/"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "collection": "records",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "records-refs",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "records-query-log",
+        "method": "deleteMany",
+        "filter": {
+          "urlKey": {
+            "$in": [
+              "acme"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "observer-state",
+        "method": "deleteMany",
+        "filter": {
+          "_id": {
+            "$regex": "/(?:^sweep:v1:acme$|^companion:v1:acme(:proxy)?$)/"
+          }
+        }
+      },
+      {
+        "collection": "recap-cache",
+        "method": "deleteMany",
+        "filter": {
+          "_id": {
+            "$regex": "/(?:^acme:)/"
+          }
+        }
+      },
+      {
+        "collection": "brief-cache",
+        "method": "deleteMany",
+        "filter": {
+          "_id": {
+            "$regex": "/(?:^acme:)/"
+          }
+        }
+      },
+      {
+        "collection": "run-summary-cache",
+        "method": "deleteMany",
+        "filter": {
+          "_id": {
+            "$regex": "/(?:^acme:)/"
+          }
+        }
+      },
+      {
+        "collection": "session-summary-cache",
+        "method": "deleteMany",
+        "filter": {
+          "_id": {
+            "$regex": "/(?:^acme:)/"
+          }
+        }
+      },
+      {
+        "collection": "dispatch-queue",
+        "method": "updateMany",
+        "filter": {
+          "grantDeclaration.ownerAccountId": {
+            "$in": [
+              "11111111-aaaa-4aaa-8aaa-111111111111",
+              "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+            ]
+          }
+        },
+        "update": {
+          "$set": {
+            "grantDeclaration.ownerAccountId": "erased"
+          }
+        }
+      },
+      {
+        "collection": "dispatch-queue",
+        "method": "updateMany",
+        "filter": {
+          "trimHistory.by": {
+            "$in": [
+              "11111111-aaaa-4aaa-8aaa-111111111111",
+              "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+            ]
+          }
+        },
+        "update": {
+          "$set": {
+            "trimHistory.$[e].by": "erased"
+          }
+        }
+      },
+      {
+        "collection": "dispatch-history",
+        "method": "updateMany",
+        "filter": {
+          "dispatchedBy": {
+            "$in": [
+              "11111111-aaaa-4aaa-8aaa-111111111111",
+              "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+            ]
+          }
+        },
+        "update": {
+          "$set": {
+            "dispatchedBy": "erased"
+          }
+        }
+      },
+      {
+        "collection": "dispatch-history",
+        "method": "updateMany",
+        "filter": {
+          "grantDeclaration.ownerAccountId": {
+            "$in": [
+              "11111111-aaaa-4aaa-8aaa-111111111111",
+              "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+            ]
+          }
+        },
+        "update": {
+          "$set": {
+            "grantDeclaration.ownerAccountId": "erased"
+          }
+        }
+      },
+      {
+        "collection": "dispatch-history",
+        "method": "updateMany",
+        "filter": {
+          "trimHistory.by": {
+            "$in": [
+              "11111111-aaaa-4aaa-8aaa-111111111111",
+              "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+            ]
+          }
+        },
+        "update": {
+          "$set": {
+            "trimHistory.$[e].by": "erased"
+          }
+        }
+      },
+      {
+        "collection": "task-mode-events",
+        "method": "updateMany",
+        "filter": {
+          "accountId": {
+            "$in": [
+              "11111111-aaaa-4aaa-8aaa-111111111111",
+              "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+            ]
+          }
+        },
+        "update": {
+          "$set": {
+            "accountId": "erased"
+          }
+        }
+      },
+      {
+        "collection": "close-out-events",
+        "method": "updateMany",
+        "filter": {
+          "accountId": {
+            "$in": [
+              "11111111-aaaa-4aaa-8aaa-111111111111",
+              "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+            ]
+          }
+        },
+        "update": {
+          "$set": {
+            "accountId": "erased"
+          }
+        }
+      },
+      {
+        "collection": "credential-lifecycle-events",
+        "method": "updateMany",
+        "filter": {
+          "accountId": {
+            "$in": [
+              "11111111-aaaa-4aaa-8aaa-111111111111",
+              "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+            ]
+          }
+        },
+        "update": {
+          "$set": {
+            "accountId": "erased"
+          }
+        }
+      },
+      {
+        "collection": "workspace-halt",
+        "method": "updateMany",
+        "filter": {
+          "setBy": {
+            "$in": [
+              "11111111-aaaa-4aaa-8aaa-111111111111",
+              "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+            ]
+          }
+        },
+        "update": {
+          "$set": {
+            "setBy": "erased"
+          }
+        }
+      },
+      {
+        "collection": "dismissal-suggestions",
+        "method": "updateMany",
+        "filter": {
+          "suggestedBy": {
+            "$in": [
+              "11111111-aaaa-4aaa-8aaa-111111111111",
+              "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+            ]
+          }
+        },
+        "update": {
+          "$set": {
+            "suggestedBy": "erased"
+          }
+        }
+      },
+      {
+        "collection": "model-routing-log",
+        "method": "updateMany",
+        "filter": {
+          "actor.id": {
+            "$in": [
+              "11111111-aaaa-4aaa-8aaa-111111111111",
+              "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+            ]
+          }
+        },
+        "update": {
+          "$set": {
+            "actor.id": "erased"
+          }
+        }
+      },
+      {
+        "collection": "model-routing-presets",
+        "method": "updateMany",
+        "filter": {
+          "createdBy": {
+            "$in": [
+              "11111111-aaaa-4aaa-8aaa-111111111111",
+              "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+            ]
+          }
+        },
+        "update": {
+          "$set": {
+            "createdBy": "erased"
+          }
+        }
+      },
+      {
+        "collection": "workspace-change-log",
+        "method": "updateMany",
+        "filter": {
+          "actor.id": {
+            "$in": [
+              "11111111-aaaa-4aaa-8aaa-111111111111",
+              "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+            ]
+          }
+        },
+        "update": {
+          "$set": {
+            "actor.id": "erased"
+          }
+        }
+      },
+      {
+        "collection": "records",
+        "method": "updateMany",
+        "filter": {
+          "by": {
+            "$in": [
+              "person:11111111-aaaa-4aaa-8aaa-111111111111",
+              "person:4444aaaa-bbbb-4bbb-8bbb-222222222222"
+            ]
+          }
+        },
+        "update": {
+          "$set": {
+            "by": "person:erased"
+          }
+        }
+      },
+      {
+        "collection": "records",
+        "method": "updateMany",
+        "filter": {
+          "to": {
+            "$in": [
+              "person:11111111-aaaa-4aaa-8aaa-111111111111",
+              "person:4444aaaa-bbbb-4bbb-8bbb-222222222222"
+            ]
+          }
+        },
+        "update": {
+          "$set": {
+            "to": "person:erased"
+          }
+        }
+      },
+      {
+        "collection": "records-query-log",
+        "method": "updateMany",
+        "filter": {
+          "by": {
+            "$in": [
+              "person:11111111-aaaa-4aaa-8aaa-111111111111",
+              "person:4444aaaa-bbbb-4bbb-8bbb-222222222222"
+            ]
+          }
+        },
+        "update": {
+          "$set": {
+            "by": "person:erased"
+          }
+        }
+      },
+      {
+        "collection": "owner-credentials",
+        "method": "deleteMany",
+        "filter": {
+          "$or": [
+            {
+              "accountId": {
+                "$in": [
+                  "11111111-aaaa-4aaa-8aaa-111111111111",
+                  "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+                ]
+              }
+            },
+            {
+              "_id": {
+                "$regex": "/^(?:11111111-aaaa-4aaa-8aaa-111111111111|4444aaaa-bbbb-4bbb-8bbb-222222222222)::/"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "collection": "connections",
+        "method": "deleteMany",
+        "filter": {
+          "$or": [
+            {
+              "accountId": {
+                "$in": [
+                  "11111111-aaaa-4aaa-8aaa-111111111111",
+                  "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+                ]
+              }
+            },
+            {
+              "_id": {
+                "$regex": "/^(?:11111111-aaaa-4aaa-8aaa-111111111111|4444aaaa-bbbb-4bbb-8bbb-222222222222)::/"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "collection": "user-preferences",
+        "method": "deleteMany",
+        "filter": {
+          "_id": {
+            "$in": [
+              "11111111-aaaa-4aaa-8aaa-111111111111",
+              "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "saved-chats",
+        "method": "deleteMany",
+        "filter": {
+          "accountId": {
+            "$in": [
+              "11111111-aaaa-4aaa-8aaa-111111111111",
+              "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "proxy-tokens",
+        "method": "deleteMany",
+        "filter": {
+          "createdBy": {
+            "$in": [
+              "11111111-aaaa-4aaa-8aaa-111111111111",
+              "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "dispatch-tokens",
+        "method": "deleteMany",
+        "filter": {
+          "createdBy": {
+            "$in": [
+              "11111111-aaaa-4aaa-8aaa-111111111111",
+              "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "task_share_links",
+        "method": "deleteMany",
+        "filter": {
+          "ownerAccountId": {
+            "$in": [
+              "11111111-aaaa-4aaa-8aaa-111111111111",
+              "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "email-magic-links",
+        "method": "deleteMany",
+        "filter": {
+          "$or": [
+            {
+              "linkToAccountId": {
+                "$in": [
+                  "11111111-aaaa-4aaa-8aaa-111111111111",
+                  "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+                ]
+              }
+            },
+            {
+              "emailNorm": {
+                "$in": [
+                  "alias-only@example.test",
+                  "person@example.test"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "collection": "account-merge-events",
+        "method": "deleteMany",
+        "filter": {
+          "$or": [
+            {
+              "canonicalId": {
+                "$in": [
+                  "11111111-aaaa-4aaa-8aaa-111111111111",
+                  "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+                ]
+              }
+            },
+            {
+              "mergedId": {
+                "$in": [
+                  "11111111-aaaa-4aaa-8aaa-111111111111",
+                  "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "collection": "account-workspaces",
+        "method": "deleteMany",
+        "filter": {
+          "accountId": {
+            "$in": [
+              "11111111-aaaa-4aaa-8aaa-111111111111",
+              "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "accounts",
+        "method": "deleteOne",
+        "filter": {
+          "_id": "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+        }
+      },
+      {
+        "collection": "accounts",
+        "method": "deleteOne",
+        "filter": {
+          "_id": "11111111-aaaa-4aaa-8aaa-111111111111"
+        }
+      }
+    ],
+    "steps": [
+      "sessions",
+      "cancel",
+      "workspace-data",
+      "anonymise",
+      "group-rows",
+      "settle",
+      "gate",
+      "account-deleted:{\"id\":\"4444aaaa\"}",
+      "account-deleted:{\"id\":\"11111111\"}"
+    ],
+    "receipt": {
+      "level": "full",
+      "planId": "15aa6e52",
+      "canonicalId": "11111111-aaaa-4aaa-8aaa-111111111111",
+      "accounts": [
+        "11111111",
+        "4444aaaa"
+      ],
+      "removed": {
+        "sessions": 1,
+        "dispatch-history": 2,
+        "task-mode-events": 1,
+        "close-out-events": 1,
+        "credential-lifecycle-events": 1,
+        "workspace-halt": 1,
+        "dismissal-suggestions": 1,
+        "model-routing-log": 1,
+        "model-routing-presets": 1,
+        "workspace-change-log": 1,
+        "foreman-status": 1,
+        "observation-sessions": 1,
+        "proxy-events": 1,
+        "llm-call-log": 1,
+        "prompt-traces": 1,
+        "liveness-alarms": 1,
+        "custom-prompts": 1,
+        "report-history": 1,
+        "run-paragraph": 1,
+        "workspaces": 1,
+        "task-snapshots": 1,
+        "observer-shadow-log": 1,
+        "dispatch-presets": 1,
+        "run-proposals": 1,
+        "ship-biscuit-editions": 1,
+        "collective-characters": 1,
+        "collective-presets": 1,
+        "harbour-feedback-tokens": 1,
+        "kpi-daily-rollup": 1,
+        "request-usage": 1,
+        "usage-snapshot-intake": 1,
+        "local-issues": 1,
+        "workspace-preferences": 1,
+        "model-routing": 1,
+        "harbour-comments": 1,
+        "task-decisions": 1,
+        "shelved-rulings": 1,
+        "records": 1,
+        "records-refs": 1,
+        "records-query-log": 1,
+        "observer-state": 1,
+        "recap-cache": 1,
+        "brief-cache": 1,
+        "run-summary-cache": 1,
+        "session-summary-cache": 1,
+        "owner-credentials": 1,
+        "connections": 2,
+        "user-preferences": 1,
+        "saved-chats": 1,
+        "proxy-tokens": 1,
+        "dispatch-tokens": 1,
+        "task_share_links": 1,
+        "email-magic-links": 1,
+        "account-merge-events": 1,
+        "account-workspaces": 2,
+        "accounts": 2
+      },
+      "anonymised": {
+        "dispatch-history": 2,
+        "task-mode-events": 1,
+        "close-out-events": 1,
+        "credential-lifecycle-events": 1,
+        "workspace-halt": 1,
+        "dismissal-suggestions": 1,
+        "model-routing-log": 1,
+        "model-routing-presets": 1,
+        "workspace-change-log": 1,
+        "records": 1,
+        "records-query-log": 1
+      },
+      "cancelled": 2,
+      "after": {
+        "total": 0,
+        "counts": {}
+      },
+      "residual": false
+    }
+  },
+  "standard": {
+    "writes": [
+      {
+        "collection": "sessions",
+        "method": "deleteMany",
+        "filter": {
+          "session.accountId": {
+            "$in": [
+              "11111111-aaaa-4aaa-8aaa-111111111111",
+              "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "dispatch-queue",
+        "method": "deleteOne",
+        "filter": {
+          "_id": "dispatch-queue-0025",
+          "urlKey": "acme"
+        }
+      },
+      {
+        "collection": "dispatch-history",
+        "method": "insertOne",
+        "_id": "dispatch-queue-0025"
+      },
+      {
+        "collection": "dispatch-queue",
+        "method": "deleteOne",
+        "filter": {
+          "_id": "dispatch-queue-0027",
+          "urlKey": "shared-ws"
+        }
+      },
+      {
+        "collection": "dispatch-history",
+        "method": "insertOne",
+        "_id": "dispatch-queue-0027"
+      },
+      {
+        "collection": "owner-credentials",
+        "method": "deleteMany",
+        "filter": {
+          "$or": [
+            {
+              "accountId": {
+                "$in": [
+                  "11111111-aaaa-4aaa-8aaa-111111111111",
+                  "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+                ]
+              }
+            },
+            {
+              "_id": {
+                "$regex": "/^(?:11111111-aaaa-4aaa-8aaa-111111111111|4444aaaa-bbbb-4bbb-8bbb-222222222222)::/"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "collection": "connections",
+        "method": "deleteMany",
+        "filter": {
+          "$or": [
+            {
+              "accountId": {
+                "$in": [
+                  "11111111-aaaa-4aaa-8aaa-111111111111",
+                  "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+                ]
+              }
+            },
+            {
+              "_id": {
+                "$regex": "/^(?:11111111-aaaa-4aaa-8aaa-111111111111|4444aaaa-bbbb-4bbb-8bbb-222222222222)::/"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "collection": "user-preferences",
+        "method": "deleteMany",
+        "filter": {
+          "_id": {
+            "$in": [
+              "11111111-aaaa-4aaa-8aaa-111111111111",
+              "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "saved-chats",
+        "method": "deleteMany",
+        "filter": {
+          "accountId": {
+            "$in": [
+              "11111111-aaaa-4aaa-8aaa-111111111111",
+              "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "proxy-tokens",
+        "method": "deleteMany",
+        "filter": {
+          "createdBy": {
+            "$in": [
+              "11111111-aaaa-4aaa-8aaa-111111111111",
+              "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "dispatch-tokens",
+        "method": "deleteMany",
+        "filter": {
+          "createdBy": {
+            "$in": [
+              "11111111-aaaa-4aaa-8aaa-111111111111",
+              "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "task_share_links",
+        "method": "deleteMany",
+        "filter": {
+          "ownerAccountId": {
+            "$in": [
+              "11111111-aaaa-4aaa-8aaa-111111111111",
+              "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "email-magic-links",
+        "method": "deleteMany",
+        "filter": {
+          "$or": [
+            {
+              "linkToAccountId": {
+                "$in": [
+                  "11111111-aaaa-4aaa-8aaa-111111111111",
+                  "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+                ]
+              }
+            },
+            {
+              "emailNorm": {
+                "$in": [
+                  "alias-only@example.test",
+                  "person@example.test"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "collection": "account-workspaces",
+        "method": "deleteMany",
+        "filter": {
+          "accountId": {
+            "$in": [
+              "11111111-aaaa-4aaa-8aaa-111111111111",
+              "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+            ]
+          }
+        }
+      },
+      {
+        "collection": "accounts",
+        "method": "deleteOne",
+        "filter": {
+          "_id": "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+        }
+      },
+      {
+        "collection": "accounts",
+        "method": "deleteOne",
+        "filter": {
+          "_id": "11111111-aaaa-4aaa-8aaa-111111111111"
+        }
+      }
+    ],
+    "steps": [
+      "sessions",
+      "cancel",
+      "workspace-data",
+      "anonymise",
+      "group-rows",
+      "settle",
+      "gate",
+      "account-deleted:{\"id\":\"4444aaaa\"}",
+      "account-deleted:{\"id\":\"11111111\"}"
+    ],
+    "receipt": {
+      "level": "standard",
+      "planId": "1d762716",
+      "canonicalId": "11111111-aaaa-4aaa-8aaa-111111111111",
+      "accounts": [
+        "11111111",
+        "4444aaaa"
+      ],
+      "removed": {
+        "sessions": 1,
+        "owner-credentials": 1,
+        "connections": 2,
+        "user-preferences": 1,
+        "saved-chats": 1,
+        "proxy-tokens": 1,
+        "dispatch-tokens": 1,
+        "task_share_links": 1,
+        "email-magic-links": 1,
+        "account-workspaces": 2,
+        "accounts": 2
+      },
+      "anonymised": {},
+      "cancelled": 2,
+      "after": {
+        "total": 0,
+        "counts": {}
+      },
+      "residual": false
+    }
+  },
+  "failures": {
+    "sessions step": {
+      "writes": [],
+      "steps": [],
+      "error": {
+        "name": "ErasureError",
+        "code": "DRIVER_ERROR",
+        "step": "sessions",
+        "collection": "sessions",
+        "message": "DRIVER_ERROR: collection sessions: driver MongoServerError 11600: step sessions: resume with: --account-id 11111111-aaaa-4aaa-8aaa-111111111111 --level full"
+      }
+    },
+    "workspace-data step": {
+      "writes": [
+        {
+          "collection": "sessions",
+          "method": "deleteMany",
+          "filter": {
+            "session.accountId": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "dispatch-queue",
+          "method": "deleteOne",
+          "filter": {
+            "_id": "dispatch-queue-0025",
+            "urlKey": "acme"
+          }
+        },
+        {
+          "collection": "dispatch-history",
+          "method": "insertOne",
+          "_id": "dispatch-queue-0025"
+        },
+        {
+          "collection": "dispatch-queue",
+          "method": "deleteOne",
+          "filter": {
+            "_id": "dispatch-queue-0027",
+            "urlKey": "shared-ws"
+          }
+        },
+        {
+          "collection": "dispatch-history",
+          "method": "insertOne",
+          "_id": "dispatch-queue-0027"
+        },
+        {
+          "collection": "dispatch-queue",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "dispatch-history",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "task-mode-events",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "close-out-events",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "credential-lifecycle-events",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "workspace-halt",
+          "method": "deleteMany",
+          "filter": {
+            "_id": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "dismissal-suggestions",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "model-routing-log",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "model-routing-presets",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "workspace-change-log",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "foreman-status",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "observation-sessions",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "proxy-events",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "llm-call-log",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "prompt-traces",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "liveness-alarms",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "custom-prompts",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "report-history",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "run-paragraph",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "workspaces",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "task-snapshots",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "observer-shadow-log",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "dispatch-presets",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "run-proposals",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "ship-biscuit-editions",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "collective-characters",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "collective-presets",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "harbour-feedback-tokens",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "kpi-daily-rollup",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "request-usage",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "usage-snapshot-intake",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        }
+      ],
+      "steps": [
+        "sessions",
+        "cancel"
+      ],
+      "error": {
+        "name": "ErasureError",
+        "code": "DRIVER_ERROR",
+        "step": "workspace-data",
+        "collection": "local-issues",
+        "message": "DRIVER_ERROR: collection local-issues: driver MongoServerError 11600: step workspace-data: resume with: --account-id 11111111-aaaa-4aaa-8aaa-111111111111 --level full"
+      }
+    },
+    "group-rows step": {
+      "writes": [
+        {
+          "collection": "sessions",
+          "method": "deleteMany",
+          "filter": {
+            "session.accountId": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "dispatch-queue",
+          "method": "deleteOne",
+          "filter": {
+            "_id": "dispatch-queue-0025",
+            "urlKey": "acme"
+          }
+        },
+        {
+          "collection": "dispatch-history",
+          "method": "insertOne",
+          "_id": "dispatch-queue-0025"
+        },
+        {
+          "collection": "dispatch-queue",
+          "method": "deleteOne",
+          "filter": {
+            "_id": "dispatch-queue-0027",
+            "urlKey": "shared-ws"
+          }
+        },
+        {
+          "collection": "dispatch-history",
+          "method": "insertOne",
+          "_id": "dispatch-queue-0027"
+        },
+        {
+          "collection": "owner-credentials",
+          "method": "deleteMany",
+          "filter": {
+            "$or": [
+              {
+                "accountId": {
+                  "$in": [
+                    "11111111-aaaa-4aaa-8aaa-111111111111",
+                    "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+                  ]
+                }
+              },
+              {
+                "_id": {
+                  "$regex": "/^(?:11111111-aaaa-4aaa-8aaa-111111111111|4444aaaa-bbbb-4bbb-8bbb-222222222222)::/"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "collection": "connections",
+          "method": "deleteMany",
+          "filter": {
+            "$or": [
+              {
+                "accountId": {
+                  "$in": [
+                    "11111111-aaaa-4aaa-8aaa-111111111111",
+                    "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+                  ]
+                }
+              },
+              {
+                "_id": {
+                  "$regex": "/^(?:11111111-aaaa-4aaa-8aaa-111111111111|4444aaaa-bbbb-4bbb-8bbb-222222222222)::/"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "collection": "user-preferences",
+          "method": "deleteMany",
+          "filter": {
+            "_id": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "saved-chats",
+          "method": "deleteMany",
+          "filter": {
+            "accountId": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          }
+        }
+      ],
+      "steps": [
+        "sessions",
+        "cancel",
+        "workspace-data",
+        "anonymise"
+      ],
+      "error": {
+        "name": "ErasureError",
+        "code": "DRIVER_ERROR",
+        "step": "group-rows",
+        "collection": "proxy-tokens",
+        "message": "DRIVER_ERROR: collection proxy-tokens: driver MongoServerError 11600: step group-rows: resume with: --account-id 11111111-aaaa-4aaa-8aaa-111111111111 --level standard"
+      }
+    },
+    "group-rows step, the edges": {
+      "writes": [
+        {
+          "collection": "sessions",
+          "method": "deleteMany",
+          "filter": {
+            "session.accountId": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "dispatch-queue",
+          "method": "deleteOne",
+          "filter": {
+            "_id": "dispatch-queue-0025",
+            "urlKey": "acme"
+          }
+        },
+        {
+          "collection": "dispatch-history",
+          "method": "insertOne",
+          "_id": "dispatch-queue-0025"
+        },
+        {
+          "collection": "dispatch-queue",
+          "method": "deleteOne",
+          "filter": {
+            "_id": "dispatch-queue-0027",
+            "urlKey": "shared-ws"
+          }
+        },
+        {
+          "collection": "dispatch-history",
+          "method": "insertOne",
+          "_id": "dispatch-queue-0027"
+        },
+        {
+          "collection": "dispatch-queue",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "dispatch-history",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "task-mode-events",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "close-out-events",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "credential-lifecycle-events",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "workspace-halt",
+          "method": "deleteMany",
+          "filter": {
+            "_id": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "dismissal-suggestions",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "model-routing-log",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "model-routing-presets",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "workspace-change-log",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "foreman-status",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "observation-sessions",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "proxy-events",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "llm-call-log",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "prompt-traces",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "liveness-alarms",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "custom-prompts",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "report-history",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "run-paragraph",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "workspaces",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "task-snapshots",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "observer-shadow-log",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "dispatch-presets",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "run-proposals",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "ship-biscuit-editions",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "collective-characters",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "collective-presets",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "harbour-feedback-tokens",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "kpi-daily-rollup",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "request-usage",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "usage-snapshot-intake",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "local-issues",
+          "method": "deleteMany",
+          "filter": {
+            "scope": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "workspace-preferences",
+          "method": "deleteMany",
+          "filter": {
+            "_id": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "model-routing",
+          "method": "deleteMany",
+          "filter": {
+            "_id": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "harbour-comments",
+          "method": "deleteMany",
+          "filter": {
+            "$or": [
+              {
+                "urlKey": {
+                  "$in": [
+                    "acme"
+                  ]
+                }
+              },
+              {
+                "_id": {
+                  "$regex": "/(?:^acme::)/"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "collection": "task-decisions",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "shelved-rulings",
+          "method": "deleteMany",
+          "filter": {
+            "$or": [
+              {
+                "urlKey": {
+                  "$in": [
+                    "acme"
+                  ]
+                }
+              },
+              {
+                "_id": {
+                  "$regex": "/(?:^acme::)/"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "collection": "records",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "records-refs",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "records-query-log",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "observer-state",
+          "method": "deleteMany",
+          "filter": {
+            "_id": {
+              "$regex": "/(?:^sweep:v1:acme$|^companion:v1:acme(:proxy)?$)/"
+            }
+          }
+        },
+        {
+          "collection": "recap-cache",
+          "method": "deleteMany",
+          "filter": {
+            "_id": {
+              "$regex": "/(?:^acme:)/"
+            }
+          }
+        },
+        {
+          "collection": "brief-cache",
+          "method": "deleteMany",
+          "filter": {
+            "_id": {
+              "$regex": "/(?:^acme:)/"
+            }
+          }
+        },
+        {
+          "collection": "run-summary-cache",
+          "method": "deleteMany",
+          "filter": {
+            "_id": {
+              "$regex": "/(?:^acme:)/"
+            }
+          }
+        },
+        {
+          "collection": "session-summary-cache",
+          "method": "deleteMany",
+          "filter": {
+            "_id": {
+              "$regex": "/(?:^acme:)/"
+            }
+          }
+        },
+        {
+          "collection": "dispatch-queue",
+          "method": "updateMany",
+          "filter": {
+            "grantDeclaration.ownerAccountId": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "grantDeclaration.ownerAccountId": "erased"
+            }
+          }
+        },
+        {
+          "collection": "dispatch-queue",
+          "method": "updateMany",
+          "filter": {
+            "trimHistory.by": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "trimHistory.$[e].by": "erased"
+            }
+          }
+        },
+        {
+          "collection": "dispatch-history",
+          "method": "updateMany",
+          "filter": {
+            "dispatchedBy": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "dispatchedBy": "erased"
+            }
+          }
+        },
+        {
+          "collection": "dispatch-history",
+          "method": "updateMany",
+          "filter": {
+            "grantDeclaration.ownerAccountId": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "grantDeclaration.ownerAccountId": "erased"
+            }
+          }
+        },
+        {
+          "collection": "dispatch-history",
+          "method": "updateMany",
+          "filter": {
+            "trimHistory.by": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "trimHistory.$[e].by": "erased"
+            }
+          }
+        },
+        {
+          "collection": "task-mode-events",
+          "method": "updateMany",
+          "filter": {
+            "accountId": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "accountId": "erased"
+            }
+          }
+        },
+        {
+          "collection": "close-out-events",
+          "method": "updateMany",
+          "filter": {
+            "accountId": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "accountId": "erased"
+            }
+          }
+        },
+        {
+          "collection": "credential-lifecycle-events",
+          "method": "updateMany",
+          "filter": {
+            "accountId": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "accountId": "erased"
+            }
+          }
+        },
+        {
+          "collection": "workspace-halt",
+          "method": "updateMany",
+          "filter": {
+            "setBy": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "setBy": "erased"
+            }
+          }
+        },
+        {
+          "collection": "dismissal-suggestions",
+          "method": "updateMany",
+          "filter": {
+            "suggestedBy": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "suggestedBy": "erased"
+            }
+          }
+        },
+        {
+          "collection": "model-routing-log",
+          "method": "updateMany",
+          "filter": {
+            "actor.id": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "actor.id": "erased"
+            }
+          }
+        },
+        {
+          "collection": "model-routing-presets",
+          "method": "updateMany",
+          "filter": {
+            "createdBy": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "createdBy": "erased"
+            }
+          }
+        },
+        {
+          "collection": "workspace-change-log",
+          "method": "updateMany",
+          "filter": {
+            "actor.id": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "actor.id": "erased"
+            }
+          }
+        },
+        {
+          "collection": "records",
+          "method": "updateMany",
+          "filter": {
+            "by": {
+              "$in": [
+                "person:11111111-aaaa-4aaa-8aaa-111111111111",
+                "person:4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "by": "person:erased"
+            }
+          }
+        },
+        {
+          "collection": "records",
+          "method": "updateMany",
+          "filter": {
+            "to": {
+              "$in": [
+                "person:11111111-aaaa-4aaa-8aaa-111111111111",
+                "person:4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "to": "person:erased"
+            }
+          }
+        },
+        {
+          "collection": "records-query-log",
+          "method": "updateMany",
+          "filter": {
+            "by": {
+              "$in": [
+                "person:11111111-aaaa-4aaa-8aaa-111111111111",
+                "person:4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "by": "person:erased"
+            }
+          }
+        },
+        {
+          "collection": "owner-credentials",
+          "method": "deleteMany",
+          "filter": {
+            "$or": [
+              {
+                "accountId": {
+                  "$in": [
+                    "11111111-aaaa-4aaa-8aaa-111111111111",
+                    "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+                  ]
+                }
+              },
+              {
+                "_id": {
+                  "$regex": "/^(?:11111111-aaaa-4aaa-8aaa-111111111111|4444aaaa-bbbb-4bbb-8bbb-222222222222)::/"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "collection": "connections",
+          "method": "deleteMany",
+          "filter": {
+            "$or": [
+              {
+                "accountId": {
+                  "$in": [
+                    "11111111-aaaa-4aaa-8aaa-111111111111",
+                    "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+                  ]
+                }
+              },
+              {
+                "_id": {
+                  "$regex": "/^(?:11111111-aaaa-4aaa-8aaa-111111111111|4444aaaa-bbbb-4bbb-8bbb-222222222222)::/"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "collection": "user-preferences",
+          "method": "deleteMany",
+          "filter": {
+            "_id": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "saved-chats",
+          "method": "deleteMany",
+          "filter": {
+            "accountId": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "proxy-tokens",
+          "method": "deleteMany",
+          "filter": {
+            "createdBy": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "dispatch-tokens",
+          "method": "deleteMany",
+          "filter": {
+            "createdBy": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "task_share_links",
+          "method": "deleteMany",
+          "filter": {
+            "ownerAccountId": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "email-magic-links",
+          "method": "deleteMany",
+          "filter": {
+            "$or": [
+              {
+                "linkToAccountId": {
+                  "$in": [
+                    "11111111-aaaa-4aaa-8aaa-111111111111",
+                    "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+                  ]
+                }
+              },
+              {
+                "emailNorm": {
+                  "$in": [
+                    "alias-only@example.test",
+                    "person@example.test"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "collection": "account-merge-events",
+          "method": "deleteMany",
+          "filter": {
+            "$or": [
+              {
+                "canonicalId": {
+                  "$in": [
+                    "11111111-aaaa-4aaa-8aaa-111111111111",
+                    "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+                  ]
+                }
+              },
+              {
+                "mergedId": {
+                  "$in": [
+                    "11111111-aaaa-4aaa-8aaa-111111111111",
+                    "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        "sessions",
+        "cancel",
+        "workspace-data",
+        "anonymise"
+      ],
+      "error": {
+        "name": "ErasureError",
+        "code": "DRIVER_ERROR",
+        "step": "group-rows",
+        "collection": "account-workspaces",
+        "message": "DRIVER_ERROR: collection account-workspaces: driver MongoServerError 11600: step group-rows: resume with: --account-id 11111111-aaaa-4aaa-8aaa-111111111111 --level full"
+      }
+    },
+    "accounts step": {
+      "writes": [
+        {
+          "collection": "sessions",
+          "method": "deleteMany",
+          "filter": {
+            "session.accountId": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "dispatch-queue",
+          "method": "deleteOne",
+          "filter": {
+            "_id": "dispatch-queue-0025",
+            "urlKey": "acme"
+          }
+        },
+        {
+          "collection": "dispatch-history",
+          "method": "insertOne",
+          "_id": "dispatch-queue-0025"
+        },
+        {
+          "collection": "dispatch-queue",
+          "method": "deleteOne",
+          "filter": {
+            "_id": "dispatch-queue-0027",
+            "urlKey": "shared-ws"
+          }
+        },
+        {
+          "collection": "dispatch-history",
+          "method": "insertOne",
+          "_id": "dispatch-queue-0027"
+        },
+        {
+          "collection": "dispatch-queue",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "dispatch-history",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "task-mode-events",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "close-out-events",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "credential-lifecycle-events",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "workspace-halt",
+          "method": "deleteMany",
+          "filter": {
+            "_id": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "dismissal-suggestions",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "model-routing-log",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "model-routing-presets",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "workspace-change-log",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "foreman-status",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "observation-sessions",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "proxy-events",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "llm-call-log",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "prompt-traces",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "liveness-alarms",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "custom-prompts",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "report-history",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "run-paragraph",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "workspaces",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "task-snapshots",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "observer-shadow-log",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "dispatch-presets",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "run-proposals",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "ship-biscuit-editions",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "collective-characters",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "collective-presets",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "harbour-feedback-tokens",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "kpi-daily-rollup",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "request-usage",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "usage-snapshot-intake",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "local-issues",
+          "method": "deleteMany",
+          "filter": {
+            "scope": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "workspace-preferences",
+          "method": "deleteMany",
+          "filter": {
+            "_id": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "model-routing",
+          "method": "deleteMany",
+          "filter": {
+            "_id": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "harbour-comments",
+          "method": "deleteMany",
+          "filter": {
+            "$or": [
+              {
+                "urlKey": {
+                  "$in": [
+                    "acme"
+                  ]
+                }
+              },
+              {
+                "_id": {
+                  "$regex": "/(?:^acme::)/"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "collection": "task-decisions",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "shelved-rulings",
+          "method": "deleteMany",
+          "filter": {
+            "$or": [
+              {
+                "urlKey": {
+                  "$in": [
+                    "acme"
+                  ]
+                }
+              },
+              {
+                "_id": {
+                  "$regex": "/(?:^acme::)/"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "collection": "records",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "records-refs",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "records-query-log",
+          "method": "deleteMany",
+          "filter": {
+            "urlKey": {
+              "$in": [
+                "acme"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "observer-state",
+          "method": "deleteMany",
+          "filter": {
+            "_id": {
+              "$regex": "/(?:^sweep:v1:acme$|^companion:v1:acme(:proxy)?$)/"
+            }
+          }
+        },
+        {
+          "collection": "recap-cache",
+          "method": "deleteMany",
+          "filter": {
+            "_id": {
+              "$regex": "/(?:^acme:)/"
+            }
+          }
+        },
+        {
+          "collection": "brief-cache",
+          "method": "deleteMany",
+          "filter": {
+            "_id": {
+              "$regex": "/(?:^acme:)/"
+            }
+          }
+        },
+        {
+          "collection": "run-summary-cache",
+          "method": "deleteMany",
+          "filter": {
+            "_id": {
+              "$regex": "/(?:^acme:)/"
+            }
+          }
+        },
+        {
+          "collection": "session-summary-cache",
+          "method": "deleteMany",
+          "filter": {
+            "_id": {
+              "$regex": "/(?:^acme:)/"
+            }
+          }
+        },
+        {
+          "collection": "dispatch-queue",
+          "method": "updateMany",
+          "filter": {
+            "grantDeclaration.ownerAccountId": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "grantDeclaration.ownerAccountId": "erased"
+            }
+          }
+        },
+        {
+          "collection": "dispatch-queue",
+          "method": "updateMany",
+          "filter": {
+            "trimHistory.by": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "trimHistory.$[e].by": "erased"
+            }
+          }
+        },
+        {
+          "collection": "dispatch-history",
+          "method": "updateMany",
+          "filter": {
+            "dispatchedBy": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "dispatchedBy": "erased"
+            }
+          }
+        },
+        {
+          "collection": "dispatch-history",
+          "method": "updateMany",
+          "filter": {
+            "grantDeclaration.ownerAccountId": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "grantDeclaration.ownerAccountId": "erased"
+            }
+          }
+        },
+        {
+          "collection": "dispatch-history",
+          "method": "updateMany",
+          "filter": {
+            "trimHistory.by": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "trimHistory.$[e].by": "erased"
+            }
+          }
+        },
+        {
+          "collection": "task-mode-events",
+          "method": "updateMany",
+          "filter": {
+            "accountId": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "accountId": "erased"
+            }
+          }
+        },
+        {
+          "collection": "close-out-events",
+          "method": "updateMany",
+          "filter": {
+            "accountId": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "accountId": "erased"
+            }
+          }
+        },
+        {
+          "collection": "credential-lifecycle-events",
+          "method": "updateMany",
+          "filter": {
+            "accountId": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "accountId": "erased"
+            }
+          }
+        },
+        {
+          "collection": "workspace-halt",
+          "method": "updateMany",
+          "filter": {
+            "setBy": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "setBy": "erased"
+            }
+          }
+        },
+        {
+          "collection": "dismissal-suggestions",
+          "method": "updateMany",
+          "filter": {
+            "suggestedBy": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "suggestedBy": "erased"
+            }
+          }
+        },
+        {
+          "collection": "model-routing-log",
+          "method": "updateMany",
+          "filter": {
+            "actor.id": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "actor.id": "erased"
+            }
+          }
+        },
+        {
+          "collection": "model-routing-presets",
+          "method": "updateMany",
+          "filter": {
+            "createdBy": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "createdBy": "erased"
+            }
+          }
+        },
+        {
+          "collection": "workspace-change-log",
+          "method": "updateMany",
+          "filter": {
+            "actor.id": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "actor.id": "erased"
+            }
+          }
+        },
+        {
+          "collection": "records",
+          "method": "updateMany",
+          "filter": {
+            "by": {
+              "$in": [
+                "person:11111111-aaaa-4aaa-8aaa-111111111111",
+                "person:4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "by": "person:erased"
+            }
+          }
+        },
+        {
+          "collection": "records",
+          "method": "updateMany",
+          "filter": {
+            "to": {
+              "$in": [
+                "person:11111111-aaaa-4aaa-8aaa-111111111111",
+                "person:4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "to": "person:erased"
+            }
+          }
+        },
+        {
+          "collection": "records-query-log",
+          "method": "updateMany",
+          "filter": {
+            "by": {
+              "$in": [
+                "person:11111111-aaaa-4aaa-8aaa-111111111111",
+                "person:4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          },
+          "update": {
+            "$set": {
+              "by": "person:erased"
+            }
+          }
+        },
+        {
+          "collection": "owner-credentials",
+          "method": "deleteMany",
+          "filter": {
+            "$or": [
+              {
+                "accountId": {
+                  "$in": [
+                    "11111111-aaaa-4aaa-8aaa-111111111111",
+                    "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+                  ]
+                }
+              },
+              {
+                "_id": {
+                  "$regex": "/^(?:11111111-aaaa-4aaa-8aaa-111111111111|4444aaaa-bbbb-4bbb-8bbb-222222222222)::/"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "collection": "connections",
+          "method": "deleteMany",
+          "filter": {
+            "$or": [
+              {
+                "accountId": {
+                  "$in": [
+                    "11111111-aaaa-4aaa-8aaa-111111111111",
+                    "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+                  ]
+                }
+              },
+              {
+                "_id": {
+                  "$regex": "/^(?:11111111-aaaa-4aaa-8aaa-111111111111|4444aaaa-bbbb-4bbb-8bbb-222222222222)::/"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "collection": "user-preferences",
+          "method": "deleteMany",
+          "filter": {
+            "_id": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "saved-chats",
+          "method": "deleteMany",
+          "filter": {
+            "accountId": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "proxy-tokens",
+          "method": "deleteMany",
+          "filter": {
+            "createdBy": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "dispatch-tokens",
+          "method": "deleteMany",
+          "filter": {
+            "createdBy": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "task_share_links",
+          "method": "deleteMany",
+          "filter": {
+            "ownerAccountId": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          }
+        },
+        {
+          "collection": "email-magic-links",
+          "method": "deleteMany",
+          "filter": {
+            "$or": [
+              {
+                "linkToAccountId": {
+                  "$in": [
+                    "11111111-aaaa-4aaa-8aaa-111111111111",
+                    "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+                  ]
+                }
+              },
+              {
+                "emailNorm": {
+                  "$in": [
+                    "alias-only@example.test",
+                    "person@example.test"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "collection": "account-merge-events",
+          "method": "deleteMany",
+          "filter": {
+            "$or": [
+              {
+                "canonicalId": {
+                  "$in": [
+                    "11111111-aaaa-4aaa-8aaa-111111111111",
+                    "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+                  ]
+                }
+              },
+              {
+                "mergedId": {
+                  "$in": [
+                    "11111111-aaaa-4aaa-8aaa-111111111111",
+                    "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "collection": "account-workspaces",
+          "method": "deleteMany",
+          "filter": {
+            "accountId": {
+              "$in": [
+                "11111111-aaaa-4aaa-8aaa-111111111111",
+                "4444aaaa-bbbb-4bbb-8bbb-222222222222"
+              ]
+            }
+          }
+        }
+      ],
+      "steps": [
+        "sessions",
+        "cancel",
+        "workspace-data",
+        "anonymise",
+        "group-rows",
+        "settle",
+        "gate"
+      ],
+      "error": {
+        "name": "ErasureError",
+        "code": "DRIVER_ERROR",
+        "step": "accounts",
+        "collection": "accounts",
+        "message": "DRIVER_ERROR: collection accounts: driver MongoServerError 11600: step accounts: resume with: --account-id 11111111-aaaa-4aaa-8aaa-111111111111 --level full"
+      }
+    }
+  }
+}

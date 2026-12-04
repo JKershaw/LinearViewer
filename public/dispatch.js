@@ -238,7 +238,7 @@ async function dispatchPageCustomPrompt({ urlKey, prompt, target, kind, promptNa
     refreshQueueList(urlKey)
   } catch (e) {
     if (e && e.status === 401) {
-      window.location.href = '/logout'
+      window.signOutAndLeave('/')
       return
     }
     console.error('Failed to dispatch custom prompt:', e)

@@ -54,10 +54,10 @@ describe('GET /account', () => {
     assert.match(res.text, /data-testid="account-home"/);
     assert.match(res.text, /data-testid="account-home-email">Signed in as home@x\.io</);
     assert.match(res.text, /data-testid="account-home-add-linear"[^>]*>Connect Linear</);
-    assert.match(res.text, /href="\/auth\/linear"/);
+    assert.match(res.text, /action="\/auth\/linear"/);
     assert.match(res.text, /<form action="\/workspace\/new" method="POST" class="plain-form">/);
     assert.match(res.text, /<input name="name" type="text" class="token-label-input" aria-label="Workspace name" value="" placeholder="Local Workspace" maxlength="50">/);
-    assert.match(res.text, /href="\/logout"[^>]*data-testid="account-home-logout"/);
+    assert.match(res.text, /action="\/logout"[^]*?data-testid="account-home-logout"/);
     assert.match(res.text, /data-testid="account-home-c6">Workspaces don&#039;t follow you to a new device yet: reconnect a source here\.</);
   });
 
@@ -192,7 +192,7 @@ describe('source CTAs follow the registry and each provider\'s own isConfigured(
     assert.strictEqual(ctas.find(c => c.name === 'jira').href, '/auth/jira/oauth?mode=new');
     const html = renderAccountHomePage({ emails: ['a@x.io'] });
     assert.match(html, /data-testid="account-home-add-github"/);
-    assert.match(html, /href="\/auth\/jira\/oauth\?mode=new"/);
+    assert.match(html, /action="\/auth\/jira\/oauth\?mode=new"/);
   });
 });
 

@@ -73,7 +73,7 @@ describe('LIN-1892 S2-1: connecting GitHub from /account (zero workspaces) reuse
   });
 
   test('flow start: accountId with zero workspaces + mode=new does NOT set intent.fresh', async () => {
-    const handler = getHandler(createGitHubAuthRoutes({ ...withResolver(), provider: fakeGithubProvider(), ...stores() }), 'get', '/auth/github');
+    const handler = getHandler(createGitHubAuthRoutes({ ...withResolver(), provider: fakeGithubProvider(), ...stores() }), 'post', '/auth/github');
     for (const workspaces of [[], undefined]) {
       const session = makeSession({ accountId: 'acct-email', ...(workspaces ? { workspaces } : {}) });
       await handler({ query: { mode: 'new' }, session }, makeRes());
@@ -83,7 +83,7 @@ describe('LIN-1892 S2-1: connecting GitHub from /account (zero workspaces) reuse
   });
 
   test('flow start: the switcher state (accountId + a workspace) still sets intent.fresh (LIN-2802 unchanged)', async () => {
-    const handler = getHandler(createGitHubAuthRoutes({ ...withResolver(), provider: fakeGithubProvider(), ...stores() }), 'get', '/auth/github');
+    const handler = getHandler(createGitHubAuthRoutes({ ...withResolver(), provider: fakeGithubProvider(), ...stores() }), 'post', '/auth/github');
     const session = makeSession({ accountId: 'acct-1', workspaces: [{ id: 'ws-1', urlKey: 'acme' }] });
     await handler({ query: { mode: 'new' }, session }, makeRes());
     assert.strictEqual(session.oauthIntent.fresh, true);

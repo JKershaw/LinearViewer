@@ -14,7 +14,7 @@ describe('renderLoginPage — GitHub CTA gating (LIN-541)', () => {
   test('shows the GitHub button when GitHub OAuth is enabled', () => {
     const html = renderLoginPage({ githubEnabled: true });
     assert.match(html, /data-testid="login-github"/);
-    assert.match(html, /href="\/auth\/github"/);
+    assert.match(html, /action="\/auth\/github"/);
     assert.match(html, /Continue with GitHub/);
   });
 
@@ -22,14 +22,14 @@ describe('renderLoginPage — GitHub CTA gating (LIN-541)', () => {
     const html = renderLoginPage({ githubEnabled: true });
     // The GitHub CTA reuses the base .login-button but must also carry the
     // .login-button-github differentiation hook (filled brand vs. outline).
-    assert.match(html, /class="login-button login-button-github"/);
+    assert.match(html, /class="(?:post-only-button )?login-button login-button-github"/);
   });
 
   test('omits the GitHub button when GitHub OAuth is not enabled', () => {
     const html = renderLoginPage({ githubEnabled: false });
     assert.doesNotMatch(html, /data-testid="login-github"/);
     // Linear login is always offered.
-    assert.match(html, /href="\/auth\/linear"/);
+    assert.match(html, /action="\/auth\/linear"/);
   });
 });
 

@@ -169,7 +169,7 @@ const github = {
 
 /** Begin for real through the surface's own begin route; returns the minted nonce. */
 async function begin(surface, router, session, query = {}) {
-  const res = await call(router, 'get', surface.begin, query, session);
+  const res = await call(router, 'post', surface.begin, query, session);
   assert.ok(res.redirectedTo, `${surface.name} begin redirected (${res.statusCode})`);
   const state = new URL(res.redirectedTo).searchParams.get('state');
   assert.equal(state, session.oauthState);
@@ -379,12 +379,12 @@ describe('GitHub: every late exit leaves no live nonce (keepIntent keeps "Try ag
       assert.equal(session.oauthState, undefined, 'no live nonce after the exit');
       assert.equal(session.oauthStateAt, undefined);
       if (exit.status !== 503) {
-        assert.match(res.body, /href="\/auth\/github\?mode=add-source&(amp;)?workspace=acme"/, '"Try again" keeps the add-source target');
+        assert.match(res.body, /<form method="post" action="\/auth\/github\?mode=add-source&(amp;)?workspace=acme"/, '"Try again" keeps the add-source target');
       }
       // The same state again, with a provider that would succeed: refused.
       const replay = await call(github.router(s), 'get', github.callback, { code: 'c', state }, session);
       assert.ok(isExpired(replay));
-      assert.match(replay.body, /href="\/auth\/github\?mode=add-source&(amp;)?workspace=acme"/, 'Session Expired "Try again" too');
+      assert.match(replay.body, /<form method="post" action="\/auth\/github\?mode=add-source&(amp;)?workspace=acme"/, 'Session Expired "Try again" too');
     });
   }
 });

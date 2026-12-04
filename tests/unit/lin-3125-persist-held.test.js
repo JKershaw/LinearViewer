@@ -293,7 +293,7 @@ describe('LIN-3125 Phase 3 — held new workspace', () => {
 
     const session = makeSession({ workspaces: [{ id: 'w0', urlKey: 'base', bindings: [] }], heldEntry: undefined });
     const res = makeRes();
-    await getHandler(flow, 'get', '/auth/github')({ query: { mode: 'add-source', workspace: 'base', heldConnection: '1' }, session }, res);
+    await getHandler(flow, 'post', '/auth/github')({ query: { mode: 'add-source', workspace: 'base', heldConnection: '1' }, session }, res);
     assert.equal(res.redirectedTo, '/connect/github/held', 'hook captured the marked entry');
     assert.ok(session.heldEntry, 'server-side intent stored');
 
