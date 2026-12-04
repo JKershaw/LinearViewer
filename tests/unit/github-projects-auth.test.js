@@ -862,8 +862,9 @@ describe('GitHub Projects auth routes', () => {
     assert.match(res.body, /Account Conflict/);
     assert.equal(session.accountId, undefined, 'stale accountId cleared');
     assert.equal(session.identityAuthenticatedAt, undefined, 'freshness stamp cleared');
-    assert.equal(session.oauthState, undefined, 'OAuth state cleared');
-    assert.equal(session.oauthIntent, undefined, 'OAuth intent cleared');
+    // LIN-4691: gone because the fixation-preventing regenerate wiped the session, not because the helper clears it.
+    assert.equal(session.oauthState, undefined, 'OAuth state wiped by the regenerate');
+    assert.equal(session.oauthIntent, undefined, 'OAuth intent wiped by the regenerate');
     assert.deepEqual(session.workspaces, [linearWs], 'session.workspaces restored to its pre-login snapshot');
     assert.ok(!JSON.stringify(session.workspaces).includes('ghs_inst'), 'the arriving credential does not leak into the session');
   });
@@ -987,8 +988,8 @@ describe('GitHub Projects auth routes', () => {
     assert.match(res.body, /Account Conflict/);
     assert.equal(session.accountId, undefined, 'stale accountId cleared');
     assert.equal(session.identityAuthenticatedAt, undefined, 'freshness stamp cleared');
-    assert.equal(session.oauthState, undefined, 'OAuth state cleared');
-    assert.equal(session.oauthIntent, undefined, 'OAuth intent cleared');
+    assert.equal(session.oauthState, 'state-abc', 'OAuth state left alone (LIN-4691: a later request must not drop a newer round trip\'s nonce)');
+    assert.ok(session.oauthIntent, 'OAuth intent left alone (LIN-4691)');
     assert.equal(linearWs.bindings, undefined, 'no binding written');
   });
 
@@ -1040,8 +1041,8 @@ describe('GitHub Projects auth routes', () => {
     assert.match(res.body, /Account Conflict/);
     assert.equal(session.accountId, undefined, 'stale accountId cleared');
     assert.equal(session.identityAuthenticatedAt, undefined, 'freshness stamp cleared');
-    assert.equal(session.oauthState, undefined, 'OAuth state cleared');
-    assert.equal(session.oauthIntent, undefined, 'OAuth intent cleared');
+    assert.equal(session.oauthState, 'state-abc', 'OAuth state left alone (LIN-4691: a later request must not drop a newer round trip\'s nonce)');
+    assert.ok(session.oauthIntent, 'OAuth intent left alone (LIN-4691)');
     assert.equal(existing.bindings.length, 1, 'no new binding written');
   });
 

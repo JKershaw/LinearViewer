@@ -257,13 +257,20 @@ test.describe('OAuth Error Handling', () => {
     expect(begin.status()).toBe(302);
     const state = new URL(begin.headers()['location']).searchParams.get('state');
     expect(state).toBeTruthy();
-    await page.goto(`/auth/callback?error=access_denied&state=${encodeURIComponent(state)}`);
+    const callbackUrl = `/auth/callback?error=access_denied&state=${encodeURIComponent(state)}`;
+    await page.goto(callbackUrl);
 
     // Should show error page with message
     // LIN-4567: the page sits in the public frame; its subject is the page's one h1.
     await expect(page.locator('.error-container')).toBeVisible();
     await expect(page.locator(SELECTORS.nav.heading)).toContainText('Authorization Cancelled');
     await expect(page.locator('.error-message')).toContainText('cancelled');
+
+    // LIN-4691: the check consumed the nonce, and the real express-session store persisted that
+    // (resave:false), so replaying the same URL in a later request is refused.
+    await page.goto(callbackUrl);
+    await expect(page.locator(SELECTORS.nav.heading)).toContainText('Session Expired');
+    await expect(page.locator('.error-message')).not.toContainText('cancelled');
   });
 
   test('OAuth callback with an error but no live state shows Session Expired, not the provider text (LIN-4691)', async ({ page }) => {
