@@ -165,7 +165,14 @@ function audit() {
     if (getComputedStyle(el).textOverflow === 'ellipsis') continue;
     let inScroller = false;
     for (let e = el; e && e !== doc; e = e.parentElement) if (scrolls(e)) { inScroller = true; break; }
-    if (!inScroller) found.push({ kind: 'page-wider', where: name(el), detail: `scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}` });
+    if (inScroller) continue;
+    // Name what sticks out: the deepest descendant past the box's right edge, a field included, so the failure says
+    // what to fix rather than only which ancestors grew.
+    const edge = el.getBoundingClientRect().left + el.clientLeft + el.clientWidth;
+    const past = [...el.querySelectorAll('*')].filter(d => d.getBoundingClientRect().right > edge + 1 && d.getBoundingClientRect().width > 0);
+    const culprit = past.find(d => !past.some(o => o !== d && d.contains(o)));
+    const by = culprit ? `; ${name(culprit)} ends at ${Math.round(culprit.getBoundingClientRect().right - edge)}px past it, ${Math.round(culprit.getBoundingClientRect().width)}px wide, min-width ${getComputedStyle(culprit).minWidth}` : '';
+    found.push({ kind: 'page-wider', where: name(el), detail: `scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}${by}` });
   }
 
   // 3. wrap-row-gap
