@@ -55,7 +55,7 @@
  * server-side `mode` in the session's OAuth intent (lib/oauth-state.js) — the GitHub precedent
  * (`routes/github-auth.js`), never intent encoded into the `state` nonce.
  */
-import { beginOAuthState, newOAuthNonce, takeOAuthState, clearOAuthState } from '../lib/oauth-state.js'
+import { beginOAuthState, newOAuthNonce, takeOAuthState } from '../lib/oauth-state.js'
 import { Router } from 'express'
 import { renderErrorPage, renderJiraLinkForm, renderJiraSiteSelectPage, renderSignInUnavailablePage } from '../lib/render-pages.js'
 import {
@@ -808,8 +808,10 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
 
     // One-shot session flash (LIN-2803) — see the Basic add-source arm above.
     if (!conversion.error) req.session.providerAdded = { provider: 'jira', scope: site.url }
+    // No OAuth state to clear: the callback's check consumed the nonce and the
+    // intent (LIN-4691). Clearing here, in the pick's later request, would only
+    // drop a newer round trip begun in another tab.
     delete req.session.jiraPending
-    clearOAuthState(req.session)
     await saveSession(req.session)
     await conversion.finalize()
     if (conversion.error) {
@@ -874,8 +876,8 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
     }
 
     const finish = async (workspace, conversion) => {
+      // The OAuth state went at the callback's check (LIN-4691); see the add-source finish above.
       delete req.session.jiraPending
-      clearOAuthState(req.session)
       await saveSession(req.session)
       if (conversion.error) {
         return res.status(503).send(renderErrorPage(CONNECTION_RETRY_TITLE, CONNECTION_RETRY_MESSAGE, {

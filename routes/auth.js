@@ -17,7 +17,7 @@ import { convertToConnectionBacked, bindingShapeAt, CONNECTION_RETRY_TITLE, CONN
 import { calculateExpiresAt } from '../lib/token-refresh.js'
 import { applyUserPreferencesToSession, setThemeCookie } from '../lib/user-preferences.js'
 import { establishAccount } from '../lib/account-session.js'
-import { beginOAuthState, takeOAuthState, clearOAuthState, ownErrorText } from '../lib/oauth-state.js'
+import { beginOAuthState, takeOAuthState, ownErrorText } from '../lib/oauth-state.js'
 import { recordWorkspace } from '../lib/workspace-registry.js'
 import { evictWorkspaceTokenPair } from '../lib/workspace-token-cache.js'
 import { respondToAccountConflict, reproofUrlForAccount } from '../lib/account-conflict.js'
@@ -322,8 +322,8 @@ export function createAuthRoutes({ userPreferencesStore, provider, accountStore,
           if (connectionStore) await writeConnection(connectionStore, established.accountId, workspace, 'linear', org.id)
         }
 
-        // Success: clear the OAuth state/intent, save the session, and return to
-        // the initiating workspace's settings. Do NOT set activeWorkspaceId — the
+        // Success: save the session and return to the initiating workspace's
+        // settings (the OAuth state/intent went at the state check, LIN-4691). Do NOT set activeWorkspaceId — the
         // user stays on their current workspace (plan UX (b), mirroring GitHub
         // add-source); the newly connected org is available in the switcher.
         //
@@ -334,7 +334,6 @@ export function createAuthRoutes({ userPreferencesStore, provider, accountStore,
         // write, so there is one write-site rule instead of a Linear-shaped
         // exception at every add-source arm.
         req.session.providerAdded = { provider: 'linear', scope: org.id }
-        clearOAuthState(req.session)
         await saveSession(req.session)
         const returnUrlKey =
           intent.workspaceUrlKey ||
@@ -349,11 +348,9 @@ export function createAuthRoutes({ userPreferencesStore, provider, accountStore,
       }
 
       // === Normal Linear login (mode:'new') ===
-      // LIN-2499: the CSRF nonce was consumed at the state check above
-      // (LIN-4691), so it cannot be replayed for the life of the session. This
-      // clear is belt and braces: regenerate() below happens to wipe the fields
-      // too, but the invariant must not depend on that.
-      clearOAuthState(req.session)
+      // LIN-2499: the CSRF nonce and intent were consumed at the state check
+      // above (LIN-4691), so they cannot be replayed for the life of the session;
+      // nothing here depends on regenerate() below wiping them.
 
       // Preserve existing workspaces before regenerating session
       const existingWorkspaces = req.session.workspaces || []

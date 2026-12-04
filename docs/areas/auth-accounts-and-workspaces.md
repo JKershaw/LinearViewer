@@ -21,13 +21,12 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
   (`assertNoPATInProduction`, LIN-4073) and `server.js`, so production refuses exactly what would sign a visitor in as
   the token's owner. Call it, never LINEAR_ACCESS_TOKEN (`tests/unit/lin-4073-pat-production-guard.test.js`). A test
   booting `server.js` uses `tests/unit/helpers/server-boot.js` and a missing `DOTENV_CONFIG_PATH`: no `.env` leaks in.
-- A per-workspace map in `lib/user-preferences.js` that one request may write beside another (the team and assignee
-  filters) goes through `setWorkspaceMapEntry`, one key per write: two overlapping whole-document read-merge-writes for
-  one account lose one (LIN-4643). The urlKey becomes a dotted path, so it must pass
-  `validateWorkspaceUrlKey`. A map that keeps a person's data under a workspace key also joins `PREFS_MAPS` in
-  `lib/account-erasure.js` and the maps in `scripts/dry-run-urlkey-duplicates.mjs`; their tests catch a missing map only
-  when the seed carries it, so seed it. Test the store on `tests/fixtures/mango-tmpdir.js`: an inline double doing
-  `Object.assign(doc, update.$set)` stores a dotted key literally.
+- A per-workspace map in `lib/user-preferences.js` that two requests may write (the team and assignee filters) goes
+  through `setWorkspaceMapEntry`, one key per write: overlapping whole-document read-merge-writes lose one (LIN-4643).
+  The urlKey becomes a dotted path, so it must pass `validateWorkspaceUrlKey`. A map holding a person's data under a
+  workspace key joins `PREFS_MAPS` in `lib/account-erasure.js` and the maps in `scripts/dry-run-urlkey-duplicates.mjs`;
+  their tests catch a missing map only when the seed carries it. Test on `tests/fixtures/mango-tmpdir.js`: an
+  inline double doing `Object.assign(doc, update.$set)` stores a dotted key literally.
 - A conditional write or delete on a stored credential (`lib/owner-credential-store.js`, `lib/connection-store.js`)
   filters on the stamp of the record the caller read, built by that store's expectation helper
   (`ownerCredentialExpectation`, `connectionExpectation`), never on a secret value: encryption re-forms a secret on
@@ -61,5 +60,5 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
   write the edge and registry row after the credential lands.
 - OAuth state (nonce, stamp, intent) goes only via `lib/oauth-state.js` (census
   `tests/unit/lin-4691-oauth-state-census.test.js`). A callback runs `takeOAuthState` before any provider `?error=`
-  text; it consumes, pass or fail, and refuses 30 minutes after begin, so a new exit needs no clear. Only GitHub
-  first-time connect re-arms, after `beginInstall` (LIN-4691).
+  text; it consumes, pass or fail, and refuses 30 minutes after begin, so no exit clears it, and a later request (the
+  Jira pick) must not: that drops a newer round trip from another tab. Only GitHub first-time connect re-arms (LIN-4691).
