@@ -26,7 +26,7 @@ import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { mergeAncestorAttachments } from '../../lib/providers/linear/index.js';
+import { mergeAncestorAttachments } from '../../lib/proxy-wire.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 // LIN-330: the Linear fetchers + FOCUSED_CHILD_QUERY moved out of lib/linear.js
@@ -101,7 +101,7 @@ describe('attachments threaded through context fetch (LIN-772)', () => {
   });
 
   test('fetchIssueContext builds context.attachments via the shared collector', () => {
-    assert.match(linearSource, /import\s*\{\s*collectIssueAttachments\s*\}\s*from\s*'\.\.\/\.\.\/proxy-wire\.js'/,
+    assert.match(linearSource, /import\s*\{\s*collectIssueAttachments,\s*mergeAncestorAttachments\s*\}\s*from\s*'\.\.\/\.\.\/proxy-wire\.js'/,
       'must reuse the shared collector, not a per-surface attachment gather');
     assert.match(linearSource,
       /collectIssueAttachments\(\{\s*description:\s*issue\.description,\s*formalAttachmentNodes:\s*issue\.attachments\s*\}\)/,

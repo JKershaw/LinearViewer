@@ -3,9 +3,8 @@
 - A Jira description is read with `adfToMarkdown` and written with `markdownToAdf`, one codec each
   way (`lib/providers/jira/index.js`). It reads back as the codec's rendering, not the bytes sent
   (`*this*` comes back `_this_`), so never treat a Jira description as byte-exact words: the person's
-  words are the task's `asked`. LIN-4502 retired the As-asked region that kept exact words in the
-  `harbour.asAsked` entity property; that property stays on older issues, and nothing reads or
-  removes it. (LIN-4450, LIN-4502.)
+  words are the task's `asked`. The retired `harbour.asAsked` entity property stays on older issues;
+  nothing reads it. (LIN-4450, LIN-4502.)
 - Compare renderings, never ADF. Jira stamps `localId` and similar attributes on ordinary saves,
   and `adfToMarkdown` ignores them, so a hash of the ADF reads every human save as an edit. (LIN-4450.)
 - The Jira fake proves only the provider's own logic. It stores whatever it is handed and
@@ -13,8 +12,7 @@
   needs a live check. (LIN-4450.)
 - A field `_toCanonicalIssue` reads must also be in `JIRA_ISSUE_FIELDS`: a JQL search returns only
   the fields it asks for. The Jira fake's searches now answer the same way, so a test seeding a field
-  the search does not request sees it absent. Before this, the fake returned every field and hid that
-  priority was never requested. (LIN-4641, `lib/providers/jira/fake-client.js` `searchResultIssue`.)
+  the search does not request sees it absent. (LIN-4641, `lib/providers/jira/fake-client.js` `searchResultIssue`.)
 - A provider that sets `priorityLabel` reads the names from `PRIORITY_LABELS` in
   `lib/providers/models.js`, the same copy Home and the edit forms read. Do not add another list.
   A provider with its own priority scale maps onto the 0-4 number, and the name follows from it.
@@ -28,8 +26,7 @@
   caller's own permissions, and a cache keyed on the site cannot tell two callers apart. Creates
   are infrequent, so the round trips cost little. (LIN-4451, `createIssue` in the same file.)
 - A create that fails after the issue exists is a PartialWriteError telling the caller not to
-  retry. A retry would file a duplicate. A failed confirmation re-read is where this applies (the
-  `harbour.asAsked` property check that was a second place went with LIN-4502). Every create lane (proxy, session, feedback) maps it through
+  retry. A retry would file a duplicate. A failed confirmation re-read is where this applies. Every create lane (proxy, session, feedback) maps it through
   `lib/partial-write-error.js` `partialWriteEnvelope`: `retryable:false`, answered 500. A lane
   that does not map it answers a bare 500 that hides the landed issue. (LIN-4451, LIN-4452.)
 - A comment's author is the provider's tracker user id, mapped onto the comment as `authorId` on list and create (Linear
@@ -63,3 +60,6 @@
 - A Jira status maps in one place, `jiraStatusToType` (`lib/providers/jira/index.js`): category first, refined only
   within it by the status name and the resolution. The issue read, completedAt and `states()` all call it. Backlog and
   canceled words live once, in `lib/providers/status-words.js`. (LIN-4642.)
+- A context field a prompt prints comes from the provider's own read. A hard-coded `[]` or `null` in
+  `fetchIssueContext` is a missing read: Jira's parent title, epic, siblings and attachments were absent
+  from every Jira prompt (`lib/providers/jira/index.js`). (LIN-4667.)

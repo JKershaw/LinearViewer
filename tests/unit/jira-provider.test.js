@@ -1399,9 +1399,12 @@ describe('JiraProvider — company-managed legacy "Epic Link" resolution (LIN-20
   // _resolveEpicLinkFieldId unconditionally but never threaded epicByKey
   // through to _toCanonicalIssue, so the legacy resolution could never
   // actually resolve — a dead branch that still paid for a listFields()
-  // round trip on every detail read. Fixed by removing the call entirely
-  // (children are native subtasks, which cannot carry a legacy Epic Link).
-  test('fetchIssueContext never calls listFields() — the legacy Epic Link path was dead code (F2)', async () => {
+  // round trip on every detail read. LIN-4667 made the lookup live (the
+  // context's project is the epic, a legacy Epic Link's included), and it
+  // runs only where it can resolve something: CMP-1 is itself an epic, which
+  // is never epic-linked, so it still pays nothing. The live path's witness is
+  // tests/unit/lin-4667-jira-context-parity.test.js.
+  test('fetchIssueContext on an epic never calls listFields() (F2; LIN-4667)', async () => {
     const client = companyManagedClient()
     const listFieldsCalls = { count: 0 }
     const original = client.listFields.bind(client)
@@ -1410,7 +1413,7 @@ describe('JiraProvider — company-managed legacy "Epic Link" resolution (LIN-20
     const scope = { email: 'a@b.com', apiToken: 't', site: SITE }
 
     await provider.fetchIssueContext(scope, 'CMP-1')
-    assert.equal(listFieldsCalls.count, 0, 'fetchIssueContext must not pay for legacy Epic Link discovery on any read')
+    assert.equal(listFieldsCalls.count, 0, 'an epic task must not pay for legacy Epic Link discovery')
   })
 })
 
