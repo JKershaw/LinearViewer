@@ -588,6 +588,19 @@ function shownReasoning(text) {
   return String(text || '').replace(ROUTING_BREADCRUMB, '').replace(/\n{3,}/g, '\n\n').trim();
 }
 
+// LIN-4673: what a task-page Copy binds its token to: the ticket the prompt is for and its stage kind. The ticket is
+// the prompt's target (a prompt Harbour wrote for the next subtask is for that subtask, `targetSentence` below), else
+// the opened task. The kind is the target's stage (an AI recommendation), else the entry's kind, else its template
+// label. The server derives the stamp from these two (routes/proxy-tokens-admin.js `copyStampOf`).
+function copyBindingOf(result, issue) {
+  const entry = result || {};
+  const target = entry.target || null;
+  const ticket = (target && target.identifier) || (issue && issue.identifier) || null;
+  const label = entry.label && entry.label !== '__ai__' ? entry.label : null;
+  const kind = (target && target.kind) || entry.kind || label;
+  return { ticket, kind: kind || null };
+}
+
 // LIN-3968: which task a written prompt is for, in plain words, when Harbour wrote it for a subtask (the
 // container routed to it). Nothing when the prompt is for the opened task itself.
 function targetSentence(target, openedId) {
@@ -2690,7 +2703,7 @@ function init(container, opts) {
       // token mint surfaces as "failed" instead of copying a bare prompt.
       // LIN-3079: an autopilot result forces the append regardless of the toggle.
       const force = !!(state.result && state.result.proxyForce);
-      const text = await window.ProxyToggle.maybeAppend(raw, opts.urlKey, { force });
+      const text = await window.ProxyToggle.maybeAppend(raw, opts.urlKey, { force, binding: copyBindingOf(state.result, issue) });
       applyProxyLimitNotice();
       await navigator.clipboard.writeText(text);
       // LIN-3833: which prompt was copied (the kind the copy-first view reads back as "You copied the …").
@@ -2724,7 +2737,7 @@ function init(container, opts) {
     try {
       // LIN-3079: same forced append as handleCopy for the autopilot result.
       const force = !!(state.result && state.result.proxyForce);
-      const text = await window.ProxyToggle.maybeAppend(raw, opts.urlKey, { force });
+      const text = await window.ProxyToggle.maybeAppend(raw, opts.urlKey, { force, binding: copyBindingOf(state.result, issue) });
       applyProxyLimitNotice();
       const filename = buildPromptFilename(issue.identifier, (state.result && state.result.name) || 'prompt');
       downloadMarkdown(text, filename);
@@ -2995,4 +3008,4 @@ function getCached(issueId, urlKey) {
 }
 
 
-export { init, getCached, runnerLinkHtml, capabilitiesOf, downloadMarkdown };
+export { init, getCached, runnerLinkHtml, capabilitiesOf, downloadMarkdown, copyBindingOf };

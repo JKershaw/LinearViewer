@@ -96,7 +96,9 @@ test.describe('+proxy copy/dispatch — dashboard (app.js)', () => {
   });
 
   // LIN-3136: the toggle path is the grant-less prompt-proxy mint, byte for
-  // byte — only a FORCED copy asks for the owner's driver copy.
+  // byte — only a FORCED copy asks for the owner's driver copy. LIN-4673: the
+  // task page's copy adds the prompt's ticket and stage kind, which bind the
+  // token to that ticket; nothing else is added.
   test('the toggle copy still mints with exactly the prompt-proxy body (LIN-3136)', async ({ page }) => {
     await page.goto(`/test/set-session?features=${PROXY_FEAT}&urlKey=${URL_KEY}${PROXY_OFF}`);
     const bodies = [];
@@ -111,7 +113,7 @@ test.describe('+proxy copy/dispatch — dashboard (app.js)', () => {
     await container.locator('.swipe-prompt-copy').click();
     await expect(container.locator('.swipe-prompt-copy')).toHaveText('copied!');
 
-    expect(bodies).toEqual([{ label: 'prompt-proxy', scope: 'readWrite', bootstrap: true }]);
+    expect(bodies).toEqual([{ label: 'prompt-proxy', scope: 'readWrite', bootstrap: true, ticket: 'TEST-11', kind: 'blocked' }]);
     const clip = await page.evaluate(() => navigator.clipboard.readText());
     expect(clip).toContain(PROXY_MARKER);
     expect(clip).not.toContain('It also holds the dispatch grant');

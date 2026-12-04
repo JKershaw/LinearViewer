@@ -29,6 +29,7 @@ import { provisionBootstrapToken, buildProxyContextPreamble } from '../../lib/pr
 import {
   WRITES,
   STAGE_WRITE_OPS,
+  TICKET_BOUND_OPS,
   TICKET_FIELDS_UPDATE,
   ISSUE_PATCH_FIELDS,
   stageWriteAllows,
@@ -272,22 +273,29 @@ const WRITE_VERBS = ['POST', 'PUT', 'PATCH', 'DELETE'];
  *   not-ticket      a write that is not a tracker write, with the reason (no stage gate)
  *   exempt          authenticated by something other than a proxy bearer, with the reason
  *   session         a session-authenticated route, never reached by a proxy bearer
+ *
+ * LIN-4673: each ticket write (routes/proxy-writes.js) also says how it is tied to a ticket (`tie`):
+ *   guard-target    the route reads the ticket it writes to and compares it with the token's target (`guardTarget`)
+ *   create-parent   a create: the parent it names must be the target (`refusedByCopyParent`)
+ *   by-id           keyed on another object's own id (a comment, a relation); the route never reads a ticket
+ * A ticket-bound Copy token (lib/stage-writes.js TICKET_BOUND_OPS) may not hold a `by-id` operation, and the loop
+ * below sends every tied row at another ticket, so a row whose claim is wrong fails on what the route does.
  */
 const CENSUS = [
   // Ticket writes (routes/proxy-writes.js; SPEC keys)
-  { m: 'POST', p: '/api/proxy/issues', kind: 'scoped', op: 'createIssue' },
-  { m: 'PATCH', p: '/api/proxy/issues/:issueId', kind: 'scoped', op: 'updateIssue' },
-  { m: 'POST', p: '/api/proxy/issues/:issueId/description/append', kind: 'scoped', op: 'appendDescription' },
-  { m: 'POST', p: '/api/proxy/issues/:issueId/description/replace', kind: 'scoped', op: 'replaceDescription' },
-  { m: 'POST', p: '/api/proxy/issues/:issueId/comments', kind: 'scoped', op: 'createComment' },
-  { m: 'POST', p: '/api/proxy/comments/:issueId', kind: 'scoped', op: 'createComment' },
-  { m: 'DELETE', p: '/api/proxy/issues/:issueId/comments/:commentId', kind: 'scoped', op: 'deleteComment' },
-  { m: 'PATCH', p: '/api/proxy/issues/:issueId/comments/:commentId', kind: 'scoped', op: 'updateComment' },
-  { m: 'POST', p: '/api/proxy/issues/:issueId/attachments', kind: 'scoped', op: 'attachment' },
-  { m: 'POST', p: '/api/proxy/issues/:issueId/relations', kind: 'scoped', op: 'createRelation' },
-  { m: 'DELETE', p: '/api/proxy/issues/:issueId/relations/:relationId', kind: 'scoped', op: 'deleteRelation' },
-  { m: 'POST', p: '/api/proxy/issues/:issueId/labels', kind: 'scoped', op: 'addLabel' },
-  { m: 'DELETE', p: '/api/proxy/issues/:issueId/labels/:labelId', kind: 'scoped', op: 'removeLabel' },
+  { m: 'POST', p: '/api/proxy/issues', kind: 'scoped', op: 'createIssue', tie: 'create-parent' },
+  { m: 'PATCH', p: '/api/proxy/issues/:issueId', kind: 'scoped', op: 'updateIssue', tie: 'guard-target' },
+  { m: 'POST', p: '/api/proxy/issues/:issueId/description/append', kind: 'scoped', op: 'appendDescription', tie: 'guard-target' },
+  { m: 'POST', p: '/api/proxy/issues/:issueId/description/replace', kind: 'scoped', op: 'replaceDescription', tie: 'guard-target' },
+  { m: 'POST', p: '/api/proxy/issues/:issueId/comments', kind: 'scoped', op: 'createComment', tie: 'guard-target' },
+  { m: 'POST', p: '/api/proxy/comments/:issueId', kind: 'scoped', op: 'createComment', tie: 'guard-target' },
+  { m: 'DELETE', p: '/api/proxy/issues/:issueId/comments/:commentId', kind: 'scoped', op: 'deleteComment', tie: 'by-id' },
+  { m: 'PATCH', p: '/api/proxy/issues/:issueId/comments/:commentId', kind: 'scoped', op: 'updateComment', tie: 'by-id' },
+  { m: 'POST', p: '/api/proxy/issues/:issueId/attachments', kind: 'scoped', op: 'attachment', tie: 'guard-target' },
+  { m: 'POST', p: '/api/proxy/issues/:issueId/relations', kind: 'scoped', op: 'createRelation', tie: 'guard-target' },
+  { m: 'DELETE', p: '/api/proxy/issues/:issueId/relations/:relationId', kind: 'scoped', op: 'deleteRelation', tie: 'by-id' },
+  { m: 'POST', p: '/api/proxy/issues/:issueId/labels', kind: 'scoped', op: 'addLabel', tie: 'guard-target' },
+  { m: 'DELETE', p: '/api/proxy/issues/:issueId/labels/:labelId', kind: 'scoped', op: 'removeLabel', tie: 'guard-target' },
   // Agent status, halt, model routing, kickoff, dispatch
   { m: 'POST', p: '/api/proxy/agent/status', kind: 'scoped', op: 'agentStatus' },
   { m: 'POST', p: '/api/proxy/foreman/status', kind: 'scoped', op: 'agentStatus' },
@@ -415,6 +423,15 @@ function targetProvider() {
       issueWriteGuard: async (_token, id) => {
         const uuid = UUID_OF[key(id)];
         return uuid ? { id: uuid, trashed: false, team: { id: 't1' } } : null;
+      },
+      // LIN-4673: the description and label reads resolve the ticket too, so the census loop reaches the ticket match.
+      issueDescription: async (_token, id) => {
+        const uuid = UUID_OF[key(id)];
+        return uuid ? { id: uuid, description: 'old text', trashed: false, team: { id: 't1' } } : null;
+      },
+      issueLabels: async (_token, id) => {
+        const uuid = UUID_OF[key(id)];
+        return uuid ? { id: uuid, trashed: false, labels: { nodes: [] } } : null;
       },
       createComment: async (_token, issueId, body) => {
         calls.createComment.push(issueId);
@@ -643,9 +660,10 @@ describe('LIN-4468 — the edges: the PATCH field list and the instructions page
     assert.deepEqual([...names].sort(), [...ISSUE_PATCH_FIELDS].sort());
   });
 
-  test('a restricted token is told its allowance under its scope; unstamped and work tokens see the catalog unchanged', () => {
+  // LIN-4673: a work token WITH a ticket is a Copy, held to it, and is told so (tests/unit/lin-4673-copy-token-ticket-bound.test.js).
+  test('a restricted token is told its allowance under its scope; unstamped and (dispatched, ticketless) work tokens see the catalog unchanged', () => {
     const plain = buildInstructions({ baseUrl: 'https://h', scope: 'readWrite' });
-    assert.equal(buildInstructions({ baseUrl: 'https://h', scope: 'readWrite', writes: 'work', writesTarget: 'LIN-9' }), plain);
+    assert.equal(buildInstructions({ baseUrl: 'https://h', scope: 'readWrite', writes: 'work', writesTarget: null }), plain);
     assert.doesNotMatch(plain, /stage write allowance/);
     const stamped = buildInstructions({ baseUrl: 'https://h', scope: 'readWrite', writes: 'one-comment', writesTarget: 'LIN-9' });
     assert.match(stamped, /Your stage write allowance: one-comment \(ticket LIN-9\)\. The proxy refuses any write the allowance does not list/);
@@ -754,5 +772,100 @@ describe('LIN-4468 — over HTTP: a GitHub-shaped ticket is held to its one tick
     assert.equal(res.status, 400, JSON.stringify(res.body));
     assert.equal(res.body.error, 'Invalid issue ID format');
     assert.deepEqual(calls.updateIssue, []);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// LIN-4673: a ticket-bound Copy token (work + its ticket), against the census
+// ─────────────────────────────────────────────────────────────────────────────
+
+const TIED_ROWS = CENSUS.filter(c => c.tie);
+// A 1x1 PNG, so the attachment route reaches its ticket check.
+const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+// A body each ticket write accepts, so the request reaches the ticket check rather than a 400.
+const TIED_BODY = { body: 'x', block: 'x', oldString: 'old', newString: 'new', image: PNG, relatedIssueId: 'LIN-9', type: 'blocks', labelId: LABEL_ID, stateId: '11111111-1111-4111-8111-111111111111' };
+
+describe('LIN-4673 — the census says how each ticket write is tied to a ticket', () => {
+  test('every SPEC operation has a tied census row, and every tie is one of the three', () => {
+    for (const op of SPEC_OPERATIONS) assert.ok(TIED_ROWS.some(r => r.op === op), `${op} has a tie`);
+    for (const row of TIED_ROWS) assert.ok(['guard-target', 'create-parent', 'by-id'].includes(row.tie), `${row.m} ${row.p}`);
+  });
+
+  test('a ticket-bound token holds no by-id operation, and every ticket write it holds is tied by a check', () => {
+    for (const row of TIED_ROWS) {
+      if (row.tie === 'by-id') assert.ok(!TICKET_BOUND_OPS.includes(row.op), `${row.op} is keyed on another id, so a Copy may not hold it`);
+    }
+    for (const op of TICKET_BOUND_OPS.filter(o => SPEC_OPERATIONS.includes(o))) {
+      assert.ok(TIED_ROWS.filter(r => r.op === op).every(r => r.tie !== 'by-id'), op);
+    }
+  });
+
+  test('the guard-target rows are exactly the routes that call guardTarget (read from the source)', () => {
+    const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../routes/proxy-writes.js'), 'utf8');
+    const OP_OF_MOUNT = /router\.(post|patch|delete)\((?:\[[^\]]*\]|'[^']*'),\s*\.\.\.writeAuth\('(\w+)'\)/g;
+    // A registration runs to the next top-level statement of the factory (another mount, a helper or a doc comment).
+    const NEXT = /\n  (?:router\.|\/\*\*|\/\/|async function |function |const )/g;
+    const span = (at) => { NEXT.lastIndex = at + 1; const m = NEXT.exec(src); return src.slice(at, m ? m.index : src.length); };
+    // The helpers that reach guardTarget (editDescription, changeLabels...), found by name, to a fixed point.
+    const helpers = [...src.matchAll(/\n  (?:async )?function (\w+)\(/g)].map(m => ({ name: m[1], body: span(m.index) }));
+    const guarding = new Set(['guardTarget']);
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const h of helpers) {
+        if (!guarding.has(h.name) && [...guarding].some(g => h.body.includes(`${g}(`))) { guarding.add(h.name); grew = true; }
+      }
+    }
+    const mounts = [...src.matchAll(OP_OF_MOUNT)].map(m => ({ op: m[2], body: span(m.index) }));
+    const guarded = new Set();
+    for (const mount of mounts) {
+      if ([...guarding].some(g => mount.body.includes(`${g}(`))) guarded.add(mount.op);
+    }
+    const claimed = new Set(TIED_ROWS.filter(r => r.tie === 'guard-target').map(r => r.op));
+    assert.deepEqual([...guarded].sort(), [...claimed].sort());
+  });
+});
+
+describe('LIN-4673 — over HTTP: a ticket-bound Copy token is refused every ticket write on another ticket', () => {
+  for (const row of TIED_ROWS.filter(r => r.tie !== 'create-parent')) {
+    test(`${row.m} ${row.p} (${row.op}, ${row.tie}) at LIN-10 -> 403, nothing written`, async () => {
+      const { app, calls } = stageApp({ writes: 'work', writesTarget: 'LIN-9', origin: 'person' });
+      const path = row.p.replace(':issueId', 'LIN-10').replace(/:(\w+)/g, (_, name) => ({ commentId: 'c1', relationId: 'r1', labelId: LABEL_ID })[name]);
+      const res = await call(app, row.m, path, { body: TIED_BODY });
+      assert.equal(res.status, 403, JSON.stringify(res.body));
+      const expected = row.tie === 'by-id'
+        ? new RegExp(`^This stage's write allowance \\(work, ticket LIN-9\\) does not permit ${row.op}\\.`)
+        : /^This stage may write only to LIN-9; LIN-10 is outside its allowance\.$/;
+      assert.match(res.body.error, expected);
+      for (const list of Object.values(calls)) assert.deepEqual(list, []);
+    });
+  }
+});
+
+describe('LIN-4673 — over HTTP: the by-id writes are refused even under the bound ticket (review finding-14304d76)', () => {
+  // The routes act on the comment's or relation's own id; :issueId is decoration. A comment or relation on another
+  // ticket sent under LIN-9 must not land.
+  for (const [method, path, op] of [
+    ['PATCH', '/api/proxy/issues/LIN-9/comments/comment-on-LIN-10', 'updateComment'],
+    ['DELETE', '/api/proxy/issues/LIN-9/comments/comment-on-LIN-10', 'deleteComment'],
+    ['DELETE', '/api/proxy/issues/LIN-9/relations/relation-LIN-10-LIN-11', 'deleteRelation']
+  ]) {
+    test(`${method} ${path} -> 403 at the gate, naming ${op}`, async () => {
+      const deleted = [];
+      const { provider } = targetProvider();
+      provider.updateComment = async (_t, id) => { deleted.push(['update', id]); return { id }; };
+      provider.deleteComment = async (_t, id) => { deleted.push(['delete', id]); return { success: true }; };
+      provider.deleteRelation = async (_t, id) => { deleted.push(['relation', id]); return { success: true }; };
+      const app = stageAppOn(provider, { writes: 'work', writesTarget: 'LIN-9' });
+      const res = await call(app, method, path, { body: { body: 'rewritten' } });
+      assert.equal(res.status, 403, JSON.stringify(res.body));
+      assert.match(res.body.error, new RegExp(`does not permit ${op}\\. A copied prompt's token writes only to LIN-9`));
+      assert.deepEqual(deleted, []);
+    });
+  }
+
+  test('a dispatched work token (no ticket) keeps the by-id writes, as before', async () => {
+    const { app } = stageApp({ writes: 'work', origin: 'dispatch', passId: 'run-1' });
+    const res = await call(app, 'DELETE', '/api/proxy/issues/LIN-9/comments/c1');
+    assert.doesNotMatch(String(res.body?.error ?? ''), /write allowance/, JSON.stringify(res.body));
   });
 });
