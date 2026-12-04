@@ -20,6 +20,7 @@ import express from 'express';
 import { createProxyRoutes } from '../../routes/proxy.js';
 import { localProvider } from '../../lib/providers/local/index.js';
 import { createLocalStore } from '../fixtures/local-harness.js';
+import { UNTRUSTED_TEXT } from '../../lib/records/words.js';
 
 // Must match TEST_LOCAL_URL_KEY in routes/proxy.js (and LOCAL_WORKSPACE_URL_KEY).
 const LOCAL_URL_KEY = 'local-workspace';
@@ -120,7 +121,8 @@ test('GET /api/proxy/cycles is canonical-empty (local has no cycles)', async () 
   const { app } = await buildLocalApp();
   const { status, body } = await request(app, '/api/proxy/cycles');
   assert.equal(status, 200);
-  assert.deepEqual(body, { cycles: [] });
+  // LIN-4680: cycle names and descriptions are tracker text, so the framing field rides the read.
+  assert.deepEqual(body, { cycles: [], untrustedText: UNTRUSTED_TEXT });
 });
 
 // CLOSED in B2 (LIN-584): the proxy's write *mutations* (create issue/comment/

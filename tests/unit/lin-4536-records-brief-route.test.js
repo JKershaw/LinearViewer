@@ -192,7 +192,7 @@ describe('GET /api/proxy/brief/:identifier is the records brief for the credenti
     // The only `## Current` is the person's own, inside part 1.
     assert.equal(brief.split('\n## Current\n').length - 1, 1);
     assert.ok(partOf(brief, ASKED_HEADING).includes('\n## Current\n'));
-    assert.deepEqual(Object.keys((await getBrief({ as: RUN_TOKEN('run-close-out') })).jsonBody).sort(), ['brief', 'bytes', 'identifier', 'reader', 'status', 'task']);
+    assert.deepEqual(Object.keys((await getBrief({ as: RUN_TOKEN('run-close-out') })).jsonBody).sort(), ['brief', 'bytes', 'identifier', 'reader', 'status', 'task', 'untrustedText'], 'LIN-4680: plus the framing field');
   });
 
   test('an ended record is gone from the next read at once', async () => {

@@ -189,9 +189,9 @@ test('`cursor` is accepted as an alias for `after`', async () => {
   assert.deepEqual(body.issues.map(i => i.identifier), ['LIN-3', 'LIN-4']);
 });
 
-test('response shape stays { issues, pageInfo: { hasNextPage, endCursor } } — no extra keys', async () => {
+test('response shape stays { issues, pageInfo: { hasNextPage, endCursor } } — no extra keys but LIN-4680\'s untrustedText', async () => {
   const { body } = await get(buildApp(makeProvider()), '/api/proxy/issues');
-  assert.deepEqual(Object.keys(body).sort(), ['issues', 'pageInfo']);
+  assert.deepEqual(Object.keys(body).sort(), ['issues', 'pageInfo', 'untrustedText']);
   assert.deepEqual(Object.keys(body.pageInfo).sort(), ['endCursor', 'hasNextPage']);
 });
 

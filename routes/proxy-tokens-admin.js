@@ -16,6 +16,7 @@ import { badRequest, jsonError, notFound, serviceUnavailable } from '../lib/erro
 import { MAX_NAME_LENGTH } from '../lib/issue-write-validation.js';
 import { UUID_REGEX } from '../lib/workspace.js';
 import { getProvider } from '../lib/providers/registry.js';
+import { UNTRUSTED_TEXT } from '../lib/records/words.js';
 import { ownerlessCompatEnabled } from '../lib/ownerless-token-policy.js';
 import { BOOTSTRAP_TOKEN_TTL_SECONDS, PROMPT_PROXY_LABEL } from '../lib/proxy-tokens.js';
 import { SCOPES, RUNNER_GRANTS } from '../lib/proxy-scopes.js';
@@ -243,6 +244,9 @@ export function createTokensAdminRoutes({ proxyTokenStore, proxyEventStore, work
           expiresAt: minted.expiresAt,
           lifetimeProfile: minted.lifetimeProfile,
           providerDisplayName: getProvider(workspace.provider)?.ui?.displayName ?? null,
+          // LIN-4680: the block this copy is pasted with frames tracker text in the one owner's words
+          // (lib/records/words.js); the browser takes them from here, never retyped in public/common.js.
+          untrustedText: UNTRUSTED_TEXT,
           message: row.message
         });
       }
@@ -344,6 +348,8 @@ export function createTokensAdminRoutes({ proxyTokenStore, proxyEventStore, work
         kind: result.kind,
         singleUse: result.singleUse,
         providerDisplayName,
+        // LIN-4680: as the driver copy above, for the +proxy toggle's block.
+        untrustedText: UNTRUSTED_TEXT,
         message: 'Token created. Save this token now - it cannot be retrieved later.'
       });
     } catch (err) {

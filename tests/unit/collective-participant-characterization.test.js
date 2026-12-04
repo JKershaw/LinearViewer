@@ -8,7 +8,8 @@
  * is unchanged. The expected strings are the ACTUAL captured output of the
  * current function, stored as fixtures under
  * tests/fixtures/collective-participant/ (regenerate deliberately, never
- * casually — a diff here means the default prompt changed).
+ * casually — a diff here means the default prompt changed). LIN-4680 added
+ * the one framing sentence (UNTRUSTED_TEXT) to the end of with-token.txt.
  *
  * Two cases pin the two shapes the builder can emit:
  *   1. default / no-token  → the body with NO appended Linear-access block.

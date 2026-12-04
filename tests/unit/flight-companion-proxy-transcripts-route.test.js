@@ -27,6 +27,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { ACME, BASE_DEPS, buildApp, call } from './lib/proxy-fake-deps.js';
 import { SavedChatStore } from '../../lib/saved-chat-store.js';
+import { UNTRUSTED_TEXT } from '../../lib/records/words.js';
 
 const WORKSPACE_2 = 'workspace-2';
 const U1 = 'u1';
@@ -146,7 +147,8 @@ describe('GET /api/proxy/flight-companion/transcripts (LIN-2634)', () => {
     });
 
     assert.equal(status, 200);
-    assert.deepEqual(body, { chats: [] });
+    // LIN-4680: the framing field rides every read that can carry tracker text.
+    assert.deepEqual(body, { chats: [], untrustedText: UNTRUSTED_TEXT });
   });
 
   test('store absent (default null) → 503, never a bare {chats: []}', async () => {

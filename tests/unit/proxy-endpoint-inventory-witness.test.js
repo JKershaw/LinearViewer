@@ -55,6 +55,7 @@ import { join, dirname } from 'node:path';
 // Node's per-file test-process isolation, silently doubling this file's test
 // count in the suite. Both files now import from that one shared module.
 import { ACME, BASE_DEPS, buildApp, call, makeFakeProvider } from './lib/proxy-fake-deps.js';
+import { UNTRUSTED_TEXT } from '../../lib/records/words.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -594,7 +595,8 @@ const ROWS = [
   {
     group: 'L', method: 'GET', url: '/api/proxy/runner/poll', expect: 200,
     note: 'take-granted token reaches the poll handler; empty queue + cold halt cache + no dispatch token',
-    expectBody: { items: [], otherConsumerLastSeenAt: null },
+    // LIN-4680: polled items carry prompts that quote tickets, so the poll carries the framing field.
+    expectBody: { items: [], otherConsumerLastSeenAt: null, untrustedText: UNTRUSTED_TEXT },
     run: () => call(runnerApp(), 'GET', '/api/proxy/runner/poll'),
   },
   {
