@@ -18,8 +18,8 @@
  * state that expand, collapse and the live placement's replay own.
  *
  * Live change: rows reach the desk by the placement swap, a "show N more" fold and lazy details. One MutationObserver on
- * `<main>` re-applies the filter after any change there (coalesced to one pass per microtask, ignoring the filter line's
- * own writes and the live region), so a future path that adds rows is covered without a call of its own.
+ * `<main>` re-applies the filter after any change there (a row added or removed, or a row's details opened or closed;
+ * coalesced to one pass per microtask, ignoring the filter line's own writes and the live region), so a future path that adds rows is covered without a call of its own.
  *
  * A module that touches no global at load (docs/areas/front-end-browser.md): `initHomeFilter` is called from
  * public/app.js's DOMContentLoaded, and the pure functions are its test seams.
@@ -93,7 +93,7 @@ function setOut(el, out) {
 
 /**
  * Apply a query to Home's desk under `main`: mark the rows, blocks and sections that do not match. Idempotent, and
- * writes attributes only (so the observer, which watches the child list, is not woken by it).
+ * writes `data-filtered-out` only (so the observer, which watches the child list and `class`, is not woken by it).
  * @param {Element} main
  * @param {string} query
  * @returns {{shown: number, total: number}} the top-level rows left and drawn
@@ -240,12 +240,15 @@ export function initHomeFilter({ doc = document, Observer = (typeof MutationObse
     let pending = false;
     const observer = new Observer((records) => {
       if (pending) return;
-      const outside = records.some(r => !line.contains(r.target) && !r.target.closest?.('[role="status"]'));
+      // A change of the desk's rows (childList), or a row's details opening or closing (a class change on `.details`:
+      // show/hide toggle `hidden`, so closing the open row must re-apply the filter and let a non-matching row go).
+      const outside = records.some(r => !line.contains(r.target) && !r.target.closest?.('[role="status"]')
+        && (r.type !== 'attributes' || r.target.classList?.contains('details')));
       if (!outside) return;
       pending = true;
       Promise.resolve().then(() => { pending = false; apply(); });
     });
-    observer.observe(main, { childList: true, subtree: true });
+    observer.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   }
 
   // Back-navigation can bring the field's value back.

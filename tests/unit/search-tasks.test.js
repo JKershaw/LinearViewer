@@ -45,6 +45,13 @@ describe('searchTasks', () => {
     assert.deepEqual(searchTasks({ q: '   ', trees: t }), { matches: [], open: 0, done: 0, remaining: 0 });
   });
 
+  test('each word matches on its own, in any order, so two title words in another order are found (LIN-4650)', () => {
+    // Home's filter matches each word on its own; the full search for the same words must not need them side by side.
+    assert.deepEqual(searchTasks({ q: 'drawer   RAIL', trees }).matches.map(m => m.issue.identifier), ['A-2']);
+    assert.deepEqual(searchTasks({ q: 'rail the', trees }).matches.map(m => m.issue.identifier), ['A-1']);
+    assert.equal(searchTasks({ q: 'rail zzz', trees }).matches.length, 0, 'a word that is nowhere finds nothing');
+  });
+
   test('capped at the limit, with the rest counted', () => {
     const many = [{ project: { id: 'p', name: 'P' }, incomplete: Array.from({ length: SEARCH_TASKS_LIMIT + 7 }, (_, i) => node(issue(`M-${i}`, `match ${i}`))), completed: [] }];
     const r = searchTasks({ q: 'match', trees: many });

@@ -144,8 +144,12 @@ test('a query that matches nothing on the desk keeps Waiting and an opened task,
   await expect(page.locator(LINE)).toContainText('Showing 1 of');
   await expect(page.locator(LINK)).toHaveAttribute('href', `/workspace/${URL_KEY}/search?q=nothing%20%26%20%E2%80%9Clike%E2%80%9D%20this`);
 
-  // Closed, the opened task goes too, and the line says nothing on Home matches.
+  // Closing the opened task re-applies the filter at once, with no keystroke: it goes, and the line says nothing matches.
   await page.locator(`${UP_NEXT} .line[data-identifier="LOCAL-T"]`).click();
+  await expect.poll(() => visibleRows(page)).toEqual([]);
+  await expect(page.locator(LINE)).toContainText('No row on Home matches');
+
+  // Typing again leaves it so, and the line says nothing on Home matches.
   await page.locator(RAIL).fill('nothing like this');
   await expect.poll(() => visibleRows(page)).toEqual([]);
   await expect(page.locator(UP_NEXT)).toBeHidden();

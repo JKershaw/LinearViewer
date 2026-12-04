@@ -195,7 +195,7 @@ describe('LIN-4650: the fields, the line and live change', () => {
     const main = document.querySelector('main');
     assert.equal(observed.length, 1);
     assert.equal(observed[0].target, main);
-    assert.deepEqual(observed[0].opts, { childList: true, subtree: true });
+    assert.deepEqual(observed[0].opts, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
     type(document.querySelector('[data-testid="rail-search-input"]'), 'banana');
 
     // A fold (or a placement swap) adds rows: one that matches, one that does not.
@@ -211,6 +211,28 @@ describe('LIN-4650: the fields, the line and live change', () => {
     observed[0].cb([{ target: lineOf(document) }]);
     await Promise.resolve();
     assert.equal(document.querySelector('.node[data-id="TEST-9"]').hasAttribute('data-filtered-out'), false);
+  });
+
+  test('closing an opened row re-applies the filter (a class change on .details wakes the observer); other class changes do not', async () => {
+    const { document, observed, Observer } = homeWorld();
+    initHomeFilter({ doc: document, Observer });
+    const details = document.querySelector('.details[data-details-for="TEST-4"]');
+    details.classList.remove('hidden');
+    type(document.querySelector('[data-testid="rail-search-input"]'), 'nothing matches this');
+    assert.deepEqual(shownIds(document), ['TEST-4'], 'the open row stays');
+
+    // Closing it is a `hidden` toggle on .details: the row goes with no further keystroke.
+    details.classList.add('hidden');
+    observed[0].cb([{ type: 'attributes', target: details }]);
+    await Promise.resolve();
+    assert.deepEqual(shownIds(document), []);
+    assert.match(lineOf(document).textContent, /^No row on Home matches/);
+
+    // A class change on anything else (a fold, the line's own hidden toggle) is not a reason to re-apply.
+    details.classList.remove('hidden');
+    observed[0].cb([{ type: 'attributes', target: document.querySelector('.node[data-id="TEST-1"]') }]);
+    await Promise.resolve();
+    assert.deepEqual(shownIds(document), [], 'an unrelated class record leaves the filter as it was');
   });
 
   test('the field\'s value at startup is applied (back-navigation can restore it)', () => {

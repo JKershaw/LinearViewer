@@ -63,7 +63,7 @@ test.describe('Search (the rail\'s search page)', () => {
   });
 
   test('search is case-insensitive', async ({ page }) => {
-    await page.goto(`/workspace/${urlKey}/search?q=beta+TASK+IN`);
+    await page.goto(`/workspace/${urlKey}/search?q=BETA+Task+IN+progress`);
     expect(await ids(page)).toEqual(['TEST-4']);
   });
 
