@@ -52,7 +52,7 @@ test.describe('Jira past the 2,000 in-progress cap: every page renders with one 
   let urlKey;
   let dashboard;
   test.beforeEach(async ({ page }) => {
-    ({ urlKey, dashboard } = await seedJiraWorkspace(page, pastCapSeed(), { features: { ship: true, roadmap: true }, own: true }));
+    ({ urlKey, dashboard } = await seedJiraWorkspace(page, pastCapSeed(), { features: { ship: true, roadmap: true, shipJourney: true }, own: true }));
   });
 
   for (const [name, path] of [
@@ -63,6 +63,7 @@ test.describe('Jira past the 2,000 in-progress cap: every page renders with one 
     ['Swim', 'swim'],
     ['Ship', 'ship'],
     ['Roadmap', 'roadmap'],
+    ['Ship Journey', 'ship-journey'],
   ]) {
     test(`${name} renders 200 and names the cut in-progress list`, async ({ page }) => {
       const res = await page.goto(`${dashboard}${path}`);

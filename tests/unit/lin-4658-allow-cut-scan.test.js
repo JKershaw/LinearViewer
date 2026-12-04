@@ -58,10 +58,14 @@ const READERS_LEFT_FAILING_LOUDLY = [
  */
 const READ_WRAPPER_USERS = {
   'server.js': {
-    count: 14,
+    count: 15,
     shows: 'the swipe, swim, ship and search routes draw the notice from the read (fetched.truncated, cappedTiers, failedTiers); '
       + 'the fetchPageProjects, fetchRawProjects and prepareProjects wrappers pass the read through; the deps wiring '
-      + '(dashboard-refresh, home-pipeline, task-facts-holder) hands the readers to the files below',
+      + '(dashboard-refresh, home-pipeline, task-facts-holder, ship-journey) hands the readers to the files below',
+  },
+  'routes/ship-journey.js': {
+    count: 2,
+    shows: 'the Ship Journey page takes the raw read (fetchRawProjects) for its issues and passes readCutOf(read) to renderShipJourneyPage, which draws the notice',
   },
   'lib/home-pipeline.js': {
     count: 2,
