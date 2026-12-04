@@ -192,8 +192,9 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
    * container). They bypass `server.js /settings/providers/add`, so relying on
    * the `linkProvider` throw alone would surface a generic 500 — and the
    * connection-backed OAuth path can stage a durable write first. This runs
-   * before `establishAccount` (and before any staged `put`), so a refused add
-   * writes nothing. `scope` is the resolved site URL, so a same-site re-link
+   * before any identity or durable write (the OAuth arms' `establishAccount`
+   * and staged `put`; the Basic arm writes no identity at all, LIN-4678), so a
+   * refused add writes nothing. `scope` is the resolved site URL, so a same-site re-link
    * stays idempotent (`sameKindSourceBound` returns null). Returns true when it
    * responded.
    *
@@ -245,10 +246,10 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
    * this file). "this phase" is the same stale framing LIN-2302 stripped from
    * the sibling surfaces.
    */
-  router.get('/auth/jira', (req, res) => {
-    // LIN-4678: add-source only, so a session with no account is refused
-    // before the form renders. The POST re-checks against the account store.
-    if (!req.session?.accountId) return refuseSignedOut(res)
+  router.get('/auth/jira', async (req, res) => {
+    // LIN-4678: add-source only, so a session with no (live) account is
+    // refused before the form renders — the same check the POST makes.
+    if (!(await resolveSessionAccount(req.session, accountStore)).ok) return refuseSignedOut(res)
     const workspaceUrlKey = req.query.workspace
     if (!validateWorkspaceUrlKey(workspaceUrlKey) || !getWorkspaceByUrlKey(req.session, workspaceUrlKey)) {
       return res.status(400).send(renderErrorPage('No Workspace Selected', NO_WORKSPACE_MESSAGE, {
@@ -645,10 +646,11 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
   /**
    * Steps 4–5: identity, then the binding write.
    *
-   * Identity is the HUMAN's Atlassian `accountId` from `GET /rest/api/3/myself`
-   * — the same endpoint and the same id Phase 1 keys on, so a human upgrading a
-   * Basic link to OAuth resolves to the same Harbour account. Keying on cloudId
-   * or site instead would false-conflict two humans on one site (LIN-1329 Q1).
+   * Identity is the HUMAN's Atlassian `accountId` from `GET /rest/api/3/myself`.
+   * Only this OAuth lane signs in with it: the Basic API-token lane probes the
+   * same endpoint but never keys an identity on it (LIN-4678, add-source only).
+   * Keying on cloudId or site instead would false-conflict two humans on one
+   * site (LIN-1329 Q1).
    */
   async function completeJiraOAuthLink(req, res, site, refreshToken) {
     const pending = req.session.jiraPending

@@ -157,9 +157,18 @@ describe('LIN-4678: the Basic lane never creates, links or adopts a sign-in iden
   test('the form itself is refused (403) to a signed-out session', async () => {
     const w = world()
     const res = makeRes()
-    w.form({ query: { workspace: 'acme' }, session: session() }, res)
+    await w.form({ query: { workspace: 'acme' }, session: session() }, res)
     assert.equal(res.statusCode, 403)
     assert.match(res.body, /Sign In Required/)
+  })
+
+  test('the form and the link share one rule: a session account that no longer exists is refused at the form too', async () => {
+    const w = world()
+    const res = makeRes()
+    const s = session({ accountId: 'acct-DELETED' })
+    await w.form({ query: { workspace: 'acme' }, session: s }, res)
+    assert.equal(res.statusCode, 403)
+    assert.equal(s.accountId, undefined, 'cleared, as the POST clears it')
   })
 
   test('a session whose account no longer exists is cleared and refused, writing nothing', async () => {

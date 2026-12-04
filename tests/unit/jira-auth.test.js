@@ -106,27 +106,30 @@ describe('routes/jira-auth.js', () => {
 
   describe('GET /auth/jira', () => {
     test('400s with no ?workspace', async () => {
-      const router = createJiraAuthRoutes({ ...withResolver(), provider: workingProvider(), ...freshAccountStores() })
+      const stores = freshAccountStores()
+      const router = createJiraAuthRoutes({ ...withResolver(), provider: workingProvider(), ...stores })
       const handler = getHandler(router, 'get', '/auth/jira')
       const res = makeRes()
-      await handler({ query: {}, session: makeSession({ accountId: 'acct-1', workspaces: [] }) }, res)
+      await handler({ query: {}, session: await signedIn(stores.accountStore, { workspaces: [] }) }, res)
       assert.equal(res.statusCode, 400)
       assert.match(res.body, /No Workspace Selected/)
     })
 
     test('400s when the named workspace is not in this session', async () => {
-      const router = createJiraAuthRoutes({ ...withResolver(), provider: workingProvider(), ...freshAccountStores() })
+      const stores = freshAccountStores()
+      const router = createJiraAuthRoutes({ ...withResolver(), provider: workingProvider(), ...stores })
       const handler = getHandler(router, 'get', '/auth/jira')
       const res = makeRes()
-      await handler({ query: { workspace: 'acme' }, session: makeSession({ accountId: 'acct-1', workspaces: [] }) }, res)
+      await handler({ query: { workspace: 'acme' }, session: await signedIn(stores.accountStore, { workspaces: [] }) }, res)
       assert.equal(res.statusCode, 400)
     })
 
     test('renders the link form, carrying the target workspace as a hidden field', async () => {
-      const router = createJiraAuthRoutes({ ...withResolver(), provider: workingProvider(), ...freshAccountStores() })
+      const stores = freshAccountStores()
+      const router = createJiraAuthRoutes({ ...withResolver(), provider: workingProvider(), ...stores })
       const handler = getHandler(router, 'get', '/auth/jira')
       const res = makeRes()
-      const session = makeSession({ accountId: 'acct-1', workspaces: [{ id: 'ws-1', name: 'Acme', urlKey: 'acme' }] })
+      const session = await signedIn(stores.accountStore, { workspaces: [{ id: 'ws-1', name: 'Acme', urlKey: 'acme' }] })
       await handler({ query: { workspace: 'acme' }, session }, res)
       assert.equal(res.statusCode, 200)
       assert.match(res.body, /data-testid="jira-link-form"/)

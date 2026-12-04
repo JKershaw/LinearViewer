@@ -258,7 +258,7 @@ const SITES = [
     }
   },
   {
-    site: 'routes/jira-auth.js:629 (OAuth add-source)', provider: 'linear', id: LIVE.id, urlKey: 'live',
+    site: 'routes/jira-auth.js (OAuth add-source)', provider: 'linear', id: LIVE.id, urlKey: 'live',
     async run(world, { conflict }) {
       const accountId = conflict ? await conflictAccounts(world, { provider: 'jira', scope: MYSELF.accountId }) : await newAccount(world, { provider: 'jira', scope: MYSELF.accountId });
       const session = makeSession({
@@ -271,7 +271,7 @@ const SITES = [
     }
   },
   {
-    site: 'routes/jira-auth.js:838 (live Jira container)', provider: 'jira', id: JIRA_W, urlKey: JIRA_KEY,
+    site: 'routes/jira-auth.js (live Jira container)', provider: 'jira', id: JIRA_W, urlKey: JIRA_KEY,
     async run(world, { conflict }) {
       const accountId = conflict ? await conflictAccounts(world, { provider: 'jira', scope: MYSELF.accountId }) : await newAccount(world, { provider: 'jira', scope: MYSELF.accountId });
       const session = makeSession({
@@ -284,7 +284,7 @@ const SITES = [
     }
   },
   {
-    site: 'routes/jira-auth.js:927 (new Jira container)', provider: 'jira', id: JIRA_W, urlKey: JIRA_KEY,
+    site: 'routes/jira-auth.js (new Jira container)', provider: 'jira', id: JIRA_W, urlKey: JIRA_KEY,
     async run(world, { conflict }) {
       const session = makeSession({ workspaces: [], jiraPending: jiraPending() });
       if (conflict) session.accountId = await conflictAccounts(world, { provider: 'jira', scope: MYSELF.accountId });
