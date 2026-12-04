@@ -198,7 +198,7 @@ describe('isWakeEvent', () => {
   });
 });
 
-// LIN-2423: a lane-marker relay now posts `[ticket] LIN-#### <state>` lines as their own
+// LIN-2423: a lane-marker relay now posts `[ticket] <identifier> <state>` lines as their own
 // dispatch feedback entries — verified here (not just asserted in review prose) that the new
 // producer traffic can never be misread as a dispatch-level terminal/wake signal. Both regexes
 // anchor on `\[(done|complete|failed|...)\]`/`\[(done|complete|failed|...|blocked|pending)\]`
@@ -216,6 +216,18 @@ describe('LIN-2423: [ticket] marker lines never match the terminal/wake vocabula
       const message = `[ticket] LIN-2423 ${state}`;
       assert.equal(deriveTerminalStatus([{ message }]), null, `"${message}" must not derive a terminal status`);
       assert.equal(isWakeEvent({ message: message }), false, `"${message}" must not be a wake event`);
+    }
+  });
+
+  // LIN-2805: the relay now also carries GitHub (`#55`) and Jira (`ABC-12`) markers; they are just as inert.
+  test('GitHub and Jira [ticket] markers are inert to both regexes too', () => {
+    for (const identifier of ['#55', 'ABC-12', 'LOCAL-1']) {
+      for (const state of ['started', 'done', 'blocked', 'refused', 'dissolved', 'trimmed']) {
+        const message = `[ticket] ${identifier} ${state} — x`;
+        assert.equal(deriveTerminalStatus([{ message }]), null, `"${message}" must not derive a terminal status`);
+        assert.equal(findTerminalFeedback([{ message }]), null);
+        assert.equal(isWakeEvent({ message }), false, `"${message}" must not be a wake event`);
+      }
     }
   });
 });

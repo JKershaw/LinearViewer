@@ -483,7 +483,7 @@ function runParkedWait(s) {
 }
 
 /**
- * "ticket N so far · LIN-XXXX <state>" — deliberately NOT "N of M": the wire
+ * "ticket N so far · <identifier> <state>" — deliberately NOT "N of M": the wire
  * only carries OBSERVED [ticket] markers, never a lane's planned total, so
  * claiming a total would overclaim knowledge nobody sent. This is what makes
  * a stalled tail operator-visible instead of hiding behind a healthy-looking
