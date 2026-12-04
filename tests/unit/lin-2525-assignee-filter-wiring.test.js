@@ -87,6 +87,7 @@ describe('LIN-2525 — fetchAndPrepareProjects assignee filtering wiring', () =>
     // dashboard routes label the selector off.
     // LIN-4068 appended `stateIssues` and `stateMock`: the set the holder's write gate reads (fetch writes nothing).
     // LIN-4648 added `failedTiers` (the provider tiers that failed, apart from caps) and `raw` (the read it was prepared from).
-    assert.match(body, /return \{ trees, inProgressTrees, recentActivityTrees, organizationName, teams, selectedTeamId: resolvedTeamId, periodicalsEnabled, showSource, truncated, failedTiers, raw, availableAssignees, appliedAssigneeName, degradedSources, stateIssues, stateMock \};/);
+    // LIN-4658 added `cappedTiers` (the tiers cut at their limit), which the page's notice names.
+    assert.match(body, /return \{ trees, inProgressTrees, recentActivityTrees, organizationName, teams, selectedTeamId: resolvedTeamId, periodicalsEnabled, showSource, truncated, cappedTiers, failedTiers, raw, availableAssignees, appliedAssigneeName, degradedSources, stateIssues, stateMock \};/);
   });
 });

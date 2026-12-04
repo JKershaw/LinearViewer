@@ -644,9 +644,11 @@ export function createRoadmapRoutes({ workspaceFromUrl, freeTierStore, userPrefe
       const resolvedTeamId = teamId
         ? matchTeamId(testMode ? testMockTeams : await provider.fetchTeams(scope), teamId)
         : null;
+      // LIN-4658: `allowCut`, like the roadmap page this stream fills: the page drew the one notice from the same read
+      // (server.js GET /workspace/:urlKey/roadmap), so a cut read is named there rather than failing the narrative.
       const { projects, issues } = testMode
         ? testMockData
-        : await provider.fetchProjects(scope, resolvedTeamId);
+        : await provider.fetchProjects(scope, resolvedTeamId, { allowCut: true });
       roadmapModel = buildRoadmapModel(projects, issues);
     } catch (error) {
       console.error('Roadmap generate fetch error:', error);

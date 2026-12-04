@@ -323,6 +323,10 @@
     "disposition": "global-only",
     "exception": "task-share-cache"
   },
+  "routes/test.js::jiraOwnFakes": {
+    "disposition": "not-state",
+    "why": "LIN-4658: the Jira fakes an `own: true` seed made, by its Basic credential's email. Each seed mints a fresh random urlKey, account and email, so no later seed reuses a key and no per-key reset has anything to clear; at most 16 are kept, the oldest dropped first."
+  },
   "routes/test.js::yapBuffers": {
     "disposition": "global-only",
     "exception": "yap-buffers"

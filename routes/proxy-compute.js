@@ -31,6 +31,7 @@ import { composeRunBrief, composeTaskBrief } from '../lib/records/run-brief.js';
 import { stageOf } from '../lib/records/brief.js';
 import { COORDINATOR_STAGE } from '../lib/records/words.js';
 import { TOKEN_ORIGIN, WRITES, proxyAskerOf } from '../lib/stage-writes.js';
+import { readCutOf } from '../lib/components/read-notice.js';
 
 /**
  * @param {Object} deps
@@ -136,6 +137,11 @@ export function createComputeRoutes({
    * GET /api/proxy/stack
    * Returns the sorted task stack for task-automation use.
    * Uses the same sort pipeline as the swipe view.
+   *
+   * LIN-4658: the read passes `allowCut`, so a Jira site past its 2,000 in-progress cap answers 200 with the newest tasks
+   * instead of failing, and the response says what was cut: `truncated` (any list cut or failed), `cappedTiers` (lists cut
+   * at their limit) and `failedTiers` (lists that did not load; null when the source was cut and gave no reason). Additive:
+   * `tasks`, `total` and `view` are unchanged.
    */
   router.get('/api/proxy/stack', proxyLimiter, authenticateProxyToken, async (req, res) => {
     try {
@@ -153,12 +159,14 @@ export function createComputeRoutes({
       // Fetch projects and issues (use mock data in test mode)
       const isTestMode = isHermeticTestToken(accessToken);
       let projects, issues;
+      let read = null;
       if (isTestMode) {
         const mockData = await getTestMockData();
         projects = [...mockData.projects];
         issues = [...mockData.issues];
       } else {
-        ({ projects, issues } = await withTimeout(provider.fetchProjects(accessToken), MULTI_REQUEST_TIMEOUT_MS));
+        read = await withTimeout(provider.fetchProjects(accessToken, null, { allowCut: true }), MULTI_REQUEST_TIMEOUT_MS);
+        ({ projects, issues } = read);
       }
 
       // Project the sorted stack via the shared pure pipeline (lib/task-stack.js),
@@ -169,7 +177,7 @@ export function createComputeRoutes({
       const { tasks, total, view: resolvedView } = buildTaskStack({ projects, issues, limit, view, askedByTicket });
 
       logEvent(req, '/api/proxy/stack', 200);
-      res.json({ tasks, total, view: resolvedView });
+      res.json({ tasks, total, view: resolvedView, ...readCutOf(read) });
     } catch (err) {
       const status = graphqlErrorStatus(err, req);
       logEvent(req, '/api/proxy/stack', status);

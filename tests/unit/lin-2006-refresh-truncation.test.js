@@ -36,6 +36,7 @@ import { buildHomeView } from '../../lib/home-view.js';
 import { renderDashboardAfterRefresh } from '../../lib/dashboard-refresh.js';
 import { readHaltForPoll, POLL_HALT_READ_TIMEOUT_MS } from '../../lib/poll-halt.js';
 import { gatherHomePage, homeRowDataFor } from '../../lib/home-pipeline.js';
+import { readCutOf } from '../../lib/components/read-notice.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SERVER_SRC = readFileSync(join(__dirname, '../../server.js'), 'utf8');
@@ -190,6 +191,8 @@ async function runPrimaryDashboardRoute({ fetchResult }) {
     resolveRunControls: async () => ({ runControls: false, runSetup: false }),
     // LIN-3977: the post-401 Home render applies the promotion rule (server.js), so the real one is injected.
     liveConsoleOn,
+    // LIN-4658: the route passes the read's cut and failed lists through the real helper (lib/components/read-notice.js).
+    readCutOf,
     isAuthError: () => false,
     handleUnauthorizedError: async () => {},
     renderUpstreamAwareErrorPage: () => '<error/>',
@@ -243,6 +246,31 @@ test('the primary dashboard route (GET /workspace/:urlKey/) threads truncated:fa
   });
   assert.equal(calls.renderPageCallCount, 1);
   assert.equal(calls.renderPageOptions.truncated, false, 'an untruncated read must not spuriously show the notice on the primary dashboard route');
+});
+
+// LIN-4658: the primary route and the refresh tail pass the read's cut and failed lists, not only `truncated`, so the one
+// notice can name which lists were cut and which did not load.
+test('the primary dashboard route threads cappedTiers and failedTiers into renderPage (LIN-4658)', async () => {
+  const calls = await runPrimaryDashboardRoute({
+    fetchResult: {
+      trees: [], inProgressTrees: [], recentActivityTrees: [], organizationName: 'acme',
+      teams: [], selectedTeamId: null, showSource: false, truncated: true, cappedTiers: ['in-progress'], failedTiers: ['to-do']
+    }
+  });
+  assert.equal(calls.renderPageOptions.truncated, true);
+  assert.deepEqual([...calls.renderPageOptions.cappedTiers], ['in-progress']);
+  assert.deepEqual([...calls.renderPageOptions.failedTiers], ['to-do']);
+});
+
+test('renderDashboardAfterRefresh threads cappedTiers and failedTiers into renderPage (LIN-4658)', async () => {
+  const calls = await runRenderDashboardAfterRefresh({
+    fetchResult: {
+      trees: [], inProgressTrees: [], recentActivityTrees: [], organizationName: 'acme',
+      teams: [], selectedTeamId: null, showSource: false, truncated: true, cappedTiers: ['in-progress'], failedTiers: []
+    }
+  });
+  assert.deepEqual(calls.renderPageOptions.cappedTiers, ['in-progress']);
+  assert.deepEqual(calls.renderPageOptions.failedTiers, []);
 });
 
 // LIN-2944 P1 N1 (M12): the refresh route threads Home's top task (id + why)
