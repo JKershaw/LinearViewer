@@ -252,6 +252,20 @@ describe('pending-pick carriers live 30 minutes (D5, long-lived residue)', () =>
     assert.equal(await unsetStalePendingCarriers(collection, { now: NOW }), 0, 'idempotent');
   });
 
+  test('the sweep\'s filter has an $exists:false arm, because real MongoDB\'s $lt never matches a missing createdAt (MangoDB\'s does)', async () => {
+    const calls = [];
+    const recording = { updateMany: async (filter, update) => { calls.push({ filter, update }); return { modifiedCount: 0 }; } };
+    assert.equal(await unsetStalePendingCarriers(recording, { now: NOW }), 0);
+    const cutoff = NOW - PENDING_CARRIER_MAX_AGE_MS;
+    assert.deepEqual(calls, PENDING_CARRIERS.map((c) => ({
+      filter: {
+        [`session.${c}`]: { $type: 'object' },
+        $or: [{ [`session.${c}.createdAt`]: { $lt: cutoff } }, { [`session.${c}.createdAt`]: { $exists: false } }],
+      },
+      update: { $unset: { [`session.${c}`]: '' } },
+    })));
+  });
+
   test('the hourly cleanup run does it (MongoSessionStore.cleanup), beside the expiry sweep', async () => {
     await seed();
     await collection.updateOne({ _id: 'none' }, { $set: { expires: new Date(Date.now() - MIN) } });
