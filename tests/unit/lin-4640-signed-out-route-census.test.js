@@ -184,12 +184,23 @@ describe('census comparison (LIN-4640)', () => {
     assert.deepStrictEqual(exemptWithoutRow(live, isAuthExemptPath, []), ['GET /privacy: exempt from sign-in by isAuthExemptPath but has no row']);
   });
 
+  test('a credential row: a route under it that refuses passes, one that answers fails, and a row with no route under it is stale (LIN-4683)', () => {
+    const rows = [{ method: 'ALL', path: '/api/bearer/*', kind: 'credential', reason: 'r' }];
+    const live = [{ method: 'GET', path: '/api/bearer/a' }, { method: 'POST', path: '/api/bearer/:id/b' }];
+    const answers = new Map([['GET /api/bearer/a', { status: 401 }], ['POST /api/bearer/:id/b', { status: 200 }]]);
+    const out = compareCensus({ live, answers, table: rows, mounts: [] });
+    assert.deepStrictEqual(out.answering, ['POST /api/bearer/:id/b: under the credential row /api/bearer/*, so it must refuse a request with no credential, and a signed-out request got 200']);
+    assert.deepStrictEqual(out.stale, []);
+    assert.deepStrictEqual(compareCensus({ live: [{ method: 'GET', path: '/api/bearerx' }], answers: new Map([['GET /api/bearerx', { status: 401 }]]), table: rows, mounts: [] }).stale,
+      ['ALL /api/bearer/*: a credential row no live route sits under']);
+  });
+
   test('a scanned public page with no public GET row fails (check 6)', () => {
     assert.deepStrictEqual(scannedWithoutRow(['/open', '/secret'], table), ['/secret: scanned as public but no public GET row covers it']);
   });
 
   test('every row has a reason, a known kind, and is unique', () => {
-    const kinds = new Set(['page', 'asset', 'sign-in', 'account', 'token', 'probe']);
+    const kinds = new Set(['page', 'asset', 'sign-in', 'account', 'token', 'probe', 'credential']);
     const seen = new Set();
     for (const row of PUBLIC_ROUTES) {
       assert.ok(row.reason && row.reason.length > 5, `${keyOf(row)} has a reason`);
