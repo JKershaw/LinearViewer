@@ -31,7 +31,8 @@ function rig({ remintThrows = false, remintNull = false } = {}) {
   const rows = {
     [GH_CONN]: { _id: GH_CONN, provider: 'github', unitId: '142745078', credentials: { installationId: '142745078', token: 'stale-row' }, referents: [] },
     [LIN_CONN]: { _id: LIN_CONN, provider: 'linear', unitId: 'org-1', credentials: { token: 'lin' }, referents: [] },
-    [JIRA_CONN]: { _id: JIRA_CONN, provider: 'jira', unitId: 'x', credentials: { token: 'jira' }, referents: [] },
+    // An OAuth Jira row carries `authType: 'oauth'`, as `link()` writes it; one without is Jira Basic (LIN-4663), which has no refresh.
+    [JIRA_CONN]: { _id: JIRA_CONN, provider: 'jira', unitId: 'x', credentials: { token: 'jira', authType: 'oauth' }, referents: [] },
   };
   const connectionStore = {
     readConnectionById: async (id) => rows[id] ?? null,

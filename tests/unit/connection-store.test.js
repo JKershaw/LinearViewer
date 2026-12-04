@@ -271,24 +271,23 @@ describe('writeConnection', () => {
     });
   });
 
-  // WC2 — the Jira Basic token omission (lin3127-jira-basic-retention, John-confirmed)
-  test('omits the Jira Basic token, keeping only non-secret fields', async () => {
+  // WC2 — LIN-4663 (decision-15b9423e, reversing ruling lin3127-jira-basic-retention): the legacy dual-write never
+  // writes a Jira Basic credential at all. A Basic token is durable only through the connection-backed `link()`
+  // (routes/jira-auth.js lands Basic connection-backed or fails); a legacy Basic binding reaching this fallback would
+  // mean a second copy beside a session's, so nothing is written, not even a token-less row.
+  test('writes nothing for a legacy Jira Basic binding (no token-less row either)', async () => {
     const workspace = sampleWorkspace('jira', 'https://acme.atlassian.net', {
       token: 'basic-secret-tok',
       email: 'me@acme.test'
     });
 
     const store = new ConnectionStore({ collection: { async updateOne() {} } });
-    let written;
-    store.put = async (accountId, provider, unitId, credentials) => {
-      written = { provider, unitId, credentials };
-      return true;
-    };
+    let calls = 0;
+    store.put = async () => { calls += 1; return true; };
 
     await writeConnection(store, 'acct-1', workspace, 'jira', 'https://acme.atlassian.net');
 
-    assert.deepStrictEqual(written.credentials, { email: 'me@acme.test' });
-    assert.strictEqual(written.credentials.token, undefined);
+    assert.strictEqual(calls, 0);
   });
 
   // WC3 — OAuth jira is NOT omitted
@@ -378,15 +377,12 @@ describe('writeConnection', () => {
     await assert.doesNotReject(writeConnection(store, 'acct-1', workspace, 'github', 'acme/repo-a'));
   });
 
-  // WC10 — explicit omitToken override (the Jira Basic bypass hardening,
-  // lin3127-jira-basic-retention). A Basic add-source onto a site that already
-  // holds an OAuth binding keeps `authType: 'oauth'` from the old credentials
-  // via linkProvider's merge, so the authType check alone would let the Basic
-  // API token through. The seam passes { omitToken: true } unconditionally.
-  test('omits the token when { omitToken: true } is passed, even when the binding looks OAuth', async () => {
+  // WC10 — LIN-4663: the `omitToken` option is gone with the ruling it served. The Basic seam no longer calls
+  // writeConnection, and it refuses a Basic link onto a site this workspace holds through OAuth before linkProvider
+  // can merge a hybrid. An extra argument is ignored: an OAuth binding's token is written as for any OAuth binding.
+  test('takes no omitToken option: an OAuth binding is written with its token whatever the caller passes', async () => {
     const workspace = sampleWorkspace('jira', 'https://acme.atlassian.net', {
-      token: 'basic-api-token',
-      email: 'me@acme.test',
+      token: 'oauth-tok',
       authType: 'oauth'
     });
     const store = new ConnectionStore({ collection: { async updateOne() {} } });
@@ -395,7 +391,6 @@ describe('writeConnection', () => {
 
     await writeConnection(store, 'acct-1', workspace, 'jira', 'https://acme.atlassian.net', { omitToken: true });
 
-    assert.deepStrictEqual(written, { email: 'me@acme.test', authType: 'oauth' });
-    assert.strictEqual(written.token, undefined);
+    assert.deepStrictEqual(written, { token: 'oauth-tok', authType: 'oauth' });
   });
 });
