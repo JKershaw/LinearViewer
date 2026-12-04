@@ -11,12 +11,13 @@
  * driven by a throwing stub over the fake (providers lesson, LIN-4645: the real
  * client throws where the fake returns null, so the fake alone passes either way).
  *
- * Slice 1: parent, project = the epic, dates, blockers.
+ * Slice 1: parent, project = the epic, dates, blockers. Slice 2: siblings and cousins.
  */
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { JiraProvider } from '../../lib/providers/jira/index.js';
+import { JiraProvider, JIRA_DETAIL_CHILD_CAP } from '../../lib/providers/jira/index.js';
+import { SIBLING_CAP, COUSIN_CAP } from '../../lib/openrouter.js';
 import { createFakeJiraClient } from '../../lib/providers/jira/fake-client.js';
 
 const SITE = 'https://acme.atlassian.net';
@@ -174,6 +175,16 @@ describe('LIN-4667 project = the epic, with its description', () => {
     assert.equal(listFieldsCalls, 0);
     assert.deepEqual(ctx.project, { name: 'Engineering', description: null });
   });
+
+  test('a task with a native epic parent, or a subtask of one, pays for no Epic Link discovery', async () => {
+    const { client, provider } = fakeProvider({ fields: [EPIC_LINK_FIELD] });
+    let listFieldsCalls = 0;
+    const listFields = client.listFields.bind(client);
+    client.listFields = async () => { listFieldsCalls += 1; return listFields(); };
+    await provider.fetchIssueContext(SCOPE, 'ENG-2');
+    await provider.fetchIssueContext(SCOPE, 'ENG-3');
+    assert.equal(listFieldsCalls, 0);
+  });
 });
 
 describe('LIN-4667 issue fields: createdAt, updatedAt, blockedBy', () => {
@@ -197,5 +208,137 @@ describe('LIN-4667 issue fields: createdAt, updatedAt, blockedBy', () => {
     const { provider } = fakeProvider();
     const ctx = await provider.fetchIssueContext(SCOPE, 'ENG-4');
     assert.deepEqual(ctx.issue.blockedBy, []);
+  });
+});
+
+// Slice 2. Other children: ENG-2's subtasks beside ENG-3, and ENG-9's issues beside ENG-2.
+const sub = (id, key, status) => issue(id, key, { summary: `Subtask ${key}`, issuetype: SUBTASK_TYPE, status, parent: nested(STORY) });
+const mate = (id, key, status) => issue(id, key, { summary: `Story ${key}`, status, parent: nested(EPIC) });
+const STORY_SUBTASKS = [sub('20031', 'ENG-31', DONE), sub('20032', 'ENG-32', DOING), sub('20033', 'ENG-33', TODO)];
+const EPIC_MATES = [mate('20052', 'ENG-52', TODO), mate('20051', 'ENG-51', DOING), mate('20053', 'ENG-53', DONE)];
+
+function familyProvider(extraIssues = [], extra = {}) {
+  return fakeProvider({ issues: [EPIC, STORY, SUBTASK, LONE, ...STORY_SUBTASKS, ...EPIC_MATES, ...extraIssues], ...extra });
+}
+
+/** A throwing stub over the fake's search: a search whose JQL contains one of `needles` throws. */
+function failingSearches(client, needles) {
+  const searchAllIssues = client.searchAllIssues.bind(client);
+  client.searchAllIssues = async (jql, opts) => {
+    if (needles.some(n => jql.includes(n))) {
+      const err = new Error('Jira API GET /rest/api/3/search/jql failed: 503 Service Unavailable');
+      err.status = 503;
+      throw err;
+    }
+    return searchAllIssues(jql, opts);
+  };
+  return client;
+}
+
+const ids = list => list.map(i => i.identifier);
+
+describe('LIN-4667 siblings: the other children of the same container', () => {
+  test('a subtask\'s siblings are its story\'s other subtasks, in-progress then to-do then done, never the task', async () => {
+    const { provider } = familyProvider();
+    const ctx = await provider.fetchIssueContext(SCOPE, 'ENG-3');
+    assert.deepEqual(ids(ctx.siblings), ['ENG-32', 'ENG-33', 'ENG-31']);
+    assert.equal(ctx.siblingsTotal, 3);
+    assert.equal(ctx.parentChildCount, 4, 'the story\'s children, the task included, as Linear counts them');
+    assert.equal(ctx.siblingsCut, false);
+    assert.deepEqual(ctx.siblings[0], { id: '20032', identifier: 'ENG-32', title: 'Subtask ENG-32', state: { id: '12', name: 'In Progress', type: 'started' } });
+  });
+
+  test('with no subtask parent, the siblings are the epic\'s other issues, never the task', async () => {
+    const { provider } = familyProvider();
+    const ctx = await provider.fetchIssueContext(SCOPE, 'ENG-2');
+    assert.deepEqual(ids(ctx.siblings), ['ENG-51', 'ENG-52', 'ENG-53']);
+    assert.equal(ctx.siblingsTotal, 3);
+    assert.equal(ctx.parentChildCount, null, 'an epic is the project, not a parent');
+  });
+
+  test('a legacy Epic Link task\'s siblings are the epic\'s other linked issues', async () => {
+    const legacyEpic = issue('40001', 'ENG-40', { summary: 'Legacy epic', issuetype: EPIC_TYPE });
+    const linked = issue('40002', 'ENG-41', { summary: 'Linked story', customfield_10014: 'ENG-40' });
+    const other = issue('40003', 'ENG-42', { summary: 'Also linked', customfield_10014: 'ENG-40', status: DOING });
+    const { provider } = familyProvider([legacyEpic, linked, other], { fields: [EPIC_LINK_FIELD] });
+    const ctx = await provider.fetchIssueContext(SCOPE, 'ENG-41');
+    assert.deepEqual(ids(ctx.siblings), ['ENG-42']);
+    assert.equal(ctx.siblingsTotal, 1);
+  });
+
+  test('more than SIBLING_CAP siblings: the top SIBLING_CAP shown, the true total kept', async () => {
+    const extra = Array.from({ length: SIBLING_CAP + 2 }, (_, i) => sub(String(21000 + i), `ENG-${100 + i}`, TODO));
+    const { provider } = familyProvider(extra);
+    const ctx = await provider.fetchIssueContext(SCOPE, 'ENG-3');
+    assert.equal(ctx.siblings.length, SIBLING_CAP);
+    assert.equal(ctx.siblingsTotal, 3 + SIBLING_CAP + 2);
+    assert.equal(ctx.siblings[0].identifier, 'ENG-32', 'in-progress first');
+    assert.equal(ids(ctx.siblings).includes('ENG-3'), false);
+  });
+
+  test('a sibling search cut at its read cap says so, and the total never claims more than was read', async () => {
+    const extra = Array.from({ length: JIRA_DETAIL_CHILD_CAP + 2 }, (_, i) => sub(String(100000 + i), `ENG-${5000 + i}`, TODO));
+    const { provider } = familyProvider(extra);
+    const ctx = await provider.fetchIssueContext(SCOPE, 'ENG-3');
+    assert.equal(ctx.siblingsCut, true);
+    assert.ok(ctx.siblingsTotal <= JIRA_DETAIL_CHILD_CAP, `siblingsTotal ${ctx.siblingsTotal} is at most what one capped read returned`);
+    assert.ok(ctx.siblingsTotal >= JIRA_DETAIL_CHILD_CAP - 1);
+    assert.equal(ctx.siblings.length, SIBLING_CAP);
+  });
+
+  test('no container (no parent, no epic): no siblings', async () => {
+    const { provider } = familyProvider();
+    const ctx = await provider.fetchIssueContext(SCOPE, 'ENG-4');
+    assert.deepEqual(ctx.siblings, []);
+    assert.equal(ctx.siblingsTotal, 0);
+    assert.equal(ctx.siblingsCut, false);
+  });
+
+  test('a failed sibling search (throwing stub) leaves siblings empty and the context returns', async () => {
+    const { client, provider } = familyProvider();
+    failingSearches(client, ['parent = "ENG-2"']);
+    const ctx = await provider.fetchIssueContext(SCOPE, 'ENG-3');
+    assert.equal(ctx.issue.identifier, 'ENG-3');
+    assert.deepEqual(ctx.siblings, []);
+    assert.equal(ctx.siblingsTotal, 0);
+    assert.equal(ctx.parent.title, 'Pay by card');
+  });
+});
+
+describe('LIN-4667 cousins: a subtask\'s story\'s epic-mates', () => {
+  test('a subtask under a story under an epic gets the epic\'s other issues, never the story', async () => {
+    const { provider } = familyProvider();
+    const ctx = await provider.fetchIssueContext(SCOPE, 'ENG-3');
+    assert.deepEqual(ids(ctx.cousins), ['ENG-51', 'ENG-52', 'ENG-53']);
+    assert.equal(ctx.cousinsTotal, 3);
+    assert.equal(ctx.cousinsCut, false);
+  });
+
+  test('more than COUSIN_CAP epic-mates: COUSIN_CAP shown, sorted by state then identifier, the true total kept', async () => {
+    const extra = Array.from({ length: COUSIN_CAP + 3 }, (_, i) => mate(String(22000 + i), `ENG-${200 + i}`, TODO));
+    const { provider } = familyProvider(extra);
+    const ctx = await provider.fetchIssueContext(SCOPE, 'ENG-3');
+    assert.equal(ctx.cousins.length, COUSIN_CAP);
+    assert.equal(ctx.cousinsTotal, 3 + COUSIN_CAP + 3);
+    assert.equal(ctx.cousins[0].identifier, 'ENG-51', 'in-progress first');
+    assert.equal(ctx.cousins[1].identifier, 'ENG-200', 'then to-do by identifier');
+  });
+
+  test('no cousins for a task that is not a subtask under an epic story', async () => {
+    const { provider } = familyProvider();
+    for (const key of ['ENG-2', 'ENG-4']) {
+      const ctx = await provider.fetchIssueContext(SCOPE, key);
+      assert.deepEqual(ctx.cousins, [], key);
+      assert.equal(ctx.cousinsTotal, 0, key);
+    }
+  });
+
+  test('a failed epic-mates search (throwing stub) leaves cousins empty and the context returns', async () => {
+    const { client, provider } = familyProvider();
+    failingSearches(client, ['parent = "ENG-9"']);
+    const ctx = await provider.fetchIssueContext(SCOPE, 'ENG-3');
+    assert.deepEqual(ctx.cousins, []);
+    assert.equal(ctx.cousinsTotal, 0);
+    assert.deepEqual(ids(ctx.siblings), ['ENG-32', 'ENG-33', 'ENG-31'], 'the sibling search is unaffected');
   });
 });
