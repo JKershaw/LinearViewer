@@ -3097,6 +3097,8 @@ const connectionAccess = createConnectionAccess({
   gate: refreshOnResolveGate,
   lifecycleEventStore: credentialLifecycleEventStore,
   bufferMs: TOKEN_REFRESH_BUFFER_MS,
+  // LIN-4688: with the owner signed out, the arm reads Connections for the provider the urlKey registry remembers.
+  rememberedProvider: async (urlKey) => (await workspaceStore.getRegistryEntry(urlKey))?.provider ?? null,
 });
 
 // LIN-3774: re-mint for a SECONDARY (non-active) connection-backed GitHub-family
