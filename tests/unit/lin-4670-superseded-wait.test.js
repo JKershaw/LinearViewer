@@ -315,6 +315,20 @@ describe('guards: what a take must not close', () => {
     await assertUntouched();
   });
 
+  // Beat 5, found by CI (tests/e2e/session-page.spec.js "a finished kick-off with a worker that just asked"): a kickoff
+  // queued, its own worker dispatched and taken first and asking, THEN the kickoff taken. The worker's step was dispatched
+  // before the kickoff's take but after the kickoff itself: it is the taker's own run's step, not an earlier run's.
+  test('a root run taken after its own child asked leaves the child waiting (the child is newer than the taker)', async () => {
+    const anchor = await store.addItem(URL_KEY, { prompt: 'orchestrate', target: 'cli', ...freshKickoff() });
+    const worker = await store.addItem(URL_KEY, { prompt: 'implement', target: 'cli', kind: 'implementation', promptName: 'implementation', issueIdentifier: TICKET, reportsTo: anchor._id });
+    assert.ok(await store.takeItem(worker._id, URL_KEY), 'the worker was taken');
+    await store.addFeedback(worker._id, URL_KEY, { message: '[blocked] need your decision on the auth flow' }, null, null);
+    assert.equal((await doc(worker._id))?.stepState, 'waiting', 'setup: the worker waits');
+    assert.ok(await store.takeItem(anchor._id, URL_KEY), 'the kickoff was taken');
+    assert.equal(await stampOf(worker._id), null, 'the worker is not stamped');
+    assert.equal((await doc(worker._id))?.stepState, 'waiting', 'the worker still waits on you');
+  });
+
   test('a queued fresh run that is cancelled closes nothing', async () => {
     await seedHistory(lin4647Docs());
     const added = await store.addItem(URL_KEY, { prompt: 'go', target: 'cli', ...freshKickoff() });

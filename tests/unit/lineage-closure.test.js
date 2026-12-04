@@ -506,9 +506,13 @@ describe('LIN-4670 parity: the take-time superseded closer vs selectSupersededCl
     const ids = {};
     for (const op of ops) {
       await new Promise(r => setTimeout(r, 3)); // distinct take times
+      // Beat 5: an op may only add (`queueOnly`), take a row added earlier (`take`), or post a marker (`post`).
+      if (op.take) { assert.ok(await store.takeItem(ids[op.take], KEY), `take ${op.take}`); continue; }
+      if (op.post) { await store.addFeedback(ids[op.post.to], KEY, { message: op.post.message }, null, null); continue; }
       const added = await store.addItem(KEY, { prompt: 'go', target: 'cli', issueIdentifier: S.TICKET, ...op.item }, { id: op.id });
-      assert.ok(await store.takeItem(added._id, KEY), `take ${op.id}`);
       ids[op.id] = added._id;
+      if (op.queueOnly) continue;
+      assert.ok(await store.takeItem(added._id, KEY), `take ${op.id}`);
     }
     return { rows: await history.find({}).toArray(), ids };
   }
@@ -557,6 +561,18 @@ describe('LIN-4670 parity: the take-time superseded closer vs selectSupersededCl
     assert.deepEqual(live, ['old-sup', 'old-wake-2']);
     const first = off.rows.find(r => r._id === 'fresh-1').resolvedAt.getTime();
     for (const c of sel.closes) assert.equal(c.eventAtMs, first);
+  });
+
+  test('a root run taken after its own child asked: the child is newer than the taker, so neither the take nor the selector closes it', async () => {
+    const { live, off } = await parity([], [
+      { id: 'anchor', queueOnly: true, item: { kind: 'autopilot', promptName: 'autopilot' } },
+      { id: 'worker', queueOnly: true, item: { kind: 'implementation', promptName: 'implementation', reportsTo: 'anchor' } },
+      { take: 'worker' },
+      { post: { to: 'worker', message: '[blocked] need your decision on the auth flow' } },
+      { take: 'anchor' }
+    ]);
+    assert.deepEqual(live, []);
+    assert.equal(off.rows.find(r => r._id === 'worker')?.stepState, 'waiting', 'setup: the worker waits after the kickoff\'s take');
   });
 
   test('no takeover: a reportsTo child and a stage-kind follow-up close nothing, and the selector selects nothing', async () => {
