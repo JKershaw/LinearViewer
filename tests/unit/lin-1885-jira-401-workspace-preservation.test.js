@@ -35,9 +35,10 @@ import { dirname, join } from 'node:path';
 import vm from 'node:vm';
 
 import { removeWorkspace, normalizeProvider } from '../../lib/workspace.js';
-import { REFRESH_STRATEGY, refreshDeclarationFor, relinkNotice } from '../../lib/refresh-strategy.js';
+import { REFRESH_STRATEGY, RELINK_CAUSE, refreshDeclarationFor, relinkNotice } from '../../lib/refresh-strategy.js';
 import { renderSourceErrorPage } from '../../lib/render-pages.js';
 import { errorReference } from '../../lib/errors.js';
+import { withCredentialReadability } from './helpers/credential-readability-world.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SERVER_SRC = readFileSync(join(__dirname, '../../server.js'), 'utf8');
@@ -70,7 +71,19 @@ function sliceHandleWorkspaceRemoval(source = SERVER_SRC) {
 // plus the non-destructive terminal every such provider reaches. The behavioural
 // assertions below are unchanged and still pass, which is the point — the
 // guarantee survived the generalisation.
-const NON_DESTRUCTIVE_TERMINAL = "if (!declaration.destructiveOnFailure) {\n    return sendRelinkNotice(workspace, res);\n  }\n  return handleWorkspaceRemoval(session, workspace.id, res);";
+// LIN-4672 then put a question in front of that terminal: with the record missing or unreadable (asked of
+// `credentialReadability`, the one owner of that verdict) NO provider removes the workspace any more (Linear used to), so
+// the answer is the credential notice, and `relinkNotice` keeps Basic Jira's own copy. A readable store or a failed read
+// falls to the old non-destructive / removal split below it. The terminal is therefore the whole tail of the function from
+// that question on, taken from the source so the mutation harness below replaces (or prepends to) all of it, never half.
+// (At two-space indent: the same call sits deeper inside the connection and legacy refresh arms.)
+const TERMINAL_OPENING = "\n  if (await credentialReadability(workspace, session.accountId) === 'unreadable') {";
+const NON_DESTRUCTIVE_TERMINAL = (() => {
+  const body = sliceHandleUnauthorizedErrorBody();
+  const start = body.indexOf(TERMINAL_OPENING);
+  assert.notEqual(start, -1, 'expected the terminal question inside handleUnauthorizedError');
+  return body.slice(start, body.lastIndexOf('\n}'));
+})();
 const GITHUB_FAMILY_GUARD = "if (declaration.strategy === REFRESH_STRATEGY.REMINT) {";
 
 /**
@@ -81,16 +94,9 @@ const GITHUB_FAMILY_GUARD = "if (declaration.strategy === REFRESH_STRATEGY.REMIN
  */
 function sliceJiraBranch(source = SERVER_SRC) {
   const body = sliceHandleUnauthorizedErrorBody(source);
-  const guardIdx = body.indexOf(NON_DESTRUCTIVE_TERMINAL);
-  assert.notEqual(guardIdx, -1, 'expected the non-destructive terminal inside handleUnauthorizedError');
-  const upTo = body.slice(guardIdx, guardIdx + NON_DESTRUCTIVE_TERMINAL.length);
-  const branch = upTo.slice(0, upTo.lastIndexOf('}') + 1);
-  assert.equal(
-    (branch.match(/{/g) || []).length,
-    (branch.match(/}/g) || []).length,
-    'the sliced Jira branch must be brace-balanced — if this fails the branch was reformatted and this harness needs re-anchoring'
-  );
-  return branch;
+  assert.notEqual(body.indexOf(NON_DESTRUCTIVE_TERMINAL), -1, 'expected the non-destructive terminal inside handleUnauthorizedError');
+  assert.equal(body.split(NON_DESTRUCTIVE_TERMINAL).length - 1, 1, 'the terminal must appear once in handleUnauthorizedError');
+  return NON_DESTRUCTIVE_TERMINAL;
 }
 
 /** Just the `{ ... }` interior of handleUnauthorizedError's body — what gets re-wrapped under a fresh function name/signature for vm execution. */
@@ -172,6 +178,12 @@ async function runHandleUnauthorizedError({
       calls.renderErrorPage.push({ title: notice.title, message: notice.message, opts: { action: notice.action, actionUrl: notice.actionUrl } });
       return res.status(401).send(`<error:${notice.title}>`);
     },
+    // LIN-4672: the same response for the unreadable-credential cause (server.js keeps them as two functions).
+    sendUnreadableCredentialNotice: (workspace, res) => {
+      const notice = relinkNotice(workspace, { cause: RELINK_CAUSE.NO_READABLE_CREDENTIAL });
+      calls.renderErrorPage.push({ title: notice.title, message: notice.message, opts: { action: notice.action, actionUrl: notice.actionUrl } });
+      return res.status(401).send(`<error:${notice.title}>`);
+    },
     removeWorkspace,
     renderSourceErrorPage, errorReference,
 
@@ -221,6 +233,7 @@ async function runHandleUnauthorizedError({
     process: { env: {} },
     console: { log() {}, error() {} }
   });
+  withCredentialReadability(context);
 
   const script = [
     sliceHandleWorkspaceRemoval(source),
@@ -288,7 +301,8 @@ describe('LIN-1885: Jira 401/403 does not destroy the workspace (executed, not j
     // to tell an OAuth binding (refreshable) from a Basic one (not). What must
     // never happen is that read touching LINEAR's partition, which the
     // provider-scoped `get` makes structurally impossible.
-    assert.deepEqual(calls.durableGetProviders, ['jira'], 'the read must be jira-partitioned — never Linear’s');
+    // (LIN-4672: the second read is the readability check at the terminal, the same partition.)
+    assert.ok(calls.durableGetProviders.length > 0 && calls.durableGetProviders.every(p => p === 'jira'), 'every read must be jira-partitioned — never Linear’s');
   });
 
   test('regression: isPAT is unaffected by the new branch (still destroys the session, unlike Jira)', async () => {
@@ -322,12 +336,19 @@ describe('LIN-1885: Jira 401/403 does not destroy the workspace (executed, not j
     assert.equal(result, RENDERED_OK);
   });
 
-  test('regression: a Linear workspace with NO durable record still falls to the destructive removal fallthrough (unchanged, accepted behavior)', async () => {
+  test('LIN-4672: a Linear workspace with NO readable durable record is KEPT and shown the credential notice (it was removed)', async () => {
     const workspace = { id: 'ws-lin', urlKey: 'acme', provider: 'linear' };
-    const { calls } = await runHandleUnauthorizedError({ workspace, durableRecord: null });
+    const { calls, session, res } = await runHandleUnauthorizedError({ workspace, durableRecord: null });
 
-    assert.ok(calls.removalArgs, 'a genuinely disconnected Linear workspace must still be removed — this fallthrough is what the Jira branch exists to keep Jira OUT of, not to remove for everyone');
-    assert.equal(calls.removalArgs.workspaceId, 'ws-lin');
+    assert.equal(calls.removalArgs, null, 'no credential to read says nothing about what Linear granted: the workspace is not removed');
+    assert.deepEqual(calls.durableDeletes, [], 'nothing is deleted');
+    assert.equal(session.workspaces.length, 1, 'the workspace stays on the session');
+    assert.equal(calls.sessionDestroyed, false);
+    assert.equal(res.statusCode, 401);
+    assert.equal(calls.renderErrorPage.length, 1);
+    assert.equal(calls.renderErrorPage[0].title, 'Credential Not Readable');
+    assert.match(calls.renderErrorPage[0].message, /no readable stored credential/);
+    assert.equal(calls.renderErrorPage[0].opts.actionUrl, '/auth/linear', 'the re-link signs in; it does not point back into the failing workspace');
   });
 });
 
@@ -354,8 +375,8 @@ describe('LIN-1885 mutation-check: each preservation assertion must actually cat
   test('mutation 1: route the Jira branch through handleTokenRefreshAndRetry — caught by the "no refresh" assertion', async () => {
     const mutatedSource = mutate(branch =>
       branch.replace(
-        "return sendRelinkNotice(workspace, res);",
-        "return handleTokenRefreshAndRetry(workspace, session, teamId, openRouterSource, res);"
+        NON_DESTRUCTIVE_TERMINAL,
+        "\n  return handleTokenRefreshAndRetry(workspace, session, teamId, openRouterSource, res);"
       )
     );
     const workspace = { id: 'ws-jira', urlKey: 'acme', provider: 'jira' };
@@ -367,8 +388,8 @@ describe('LIN-1885 mutation-check: each preservation assertion must actually cat
   test('mutation 2: route the Jira branch through handleWorkspaceRemoval — caught by the "no removal" assertion', async () => {
     const mutatedSource = mutate(branch =>
       branch.replace(
-        "return sendRelinkNotice(workspace, res);",
-        "return handleWorkspaceRemoval(session, workspace.id, res);"
+        NON_DESTRUCTIVE_TERMINAL,
+        "\n  return handleWorkspaceRemoval(session, workspace.id, res);"
       )
     );
     const workspace = { id: 'ws-jira', urlKey: 'acme', provider: 'jira' };
@@ -380,8 +401,8 @@ describe('LIN-1885 mutation-check: each preservation assertion must actually cat
   test('mutation 3: delete the durable credential before rendering — caught by the "no credential deletion" assertion', async () => {
     const mutatedSource = mutate(branch =>
       branch.replace(
-        "if (!declaration.destructiveOnFailure) {",
-        "if (!declaration.destructiveOnFailure) {\n    await ownerCredentialStore.delete(session.accountId, workspace.urlKey, provider);"
+        NON_DESTRUCTIVE_TERMINAL,
+        "\n  await ownerCredentialStore.delete(session.accountId, workspace.urlKey, provider);" + NON_DESTRUCTIVE_TERMINAL
       )
     );
     const workspace = { id: 'ws-jira', urlKey: 'acme', provider: 'jira' };
@@ -393,8 +414,8 @@ describe('LIN-1885 mutation-check: each preservation assertion must actually cat
   test('mutation 4: evict tokens before rendering (isPAT-style) — caught by the "no eviction" assertion', async () => {
     const mutatedSource = mutate(branch =>
       branch.replace(
-        "if (!declaration.destructiveOnFailure) {",
-        "if (!declaration.destructiveOnFailure) {\n    evictAllWorkspaceTokens(evictWorkspaceToken, session.workspaces, session.accountId);"
+        NON_DESTRUCTIVE_TERMINAL,
+        "\n  evictAllWorkspaceTokens(evictWorkspaceToken, session.workspaces, session.accountId);" + NON_DESTRUCTIVE_TERMINAL
       )
     );
     const workspace = { id: 'ws-jira', urlKey: 'acme', provider: 'jira' };
@@ -406,8 +427,8 @@ describe('LIN-1885 mutation-check: each preservation assertion must actually cat
   test('mutation 5: destroy the session before rendering (isPAT-style) — caught by the "no session.destroy" assertion', async () => {
     const mutatedSource = mutate(branch =>
       branch.replace(
-        "if (!declaration.destructiveOnFailure) {",
-        "if (!declaration.destructiveOnFailure) {\n    session.destroy(() => {});"
+        NON_DESTRUCTIVE_TERMINAL,
+        "\n  session.destroy(() => {});" + NON_DESTRUCTIVE_TERMINAL
       )
     );
     const workspace = { id: 'ws-jira', urlKey: 'acme', provider: 'jira' };
@@ -416,14 +437,13 @@ describe('LIN-1885 mutation-check: each preservation assertion must actually cat
     assert.throws(() => assert.equal(calls.sessionDestroyed, false));
   });
 
-  test('mutation 6: drop the Jira branch entirely (workspace falls through) — caught by the workspace-preservation / no-removal assertions', async () => {
-    const mutatedSource = mutate(() => '// jira branch removed entirely');
+  test('mutation 6: end the terminal in whole-workspace removal (the pre-LIN-4672 Linear fallthrough) — caught by the workspace-preservation / no-removal assertions', async () => {
+    const mutatedSource = mutate(() => '\n  return handleWorkspaceRemoval(session, workspace.id, res);');
     const workspace = { id: 'ws-jira', urlKey: 'acme', provider: 'jira' };
-    // With the branch gone and no durable record, a Jira workspace now falls
-    // all the way through to the destructive fallthrough — the exact
-    // regression this whole ticket exists to prevent.
+    // A Jira workspace that reached the removal fallthrough would be destructively removed: the regression this
+    // whole file exists to prevent.
     const { calls } = await runHandleUnauthorizedError({ workspace, source: mutatedSource, durableRecord: null });
-    assert.ok(calls.removalArgs, 'sanity: with the branch dropped, the workspace IS destructively removed');
+    assert.ok(calls.removalArgs, 'sanity: with the terminal removing, the workspace IS destructively removed');
     assert.throws(() => assert.equal(calls.removalArgs, null));
   });
 });

@@ -17,7 +17,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import { renderFrame, renderPublicFrame, renderFrameFooter, frameViewer, frameViewerContext, currentFrameViewer } from '../../lib/components/frame.js';
-import { renderErrorPage } from '../../lib/render-pages.js';
+import { renderErrorPage, renderSourceErrorPage, renderUpstreamAwareErrorPage } from '../../lib/render-pages.js';
 import { renderFilterLine } from '../../lib/components/navbar.js';
 import { railFor } from '../../lib/places.js';
 import { renderProxyPage } from '../../lib/render-proxy.js';
@@ -184,6 +184,21 @@ describe('the public frame', () => {
     assert.ok(!html.includes('frame-sign-in'));
   });
 
+  // LIN-4672: a signed-in person on ANY public page, an error page above all, can sign out. The band's other action goes
+  // to the viewer's Home, which for a workspace whose credential is broken is the page that failed.
+  test('LIN-4672: signed in (a workspace, or the account home only) the band carries Sign out to /logout; signed out it carries none', () => {
+    const inWorkspace = renderPublicFrame({ title: 'Oops', viewer: frameViewer({ workspaces: [{ id: 'w1', urlKey: 'acme' }] }) });
+    const accountOnly = renderPublicFrame({ title: 'Oops', viewer: frameViewer({ accountId: 'acct-1', workspaces: [] }) });
+    const signedOut = renderPublicFrame({ title: 'Oops', viewer: frameViewer(null) });
+    for (const html of [inWorkspace, accountOnly]) {
+      assert.match(html, /<a class="frame-public__action" href="\/logout" data-testid="frame-sign-out">Sign out<\/a>/);
+      assert.equal(all(html, /data-testid="frame-sign-out"/g).length, 1, 'once');
+      assert.ok(html.indexOf('data-testid="frame-sign-out"') > html.indexOf('data-testid="frame-public-band"'), 'it is in the band');
+    }
+    assert.ok(!signedOut.includes('frame-sign-out'), 'a signed-out visitor has nothing to sign out of');
+    assert.match(signedOut, /data-testid="frame-sign-in">Sign in<\/a>/, 'the signed-out band is unchanged');
+  });
+
   test('frameViewer: no workspaces is signed out', () => {
     assert.equal(frameViewer(undefined).signedIn, false);
     assert.equal(frameViewer({ workspaces: [] }).signedIn, false);
@@ -244,6 +259,32 @@ describe('the request\'s viewer (frameViewerContext)', () => {
     assert.match(html, /<a href="\/workspace\/acme\/" class="wordmark wordmark-rail"/);
     assert.match(html, /data-testid="frame-open-workspace">Open your workspace<\/a>/);
     assert.ok(!html.includes('frame-sign-in'));
+  });
+
+  // LIN-4672: every error renderer ends in this one frame, so each of them, in a signed-in request, has the way out.
+  test('LIN-4672: renderErrorPage, renderSourceErrorPage and renderUpstreamAwareErrorPage each show Sign out in a signed-in request', async () => {
+    const workspace = { id: 'w1', urlKey: 'acme', name: 'Acme', provider: 'linear' };
+    const pages = {
+      renderErrorPage: () => renderErrorPage('Oops', 'It broke.'),
+      renderSourceErrorPage: () => renderSourceErrorPage(Object.assign(new Error('boom'), { status: 500 }), workspace),
+      renderUpstreamAwareErrorPage: () => renderUpstreamAwareErrorPage(Object.assign(new Error('rejected'), { status: 401 })),
+    };
+    for (const signedIn of [true, false]) {
+      const app = express();
+      app.use((req, res, next) => { req.session = signedIn ? { workspaces: [workspace], activeWorkspaceId: 'w1' } : undefined; next(); });
+      app.use(frameViewerContext);
+      for (const [name, render] of Object.entries(pages)) app.get(`/${name}`, (req, res) => res.send(render()));
+      const server = await new Promise(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
+      try {
+        for (const name of Object.keys(pages)) {
+          const html = await (await fetch(`http://127.0.0.1:${server.address().port}/${name}`)).text();
+          if (signedIn) assert.match(html, /href="\/logout" data-testid="frame-sign-out">Sign out<\/a>/, `${name} (signed in)`);
+          else assert.ok(!html.includes('frame-sign-out'), `${name} (signed out)`);
+        }
+      } finally {
+        await new Promise(resolve => server.close(resolve));
+      }
+    }
   });
 
   test('a signed-out request\'s error page offers Sign in', async () => {

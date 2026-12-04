@@ -42,6 +42,7 @@ import { defaultJiraSeed, JIRA_WORKSPACE_URL_KEY, JIRA_SITE } from '../tests/fix
 import { establishAccount } from '../lib/account-session.js';
 import { respondToAccountConflict } from '../lib/account-conflict.js';
 import { convertToConnectionBacked, isConnectionBacked } from '../lib/connection-credential.js';
+import { sealCredential } from '../lib/credential-envelope.js';
 import { primeFailOpenPrStatus, clearFailOpenPrStatus } from '../lib/github-pr-status.js';
 import { primePrStateCache, clearPrStateCache, prStateUpstreamFetchCount } from './dashboard.js';
 import { setLinearFetchImpl } from '../lib/linear-fetch.js';
@@ -128,6 +129,31 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
     workspaceId, provider: binding.provider, scope: binding.scope, credentials: binding.credentials,
     refreshToken, prior: 'none', writesEnabled: true,
   });
+
+  // ── Unreadable stored credentials (LIN-4672) ───────────────────────────────
+  // LIN-4661 seals every stored provider secret to its place; one that does not open reads ABSENT. `credentialUnreadable`
+  // (body or query) leaves the stored credential exactly as a key or storage fault would: the secret fields are
+  // replaced with an envelope sealed for ANOTHER record, so the stores really read them as absent. Every home the
+  // shape has is planted: the Connection's `credentials.token` and the connection-keyed record when connection-backed,
+  // the owner record when legacy. Planted through the sealing helper, never by writing a bad string by hand. A row
+  // that does not exist is left absent (that is the "absent" state).
+  const wantsUnreadable = (req) =>
+    (req.body && req.body.credentialUnreadable === true) || req.query.credentialUnreadable === 'true';
+  // A secret sealed for a place that is not the one it is stored in: it does not open there (lib/credential-envelope.js
+  // binds collection, id and field), so every store reads it as absent. The place named is invented, never a real one.
+  const sealedElsewhere = () => sealCredential('sealed-for-another-place', { collection: 'elsewhere', id: 'another-record', field: 'another-field' });
+  // The Connection's credentials are replaced as a whole (`credentials` is the bag the converter was given), so this file
+  // names no secret path: the session-codec census (tests/unit/lin-4660-session-codec-census.test.js) allows that
+  // spelling to the stores alone.
+  const plantUnreadableCredentials = async ({ ownerAccountId, urlKey, provider, connectionId = null, credentials = {} }) => {
+    const ownerSecrets = { token: sealedElsewhere(), refreshToken: sealedElsewhere() };
+    if (connectionId) {
+      await connectionStore.collection.updateOne({ _id: connectionId }, { $set: { credentials: { ...credentials, token: sealedElsewhere() } } });
+      await ownerCredentialStore.collection.updateOne({ _id: connectionId }, { $set: ownerSecrets });
+    } else {
+      await ownerCredentialStore.collection.updateOne({ _id: ownerCredentialStore._id(ownerAccountId, urlKey, provider) }, { $set: ownerSecrets });
+    }
+  };
 
   // T27: the binding SHAPES of this session (never a credential value), so a
   // spec can assert connection-backed vs legacy without reading the session.
@@ -260,6 +286,10 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
   // Query parameters:
   //   ?tokenExpired=true        - Set token expiry in the past
   //   ?noRefreshToken=true      - Omit refresh token
+  //   ?connectionBacked=true    - (LIN-4672) the first workspace's Linear binding is connection-backed (the default shape
+  //                               since LIN-3124): the credential lives on a Connection, not on the session
+  //   ?credentialUnreadable=true - (LIN-4672) the stored credential reads absent: sealed for another place (see above).
+  //                               With `tokenExpired=true` for the legacy shape, whose session copy still works until it expires
   //   ?multiWorkspace=true      - Set up 2 workspaces
   //   ?maxWorkspaces=true       - Set up 10 workspaces (at limit)
   //   ?openRouterConnected=true - Set up OpenRouter API key in session
@@ -275,6 +305,7 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
   //                               / workspace-N, keeping the default byte-identical.
   router.get('/test/set-session', async (req, res) => {
     const { tokenExpired, noRefreshToken, multiWorkspace, maxWorkspaces, openRouterConnected, freeTierEnabled, features, swimSample, shipSample, patMode, noLinearUser, proxyDefault } = req.query
+    const linearConnectionBacked = req.query.connectionBacked === 'true'
     // Per-worker key for the first workspace; same `?urlKey=` interface the
     // teardown endpoints already use, with the identical 'test-workspace' default.
     const singleUrlKey = req.query.urlKey || 'test-workspace'
@@ -399,6 +430,8 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
     if (!noLinearUser && !noRefreshToken && ownerCredentialStore) {
       for (const ws of workspaces) {
         if (ws.isPAT) continue
+        // LIN-4672: a connection-backed first workspace keeps its credential on a Connection (written below), not here.
+        if (linearConnectionBacked && ws === workspaces[0]) continue
         await ownerCredentialStore.put(req.session.accountId, ws.urlKey, {
           provider: 'linear',
           scope: ws.id,
@@ -406,6 +439,32 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
           refreshToken: 'test-refresh-token',
           tokenExpiresAt: ws.tokenExpiresAt
         })
+      }
+    }
+
+    // LIN-4672: the connection-backed Linear shape, and the unreadable stored credential, for the first workspace.
+    // `convertToConnectionBacked` is the production converter (as the Jira and GitHub fixtures use it): the binding
+    // becomes {provider, scope, connectionId}, the credential moves to a Connection row and a connection-keyed record,
+    // and the workspace carries no scalar mirror. `noRefreshToken` then means no connection-keyed record.
+    if (!noLinearUser && !workspaces[0].isPAT && (linearConnectionBacked || wantsUnreadable(req))) {
+      const first = workspaces[0]
+      let connectionId = null
+      let credentials = {}
+      if (linearConnectionBacked) {
+        // The binding is a literal, as the Jira and GitHub fixtures build theirs; the converter takes it from here.
+        credentials = { token: first.accessToken, tokenExpiresAt: first.tokenExpiresAt }
+        first.provider = 'linear'
+        first.bindings = [{ provider: 'linear', scope: first.id, credentials }]
+        const conversion = await convertToConnectionBacked({
+          connectionStore, ownerCredentialStore, session: req.session, accountId: req.session.accountId,
+          workspaceId: first.id, provider: 'linear', scope: first.id, credentials,
+          refreshToken: noRefreshToken ? undefined : 'test-refresh-token', prior: 'none', writesEnabled: true,
+        })
+        if (!conversion.connectionBacked) throw new Error('connection-backed linear fixture did not convert')
+        connectionId = conversion.connectionId
+      }
+      if (wantsUnreadable(req)) {
+        await plantUnreadableCredentials({ ownerAccountId: req.session.accountId, urlKey: first.urlKey, provider: 'linear', connectionId, credentials })
       }
     }
 
@@ -2278,6 +2337,12 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
         if (authType !== 'oauth') throw new Error('a connection-backed jira fixture needs authType=oauth (Basic never converts)');
         const conversion = await convertFixtureBinding(req, wsId, req.session.workspaces[0].bindings[0], JIRA_OAUTH_REFRESH_TOKEN);
         if (!conversion.connectionBacked) throw new Error('connection-backed jira fixture did not convert');
+        // LIN-4672: leave the stored credential as a key or storage fault would (see `plantUnreadableCredentials`).
+        if (wantsUnreadable(req)) {
+          await plantUnreadableCredentials({ ownerAccountId: req.session.accountId, urlKey, provider: 'jira', connectionId: conversion.connectionId, credentials });
+        }
+      } else if (wantsUnreadable(req)) {
+        throw new Error('credentialUnreadable needs connectionBacked: the unreadable jira fixture is the connection-backed OAuth one');
       }
 
       await resetSessionKeys(req);

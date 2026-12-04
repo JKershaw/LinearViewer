@@ -51,6 +51,7 @@ import { createJiraAuthRoutes } from '../../routes/jira-auth.js';
 import { createGitHubAuthRoutes } from '../../routes/github-auth.js';
 import { runRevert } from '../../scripts/revert-connection-backed.js';
 import { withResolver } from './lin-3382-resolver-harness.js';
+import { withCredentialReadability } from './helpers/credential-readability-world.js';
 
 const SERVER_SRC = readFileSync(new URL('../../server.js', import.meta.url), 'utf8');
 const ACCT = 'acct-review';
@@ -145,7 +146,7 @@ describe('LIN-3124 PR3 review fixes (verdict 71b71694)', () => {
 
   /** The shared free identifiers of both sliced server.js functions. */
   function serverContext(s, calls, extra = {}) {
-    return vm.createContext({
+    return withCredentialReadability(vm.createContext({
       REFRESH_STRATEGY, refreshDeclarationFor, normalizeProvider: ws.normalizeProvider, isDefinitiveRevocation, isTransientRefreshFailure,
       rehydrateAfterRefresh: seam.rehydrateAfterRefresh,
       activeConnectionBackedBinding: bindingModule.activeConnectionBackedBinding,
@@ -178,7 +179,7 @@ describe('LIN-3124 PR3 review fixes (verdict 71b71694)', () => {
       handleTokenRefreshAndRetry: async () => { throw new Error('legacy retry not expected'); },
       console: { log() {}, warn() {}, error() {} },
       ...extra,
-    });
+    }));
   }
 
   function runSliced(context, name) {
