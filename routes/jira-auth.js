@@ -57,6 +57,7 @@
  */
 import { beginOAuthState, newOAuthNonce, takeOAuthState } from '../lib/oauth-state.js'
 import { Router } from 'express'
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit'
 import { renderErrorPage, renderJiraLinkForm, renderJiraSiteSelectPage, renderSignInUnavailablePage } from '../lib/render-pages.js'
 import {
   getWorkspaceByUrlKey,
@@ -86,6 +87,47 @@ import {
 const NO_WORKSPACE_MESSAGE = 'Jira can only be added as an additional source on an existing workspace — open Settings on the workspace you want to add it to, then try again.'
 const SIGNED_OUT_MESSAGE = 'Adding Jira with an API token needs a signed-in Harbour account. Sign in, then add Jira from Settings on the workspace you want it on.'
 const INVALID_SITE_MESSAGE = 'Site must be a Jira Cloud URL like https://yourteam.atlassian.net — no path, port, or credentials.'
+
+export const JIRA_LINK_LIMIT = 10
+export const JIRA_LINK_WINDOW_MS = 15 * 60 * 1000
+
+/**
+ * LIN-4692: the per-address budget on `POST /auth/jira/link`. That route takes a
+ * credential from the request body and spends a live probe of it against
+ * Atlassian (`provider.validateCredential`), so with no limit a caller could
+ * test API tokens through Harbour as fast as it can post. The other auth POSTs
+ * read session-held lists instead (`/auth/jira/oauth/link`, the GitHub link
+ * path, `/auth/merge/*`, `/connect/:provider/held/bind`), so this is the only
+ * one that needs it.
+ *
+ * Built like `createEmailSendLimiter` (`routes/email-auth.js`): 10 per 15
+ * minutes per address, skipped under `NODE_ENV=test` by default so e2e specs
+ * that link Jira repeatedly from one address keep working; a unit witness
+ * passes `skip: () => false`. Keyed with `ipKeyGenerator` as
+ * `routes/proxy.js` does, so an IPv6 caller cannot rotate through addresses in its subnet
+ * (`req.ip` honours `trust proxy`, set to 1 in production by `server.js`).
+ * The limiter runs before the handler, so a 429 never reaches the probe.
+ * @param {{ skip?: (req: import('express').Request) => boolean }} [options]
+ * @returns {import('express').RequestHandler}
+ */
+export function createJiraLinkLimiter({ skip = () => process.env.NODE_ENV === 'test' } = {}) {
+  return rateLimit({
+    windowMs: JIRA_LINK_WINDOW_MS,
+    limit: JIRA_LINK_LIMIT,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => ipKeyGenerator(req.ip),
+    handler: (req, res, next, options) => {
+      console.warn('[jira-auth] link refused: per-address limit')
+      res.status(options.statusCode).send(renderErrorPage(
+        'Too Many Attempts',
+        'Too many Jira link attempts from this address. Please wait a few minutes, then try again.',
+        { action: 'Go to homepage', actionUrl: '/' }
+      ))
+    },
+    skip,
+  })
+}
 
 /**
  * The SSRF guard: `site` reaches `createJiraClient` as a literal fetch base
@@ -127,9 +169,10 @@ export function normalizeJiraSite(site) {
  * @param {Object} [options.userPreferencesStore] - LIN-1890 N1: rehydrates durable preferences onto the regenerated session of a `mode: 'new'` Jira login, mirroring routes/github-auth.js. `server.js`'s auth-mount loop has always passed this and the router wiring has always spread it through — this router simply dropped it on the floor until the bootstrap needed it.
  * @param {import('../lib/workspace-store.js').WorkspaceStore} [options.workspaceStore] - LIN-3700: write-only urlKey registry. No default: absent is a logged skip.
  * @param {function(Object): Promise<Object>} [options.resolveWorkspaceUrlKey] - LIN-3382: the one urlKey resolver (lib/workspace-urlkey.js). NO default: the fresh-container arm fails closed (503 retry page, nothing written, carried refresh token dropped) without it.
+ * @param {import('express').RequestHandler} [options.linkLimiter] - LIN-4692: the per-address limiter on `POST /auth/jira/link`. Defaults to a fresh `createJiraLinkLimiter()` per router, so two routers (two tests) never share a budget.
  * @returns {import('express').Router}
  */
-export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceStore, ownerCredentialStore, userPreferencesStore, connectionStore, resolveWorkspaceUrlKey, workspaceStore } = {}) {
+export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceStore, ownerCredentialStore, userPreferencesStore, connectionStore, resolveWorkspaceUrlKey, workspaceStore, linkLimiter = createJiraLinkLimiter() } = {}) {
   const router = Router()
 
   // LIN-3980: the names of the unset variables go to the server log, not the page.
@@ -152,8 +195,8 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
   /**
    * LIN-2642. Every exit that answers INSTEAD of finishing the pick drops the
    * whole pending pick: `jiraPending` and everything in it — the short-lived
-   * access token, the grant's site list, the mode and target and, on a
-   * `mode: 'new'` multi-site grant, the carried rotating refresh token. None of
+   * access token, the grant's site list, the mode and target and, on any
+   * multi-site grant, the carried rotating refresh token. None of
    * these exits runs `regenerate()`, so whatever is not dropped here stays in
    * the session until the hourly carrier sweep (30 minutes, LIN-4662), its
    * expiry or the next successful sign-in. The two
@@ -162,7 +205,7 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
    *
    * Whole, not field by field, for two reasons. The object with a credential
    * in it is `jiraPending` itself — the access token is there on EVERY pick,
-   * while the refresh token is there only on a `mode: 'new'` multi-site one —
+   * while the refresh token is there only on a multi-site one —
    * so dropping only `refreshToken` (LIN-1890 F3, LIN-2340) left the token that
    * is always present. And a half-dropped pick was still resumable: re-POSTing
    * the pick after a refusal ran the link again with the refresh token gone, so
@@ -180,8 +223,17 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
    * expires on its own (`expiresIn`, an hour at Atlassian), it is the same
    * class of credential session workspaces already hold, and nothing rotates
    * against it, so it cannot go stale in a way that costs a later refresh. The
-   * refresh token a `mode: 'new'` multi-site pick parks beside it is never the
-   * credential a refresh rotates against (that is always the durable record).
+   * refresh token a multi-site pick parks beside it is never the credential a
+   * refresh rotates against (that is always the durable record).
+   *
+   * The LIN-1524 exception this widens (LIN-4692): the refresh token used to
+   * ride here on a `mode: 'new'` multi-site pick only, while the add-source
+   * arm wrote it durable-first in the callback. That write left an encrypted
+   * refresh token in the durable store for every refused or abandoned
+   * add-source. Add-source multi-site now carries it here too, and the
+   * durable write waits until the pick is accepted, so an abandoned pick's
+   * only residue is this session field, swept at 30 minutes, instead of a
+   * durable record nothing ever removed.
    */
   const abandonPendingPick = (req) => {
     if (req.session) delete req.session.jiraPending
@@ -291,7 +343,7 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
   /**
    * Step 2: validate-then-link, synchronously — no redirect round-trip.
    */
-  router.post('/auth/jira/link', async (req, res) => {
+  router.post('/auth/jira/link', linkLimiter, async (req, res) => {
     const { email, apiToken, site, workspace: workspaceUrlKey } = req.body || {}
 
     // LIN-4678: this lane is ADD-SOURCE ONLY on the server. It never creates,
@@ -485,21 +537,23 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
    * Step 2: the callback — validate `state`, exchange the code, discover which
    * sites the grant reaches.
    *
-   * The rotating refresh token goes STRAIGHT to the durable store and never into
-   * the session (LIN-1524). GitHub's `githubPending` is not a usable precedent
-   * here: it holds no credential at all (a slug→installationId map; the secret is
-   * minted server-side AFTER the pick), and Jira cannot copy that because
-   * Atlassian's code exchange is single-use and must happen here. So the token
-   * genuinely survives the pick — which is fine for the short-lived ACCESS token
-   * (session workspaces already carry access tokens) and is not fine for the
-   * rotating refresh token, hence the durable-first write.
+   * The rotating refresh token reaches the durable store only once the pick
+   * is ACCEPTED (LIN-4692): in `completeJiraOAuthLink`, after the refusals,
+   * the identity check and `establishAccount`, on both arms. GitHub's
+   * `githubPending` is not a usable precedent here: it holds no credential at
+   * all (a slug→installationId map; the secret is minted server-side AFTER the
+   * pick), and Jira cannot copy that because Atlassian's code exchange is
+   * single-use and must happen here. So the token genuinely survives the pick:
+   * as a function argument when the grant reaches one site, and in
+   * `jiraPending.refreshToken` (sealed, swept at 30 minutes, dropped on every
+   * exit) when the pick is a separate round trip. See `abandonPendingPick`.
    *
-   * Writing durable-first has one consequence, stated rather than discovered
-   * later: an ABANDONED pick leaves an orphan durable Jira record for a workspace
-   * with no Jira binding. It is inert — nothing reads a provider partition whose
-   * binding does not exist, the next link attempt overwrites it, and
-   * whole-workspace removal deletes every partition — but it is asserted rather
-   * than assumed (see the LIN-1887 route tests).
+   * Until LIN-4692 the add-source arm wrote it durable-first, here, before the
+   * pick, and accepted the consequence as inert: a refused or ABANDONED
+   * add-source left an encrypted refresh token in the durable store for a
+   * workspace with no Jira binding, and a refused re-link overwrote the record
+   * a legacy site refreshes from. Nothing durable is written before the pick
+   * now, so a refused or abandoned add-source leaves nothing behind.
    */
   router.get('/auth/jira/oauth/callback', async (req, res) => {
     if (getMissingJiraOAuthConfig().length > 0) return notConfigured(res)
@@ -560,7 +614,8 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
     }
 
     // LIN-3334 (R1): an add-source workspace may hold only one Jira source.
-    // Refuse BEFORE the durable staging `put` below — for a legacy OAuth site
+    // Refuse here, before the pick and long before the durable staging `put`
+    // (which waits for the accepted pick, LIN-4692) — for a legacy OAuth site
     // that staged `(accountId, urlKey)` record is what the site refreshes from,
     // so a refused add must not overwrite it. Same-site re-link stays allowed,
     // so the accessible list keeps the already-bound scope (at most one of the
@@ -579,45 +634,11 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
       sites = allowed
     }
 
-    // Durable-first: the rotating refresh token is persisted under the JIRA
-    // partition (never Linear's — LIN-1887 F1) before anything else can fail.
-    //
-    // This writes through the store's own `put` rather than
-    // `persistOwnerCredential`, and the difference is load-bearing rather than
-    // an oversight (LIN-1887 close-out): that helper derives the record's
-    // `token` from the workspace's binding for `provider`, falling back to the
-    // scalar `workspace.accessToken` mirror. At THIS point in the flow the site
-    // has not been picked yet, so there is no Jira binding to read — the helper
-    // would fall back and write LINEAR's access token into the Jira partition.
-    // Nor can the write simply move after `linkProvider` in
-    // `completeJiraOAuthLink`: the refresh token deliberately never enters
-    // `jiraPending`, so the callback is the only place it exists. The
-    // partitioning is identical either way — `put` derives the partition from
-    // the record's own `provider` field, which is exactly what
-    // `persistOwnerCredential` passes it.
-    //
-    // LIN-1890 E2 — why this is add-source ONLY. The store is keyed
-    // `(accountId, urlKey)`, and on a `mode: 'new'` login NEITHER key exists
-    // yet: there is no `session.accountId` until `establishAccount` runs (which
-    // needs the identity, which needs a picked site), and no `urlKey` until the
-    // container is created from that same site. Writing durable-first is not
-    // merely inconvenient there — it is unaddressable. The `new` branch performs
-    // the identical write inside `completeJiraOAuthLink`, at the first point
-    // both keys exist.
-    if (mode === 'add-source' && tokenBag.refresh_token && ownerCredentialStore) {
-      await ownerCredentialStore.put(req.session.accountId, workspace.urlKey, {
-        provider: 'jira',
-        token: tokenBag.access_token,
-        refreshToken: tokenBag.refresh_token,
-        tokenExpiresAt: calculateExpiresAt(tokenBag.expires_in)
-      })
-    }
-
-    // `jiraPending` carries NO rotating credential on the add-source path —
-    // only the pick's inputs and the short-lived access token. Every exit that
-    // answers without finishing the pick drops it whole (`abandonPendingPick`,
-    // LIN-2642); only an abandoned pick leaves it behind, and why that is
-    // accepted is recorded there.
+    // `jiraPending` carries the pick's inputs and the short-lived access token
+    // (and, on a multi-site grant, the refresh token: see below). Every exit
+    // that answers without finishing the pick drops it whole
+    // (`abandonPendingPick`, LIN-2642); only an abandoned pick leaves it
+    // behind, and why that is accepted is recorded there.
     // `createdAt` (epoch ms, as `pendingMerge` carries) lets the hourly session
     // cleanup unset a pick abandoned for more than 30 minutes (LIN-4662,
     // `unsetStalePendingCarriers` in lib/session-codec.js).
@@ -630,20 +651,25 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
       createdAt: Date.now(),
     }
 
-    // The one `mode: 'new'` exception, stated rather than discovered later. With
+    // The one exception to LIN-1524, stated rather than discovered later. With
     // MULTIPLE sites the pick is a separate HTTP round-trip, and the durable
-    // write cannot happen until after it (see above), so the rotating token has
+    // write waits until the pick is accepted (on `mode: 'new'` because neither
+    // store key exists before it; on add-source because a refused or abandoned
+    // add must leave nothing durable, LIN-4692), so the rotating token has
     // nowhere else to wait. This is narrower than the LIN-1524 anti-pattern it
     // resembles: the value is written once, read exactly once, and deleted the
-    // moment it is consumed — on the success path in `finish()`, and on every
-    // error exit that returns instead, with the rest of the pending pick, via
-    // `abandonPendingPick` (LIN-1890 F3, LIN-2642). The one residue no request clears is a pick the human
-    // ABANDONS; the hourly session cleanup unsets it once it is 30 minutes old (LIN-4662). Even then it is
-    // never the credential a REFRESH rotates against (that is always the
-    // durable record), so it cannot go stale and cannot lose a rotation. With a
-    // single site the pick is skipped entirely and the token is passed as an
-    // argument, never touching the session at all.
-    if (mode === 'new' && sites.length > 1 && tokenBag.refresh_token) {
+    // moment it is consumed — on the success paths (`finish()`, the end of the
+    // add-source arm), and on every error exit that returns instead, with the
+    // rest of the pending pick, via `abandonPendingPick` (LIN-1890 F3,
+    // LIN-2642). The one residue no request clears is a pick the human
+    // ABANDONS; the hourly session cleanup unsets it once it is 30 minutes old
+    // (LIN-4662). Even then it is never the credential a REFRESH rotates
+    // against (that is always the durable record), so it cannot go stale and
+    // cannot lose a rotation. Keyed on the GRANT's site count, the same test
+    // that renders the picker below. With a single site the pick is skipped
+    // entirely and the token is passed as an argument, never touching the
+    // session at all.
+    if (grantSiteCount > 1 && tokenBag.refresh_token) {
       req.session.jiraPending.refreshToken = tokenBag.refresh_token
     }
 
@@ -720,9 +746,10 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
       return completeJiraNewLogin(req, res, site, myself, refreshToken)
     }
 
-    // LIN-3124 PR3 (D8): the account the callback's staging write used, captured
+    // LIN-3124 PR3 (D8): the account the staging write below keys on, captured
     // BEFORE establishAccount (which can canonicalize session.accountId). Copy
-    // and finalize key the staged record on it.
+    // and finalize key the staged record on it. (Until LIN-4692 the callback
+    // wrote that record durable-first, under this same pre-canonical id.)
     const stagingAccountId = req.session.accountId
     const established = await establishAccount(
       req.session, accountStore, accountWorkspaceStore, 'jira', myself.accountId,
@@ -757,6 +784,28 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
     // LIN-3700: record {urlKey -> id, provider} in the registry, best-effort and write-only, straight after the refusal blocks and before the bind is persisted (see lib/workspace-registry.js).
     await recordWorkspace(workspaceStore, workspace)
 
+    // LIN-4692: the pick is accepted (no second source, the identity probe
+    // passed, `establishAccount` resolved), so the rotating refresh token is
+    // written durably now and not before: a refused or abandoned add-source
+    // leaves nothing in the store. It lands on the STAGED key
+    // `(stagingAccountId, urlKey)`, the pre-canonical account the conversion
+    // below copies from (`staged`) and the record a legacy binding refreshes
+    // from when the conversion falls back, so it must exist before
+    // `convertToConnectionBacked` runs. It writes through the store's own `put`
+    // rather than `persistOwnerCredential`, which derives `token` from the
+    // workspace's binding and, with no Jira binding linked yet, would fall back
+    // to the scalar mirror and write LINEAR's access token into the Jira
+    // partition (LIN-1887 close-out). `put` derives the partition from the
+    // record's own `provider` field (never Linear's, LIN-1887 F1).
+    if (refreshToken && ownerCredentialStore) {
+      await ownerCredentialStore.put(stagingAccountId, workspace.urlKey, {
+        provider: 'jira',
+        token: pending.accessToken,
+        refreshToken,
+        tokenExpiresAt: calculateExpiresAt(pending.expiresIn),
+      })
+    }
+
     // LIN-1887 Step 5. Three things are load-bearing here:
     //
     //  * `tokenExpiresAt` is REAL, derived from `expires_in`. The
@@ -768,9 +817,10 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
     //    `linkProvider` mirrors to `workspace.accessToken` and what
     //    `mirrorActiveBinding` re-points from; anywhere else silently breaks the
     //    scalar mirror, `getWorkspaceToken`, and the headless resolver.
-    //  * the REFRESH token is NOT in `credentials` at all — it is already in the
-    //    durable store, which is the only place a rotating credential lives
-    //    (LIN-1524), and `linkProvider` deliberately never mirrors it.
+    //  * the REFRESH token is NOT in `credentials` at all — it was written to
+    //    the durable store just above, which is the only place a rotating
+    //    credential lives (LIN-1524), and `linkProvider` deliberately never
+    //    mirrors it.
     //
     // `scope` is the human-facing site URL (so `${site}/browse/${key}` deep links
     // keep working) and `authType` is the explicit discriminator every Jira

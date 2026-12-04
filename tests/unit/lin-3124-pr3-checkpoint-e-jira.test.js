@@ -494,11 +494,14 @@ describe('LIN-3124 PR3 checkpoint E — Jira add-source pick seam (D8/D18, T20/T
         assert.equal((await w.staged()).refreshToken, 'R1');
         assert.equal(await liveCopies(s, w.real.ownerStore, 'R1'), 1);
         assert.ok(await everyBindingHasDurableRefresh(s, w.real.ownerStore));
-        if (mode === 'multi') {
-          const w2 = await world();
+        // S absent when the copy runs: since LIN-4692 S is written at the
+        // accepted pick, straight before the conversion, so the only way it is
+        // absent is that write failing (the store's `put` returns false).
+        {
+          const w2 = await world({ ownerFaults: { put: async () => false } });
           const s2 = w2.session();
-          await w2.addSource(s2, { mode, beforePick: async () => { await w2.real.ownerStore.collection.deleteOne({ _id: `${w2.account._id}::acme::jira` }); } });
-          assert.ok(w2.bindingFor(s2).credentials, 'S absent at pick time: step-1 fallback');
+          await w2.addSource(s2, { mode });
+          assert.ok(w2.bindingFor(s2).credentials, 'S absent at copy time: step-1 fallback');
           assert.equal(await w2.real.ownerStore.collection.countDocuments({}), 0);
         }
       });
@@ -587,13 +590,17 @@ describe('LIN-3124 PR3 checkpoint E — Jira add-source pick seam (D8/D18, T20/T
           assert.equal(await liveCopies(s1, w.real.ownerStore, 'R2'), 1);
         }
         // Concurrent re-stage (multi-site only: the pick is a separate request).
+        // Until LIN-4692 S was written at the callback, so another round trip
+        // staging R2 between this one's callback and its pick had R2 copied in
+        // place of this pick's own grant. S is now written at the accepted
+        // pick, so the pick stages and copies its own grant.
         if (mode === 'multi') {
           const w = await world();
           const s2 = w.session();
           await w.addSource(s2, { mode, beforePick: async () => {
             await w.real.ownerStore.put(w.account._id, 'acme', { provider: 'jira', token: 'at-R2', refreshToken: 'R2', tokenExpiresAt: 1 });
           } });
-          assert.equal((await w.real.ownerStore.getByConnection(w.connectionIdFor())).refreshToken, 'R2', 'the re-staged grant is what is copied');
+          assert.equal((await w.real.ownerStore.getByConnection(w.connectionIdFor())).refreshToken, 'R1', "the pick's own grant is what is copied (LIN-4692)");
           assert.equal(await w.staged(), null, 'and then deleted from S');
         }
       });

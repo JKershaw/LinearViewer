@@ -898,63 +898,49 @@ describe('LIN-1890 — the Jira container urlKey (LIN-3382: `deriveJiraUrlKey` i
 
 
 // ---------------------------------------------------------------------------
-// LIN-2340 — and the ticket's premise does NOT survive contact with HEAD.
+// LIN-2340 reported that the OAuth add-source `establishAccount` 409 leaks a
+// pending rotating refresh token. At the time it could not: the add-source arm
+// wrote the token durable-first in the callback, and `jiraPending.refreshToken`
+// was parked on `mode: 'new'` multi-site picks only. The exit was made to drop
+// the whole pending pick unconditionally anyway (LIN-2642).
 //
-// It reports that the OAuth add-source `establishAccount` 409 leaks a pending
-// rotating refresh token. It cannot: `jiraPending.refreshToken` has exactly one
-// writer in routes/jira-auth.js, gated on `mode === 'new' && sites.length > 1`,
-// and that exit is reached only when `mode !== 'new'` (the `new` arm returns
-// into completeJiraNewLogin first). On the single-site add-source path the token
-// is a function ARGUMENT and never touches the session at all. The gate has been
-// there since LIN-1890 introduced the mechanism, so the leak was never live.
-//
-// Two things follow, and both are worth testing:
-//
-//   1. The INVARIANT that makes it unreachable was itself unpinned. The module
-//      comment asserts "jiraPending carries NO rotating credential on the
-//      add-source path" and nothing checked it. Relax that gate and LIN-2340's
-//      leak becomes real. Pinned below.
-//   2. The exit now drops unconditionally anyway — defence in depth, and
-//      symmetry with every sibling exit (since LIN-2642 it drops the whole
-//      pending pick, see that block) — so it is correct by construction
-//      rather than by a gate three hundred lines away. Witnessed below by
-//      seeding a token the way a relaxed gate would.
+// LIN-4692 widened that gate on purpose: the durable write now waits for the
+// accepted pick on add-source too (a refused or abandoned add-source left an
+// encrypted refresh token in the store), so a multi-site add-source pick parks
+// the token in `jiraPending` exactly as `mode: 'new'` does. What makes that
+// safe is what these tests pin: every exit that answers without finishing the
+// pick drops it, and the success path consumes it.
 // ---------------------------------------------------------------------------
 
-describe('LIN-2340 — the add-source path never parks a rotating refresh token', () => {
-  test('multi-site add-source: the pick is pending, and jiraPending carries NO refresh token', async () => {
-    // The ticket's own premise, tested directly. TWO_SITES so the pick is a
-    // separate round-trip — the exact shape in which `mode: 'new'` DOES park a
-    // token, which is what makes the add-source contrast meaningful.
+describe('LIN-2340 / LIN-4692 — where a multi-site pick parks its rotating refresh token', () => {
+  test('multi-site add-source: the pick is pending, and jiraPending carries the refresh token (LIN-4692)', async () => {
     const session = withLinearSession();
-    const app = makeApp({ session, store: makeStore(), provider: fakeProvider(), stores: makeAccountStores(), fetches: stubs(TWO_SITES) });
+    const store = makeStore();
+    const app = makeApp({ session, store, provider: fakeProvider(), stores: makeAccountStores(), fetches: stubs(TWO_SITES) });
 
     await request(app, { path: '/auth/jira/oauth?mode=add-source&workspace=acme-linear' });
     const pending = await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
 
     assert.equal(pending.status, 200, 'the pick is genuinely still ahead');
-    assert.ok(session.jiraPending, 'and pending state exists to carry it');
-    assert.equal(session.jiraPending.refreshToken, undefined, 'but the ROTATING token is not in it — this is what makes LIN-2340 unreachable');
-    assert.equal(JSON.stringify(session).includes('atlassian-refresh-ROTATING'), false, 'and it is nowhere else in the session either');
+    assert.equal(session.jiraPending.refreshToken, 'atlassian-refresh-ROTATING', 'the token waits in the pending pick, not the durable store');
+    assert.equal(store.records.size, 0, 'and nothing is durable until the pick is accepted');
   });
 
-  test('contrast: the SAME shape under mode=new DOES park it — so the gate, not luck, is what protects add-source', async () => {
+  test('the SAME shape under mode=new parks it too', async () => {
     const session = makeSession({});
     const app = makeApp({ session, store: makeStore(), provider: fakeProvider(), stores: makeAccountStores(), fetches: stubs(TWO_SITES) });
 
     await request(app, { path: '/auth/jira/oauth?mode=new' });
     await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
 
-    assert.equal(session.jiraPending.refreshToken, 'atlassian-refresh-ROTATING',
-      'mode:new parks it — the add-source assertion above is a real difference, not an artefact of the fixture');
+    assert.equal(session.jiraPending.refreshToken, 'atlassian-refresh-ROTATING');
   });
 });
 
-describe('LIN-2340 — the add-source 409 exit drops a carried token regardless', () => {
-  // Each test SEEDS `jiraPending.refreshToken` before the pick, standing in for
-  // a future change that relaxes the `mode === 'new'` gate. That is the only
-  // way to witness this exit's own behaviour, since nothing reaches it with a
-  // token today — and it is precisely the regression the drop protects against.
+describe('LIN-2340 — the add-source 409 exit drops a carried token', () => {
+  // Since LIN-4692 a multi-site add-source pick genuinely carries the token;
+  // the explicit seed below is kept so each case states its premise rather
+  // than resting on the callback's gate.
   const seedCarriedToken = (session) => { session.jiraPending.refreshToken = 'atlassian-refresh-ROTATING' };
 
   test('unknown-account 409: a carried token is dropped, and the stale accountId still cleared', async () => {
