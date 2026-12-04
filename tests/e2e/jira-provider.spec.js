@@ -20,7 +20,7 @@ const SWITCH_ROWS = `${SELECTORS.nav.workspaceMenu} ul[aria-label="Switch worksp
 // whose binding is scoped to a Jira site. The dashboard therefore renders the
 // site's issues mapped into the canonical model via the real
 // getProviderForWorkspace + getWorkspaceCallScope read seam — proving the
-// statusCategory→canonical state mapping with no network and no live Jira
+// status→canonical state mapping (jiraStatusToType) with no network and no live Jira
 // credential (the link-form/auth flow is a separate concern, covered by
 // tests/unit/jira-auth.test.js).
 
@@ -47,6 +47,30 @@ test.describe('Jira provider (no test-token mock)', () => {
     await expect(page.locator('.line:has-text("Jira task in progress")').first()).toBeAttached();
     await page.locator('.running-section .line:has-text("Jira task in progress")').first().click();
     await expect(page.locator('.running-section .line:has-text("Subtask of the in-progress task")').first()).toBeVisible();
+  });
+
+  // LIN-4642 (review finding-3c8b567a): the user-facing claim, driven through the real Home and /backlog routes on the
+  // Jira harness: a task in Jira's 'Backlog' status (ENG-7, category `new`) reads as backlog, so it is not in Up next and
+  // sits in the Engineering project's Backlog fold, while the 'To Do' task (ENG-1) stays ready in Up next.
+  test('a Backlog-status task is in the project\'s Backlog fold and not in Up next; a To Do task is in Up next (LIN-4642)', async ({ page }) => {
+    await page.goto(DASHBOARD);
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator(SELECTORS.homeDesk.upNext)).toBeVisible();
+    const upNext = await page.locator(SELECTORS.homeDesk.upNextRows).evaluateAll((rows) => rows.map((r) => r.dataset.identifier));
+    expect(upNext, `Up next ${upNext}`).not.toContain('ENG-7');
+    expect(upNext, `Up next ${upNext}`).toContain('ENG-1');
+
+    await page.goto(`${DASHBOARD}backlog`);
+    await page.waitForLoadState('networkidle');
+    const controls = page.locator(SELECTORS.projectControls('Engineering'));
+    const fold = controls.locator('[data-testid="home-fold-backlog"]');
+    await expect(fold).toBeVisible();
+    await expect(fold).toContainText('backlog');
+    const project = page.locator(SELECTORS.project('Engineering'));
+    const row = project.locator('[data-testid="issue-line"][data-identifier="ENG-7"]');
+    await expect(row).toHaveCount(0);
+    await fold.click();
+    await expect(row).toHaveCount(1);
   });
 
   // LIN-2011 review finding F1: the epic (ENG-0) used to surface BOTH as the
@@ -679,7 +703,7 @@ test.describe('LIN-4637 — the daily Jira path, end to end', () => {
         expect(issue.state?.type).toBe('started');
 
         // The done status by id: a company Jira has two done-category statuses, and the agent picks "Done".
-        // (By name, "Done" is refused 422 as ambiguous on such a workflow today: finding-7e861aa4, off this path.)
+        // (By name or alias, "Done" resolves too since LIN-4642 reads "Won't Do" as canceled; the id stays the exact ref.)
         const teams = await (await agent.get('/api/proxy/teams', { headers: auth })).json();
         const team = teams.teams.find((t) => t.key === 'ENG');
         expect(team, JSON.stringify(teams)).toBeTruthy();

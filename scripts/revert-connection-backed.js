@@ -52,6 +52,7 @@ import { MangoClient } from '@jkershaw/mangodb'
 import { OwnerCredentialStore } from '../lib/owner-credential-store.js'
 import { ConnectionStore } from '../lib/connection-store.js'
 import { isConnectionBacked, activeConnectionBackedBinding } from '../lib/connection-binding.js'
+import { readSessionRows, writeSessionContent } from '../lib/session-codec.js'
 
 const REFRESH_TOKEN_KINDS = new Set(['linear', 'jira'])
 
@@ -65,7 +66,8 @@ const REFRESH_TOKEN_KINDS = new Set(['linear', 'jira'])
  * @returns {Promise<Object>} the secret-safe report
  */
 export async function runRevert({ db, execute = false, log = console.log }) {
-  const sessions = db.collection('sessions')
+  // LIN-4660: session rows are read and written through the session codec (lib/session-codec.js), never raw.
+  const sessionsCollection = db.collection('sessions')
   const connections = db.collection('connections')
   const ownerCredentialStore = new OwnerCredentialStore({ collection: db.collection('owner-credentials') })
   const connectionStore = new ConnectionStore({ collection: connections })
@@ -88,7 +90,8 @@ export async function runRevert({ db, execute = false, log = console.log }) {
     connectionsReleased: 0,
   }
 
-  for (const row of await sessions.find({}).toArray()) {
+  // Every row, expired-but-unswept included, exactly as the raw scan read them.
+  for (const row of await readSessionRows(sessionsCollection, { includeExpired: true })) {
     const session = row.session
     if (!session || !Array.isArray(session.workspaces)) continue
     report.sessionsScanned += 1
@@ -154,7 +157,8 @@ export async function runRevert({ db, execute = false, log = console.log }) {
     for (const [accountId, urlKey, record] of legacyWrites) {
       if (await ownerCredentialStore.put(accountId, urlKey, record)) report.legacyRecordsWritten += 1
     }
-    await sessions.updateOne({ _id: row._id }, { $set: { session: next } })
+    // Session content only, never `expires` (the codec's TTL-preserving write).
+    await writeSessionContent(sessionsCollection, row._id, next)
     // Last: the connection-first arm must no longer find a reverted binding.
     for (const { connectionId, referent } of releases) {
       await connectionStore.removeReferent(connectionId, referent)

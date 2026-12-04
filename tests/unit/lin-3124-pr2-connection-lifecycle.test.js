@@ -17,7 +17,7 @@ import { MangoClient } from '@jkershaw/mangodb';
 import { ConnectionStore } from '../../lib/connection-store.js';
 import { OwnerCredentialStore } from '../../lib/owner-credential-store.js';
 import { releaseConnectionCredential, releaseOrphanOwnerRecord, onAccountMerged } from '../../lib/connection-lifecycle.js';
-import { sanitizeSessionForPersist } from '../../lib/connection-credential.js';
+import { sanitizeSessionForPersist } from '../../lib/session-codec.js';
 
 describe('LIN-3124 PR2 T12 — connection lifecycle', () => {
   let dbDir;

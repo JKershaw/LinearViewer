@@ -23,7 +23,7 @@ import '../../lib/providers/linear/index.js';
 // LIN-2018) and its own canonical state mapping — so the render assertion
 // cannot pass against a hand-written state shape the provider never actually
 // emits.
-import { JiraProvider, jiraStatusCategoryToCanonical } from '../../lib/providers/jira/index.js';
+import { JiraProvider, jiraStatusToCanonical } from '../../lib/providers/jira/index.js';
 import { createFakeJiraClient } from '../../lib/providers/jira/fake-client.js';
 // LIN-2052: GitHub has no priority to save, so its edit form hides the control the
 // same way Jira's does. Driven off the REAL provider's ui, as the Jira case is.
@@ -287,7 +287,7 @@ describe('renderTaskEditPage — the state control', () => {
     const states = await provider.states({ email: 'a@b.com', apiToken: 't', site: 'https://acme.atlassian.net' }, 'ENG');
     const jiraIssue = {
       ...ISSUE,
-      state: jiraStatusCategoryToCanonical({
+      state: jiraStatusToCanonical({
         fields: { status: { id: '12', name: 'Ready for QA', statusCategory: { key: 'indeterminate' } } }
       }),
     };

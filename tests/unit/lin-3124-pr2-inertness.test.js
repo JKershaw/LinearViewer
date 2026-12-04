@@ -14,9 +14,9 @@ import { readFileSync } from 'node:fs';
 import {
   createConnectionRowLoader,
   createHydrationMiddleware,
-  sanitizeSessionForPersist,
   collectSessionConnectionIds,
 } from '../../lib/connection-credential.js';
+import { sanitizeSessionForPersist } from '../../lib/session-codec.js';
 import { MongoSessionStore } from '../../lib/session-store.js';
 
 const LEGACY_SESSION = () => ({
