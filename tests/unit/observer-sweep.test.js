@@ -1466,12 +1466,13 @@ describe('observer-sweep: negative capability — no automated-intervention path
     const specifiers = [...src.matchAll(/^import\s+(?:[^;]*?from\s+)?['"](.+?)['"]\s*;?\s*$/gm)].map((m) => m[1]);
     assert.deepStrictEqual(
       specifiers.sort(),
-      ['./loop-supersede.js', './pipeline-loops.js', './observer-shadow-log.js', './records/question-standing.js', './session-row-live.js', './step-state.js', './utils/time.js'].sort(),
+      ['./loop-supersede.js', './pipeline-loops.js', './observer-shadow-log.js', './records/question-standing.js', './session-codec.js', './session-row-live.js', './step-state.js', './utils/time.js'].sort(),
       'a new import here (e.g. a direct dispatch-store/agent-status-store import bypassing the injected deps seam, in EITHER statement form) must be caught by this assertion. ' +
       './observer-shadow-log.js (LIN-2132) is the one addition this ticket makes — it is itself pure (no dispatch-store/agent-status-store/linear-provider import; see its own static-import test in observer-shadow-log.test.js) and exports only the pure computeWouldBeActions, never a store instance. ' +
       './records/question-standing.js (LIN-4538) is itself pure (it reads a question record through its caller\'s store and imports only ./question-facts.js) and exports the ONE per-lineage question standing classifyLoop reads, so the lane and the question readers cannot disagree. ' +
       './step-state.js (LIN-4623, replacing ./dispatch-terminal.js and ./live-console.js) holds the ONE step-state rule and the one clock (isRecentlyActive) classifyLoop reads rather than forks; it imports no store (its persistence helpers take a collection from their caller). ./utils/time.js is the shared pure time parser. ' +
-      './session-row-live.js (LIN-3506) is itself pure (imports only ./utils/time.js) and exports the ONE session-row liveness rule resolveRosterFromSessions must reuse rather than fork'
+      './session-row-live.js (LIN-3506) is itself pure (imports only ./utils/time.js) and exports the ONE session-row liveness rule resolveRosterFromSessions must reuse rather than fork. ' +
+      './session-codec.js (LIN-4660) is the one seam every session-row read goes through; it imports only the store-free ./connection-binding.js and ./session-row-live.js, and reads the collection its caller injects'
     );
   });
 

@@ -19,10 +19,10 @@ import { OwnerCredentialStore } from '../../lib/owner-credential-store.js';
 import {
   createConnectionRefresher,
   hydrateSession,
-  sanitizeSessionForPersist,
   authorizeConnection,
   collectSessionConnectionIds,
 } from '../../lib/connection-credential.js';
+import { sanitizeSessionForPersist } from '../../lib/session-codec.js';
 import { readBindingCredential, readWorkspaceCredential } from '../../lib/connection-binding.js';
 import { MongoSessionStore } from '../../lib/session-store.js';
 
@@ -228,14 +228,18 @@ describe('LIN-3124 PR2 T9/T10/T11/T13 — connection-credential seam', () => {
     assert.strictEqual(written[0].workspaces[0].credentials, undefined);
     assert.strictEqual(written[0].workspaces[0].bindings[0].credentials, undefined);
 
-    // Write path 2: server.js's persistSessionRow calls the sanitizer (static pin).
+    // Write path 2: server.js's persistSessionRow writes through the session
+    // codec (LIN-4660), whose encoder runs the sanitizer for both writers
+    // (static pin; lib/session-codec.js is tested in lin-4660-session-codec.test.js).
     const serverSrc = readFileSync(new URL('../../server.js', import.meta.url), 'utf8');
     const start = serverSrc.indexOf('function persistSessionRow(sid, session) {');
     assert.ok(start > 0);
     const body = serverSrc.slice(start, start + 600);
-    assert.match(body, /sanitizeSessionForPersist\(session\)/, 'persistSessionRow must sanitize');
+    assert.match(body, /writeSessionContent\(sessionsCollection, sid, session\)/, 'persistSessionRow must write through the codec');
     const sessionStoreSrc = readFileSync(new URL('../../lib/session-store.js', import.meta.url), 'utf8');
-    assert.match(sessionStoreSrc, /sanitizeSessionForPersist\(session\)/);
+    assert.match(sessionStoreSrc, /writeSessionRow\(this\.collection, sid, session, \{ expires \}\)/);
+    const codecSrc = readFileSync(new URL('../../lib/session-codec.js', import.meta.url), 'utf8');
+    assert.match(codecSrc, /copySessionValue\(sanitizeSessionForPersist\(session\)\)/, 'the encoder sanitizes');
   });
 
   // B4/R17 — spend-intent is marked BEFORE the exchange, and a past-grace

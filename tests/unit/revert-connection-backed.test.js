@@ -20,7 +20,8 @@ import { runRevert } from '../../scripts/revert-connection-backed.js';
 import { ConnectionStore } from '../../lib/connection-store.js';
 import { OwnerCredentialStore } from '../../lib/owner-credential-store.js';
 import { activeConnectionBackedBinding } from '../../lib/connection-binding.js';
-import { convertToConnectionBacked, sanitizeSessionForPersist } from '../../lib/connection-credential.js';
+import { convertToConnectionBacked } from '../../lib/connection-credential.js';
+import { sanitizeSessionForPersist } from '../../lib/session-codec.js';
 import { linkProvider, getWorkspaceToken, getWorkspaceCallScope } from '../../lib/workspace.js';
 import { refreshOwnerCredential } from '../../lib/workspace-token-refresh.js';
 
@@ -201,7 +202,8 @@ describe('LIN-3124 T28 — scripts/revert-connection-backed.js', () => {
     // Deletion only via the last-referent lifecycle, and only AFTER the legacy
     // record and the session are written (review blocker 6).
     assert.doesNotMatch(src, /\.delete(One|Many|Connection)\(/, 'no unconditional delete');
-    const sessionWrite = src.indexOf('await sessions.updateOne(');
+    // LIN-4660: the session write goes through the codec's TTL-preserving writer.
+    const sessionWrite = src.indexOf('await writeSessionContent(sessionsCollection, row._id, next)');
     assert.ok(sessionWrite > src.indexOf('await ownerCredentialStore.put('));
     assert.ok(src.indexOf('await connectionStore.removeReferent(') > sessionWrite);
     assert.match(src, /if \(await connectionStore\.deleteIfUnreferenced\(connectionId\)\) \{\n\s*await ownerCredentialStore\.deleteByConnection\(connectionId\)/);

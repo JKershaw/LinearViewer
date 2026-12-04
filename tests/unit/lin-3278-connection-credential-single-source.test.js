@@ -42,6 +42,7 @@ import { workspaceTokenCacheKey, createWorkspaceTokenCache } from '../../lib/wor
 import { createRejectedCredentialRegistry } from '../../lib/rejected-credentials.js';
 import { selectOwnerWorkspaceTokenExcludingSuperseded } from '../../lib/superseded-selection.js';
 import { attemptSuspectCredentialRefresh as attemptImpl } from '../../lib/suspect-credential-refresh.js';
+import { readSessionRows } from '../../lib/session-codec.js';
 
 const SERVER_SRC = readFileSync(new URL('../../server.js', import.meta.url), 'utf8');
 function sliceServerFunction(name) {
@@ -139,6 +140,8 @@ describe('LIN-3278 — stale Connection mirror vs authoritative owner record', (
       selectOwnerWorkspaceTokenExcludingSuperseded, rejectedCredentialRegistry: registry,
       accountStore: { resolveCanonicalAccountId: async (id) => id },
       sessionsCollection: { find: () => ({ toArray: async () => w.rows }) },
+      // LIN-4660: server.js reads session rows through the codec; the real reader over the fake collection.
+      readSessionRows,
       workspaceTokenCache: cache, ownerCredentialStore: { get: async () => null },
       refreshOnResolveGate: { shouldAttempt: () => false }, credentialLifecycleEventStore: lifecycle,
       attemptSuspectCredentialRefresh, connectionAccess, Date,

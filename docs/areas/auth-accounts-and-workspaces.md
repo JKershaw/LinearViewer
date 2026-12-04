@@ -42,3 +42,10 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
   answers without finishing the pick, through the one helper (`abandonPendingPick`). Dropping one field leaves a pick a
   re-POST can resume with that field gone: a Jira login then finished with no durable refresh token (LIN-2642). A new
   exit calls the helper, and a new test joins the per-exit block in `tests/unit/lin-1890-jira-entry-layer.test.js`.
+- A `sessions` row is read or written only through `lib/session-codec.js` (`readSessionRows`, `writeSessionContent`
+  and friends; `tests/unit/lin-4660-session-codec-census.test.js` fails on any other read or write). Keep each reader's
+  expiry rule: a sweep passes its tick time as `now`, and `resolveWorkspaceAccess` passes `includeExpired`, as it scanned
+  before. Several tests run server.js function bodies in a `node:vm` context with named collaborators
+  (`tests/unit/lin-3126-proxy-harness.js` and four more); a new name in those bodies must be injected there too, or
+  they fail with an unreachable store, not a missing name (LIN-4660). `sanitizeSessionForPersist` lives only in the
+  codec: a moved helper takes its importers with it, never a re-export left behind (the LIN-4660 leftovers pass).

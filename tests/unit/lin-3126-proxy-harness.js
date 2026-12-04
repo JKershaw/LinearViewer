@@ -27,6 +27,7 @@ import { createRejectedCredentialRegistry } from '../../lib/rejected-credentials
 import { CREDENTIAL_LIFECYCLE_EVENT_KINDS } from '../../lib/credential-lifecycle-events.js';
 import { CREDENTIAL_SOURCES } from '../../lib/credential-diagnostics.js';
 import { createProxyRoutes } from '../../routes/proxy.js';
+import { readSessionRows } from '../../lib/session-codec.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SERVER_SRC = readFileSync(join(__dirname, '../../server.js'), 'utf8');
@@ -121,6 +122,8 @@ export function makeVmResolver({ sessions = [], connectionAccess = { resolveConn
     accountStore: { resolveCanonicalAccountId: async (id) => id },
     workspaceTokenCacheKey,
     sessionsCollection: { find: () => ({ toArray: async () => sessions }) },
+    // LIN-4660: server.js reads session rows through the codec; the real reader over the fake collection.
+    readSessionRows,
     workspaceTokenCache: cache,
     ownerCredentialStore: { get: async () => null },
     refreshOnResolveGate: { shouldAttempt: () => false },

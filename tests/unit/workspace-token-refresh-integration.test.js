@@ -41,6 +41,7 @@ import { selectOwnerWorkspaceToken, classifyWorkspaceFailure, UNSCOPED } from '.
 import { refreshOwnerWorkspaceToken, _resetInflightForTests } from '../../lib/workspace-token-refresh.js';
 import { refreshAccessToken, TokenRefreshError } from '../../lib/token-refresh.js';
 import { GitHubProvider } from '../../lib/providers/github/index.js';
+import { writeSessionContent } from '../../lib/session-codec.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SERVER_SRC = readFileSync(join(__dirname, '../../server.js'), 'utf8');
@@ -63,9 +64,12 @@ function inMemorySessionsCollection(seedDocs) {
 }
 
 // The TTL-preserving persist-back server.js's resolveWorkspaceAccess uses
-// (deliberately not MongoSessionStore.set, which always rewrites `expires`).
+// (deliberately not MongoSessionStore.set, which always rewrites `expires`):
+// server.js's persistSessionRow is exactly the session codec's
+// writeSessionContent over the sessions collection (LIN-4660, pinned in
+// tests/unit/lin-4660-session-codec.test.js), so this is the real write.
 function makePersistSessionRow(collection) {
-  return (sid, session) => collection.updateOne({ _id: sid }, { $set: { session } });
+  return (sid, session) => writeSessionContent(collection, sid, session);
 }
 
 let tokenServer;
