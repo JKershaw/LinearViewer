@@ -13,10 +13,8 @@
  * opened one.
  */
 import { sealCredential, openCredential } from '../../../lib/credential-envelope.js';
-
-const OWNER = 'owner-credentials';
-const CONNECTIONS = 'connections';
-const OWNER_FIELDS = ['token', 'refreshToken'];
+import { OWNER_CREDENTIALS_COLLECTION as OWNER, OWNER_CREDENTIAL_SECRET_FIELDS as OWNER_FIELDS } from '../../../lib/owner-credential-store.js';
+import { CONNECTIONS_COLLECTION as CONNECTIONS, CONNECTION_TOKEN_PATH } from '../../../lib/connection-store.js';
 
 function present(value) {
   return value !== undefined && value !== null;
@@ -46,7 +44,7 @@ export function sealConnectionRow(row) {
   if (!present(row?.credentials?.token)) return row;
   return {
     ...row,
-    credentials: { ...row.credentials, token: sealCredential(row.credentials.token, { collection: CONNECTIONS, id: String(row._id), field: 'credentials.token' }) }
+    credentials: { ...row.credentials, token: sealCredential(row.credentials.token, { collection: CONNECTIONS, id: String(row._id), field: CONNECTION_TOKEN_PATH }) }
   };
 }
 
@@ -55,7 +53,7 @@ export function openConnectionRow(row) {
   if (!present(row?.credentials?.token)) return row;
   return {
     ...row,
-    credentials: { ...row.credentials, token: openCredential(row.credentials.token, { collection: CONNECTIONS, id: String(row._id), field: 'credentials.token' }) }
+    credentials: { ...row.credentials, token: openCredential(row.credentials.token, { collection: CONNECTIONS, id: String(row._id), field: CONNECTION_TOKEN_PATH }) }
   };
 }
 

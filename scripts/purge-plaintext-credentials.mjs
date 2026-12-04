@@ -22,7 +22,18 @@
 
 import { MongoClient } from 'mongodb'
 import { MangoClient } from '@jkershaw/mangodb'
-import { purgePlaintextCredentials, PURGED_COLLECTIONS } from '../lib/credential-purge.js'
+import { purgePlaintextCredentials } from '../lib/credential-purge.js'
+import { OWNER_CREDENTIALS_COLLECTION } from '../lib/owner-credential-store.js'
+import { CONNECTIONS_COLLECTION } from '../lib/connection-store.js'
+
+// The collections lib/credential-purge.js takes, by its key. The two credential
+// stores' names come from the stores, the same names their envelopes are bound to.
+const PURGED_COLLECTIONS = {
+  ownerCredentials: OWNER_CREDENTIALS_COLLECTION,
+  connections: CONNECTIONS_COLLECTION,
+  userPreferences: 'user-preferences',
+  workspaces: 'workspaces',
+}
 
 async function main() {
   const dryRun = !process.argv.includes('--apply')
