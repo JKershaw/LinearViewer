@@ -24,6 +24,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorkspaceTitleResolver } from '../../lib/workspace-title-resolver.js';
+import { sealSessionRows } from './helpers/stored-credentials.js';
 
 const BUFFER_MS = 5 * 60 * 1000; // mirrors TOKEN_REFRESH_BUFFER_MS
 const FAR_FUTURE_MS = 10_000_000; // ~2.8h — comfortably past the 5-minute refresh buffer
@@ -33,7 +34,8 @@ const OWNER = 'account-A';
 
 // A fake Mongo/Mango sessions collection: `find({}).toArray()` yields the docs.
 function fakeSessions(docs) {
-  return { find: () => ({ toArray: async () => docs }) };
+  // LIN-4662: stored rows hold their secrets sealed, as the session codec writes them.
+  return { find: () => ({ toArray: async () => sealSessionRows(docs.map((d, i) => ({ _id: `sid-${i}`, ...d }))) }) };
 }
 
 // A fake "Linear client": records the workspace it was asked about and returns a

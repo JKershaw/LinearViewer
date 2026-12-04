@@ -1,5 +1,5 @@
 /**
- * Test-side view of stored credentials (LIN-4661).
+ * Test-side view of stored credentials (LIN-4661; session rows, LIN-4662).
  *
  * `owner-credentials.token/refreshToken`, `connections.credentials.token` and
  * `user-preferences.preferences.openRouterApiKey` are stored only as envelopes
@@ -15,6 +15,7 @@
 import { sealCredential, openCredential } from '../../../lib/credential-envelope.js';
 import { OWNER_CREDENTIALS_COLLECTION as OWNER, OWNER_CREDENTIAL_SECRET_FIELDS as OWNER_FIELDS } from '../../../lib/owner-credential-store.js';
 import { CONNECTIONS_COLLECTION as CONNECTIONS, CONNECTION_TOKEN_PATH } from '../../../lib/connection-store.js';
+import { SESSIONS_COLLECTION, SESSION_SECRET_FIELDS, decodeSessionRow } from '../../../lib/session-codec.js';
 
 function present(value) {
   return value !== undefined && value !== null;
@@ -65,4 +66,52 @@ export async function openedOwnerRows(collection, filter = {}) {
 /** Every row of a connections collection, opened. */
 export async function openedConnectionRows(collection, filter = {}) {
   return (await collection.find(filter).toArray()).map(openConnectionRow);
+}
+
+// ---------------------------------------------------------------------------
+// Session rows (LIN-4662). Every secret-named string anywhere in a stored
+// session (`SESSION_SECRET_FIELDS`, lib/session-codec.js) is an envelope bound
+// to the `sessions` collection, the row's `_id` and the field's dotted path from
+// the row (`session.workspaces.0.credentials.token`). A string inside an array
+// held under a secret name is sealed too. Written here independently of the
+// codec's own walker, so a test that seeds through this helper also checks the
+// codec's binding: a drift in either makes the row unreadable.
+//
+// Seeding seals only: it does not run the D1 sanitizer the real writers run,
+// so a test that plants a stray field keeps it.
+// ---------------------------------------------------------------------------
+
+const SESSION_SECRET_NAMES = new Set(SESSION_SECRET_FIELDS);
+
+function sealSessionValue(value, path, secret, id) {
+  if (typeof value === 'string') return secret ? sealCredential(value, { collection: SESSIONS_COLLECTION, id, field: path }) : value;
+  if (Array.isArray(value)) return value.map((item, i) => sealSessionValue(item, `${path}.${i}`, secret, id));
+  if (value === null || typeof value !== 'object' || value instanceof Date) return value;
+  const out = {};
+  for (const key of Object.keys(value)) out[key] = sealSessionValue(value[key], `${path}.${key}`, SESSION_SECRET_NAMES.has(key), id);
+  return out;
+}
+
+/**
+ * A raw `sessions` row as the codec's writers would store it: every session secret sealed for the row's `_id`
+ * (which it must have: an envelope is bound to it). A string-encoded `session` (no writer makes one; readers
+ * tolerate it) stays a string, with its secrets sealed inside.
+ */
+export function sealSessionRow(row) {
+  if (!row || row.session === undefined || row.session === null) return row;
+  if (row._id === undefined || row._id === null) throw new Error('sealSessionRow needs the row _id its envelopes are bound to');
+  if (typeof row.session === 'string') {
+    return { ...row, session: JSON.stringify(sealSessionValue(JSON.parse(row.session), 'session', false, String(row._id))) };
+  }
+  return { ...row, session: sealSessionValue(row.session, 'session', false, String(row._id)) };
+}
+
+/** Each row sealed (`sealSessionRow`). */
+export function sealSessionRows(rows) {
+  return (rows || []).map(sealSessionRow);
+}
+
+/** A raw `sessions` row as readers see it (the codec's decoder): secrets opened, or `null` when the row is dead. */
+export function openSessionRow(row) {
+  return decodeSessionRow(row);
 }

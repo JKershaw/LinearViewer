@@ -27,14 +27,17 @@ import { purgePlaintextCredentials } from '../lib/credential-purge.js'
 import { OWNER_CREDENTIALS_COLLECTION } from '../lib/owner-credential-store.js'
 import { CONNECTIONS_COLLECTION, CONNECTION_TOKEN_PATH } from '../lib/connection-store.js'
 import { USER_PREFERENCES_COLLECTION } from '../lib/user-preferences.js'
+import { SESSIONS_COLLECTION } from '../lib/session-codec.js'
 
-// The collections lib/credential-purge.js takes, by its key. The three credential
-// stores' names come from the stores, the same names their envelopes are bound to.
+// The collections lib/credential-purge.js takes, by its key. The credential stores'
+// names (sessions included) come from the stores, the same names their envelopes are bound to.
 const PURGED_COLLECTIONS = {
   ownerCredentials: OWNER_CREDENTIALS_COLLECTION,
   connections: CONNECTIONS_COLLECTION,
   userPreferences: USER_PREFERENCES_COLLECTION,
   workspaces: 'workspaces',
+  // LIN-4662: session rows holding a plaintext secret (judged by form, never opened).
+  sessions: SESSIONS_COLLECTION,
 }
 
 async function main() {

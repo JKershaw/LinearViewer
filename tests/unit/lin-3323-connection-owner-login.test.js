@@ -42,6 +42,7 @@ import { workspaceTokenCacheKey, createWorkspaceTokenCache } from '../../lib/wor
 import { createRejectedCredentialRegistry } from '../../lib/rejected-credentials.js';
 import { selectOwnerWorkspaceTokenExcludingSuperseded } from '../../lib/superseded-selection.js';
 import { readSessionRows } from '../../lib/session-codec.js';
+import { sealSessionRows } from './helpers/stored-credentials.js';
 
 const SERVER_SRC = readFileSync(new URL('../../server.js', import.meta.url), 'utf8');
 function sliceServerFunction(name) {
@@ -113,7 +114,8 @@ function makeResolver(w, cache) {
     CREDENTIAL_SOURCES, fingerprintCredential, CREDENTIAL_LIFECYCLE_EVENT_KINDS, workspaceTokenCacheKey,
     selectOwnerWorkspaceTokenExcludingSuperseded, rejectedCredentialRegistry: registry,
     accountStore: { resolveCanonicalAccountId: async (id) => id },
-    sessionsCollection: { find: () => ({ toArray: async () => w.rows }) },
+    // LIN-4662: stored rows hold their secrets sealed, as the session codec writes them.
+    sessionsCollection: { find: () => ({ toArray: async () => sealSessionRows(w.rows) }) },
     // LIN-4660: server.js reads session rows through the codec; the real reader over the fake collection.
     readSessionRows,
     workspaceTokenCache: cache, ownerCredentialStore: { get: async () => null },

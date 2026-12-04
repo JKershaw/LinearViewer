@@ -42,17 +42,20 @@ import { refreshOwnerWorkspaceToken, _resetInflightForTests } from '../../lib/wo
 import { refreshAccessToken, TokenRefreshError } from '../../lib/token-refresh.js';
 import { GitHubProvider } from '../../lib/providers/github/index.js';
 import { writeSessionContent } from '../../lib/session-codec.js';
+import { sealSessionRows, openSessionRow } from './helpers/stored-credentials.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SERVER_SRC = readFileSync(join(__dirname, '../../server.js'), 'utf8');
 
-// A minimal Mongo-shaped in-memory sessions collection, matching the real
-// shape sessionsCollection.find({}).toArray() yields (each row: { _id, session,
-// expires }) and the exact updateOne call server.js's persistSessionRow makes.
+// A minimal Mongo-shaped in-memory sessions collection: rows are stored as the
+// session codec writes them (secrets sealed, LIN-4662), `find().toArray()`
+// yields them as readSessionRows does (each row: { _id, session, expires },
+// decoded), and updateOne is the exact call server.js's persistSessionRow makes.
+// `_raw()` is the stored form; `_opened()` the stored rows decoded.
 function inMemorySessionsCollection(seedDocs) {
-  const docs = seedDocs.map(d => ({ ...d }));
+  const docs = sealSessionRows(seedDocs.map(d => ({ ...d })));
   return {
-    async find() { return { async toArray() { return docs.map(d => ({ ...d })); } }; },
+    async find() { return { async toArray() { return docs.map(d => openSessionRow({ ...d })).filter(Boolean); } }; },
     async updateOne(query, update) {
       const doc = docs.find(d => d._id === query._id);
       if (!doc) return { matchedCount: 0 };
@@ -60,6 +63,7 @@ function inMemorySessionsCollection(seedDocs) {
       return { matchedCount: 1, modifiedCount: 1 };
     },
     _raw() { return docs; },
+    _opened() { return docs.map(d => openSessionRow(d)); },
   };
 }
 
@@ -184,7 +188,7 @@ describe('LIN-1373 real-refresh integration witness (unstubbed refreshAccessToke
 
     // The session row is mirrored (accessToken only — refreshToken lives ONLY
     // in the durable store now, never written back to the session).
-    const persistedDoc = collection._raw().find(d => d._id === 'sid-real-1');
+    const persistedDoc = collection._opened().find(d => d._id === 'sid-real-1');
     assert.equal(persistedDoc.session.workspaces[0].accessToken, 'rotated-access-token');
     assert.equal(persistedDoc.session.workspaces[0].refreshToken, undefined);
 
@@ -196,7 +200,7 @@ describe('LIN-1373 real-refresh integration witness (unstubbed refreshAccessToke
     // Re-select via the real pure selector now returns ok with the fresh token
     // (accessToken mirror is what makes this resolve — the durable record
     // itself is never consulted by this selector).
-    const after = selectOwnerWorkspaceToken(collection._raw(), 'acme-real', 'account-real');
+    const after = selectOwnerWorkspaceToken(collection._opened(), 'acme-real', 'account-real');
     assert.equal(after.reason, 'ok');
     assert.equal(after.token, 'rotated-access-token');
 
@@ -255,13 +259,13 @@ describe('LIN-1373 real-refresh integration witness (unstubbed refreshAccessToke
     );
 
     // No persistence happened — the stale row is exactly as it started.
-    const doc = collection._raw().find(d => d._id === 'sid-real-2');
+    const doc = collection._opened().find(d => d._id === 'sid-real-2');
     assert.equal(doc.session.workspaces[0].accessToken, 'stale-access-token');
 
     // Falling through, the real selector still reports session_expired — this
     // is the exact 503 WORKSPACE_SESSION_EXPIRED envelope resolveWorkspaceAccess
     // returns on refresh failure, never a 500.
-    const after = selectOwnerWorkspaceToken(collection._raw(), 'acme-real-2', 'account-real-2');
+    const after = selectOwnerWorkspaceToken(collection._opened(), 'acme-real-2', 'account-real-2');
     assert.equal(after.reason, 'session_expired');
     assert.equal(after.token, null);
   });
@@ -383,7 +387,7 @@ describe('LIN-1499 GitHub composition witness (real refreshCredential + real rem
     assert.equal(result.provider, 'github');
     assert.ok(result.expiresAt > storedExpiry, 'tokenExpiresAt advances to a real, strictly-later ms epoch');
 
-    const persistedDoc = collection._raw().find(d => d._id === 'sid-gh-1');
+    const persistedDoc = collection._opened().find(d => d._id === 'sid-gh-1');
     const persistedWs = persistedDoc.session.workspaces[0];
     assert.equal(persistedWs.accessToken, 'ghs_fresh_from_real_provider', 'scalar mirror rotates');
     assert.equal(persistedWs.refreshToken, undefined, 'GitHub-family must never gain a refreshToken (would corrupt Linear-wire-shaped state)');

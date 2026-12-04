@@ -25,6 +25,7 @@ import { refreshOwnerCredential, _resetInflightForTests } from '../../lib/worksp
 import { createConnectionRefresher } from '../../lib/connection-credential.js';
 import { getWorkspaceOpenRouterKey } from '../../lib/openrouter-key-resolver.js';
 import { purgePlaintextCredentials } from '../../lib/credential-purge.js';
+import { writeSessionRow, readSessionRow } from '../../lib/session-codec.js';
 import { createAuthRoutes } from '../../routes/auth.js';
 import { createGitHubAuthRoutes } from '../../routes/github-auth.js';
 import { createGitHubProjectsAuthRoutes } from '../../routes/github-projects-auth.js';
@@ -272,10 +273,21 @@ describe('the purge matches only non-envelopes (W5, D8)', () => {
     await workspaces.insertOne({ _id: 'ws-scalar', id: 'ws-scalar', urlKey: 'old2', accessToken: 'lin-plain-2' });
     await workspaces.insertOne({ _id: 'registry-key', id: 'ws-x', urlKey: 'registry-key', provider: 'linear' });
     await workspaces.insertOne({ _id: 'ws-clean', id: 'ws-clean', urlKey: 'clean', bindings: [{ provider: 'linear', scope: 'o' }] });
+    // LIN-4662: session rows. Sealed under this key and under another (envelopes either way, so kept), one with no
+    // secret at all (kept), and three holding plaintext as rows written before LIN-4662 do: a workspace token, a
+    // pending-pick carrier's token, and a string-encoded session.
+    const sessions = w.db.collection('sessions');
+    const ws = (token) => ({ accountId: 'a', workspaces: [{ urlKey: 'acme', accessToken: token, credentials: { token } }] });
+    await writeSessionRow(sessions, 'sess-sealed', ws('lin-sealed-sess'), { expires: new Date(Date.now() + HOUR) });
+    await withKey(randomKey(), () => writeSessionRow(sessions, 'sess-otherkey', ws('lin-other-sess'), { expires: new Date(Date.now() + HOUR) }));
+    await sessions.insertOne({ _id: 'sess-empty', session: { cookie: { originalMaxAge: 1 } }, expires: new Date(Date.now() + HOUR) });
+    await sessions.insertOne({ _id: 'sess-plain', session: ws('lin-plain-sess'), expires: new Date(Date.now() + HOUR) });
+    await sessions.insertOne({ _id: 'sess-carrier', session: { accountId: 'a', jiraPending: { accessToken: 'jira-plain-pending', createdAt: Date.now() } }, expires: new Date(Date.now() + HOUR) });
+    await sessions.insertOne({ _id: 'sess-string', session: JSON.stringify(ws('lin-plain-string')), expires: new Date(Date.now() + HOUR) });
   }
-  const collectionsOf = (w) => ({ ownerCredentials: w.ownerRaw, connections: w.connRaw, userPreferences: w.prefsRaw, workspaces: w.db.collection('workspaces') });
+  const collectionsOf = (w) => ({ ownerCredentials: w.ownerRaw, connections: w.connRaw, userPreferences: w.prefsRaw, workspaces: w.db.collection('workspaces'), sessions: w.db.collection('sessions') });
   const silent = { log() {} };
-  const EXPECTED = { ownerCredentialRows: 2, ownerCredentialLegacySpendMarkers: 1, connectionRows: 1, openRouterKeys: 1, workspaceRows: 2 };
+  const EXPECTED = { ownerCredentialRows: 2, ownerCredentialLegacySpendMarkers: 1, connectionRows: 1, openRouterKeys: 1, workspaceRows: 2, sessionRows: 3 };
 
   test('the dry run (the default) counts and changes nothing', async () => {
     const w = world();
@@ -301,9 +313,12 @@ describe('the purge matches only non-envelopes (W5, D8)', () => {
     assert.ok(isCredentialEnvelope((await w.prefsRaw.findOne({ _id: 'otherkey' })).preferences.openRouterApiKey), 'another key\'s envelope is never purged');
     assert.deepEqual((await w.prefsRaw.findOne({ _id: 'plain' })).preferences, { theme: 'dark' }, 'the key and its consent go, the rest stays');
     assert.deepEqual((await w.db.collection('workspaces').find({}).toArray()).map((r) => r._id).sort(), ['registry-key', 'ws-clean']);
+    const sessions = w.db.collection('sessions');
+    assert.deepEqual((await sessions.find({}).toArray()).map((r) => r._id).sort(), ['sess-empty', 'sess-otherkey', 'sess-sealed'], 'plaintext session rows go; envelopes under any key stay');
+    assert.equal((await readSessionRow(sessions, 'sess-sealed')).row.session.workspaces[0].accessToken, 'lin-sealed-sess');
 
     const again = await purgePlaintextCredentials({ collections: collectionsOf(w), connectionTokenPath: CONNECTION_TOKEN_PATH, dryRun: false, logger: silent });
-    assert.deepEqual(again, { mode: 'apply', ownerCredentialRows: 0, ownerCredentialLegacySpendMarkers: 0, connectionRows: 0, openRouterKeys: 0, workspaceRows: 0 });
+    assert.deepEqual(again, { mode: 'apply', ownerCredentialRows: 0, ownerCredentialLegacySpendMarkers: 0, connectionRows: 0, openRouterKeys: 0, workspaceRows: 0, sessionRows: 0 });
   });
 
   test('the report and the log line carry counts only, never an id or a value', async () => {
@@ -312,7 +327,7 @@ describe('the purge matches only non-envelopes (W5, D8)', () => {
     const lines = [];
     const report = await purgePlaintextCredentials({ collections: collectionsOf(w), connectionTokenPath: CONNECTION_TOKEN_PATH, logger: { log: (l) => lines.push(l) } });
     const text = JSON.stringify(report) + lines.join('\n');
-    for (const leak of ['R-plain', 'ghs-plain', 'sk-plain', 'lin-plain', 'a::', 'ws-creds']) assert.ok(!text.includes(leak), leak);
+    for (const leak of ['R-plain', 'ghs-plain', 'sk-plain', 'lin-plain', 'jira-plain', 'a::', 'ws-creds', 'sess-']) assert.ok(!text.includes(leak), leak);
   });
 });
 

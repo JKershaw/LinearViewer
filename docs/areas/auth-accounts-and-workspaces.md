@@ -38,10 +38,11 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
   loses its own CAS. Test it on `tests/fixtures/mango-tmpdir.js` behind the sealed collection in
   `tests/unit/lin-4659-revision-stamp-cas.test.js`, where a value filter cannot match; a byte-identity comparison
   ignores `stamp` like a timestamp (LIN-4659).
-- Pending OAuth pick state in the session (`jiraPending` in `routes/jira-auth.js`) is dropped whole on every exit that
-  answers without finishing the pick, through the one helper (`abandonPendingPick`). Dropping one field leaves a pick a
-  re-POST can resume with that field gone: a Jira login then finished with no durable refresh token (LIN-2642). A new
-  exit calls the helper, and a new test joins the per-exit block in `tests/unit/lin-1890-jira-entry-layer.test.js`.
+- Pending pick state in the session (`jiraPending`, `routes/jira-auth.js`) is dropped whole on every exit that answers
+  without finishing the pick, via `abandonPendingPick`: a pick missing one field can be resumed by a re-POST, and a Jira
+  login then finished with no refresh token (LIN-2642). A new exit calls it, tested in
+  `tests/unit/lin-1890-jira-entry-layer.test.js`. A new token carrier sets `createdAt` and joins `PENDING_CARRIERS`
+  (`lib/session-codec.js`) or lives 30 days (LIN-4662).
 - A `sessions` row is read or written only through `lib/session-codec.js` (`readSessionRows`, `writeSessionContent`
   and friends; `tests/unit/lin-4660-session-codec-census.test.js` fails on any other read or write). Keep each reader's
   expiry rule: a sweep passes its tick time as `now`, and `resolveWorkspaceAccess` passes `includeExpired`, as it scanned
@@ -55,9 +56,8 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
   converts it (Linear's add makes a new workspace, so Linear gets Make active). LIN-3826 found the old notice naming
   a control that does not exist; `tests/unit/lin-3826-legacy-secondary-remedy.test.js` checks the words against the page.
 - A stored provider credential (`owner-credentials` token/refreshToken, `connections` credentials.token,
-  `user-preferences` openRouterApiKey) is an envelope bound to its collection, `_id` and field
-  (`lib/credential-envelope.js`): a raw copy to another row never opens, and a store reads it as absent. A test
-  that seeds or inspects a raw row seals or opens it with `tests/unit/helpers/stored-credentials.js`, never by
-  comparing stored bytes; a new secret field joins its store's seal and open in the same change (LIN-4661).
-  The bound collection name is the store's exported constant (`OWNER_CREDENTIALS_COLLECTION`,
-  `CONNECTIONS_COLLECTION`): purge and test by it, never a second literal (LIN-4661).
+  `user-preferences` openRouterApiKey, any secret-named field of a `sessions` row) is an envelope bound to its
+  collection, `_id` and field (`lib/credential-envelope.js`): a copy to another row never opens and reads as absent.
+  Tests seed and read raw rows via `tests/unit/helpers/stored-credentials.js` (`sealSessionRow` for sessions), never
+  plaintext or stored bytes (LIN-4662 broke 13 tests seeding plaintext sessions). A new secret field joins its store's
+  seal and open in the same change; purge and test by the store's collection constant, never a second literal (LIN-4661).

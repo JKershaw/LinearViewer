@@ -22,6 +22,7 @@ import { setLinearFetchImpl, getLinearFetchImpl } from '../../lib/linear-fetch.j
 import { withStepViewByRule } from '../fixtures/step-view-stub.js'; // LIN-4623: a withLineage read carries the step view
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+import { sealSessionRows } from './helpers/stored-credentials.js';
 const SERVER_SRC = readFileSync(join(__dirname, '../../server.js'), 'utf8');
 
 const BUFFER = 5 * 60 * 1000;
@@ -77,14 +78,14 @@ describe('LIN-3124 PR3 checkpoint C2 — title arm (D7)', () => {
     const sessions = [{ _id: 's', session: { accountId: 'acct', workspaces: [{ urlKey: 'u', provider: 'linear', accessToken: 'legacy-tok', tokenExpiresAt: future() }] } }];
     const legacyRow = { urlKey: 'u', accessToken: 'legacy-tok' };
     const resolver = createWorkspaceTitleResolver({
-      sessionsCollection: { find: () => ({ toArray: async () => sessions }) },
+      sessionsCollection: { find: () => ({ toArray: async () => sealSessionRows(sessions) }) },
       fetchWorkspaceIssues: async () => [],
       resolveConnectionBackedWorkspace: async () => ({ urlKey: 'u', accessToken: 'conn-tok', provider: 'linear' }),
     });
     assert.strictEqual((await resolver.resolveWorkspaceForTitles('u', 'acct')).accessToken, 'conn-tok');
 
     const legacyResolver = createWorkspaceTitleResolver({
-      sessionsCollection: { find: () => ({ toArray: async () => sessions }) },
+      sessionsCollection: { find: () => ({ toArray: async () => sealSessionRows(sessions) }) },
       fetchWorkspaceIssues: async () => [],
     });
     assert.strictEqual((await legacyResolver.resolveWorkspaceForTitles('u', 'acct')).accessToken, 'legacy-tok');
