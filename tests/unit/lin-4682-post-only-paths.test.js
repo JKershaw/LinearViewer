@@ -181,14 +181,68 @@ describe('the five session-changing paths, over HTTP (LIN-4682)', () => {
     assert.strictEqual(browser.stored(), undefined, 'the session is gone');
   });
 
-  test('a POST with no session cookie (what a cross-site POST carries under Lax) has nothing to change', async () => {
-    const browser = await signedIn();
-    const before = browser.stored();
+  // A cross-site POST carries no Lax cookie, but that alone is not safe: a start with no cookie mints a NEW session
+  // and answers Set-Cookie, and a browser stores a Lax cookie from a cross-site top-level navigation's response
+  // (RFC 6265bis 5.7), so the victim's connect.sid would be replaced: signed out, and a sign-in in progress broken
+  // (finding-1284b529). So the POST runs only for a same-origin request; a cross-site one gets the Continue page.
+  const CROSS_SITE_SIGNALS = [
+    ['Sec-Fetch-Site: cross-site', { 'sec-fetch-site': 'cross-site', origin: 'https://evil.example' }],
+    ['Sec-Fetch-Site: same-site (a sibling subdomain)', { 'sec-fetch-site': 'same-site', origin: 'https://other.127.0.0.1' }],
+    ['Origin of another site, no Sec-Fetch-Site (an older browser)', { origin: 'https://evil.example' }],
+    ['Origin: null (an opaque origin: a sandboxed frame, a data: page)', { origin: 'null' }],
+  ];
+
+  for (const [label, headers] of CROSS_SITE_SIGNALS) {
+    test(`a cross-site POST with no cookie (${label}) sets no cookie, writes no session and goes nowhere`, async () => {
+      const count = Object.keys(store.sessions).length;
+      for (const { path, query } of CASES) {
+        const res = await fetch(`${base}${path}${query}`, { method: 'POST', headers, redirect: 'manual' });
+        const body = await res.text();
+        assert.strictEqual(res.status, 403, `${path}: refused`);
+        assert.deepStrictEqual(res.headers.getSetCookie(), [], `${path}: no Set-Cookie, so the victim's cookie stands`);
+        assert.strictEqual(res.headers.get('location'), null, `${path}: not off to a provider`);
+        assert.strictEqual(res.headers.get('cache-control'), 'no-store', `${path}: not cached`);
+        const forms = [...body.matchAll(/<form method="post" action="([^"]*)"/g)].map(m => m[1].replaceAll('&amp;', '&'));
+        assert.deepStrictEqual(forms.filter(isPostOnlyUrl), [`${path}${query}`], `${path}: the Continue page, so a person still has the button`);
+      }
+      assert.strictEqual(Object.keys(store.sessions).length, count, 'no session was stored');
+    });
+  }
+
+  test('a cross-site POST that does carry the cookie (a browser that sends Lax cookies on POST) changes nothing', async () => {
     for (const { path, query } of CASES) {
-      const res = await fetch(`${base}${path}${query}`, { method: 'POST', redirect: 'manual' });
+      const browser = await signedIn();
+      const before = browser.stored();
+      const res = await fetch(`${base}${path}${query}`, {
+        method: 'POST', redirect: 'manual',
+        headers: { cookie: browser.cookie, 'sec-fetch-site': 'cross-site', origin: 'https://evil.example' },
+      });
       await res.arrayBuffer();
+      assert.strictEqual(res.status, 403, path);
+      assert.deepStrictEqual(res.headers.getSetCookie(), [], path);
+      assert.strictEqual(browser.stored(), before, `${path}: still signed in, the sign-in in progress intact`);
     }
-    assert.strictEqual(browser.stored(), before, 'the signed-in session is untouched');
+  });
+
+  test('a same-origin POST with the headers a browser sends still starts the sign-in and still signs out', async () => {
+    const headers = { 'sec-fetch-site': 'same-origin', origin: base };
+    for (const path of ['/auth/linear', '/auth/github', '/auth/github-projects', '/auth/jira/oauth']) {
+      const res = await fetch(`${base}${path}?mode=new`, { method: 'POST', headers, redirect: 'manual' });
+      await res.arrayBuffer();
+      assert.strictEqual(res.status, 302, path);
+      assert.notStrictEqual(new URL(res.headers.get('location'), base).host, new URL(base).host, `${path}: off to the provider`);
+    }
+    const browser = await signedIn();
+    const res = await fetch(`${base}/logout`, { method: 'POST', headers: { ...headers, cookie: browser.cookie }, redirect: 'manual' });
+    assert.strictEqual(res.status, 302);
+    assert.strictEqual(browser.stored(), undefined, 'signed out');
+  });
+
+  test('Origin alone (no Sec-Fetch-Site) is enough when it names this server', async () => {
+    const res = await fetch(`${base}/auth/jira/oauth?mode=new`, { method: 'POST', headers: { origin: base }, redirect: 'manual' });
+    await res.arrayBuffer();
+    assert.strictEqual(res.status, 302);
+    assert.strictEqual(new URL(res.headers.get('location')).host, 'auth.atlassian.com');
   });
 });
 

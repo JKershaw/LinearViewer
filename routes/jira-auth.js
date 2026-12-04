@@ -452,7 +452,8 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
    * ternary matches `routes/github-auth.js:100`, which is the point.
    *
    * POST only (LIN-4682): it overwrites `oauthState` and `oauthIntent`, so a cross-site link could break a sign-in
-   * in progress. A cross-site POST carries no session cookie (`sameSite: 'lax'`), so it needs no token. The GET draws
+   * in progress. servePostOnly runs it only for a same-origin POST: a cross-site one carries no Lax cookie, so it
+   * would mint a new session and replace the person's cookie (finding-1284b529). The GET draws
    * a Continue form that posts here with the same query (`mode`, `workspace`).
    */
   servePostOnly(router, '/auth/jira/oauth', (req, res) => {

@@ -12,7 +12,10 @@ POST /logout         → Destroy session, redirect to login
 
 - Sign-out and every sign-in start (`/logout`, `/auth/linear`, `/auth/github`, `/auth/github-projects`,
   `/auth/jira/oauth`) change the session on POST only (LIN-4682). The cookie is `sameSite: 'lax'`, so a cross-site
-  link would carry it on a GET but a cross-site POST does not: no CSRF token is needed. A GET to any of them writes
+  link would carry it on a GET. A cross-site POST carries no cookie, but a start would then mint a new session and
+  its `Set-Cookie` would replace the person's (a browser stores Lax cookies from a cross-site top-level navigation),
+  so the POST runs only when `Sec-Fetch-Site` is `same-origin`, or, without it, `Origin` names this server
+  (`isCrossSiteRequest`); otherwise it answers 403 with the Continue page and writes nothing. A GET to any of them writes
   nothing and draws a Continue page whose one button POSTs to the same URL and query (`lib/post-only-routes.js`).
   The paths are listed once, in `lib/components/post-only.js`; every page draws its control through
   `renderActionControl` (or `actionRow` / `renderErrorPage`), which picks a POST form for them. Settings' add-source

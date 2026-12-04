@@ -60,8 +60,9 @@ export function createAuthRoutes({ userPreferencesStore, provider, accountStore,
    * Generates a CSRF-prevention state token, stores it in session,
    * and redirects user to Linear's OAuth authorization page.
    *
-   * POST only (LIN-4682): it overwrites `oauthState` and `oauthIntent`, so a cross-site link must not reach it. A
-   * cross-site POST carries no session cookie (`sameSite: 'lax'`), so it needs no token. The GET draws a Continue
+   * POST only (LIN-4682): it overwrites `oauthState` and `oauthIntent`, so a cross-site link must not reach it, and
+   * servePostOnly runs it only for a same-origin POST (a cross-site one would mint a new session and replace the
+   * person's cookie, finding-1284b529). The GET draws a Continue
    * form that posts here with the same query (`mode`, `workspace`).
    */
   servePostOnly(router, '/auth/linear', async (req, res) => {
@@ -526,8 +527,8 @@ export function createAuthRoutes({ userPreferencesStore, provider, accountStore,
    * Step 3: Logout
    * Destroys the session, logging the user out.
    *
-   * POST only (LIN-4682): a cross-site link must not sign anyone out. A cross-site POST carries no session cookie
-   * (`sameSite: 'lax'`), so it needs no token. The GET asks first, with a Sign out form that posts here.
+   * POST only (LIN-4682): a cross-site link must not sign anyone out, and servePostOnly runs it only for a
+   * same-origin POST. The GET asks first, with a Sign out form that posts here.
    */
   servePostOnly(router, '/logout', (req, res) => {
     // LIN-1507: capture accountId + workspaces BEFORE destroy() — the session
