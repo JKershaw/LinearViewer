@@ -19,7 +19,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { JiraProvider, JIRA_DETAIL_CHILD_CAP } from '../../lib/providers/jira/index.js';
-import { SIBLING_CAP, COUSIN_CAP, formatIssueContext } from '../../lib/openrouter.js';
+import { SIBLING_CAP, COUSIN_CAP, formatIssueContext, formatSelectorView } from '../../lib/openrouter.js';
 import { createFakeJiraClient } from '../../lib/providers/jira/fake-client.js';
 
 const SITE = 'https://acme.atlassian.net';
@@ -375,6 +375,14 @@ describe('LIN-4667 a cut read is named where Linear names its own', () => {
     assert.match(text, /\*498\+ cousins not shown \(the read stopped at its cap, so more exist than were counted\)\./);
   });
 
+  test('the selector view names a cut sibling read too: the count is a floor', () => {
+    const text = formatSelectorView(chatIssue, chatContext({ siblingsCut: true }));
+    assert.match(text, /\*494\+ siblings not shown \(the read stopped at its cap, so more exist than were counted\)\.\*/);
+    const plain = formatSelectorView(chatIssue, chatContext({}));
+    assert.match(plain, /\*494 siblings not shown\.\*/);
+    assert.doesNotMatch(plain, /stopped at its cap/);
+  });
+
   test('task chat with no cut flag (every Linear context) prints the lines unchanged', () => {
     const text = formatIssueContext(chatIssue, chatContext({}));
     assert.match(text, /\*494 siblings not shown\. If the plan/);
@@ -414,10 +422,12 @@ describe('LIN-4667 attachments: att: handles, the parent\'s inherited', () => {
     const ctx = await provider.fetchIssueContext(SCOPE, 'ENG-3');
     const own = ctx.attachments.filter(a => !a.inherited);
     const inherited = ctx.attachments.filter(a => a.inherited);
-    assert.deepEqual(own[0], { id: 'att:10001', title: 'design.png', contentType: null, kind: 'file', url: `${SITE}/rest/api/3/attachment/content/10001` });
+    assert.deepEqual(own[0], { id: 'att:10001', title: 'design.png', contentType: 'image/png', kind: 'image', url: `${SITE}/rest/api/3/attachment/content/10001` });
     assert.ok(own.some(a => a.id.startsWith('md:') && a.title === 'shot'), 'an upload link in the description is collected too');
     assert.deepEqual(inherited.map(a => [a.id, a.title, a.owner]), [['att:10002', 'spec.pdf', 'ENG-2 Pay by card']],
       'the parent\'s design.png is the same handle as the task\'s own, so it is listed once, as the task\'s');
+    assert.equal(inherited[0].kind, 'file', 'a non-image mimeType (spec.pdf) stays a file');
+    assert.equal(inherited[0].contentType, null);
   });
 
   test('no attachment anywhere: an empty list', async () => {
