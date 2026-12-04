@@ -292,8 +292,8 @@ body.frame-body {
 
 /* ---- Search ---------------------------------------------------------------- */
 
-/* The field's body is the one text control (style.css, `.token-label-input`); here only its width. The search page's own
-   field is sized in public/search.css. */
+/* The rail's field, and Home's band field (LIN-4650), whose body is the one text control (style.css, `.token-label-input`);
+   here only its width. The search page's own field is sized in public/search.css. */
 .frame-search__input {
   width: 100%;
   min-width: 0;
