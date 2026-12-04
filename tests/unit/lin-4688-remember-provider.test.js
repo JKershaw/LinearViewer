@@ -15,6 +15,10 @@ import { classifyWorkspaceFailure } from '../../lib/workspace-token-resolver.js'
 import { createConnectionAccess } from '../../lib/connection-credential.js';
 import { WorkspaceStore } from '../../lib/workspace-store.js';
 import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
+import { TokenRefreshError } from '../../lib/token-refresh.js';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const BUFFER = 5 * 60 * 1000;
 const OWNER = 'acct-owner';
@@ -116,5 +120,218 @@ describe('LIN-4688 reader: the remembered provider comes from the registry row, 
     const entry = await store.getRegistryEntry(URL_KEY);
     assert.equal(entry?._id, URL_KEY);
     assert.equal(entry?.provider, 'jira');
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Edge and isolation tests (beat 3). Each pairs the signed-out read with the signed-in read where the plan asks for "the
+// same as the signed-in path", and pins what the old behaviour stopped.
+// ---------------------------------------------------------------------------------------------------------------------
+
+const LINEAR_CONNECTION_ID = `${OWNER}::linear::org-1`;
+function linearConnection(overrides = {}) {
+  return {
+    _id: LINEAR_CONNECTION_ID,
+    accountId: OWNER,
+    provider: 'linear',
+    unitId: 'org-1',
+    credentials: { token: 'linear-access', tokenExpiresAt: EXPIRES_AT },
+    referents: [{ urlKey: URL_KEY, provider: 'linear' }],
+    ...overrides,
+  };
+}
+
+/** A signed-in owner row whose Jira-active workspace binds `connectionId`. */
+function jiraOwnerRow(connectionId = JIRA_CONNECTION_ID, scope = SITE) {
+  const ws = { ...signedInJiraWorkspace(), activeBinding: { provider: 'jira', scope }, bindings: [{ provider: 'jira', scope, connectionId }] };
+  return { session: { workspaces: [ws] }, workspaceIndex: 0 };
+}
+function linearOwnerRow(connectionId = LINEAR_CONNECTION_ID, scope = 'org-1') {
+  const ws = { id: 'ws-linear', urlKey: URL_KEY, provider: 'linear', activeBinding: { provider: 'linear', scope }, bindings: [{ provider: 'linear', scope, connectionId }] };
+  return { session: { workspaces: [ws] }, workspaceIndex: 0 };
+}
+
+const resolve = (access) => access.resolveConnectionBackedAccess({ urlKey: URL_KEY, ownerAccountId: OWNER, sessions: [] });
+
+describe('LIN-4688 fallback: only linear and jira are honoured; anything else reads Linear, without throwing', () => {
+  const cases = [
+    ['no registry row (null)', async () => null],
+    ['undefined', async () => undefined],
+    ['a github row', async () => 'github'],
+    ['a github-projects row', async () => 'github-projects'],
+    ['a local row', async () => 'local'],
+    ['a garbage value', async () => 'JIRA'],
+    ['a non-string value', async () => ({ provider: 'jira' })],
+    ['a rejecting store', async () => { throw new Error('store down'); }],
+    ['a synchronously throwing reader', () => { throw new Error('boom'); }],
+  ];
+  for (const [name, rememberedProvider] of cases) {
+    test(`${name}: reads Linear Connections only, and a Linear Connection still serves`, async () => {
+      const { access, calls } = accessWith({ connections: [jiraConnection(), linearConnection()], deps: { rememberedProvider } });
+      const out = await resolve(access);
+      assert.deepEqual(calls.reads, [{ urlKey: URL_KEY, provider: 'linear' }]);
+      assert.equal(out?.result?.provider, 'linear');
+      assert.equal(out.result.token, 'linear-access');
+    });
+  }
+
+  test('no rememberedProvider injected at all: today\'s Linear fallback', async () => {
+    const { access, calls } = accessWith({ connections: [jiraConnection(), linearConnection()] });
+    const out = await resolve(access);
+    assert.deepEqual(calls.reads, [{ urlKey: URL_KEY, provider: 'linear' }]);
+    assert.equal(out?.result?.provider, 'linear');
+  });
+
+  test('a linear row serves the Linear Connection exactly as before', async () => {
+    const before = await resolve(accessWith({ connections: [linearConnection()] }).access);
+    const after = await resolve(accessWith({ connections: [linearConnection()], deps: { rememberedProvider: async () => 'linear' } }).access);
+    assert.deepEqual(after, before);
+  });
+});
+
+describe('LIN-4688 parity: a signed-out Jira read fails, refreshes and maps errors as the signed-in read does', () => {
+  const jira = { rememberedProvider: async () => 'jira' };
+
+  // A Linear Connection on the same urlKey stays in the store: a signed-out read that fell back to Linear would serve
+  // it, where the signed-in Jira read never does.
+  test('Jira Connection removed: no read either way, and the signed-out call ends owner_signed_out', async () => {
+    const signedIn = await resolve(accessWith({ ownerRow: jiraOwnerRow(), connections: [linearConnection()] }).access);
+    const signedOut = await resolve(accessWith({ connections: [linearConnection()], deps: jira }).access);
+    assert.equal(signedOut, null);
+    assert.deepEqual(signedOut, signedIn);
+    assert.equal(signedOutOutcome(signedOut), 'owner_signed_out');
+  });
+
+  test('Jira Connection revoked (expired, refresh refused EXPIRED): the same counts-only summary either way, nothing served', async () => {
+    const revoked = jiraConnection({ credentials: { ...jiraConnection().credentials, tokenExpiresAt: Date.now() - 1_000 } });
+    const refreshConnection = async () => { throw new TokenRefreshError('invalid_grant', 'EXPIRED'); };
+    const signedIn = await resolve(accessWith({ ownerRow: jiraOwnerRow(), connections: [revoked, linearConnection()], deps: { refreshConnection } }).access);
+    const signedOut = await resolve(accessWith({ connections: [revoked, linearConnection()], deps: { ...jira, refreshConnection } }).access);
+    assert.equal(signedOut?.result, undefined);
+    assert.deepEqual(signedOut, signedIn);
+    assert.deepEqual(signedOut.connectionSummary, { ownerCount: 1, ownerLive: false, otherLive: false, storeError: false });
+    assert.equal(signedOutOutcome(signedOut), 'owner_signed_out');
+  });
+
+  test('Jira Connection expired and refreshable: one gated refresh, served refresh-on-resolve, identical to signed in', async () => {
+    const expired = jiraConnection({ credentials: { ...jiraConnection().credentials, tokenExpiresAt: Date.now() - 1_000 } });
+    const refreshed = { token: 'jira-rotated', expiresAt: EXPIRES_AT };
+    const run = async (ownerRow, deps) => {
+      const refreshes = [];
+      const { access } = accessWith({ ownerRow, connections: [expired], deps: { refreshConnection: async (id, owner) => { refreshes.push({ id, owner }); return refreshed; }, ...deps } });
+      return { out: await resolve(access), refreshes };
+    };
+    const signedIn = await run(jiraOwnerRow(), {});
+    const signedOut = await run(null, jira);
+    assert.deepEqual(signedOut.refreshes, [{ id: JIRA_CONNECTION_ID, owner: OWNER }]);
+    assert.deepEqual(signedOut.refreshes, signedIn.refreshes);
+    assert.equal(signedOut.out.result.source, 'refresh-on-resolve');
+    assert.deepEqual(signedOut.out, signedIn.out);
+  });
+
+  test('a store error reading Connections: the same storeError summary either way', async () => {
+    const failing = { readConnectionsByReferent: async () => { throw new Error('down'); } };
+    const signedIn = await resolve(accessWith({ ownerRow: jiraOwnerRow(), deps: { connectionStore: failing } }).access);
+    const signedOut = await resolve(accessWith({ deps: { ...jira, connectionStore: failing } }).access);
+    assert.deepEqual(signedOut, signedIn);
+    assert.equal(signedOut.connectionSummary.storeError, true);
+  });
+});
+
+describe('LIN-4688 ambiguity (decision-fa404b11): signed out, two owner Connections on one urlKey fail closed', () => {
+  const stale = (provider) => provider === 'jira'
+    ? jiraConnection({ _id: `${OWNER}::jira::https://stale.atlassian.net`, unitId: 'https://stale.atlassian.net', credentials: { token: 'stale-access', authType: 'oauth', cloudId: 'cloud-stale', tokenExpiresAt: EXPIRES_AT + 3_600_000 } })
+    : linearConnection({ _id: `${OWNER}::linear::org-stale`, unitId: 'org-stale', credentials: { token: 'stale-access', tokenExpiresAt: EXPIRES_AT + 3_600_000 } });
+
+  for (const provider of ['jira', 'linear']) {
+    const bound = provider === 'jira' ? jiraConnection() : linearConnection();
+    const ownerRow = provider === 'jira' ? jiraOwnerRow() : linearOwnerRow();
+
+    test(`${provider}: signed out serves neither Connection, refreshes nothing, and the call ends owner_signed_out`, async () => {
+      const refreshes = [];
+      const { access } = accessWith({ connections: [bound, stale(provider)], deps: { rememberedProvider: async () => provider, refreshConnection: async (id) => { refreshes.push(id); return null; } } });
+      const out = await resolve(access);
+      assert.equal(out?.result, undefined, 'no token for either tenant');
+      assert.deepEqual(out.connectionSummary, { ownerCount: 2, ownerLive: false, otherLive: false, storeError: false, ambiguous: true });
+      assert.deepEqual(refreshes, []);
+      assert.equal(signedOutOutcome(out), 'owner_signed_out');
+    });
+
+    test(`${provider}: signed in, the binding's own Connection is still served (unchanged)`, async () => {
+      const out = await resolve(accessWith({ ownerRow, connections: [bound, stale(provider)] }).access);
+      assert.equal(out.result.token, bound.credentials.token);
+      assert.equal(out.result.source, 'connection');
+    });
+  }
+
+  test('one owner Connection beside another account\'s Connection is not ambiguous: the owner\'s is served', async () => {
+    const foreign = jiraConnection({ _id: `acct-other::jira::${SITE}`, accountId: 'acct-other', credentials: { ...jiraConnection().credentials, token: 'other-access' } });
+    const out = await resolve(accessWith({ connections: [jiraConnection(), foreign], deps: { rememberedProvider: async () => 'jira' } }).access);
+    assert.equal(out.result.token, 'jira-access');
+    assert.equal(out.connectionSummary.otherLive, true);
+  });
+});
+
+describe('LIN-4688 isolation: a token reads only its own workspace\'s row', () => {
+  test('the arm asks the reader for the request\'s own urlKey, once, and nothing else', async () => {
+    const asked = [];
+    const { access } = accessWith({ deps: { rememberedProvider: async (urlKey) => { asked.push(urlKey); return urlKey === URL_KEY ? 'jira' : 'linear'; } } });
+    await access.resolveConnectionBackedAccess({ urlKey: URL_KEY, ownerAccountId: OWNER, sessions: [] });
+    await access.resolveConnectionBackedAccess({ urlKey: 'other-workspace', ownerAccountId: OWNER, sessions: [] });
+    assert.deepEqual(asked, [URL_KEY, 'other-workspace']);
+  });
+
+  test('signed in, the reader is never consulted: connection-backed target and legacy fallback alike', async () => {
+    const asked = [];
+    const deps = { rememberedProvider: async (urlKey) => { asked.push(urlKey); return 'linear'; } };
+    await resolve(accessWith({ ownerRow: jiraOwnerRow(), deps }).access);
+    const legacyRow = { session: { workspaces: [{ id: 'ws', urlKey: URL_KEY, provider: 'jira', bindings: [{ provider: 'jira', scope: SITE, credentials: { token: 't' } }] }] }, workspaceIndex: 0 };
+    await resolve(accessWith({ ownerRow: legacyRow, deps }).access);
+    assert.deepEqual(asked, []);
+  });
+
+  test('server.js wires the reader to the registry row of the urlKey it is given', async () => {
+    const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../server.js'), 'utf8');
+    const match = source.match(/const connectionAccess = createConnectionAccess\(\{[\s\S]*?\n\s*rememberedProvider: (async \(urlKey\) => [^\n]*?),\n\}\);/);
+    assert.ok(match, 'rememberedProvider is wired in the createConnectionAccess call');
+    const asked = [];
+    const rows = { [URL_KEY]: { _id: URL_KEY, urlKey: URL_KEY, provider: 'jira' } };
+    const workspaceStore = { getRegistryEntry: async (urlKey) => { asked.push(urlKey); return rows[urlKey] ?? null; } };
+    const wired = new Function('workspaceStore', `return ${match[1]}`)(workspaceStore);
+    assert.equal(await wired(URL_KEY), 'jira');
+    assert.equal(await wired('no-such-key'), null);
+    assert.deepEqual(asked, [URL_KEY, 'no-such-key']);
+  });
+
+  describe('on real MangoDB', () => {
+    const harness = createMangoTmpdir('lin-4688-isolation-');
+    before(() => harness.connect());
+    after(() => harness.close());
+
+    test('workspace X never reads workspace Y\'s registry row', async () => {
+      const store = new WorkspaceStore({ collection: harness.freshDb().collection('workspaces') });
+      await store.registerWorkspace({ id: 'ws-x', urlKey: 'ws-x-key', provider: 'linear' });
+      await store.registerWorkspace({ id: 'ws-y', urlKey: 'ws-y-key', provider: 'jira' });
+      assert.equal((await store.getRegistryEntry('ws-x-key')).provider, 'linear');
+      assert.equal((await store.getRegistryEntry('ws-y-key')).provider, 'jira');
+      assert.equal(await store.getRegistryEntry('ws-z-key'), null);
+    });
+
+    test('a urlKey equal to another workspace\'s UUID id never reads that workspace\'s durable record', async () => {
+      const store = new WorkspaceStore({ collection: harness.freshDb().collection('workspaces') });
+      const uuid = '0b1e2c3d-0000-4000-8000-0000000000aa';
+      await store.createWorkspace({ id: uuid, urlKey: 'workspace-y', name: 'Y', provider: 'jira', bindings: [] });
+      assert.equal(await store.getRegistryEntry(uuid), null, 'no registry row for this urlKey: no provider, so the Linear fallback');
+      await store.registerWorkspace({ id: 'ws-x', urlKey: uuid, provider: 'linear' });
+      const entry = await store.getRegistryEntry(uuid);
+      assert.equal(entry.id, 'ws-x');
+      assert.equal(entry.provider, 'linear');
+    });
+
+    test('a non-string or empty urlKey reads nothing', async () => {
+      const store = new WorkspaceStore({ collection: harness.freshDb().collection('workspaces') });
+      await store.registerWorkspace({ id: 'ws-x', urlKey: 'ws-x-key', provider: 'jira' });
+      for (const bad of [undefined, null, '', { $ne: null }, ['ws-x-key']]) assert.equal(await store.getRegistryEntry(bad), null);
+    });
   });
 });

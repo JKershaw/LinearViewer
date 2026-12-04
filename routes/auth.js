@@ -34,7 +34,7 @@ import { respondToAccountConflict, reproofUrlForAccount } from '../lib/account-c
  * @param {Object} [options.env] - LIN-3980: the environment the OAuth config is read from. Defaults to `process.env`; a test injects one so the unconfigured door can fail first under NODE_ENV=test.
  * @param {(key: string) => void} [options.evictWorkspaceToken] - LIN-1507: evicts a resolved-token cache entry by its pre-computed key (see `workspaceTokenCacheKey`). Called at /logout for every workspace the session referenced, before the session is destroyed.
  * @param {import('../lib/owner-credential-store.js').OwnerCredentialStore} [options.ownerCredentialStore] - LIN-1523: durable owner-credential store. Linear-only; other providers' auth routers receive this option too (shared mount loop) but ignore it.
- * @param {import('../lib/workspace-store.js').WorkspaceStore} [options.workspaceStore] - LIN-3700: write-only urlKey registry. No default: absent is a logged skip.
+ * @param {import('../lib/workspace-store.js').WorkspaceStore} [options.workspaceStore] - LIN-3700: the urlKey registry (best-effort write). No default: absent is a logged skip.
  * @param {function(Object): Promise<Object>} [options.resolveWorkspaceUrlKey] - LIN-3382: the one urlKey resolver (lib/workspace-urlkey.js). NO default: the callback fails closed (503 retry page, nothing written) without it.
  * @returns {Router} Express router
  */
@@ -297,7 +297,7 @@ export function createAuthRoutes({ userPreferencesStore, provider, accountStore,
           return respondToAccountConflict({ req, res, established, workspace, refreshToken: data.refresh_token, mode: 'add-source', returnUrlKey, identityLabel: 'Linear', reauthUrl: await reproofUrlForAccount(accountStore, req.session.accountId, '/auth/linear'), provider: 'linear' })
         }
 
-        // LIN-3700: record {urlKey -> id, provider} in the registry, best-effort and write-only, straight after the refusal blocks and before the bind is persisted (see lib/workspace-registry.js).
+        // LIN-3700: record {urlKey -> id, provider} in the registry, best-effort, straight after the refusal blocks and before the bind is persisted (see lib/workspace-registry.js).
         await recordWorkspace(workspaceStore, workspace)
 
         // LIN-3124 PR3 (D2a phase B): a new Linear binding becomes
@@ -431,7 +431,7 @@ export function createAuthRoutes({ userPreferencesStore, provider, accountStore,
               return await respondToAccountConflict({ req, res, established, workspace, refreshToken: data.refresh_token, mode: 'new', returnUrlKey: workspace.urlKey, identityLabel: 'Linear', reauthUrl: await reproofUrlForAccount(accountStore, req.session.accountId, '/auth/linear'), provider: 'linear' })
             }
 
-            // LIN-3700: record {urlKey -> id, provider} in the registry, best-effort and write-only, straight after the refusal blocks and before the bind is persisted (see lib/workspace-registry.js).
+            // LIN-3700: record {urlKey -> id, provider} in the registry, best-effort, straight after the refusal blocks and before the bind is persisted (see lib/workspace-registry.js).
             await recordWorkspace(workspaceStore, workspace)
 
             // LIN-3124 PR3 (D2a phase B): see the add-source arm above.

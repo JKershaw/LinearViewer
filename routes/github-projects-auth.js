@@ -48,7 +48,7 @@ const BOARD_SLUG_REGEX = /^[\w.-]+\/\d+$/
  * @param {Object} [options.userPreferencesStore] - LIN-1353: rehydrates durable preferences (features, theme, OpenRouter key, north star) onto the fresh-login regenerated session, mirroring routes/auth.js.
  * @param {Object} [options.connectionStore] - LIN-3127: optional write-only Connection store, dual-written after a successful link (best-effort; absent is a no-op).
  * @param {function(Object): Promise<Object>} [options.resolveWorkspaceUrlKey] - LIN-3382: the one urlKey resolver, forwarded to the install flow. No default.
- * @param {import('../lib/workspace-store.js').WorkspaceStore} [options.workspaceStore] - LIN-3700: write-only urlKey registry, forwarded to the install flow. No default.
+ * @param {import('../lib/workspace-store.js').WorkspaceStore} [options.workspaceStore] - LIN-3700: the urlKey registry (best-effort write), forwarded to the install flow. No default.
  * @returns {Router} Express router
  */
 export function createGitHubProjectsAuthRoutes({ provider, accountStore, accountWorkspaceStore, userPreferencesStore, connectionStore, listAuthorizedAccountConnections, connectionBackedWritesEnabled, resolveWorkspaceUrlKey, workspaceStore } = {}) {
@@ -58,7 +58,7 @@ export function createGitHubProjectsAuthRoutes({ provider, accountStore, account
     listAuthorizedAccountConnections, connectionBackedWritesEnabled,
     // LIN-3382: the one urlKey resolver (no default; absent fails the bind arms closed).
     resolveWorkspaceUrlKey,
-    // LIN-3700: the write-only urlKey registry's store, forwarded to the install flow (a miss is a silent skip).
+    // LIN-3700: the best-effort urlKey registry's store, forwarded to the install flow (a miss is a silent skip).
     workspaceStore,
 
     basePath: '/auth/github-projects',

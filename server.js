@@ -803,12 +803,14 @@ const accountStore = new AccountStore({ collection: accountsCollection })
 const accountMergeEventsCollection = db.collection('account-merge-events')
 const accountMergeLogStore = new AccountMergeLogStore({ collection: accountMergeEventsCollection })
 
-// Durable workspaces (LIN-1328, Phase B). `workspaceStore` is a WRITE-ONLY urlKey
+// Durable workspaces (LIN-1328, Phase B). `workspaceStore` holds the urlKey
 // registry (LIN-3700, step 1 of LIN-3394): the bind sites record
 // `{id, urlKey, provider}` through `recordWorkspace` (lib/workspace-registry.js),
-// and it reaches each of them explicitly, no default. It is still passed to NO
-// session read site — LIN-1330 (Phase D) moves reads off the session
-// `workspaces` blob onto it.
+// and it reaches each of them explicitly, no default. The registry is
+// informational: the people reader and, for `linear`/`jira` only, the signed-out
+// connection-first arm (`rememberedProvider` below, LIN-4688) read it, and a
+// missing row keeps their old behaviour. It is still passed to NO session read
+// site — LIN-1330 (Phase D) moves reads off the session `workspaces` blob onto it.
 // `accountWorkspaceStore` (the account↔workspace membership edge) is DIFFERENT:
 // LIN-1329 (Phase C) wires every sign-in path to bind the account to the
 // session workspace's existing id via `establishAccount`, independent of
