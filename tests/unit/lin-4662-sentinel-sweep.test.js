@@ -17,7 +17,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
 import { isCredentialEnvelope } from '../../lib/credential-envelope.js';
-import { SESSIONS_COLLECTION, readSessionRows, PENDING_CARRIER_MAX_AGE_MS } from '../../lib/session-codec.js';
+import { SESSIONS_COLLECTION, SESSION_SECRET_FIELDS, readSessionRows, PENDING_CARRIER_MAX_AGE_MS } from '../../lib/session-codec.js';
 import { MongoSessionStore } from '../../lib/session-store.js';
 import { OwnerCredentialStore } from '../../lib/owner-credential-store.js';
 import { ConnectionStore } from '../../lib/connection-store.js';
@@ -283,7 +283,7 @@ for (const [label, flag] of [['connection-backed writes on', undefined], ['conne
       // Every secret-named string in a session row is an envelope (the codec's rule, checked on the stored rows).
       const walk = (v, secret, path) => {
         if (typeof v === 'string') { if (secret) assert.ok(isCredentialEnvelope(v), `${path} is an envelope`); return; }
-        if (v && typeof v === 'object') for (const [k, c] of Object.entries(v)) walk(c, secret || ['accessToken', 'token', 'refreshToken', 'apiToken', 'openRouterApiKey'].includes(k), `${path}.${k}`);
+        if (v && typeof v === 'object') for (const [k, c] of Object.entries(v)) walk(c, secret || SESSION_SECRET_FIELDS.includes(k), `${path}.${k}`);
       };
       for (const row of docs[SESSIONS_COLLECTION]) walk(row.session, false, row._id);
     });

@@ -146,7 +146,8 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
    * access token, the grant's site list, the mode and target and, on a
    * `mode: 'new'` multi-site grant, the carried rotating refresh token. None of
    * these exits runs `regenerate()`, so whatever is not dropped here stays in
-   * the session until its expiry or the next successful sign-in. The two
+   * the session until the hourly carrier sweep (30 minutes, LIN-4662), its
+   * expiry or the next successful sign-in. The two
    * success paths delete `jiraPending` themselves (`finish()`, and the end of
    * the add-source arm); the `mode: 'new'` fresh-container arm regenerates.
    *
@@ -568,8 +569,8 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
     // resembles: the value is written once, read exactly once, and deleted the
     // moment it is consumed — on the success path in `finish()`, and on every
     // error exit that returns instead, with the rest of the pending pick, via
-    // `abandonPendingPick` (LIN-1890 F3, LIN-2642). The one residue that survives is a pick the human
-    // ABANDONS, which sends no request for anything to run on. Even then it is
+    // `abandonPendingPick` (LIN-1890 F3, LIN-2642). The one residue no request clears is a pick the human
+    // ABANDONS; the hourly session cleanup unsets it once it is 30 minutes old (LIN-4662). Even then it is
     // never the credential a REFRESH rotates against (that is always the
     // durable record), so it cannot go stale and cannot lose a rotation. With a
     // single site the pick is skipped entirely and the token is passed as an

@@ -1,7 +1,7 @@
 /**
  * LIN-4660 (LIN-1522 piece 2, plan D5, witness W2): every read and every write of a `sessions` row goes through the
- * session codec (lib/session-codec.js). A later piece encrypts session secrets there, in one place; a raw reader
- * would then see ciphertext and a raw writer would store plaintext in a row that piece treats as dead.
+ * session codec (lib/session-codec.js). Session secrets are encrypted there, in one place (LIN-4662): a raw reader
+ * would see ciphertext, and a raw writer would store plaintext in a row the codec treats as dead.
  *
  * The scan is the tracked tree plus untracked, not-ignored files (`git ls-files --cached --others --exclude-standard`),
  * so a new file counts before and after `git add` (docs/areas/platform-and-plumbing.md, the shipped-sources lesson).
