@@ -120,7 +120,7 @@ export async function selectForWorkspace({ dispatchStore, urlKey, now }) {
     if (lineageIds.has(c.id)) continue; // the lineage reason stands (precedence unchanged)
     if (c.ownTerminalNow) { supersededOwnTerminal += 1; continue; }
     if (!bandIds.has(c.id)) { supersededOutside += 1; continue; }
-    writable.push({ ...c, currentRoot: ((wide.get(c.id))?.stepId || null) ?? c.stepId });
+    writable.push({ ...c, currentRoot: wide.get(c.id)?.stepId || c.stepId });
   }
   ownTerminalNow += supersededOwnTerminal;
   outsideHorizon += supersededOutside;

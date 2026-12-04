@@ -185,7 +185,7 @@ export function operatorFreeRow({ finished, questions, dispatch, reference = nul
     missingCondition: MISSING_CONDITION,
     caveats: [
       'questions asked before the records path (LIN-4531) are not read, and can only lower the true share',
-      "closedReason 'operator' is a catch-all for any close outside handed-on, lineage-terminal and ticket-closed (bulk fossil passes included), so it may count tasks no person touched and push the share down",
+      "closedReason 'operator' is a catch-all for any close outside handed-on, lineage-terminal, ticket-closed, superseded and blocker-cleared (bulk fossil passes included), so it may count tasks no person touched and push the share down",
     ],
     tasks: finished.length, read: read.length, operatorFree: free, share: percent(free, read.length),
     failing: {
