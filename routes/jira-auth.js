@@ -230,14 +230,10 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
    * refresh token a multi-site pick parks beside it is never the credential a
    * refresh rotates against (that is always the durable record).
    *
-   * The LIN-1524 exception this widens (LIN-4692): the refresh token used to
-   * ride here on a `mode: 'new'` multi-site pick only, while the add-source
-   * arm wrote it durable-first in the callback. That write left an encrypted
-   * refresh token in the durable store for every refused or abandoned
-   * add-source. Add-source multi-site now carries it here too, and the
+   * The LIN-1524 exception this widens (LIN-4692): a multi-site pick on either
+   * arm (`mode: 'new'` and add-source) carries the refresh token here, and the
    * durable write waits until the pick is accepted, so an abandoned pick's
-   * only residue is this session field, swept at 30 minutes, instead of a
-   * durable record nothing ever removed.
+   * only residue is this session field, swept at 30 minutes.
    */
   const abandonPendingPick = (req) => {
     if (req.session) delete req.session.jiraPending
@@ -552,12 +548,12 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
    * `jiraPending.refreshToken` (sealed, swept at 30 minutes, dropped on every
    * exit) when the pick is a separate round trip. See `abandonPendingPick`.
    *
-   * Until LIN-4692 the add-source arm wrote it durable-first, here, before the
-   * pick, and accepted the consequence as inert: a refused or ABANDONED
-   * add-source left an encrypted refresh token in the durable store for a
-   * workspace with no Jira binding, and a refused re-link overwrote the record
-   * a legacy site refreshes from. Nothing durable is written before the pick
-   * now, so a refused or abandoned add-source leaves nothing behind.
+   * History (LIN-4692): the add-source arm used to write it durable-first,
+   * here, before the pick, and accepted the consequence as inert: a refused or
+   * ABANDONED add-source left an encrypted refresh token in the durable store
+   * for a workspace with no Jira binding, and a refused re-link overwrote the
+   * record a legacy site refreshes from. Nothing durable is written before the
+   * pick now, so a refused or abandoned add-source leaves nothing behind.
    */
   router.get('/auth/jira/oauth/callback', async (req, res) => {
     if (getMissingJiraOAuthConfig().length > 0) return notConfigured(res)
@@ -752,8 +748,7 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
 
     // LIN-3124 PR3 (D8): the account the staging write below keys on, captured
     // BEFORE establishAccount (which can canonicalize session.accountId). Copy
-    // and finalize key the staged record on it. (Until LIN-4692 the callback
-    // wrote that record durable-first, under this same pre-canonical id.)
+    // and finalize key the staged record on it.
     const stagingAccountId = req.session.accountId
     const established = await establishAccount(
       req.session, accountStore, accountWorkspaceStore, 'jira', myself.accountId,
@@ -763,12 +758,11 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
     if (!established.ok) {
       // This exit drops the WHOLE pending pick (`abandonPendingPick`), like every
       // sibling exit that answers without finishing it. History: LIN-2340 first
-      // dropped only `jiraPending.refreshToken` here as defence in depth, when
-      // only a `mode: 'new'` pick parked it; LIN-2642 widened the drop to the
-      // whole pick, which always holds a credential — the short-lived access
-      // token. Since LIN-4692 a multi-site add-source pick parks the rotating
-      // refresh token here too (the durable write waits for the accepted pick),
-      // so this drop is what keeps a refused pick from leaving it in the session.
+      // dropped only `jiraPending.refreshToken` here as defence in depth;
+      // LIN-2642 widened the drop to the whole pick, which always holds a
+      // credential — the short-lived access token, and on a multi-site pick the
+      // rotating refresh token too. This drop is what keeps a refused pick from
+      // leaving either in the session.
       //
       // Unconditional, and above the identity clear. Token residue is a
       // different class from the stale-accountId one LIN-2300 closed on this

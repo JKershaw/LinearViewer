@@ -22,7 +22,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MangoClient } from '@jkershaw/mangodb';
-import { createJiraAuthRoutes, createJiraLinkLimiter, JIRA_LINK_LIMIT } from '../../routes/jira-auth.js';
+import { createJiraAuthRoutes, createJiraLinkLimiter, JIRA_LINK_LIMIT, JIRA_LINK_WINDOW_MS } from '../../routes/jira-auth.js';
 import { ConnectionStore } from '../../lib/connection-store.js';
 import { OwnerCredentialStore } from '../../lib/owner-credential-store.js';
 import { AccountStore } from '../../lib/account-store.js';
@@ -368,6 +368,11 @@ describe('LIN-4692 — per-address limiter on POST /auth/jira/link', () => {
     }
     return statuses;
   }
+
+  test('the budget is 10 requests per address per 15 minutes (pinned, not read back from the export)', () => {
+    assert.equal(JIRA_LINK_LIMIT, 10);
+    assert.equal(JIRA_LINK_WINDOW_MS, 15 * 60 * 1000);
+  })
 
   test(`the ${JIRA_LINK_LIMIT + 1}th POST from one address in the window is 429 and never reaches validateCredential`, async () => {
     const { app, probes } = makeApp({ linkLimiter: createJiraLinkLimiter({ skip: () => false }) });
