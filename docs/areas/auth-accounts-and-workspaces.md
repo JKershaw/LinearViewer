@@ -4,11 +4,9 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
 
 ## Lessons
 
-- To retire a logged workspace setting, take it out of `SETTINGS` in
-  `lib/workspace-change-log.js` and keep its words in `summarizeWorkspaceEntry`. Its old rows
-  then still read, are not undoable, and `undo` refuses them before `readCurrent` or `apply`
-  runs. Removing only the Settings undo sink is not enough: the route then writes a workspace
-  feature flag. Leave the stored preference unread; don't migrate it (LIN-4393).
+- To retire a logged workspace setting, take it out of `SETTINGS` in `lib/workspace-change-log.js` and keep its words
+  in `summarizeWorkspaceEntry`: old rows still read, and `undo` refuses them before `readCurrent` or `apply`. Removing
+  only the Settings undo sink lets the route write a feature flag. Leave the stored preference unread (LIN-4393).
 - The GitHub install-flow routers (`lib/github-install-flow.js`) are pinned byte for byte, rendered pages included
   (`tests/unit/github-install-flow-golden.test.js`, `tests/fixtures/github-install-flow-golden.json`). A picker change
   in `lib/render-pages.js` passes the render tests and fails this one in CI: regenerate with
@@ -17,10 +15,10 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
   for one pick. The pickers' `data-submit-once` (`public/form-behaviours.js`) stops a double click only; no-JS, retries
   and two tabs still reach the server twice, and each run makes its own container, owner edge and referent (LIN-3192,
   server side left open by decision). Code there must not assume one POST per pick.
-- "PAT mode is on" is one test, `patToken` (`lib/pat-session.js`), asked by the middleware, the production boot refusal
-  (`assertNoPATInProduction`, LIN-4073) and `server.js`, so production refuses exactly what would sign a visitor in as
-  the token's owner. Call it, never LINEAR_ACCESS_TOKEN (`tests/unit/lin-4073-pat-production-guard.test.js`). A test
-  booting `server.js` uses `tests/unit/helpers/server-boot.js` and a missing `DOTENV_CONFIG_PATH`: no `.env` leaks in.
+- "PAT mode is on" is one test, `patToken` (`lib/pat-session.js`), asked by the middleware, the boot refusal
+  (`assertNoPATInProduction`, LIN-4073) and `server.js`; call it, never LINEAR_ACCESS_TOKEN
+  (`tests/unit/lin-4073-pat-production-guard.test.js`). A test booting `server.js` uses
+  `tests/unit/helpers/server-boot.js` and a missing `DOTENV_CONFIG_PATH`, so no `.env` leaks in.
 - A per-workspace map in `lib/user-preferences.js` that two requests may write (the team and assignee filters) goes
   through `setWorkspaceMapEntry`, one key per write: overlapping whole-document read-merge-writes lose one (LIN-4643).
   The urlKey becomes a dotted path, so it must pass `validateWorkspaceUrlKey`. A map holding a person's data under a
@@ -40,16 +38,14 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
   login then finished with no refresh token (LIN-2642). A new exit calls it, tested in
   `tests/unit/lin-1890-jira-entry-layer.test.js`. A new token carrier sets `createdAt` and joins `PENDING_CARRIERS`
   (`lib/session-codec.js`) or lives 30 days (LIN-4662).
-- A `sessions` row is read or written only through `lib/session-codec.js` (`readSessionRows`, `writeSessionContent`
-  and friends; enforced by `tests/unit/lin-4660-session-codec-census.test.js`). Keep each reader's
-  expiry rule: a sweep passes its tick time as `now`, and `resolveWorkspaceAccess` passes `includeExpired`, as it scanned
-  before. Tests that run server.js bodies in `node:vm` (`tests/unit/lin-3126-proxy-harness.js` and four more) need a
-  new name injected too, or fail as an unreachable store, not a missing name (LIN-4660). `sanitizeSessionForPersist`
-  lives only in the codec: a moved helper takes its importers with it, never a re-export left behind.
+- A `sessions` row is read or written only through `lib/session-codec.js` (census
+  `tests/unit/lin-4660-session-codec-census.test.js`). Keep each reader's expiry rule: a sweep passes its tick as `now`,
+  `resolveWorkspaceAccess` passes `includeExpired`. Tests running server.js bodies in `node:vm`
+  (`tests/unit/lin-3126-proxy-harness.js` and four more) need a new name injected, or fail as an unreachable store
+  (LIN-4660). A helper moved into the codec takes its importers with it, never a re-export left behind.
 - Advice for a failed source names a control Settings › Sources really has, chosen by the provider's `addProvider`
-  facts, never by name: `sourceNoticeRemedy` (`lib/render.js`). There is no "reconnect", Add refuses a second source of
-  a kind, and a legacy re-link stays legacy, so only Remove then Add converts (Linear: Make active). LIN-3826 named a
-  missing control; `tests/unit/lin-3826-legacy-secondary-remedy.test.js` checks words against page.
+  facts, never by name (`sourceNoticeRemedy`, `lib/render.js`): no "reconnect", Add refuses a second source of a kind,
+  a legacy re-link stays legacy (LIN-3826; `tests/unit/lin-3826-legacy-secondary-remedy.test.js`).
 - A stored provider credential (`owner-credentials` token/refreshToken, `connections` credentials.token,
   `user-preferences` openRouterApiKey, a `sessions` row's secret-named fields) is an envelope bound to its collection,
   `_id` and field (`lib/credential-envelope.js`): copied to another row it never opens. Tests seed and read raw rows via
@@ -62,3 +58,7 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
   `tests/unit/lin-4691-oauth-state-census.test.js`). A callback runs `takeOAuthState` before any provider `?error=`
   text; it consumes, pass or fail, and refuses 30 minutes after begin, so no exit clears it, and a later request (the
   Jira pick) must not: that drops a newer round trip from another tab. Only GitHub first-time connect re-arms (LIN-4691).
+- A form posting to `POST /workspace/new` renders the one spec, `lib/components/local-workspace-form.js`: the route
+  refuses a POST without its nonce, and `tests/unit/lin-4687-local-workspace-form-census.test.js` fails a hand-written
+  form. The nonce (`lib/form-nonce.js`) is stateless and never goes in the session: a signed-out page view must save no
+  row (`saveUninitialized:false`, LIN-4687).

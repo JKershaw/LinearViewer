@@ -200,7 +200,7 @@ Any addition should respect:
 4. **Workspace isolation** — all data is scoped by workspace URL key
 5. **Security model** — session auth for users, bearer tokens for consumers, hashed storage for secrets
 6. **Feature gating** — new capabilities behind toggles, off by default for disruptive features
-7. **Rate limiting** — every public endpoint is throttled: the agent proxy per credential (per IP until a credential has authenticated), the others per IP or per account; free tier has usage caps
+7. **Rate limiting** — the agent proxy is throttled per credential (per IP until a credential has authenticated); dispatch, email sign-in sends and the other write endpoints per IP or per account; the one signed-out route that makes an account, `POST /workspace/new`, at five per address an hour behind a form nonce and a same-origin check (LIN-4687); free tier has usage caps. Signed-out pages that only read carry no limiter
 
 ---
 

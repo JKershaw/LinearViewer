@@ -353,7 +353,7 @@ The first Plain move. The helper is `lib/components/plain-page.js`; decision 17 
 | `html` section | `renderSection` | done: Legal |
 | `fields` section | `renderField` | shipped; sampled on `/styleguide` only |
 | `rows` section | `renderSection` over `rowsList` (`settings-group.js`), the rows Settings uses | shipped; Account home (LIN-3956), which lists `settings.css` in its own `renderPublicFrame` stylesheets (LIN-4567 removed the document entry), and `/styleguide`, which links it by hand. Settings `group()` shares the rows list |
-| `form` section | `plainFormHtml`: `renderField` with a text input (`token-label-input`, `aria-label`, placeholder, maxlength), and a primary `renderButton` | shipped; Account home (LIN-3956) and the workspace-not-found CTA (`LOCAL_WORKSPACE_FORM`), and `/styleguide` |
+| `form` section | `plainFormHtml`: `renderField` with a text input (`token-label-input`, `aria-label`, placeholder, maxlength), and a primary `renderButton` | shipped; Account home (LIN-3956) and the workspace-not-found CTA (`localWorkspaceFormSpec`, `lib/components/local-workspace-form.js`, which adds the form nonce as a `hidden` field, LIN-4687), and `/styleguide` |
 | `empty` section | `renderEmptyState` | shipped; sampled on `/styleguide` only |
 | Document entry | removed in LIN-4567: a page calls `renderPublicFrame` and lists its own stylesheets and footer | retired: Legal and Account home use `renderPublicFrame` |
 | Account home | `renderPublicFrame` over `renderPlainColumn`, `rows` and `form`, linking `settings.css` itself | done: `/account` (LIN-3956; on the public frame since LIN-4567) |
