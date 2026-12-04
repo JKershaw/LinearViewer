@@ -94,7 +94,8 @@ test.describe('Jira past the 2,000 in-progress cap: every page renders with one 
     const res = await page.request.get('/api/proxy/stack?limit=3', { headers: { Authorization: `Bearer ${token}` } });
     expect(res.status()).toBe(200);
     const body = await res.json();
-    expect(Object.keys(body).sort()).toEqual(['cappedTiers', 'failedTiers', 'tasks', 'total', 'truncated', 'view']);
+    // LIN-4680: the stack's titles and headlines are tracker text, so it carries the framing field too.
+    expect(Object.keys(body).sort()).toEqual(['cappedTiers', 'failedTiers', 'tasks', 'total', 'truncated', 'untrustedText', 'view']);
     expect(body.truncated).toBe(true);
     expect(body.cappedTiers).toContain('in-progress');
     expect(body.failedTiers).toEqual([]);
