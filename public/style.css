@@ -284,6 +284,13 @@
    ============================================================================= */
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
+/* LIN-4664: the list gutter, for every list. The reset above zeroes padding, so a list's outside marker fell
+   at the content edge and, on a phone, at x=0 (/kpis). LIN-3958 fixed it for Plain pages only, so it came
+   back on the next page with a bare list. `:where()` has zero specificity, the same as `*`, so it wins over
+   the reset by order and loses to any class rule that sets its own padding. A list drawn without markers
+   (`list-style: none`) sets `padding: 0` in its own rule; tests/e2e/lin-4664-spacing-390.spec.js guards both. */
+:where(ul, ol) { padding-left: var(--space-4); }
+
 html {
   /* `clip` (NOT `hidden`) clips horizontal overflow WITHOUT establishing a scroll
      container. `overflow-x: hidden` here makes the root/`body` a scroll-container
@@ -3704,14 +3711,6 @@ body[data-proxy-active="true"] .prompt-proxy-toggle {
 .plain-page .section p:not([class]),
 .plain-page .section :is(ul, ol, dl):not([class]) {
   max-width: 40em;
-}
-
-/* LIN-3958: the list gutter. The global reset zeroes padding, so the text sat at the content edge and
-   a phone's bullet fell at x=0 and was clipped. 1.5rem (--space-4, 24px at the 1rem root Plain prose uses)
-   clears the 1.25em bar. Classed lists keep their own padding (settings-nav-list is padding 0), so the
-   rule takes only unclassed lists. */
-.plain-page .section :is(ul, ol):not([class]) {
-  padding-left: var(--space-4);
 }
 
 .plain-page .section a:not([class]) {

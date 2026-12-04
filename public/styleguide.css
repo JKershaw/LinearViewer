@@ -264,6 +264,8 @@
 /* Settings pieces anatomy (LIN-3890): one definition list per piece. */
 .sg-settings-anatomy-list {
   display: grid;
+  /* LIN-4664: minmax(0, 1fr), not the implicit auto column, so a long anatomy line wraps inside 390px. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
 }
 
@@ -273,7 +275,9 @@
 
 .sg-settings-anatomy {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  /* LIN-4664: the label column fits its words up to 40% and then wraps, and the text column may shrink below its
+     words, so a long label (the question card's outcomes) no longer pushes its text past 390px. */
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
   gap: var(--space-1) var(--space-3);
   margin: 0;
 }

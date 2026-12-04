@@ -24,7 +24,8 @@
 .collective-field {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-3);
+  /* LIN-4664: a wrapped field (the label above its full-width list) sits --space-2 from it, not a whole line away. */
+  gap: var(--space-2) var(--space-3);
   margin-bottom: var(--space-3);
   flex-wrap: wrap;
 }
@@ -57,11 +58,16 @@
   color: var(--text);
 }
 
-/* The characters field stacks the saved/recent list, the empty note, and the
-   define-new form in one column (it holds more than a single control). */
+/* The characters field stacks the saved/recent list, the empty note, the define-new form and the preset body in one
+   column (it holds more than a single control). LIN-4664: and they may be narrower than their widest control. A
+   select is as wide as its longest option (on Linux Chromium the repo select is 252px), and a flex item's automatic
+   minimum carried that up, so the field ran 37px past a 390px phone. With min-width 0 the field's width governs and
+   the select clips its text, as a select does. */
 .collective-field .collective-char-list,
-.collective-field .collective-define {
+.collective-field .collective-define,
+.collective-field .collective-preset-body {
   flex-basis: 100%;
+  min-width: 0;
 }
 
 .collective-char-repo {
@@ -190,6 +196,7 @@
 
 .collective-input,
 .collective-select {
+  max-width: 100%; /* LIN-4664: a control never runs past its field (the target select sits in the field's own row) */
   font-family: var(--font-content);
   font-size: var(--font-size-base);
   padding: var(--space-1) var(--space-2);

@@ -185,6 +185,7 @@
 .sess-run-child {
   font-family: var(--font-content);
   font-size: var(--font-size-sm);
+  margin-top: var(--space-1); /* LIN-4664: the face's stacked lines (title, child link, times) each sit --space-1 below the last */
 }
 /* The per-run status is now a shared `.status-pill` (dot + AA-safe label); this
    only positions it at the end of the head row. */
@@ -207,12 +208,16 @@
   font-family: var(--font-content);
   font-size: var(--font-size-sm);
   color: var(--text);
-  margin: 0.2rem 0;
+  margin: var(--space-1) 0 0;
 }
+/* LIN-4664: the times row sits --space-1 below the line above (the face's one stacked-line rhythm, as the title and
+   child link), and a wrapped row keeps that same gap between its lines, not the --space-2h it keeps between items on
+   one line (the 21ch elapsed slot wraps it at 390px). */
 .sess-run-times {
+  margin-top: var(--space-1);
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2h);
+  gap: var(--space-1) var(--space-2h);
   font-family: var(--font-structural);
   font-size: var(--font-size-sm);
   color: var(--muted);
@@ -313,7 +318,8 @@
   border-right: none;
   border-bottom: none;
   border-radius: 0;
-  padding: 0.6rem 0;
+  /* LIN-4664: the same gutter a bare run keeps from its status accent, so the text never touches it. */
+  padding: 0.6rem 0 0.6rem var(--space-2h);
   margin-bottom: 0;
   background: transparent;
 }

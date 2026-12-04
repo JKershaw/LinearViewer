@@ -60,8 +60,13 @@ test('unclassed paragraphs, list items, dd and dt are the sans face in --fg-dim;
   }
 });
 
-test('lists take a 1.5rem gutter for the bullet (the --space-4 token), and classed lists keep their own padding', () => {
-  assert.equal(declOf(STYLE, '.plain-page .section :is(ul, ol):not([class])', 'padding-left'), 'var(--space-4)');
+// LIN-4664: the gutter moved from this Plain-only rule to the base list rule after the reset, so every page's bare list
+// has it (/kpis came back without one); the zero-specificity `:where()` lets a classed list keep its own padding.
+test('lists take a 1.5rem gutter for the bullet (the --space-4 token) from the base rule, and classed lists keep their own padding', () => {
+  assert.equal(declOf(STYLE, ':where(ul, ol)', 'padding-left'), 'var(--space-4)');
+  const plainListPadding = plainRules.filter((rule) => rule.selectors.includes('.plain-page .section :is(ul, ol):not([class])')
+    && rule.decls.some((d) => d.prop.startsWith('padding')));
+  assert.deepEqual(plainListPadding, [], 'no second copy of the gutter on the Plain block');
 });
 
 test('running text (unclassed paragraphs, lists and definition lists) takes a 40em measure', () => {
