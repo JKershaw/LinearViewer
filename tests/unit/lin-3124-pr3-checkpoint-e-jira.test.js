@@ -33,6 +33,7 @@ import { refreshOwnerCredential } from '../../lib/workspace-token-refresh.js';
 import { TokenRefreshError } from '../../lib/token-refresh.js';
 import { withResolver } from './lin-3382-resolver-harness.js';
 import { openOwnerRow, openedOwnerRows, openedConnectionRows } from './helpers/stored-credentials.js';
+import { seedOAuthState } from '../../lib/oauth-state.js';
 
 const ENV_KEYS = ['JIRA_CLIENT_ID', 'JIRA_CLIENT_SECRET', 'JIRA_REDIRECT_URI'];
 const SITE_A = { id: 'cid-a', url: 'https://a.atlassian.net', name: 'A' };
@@ -204,7 +205,7 @@ describe('LIN-3124 PR3 checkpoint E — Jira add-source pick seam (D8/D18, T20/T
     /** Callback (+ pick): returns the final response; `beforePick` runs between the two. */
     async function addSource(s, { mode = 'single', refresh = 'R1', site = SITE_B, beforePick, beforeFinalSave } = {}) {
       stubAuthFetch(mode === 'single' ? [site] : [SITE_X, site], refresh);
-      s.oauthState = 'nonce';
+      seedOAuthState(s, 'nonce');
       s.oauthIntent = { mode: 'add-source', provider: 'jira', workspaceUrlKey: 'acme' };
       const run = async (handler, req) => {
         const res = makeRes();
@@ -229,7 +230,7 @@ describe('LIN-3124 PR3 checkpoint E — Jira add-source pick seam (D8/D18, T20/T
      */
     async function driveCallback(s, { mode = 'single', refresh = 'R1', site = SITE_B, sites: siteList } = {}) {
       stubAuthFetch(siteList || (mode === 'single' ? [site] : [SITE_X, site]), refresh);
-      s.oauthState = 'nonce';
+      seedOAuthState(s, 'nonce');
       s.oauthIntent = { mode: 'add-source', provider: 'jira', workspaceUrlKey: 'acme' };
       const res = makeRes();
       try { await callback({ query: { code: 'c', state: 'nonce' }, session: s }, res); } catch (err) { res.thrown = err; }
@@ -640,7 +641,7 @@ describe('LIN-3124 PR3 checkpoint E — Jira add-source pick seam (D8/D18, T20/T
     await w.real.accountStore.linkIdentity(w.account._id, 'jira', 'atl-human', {});
     await w.real.ownerStore.put(w.account._id, 'acme-jira', { provider: 'jira', token: 'at-RA', refreshToken: 'RA', tokenExpiresAt: 1 });
     const legacyBefore = await w.real.ownerStore.collection.findOne({ _id: `${w.account._id}::acme-jira::jira` });
-    const s = { accountId: w.account._id, workspaces: [container], activeWorkspaceId: container.id, oauthState: 'nonce', oauthIntent: { mode: 'new', provider: 'jira' }, save(cb) { cb(null); } };
+    const s = { accountId: w.account._id, workspaces: [container], activeWorkspaceId: container.id, oauthState: 'nonce', oauthStateAt: Date.now(), oauthIntent: { mode: 'new', provider: 'jira' }, save(cb) { cb(null); } };
     globalThis.fetch = async (url) => String(url).includes('accessible-resources')
       ? { ok: true, status: 200, json: async () => [SITE_B] }
       : { ok: true, status: 200, json: async () => ({ access_token: 'at-RB', refresh_token: 'RB', expires_in: 3600 }) };
@@ -664,7 +665,7 @@ describe('LIN-3124 PR3 checkpoint E — Jira add-source pick seam (D8/D18, T20/T
     await w.real.accountStore.linkIdentity(w.account._id, 'jira', 'atl-human', {});
     await w.real.ownerStore.put(w.account._id, 'acme-jira', { provider: 'jira', token: 'at-RA', refreshToken: 'RA', tokenExpiresAt: 1 });
     const legacyBefore = await w.real.ownerStore.collection.findOne({ _id: `${w.account._id}::acme-jira::jira` });
-    const s = { accountId: w.account._id, workspaces: [container], activeWorkspaceId: container.id, oauthState: 'nonce', oauthIntent: { mode: 'new', provider: 'jira' }, save(cb) { cb(null); } };
+    const s = { accountId: w.account._id, workspaces: [container], activeWorkspaceId: container.id, oauthState: 'nonce', oauthStateAt: Date.now(), oauthIntent: { mode: 'new', provider: 'jira' }, save(cb) { cb(null); } };
     // The distinguishing precondition (review F1): a MULTI-site `mode:'new'`
     // grant, so the callback parks the rotating token in the session for the
     // second-round pick. T20(j) only drives a single-site grant, where the
@@ -702,7 +703,7 @@ describe('LIN-3124 PR3 checkpoint E — Jira add-source pick seam (D8/D18, T20/T
     for (const flag of [undefined, 'off']) {
       if (flag) process.env.CONNECTION_BACKED_WRITES = flag; else delete process.env.CONNECTION_BACKED_WRITES;
       const w = await world();
-      const s = { workspaces: [], oauthState: 'nonce', oauthIntent: { mode: 'new', provider: 'jira' }, save(cb) { cb(null); }, regenerate(cb) { for (const k of Object.keys(this)) if (typeof this[k] !== 'function') delete this[k]; cb(); } };
+      const s = { workspaces: [], oauthState: 'nonce', oauthStateAt: Date.now(), oauthIntent: { mode: 'new', provider: 'jira' }, save(cb) { cb(null); }, regenerate(cb) { for (const k of Object.keys(this)) if (typeof this[k] !== 'function') delete this[k]; cb(); } };
       globalThis.fetch = async (url) => String(url).includes('accessible-resources')
         ? { ok: true, status: 200, json: async () => [SITE_B] }
         : { ok: true, status: 200, json: async () => ({ access_token: 'at-RN', refresh_token: 'RN', expires_in: 3600 }) };

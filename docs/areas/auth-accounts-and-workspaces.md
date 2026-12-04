@@ -17,11 +17,10 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
   for one pick. The pickers' `data-submit-once` (`public/form-behaviours.js`) stops a double click only; no-JS, retries
   and two tabs still reach the server twice, and each run makes its own container, owner edge and referent (LIN-3192,
   server side left open by decision). Code there must not assume one POST per pick.
-- "PAT mode is on" is one test, `patToken` in `lib/pat-session.js`, asked by the middleware, the production boot
-  refusal (`assertNoPATInProduction`, LIN-4073) and `server.js`, so production refuses exactly what would sign a
-  visitor in as the token's owner. A new reader of LINEAR_ACCESS_TOKEN calls `patToken`, never the env var
-  (`tests/unit/lin-4073-pat-production-guard.test.js` enforces it in `server.js`). A test booting `server.js` uses
-  `tests/unit/helpers/server-boot.js` and points `DOTENV_CONFIG_PATH` at a missing file, so no `.env` token leaks in.
+- "PAT mode is on" is one test, `patToken` (`lib/pat-session.js`), asked by the middleware, the production boot refusal
+  (`assertNoPATInProduction`, LIN-4073) and `server.js`, so production refuses exactly what would sign a visitor in as
+  the token's owner. Call it, never LINEAR_ACCESS_TOKEN (`tests/unit/lin-4073-pat-production-guard.test.js`). A test
+  booting `server.js` uses `tests/unit/helpers/server-boot.js` and a missing `DOTENV_CONFIG_PATH`: no `.env` leaks in.
 - A per-workspace map in `lib/user-preferences.js` that one request may write beside another (the team and assignee
   filters) goes through `setWorkspaceMapEntry`, one key per write: two overlapping whole-document read-merge-writes for
   one account lose one (LIN-4643). The urlKey becomes a dotted path, so it must pass
@@ -45,21 +44,22 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
 - A `sessions` row is read or written only through `lib/session-codec.js` (`readSessionRows`, `writeSessionContent`
   and friends; enforced by `tests/unit/lin-4660-session-codec-census.test.js`). Keep each reader's
   expiry rule: a sweep passes its tick time as `now`, and `resolveWorkspaceAccess` passes `includeExpired`, as it scanned
-  before. Several tests run server.js function bodies in a `node:vm` context with named collaborators
-  (`tests/unit/lin-3126-proxy-harness.js` and four more); a new name in those bodies must be injected there too, or
-  they fail with an unreachable store, not a missing name (LIN-4660). `sanitizeSessionForPersist` lives only in the
-  codec: a moved helper takes its importers with it, never a re-export left behind.
-- Advice for a failed source names a control Settings › Sources really has, chosen by the provider's declared
-  `addProvider` facts, never by name: `sourceNoticeRemedy` (`lib/render.js`). Settings has no "reconnect" for a source,
-  Add refuses a second source of a kind, and re-linking a legacy binding keeps it legacy, so only Remove then Add
-  converts it (Linear's add makes a new workspace, so Linear gets Make active). LIN-3826 named a control that does not
-  exist; `tests/unit/lin-3826-legacy-secondary-remedy.test.js` checks the words against the page.
+  before. Tests that run server.js bodies in `node:vm` (`tests/unit/lin-3126-proxy-harness.js` and four more) need a
+  new name injected too, or fail as an unreachable store, not a missing name (LIN-4660). `sanitizeSessionForPersist`
+  lives only in the codec: a moved helper takes its importers with it, never a re-export left behind.
+- Advice for a failed source names a control Settings › Sources really has, chosen by the provider's `addProvider`
+  facts, never by name: `sourceNoticeRemedy` (`lib/render.js`). There is no "reconnect", Add refuses a second source of
+  a kind, and a legacy re-link stays legacy, so only Remove then Add converts (Linear: Make active). LIN-3826 named a
+  missing control; `tests/unit/lin-3826-legacy-secondary-remedy.test.js` checks words against page.
 - A stored provider credential (`owner-credentials` token/refreshToken, `connections` credentials.token,
-  `user-preferences` openRouterApiKey, any secret-named field of a `sessions` row) is an envelope bound to its
-  collection, `_id` and field (`lib/credential-envelope.js`): a copy to another row never opens and reads as absent.
-  Tests seed and read raw rows via `tests/unit/helpers/stored-credentials.js` (`sealSessionRow` for sessions), never
-  plaintext or stored bytes (LIN-4662). A new secret field joins its store's
-  seal and open in the same change; purge and test by the store's collection constant, never a second literal (LIN-4661).
+  `user-preferences` openRouterApiKey, a `sessions` row's secret-named fields) is an envelope bound to its collection,
+  `_id` and field (`lib/credential-envelope.js`): copied to another row it never opens. Tests seed and read raw rows via
+  `tests/unit/helpers/stored-credentials.js` (`sealSessionRow`), never plaintext (LIN-4662). A new secret field joins
+  its store's seal and open in the same change; purge by the collection constant (LIN-4661).
 - An add-source lane never calls `establishAccount`: it links a sign-in identity, so another's API token claims their
   login (LIN-4678). Take the account from `resolveSessionAccount` (`lib/account-session.js`), refuse first, and
   write the edge and registry row after the credential lands.
+- OAuth state (nonce, stamp, intent) goes only via `lib/oauth-state.js` (census
+  `tests/unit/lin-4691-oauth-state-census.test.js`). A callback runs `takeOAuthState` before any provider `?error=`
+  text; it consumes, pass or fail, and refuses 30 minutes after begin, so a new exit needs no clear. Only GitHub
+  first-time connect re-arms, after `beginInstall` (LIN-4691).

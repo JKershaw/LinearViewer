@@ -29,6 +29,7 @@ import { ConnectionStore } from '../../lib/connection-store.js';
 import { getWorkspaceCallScope, resolveIssueBinding } from '../../lib/workspace.js';
 import { withResolver } from './lin-3382-resolver-harness.js';
 import { openedConnectionRows } from './helpers/stored-credentials.js';
+import { stampSeededOAuthState } from './helpers/oauth-state-seed.js';
 
 // Ephemeral RSA keypair so completeInstallation's App-JWT signing runs for real
 // against a valid PEM — generated, never on disk.
@@ -247,6 +248,10 @@ function makeRes() {
 }
 
 function makeSession(initial = {}) {
+  return stampSeededOAuthState(makeSessionUnstamped(initial), initial);
+}
+
+function makeSessionUnstamped(initial = {}) {
   const session = {
     ...initial,
     save(cb) { if (cb) cb(); },
@@ -1272,7 +1277,8 @@ describe('GitHub Projects auth routes', () => {
     const router = createGitHubProjectsAuthRoutes({ ...withResolver(), provider: fakeProvider(), ...freshAccountStores() });
     const handler = getHandler(router, 'get', '/auth/github-projects/callback');
     const res = makeRes();
-    await handler({ query: { error: 'access_denied' }, session: makeSession() }, res);
+    // LIN-4691: the provider's error is shown only after a live state passes the check.
+    await handler({ query: { error: 'access_denied', state: 'real' }, session: makeSession({ oauthState: 'real' }) }, res);
     assert.equal(res.statusCode, 400);
     assert.match(res.body, /Installation Cancelled/);
     assert.match(res.body, /You cancelled the GitHub App installation request\./);
@@ -1283,7 +1289,8 @@ describe('GitHub Projects auth routes', () => {
     const router = createGitHubProjectsAuthRoutes({ ...withResolver(), provider: fakeProvider(), ...freshAccountStores() });
     const handler = getHandler(router, 'get', '/auth/github-projects/callback');
     const res = makeRes();
-    await handler({ query: { error: 'server_error' }, session: makeSession() }, res);
+    // LIN-4691: the provider's error is shown only after a live state passes the check.
+    await handler({ query: { error: 'server_error', state: 'real' }, session: makeSession({ oauthState: 'real' }) }, res);
     assert.equal(res.statusCode, 400);
     assert.match(res.body, /Installation Cancelled/);
     assert.match(res.body, /GitHub App installation failed: server_error/);

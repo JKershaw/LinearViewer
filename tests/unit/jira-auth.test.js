@@ -26,6 +26,7 @@ import { OwnerCredentialStore } from '../../lib/owner-credential-store.js'
 import { isCredentialEnvelope } from '../../lib/credential-envelope.js'
 import { CONNECTION_RETRY_TITLE } from '../../lib/connection-credential.js'
 import { withResolver } from './lin-3382-resolver-harness.js';
+import { stampSeededOAuthState } from './helpers/oauth-state-seed.js';
 
 const SITE = 'https://acme.atlassian.net'
 
@@ -59,6 +60,10 @@ function makeRes() {
 }
 
 function makeSession(initial = {}) {
+  return stampSeededOAuthState(makeSessionUnstamped(initial), initial);
+}
+
+function makeSessionUnstamped(initial = {}) {
   return {
     ...initial,
     save(cb) { if (cb) cb() },

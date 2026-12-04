@@ -452,7 +452,7 @@ describe('LIN-3124 PR3 review fixes (verdict 71b71694)', () => {
           ],
         };
         const session = {
-          accountId: acct._id, workspaces: [container], activeWorkspaceId: 'org-a', oauthState: 'st',
+          accountId: acct._id, workspaces: [container], activeWorkspaceId: 'org-a', oauthState: 'st', oauthStateAt: Date.now(),
           save(cb) { cb && cb(); }, regenerate(cb) { for (const k of Object.keys(this)) if (typeof this[k] !== 'function') delete this[k]; cb(); },
         };
         const router = createAuthRoutes({ ...withResolver(), provider: linearProvider(), ...s });
@@ -546,7 +546,7 @@ describe('LIN-3124 PR3 review fixes (verdict 71b71694)', () => {
       try {
         const acct = await s.accountStore.createAccount();
         const session = {
-          accountId: acct._id, oauthState: 'st', oauthIntent: { mode: 'add-source', workspaceUrlKey: 'org-a' }, activeWorkspaceId: 'org-a',
+          accountId: acct._id, oauthState: 'st', oauthStateAt: Date.now(), oauthIntent: { mode: 'add-source', workspaceUrlKey: 'org-a' }, activeWorkspaceId: 'org-a',
           workspaces: [
             { id: 'org-a', urlKey: 'org-a', provider: 'linear', accessToken: 'A', bindings: [{ provider: 'linear', scope: 'org-a', credentials: { token: 'A' } }] },
             { id: 'org-b', urlKey: 'org-b', provider: 'linear', accessToken: 'B-old', bindings: [{ provider: 'linear', scope: 'org-b', credentials: { token: 'B-old' } }] },
@@ -582,7 +582,7 @@ describe('LIN-3124 PR3 review fixes (verdict 71b71694)', () => {
         // LIN-3382: an existing container is kept only under exactly the key the one rule derives.
         const jiraKey = deriveUrlKey('jira', { cloudId: 'cid-b', workspaceId: 'jira:atl-human' });
         const container = { id: 'jira:atl-human', urlKey: jiraKey, provider: 'jira', accessToken: 'at-old', bindings: [{ provider: 'jira', scope: site.url, credentials: { token: 'at-old', authType: 'oauth', cloudId: 'cid-b', tokenExpiresAt: 1 } }] };
-        const session = { accountId: acct._id, workspaces: [container], activeWorkspaceId: container.id, oauthState: 'n', oauthIntent: { mode: 'new', provider: 'jira' }, save(cb) { cb && cb(null); } };
+        const session = { accountId: acct._id, workspaces: [container], activeWorkspaceId: container.id, oauthState: 'n', oauthStateAt: Date.now(), oauthIntent: { mode: 'new', provider: 'jira' }, save(cb) { cb && cb(null); } };
         const router = createJiraAuthRoutes({ ...withResolver(), provider: { validateCredential: async () => ({ accountId: 'atl-human' }) }, accountStore: s.accountStore, accountWorkspaceStore: s.accountWorkspaceStore, ...spiedStores(s, log) });
         const res = makeRes();
         await getHandler(router, 'get', '/auth/jira/oauth/callback')({ query: { code: 'c', state: 'n' }, session }, res);

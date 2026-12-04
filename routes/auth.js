@@ -5,7 +5,6 @@
  * 2. /auth/callback - Exchanges code for access token
  * 3. /logout - Destroys session
  */
-import crypto from 'crypto'
 import { Router } from 'express'
 import { getProvider } from '../lib/providers/registry.js'
 import { AuthExchangeError } from '../lib/providers/interface.js'
@@ -18,6 +17,7 @@ import { convertToConnectionBacked, bindingShapeAt, CONNECTION_RETRY_TITLE, CONN
 import { calculateExpiresAt } from '../lib/token-refresh.js'
 import { applyUserPreferencesToSession, setThemeCookie } from '../lib/user-preferences.js'
 import { establishAccount } from '../lib/account-session.js'
+import { beginOAuthState, takeOAuthState, clearOAuthState, ownErrorText } from '../lib/oauth-state.js'
 import { recordWorkspace } from '../lib/workspace-registry.js'
 import { evictWorkspaceTokenPair } from '../lib/workspace-token-cache.js'
 import { respondToAccountConflict, reproofUrlForAccount } from '../lib/account-conflict.js'
@@ -68,7 +68,6 @@ export function createAuthRoutes({ userPreferencesStore, provider, accountStore,
     // opaque CSRF nonce — intent (new container vs. add-source) lives server-side
     // in the session, never encoded into `state` (LIN-562). Linear login is
     // always the new-container case today; add-source is LIN-541/544.
-    const state = crypto.randomUUID()
     const authProvider = provider || getProvider('linear')
 
     // Intent (new container vs. add-source) lives server-side in the session,
@@ -85,7 +84,6 @@ export function createAuthRoutes({ userPreferencesStore, provider, accountStore,
       return res.redirect('/auth/linear')
     }
 
-    req.session.oauthState = state
     const intent = { mode, provider: authProvider.name }
     // For add-source, carry the initiating (VIEWED) workspace's urlKey through the
     // OAuth round-trip so the post-link redirect returns to its settings page
@@ -93,7 +91,7 @@ export function createAuthRoutes({ userPreferencesStore, provider, accountStore,
     if (mode === 'add-source' && validateWorkspaceUrlKey(req.query.workspace)) {
       intent.workspaceUrlKey = req.query.workspace
     }
-    req.session.oauthIntent = intent
+    const state = beginOAuthState(req.session, intent)
 
     req.session.save(() => {
       res.redirect(authProvider.beginAuth({ state }))
@@ -111,33 +109,16 @@ export function createAuthRoutes({ userPreferencesStore, provider, accountStore,
     }
 
     const { code, state, error } = req.query
+    const authProvider = provider || getProvider('linear')
 
-    // Handle user denial or OAuth errors
-    if (error) {
-      const errorMessages = {
-        'access_denied': 'You cancelled the authorization request.',
-        'invalid_request': 'The authorization request was invalid.',
-        'unauthorized_client': 'This application is not authorized.',
-        'server_error': 'Linear encountered an error. Please try again.',
-      }
-      const message = errorMessages[error] || `Authorization failed: ${error}`
-      const html = renderErrorPage('Authorization Cancelled', message, {
-        action: 'Try again',
-        actionUrl: '/auth/linear'
-      })
-      return res.status(400).send(html)
-    }
-
-    // Validate state token (CSRF protection). The nonce must be PRESENT, not just
-    // equal: a callback with no `state` against a session with no `oauthState`
-    // (a fresh visitor, or anyone who finished sign-in — LIN-2499) is
-    // `undefined !== undefined` and would pass a bare inequality (LIN-3642).
-    // Same shape as lib/github-install-flow.js and routes/jira-auth.js.
-    if (!state || state !== req.session.oauthState) {
-      // Clear the OAuth state/intent so no intent (e.g. a stale add-source
-      // mode) leaks across this failed round-trip (LIN-1351 review).
-      delete req.session.oauthState
-      delete req.session.oauthIntent
+    // Validate state token (CSRF protection) FIRST, before anything the provider
+    // sent is shown (LIN-4691): a request whose state does not pass gets this
+    // page, never `?error=` text. The check consumes the nonce, pass or fail, and
+    // a nonce older than 30 minutes fails (lib/oauth-state.js). The nonce must be
+    // PRESENT, not just equal (LIN-3642); the intent goes with it, so no stale
+    // add-source mode leaks across a failed round-trip (LIN-1351 review).
+    const taken = takeOAuthState(req.session, state, { provider: authProvider.name })
+    if (!taken.ok) {
       const html = renderErrorPage('Session Expired', 'Your session expired or was invalid. This can happen if you took too long to authorize, or if your browser restarted.', {
         action: 'Try again',
         actionUrl: '/auth/linear'
@@ -145,13 +126,27 @@ export function createAuthRoutes({ userPreferencesStore, provider, accountStore,
       return res.status(400).send(html)
     }
 
-    // LIN-561: use the provider this router was mounted for, not a hardcoded
-    // getProvider('linear'); fall back to Linear as the documented legacy default.
-    const authProvider = provider || getProvider('linear')
-    // Intent (new container vs. add-source) is carried server-side in
-    // req.session.oauthIntent (LIN-562). Linear login realizes only `mode:'new'`
-    // today, so the callback consumes none of it yet; add-source (`mode:'existing'`,
-    // a different find-or-create branch) reads it here for LIN-541/544.
+    // Handle user denial or OAuth errors, read own-property only: `?error=constructor`
+    // must not draw `Object.prototype.constructor` (docs/areas/web-routes.md, LIN-3589).
+    if (error) {
+      const errorMessages = {
+        'access_denied': 'You cancelled the authorization request.',
+        'invalid_request': 'The authorization request was invalid.',
+        'unauthorized_client': 'This application is not authorized.',
+        'server_error': 'Linear encountered an error. Please try again.',
+      }
+      const message = ownErrorText(errorMessages, error, `Authorization failed: ${error}`)
+      const html = renderErrorPage('Authorization Cancelled', message, {
+        action: 'Try again',
+        actionUrl: '/auth/linear'
+      })
+      return res.status(400).send(html)
+    }
+
+    // LIN-561: `authProvider` (above) is the provider this router was mounted for,
+    // not a hardcoded getProvider('linear'); Linear is the documented legacy default.
+    // Intent (new container vs. add-source) is carried server-side in the session
+    // (LIN-562) and came back with the state check (`taken.intent`).
 
     try {
       // Exchange authorization code for credentials via the provider's
@@ -241,7 +236,7 @@ export function createAuthRoutes({ userPreferencesStore, provider, accountStore,
       // regenerating, so the live session.accountId survives and targets that
       // account — mirroring GitHub add-source. FORK here, before the regenerate
       // wrapper; the default mode:'new' login path below is byte-identical.
-      const intent = req.session.oauthIntent || {}
+      const intent = taken.intent
       const mode = intent.mode === 'add-source' ? 'add-source' : 'new'
 
       if (mode === 'add-source') {
@@ -339,8 +334,7 @@ export function createAuthRoutes({ userPreferencesStore, provider, accountStore,
         // write, so there is one write-site rule instead of a Linear-shaped
         // exception at every add-source arm.
         req.session.providerAdded = { provider: 'linear', scope: org.id }
-        delete req.session.oauthState
-        delete req.session.oauthIntent
+        clearOAuthState(req.session)
         await saveSession(req.session)
         const returnUrlKey =
           intent.workspaceUrlKey ||
@@ -355,16 +349,11 @@ export function createAuthRoutes({ userPreferencesStore, provider, accountStore,
       }
 
       // === Normal Linear login (mode:'new') ===
-      // LIN-2499: consume the CSRF nonce now the callback has succeeded, so it
-      // cannot be replayed for the life of the session (security-review
-      // 2026-06-25). `intent` was already read into a local above, so nothing
-      // downstream needs the session copy. regenerate() below happens to wipe
-      // both fields too, but the invariant must not depend on that — the
-      // add-source arm above has no regenerate and clears them explicitly for
-      // the same reason (LIN-1351), and routes/jira-auth.js:562 is the
-      // in-repo precedent.
-      delete req.session.oauthState
-      delete req.session.oauthIntent
+      // LIN-2499: the CSRF nonce was consumed at the state check above
+      // (LIN-4691), so it cannot be replayed for the life of the session. This
+      // clear is belt and braces: regenerate() below happens to wipe the fields
+      // too, but the invariant must not depend on that.
+      clearOAuthState(req.session)
 
       // Preserve existing workspaces before regenerating session
       const existingWorkspaces = req.session.workspaces || []

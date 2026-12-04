@@ -101,6 +101,8 @@ async function counts(world) {
   };
 }
 const sessionState = session => JSON.parse(JSON.stringify(session));
+/** LIN-4691: a session as it is once the callback's state check has consumed the nonce, its stamp and the intent. */
+const withoutOAuthState = ({ oauthState, oauthStateAt, oauthIntent, ...rest }) => rest;
 
 // ---- seeding history through the real stores -----------------------------------------------
 
@@ -632,7 +634,9 @@ describe('Linear (stable id = org id; key stays org.urlKey || org.name)', () => 
     assert.match(res.body, OWN_CONFLICT);
     assert.doesNotMatch(res.body, /acme/, 'names no key');
     assert.deepEqual(await counts(world), beforeCounts);
-    assert.deepEqual(sessionState(session), beforeSession);
+    // LIN-4691: the state check consumed the nonce (and the intent) — the one write; the rest is untouched.
+    assert.equal(session.oauthState, undefined, 'the nonce was consumed at the check');
+    assert.deepEqual(sessionState(session), withoutOAuthState(beforeSession));
     assert.deepEqual((await world.ownerCredentialStore.collection.find({}).toArray()).map(r => r._id), [`${me}::acme::jira`]);
   });
 
@@ -650,7 +654,8 @@ describe('Linear (stable id = org id; key stays org.urlKey || org.name)', () => 
     assert.equal(res.statusCode, 409);
     assert.match(res.body, OWN_CONFLICT);
     assert.deepEqual(await counts(world), beforeCounts);
-    assert.deepEqual(sessionState(session), beforeSession, 'add-source is refused before the workspaces snapshot, so nothing needs restoring');
+    assert.equal(session.oauthState, undefined, 'the nonce was consumed at the check (LIN-4691)');
+    assert.deepEqual(sessionState(session), withoutOAuthState(beforeSession), 'add-source is refused before the workspaces snapshot, so nothing needs restoring');
   });
 
   test('EXPIRED session: the binder\'s own durable Jira credential on `acme` does not refuse Linear (the same-account tie check is dropped by ruling; the live-session version above still refuses; LIN-3394)', async () => {
