@@ -2,7 +2,8 @@
 
 Sources read: `lib/prompt-template-defs.js:1232-1355` (both `generate()`s), the formatters they
 call (`lib/prompt-formatters.js`: `formatHeader`, `formatReadOnlyWorkflow`,
-`formatInformOnlyWorkflow`, `formatSection`/`formatMultiLineSection`, `formatProject`,
+`formatInformOnlyWorkflow`, `formatSection`/`formatMultiLineSection`, `formatProject` (since LIN-4666,
+`formatProjectSection`, with the description block when there is one),
 `formatParent`, `formatSiblings`, `formatChildren`, `formatLabels`, `formatDiscussionReference`,
 plus the post-passes `appendGroundingSections` and `applyPromptCapabilities` that
 `generatePrompt()` runs on every template), `lib/completion-signals.js:203-224`, the meta-prompt

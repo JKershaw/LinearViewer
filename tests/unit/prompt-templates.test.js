@@ -2107,8 +2107,12 @@ describe('Scale to the task (handwritten path)', () => {
 // LIN-177 S4/S5: Capability-aware prompts (provider.ui threaded into the stage and router prompts)
 // =============================================================================
 import { generateCustomPrompt } from '../../lib/prompt-templates.js';
-import { resolvePromptUi, applyPromptCapabilities, DEFAULT_PROMPT_UI, formatSubtaskSummary, appendGroundingSections, formatAreaNotesPointer, formatPlanFidelityCheck, formatAttachmentsSection, formatAttachmentPerceptionCheck, formatIfBlocked } from '../../lib/prompt-formatters.js';
-import { formatIssueContext, buildSelectorArgs } from '../../lib/openrouter.js';
+import { resolvePromptUi, applyPromptCapabilities, DEFAULT_PROMPT_UI, formatSubtaskSummary, appendGroundingSections as rawAppendGroundingSections, formatAreaNotesPointer, formatPlanFidelityCheck, formatAttachmentsSection as rawFormatAttachmentsSection, formatAttachmentPerceptionCheck, formatIfBlocked, decodeTicketText } from '../../lib/prompt-formatters.js';
+// LIN-4666: a formatter's output carries ticketText tokens until the capability pass decodes them; read it decoded.
+const appendGroundingSections = (...args) => decodeTicketText(rawAppendGroundingSections(...args));
+const formatAttachmentsSection = (...args) => decodeTicketText(rawFormatAttachmentsSection(...args));
+const formatIssueContext = (...args) => decodeTicketText(rawFormatIssueContext(...args));
+import { formatIssueContext as rawFormatIssueContext, buildSelectorArgs } from '../../lib/openrouter.js';
 import { buildRouterPrompt } from '../../lib/stage-router.js';
 
 /** The stage selector's prompt for a small open leaf (LIN-3300). */
@@ -4089,7 +4093,7 @@ describe('the stage contract (LIN-3292)', () => {
     test(`${kind}: the contract appears exactly once, after the body`, () => {
       const contract = formatStageContract(kind, issue.identifier);
       const hw = generatePrompt(kind, issue, context).prompt;
-      const body = PROMPT_TEMPLATES[kind].generate(issue, context, {});
+      const body = decodeTicketText(PROMPT_TEMPLATES[kind].generate(issue, context, {}));
       assert.ok(hw.startsWith(withStageIntent(body, kind) + contract), `${kind}: body (with its scope lines, LIN-3299) + contract + …`);
       assert.strictEqual(count(hw, HEADING), contract ? 1 : 0);
     });

@@ -6,8 +6,8 @@
 import { test, describe, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert';
 import {
-  formatSubtaskOverview,
-  formatIssueContext,
+  formatSubtaskOverview as rawFormatSubtaskOverview,
+  formatIssueContext as rawFormatIssueContext,
   isEpicShapedParent,
   parseRecommendedAction,
   parseDeferTo,
@@ -34,6 +34,11 @@ import {
   EPIC_TITLE_PATTERN
 } from '../../lib/openrouter.js';
 import { REASONING_MIN_TOKENS, REASONING_MAX_TOKENS } from '../../lib/call-budget.js';
+import { decodeTicketText } from '../../lib/prompt-formatters.js';
+
+// LIN-4666: a formatter's output carries ticketText tokens until the capability pass decodes them; read it decoded.
+const formatSubtaskOverview = (...args) => decodeTicketText(rawFormatSubtaskOverview(...args));
+const formatIssueContext = (...args) => decodeTicketText(rawFormatIssueContext(...args));
 import { getSelectableStages, deriveDispatchKind, isValidDispatchKind, DISPATCH_KIND_DEFAULT, generatePrompt } from '../../lib/prompt-templates.js';
 const actionNames = () => getSelectableStages().map(s => s.name);
 import { guardNetwork } from '../fixtures/network-guard.js';

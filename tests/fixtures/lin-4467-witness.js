@@ -70,7 +70,9 @@ const contextFor = (comments, reviewRound) => ({
   parent: PARENT,
   siblings: [{ identifier: 'LIN-901', title: 'Witness sibling', state: { name: 'Todo' } }],
   children: [],
-  project: { name: 'Witness project' },
+  // LIN-4646 (LIN-4666): the project has a description, so the Project Description block every stage prompt that prints
+  // the Project line now carries is witnessed (John's answer on question-61a21ce3, decision-62b9ecf1).
+  project: { name: 'Witness project', description: 'Witness project description: the goal the work serves.' },
   comments,
   attachments: [{ id: 'att:1', title: 'Witness spec', kind: 'file', contentType: 'text/markdown' }],
   // LIN-4518 step 3: the blind read is handed its landing's change records (the entrances do; a blind read reads no records).
