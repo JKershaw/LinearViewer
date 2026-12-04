@@ -233,6 +233,33 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
   }))
 
   /**
+   * The session's account for a Basic route, or null once the response has been
+   * sent: 403 for a session with no live account, 503 when the account read
+   * itself fails. Express 4 does not catch an async handler's rejection, so an
+   * unguarded store error would hang the request instead of answering.
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
+   * @returns {Promise<{ok: true, accountId: string}|null>}
+   */
+  const sessionAccountOrRefuse = async (req, res) => {
+    let sessionAccount
+    try {
+      sessionAccount = await resolveSessionAccount(req.session, accountStore)
+    } catch (err) {
+      console.error('[jira-auth] could not resolve the session account:', err)
+      res.status(503).send(renderErrorPage(CONNECTION_RETRY_TITLE, CONNECTION_RETRY_MESSAGE, {
+        action: 'Go to homepage', actionUrl: '/'
+      }))
+      return null
+    }
+    if (!sessionAccount.ok) {
+      refuseSignedOut(res)
+      return null
+    }
+    return sessionAccount
+  }
+
+  /**
    * Step 1: render the link form for the workspace the user is adding Jira
    * onto. `?workspace=<urlKey>` mirrors every other add-source entry point's
    * `workspace` query param (routes/github-auth.js).
@@ -249,7 +276,7 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
   router.get('/auth/jira', async (req, res) => {
     // LIN-4678: add-source only, so a session with no (live) account is
     // refused before the form renders — the same check the POST makes.
-    if (!(await resolveSessionAccount(req.session, accountStore)).ok) return refuseSignedOut(res)
+    if (!(await sessionAccountOrRefuse(req, res))) return
     const workspaceUrlKey = req.query.workspace
     if (!validateWorkspaceUrlKey(workspaceUrlKey) || !getWorkspaceByUrlKey(req.session, workspaceUrlKey)) {
       return res.status(400).send(renderErrorPage('No Workspace Selected', NO_WORKSPACE_MESSAGE, {
@@ -272,8 +299,8 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
     // myself.accountId, ...)`, which linked the token owner's Jira identity onto
     // whatever account the session held, so anyone holding another person's API
     // token could claim that person's "Continue with Jira" sign-in.
-    const sessionAccount = await resolveSessionAccount(req.session, accountStore)
-    if (!sessionAccount.ok) return refuseSignedOut(res)
+    const sessionAccount = await sessionAccountOrRefuse(req, res)
+    if (!sessionAccount) return
 
     const workspace = validateWorkspaceUrlKey(workspaceUrlKey) && getWorkspaceByUrlKey(req.session, workspaceUrlKey)
     if (!workspace) {

@@ -226,6 +226,23 @@ describe('LIN-4678: the Basic lane never creates, links or adopts a sign-in iden
     assert.equal(await w.count('connections'), 0, 'no Connection')
   })
 
+  test('an account read that throws answers 503 on the form and the link, never a hung request', async () => {
+    const w = world()
+    const me = await visitor(w)
+    w.accountStore.getAccount = async () => { throw new Error('datastore down') }
+
+    const formRes = makeRes()
+    await w.form({ query: { workspace: 'acme' }, session: session({ accountId: me }) }, formRes)
+    assert.equal(formRes.statusCode, 503)
+
+    const res = await w.post(session({ accountId: me }))
+    assert.equal(res.statusCode, 503)
+    assert.equal(w.probes, 0, 'the token is never probed')
+    assert.equal(await w.jiraOwner(), null, 'no Jira identity linked')
+    assert.equal(await w.count('account-workspaces'), 0, 'no edge')
+    assert.equal(await w.count('workspaces'), 0, 'no registry row')
+  })
+
   test('a failed probe writes nothing', async () => {
     const w = world({ probe: () => { throw Object.assign(new Error('unauthorized'), { status: 401 }) } })
     const me = await visitor(w)
