@@ -311,6 +311,16 @@ const KEEP_CASES = [
     }
   },
   {
+    // LIN-4638: an unreadable date counts as live. lib/task-share-store.js isTaskShareExpired would call it expired, so
+    // reusing that predicate here would delete the account silently (finding-46a96299).
+    name: 'an unrevoked task share link for its urlKey with an unreadable expiresAt',
+    make: async (db) => {
+      const a = await makeLocalAccount(db);
+      await db.collection('task_share_links').insertOne({ _id: `sl-${a.accountId}`, tokenHash: `h-${a.accountId}`, urlKey: a.urlKey, workspaceId: a.workspaceId, ownerAccountId: a.accountId, issueIdentifier: 'LOCAL-1', createdAt: new Date(), revokedAt: null, expiresAt: 'not-a-date' });
+      return a;
+    }
+  },
+  {
     name: 'a proxy token for its urlKey with a null expiresAt',
     make: async (db) => {
       const a = await makeLocalAccount(db);
