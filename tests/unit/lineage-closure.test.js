@@ -583,3 +583,78 @@ describe('LIN-4670 parity: the take-time superseded closer vs selectSupersededCl
     assert.deepEqual(live, []);
   });
 });
+
+// ─── LIN-4671: replay of the ticket-write `blocker-cleared` closer ─────────────────────────────────────────────────
+
+describe('LIN-4671 parity: the blocker-cleared closer vs selectBlockerClearedCloses over the closers-off rows (real MangoDB)', async () => {
+  const { selectBlockerClearedCloses, selectSupersededCloses } = await import('../../lib/lineage-closure.js');
+  const { clearBlockedTickets } = await import('../../lib/ticket-close-closer.js');
+  const S = await import('../fixtures/lin-4670-takeover-scenario.js');
+  const KEY = 'lin-4671-replay';
+  const C = S.TICKET;
+  let dbDir, client, counter = 0;
+  before(async () => {
+    dbDir = mkdtempSync(join(tmpdir(), 'lineage-closure-4671-'));
+    client = new MangoClient(dbDir);
+    await client.connect();
+  });
+  after(async () => {
+    if (client?.close) await client.close();
+    if (dbDir) rmSync(dbDir, { recursive: true, force: true });
+  });
+
+  /** The tracker: B blocks C, and B is terminal (the write). C's only declared blocker is B. */
+  const relationsOf = async (issue) => (issue === 'LIN-B'
+    ? { relations: { nodes: [{ type: 'blocks', relatedIssue: { identifier: C, state: { type: 'started' } } }] }, inverseRelations: { nodes: [] } }
+    : { relations: { nodes: [] }, inverseRelations: { nodes: issue === C ? [{ type: 'blocks', issue: { identifier: 'LIN-B', state: { type: 'completed' } } }] : [] } });
+  const noQuestions = { taskForTicket: async () => null, find: async () => [] };
+
+  /** Seed, then B's terminal write at `atMs` (closers on: the real closer; off: its write stubbed). */
+  async function run(docs, closersOn) {
+    const db = client.db(`replay4671_${counter++}`);
+    const history = db.collection('dispatch-history');
+    const store = new DispatchQueueStore({ collection: db.collection('dispatch-queue'), historyCollection: history });
+    store._notifyWriteForDoc = () => {};
+    if (!closersOn) store.closeLineageRows = async () => ({ ok: true, closedIds: [] });
+    await S.seedHistory(history, docs);
+    const atMs = Date.now();
+    const out = await clearBlockedTickets({ urlKey: KEY, ticket: { identifier: 'LIN-B', stateType: 'completed' }, readRelations: relationsOf, dispatchStore: store, recordsStore: noQuestions, now: atMs });
+    assert.equal(out.failures, 0);
+    return { rows: await history.find({}).toArray(), atMs, out };
+  }
+
+  async function parity(docs) {
+    const on = await run(docs, true);
+    const off = await run(docs, false);
+    const live = on.rows.filter(r => r.bookkeeping?.reason === 'blocker-cleared').map(r => r._id).sort();
+    for (const r of on.rows.filter(x => x.bookkeeping?.reason === 'blocker-cleared')) assert.equal(r.bookkeeping.by, 'blocker-closer');
+    const sel = selectBlockerClearedCloses(off.rows, off.out.cleared.map(ticket => ({ ticket, atMs: off.atMs })));
+    const pure = sel.closes.map(c => c.id).sort();
+    assert.deepEqual(pure, live, 'selectBlockerClearedCloses over the closers-off rows equals what the write closed');
+    assert.equal(off.rows.filter(r => r.bookkeeping?.reason === 'blocker-cleared').length, 0, 'closers off wrote nothing');
+    return { live, sel, off };
+  }
+
+  test('LIN-4647\'s shape on C: the last blocker\'s write closes the old supervisor\'s open rows, and the selector says the same', async () => {
+    const { live, sel, off } = await parity(S.lin4647Docs({ urlKey: KEY }));
+    assert.deepEqual(live, ['old-sup', 'old-wake-2']);
+    for (const c of sel.closes) {
+      assert.equal(c.reason, 'blocker-cleared');
+      assert.equal(c.stepId, 'old-sup');
+      assert.equal(c.eventAtMs, off.atMs, 'the event is the write');
+    }
+  });
+
+  test('ticket by the ROOT row: an epic supervisor waiting via a wake under C is not selected; an older run\'s waiting worker on C is', async () => {
+    const docs = [...S.epicDocs({ urlKey: KEY }), ...S.waitingWorkerDocs({ urlKey: KEY }), ...S.lin4647Docs({ urlKey: KEY, issue: 'LIN-9999', prefix: 'other' })];
+    const { live } = await parity(docs);
+    assert.deepEqual(live, ['w-worker']);
+  });
+
+  test('no clearing, no close: the selector with no events selects nothing; superseded selection over the same rows is unchanged by the shared body', async () => {
+    const off = await run(S.lin4647Docs({ urlKey: KEY }), false);
+    assert.deepEqual(selectBlockerClearedCloses(off.rows, []).closes, []);
+    assert.deepEqual(selectBlockerClearedCloses(off.rows, [{ ticket: 'LIN-OTHER', atMs: off.atMs }]).closes, []);
+    assert.deepEqual(selectSupersededCloses(off.rows).closes, [], 'no takeover in these rows');
+  });
+});

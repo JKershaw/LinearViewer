@@ -37,6 +37,7 @@ import { isHermeticTestToken } from '../lib/should-mock-ai.js';
 import { refuseCapability } from './workspace-api-steps.js';
 import { postHarbourComment, repairHarbourCommentRecord, rememberCommentPoster, commentPosterOf, HARBOUR } from '../lib/harbour-comment-post.js';
 import { workspaceChanged } from '../lib/tracker-changes.js';
+import { relationsReaderFor } from '../lib/ticket-close-closer.js';
 
 
 // Normalize a provider write result to `{ success, issue }`. Linear returns that
@@ -597,7 +598,7 @@ export function registerIssueWriteRoutes(router, { workspaceFromUrl, harbourComm
       // Seam 2 (LIN-3366): a state write may have made the ticket terminal.
       if (onTicketWrite && stateRef) {
         void Promise.resolve()
-          .then(() => onTicketWrite({ urlKey: req.workspace.urlKey, written: updated.issue, readBack: () => provider.fetchIssueContext(token, issueId) }))
+          .then(() => onTicketWrite({ urlKey: req.workspace.urlKey, written: updated.issue, readBack: () => provider.fetchIssueContext(token, issueId), readRelations: relationsReaderFor(provider, token) }))
           .catch(e => console.error('[ticket-closer] seam 2 failure:', e?.message || e));
       }
 

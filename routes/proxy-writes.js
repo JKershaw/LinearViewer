@@ -63,6 +63,7 @@ import { isRestrictedStamp, sameTicketKey, ISSUE_PATCH_FIELDS } from '../lib/sta
 import { jsonError } from '../lib/errors.js';
 import { parseFeedbackImage } from '../lib/attachment-upload.js';
 import { workspaceChanged } from '../lib/tracker-changes.js';
+import { relationsReaderFor } from '../lib/ticket-close-closer.js';
 
 const TRASHED_MESSAGE = 'Issue is trashed; refusing to modify a deleted issue';
 const BAD_ISSUE_ID = 'Invalid issue ID format';
@@ -547,7 +548,7 @@ export function createProxyWriteRoutes({
     res.json(updated);
     // Seam 1 (LIN-3366): a state write may have made the ticket terminal.
     if (input.stateId) {
-      afterResponse(1, () => onTicketWrite({ urlKey: req.proxyUrlKey, written: updated.issue, readBack: () => provider.fetchIssueContext(token, issueId) }));
+      afterResponse(1, () => onTicketWrite({ urlKey: req.proxyUrlKey, written: updated.issue, readBack: () => provider.fetchIssueContext(token, issueId), readRelations: relationsReaderFor(provider, token) }));
       // LIN-3756: the close-out worker merges, then sets Done here; record the merge.
       // Its own fire-and-forget (afterResponse returns early when onTicketWrite is
       // unset). `token` is the structured call scope the PR read needs.
@@ -820,7 +821,7 @@ export function createProxyWriteRoutes({
     // Seam 4 (LIN-3366): a `duplicate` relation may move the source issue to
     // Duplicate. Read it back once; a non-terminal result is a no-op.
     if (type === 'duplicate') {
-      afterResponse(4, () => onTicketWrite({ urlKey: req.proxyUrlKey, written: null, readBack: () => provider.fetchIssueContext(token, issueId) }));
+      afterResponse(4, () => onTicketWrite({ urlKey: req.proxyUrlKey, written: null, readBack: () => provider.fetchIssueContext(token, issueId), readRelations: relationsReaderFor(provider, token) }));
     }
   }));
 

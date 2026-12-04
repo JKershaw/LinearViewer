@@ -7,6 +7,10 @@ import { FINDINGS_NONE } from '../../lib/close-out-findings.js';
  *   4. POST /api/proxy/issues/:id/relations type=duplicate
  * Each is composed with the REAL `createOnTicketWrite`, so "fires" means the
  * closer is invoked: once for a terminal write, never for a non-terminal one.
+ *
+ * LIN-4671: each seam also passes `readRelations` (`relationsReaderFor(provider, scope)`), the tracker read the
+ * blocker-cleared closer uses: it reads through the seam's own provider with the scope of the seam's own write, and is
+ * `null` for a provider without relations. `makeCloser` captures what reached the closer.
  */
 process.env.NODE_ENV = 'test';
 
@@ -28,11 +32,21 @@ const STATES = [{ id: 'state-done', name: 'Done', type: 'completed' }, { id: 'st
 
 function makeCloser({ reject = false } = {}) {
   const closed = [];
+  const readers = [];
   const onTicketWrite = createOnTicketWrite({
     dispatchStore: {},
-    closeRows: async (a) => { closed.push(a.ticket); if (reject) throw new Error('closer exploded'); return {}; }
+    closeRows: async (a) => { closed.push(a.ticket); if (reject) throw new Error('closer exploded'); return {}; },
+    clearBlocked: async (a) => { readers.push(a.readRelations); return {}; }
   });
-  return { onTicketWrite, closed };
+  return { onTicketWrite, closed, readers };
+}
+
+/** LIN-4671: the reader the seam passed reads `issue` through the provider's `relations` with the given scope. */
+async function assertReadsThrough(readers, relationCalls, scope) {
+  assert.equal(readers.length, 1, 'one terminal write, one reader');
+  assert.equal(typeof readers[0], 'function', 'the seam passed a relations reader');
+  await readers[0]('LIN-77');
+  assert.deepEqual(relationCalls, [[scope, 'LIN-77']], 'read through the seam\'s provider, with its write\'s scope');
 }
 
 async function http(app, method, path, body) {
@@ -52,7 +66,9 @@ async function http(app, method, path, body) {
 // ── proxy seams (1 and 4) ───────────────────────────────────────────────────
 function proxyProvider({ writtenState = (input) => STATES.find(s => s.id === input.stateId), contextState = { type: 'completed' } } = {}) {
   const reads = [];
+  const relationCalls = [];
   const provider = {
+    async relations(scope, id) { relationCalls.push([scope, id]); return { relations: { nodes: [] }, inverseRelations: { nodes: [] } }; },
     name: 'fake', supports: () => true,
     async issueWriteGuard() { return { id: 'iss-1', trashed: false, team: { id: '11111111-1111-1111-1111-111111111111' } }; },
     async states() { return STATES; },
@@ -63,7 +79,7 @@ function proxyProvider({ writtenState = (input) => STATES.find(s => s.id === inp
     async createRelation() { return { success: true, issueRelation: { id: 'rel-1' } }; },
     async fetchIssueContext(_t, id) { reads.push(id); return { issue: { id: 'iss-1', identifier: 'ACME-1', state: contextState } }; }
   };
-  return { provider, reads };
+  return { provider, reads, relationCalls };
 }
 function proxyApp(provider, onTicketWrite) {
   const app = express();
@@ -83,6 +99,13 @@ function proxyApp(provider, onTicketWrite) {
 }
 
 describe('seam 1: PATCH /api/proxy/issues/:id', () => {
+  test('LIN-4671: passes a relations reader that reads through the provider with the write\'s scope', async () => {
+    const { provider, relationCalls } = proxyProvider();
+    const { onTicketWrite, readers } = makeCloser();
+    await http(proxyApp(provider, onTicketWrite), 'PATCH', `/api/proxy/issues/${ISSUE_UUID}`, { stateId: 'state-done' });
+    await tick();
+    await assertReadsThrough(readers, relationCalls, 'ws-token');
+  });
   test('fires the closer once for a terminal write, judged by the WRITTEN type (a symbolic stateId proves nothing)', async () => {
     const { provider } = proxyProvider();
     const { onTicketWrite, closed } = makeCloser();
@@ -121,6 +144,13 @@ describe('seam 1: PATCH /api/proxy/issues/:id', () => {
 });
 
 describe('seam 4: POST /api/proxy/issues/:id/relations', () => {
+  test('LIN-4671: passes a relations reader that reads through the provider with the write\'s scope', async () => {
+    const { provider, relationCalls } = proxyProvider({ contextState: { type: 'duplicate' } });
+    const { onTicketWrite, readers } = makeCloser();
+    await http(proxyApp(provider, onTicketWrite), 'POST', `/api/proxy/issues/${ISSUE_UUID}/relations`, { type: 'duplicate', relatedIssueId: '44444444-4444-4444-4444-444444444444' });
+    await tick();
+    await assertReadsThrough(readers, relationCalls, 'ws-token');
+  });
   test('type=duplicate reads the ticket back once and closes only if it is now terminal', async () => {
     const terminal = proxyProvider({ contextState: { type: 'duplicate' } });
     const a = makeCloser();
@@ -153,9 +183,10 @@ describe('seam 4: POST /api/proxy/issues/:id/relations', () => {
 // ── seam 2: session-auth PATCH ───────────────────────────────────────────────
 describe('seam 2: PATCH /workspace/:urlKey/api/issues/:id', () => {
   const NAME = 'ticket-close-seam-fake';
-  function app2(onTicketWrite, { state } = {}) {
+  function app2(onTicketWrite, { state, name = NAME, caps = ['updateIssue'], relationCalls = [] } = {}) {
     registerProvider({
-      name: NAME, supports: (c) => ['updateIssue'].includes(c),
+      name, supports: (c) => caps.includes(c),
+      async relations(scope, id) { relationCalls.push([scope, id]); return null; },
       async issueWriteGuard() { return { id: 'iss-1', trashed: false, team: { id: 'team-x' } }; },
       async states() { return STATES; },
       async updateIssue(_t, id, input) { const s = STATES.find(x => x.id === input.stateId); return { success: true, issue: { id: 'iss-1', identifier: id, ...(s || state ? { state: { type: (s || state).type } } : {}) } }; },
@@ -164,7 +195,7 @@ describe('seam 2: PATCH /workspace/:urlKey/api/issues/:id', () => {
     const app = express();
     app.use(express.json());
     app.use(createWorkspaceApiRoutes({
-      workspaceFromUrl: (req, res, next) => { req.workspace = { urlKey: req.params.urlKey, provider: NAME, accessToken: 't' }; req.session = { accountId: 'a' }; next(); },
+      workspaceFromUrl: (req, res, next) => { req.workspace = { urlKey: req.params.urlKey, provider: name, accessToken: 't' }; req.session = { accountId: 'a' }; next(); },
       freeTierStore: {}, getOpenRouterSource: () => null, userPreferencesStore: {}, workspacePreferencesStore: { getWorkspacePreferences: async () => ({}) },
       customPromptsStore: {}, reportHistoryStore: {}, dispatchQueueStore: {}, agentStatusStore: {}, promptTraceStore: {},
       ...(onTicketWrite ? { onTicketWrite } : {})
@@ -185,6 +216,21 @@ describe('seam 2: PATCH /workspace/:urlKey/api/issues/:id', () => {
     await tick();
     assert.equal(rejecting.status, 200);
   });
+  test('LIN-4671: passes a relations reader through the provider and the write\'s scope; none for a provider without relations', async () => {
+    const without = makeCloser();
+    await http(app2(without.onTicketWrite), 'PATCH', '/workspace/acme/api/issues/LIN-5', { stateId: 'state-done' });
+    await tick();
+    assert.deepEqual(without.readers, [null], 'a provider without relations: no reader');
+    const relationCalls = [];
+    const withRel = makeCloser();
+    await http(app2(withRel.onTicketWrite, { name: `${NAME}-rel`, caps: ['updateIssue', 'relations'], relationCalls }), 'PATCH', '/workspace/acme/api/issues/LIN-5', { stateId: 'state-done' });
+    await tick();
+    assert.equal(relationCalls.length, 0, 'the seam reads nothing itself');
+    await withRel.readers[0]('LIN-77');
+    assert.equal(relationCalls.length, 1);
+    assert.equal(relationCalls[0][1], 'LIN-77');
+    assert.ok(relationCalls[0][0], 'with the write\'s scope');
+  });
 });
 
 // ── seam 3: the close-out caller ─────────────────────────────────────────────
@@ -196,11 +242,12 @@ describe('seam 3: close-out check Done write', () => {
   const merged = { readable: true, repo: 'acme/widget', number: 41, state: 'closed', merged: true, head: { ref: 'f', sha: 'aaaaaaa' }, ref: 'aaaaaaa', checks: [] };
   const reviewBody = '## Review\n\n### What CI Did Not Prove\n| # | Claim | In/Out | Discharge |\n| --- | --- | --- | --- |\n| 1 | one claim | In | none |\n\n**Verdict: Approve**';
   const comment = (body, createdAt) => ({ body, createdAt, user: 'reviewer' });
-  async function build({ withMarkDone, onTicketWrite }) {
+  async function build({ withMarkDone, onTicketWrite, relationCalls = null }) {
     const collection = harness.freshDb().collection('close-out-events');
     // LIN-4518 step 3: the gate reads the ticket's records: the PR, approved at its head, merged.
     const recordsStore = await seededRecordsStore(harness, [ev.pr(1, PR_A, 'aaaaaaa'), ev.review(2, PR_A, { heads: { [PR_A]: 'aaaaaaa' } })], { urlKey: 'ws', tickets: ['LIN-1'] });
     const provider = {
+      ...(relationCalls ? { supports: (m) => m === 'relations', async relations(scope, id) { relationCalls.push([scope, id]); return null; } } : {}),
       async fetchIssueComments() { return [comment(PR_A, '2026-07-01T00:00:00.000Z'), comment(reviewBody, '2026-07-02T00:00:00.000Z')]; },
       async fetchIssueContext() { return { issue: { id: 'iss-1', identifier: 'LIN-1', team: { id: 'team-1' }, state: { type: 'completed' } } }; },
       async issueWriteGuard() { return { team: { id: 'team-1' } }; },
@@ -247,6 +294,17 @@ describe('seam 3: close-out check Done write', () => {
     await check(await build({ onTicketWrite, withMarkDone: async () => undefined }));
     await tick();
     assert.equal(closed.length, 1);
+  });
+  test('LIN-4671: passes a relations reader through the provider and the close-out\'s call scope; none without relations', async () => {
+    const relationCalls = [];
+    const withRel = makeCloser();
+    await check(await build({ onTicketWrite: withRel.onTicketWrite, relationCalls }));
+    await tick();
+    await assertReadsThrough(withRel.readers, relationCalls, 'scope');
+    const without = makeCloser();
+    await check(await build({ onTicketWrite: without.onTicketWrite }));
+    await tick();
+    assert.deepEqual(without.readers, [null]);
   });
   test('a failed Done write does not fire the closer', async () => {
     const { onTicketWrite, closed } = makeCloser();

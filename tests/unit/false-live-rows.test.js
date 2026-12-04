@@ -64,7 +64,7 @@ describe('false-live-rows (LIN-3365)', () => {
   const termTicket = { issueId: 'iid', stateType: 'completed' };
   const run = (o = {}) => runFalseLiveRows({
     dispatchStore: store, recordsStore: records, urlKeys: ['acme'], now: NOW,
-    readLoops: async () => [], readTicketState: async () => null, ...o
+    readLoops: async () => [], readTicketState: async () => null, readTicketBlockers: async () => null, ...o
   });
   const w = (r) => r.perWorkspace[0];
 
@@ -219,6 +219,39 @@ describe('false-live-rows (LIN-3365)', () => {
     assert.deepEqual(w(r).falseCloses['blocker-cleared'], []);
     assert.match(r.report, /superseded with no root run taken on its ticket 3/);
     assert.match(r.report.split('\n')[0], /false closes: 3/);
+  });
+
+  test('LIN-4671: a blocker-cleared stamp is false when its step\'s ROOT ticket still has a declared blocker that is not terminal; counted in the total', async () => {
+    const stamp = { at: ago(1, 10), by: 'blocker-closer', reason: 'blocker-cleared' };
+    // Step K (root on LIN-1): its blockers all terminal now: a correct close.
+    await seed('K', { followUpTo: null, stepId: 'K', kind: 'autopilot', dispatchedAt: ago(2), resolvedAt: ago(2), bookkeeping: stamp });
+    // Step F (root on LIN-2): a blocker still open: false, and its wake with it (the wake's own ticket is not read).
+    await seed('F', { followUpTo: null, stepId: 'F', kind: 'autopilot', issueIdentifier: 'LIN-2', dispatchedAt: ago(2), resolvedAt: ago(2), bookkeeping: stamp });
+    await seed('F-wake', { followUpTo: 'F', stepId: 'F', kind: 'wake', issueIdentifier: 'LIN-1', dispatchedAt: ago(2, 5), resolvedAt: ago(2, 6), bookkeeping: stamp });
+    // Step U (root on LIN-3): its blockers cannot be read: unknown, never false.
+    await seed('U', { followUpTo: null, stepId: 'U', kind: 'autopilot', issueIdentifier: 'LIN-3', dispatchedAt: ago(2), resolvedAt: ago(2), bookkeeping: stamp });
+    const blockers = {
+      'LIN-1': { blockers: [{ identifier: 'LIN-9', stateType: 'completed' }], truncated: false },
+      'LIN-2': { blockers: [{ identifier: 'LIN-9', stateType: 'completed' }, { identifier: 'LIN-8', stateType: 'started' }], truncated: false }
+    };
+    const read = [];
+    const r = await run({ readTicketBlockers: async (_k, issue) => { read.push(issue); return blockers[issue] ?? null; } });
+    assert.deepEqual(w(r).falseCloses['blocker-cleared'].sort(), ['F', 'F-wake']);
+    assert.equal(w(r).unknown, 1, 'the unreadable ticket is unknown');
+    assert.deepEqual([...new Set(read)].sort(), ['LIN-1', 'LIN-2', 'LIN-3'], 'read by the ROOT ticket');
+    assert.match(r.report, /blocker-cleared with a declared blocker not terminal now \(a blocker reopened since counts too\) 2/);
+    assert.match(r.report.split('\n')[0], /false closes: 2/);
+  });
+
+  test('LIN-4671: the default blockers reader reads the proxy\'s relations, as the closer reads them; failure is null', async () => {
+    const { defaultReadTicketBlockers } = await import('../../scripts/false-live-rows.js');
+    const urls = [];
+    const fetchImpl = async (url) => { urls.push(url); return { ok: true, status: 200, json: async () => ({ trashed: false, relations: [], inverseRelations: [{ type: 'blocks', issue: { identifier: 'LIN-9', state: { type: 'started' } } }] }) }; };
+    const got = await defaultReadTicketBlockers('acme', 'LIN-1', { base: 'http://h', fetchImpl, ticketUrlKey: 'acme' });
+    assert.deepEqual(got, { blockers: [{ identifier: 'LIN-9', stateType: 'started' }], truncated: false });
+    assert.deepEqual(urls, ['http://h/api/proxy/relations/LIN-1']);
+    assert.equal(await defaultReadTicketBlockers('other', 'LIN-1', { base: 'http://h', fetchImpl, ticketUrlKey: 'acme' }), null, 'another workspace is never read');
+    assert.equal(await defaultReadTicketBlockers('acme', 'LIN-1', { base: 'http://h', fetchImpl: async () => ({ ok: false, status: 500 }), ticketUrlKey: 'acme' }), null);
   });
 
   test('LIN-4670: clause 8 counts the rows a fresh root run overtook while they waited, and reads 0 once the backfill stamps them', async () => {

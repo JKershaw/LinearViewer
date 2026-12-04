@@ -17,6 +17,11 @@
  * never the stored state, so the backfill reaches it. A row both rules select keeps
  * the lineage reason (unchanged from before LIN-4670).
  *
+ * LIN-4671: it does NOT stamp `blocker-cleared`. That rule's event is a tracker fact (the Harbour write that made a
+ * ticket's last declared blocker terminal, with no question open), which the stored rows do not hold and this script,
+ * holding no provider, cannot read. `selectBlockerClearedCloses` (lib/lineage-closure.js) takes those clearings as input
+ * for a reader that has them; the instrument judges the stamps the live closer writes (scripts/false-live-rows.js).
+ *
  * NEW script, deliberately NOT an extension of scripts/fossil-pass-lin2633.js
  * (different selection criteria; mixing them would blur two reviewable passes).
  * NOT a route, NOT autopilot-reachable, no import site in the app. An operator
