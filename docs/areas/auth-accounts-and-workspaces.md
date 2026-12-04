@@ -49,3 +49,8 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
   (`tests/unit/lin-3126-proxy-harness.js` and four more); a new name in those bodies must be injected there too, or
   they fail with an unreachable store, not a missing name (LIN-4660). `sanitizeSessionForPersist` lives only in the
   codec: a moved helper takes its importers with it, never a re-export left behind (the LIN-4660 leftovers pass).
+- Advice for a failed source names a control Settings › Sources really has, chosen by the provider's declared
+  `addProvider` facts, never by name: `sourceNoticeRemedy` (`lib/render.js`). Settings has no "reconnect" for a source,
+  Add refuses a second source of a kind, and re-linking a legacy binding keeps it legacy, so only Remove then Add
+  converts it (Linear's add makes a new workspace, so Linear gets Make active). LIN-3826 found the old notice naming
+  a control that does not exist; `tests/unit/lin-3826-legacy-secondary-remedy.test.js` checks the words against the page.
