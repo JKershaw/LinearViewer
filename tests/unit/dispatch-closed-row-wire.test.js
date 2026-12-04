@@ -68,6 +68,13 @@ describe('LIN-3364 helpers', () => {
     assert.deepEqual(closedProjection(null), { closedAt: null, closedReason: null });
   });
 
+  test('LIN-4670: every closer reason (LINEAGE_CLOSE_REASONS) projects as itself, superseded and blocker-cleared included; a reason the list does not know reads operator', async () => {
+    const { LINEAGE_CLOSE_REASONS } = await import('../../lib/lineage-closure.js');
+    assert.ok(LINEAGE_CLOSE_REASONS.includes('superseded') && LINEAGE_CLOSE_REASONS.includes('blocker-cleared'));
+    for (const reason of LINEAGE_CLOSE_REASONS) assert.equal(closedProjection({ at: STAMP.at, reason }).closedReason, reason, reason);
+    assert.equal(closedProjection({ at: STAMP.at, reason: 'a-reason-from-a-newer-writer' }).closedReason, 'operator', 'additive: an unknown reason reads operator');
+  });
+
   test('isRowClosed reads the stamp only', () => {
     assert.equal(isRowClosed({ bookkeeping: STAMP }), true);
     assert.equal(isRowClosed({ bookkeeping: null }), false);

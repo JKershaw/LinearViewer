@@ -33,7 +33,7 @@ const ids = (sel) => sel.closes.map(c => c.id).sort();
 describe('selectLineageCloses (pure)', () => {
   test('exports the shared constants', () => {
     assert.equal(typeof TICKET_CLOSED_GRACE_MS, 'number');
-    assert.deepEqual([...LINEAGE_CLOSE_REASONS], ['handed-on', 'lineage-terminal', 'ticket-closed']);
+    assert.deepEqual([...LINEAGE_CLOSE_REASONS], ['handed-on', 'lineage-terminal', 'ticket-closed', 'superseded', 'blocker-cleared']);
   });
 
   test('lineage-terminal: closes earlier taken members, not later-dispatched / later-taken / stamped / non-member / no-root rows', () => {
@@ -442,5 +442,38 @@ describe('selectLineageCloses — junk timestamps fail closed (LIN-3456 characte
     for (const junk of JUNK) {
       assert.deepEqual(selectLineageCloses(rowsWith(junk)).skippedIds['membership-unresolved'], [], `timestamp=${String(junk)}`);
     }
+  });
+});
+
+describe('LIN-4670: the takeover predicates the closer, the selector and the instrument share', () => {
+  test('takesOverTicket: a row that starts a root run on a ticket, and nothing else', async () => {
+    const { takesOverTicket } = await import('../../lib/lineage-closure.js');
+    const yes = [
+      { kind: 'autopilot', issueIdentifier: 'LIN-1' },
+      { kind: 'implementation', issueIdentifier: 'LIN-1' },
+      { kind: 'plan', issueIdentifier: 'LIN-1', reportsTo: null, followUpTo: null }
+    ];
+    const no = [
+      { kind: 'implementation', issueIdentifier: 'LIN-1', reportsTo: 'sup' },
+      { kind: 'implementation', issueIdentifier: 'LIN-1', followUpTo: 'older' },
+      { kind: 'autopilot', issueIdentifier: 'LIN-1', followUpTo: 'kick' },
+      { kind: 'custom', issueIdentifier: 'LIN-1' },
+      { kind: 'wake', issueIdentifier: 'LIN-1' },
+      { kind: 'autopilot', issueIdentifier: null },
+      null
+    ];
+    for (const r of yes) assert.equal(takesOverTicket(r), true, JSON.stringify(r));
+    for (const r of no) assert.equal(takesOverTicket(r), false, JSON.stringify(r));
+  });
+
+  test('isStepRootRow: the row whose _id is its stepId (or a legacy row with none); never a wake, a follow-up or an abort', async () => {
+    const { isStepRootRow } = await import('../../lib/lineage-closure.js');
+    assert.equal(isStepRootRow({ _id: 'S', stepId: 'S', kind: 'autopilot' }), true);
+    assert.equal(isStepRootRow({ _id: 'S', stepId: null, kind: 'implementation' }), true, 'pre-LIN-1468: its own root');
+    assert.equal(isStepRootRow({ _id: 'W', stepId: 'S', kind: 'wake', followUpTo: 'S' }), false, 'a wake under the supervisor');
+    assert.equal(isStepRootRow({ _id: 'W', stepId: 'W', kind: 'wake', followUpTo: 'S' }), false, 'an untagged wake still holds its own id');
+    assert.equal(isStepRootRow({ _id: 'F', stepId: 'F', kind: 'custom', followUpTo: 'S' }), false, 'a follow-up');
+    assert.equal(isStepRootRow({ _id: 'A', stepId: 'A', kind: 'custom', abort: true }), false, 'an abort row');
+    assert.equal(isStepRootRow({ _id: 'X', stepId: 'S', kind: 'implementation' }), false, 'a member of another step');
   });
 });

@@ -436,3 +436,91 @@ describe('answer after the stamp', () => {
     assert.equal((await records.current(URL_KEY, q)).state, 'answered');
   });
 });
+
+// ─── The old run's records (beat 2): the run ends through the onClosed seam; what it carried stays for its successor ──
+
+describe('the old run\'s records after the takeover (the real run-records seam)', () => {
+  test('the old run ends aborted, its open question stays open, and a person finding its brief carried stays open for the new run\'s brief', async (t) => {
+    const { createRunRecords } = await import('../../lib/run-records.js');
+    const { configureCommentIngest } = await import('../../lib/comment-ingest.js');
+    const { composeRunBrief } = await import('../../lib/records/run-brief.js');
+    const taskOfTicket = async (urlKey, ticket) => records.ensureTask(urlKey, { identifier: ticket, title: ticket }, { by: 'autopilot' });
+    store.runRecords = createRunRecords({ recordsStore: records, taskOfTicket, readRow: (u, id) => store.rowForRunRecords(u, id) });
+    configureCommentIngest({ writes, listPeople: async () => PEOPLE, cutoffOf: async () => null, ledger: { has: async () => false, record: async () => {} }, taskForTicket: async (u, ticket) => (await taskOfTicket(u, ticket)).id, taskOfTicket: async (u, ticket) => (await taskOfTicket(u, ticket)).id });
+    t.after(() => configureCommentIngest(null));
+
+    // The old run as it ran: taken (its run opened), briefed (the brief carried the person's finding), then blocked.
+    // Its wakes carry its run (`passId`), as a wake minted under it does.
+    await seedHistory(lin4647Docs().map(d => (d.kind === 'wake' ? { ...d, passId: 'old-sup' } : d)));
+    await store.runRecords.onTaken(await doc('old-sup'));
+    const taskId = (await taskOfTicket(URL_KEY, TICKET)).id;
+    const finding = await writes.add({ urlKey: URL_KEY, kind: 'finding', input: { says: 'Keep the old flag.', to: taskId, in: taskId }, by: `person:${OWNER}`, via: 'comment', fixedId: fixedIdOf('finding', 'comment', 'c-4670'), at: ago(200).toISOString() });
+    assert.ok(finding.record, `finding refused: ${JSON.stringify(finding.problems)}`);
+    const oldBrief = await composeRunBrief({ store: records, urlKey: URL_KEY, runId: 'old-sup' });
+    assert.ok(oldBrief.carries?.includes(finding.record.id), 'setup: the old run\'s brief carried the finding');
+    const q = await askQuestionOf('old-sup');
+
+    const fresh = await addAndTake(freshKickoff());
+    for (const id of OLD_OPEN_ROWS) assert.equal((await stampOf(id))?.reason, 'superseded', `${id}: stamped`);
+
+    assert.equal((await records.run(URL_KEY, 'old-sup'))?.state, 'aborted', 'the old run ended through onClosed (aborted)');
+    assert.equal((await records.run(URL_KEY, fresh.id))?.state, 'open', 'the new run is open');
+    assert.equal((await records.current(URL_KEY, q)).state, 'open', 'the old run\'s question stays open');
+    assert.equal((await records.current(URL_KEY, finding.record.id)).state, 'open', 'a superseded run did not act on what it carried: the finding stays open');
+    const newBrief = await composeRunBrief({ store: records, urlKey: URL_KEY, runId: fresh.id });
+    assert.ok(newBrief.carries?.includes(finding.record.id), 'the new run\'s brief carries the person\'s finding');
+  });
+});
+
+describe('a later resume of the superseded run (the run page does not contradict it)', () => {
+  test('answering after the takeover resumes the old run: its run record reopens and the run page reads it working, not closed', async () => {
+    const { createRunRecords } = await import('../../lib/run-records.js');
+    const { getRunsForIssues } = await import('../../lib/pipeline-loops.js');
+    const { buildRunViewOverRecords } = await import('../../lib/run-view.js');
+    const { renderRunTimesBody, renderRunStatusPill } = await import('../../lib/render-run-steps.js');
+    const taskOfTicket = async (urlKey, ticket) => records.ensureTask(urlKey, { identifier: ticket, title: ticket }, { by: 'autopilot' });
+    store.runRecords = createRunRecords({ recordsStore: records, taskOfTicket, readRow: (u, id) => store.rowForRunRecords(u, id) });
+
+    await seedHistory(lin4647Docs().map(d => (d.kind === 'wake' ? { ...d, passId: 'old-sup' } : d)));
+    await store.runRecords.onTaken(await doc('old-sup'));
+    const q = await askQuestionOf('old-sup');
+    await addAndTake(freshKickoff());
+    assert.equal((await records.run(URL_KEY, 'old-sup'))?.state, 'aborted', 'setup: the takeover ended the old run');
+
+    // The run page right after the takeover: the old run's newest delivery reads closed and stopped, never waiting.
+    const viewOf = async () => {
+      const runs = await getRunsForIssues(URL_KEY, deps(), [TICKET]);
+      const run = runs.find(r => r.runId === 'old-sup');
+      assert.ok(run, `the run page has old-sup (runs: ${runs.map(r => r.runId)})`);
+      return { run, view: buildRunViewOverRecords(run, { now: new Date(), records: [] }) };
+    };
+    const closed = await viewOf();
+    const tail = closed.run.loops.find(l => l.loopId === 'old-wake-2');
+    assert.match(renderRunTimesBody(tail), /closed /, 'the tail says closed');
+    assert.doesNotMatch(renderRunStatusPill(tail), /needs you|waiting/i, 'the tail\'s pill does not say it waits');
+    assert.notEqual(closed.view.runState, 'waiting');
+
+    // The answer resumes it: the follow-up goes to the old tail, forced, and is taken in the old run.
+    const resumeIds = [];
+    const service = createQuestionAnswers({
+      recordsStore: records, writes, dispatchStore: store, now: () => new Date(),
+      enqueueResume: async (args) => {
+        const row = await store.addItem(URL_KEY, { prompt: args.prompt, target: args.target, kind: 'custom', promptName: 'resume', issueIdentifier: TICKET, followUpTo: args.followUpTo, stepId: 'old-sup', force: args.force }, { passId: args.runId });
+        resumeIds.push(row._id);
+        return { status: 200, body: { queued: true, itemId: row._id } };
+      }
+    });
+    const out = await service.answer({ urlKey: URL_KEY, questionId: q, option: 'carry on', words: 'It merged; carry on.', by: `person:${OWNER}`, dispatchedBy: OWNER });
+    assert.equal(out.status, 200, JSON.stringify(out.body));
+    assert.equal(resumeIds.length, 1, 'one follow-up');
+    const resumed = await store.takeItem(resumeIds[0], URL_KEY);
+    assert.ok(resumed, 'the resume was taken');
+
+    assert.equal((await records.run(URL_KEY, 'old-sup'))?.state, 'open', 'the resume reopened the old run');
+    const after = await viewOf();
+    assert.equal(after.view.runState, 'working', 'the run page reads the resumed run working');
+    const newest = after.run.loops.find(l => l.loopId === resumed.id);
+    assert.doesNotMatch(renderRunTimesBody(newest), /closed /, 'the resumed delivery is not shown closed');
+    for (const id of OLD_OPEN_ROWS) assert.equal((await stampOf(id))?.reason, 'superseded', `${id}: its stamp stays (history), the step reads by its newest delivery`);
+  });
+});
