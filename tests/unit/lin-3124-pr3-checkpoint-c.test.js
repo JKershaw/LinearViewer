@@ -53,10 +53,10 @@ function accessWith(overrides = {}) {
 }
 
 describe('LIN-3124 PR3 checkpoint C — ownerHeadlessProvider (D12)', () => {
-  test('uses the owner session row provider; falls back to linear', () => {
+  test('uses the owner session row provider; null with no row (signed-out default lives in signedOutProvider, LIN-4688)', () => {
     const ownerRow = { session: { workspaces: [{ provider: 'jira' }] }, workspaceIndex: 0 };
     assert.strictEqual(ownerHeadlessProvider([], 'u', 'a', { selectOwnerSessionRow: () => ownerRow, normalizeProvider: (w) => w.provider }), 'jira');
-    assert.strictEqual(ownerHeadlessProvider([], 'u', 'a', { selectOwnerSessionRow: () => null, normalizeProvider: (w) => w.provider }), 'linear');
+    assert.strictEqual(ownerHeadlessProvider([], 'u', 'a', { selectOwnerSessionRow: () => null, normalizeProvider: (w) => w.provider }), null);
   });
 });
 

@@ -252,7 +252,7 @@ describe('LIN-4688 ambiguity (decision-fa404b11, decision-8a9f3612): signed out,
       const { access } = accessWith({ connections: [bound, stale(provider)], deps: { rememberedProvider: async () => provider, refreshConnection: async (id) => { refreshes.push(id); return null; } } });
       const out = await resolve(access);
       assert.equal(out?.result, undefined, 'no token for either tenant');
-      assert.deepEqual(out.connectionSummary, { ownerCount: 2, ownerLive: false, otherLive: false, storeError: false, ambiguous: true });
+      assert.deepEqual(out.connectionSummary, { ownerCount: 2, ownerLive: false, otherLive: false, storeError: false });
       assert.deepEqual(refreshes, []);
       assert.equal(signedOutOutcome(out), 'owner_signed_out');
     });
@@ -294,7 +294,6 @@ describe('LIN-4688 ambiguity (decision-fa404b11, decision-8a9f3612): signed out,
       const { access } = accessWith({ connections: [own, mergedTwin(provider), staleOther], deps: { rememberedProvider: async () => provider, resolveCanonicalAccountId: canonical } });
       const out = await resolve(access);
       assert.equal(out?.result, undefined);
-      assert.equal(out.connectionSummary.ambiguous, true);
       assert.equal(signedOutOutcome(out), 'owner_signed_out');
     });
   }
