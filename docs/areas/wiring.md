@@ -9,6 +9,10 @@ Area notes for `wiring` in the registry. Format and rules: README.md.
   silently when the mode was unset or misspelt, sealing credentials under the published key. The module refuses an
   ambiguous mode, and `tests/unit/deployment-mode-guard.test.js` fails on a new direct read: a new check calls the module;
   a test-mode shortcut moved onto `isTestMode` lowers its census row.
+- An operator script that opens a stored credential resolves the credential key, and so the mode: it refuses an
+  unset `NODE_ENV` (LIN-4679) instead of silently opening under the development key. Its usage line names
+  `NODE_ENV=production` and the key, as `scripts/revert-connection-backed.js` does. A script that only reads envelope
+  form (`scripts/purge-plaintext-credentials.mjs`) needs neither; check by running it with no `NODE_ENV`.
 - A ticket's task is made through one seam, built once in `server.js` (`taskForTicketAt`, LIN-4501) over the checked
   writer (`lib/records/writes.js` `taskOfTicket`) with `askedOf` (`lib/asked-of.js`). The dispatch seat and the take
   fallback share it. A new place that needs a ticket's task calls it; it does not build another `createRecordWrites`,
