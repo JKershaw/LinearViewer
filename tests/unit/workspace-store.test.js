@@ -241,6 +241,31 @@ describe('workspace-store', () => {
     assert.strictEqual(impostor, null, 'no document should exist under the hijacked _id');
   });
 
+  // LIN-4661 (finding-e831caf3): updateWorkspace is held to the same no-credentials rule as createWorkspace
+  test('updateWorkspace never persists a credential, whether a field, a dotted key into one, or a binding\'s credentials', async () => {
+    const store = freshStore();
+    const ws = sampleWorkspace();
+    await store.createWorkspace(ws);
+
+    const result = await store.updateWorkspace(ws.id, {
+      name: 'Renamed',
+      accessToken: 'leak-access',
+      refreshToken: 'leak-refresh',
+      apiToken: 'leak-api',
+      credentials: { token: 'leak-cred' },
+      'credentials.token': 'leak-dotted',
+      'bindings.0.credentials': { token: 'leak-binding' },
+      'bindings.0.credentials.token': 'leak-binding-dotted',
+      bindings: [{ provider: 'github', scope: 'o/r', credentials: { token: 'leak-array' } }]
+    });
+
+    assert.strictEqual(result.ok, true);
+    const row = await store.collection.findOne({ _id: ws.id });
+    assert.strictEqual(row.name, 'Renamed', 'the non-credential part of the patch still lands');
+    assert.strictEqual(workspaceRowHoldsCredentials(row), false);
+    assert.ok(!JSON.stringify(row).includes('leak-'), 'no secret value in the stored row');
+  });
+
   // W10
   test('unknown workspace reads/updates return explicit null/result, never throw', async () => {
     const store = freshStore();

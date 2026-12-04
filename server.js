@@ -25,7 +25,7 @@ import { Scheduler } from './lib/scheduler.js'
 import { MongoSessionStore } from './lib/session-store.js'
 import { readSessionRows, writeSessionContent } from './lib/session-codec.js'
 import { createSessionOptions, resolveSessionSecret, SESSION_TTL_SECONDS } from './lib/session-options.js'
-import { resolveCredentialKey, installCredentialKey, CREDENTIAL_KEY_ENV } from './lib/credential-envelope.js'
+import { resolveCredentialKey, installCredentialKey, warnIfDefaultCredentialKey } from './lib/credential-envelope.js'
 import { ensureCredentialKeyCanary } from './lib/credential-key-canary.js'
 import { UserPreferencesStore, VALID_THEMES, setThemeCookie } from './lib/user-preferences.js'
 import { getWorkspaceOpenRouterKey as resolveOpenRouterKey, getUnattendedOpenRouterKey } from './lib/openrouter-key-resolver.js'
@@ -271,9 +271,7 @@ if (sessionSecret.usedDefault) {
   console.warn('Warning: SESSION_SECRET not set, using default (not secure for production)');
 }
 installCredentialKey(credentialKey);
-if (credentialKey.usedDefault) {
-  console.warn(`Warning: ${CREDENTIAL_KEY_ENV} not set, using the development key (not secure for production)`);
-}
+warnIfDefaultCredentialKey(credentialKey);
 process.env.SESSION_SECRET = sessionSecret.secret;
 
 // OAuth vars: warn at startup but don't exit — show errors in web UI instead

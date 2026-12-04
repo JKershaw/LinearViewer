@@ -16,7 +16,9 @@ import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MangoClient } from '@jkershaw/mangodb';
-import { runRevert } from '../../scripts/revert-connection-backed.js';
+import { runRevert, runGuardedRevert } from '../../scripts/revert-connection-backed.js';
+import { ensureCredentialKeyCanary } from '../../lib/credential-key-canary.js';
+import { installCredentialKey, resolveCredentialKey, CREDENTIAL_KEY_ENV } from '../../lib/credential-envelope.js';
 import { ConnectionStore } from '../../lib/connection-store.js';
 import { OwnerCredentialStore } from '../../lib/owner-credential-store.js';
 import { activeConnectionBackedBinding } from '../../lib/connection-binding.js';
@@ -187,6 +189,25 @@ describe('LIN-3124 T28 — scripts/revert-connection-backed.js', () => {
     // The per-binding point read (findOne) throws: the run rejects instead of skipping 'connection-missing'.
     await assert.rejects(runRevert({ db: failing('connections', 'findOne'), execute: true, log: () => {} }), /db down/);
     assert.deepEqual(await dump(db), before, 'a failed read wrote nothing');
+  });
+
+  // LIN-4661 (finding-a29ab6ff): the script opens credentials through the stores, so a wrong key must stop it.
+  test('a database whose key canary was sealed under another key: the script refuses and writes nothing', async () => {
+    const { db } = await seed();
+    const keyB64 = (byte) => Buffer.alloc(32, byte).toString('base64');
+    const keyOf = (byte) => resolveCredentialKey({ [CREDENTIAL_KEY_ENV]: keyB64(byte) });
+    const original = installCredentialKey(keyOf(7));
+    try {
+      await ensureCredentialKeyCanary(db); // sealed under key A
+      installCredentialKey(keyOf(9)); // the operator's shell has key B
+      const before = await dump(db);
+      const out = await runGuardedRevert({ db, execute: true, log: () => {} });
+      assert.match(out.refused, /CREDENTIAL_ENCRYPTION_KEY/);
+      assert.equal(out.report, undefined, 'the revert did not run');
+      assert.deepEqual(await dump(db), before, 'no session, connection or owner-credential row changed');
+    } finally {
+      if (original) installCredentialKey(original);
+    }
   });
 
   test('the report is secret-safe: no token, refresh token, session id or account id', async () => {

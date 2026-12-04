@@ -53,6 +53,7 @@ import { OwnerCredentialStore } from '../lib/owner-credential-store.js'
 import { ConnectionStore } from '../lib/connection-store.js'
 import { isConnectionBacked, activeConnectionBackedBinding } from '../lib/connection-binding.js'
 import { readSessionRows, writeSessionContent } from '../lib/session-codec.js'
+import { ensureCredentialKeyCanary } from '../lib/credential-key-canary.js'
 
 const REFRESH_TOKEN_KINDS = new Set(['linear', 'jira'])
 
@@ -173,6 +174,22 @@ export async function runRevert({ db, execute = false, log = console.log }) {
   return report
 }
 
+/**
+ * runRevert behind the credential key check (LIN-4661): this script opens
+ * credentials through the stores, so run without the key the database was
+ * written with, every token would read absent and `--execute` would rewrite
+ * bindings and release Connection rows for tokens that are only unreadable.
+ * Returns `{ refused: message }` and touches nothing when the check fails.
+ */
+export async function runGuardedRevert({ db, execute = false, log = console.log }) {
+  try {
+    await ensureCredentialKeyCanary(db)
+  } catch (err) {
+    return { refused: err.message }
+  }
+  return { report: await runRevert({ db, execute, log }) }
+}
+
 async function main() {
   const execute = process.argv.includes('--execute')
   console.log(`[revert-connection-backed] Order: (1) CONNECTION_BACKED_WRITES=off, (2) drain traffic, (3) run this script${execute ? ' — EXECUTING now' : ' (dry run; --execute to write)'}.`)
@@ -182,7 +199,12 @@ async function main() {
   await dbClient.connect()
   const db = dbClient.db('linear-viewer')
   try {
-    const report = await runRevert({ db, execute })
+    const { report, refused } = await runGuardedRevert({ db, execute })
+    if (refused) {
+      console.error(refused)
+      process.exitCode = 1
+      return
+    }
     if (!execute) console.log('\n[revert-connection-backed] Dry run complete. Set CONNECTION_BACKED_WRITES=off first, then re-run with --execute to write.')
     console.log(JSON.stringify(report, null, 2))
   } finally {

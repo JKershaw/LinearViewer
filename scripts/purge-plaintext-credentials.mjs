@@ -10,9 +10,10 @@
  * never an id or a value.
  *
  * NOT a route, NOT run at boot, and NOT imported by the app. The operator runs
- * it once after the LIN-4661 deploy (finding-0bbe4c6b), and again after a
- * deliberate key change (with the key check deleted first, see
- * lib/credential-key-canary.js):
+ * it once after the LIN-4661 deploy (finding-0bbe4c6b). It removes plaintext
+ * only: after a deliberate key change (see lib/credential-key-canary.js) envelopes
+ * under the old key stay stored, unreadable, until the account re-links or the
+ * row is deleted, and this script does not touch them:
  *   MONGODB_URI=<prod> node scripts/purge-plaintext-credentials.mjs           # dry run
  *   MONGODB_URI=<prod> node scripts/purge-plaintext-credentials.mjs --apply   # remove
  *
@@ -25,13 +26,14 @@ import { MangoClient } from '@jkershaw/mangodb'
 import { purgePlaintextCredentials } from '../lib/credential-purge.js'
 import { OWNER_CREDENTIALS_COLLECTION } from '../lib/owner-credential-store.js'
 import { CONNECTIONS_COLLECTION } from '../lib/connection-store.js'
+import { USER_PREFERENCES_COLLECTION } from '../lib/user-preferences.js'
 
-// The collections lib/credential-purge.js takes, by its key. The two credential
+// The collections lib/credential-purge.js takes, by its key. The three credential
 // stores' names come from the stores, the same names their envelopes are bound to.
 const PURGED_COLLECTIONS = {
   ownerCredentials: OWNER_CREDENTIALS_COLLECTION,
   connections: CONNECTIONS_COLLECTION,
-  userPreferences: 'user-preferences',
+  userPreferences: USER_PREFERENCES_COLLECTION,
   workspaces: 'workspaces',
 }
 

@@ -22,7 +22,7 @@ import { randomBytes } from 'node:crypto';
 import { MangoClient } from '@jkershaw/mangodb';
 import {
   CREDENTIAL_KEY_ENV, DEV_CREDENTIAL_KEY, TEST_CREDENTIAL_KEY,
-  resolveCredentialKey, installCredentialKey, sealCredential, openCredential, isCredentialEnvelope, sealIfPresent
+  resolveCredentialKey, installCredentialKey, warnIfDefaultCredentialKey, sealCredential, openCredential, isCredentialEnvelope, sealIfPresent
 } from '../../lib/credential-envelope.js';
 import { ensureCredentialKeyCanary, CREDENTIAL_KEY_CHECK_COLLECTION } from '../../lib/credential-key-canary.js';
 import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
@@ -236,5 +236,40 @@ describe('booting server.js (W4, W5)', () => {
     } finally {
       if (child.exitCode === null && child.signalCode === null) { child.kill(); await once(child, 'exit'); }
     }
+  });
+});
+
+describe('the development-key warning has one owner (LIN-4661, finding-0d341943)', () => {
+  function captureWarnings(env, fn) {
+    const calls = [];
+    const original = { warn: console.warn, nodeEnv: process.env.NODE_ENV };
+    console.warn = (...args) => calls.push(args.join(' '));
+    if (env === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = env;
+    try { fn(); } finally {
+      console.warn = original.warn;
+      if (original.nodeEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = original.nodeEnv;
+    }
+    return calls;
+  }
+
+  test('warnIfDefaultCredentialKey is silent for a configured key and under NODE_ENV=test', () => {
+    assert.deepEqual(captureWarnings('development', () => warnIfDefaultCredentialKey({ usedDefault: false })), []);
+    assert.deepEqual(captureWarnings('test', () => warnIfDefaultCredentialKey({ usedDefault: true })), []);
+  });
+
+  test('it warns once per process for the development key, naming the variable', () => {
+    const calls = captureWarnings('development', () => {
+      warnIfDefaultCredentialKey({ usedDefault: true });
+      warnIfDefaultCredentialKey({ usedDefault: true });
+    });
+    assert.equal(calls.length, 1);
+    assert.match(calls[0], new RegExp(`${CREDENTIAL_KEY_ENV} not set, using the development key`));
+  });
+
+  test('the message text is written once, in lib/credential-envelope.js', async () => {
+    const { readFileSync } = await import('node:fs');
+    const hits = ['server.js', 'lib/credential-envelope.js', 'lib/credential-key-canary.js']
+      .filter((file) => readFileSync(join(ROOT, file), 'utf8').includes('using the development key'));
+    assert.deepEqual(hits, ['lib/credential-envelope.js']);
   });
 });
