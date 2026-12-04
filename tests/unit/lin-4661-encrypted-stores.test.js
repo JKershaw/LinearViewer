@@ -17,7 +17,7 @@ import {
   CREDENTIAL_KEY_ENV, resolveCredentialKey, installCredentialKey, isCredentialEnvelope
 } from '../../lib/credential-envelope.js';
 import { OwnerCredentialStore } from '../../lib/owner-credential-store.js';
-import { ConnectionStore } from '../../lib/connection-store.js';
+import { ConnectionStore, CONNECTION_TOKEN_PATH } from '../../lib/connection-store.js';
 import { UserPreferencesStore } from '../../lib/user-preferences.js';
 import { AccountStore } from '../../lib/account-store.js';
 import { AccountWorkspaceStore } from '../../lib/account-workspace-store.js';
@@ -281,7 +281,7 @@ describe('the purge matches only non-envelopes (W5, D8)', () => {
     const w = world();
     await seed(w);
     const before = JSON.stringify(await Promise.all(Object.values(collectionsOf(w)).map((c) => c.find({}).toArray())));
-    const report = await purgePlaintextCredentials({ collections: collectionsOf(w), logger: silent });
+    const report = await purgePlaintextCredentials({ collections: collectionsOf(w), connectionTokenPath: CONNECTION_TOKEN_PATH, logger: silent });
     assert.deepEqual(report, { mode: 'dry-run', ...EXPECTED });
     const after = JSON.stringify(await Promise.all(Object.values(collectionsOf(w)).map((c) => c.find({}).toArray())));
     assert.equal(after, before);
@@ -290,7 +290,7 @@ describe('the purge matches only non-envelopes (W5, D8)', () => {
   test('--apply removes exactly the non-envelopes; envelopes under ANY key stay; a second run counts zero', async () => {
     const w = world();
     await seed(w);
-    const report = await purgePlaintextCredentials({ collections: collectionsOf(w), dryRun: false, logger: silent });
+    const report = await purgePlaintextCredentials({ collections: collectionsOf(w), connectionTokenPath: CONNECTION_TOKEN_PATH, dryRun: false, logger: silent });
     assert.deepEqual(report, { mode: 'apply', ...EXPECTED });
 
     assert.deepEqual((await w.ownerRaw.find({}).toArray()).map((r) => r._id).sort(), ['a::otherkey::linear', 'a::sealed::linear']);
@@ -302,7 +302,7 @@ describe('the purge matches only non-envelopes (W5, D8)', () => {
     assert.deepEqual((await w.prefsRaw.findOne({ _id: 'plain' })).preferences, { theme: 'dark' }, 'the key and its consent go, the rest stays');
     assert.deepEqual((await w.db.collection('workspaces').find({}).toArray()).map((r) => r._id).sort(), ['registry-key', 'ws-clean']);
 
-    const again = await purgePlaintextCredentials({ collections: collectionsOf(w), dryRun: false, logger: silent });
+    const again = await purgePlaintextCredentials({ collections: collectionsOf(w), connectionTokenPath: CONNECTION_TOKEN_PATH, dryRun: false, logger: silent });
     assert.deepEqual(again, { mode: 'apply', ownerCredentialRows: 0, ownerCredentialLegacySpendMarkers: 0, connectionRows: 0, openRouterKeys: 0, workspaceRows: 0 });
   });
 
@@ -310,7 +310,7 @@ describe('the purge matches only non-envelopes (W5, D8)', () => {
     const w = world();
     await seed(w);
     const lines = [];
-    const report = await purgePlaintextCredentials({ collections: collectionsOf(w), logger: { log: (l) => lines.push(l) } });
+    const report = await purgePlaintextCredentials({ collections: collectionsOf(w), connectionTokenPath: CONNECTION_TOKEN_PATH, logger: { log: (l) => lines.push(l) } });
     const text = JSON.stringify(report) + lines.join('\n');
     for (const leak of ['R-plain', 'ghs-plain', 'sk-plain', 'lin-plain', 'a::', 'ws-creds']) assert.ok(!text.includes(leak), leak);
   });

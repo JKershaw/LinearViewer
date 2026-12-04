@@ -25,7 +25,7 @@ import { MongoClient } from 'mongodb'
 import { MangoClient } from '@jkershaw/mangodb'
 import { purgePlaintextCredentials } from '../lib/credential-purge.js'
 import { OWNER_CREDENTIALS_COLLECTION } from '../lib/owner-credential-store.js'
-import { CONNECTIONS_COLLECTION } from '../lib/connection-store.js'
+import { CONNECTIONS_COLLECTION, CONNECTION_TOKEN_PATH } from '../lib/connection-store.js'
 import { USER_PREFERENCES_COLLECTION } from '../lib/user-preferences.js'
 
 // The collections lib/credential-purge.js takes, by its key. The three credential
@@ -46,7 +46,7 @@ async function main() {
   try {
     const db = dbClient.db('linear-viewer')
     const collections = Object.fromEntries(Object.entries(PURGED_COLLECTIONS).map(([key, name]) => [key, db.collection(name)]))
-    const report = await purgePlaintextCredentials({ collections, dryRun, logger: console })
+    const report = await purgePlaintextCredentials({ collections, connectionTokenPath: CONNECTION_TOKEN_PATH, dryRun, logger: console })
     process.stdout.write(`\n${JSON.stringify(report, null, 2)}\n`)
     if (dryRun) console.log('\n[purge-plaintext-credentials] Dry run: nothing removed. Re-run with --apply to remove.')
   } finally {
