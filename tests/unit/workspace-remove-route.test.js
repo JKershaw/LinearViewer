@@ -144,6 +144,27 @@ describe('POST /workspace/:urlKey/remove eviction (LIN-1507, witness D(i))', () 
     assert.equal(res.statusCode, 404);
     assert.match(res.sentBody, /<h1>Not Found<\/h1>[\s\S]*Workspace not found/);
   });
+
+  test('LIN-4640: with ONE workspace, a key the session does not hold 404s and tears down nothing', async () => {
+    const evicted = [];
+    const deleted = [];
+    const revoked = [];
+    const handler = makeHandler((key) => evicted.push(key), {
+      ownerCredentialStore: { deleteAll: async (...args) => { deleted.push(args); } },
+      revokeWorkspaceArtifacts: async (args) => { revoked.push(args); }
+    });
+    const session = makeSession({ accountId: 'acct-1', workspaces: [{ id: 'ws-1', urlKey: 'acme' }], activeWorkspaceId: 'ws-1' });
+    const res = makeRes();
+
+    // Another account's key, or one nobody holds: either way not this session's.
+    await handler({ params: { urlKey: 'someone-elses' }, session }, res);
+
+    assert.equal(res.statusCode, 404);
+    assert.match(res.sentBody, /Workspace not found/);
+    assert.ok(!session.destroyed, 'the session survives');
+    assert.deepEqual(session.workspaces, [{ id: 'ws-1', urlKey: 'acme' }], 'its own workspace is still there');
+    assert.deepEqual({ evicted, deleted, revoked }, { evicted: [], deleted: [], revoked: [] }, 'no credential, token or link of its own was touched');
+  });
 });
 
 describe('POST /workspace/:urlKey/remove durable deletion (LIN-1523)', () => {

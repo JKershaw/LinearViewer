@@ -114,33 +114,38 @@ export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspa
       return res.status(400).send(renderErrorPage('Bad Request', 'Invalid workspace ID'))
     }
 
+    // LIN-4640: the named workspace must be one this session holds, on BOTH branches. The
+    // last-workspace branch below used to run before this lookup, so with one workspace in the
+    // session any key at all (another account's, or one nobody holds) tore down the caller's own
+    // workspace: its durable credential, tokens and /t/ links, then the session. The signed-out
+    // route census (tests/unit/lin-4640-signed-out-route-census.test.js) found it.
+    const workspace = getWorkspaceByUrlKey(req.session, req.params.urlKey)
+    if (!workspace) {
+      return res.status(404).send(renderErrorPage('Not Found', 'Workspace not found'))
+    }
+
     // If only one workspace, just logout entirely
     if (removingEndsSession(req.session.workspaces)) {
       // LIN-1507: same treatment as /logout — capture accountId + workspaces
       // BEFORE destroy() destroys the session data.
       const accountId = req.session.accountId
       const workspaces = req.session.workspaces || []
-      for (const workspace of workspaces) {
-        evictWorkspaceTokenPair(evictWorkspaceToken, workspace.urlKey, accountId)
+      for (const held of workspaces) {
+        evictWorkspaceTokenPair(evictWorkspaceToken, held.urlKey, accountId)
         // LIN-1523: this IS a disconnect (unlike /logout) — the durable
         // credential must not outlive it, or a proxy token keeps resolving
         // indefinitely against a workspace the user believes is gone.
         // LIN-1887 N2: whole-workspace teardown, so EVERY provider partition
         // goes — a single-partition delete would orphan the others.
-        if (ownerCredentialStore) await ownerCredentialStore.deleteAll(accountId, workspace.urlKey)
+        if (ownerCredentialStore) await ownerCredentialStore.deleteAll(accountId, held.urlKey)
         // LIN-3421: the proxy tokens, dispatch tokens and /t/ links this account
         // made for the workspace die with it (its own rows only).
-        if (revokeWorkspaceArtifacts) await revokeWorkspaceArtifacts({ urlKey: workspace.urlKey, workspaceId: workspace.id, accountId })
+        if (revokeWorkspaceArtifacts) await revokeWorkspaceArtifacts({ urlKey: held.urlKey, workspaceId: held.id, accountId })
         // LIN-3124 PR2 (D4, whole-workspace removal): last-referent per
         // connection-backed binding. Inert for a legacy workspace.
-        await releaseConnectionCredential({ connectionStore, ownerCredentialStore, workspace, mode: 'remove', evict: (urlKey) => evictWorkspaceTokenPair(evictWorkspaceToken, urlKey, accountId) })
+        await releaseConnectionCredential({ connectionStore, ownerCredentialStore, workspace: held, mode: 'remove', evict: (urlKey) => evictWorkspaceTokenPair(evictWorkspaceToken, urlKey, accountId) })
       }
       return req.session.destroy(() => res.redirect('/'))
-    }
-
-    const workspace = getWorkspaceByUrlKey(req.session, req.params.urlKey)
-    if (!workspace) {
-      return res.status(404).send(renderErrorPage('Not Found', 'Workspace not found'))
     }
 
     // LIN-1507: the session survives this removal (unlike the branch above),

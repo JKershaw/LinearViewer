@@ -42,3 +42,9 @@ Area notes for `web-routes` in the registry. Format and rules: README.md.
   (`seedJiraWorkspace(page, seed, { own: true })`, `tests/fixtures/jira-harness.js`): its own fake, urlKey, account and
   count (`/test/jira-requests?urlKey=`). On the shared default fake `tests/e2e/jira-page-copy.spec.js` failed 3 of 3 runs
   beside `tests/e2e/jira-provider.spec.js` at four workers; drive navigation off the returned urlKey (LIN-4658).
+- A route a signed-out visitor can reach needs a row with its reason in `tests/unit/lib/signed-out-routes.js`, or
+  `tests/unit/lin-4640-signed-out-route-census.test.js` fails: it boots `server.js`, probes every registered route with
+  no session (and another account's cookie on each workspace key) and fails on any undecided route. Access is decided
+  per handler, so that table is the only list of what is open, and the allow-list a default-deny would start from. A
+  handler that names a workspace looks it up in the session before acting on either branch: `/remove` once tore down
+  the caller's own only workspace whatever key was named (LIN-4640).
