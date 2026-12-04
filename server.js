@@ -68,7 +68,7 @@ import { createWorkspaceOwnerCheck } from './lib/workspace-owner.js'
 import { createRunControlsResolver, setRunControlsResolver, requestFeatureFlags, resolveRunControls } from './lib/run-controls.js'
 import { OwnerCredentialStore } from './lib/owner-credential-store.js'
 import { ConnectionStore } from './lib/connection-store.js'
-import { createHydrationMiddleware, createConnectionRefresher, createConnectionAccess, createSweepConnectionDataLoader, rehydrateAfterRefresh, rehydrateBindingAfterRefresh, createAuthorizedAccountConnectionReader, createInstallationTokenResolver, createReferentHolderReader, heldConnectionCredentials, connectionBackedWritesEnabled, convertToConnectionBacked, CONNECTION_RETRY_TITLE, CONNECTION_RETRY_MESSAGE } from './lib/connection-credential.js'
+import { createHydrationMiddleware, createConnectionRefresher, createConnectionAccess, createCredentialReadability, createSweepConnectionDataLoader, rehydrateAfterRefresh, rehydrateBindingAfterRefresh, createAuthorizedAccountConnectionReader, createInstallationTokenResolver, createReferentHolderReader, heldConnectionCredentials, connectionBackedWritesEnabled, convertToConnectionBacked, CONNECTION_RETRY_TITLE, CONNECTION_RETRY_MESSAGE } from './lib/connection-credential.js'
 import { createUrlKeyHolderFinder } from './lib/urlkey-holders.js'
 import { createWorkspaceUrlKeyResolver } from './lib/workspace-urlkey.js'
 import { createSecondaryBindingRemint } from './lib/connection-secondary-remint.js'
@@ -135,7 +135,7 @@ import { renderLandingPage } from './lib/render-landing.js'
 import { parseLandingPage } from './lib/parse-landing.js'
 import { refreshAccessToken, isDefinitiveRevocation, isTransientRefreshFailure } from './lib/token-refresh.js'
 import { getActiveWorkspace, getWorkspaceByUrlKey, validateWorkspaceUrlKey, removeWorkspace, saveSession, applyAccessTokenToWorkspace, getWorkspaceToken, getWorkspaceTokenExpiry, getBindingsForWorkspace, getBindingCallScope, getBindingCredentials, getWorkspaceCallScope, linkProvider, unlinkProvider, setActiveProvider, remintActiveCredential, isActiveBinding, normalizeProvider, normalizeProviderName, matchTeamId, isPersistableTeamRef, sameKindSourceBound, oneSourcePerKindMessage } from './lib/workspace.js'
-import { REFRESH_STRATEGY, refreshDeclarationFor, relinkNotice } from './lib/refresh-strategy.js'
+import { REFRESH_STRATEGY, RELINK_CAUSE, refreshDeclarationFor, relinkNotice } from './lib/refresh-strategy.js'
 import { refreshJiraAccessToken, isJiraOAuthConfigured } from './lib/providers/jira/oauth.js'
 import { createWorkspaceRoutes } from './routes/workspace.js'
 import { createHeldConnectionRoutes } from './routes/held-connection.js'
@@ -1423,9 +1423,22 @@ function refreshExchangeFor(provider) {
  * (LIN-1887 Steps 1/7, G3). The copy and action link are provider- and
  * auth-shape-parameterised in lib/refresh-strategy.js; a `local` workspace must
  * never be told to reconnect Jira.
+ *
+ * LIN-4672: `sendUnreadableCredentialNotice` is the same response for one cause: the active binding's stored
+ * credential is missing or does not open. It says so and signs in again at the provider, instead of pointing back
+ * into the failing workspace. (A separate function, not a parameter: `sendRelinkNotice`'s text is a slice anchor.)
  */
 function sendRelinkNotice(workspace, res) {
   const notice = relinkNotice(workspace)
+  const html = renderErrorPage(notice.title, notice.message, {
+    action: notice.action,
+    actionUrl: notice.actionUrl
+  })
+  return res.status(401).send(html)
+}
+
+function sendUnreadableCredentialNotice(workspace, res) {
+  const notice = relinkNotice(workspace, { cause: RELINK_CAUSE.NO_READABLE_CREDENTIAL })
   const html = renderErrorPage(notice.title, notice.message, {
     action: notice.action,
     actionUrl: notice.actionUrl
@@ -1445,10 +1458,6 @@ async function ensureValidToken(req, res, next) {
   // PAT tokens never expire — skip refresh
   if (workspace.isPAT) return next()
 
-  // Check if token needs refresh (5-minute buffer)
-  const needsTokenRefresh = getWorkspaceTokenExpiry(workspace) - Date.now() < TOKEN_REFRESH_BUFFER_MS
-  if (!needsTokenRefresh) return next()
-
   // LIN-1887 Step 1: ONE provider-declared strategy, read by BOTH refresh
   // dispatches (this one and handleUnauthorizedError's ladder). See
   // lib/refresh-strategy.js for why the two had to converge — "everything that
@@ -1462,6 +1471,29 @@ async function ensureValidToken(req, res, next) {
   // through the Connection, not the legacy session/durable path, and its
   // LIN-2097 gate is keyed on the connection.
   const connectionId = activeConnectionIdForWorkspace(workspace)
+
+  // LIN-4672: the request gate. A connection-backed Linear or Jira binding whose Connection credential does not open
+  // is hydrated WITHOUT a token on every request, and its expiry (not sealed) still reads in the future. Without this,
+  // Jira fails inside its provider client with a plain error and every page draws the generic upstream page; Linear
+  // only reaches the 401 ladder because Linear answers a request with no token with a 401. So ask, once, when the
+  // token is absent (an in-memory test: a healthy request pays no store read):
+  //   - nothing usable or renewable stored -> the credential notice, here, before any route runs;
+  //   - the refresh record reads (only the Connection's mirror does not) -> an absent token counts as needing a
+  //     refresh, which re-mints the mirror (today `undefined - now` is NaN, so nothing would ever repair it);
+  //   - unknown (a read failed, or the Connection is not this owner's) -> as before.
+  let tokenAbsentButRenewable = false;
+  if (connectionId && declaration.strategy === REFRESH_STRATEGY.OAUTH_REFRESH && !getWorkspaceToken(workspace)) {
+    const readability = await credentialReadability(workspace, req.session.accountId);
+    if (readability === 'unreadable') {
+      console.error(`No readable stored credential for workspace ${workspace.id} (provider=${provider}); showing the re-link notice`);
+      return sendUnreadableCredentialNotice(workspace, res);
+    }
+    tokenAbsentButRenewable = readability === 'readable';
+  }
+
+  // Check if token needs refresh (5-minute buffer)
+  const needsTokenRefresh = tokenAbsentButRenewable || getWorkspaceTokenExpiry(workspace) - Date.now() < TOKEN_REFRESH_BUFFER_MS
+  if (!needsTokenRefresh) return next()
 
   // `none` is the fail-safe: no refresh, and — the part that makes it a genuine
   // fail-safe rather than a delay — no removal, no eviction, no session
@@ -1619,6 +1651,16 @@ async function ensureValidToken(req, res, next) {
     // and leave the credential, the workspace, and the session untouched.
     if (isTransientRefreshFailure(error)) {
       return res.status(503).send(renderSourceErrorPage(error, workspace, { ref, relink: relinkNotice }))
+    }
+
+    // LIN-4672: a refresh that found NO credential to refresh (the plain `No durable ...` / `No connection credential
+    // ...` throws above, a null from a refresh that had nothing to read) is not a revocation and says nothing about
+    // what the provider granted: the stored credential is missing or does not open (LIN-4661). Ask the stores, not the
+    // message. Unreadable -> the credential notice, workspace and session kept, nothing deleted, instead of removing
+    // the workspace below. A readable store, a failed read or a revocation falls through to the old handling.
+    if (declaration.strategy === REFRESH_STRATEGY.OAUTH_REFRESH && !isDefinitiveRevocation(error)
+      && await credentialReadability(workspace, req.session.accountId) === 'unreadable') {
+      return sendUnreadableCredentialNotice(workspace, res)
     }
 
     // LIN-1887 Step 1: a failed refresh may only tear the workspace down for a
@@ -2482,6 +2524,14 @@ async function handleUnauthorizedError(workspace, session, teamId, assigneeState
     } catch (refreshError) {
       const ref = errorReference();
       console.error('Connection refresh failed after 401:', refreshError, `[ref ${ref}]`);
+      // LIN-4672: neither a revocation nor a transient failure: the refresh found nothing to refresh. If the stores say
+      // the credential is missing or does not open, say THAT (401, workspace kept) rather than answer the generic 503
+      // page below, which names no cause and links back into the workspace. A readable store or an unreadable read
+      // falls through unchanged.
+      if (!isDefinitiveRevocation(refreshError) && !isTransientRefreshFailure(refreshError)
+        && await credentialReadability(workspace, session.accountId) === 'unreadable') {
+        return sendUnreadableCredentialNotice(workspace, res);
+      }
       if (isDefinitiveRevocation(refreshError)) {
         await releaseConnectionCredential({ connectionStore, ownerCredentialStore, workspace, provider, scope: workspace.activeBinding.scope, mode: 'revoke', evict: evictReferentFor(session.accountId) });
       }
@@ -2512,6 +2562,11 @@ async function handleUnauthorizedError(workspace, session, teamId, assigneeState
     } catch (refreshError) {
       const ref = errorReference();
       console.error('Token refresh failed after 401:', refreshError, `[ref ${ref}]`);
+      // LIN-4672: as in the connection arm above: the record vanished or does not open -> the credential notice.
+      if (!isDefinitiveRevocation(refreshError) && !isTransientRefreshFailure(refreshError)
+        && await credentialReadability(workspace, session.accountId) === 'unreadable') {
+        return sendUnreadableCredentialNotice(workspace, res);
+      }
       // Step 7's invariant, enforced by the declaration rather than by a
       // provider name: a failed refresh may only tear the workspace down for a
       // provider that declares it. A failed Jira refresh degrades to the same
@@ -2545,19 +2600,18 @@ async function handleUnauthorizedError(workspace, session, teamId, assigneeState
     }
   }
 
-  // LIN-1887: no durable record AND the provider declares its failures
-  // destructive — the workspace is genuinely disconnected, so remove it. The
-  // durable delete here is a no-op (nothing to delete), and leaving
-  // `deleteDurable` at its default keeps this path byte-equivalent for Linear.
+  // LIN-1887: no durable record. A non-destructive provider stops at the re-link
+  // page. This is the line a Basic-auth Jira workspace lands on (it has no durable
+  // record at all), so LIN-1885's non-destructive guarantee is preserved by the
+  // declaration rather than by a hard-coded `provider === 'jira'` branch above.
+  // Until LIN-4672 a destructive provider (Linear) removed the workspace here
+  // (LIN-1545/LIN-1524: "genuinely disconnected"); it no longer does, see below.
   //
-  // A non-destructive provider stops at the re-link page instead. This is the
-  // line a Basic-auth Jira workspace lands on (it has no durable record at all),
-  // so LIN-1885's non-destructive guarantee is preserved by the declaration
-  // rather than by a hard-coded `provider === 'jira'` branch above.
-  if (!declaration.destructiveOnFailure) {
-    return sendRelinkNotice(workspace, res);
-  }
-  return handleWorkspaceRemoval(session, workspace.id, res);
+  // LIN-4672: a miss here (the read above found no record with a refresh token: absent, or it did not open, or a
+  // legacy session with no accountId) is "no readable credential", not a revocation, so it no longer removes the
+  // workspace. Linear keeps it and shows the credential notice, and so does a Jira OAuth binding. A Jira Basic
+  // binding never had a durable record, so `relinkNotice` keeps its generic Basic copy for it.
+  return sendUnreadableCredentialNotice(workspace, res);
 }
 
 /**
@@ -3013,6 +3067,13 @@ function activeConnectionIdForWorkspace(workspace) {
 // `readConnectionsByReferent` / `getByConnection` call lives there (D6(b′)) and
 // the protected modules import none of it. Injected into resolveWorkspaceAccess
 // and ensureValidToken below.
+// LIN-4672: the one read that says whether the active binding's stored credential can be used or renewed. The request
+// gate and both failure ladders below ask it, so they agree on "unreadable" (see createCredentialReadability).
+const credentialReadability = createCredentialReadability({
+  connectionStore,
+  ownerCredentialStore,
+  resolveCanonicalAccountId: (id) => accountStore.resolveCanonicalAccountId(id),
+});
 const connectionAccess = createConnectionAccess({
   connectionStore,
   ownerCredentialStore,

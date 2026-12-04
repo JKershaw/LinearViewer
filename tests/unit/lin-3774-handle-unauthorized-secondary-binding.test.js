@@ -37,6 +37,7 @@ import { errorReference, isAuthError } from '../../lib/errors.js';
 import { liveConsoleOn } from '../../lib/run-controls.js';
 import { buildHomeView } from '../../lib/home-view.js';
 import { renderDashboardAfterRefresh as renderRefreshedDashboard } from '../../lib/dashboard-refresh.js';
+import { withCredentialReadability } from './helpers/credential-readability-world.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SERVER_SRC = readFileSync(join(__dirname, '../../server.js'), 'utf8');
@@ -145,6 +146,7 @@ function harness({ degraded = [], remintFails = false, fetchThrows = null, fetch
     evictAllWorkspaceTokens: () => {},
     evictWorkspaceToken: () => {},
   });
+  withCredentialReadability(context);
   // The render tail is lib/dashboard-refresh.js (LIN-4016): the handler calls it by name, as server.js does, so the
   // name is bound here to the real function over this context's fakes.
   context.renderDashboardAfterRefresh = (workspace, session, teamId, assigneeState, openRouterSource, res) => renderRefreshedDashboard({

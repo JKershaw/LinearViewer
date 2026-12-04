@@ -28,6 +28,7 @@ import vm from 'node:vm';
 import { removeWorkspace, normalizeProvider, getWorkspaceTokenExpiry } from '../../lib/workspace.js';
 import { renderSourceErrorPage } from '../../lib/render-pages.js';
 import { errorReference } from '../../lib/errors.js';
+import { withCredentialReadability } from './helpers/credential-readability-world.js';
 import { REFRESH_STRATEGY, refreshDeclarationFor, refreshStrategyFor, relinkNotice } from '../../lib/refresh-strategy.js';
 import { TokenRefreshError } from '../../lib/token-refresh.js';
 import { fingerprintCredential } from '../../lib/credential-diagnostics.js';
@@ -69,7 +70,7 @@ function makeContext({ workspace, extraWorkspaces = [], durableRecord = null, ca
     destroy(cb) { calls.sessionDestroyed = true; cb(null); },
   };
 
-  return vm.createContext({
+  const context = vm.createContext({
     // Real: the declaration table under test, plus the genuine session mutation
     // and the genuine retryable-503 response.
     REFRESH_STRATEGY,
@@ -163,6 +164,8 @@ function makeContext({ workspace, extraWorkspaces = [], durableRecord = null, ca
     console: { log() {}, warn() {}, error: (...a) => { calls.errorLogs.push(a); } },
     __session: session,
   });
+  // LIN-4672: the readability check and cause notice the sliced bodies now call (the real check, over this context's fakes).
+  return withCredentialReadability(context);
 }
 
 function freshCalls() {
@@ -218,6 +221,26 @@ async function runReactive(opts) {
   const fn = vm.runInContext(script, context);
   await fn(opts.workspace, context.__session, 'team-1', { selectedAssignee: 'all', resolvedAssigneeName: null }, null, res);
   return { calls, res, session: context.__session };
+}
+
+/**
+ * LIN-4672: the reactive ladder with a refresh that comes back DEFINITIVELY revoked. The real `handleTokenRefreshAndRetry`
+ * is not sliced here, so the fake throws what its seam would: the one path left that removes a Linear workspace.
+ */
+async function runReactiveRevoked({ workspace }) {
+  const calls = freshCalls();
+  const ctx = makeContext({ workspace, durableRecord: { refreshToken: 'RT', provider: 'linear' }, definitiveRevocation: true, calls });
+  ctx.handleTokenRefreshAndRetry = async () => { throw new TokenRefreshError('invalid_grant', 'EXPIRED'); };
+  const res = { statusCode: 200, body: null, status(c) { this.statusCode = c; return this; }, send(p) { this.body = p; return this; }, redirect(t) { this.body = `redirect:${t}`; return this; } };
+  const fn = vm.runInContext([
+    handleWorkspaceRemovalSrc(),
+    handleUnauthorizedErrorSrc(),
+    sliceBetween('const REFRESH_EXCHANGES = {', '\n/**\n * Render the non-destructive'),
+    sliceBetween('function sendRelinkNotice(workspace, res) {', '\n/**\n * Middleware to ensure access token is valid'),
+    'handleUnauthorizedError',
+  ].join('\n'), ctx);
+  await fn(workspace, ctx.__session, 'team-1', { selectedAssignee: 'all', resolvedAssigneeName: null }, null, res);
+  return { calls, res, session: ctx.__session };
 }
 
 const expired = (over) => ({ id: 'w-x', urlKey: 'acme', tokenExpiresAt: Date.now() - 10_000, ...over });
@@ -314,10 +337,25 @@ describe('LIN-1887 Step 1(a) — proactive: a jira workspace never reaches Linea
     assert.equal(calls.nextCalled, true);
   });
 
-  test('(b) Linear’s removal-on-missing-credential semantics are unchanged', async () => {
+  test('LIN-4672: a Linear workspace whose refresh finds NO READABLE credential is kept and shown the credential notice (it was removed)', async () => {
     const workspace = expired({ provider: 'linear' });
-    const { calls, session } = await runProactive({ workspace, refreshResult: null });
-    assert.equal(session.workspaces.length, 0, 'a Linear workspace with no refreshable credential IS disconnected');
+    // The refresh seam answers null and the store holds no record that opens: absent, or sealed for somewhere else.
+    const { calls, session, res } = await runProactive({ workspace, refreshResult: null, durableRecord: null });
+    assert.equal(session.workspaces.length, 1, 'no readable credential says nothing about what Linear granted: the workspace stays');
+    assert.equal(calls.sessionDestroyed, false);
+    assert.deepEqual(calls.evictions, []);
+    assert.deepEqual(calls.durableDeletes, []);
+    assert.deepEqual(calls.durableDeleteAlls, []);
+    assert.equal(res.statusCode, 401);
+    assert.equal(calls.renderErrorPage[0].title, 'Credential Not Readable');
+    assert.equal(calls.renderErrorPage[0].opts.actionUrl, '/auth/linear');
+    assert.equal(calls.nextCalled, false);
+  });
+
+  test('LIN-4672: the same null refresh with a READABLE record behaves as before: the workspace is removed (the guard keys on the read, not on the null)', async () => {
+    const workspace = expired({ provider: 'linear' });
+    const { calls, session } = await runProactive({ workspace, refreshResult: null, durableRecord: { refreshToken: 'R0', provider: 'linear' } });
+    assert.equal(session.workspaces.length, 0);
     assert.equal(calls.sessionDestroyed, true);
     assert.deepEqual(calls.evictions, ['acme']);
   });
@@ -416,14 +454,17 @@ describe('LIN-1887 Step 1(c) — reactive: a `none` provider survives its first 
     assert.equal(res.statusCode, 401);
   });
 
-  test('(b) Linear’s reactive ladder is unchanged: refresh when there is a durable record, remove when there is not', async () => {
+  test('(b) Linear’s reactive ladder: refresh when there is a durable record, the credential notice (no removal) when there is not', async () => {
     const withRecord = await runReactive({ workspace: { id: 'w-x', urlKey: 'acme', provider: 'linear' }, durableRecord: { refreshToken: 'R0', provider: 'linear' } });
     assert.equal(withRecord.calls.tokenRefreshAndRetry, 1);
     assert.deepEqual(withRecord.calls.durableGets, ['linear']);
 
+    // LIN-4672: no durable record is no READABLE credential, not a revocation: the workspace is kept and the person is told.
     const without = await runReactive({ workspace: { id: 'w-x', urlKey: 'acme', provider: 'linear' }, durableRecord: null });
-    assert.equal(without.session.workspaces.length, 0, 'no durable record → genuinely disconnected → removed');
-    assert.equal(without.calls.sessionDestroyed, true);
+    assert.equal(without.session.workspaces.length, 1, 'no readable credential → kept');
+    assert.equal(without.calls.sessionDestroyed, false);
+    assert.equal(without.res.statusCode, 401);
+    assert.equal(without.calls.renderErrorPage[0].title, 'Credential Not Readable');
   });
 
   test('(b) a LEGACY providerless 401 still takes the Linear ladder', async () => {
@@ -439,7 +480,8 @@ describe('LIN-1887 Step 1(c) — reactive: a `none` provider survives its first 
   });
 
   test('whole-workspace removal deletes EVERY partition (N2)', async () => {
-    const { calls } = await runReactive({ workspace: { id: 'w-x', urlKey: 'acme', provider: 'linear' }, durableRecord: null });
+    // LIN-4672: a missing record no longer removes the workspace; a definitive revocation still does.
+    const { calls } = await runReactiveRevoked({ workspace: { id: 'w-x', urlKey: 'acme', provider: 'linear' } });
     assert.deepEqual(calls.durableDeleteAlls, [['acct-1', 'acme']], 'a single-partition delete here would orphan the sibling');
   });
 });
@@ -575,14 +617,22 @@ describe('LIN-3619 — workspace-removal revocation on the involuntary paths', (
 
   test('proactive: a non-definitive failure that still removes the workspace keeps today\'s behaviour (no revoke)', async () => {
     // Documented divergence from the reactive path (LIN-3619 open question).
-    const { calls, session } = await runProactive({ workspace: expired({ provider: 'linear' }), definitiveRevocation: false, refreshResult: () => { throw new Error('rotate/save failed'); } });
+    // LIN-4672: with a READABLE record (LIN-4672 keeps the workspace only when nothing readable is stored).
+    const { calls, session } = await runProactive({ workspace: expired({ provider: 'linear' }), definitiveRevocation: false, durableRecord: { refreshToken: 'R0', provider: 'linear' }, refreshResult: () => { throw new Error('rotate/save failed'); } });
     assert.equal(session.workspaces.length, 0);
     assert.deepEqual(calls.revokes, []);
   });
 
-  test('reactive: no durable record on a destructive provider removes the workspace and revokes', async () => {
-    const { calls } = await runReactive({ workspace: { id: 'w-x', urlKey: 'acme', provider: 'linear' }, durableRecord: null });
+  test('reactive: a definitive revocation on a destructive provider removes the workspace and revokes', async () => {
+    const { calls } = await runReactiveRevoked({ workspace: { id: 'w-x', urlKey: 'acme', provider: 'linear' } });
     assert.deepEqual(calls.revokes, expectedRevoke);
+  });
+
+  test('LIN-4672 reactive: no readable durable record keeps the workspace and revokes nothing', async () => {
+    const { calls, session } = await runReactive({ workspace: { id: 'w-x', urlKey: 'acme', provider: 'linear' }, durableRecord: null });
+    assert.equal(session.workspaces.length, 1);
+    assert.deepEqual(calls.revokes, []);
+    assert.deepEqual(calls.durableDeleteAlls, []);
   });
 
   test('reactive: a GitHub-family re-mint failure removes the workspace without revoking (deleteDurable=false)', async () => {

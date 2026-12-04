@@ -343,6 +343,10 @@
     "disposition": "not-state",
     "why": "Its factory keeps no empty Map, Set or WeakMap of its own (census scan, factory-level)."
   },
+  "server.js::credentialReadability": {
+    "disposition": "not-state",
+    "why": "Its factory (createCredentialReadability, lib/connection-credential.js) keeps no Map, Set or WeakMap: each call is a fresh read of the binding's own stores (LIN-4672)."
+  },
   "server.js::dashboardTaskDoneCache": {
     "disposition": "registered",
     "holder": "task-done:dashboard"

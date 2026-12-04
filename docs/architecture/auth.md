@@ -13,6 +13,12 @@ GET /logout          → Destroy session, redirect to login
 - Sessions stored in MongoDB (production) or MangoDB file-based storage (development)
 - Tokens expire after 24 hours (with automatic refresh)
 - State parameter validated to prevent CSRF
+- A workspace whose stored credential does not open (LIN-4661 reads it as absent) or is missing, Linear or Jira, gets a 401 page that says so
+  and offers the provider's sign-in (`/auth/linear`, or the Jira OAuth add), never a link back into the workspace
+  (`relinkNotice` with `RELINK_CAUSE.NO_READABLE_CREDENTIAL`, `lib/refresh-strategy.js`). The verdict is `credentialReadability`
+  (`lib/connection-credential.js`): checked at the request gate when a refreshable connection-backed workspace has no token, and at
+  each refresh failure that is not a revocation or a transient fault. Signing in again rewrites the credential. Every error page a
+  signed-in person can reach carries Sign out (`[data-testid="frame-sign-out"]` in the public band, `lib/components/frame.js`).
 
 ### Personal Access Token (PAT) Mode
 

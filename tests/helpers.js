@@ -154,6 +154,8 @@ export const SELECTORS = {
     publicBrand: '[data-testid="frame-public-band"] [data-testid="rail-brand"]',
     signIn: '[data-testid="frame-sign-in"]',
     openWorkspace: '[data-testid="frame-open-workspace"]',
+    /** LIN-4672: the signed-in band's Sign out, on every page the public frame draws (the error pages among them). */
+    signOut: '[data-testid="frame-sign-out"]',
   },
   /** LIN-4562: the search page (lib/render-search.js). */
   search: {
