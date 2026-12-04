@@ -1,7 +1,8 @@
 /**
  * LIN-4562: `searchTasks` (lib/home-rows.js), the search page's reader. It finds tasks in the workspace’s active projects: done work
  * and every project included, open first, then done (most recently finished first), each once, capped. LIN-4563 retired
- * Home's own in-page search (`searchRows`, the `search` fold kind): this is the one search.
+ * Home's own in-page search (`searchRows`, the `search` fold kind): this is the one search. (LIN-4650's Home filter only
+ * narrows the rows already drawn, in the browser, public/home-filter.js; it searches nothing.)
  *
  * Witness: before this reader, the only search (Home's) dropped "Finished item 42" (done) entirely; the done-task test
  * here is the case it could not answer.

@@ -24,7 +24,9 @@
    *   opened-fold      a "show N more" list the reader opened is in the desk (the list does not survive a swap)
    *   focus            focus is in a field of the desk. A clicked row (tabindex=0) is not a field, so it does not block.
    *   input            a question card in the desk holds the reader's place: typed text, focus, or an answer in flight
-   * (LIN-4563: the in-page search, which hid the desk behind its results, retired; search is its own page.)
+   * (LIN-4563: the in-page search panel, which hid the desk behind its results, retired; search is its own page.
+   * LIN-4650's filter is driven by the rail's field, outside the desk, so typing in it holds no swap: the filter
+   * re-applies to the swapped rows, public/home-filter.js.)
    * @param {{dispatchesInFlight?: number, sections?: Array<object>}} facts
    * @returns {string|null}
    */
