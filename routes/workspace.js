@@ -3,6 +3,7 @@
  * Handles creating local workspaces and removing workspaces.
  */
 import { Router } from 'express'
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit'
 import { randomUUID } from 'node:crypto'
 import { removeWorkspace, removingEndsSession, upsertWorkspace, saveSession, getActiveWorkspace, getWorkspaceByUrlKey, validateWorkspaceUrlKey, linkProvider } from '../lib/workspace.js'
 import { establishAccount, clearUnresolvableAccountSession } from '../lib/account-session.js'
@@ -12,6 +13,59 @@ import { releaseConnectionCredential } from '../lib/connection-lifecycle.js'
 import { resolveKeyOrRespond } from '../lib/workspace-urlkey.js'
 import { renderErrorPage } from '../lib/render-pages.js'
 import { starterSeed } from '../lib/starter-seed.js'
+import { isTestMode } from '../lib/deployment-mode.js'
+import { verifyFormNonce, formNonceSecret, WORKSPACE_NEW_NONCE_PURPOSE } from '../lib/form-nonce.js'
+import { crossSiteRefusalReason } from '../lib/cross-site-post.js'
+
+/** LIN-4687: workspaces one address may create in an hour. */
+export const WORKSPACE_CREATIONS_PER_HOUR = 5
+
+/**
+ * LIN-4687: the per-address limiter on `POST /workspace/new`, the same shape as
+ * `createEmailSendLimiter` (routes/email-auth.js). Keyed by the address as
+ * `trust proxy` 1 reports it (`server.js`); an IPv6 address counts by its /64,
+ * through the library's v8 key helper, so one host's addresses are one key. The
+ * budget is per process, as for email sends. `skip` defaults to the one
+ * test-relaxation predicate (`isTestMode`, lib/deployment-mode.js, LIN-4679),
+ * read per request.
+ */
+export function createWorkspaceCreationLimiter({ skip = () => isTestMode() } = {}) {
+  return rateLimit({
+    windowMs: 60 * 60 * 1000,
+    limit: WORKSPACE_CREATIONS_PER_HOUR,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => ipKeyGenerator(req.ip, 64),
+    message: 'Too many workspaces created from this address, please try again later',
+    // The reason only, never the address.
+    handler: (req, res, next, options) => {
+      console.warn('[workspace-new] refused: per-ip-limit')
+      res.status(options.statusCode).type('text/plain').send(options.message)
+    },
+    skip,
+  })
+}
+export const workspaceCreationLimiter = createWorkspaceCreationLimiter()
+
+/**
+ * LIN-4687: the least time between rendering the form and posting it. A person
+ * takes longer; a script posting a nonce the instant it fetched one does not.
+ * 0 in test mode (`isTestMode`, LIN-4679), as for the email send's form age.
+ */
+export const WORKSPACE_NEW_MIN_FORM_MS = 1000
+const defaultMinFormMs = () => (isTestMode() ? 0 : WORKSPACE_NEW_MIN_FORM_MS)
+
+// One page for every refusal before the create: it does not say which check
+// failed (the log does), and it offers the way back to a fresh form.
+function refuseCreate(res, reason) {
+  console.warn(`[workspace-new] refused: ${reason}`)
+  res.set('Cache-Control', 'no-store')
+  return res.status(403).send(renderErrorPage(
+    'Please try again',
+    'This form has expired or was sent from another site, so no workspace was made. Reload the page and try again.',
+    { action: 'Back to Harbour', actionUrl: '/', testId: 'workspace-new-refused' }
+  ))
+}
 
 /**
  * Create workspace management routes.
@@ -23,11 +77,34 @@ import { starterSeed } from '../lib/starter-seed.js'
  * @param {import('../lib/owner-credential-store.js').OwnerCredentialStore} [deps.ownerCredentialStore] - LIN-1523: durable owner-credential store. Deleted alongside the LIN-1507 cache eviction on disconnect — a cache is not a grant, but a disconnected workspace's durable credential must not outlive the disconnect either.
  * @param {import('../lib/workspace-store.js').WorkspaceStore} [deps.workspaceStore] - LIN-3700: write-only urlKey registry. No default: absent is a logged skip.
  * @param {function(Object): Promise<Object>} [deps.resolveWorkspaceUrlKey] - LIN-3382: the one urlKey resolver (lib/workspace-urlkey.js). NO default: `POST /workspace/new` fails closed (503 retry page, nothing written) without it.
+ * @param {Function} [deps.creationLimiter] - LIN-4687: the per-address limiter; defaults to the module-scope {@link workspaceCreationLimiter} (one process-global budget).
+ * @param {string} [deps.nonceSecret] - LIN-4687: the form-nonce secret; defaults to the session secret (lib/form-nonce.js `formNonceSecret`), read per request.
+ * @param {() => number} [deps.now] - LIN-4687: clock for nonce ages (tests).
+ * @param {number} [deps.minFormMs] - LIN-4687: least form age; defaults to {@link WORKSPACE_NEW_MIN_FORM_MS}, 0 in test mode, read per request.
  * @param {function({urlKey: string, workspaceId: string, accountId: string}): Promise<Object>} [deps.revokeWorkspaceArtifacts] - LIN-3421: `createWorkspaceRemovalRevoker(...).revoke`. Revokes the removing account's own proxy tokens, dispatch tokens and `/t/` links for the key, beside each `deleteAll`. Absent = nothing extra revoked (like `ownerCredentialStore`).
  * @returns {Router} Express router
  */
-export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspaceStore, evictWorkspaceToken, ownerCredentialStore, connectionStore, resolveWorkspaceUrlKey, revokeWorkspaceArtifacts, workspaceStore } = {}) {
+export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspaceStore, evictWorkspaceToken, ownerCredentialStore, connectionStore, resolveWorkspaceUrlKey, revokeWorkspaceArtifacts, workspaceStore, creationLimiter = workspaceCreationLimiter, nonceSecret, now = Date.now, minFormMs } = {}) {
   const router = Router()
+
+  // LIN-4687: the checks before a create, cheapest first, each before anything
+  // is read or written. A refusal touches neither the session nor a store, so
+  // with `saveUninitialized:false` it saves no session row and sets no cookie.
+  // The limiter runs last, so a cross-site or bad-nonce flood spends none of an
+  // address's budget (and costs one header read or one HMAC).
+  function refuseCrossSite(req, res, next) {
+    if (crossSiteRefusalReason(req)) return refuseCreate(res, 'cross-site')
+    next()
+  }
+  function requireFormNonce(req, res, next) {
+    const verdict = verifyFormNonce(WORKSPACE_NEW_NONCE_PURPOSE, req.body?.nonce, {
+      secret: nonceSecret ?? formNonceSecret(),
+      now: now(),
+    })
+    if (!verdict.ok) return refuseCreate(res, `nonce-${verdict.reason}`)
+    if (verdict.ageMs < (minFormMs ?? defaultMinFormMs())) return refuseCreate(res, 'nonce-too-fast')
+    next()
+  }
 
   /**
    * Create a new local-provider workspace (non-OAuth bootstrap).
@@ -37,8 +114,11 @@ export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspa
    * in a provider auth router. Builds the known local session shape (mirror of
    * the E2E harness: token === urlKey, never-expiring), seeds a minimal starter
    * project so the workspace is usable, sets it active, and redirects in.
+   *
+   * LIN-4687: only a same-origin POST carrying a valid form nonce reaches the
+   * per-address limiter, and only within its budget the handler.
    */
-  router.post('/workspace/new', async (req, res) => {
+  router.post('/workspace/new', refuseCrossSite, requireFormNonce, creationLimiter, async (req, res) => {
     const rawName = typeof req.body?.name === 'string' ? req.body.name.trim() : ''
     const name = rawName || 'Local Workspace'
 
