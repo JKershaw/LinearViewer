@@ -938,10 +938,12 @@ describe('LIN-2340 / LIN-4692 — where a multi-site pick parks its rotating ref
 });
 
 describe('LIN-2340 — the add-source 409 exit drops a carried token', () => {
-  // Since LIN-4692 a multi-site add-source pick genuinely carries the token;
-  // the explicit seed below is kept so each case states its premise rather
-  // than resting on the callback's gate.
-  const seedCarriedToken = (session) => { session.jiraPending.refreshToken = 'atlassian-refresh-ROTATING' };
+  // Since LIN-4692 a multi-site add-source pick genuinely carries the token,
+  // so each case asserts that premise instead of seeding it (LIN-2340 seeded
+  // it, standing in for a gate that did not yet park it on add-source).
+  const assertCarriedToken = (session) => {
+    assert.equal(session.jiraPending.refreshToken, 'atlassian-refresh-ROTATING', 'premise: the pick carries the refresh token');
+  };
 
   test('unknown-account 409: a carried token is dropped, and the stale accountId still cleared', async () => {
     const linearWs = { id: 'ws-1', urlKey: 'acme-linear', provider: 'linear', accessToken: 'linear-access', bindings: [{ provider: 'linear', scope: 'org-1', credentials: { token: 'linear-access' } }] };
@@ -955,7 +957,7 @@ describe('LIN-2340 — the add-source 409 exit drops a carried token', () => {
 
     await request(app, { path: '/auth/jira/oauth?mode=add-source&workspace=acme-linear' });
     await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
-    seedCarriedToken(session);
+    assertCarriedToken(session);
 
     const picked = await request(app, { method: 'POST', path: '/auth/jira/oauth/link', body: { cloudId: 'cid-2' } });
 
@@ -977,7 +979,7 @@ describe('LIN-2340 — the add-source 409 exit drops a carried token', () => {
 
     await request(app, { path: '/auth/jira/oauth?mode=add-source&workspace=acme-linear' });
     await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
-    seedCarriedToken(session);
+    assertCarriedToken(session);
 
     const picked = await request(app, { method: 'POST', path: '/auth/jira/oauth/link', body: { cloudId: 'cid-2' } });
 
@@ -992,7 +994,7 @@ describe('LIN-2340 — the add-source 409 exit drops a carried token', () => {
 
     await request(app, { path: '/auth/jira/oauth?mode=add-source&workspace=acme-linear' });
     await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
-    seedCarriedToken(session);
+    assertCarriedToken(session);
 
     const picked = await request(app, { method: 'POST', path: '/auth/jira/oauth/link', body: { cloudId: 'cid-2' } });
 
@@ -1029,7 +1031,7 @@ describe('LIN-2642 — every exit that does not finish the pick drops jiraPendin
     const callback = await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
     assert.equal(callback.status, 200, 'the premise: two sites, so the pick is pending');
     assert.equal(session.jiraPending.accessToken, 'jira-access-1', 'and the pending pick holds the live access token');
-    if (mode === 'new') assert.equal(session.jiraPending.refreshToken, 'atlassian-refresh-ROTATING', 'and, on mode=new, the parked refresh token (LIN-1890 F3)');
+    assert.equal(session.jiraPending.refreshToken, 'atlassian-refresh-ROTATING', 'and the parked refresh token, on either mode (LIN-1890 F3, LIN-4692)');
     return app;
   }
 

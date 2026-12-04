@@ -763,14 +763,12 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
     if (!established.ok) {
       // This exit drops the WHOLE pending pick (`abandonPendingPick`), like every
       // sibling exit that answers without finishing it. History: LIN-2340 first
-      // dropped only `jiraPending.refreshToken` here as defence in depth — that
-      // token has exactly one writer in this file, gated on
-      // `mode === 'new' && sites.length > 1`, while this branch is reached only
-      // when `mode !== 'new'`, so it is normally absent here; the drop kept this
-      // exit from resting on a gate three hundred lines away. LIN-2642 widened it
-      // to the whole pick, which DOES hold a credential here — the short-lived
-      // access token — and also clears the refresh token wherever a relaxed gate
-      // could put one.
+      // dropped only `jiraPending.refreshToken` here as defence in depth, when
+      // only a `mode: 'new'` pick parked it; LIN-2642 widened the drop to the
+      // whole pick, which always holds a credential — the short-lived access
+      // token. Since LIN-4692 a multi-site add-source pick parks the rotating
+      // refresh token here too (the durable write waits for the accepted pick),
+      // so this drop is what keeps a refused pick from leaving it in the session.
       //
       // Unconditional, and above the identity clear. Token residue is a
       // different class from the stale-accountId one LIN-2300 closed on this
@@ -787,6 +785,10 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
 
     // LIN-3700: record {urlKey -> id, provider} in the registry, best-effort and write-only, straight after the refusal blocks and before the bind is persisted (see lib/workspace-registry.js).
     await recordWorkspace(workspaceStore, workspace)
+
+    // One expiry for the staged record and the binding, as the `mode: 'new'`
+    // arm shares `credentials.tokenExpiresAt` with `persistRefresh`.
+    const tokenExpiresAt = calculateExpiresAt(pending.expiresIn)
 
     // LIN-4692: the pick is accepted (no second source, the identity probe
     // passed, `establishAccount` resolved), so the rotating refresh token is
@@ -806,7 +808,7 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
         provider: 'jira',
         token: pending.accessToken,
         refreshToken,
-        tokenExpiresAt: calculateExpiresAt(pending.expiresIn),
+        tokenExpiresAt,
       })
     }
 
@@ -837,7 +839,7 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
       token: pending.accessToken,
       authType: 'oauth',
       cloudId: site.cloudId,
-      tokenExpiresAt: calculateExpiresAt(pending.expiresIn),
+      tokenExpiresAt,
     }
     const priorBinding = bindingShapeAt(workspace, 'jira', site.url)
     linkProvider(workspace, 'jira', site.url, oauthCredentials)
