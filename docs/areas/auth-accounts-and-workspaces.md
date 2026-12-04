@@ -38,3 +38,19 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
   loses its own CAS. Test it on `tests/fixtures/mango-tmpdir.js` behind the sealed collection in
   `tests/unit/lin-4659-revision-stamp-cas.test.js`, where a value filter cannot match; a byte-identity comparison
   ignores `stamp` like a timestamp (LIN-4659).
+- Pending OAuth pick state in the session (`jiraPending` in `routes/jira-auth.js`) is dropped whole on every exit that
+  answers without finishing the pick, through the one helper (`abandonPendingPick`). Dropping one field leaves a pick a
+  re-POST can resume with that field gone: a Jira login then finished with no durable refresh token (LIN-2642). A new
+  exit calls the helper, and a new test joins the per-exit block in `tests/unit/lin-1890-jira-entry-layer.test.js`.
+- A `sessions` row is read or written only through `lib/session-codec.js` (`readSessionRows`, `writeSessionContent`
+  and friends; `tests/unit/lin-4660-session-codec-census.test.js` fails on any other read or write). Keep each reader's
+  expiry rule: a sweep passes its tick time as `now`, and `resolveWorkspaceAccess` passes `includeExpired`, as it scanned
+  before. Several tests run server.js function bodies in a `node:vm` context with named collaborators
+  (`tests/unit/lin-3126-proxy-harness.js` and four more); a new name in those bodies must be injected there too, or
+  they fail with an unreachable store, not a missing name (LIN-4660). `sanitizeSessionForPersist` lives only in the
+  codec: a moved helper takes its importers with it, never a re-export left behind (the LIN-4660 leftovers pass).
+- Advice for a failed source names a control Settings › Sources really has, chosen by the provider's declared
+  `addProvider` facts, never by name: `sourceNoticeRemedy` (`lib/render.js`). Settings has no "reconnect" for a source,
+  Add refuses a second source of a kind, and re-linking a legacy binding keeps it legacy, so only Remove then Add
+  converts it (Linear's add makes a new workspace, so Linear gets Make active). LIN-3826 found the old notice naming
+  a control that does not exist; `tests/unit/lin-3826-legacy-secondary-remedy.test.js` checks the words against the page.

@@ -50,13 +50,14 @@ const STORE_ALLOWED_IMPORTERS = [
   // store INSTANCE is otherwise injected.
   'lib/connection-lifecycle.js',
 ];
-// LIN-3124 PR2 (S2/S8): the seam, imported by the server (hydration wiring) and
-// by the session store (the persist sanitizer). LIN-3124 PR3 checkpoint E (F1):
+// LIN-3124 PR2 (S2/S8): the seam, imported by the server (hydration wiring).
+// LIN-4660: the session store no longer imports it — the persist sanitizer moved
+// to the store-free session codec (lib/session-codec.js), its one home.
+// LIN-3124 PR3 checkpoint E (F1):
 // extended by EXACTLY the four modules holding the 10 `writeConnection`
 // conversion seams (auth ×2, GitHub install flow ×3, Jira ×4, merge ×1).
 const CREDENTIAL_ALLOWED_IMPORTERS = [
   'server.js',
-  'lib/session-store.js',
   'routes/auth.js',
   'lib/github-install-flow.js',
   'routes/jira-auth.js',

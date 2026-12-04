@@ -58,7 +58,8 @@
 - A test stub that routes Jira passes by JQL substring must test `assignee = currentUser()` first: the `mine` JQL
   carries `statusCategory != "Done"`, which misses `statusCategory = "Done"` only by its `!`, and a looser match would
   answer it as the done pass (`tests/unit/lin-4657-jira-own-tasks.test.js` `routingStub`). (LIN-4657.)
-- On Jira, "Me" is the signed-in person's stored sign-in name (the `displayName` Jira gave at sign-in) or nothing, never
-  `viewer()`: a Jira workspace's call scope is the credential holder's, so a viewer fallback hands a member who has no
-  stored name the holder's tasks under their own "Me". The row is offered exactly when that name exists. One rule for
-  Home, /backlog and the post-401 refresh: `meIsStoredNameOnly` and `canFilterByMeFor` in `server.js`. (LIN-4644.)
+- Jira "Me" is the stored sign-in name, offered only when it exists, never `viewer()` (the credential holder's):
+  `canFilterByMeFor`, `server.js`. (LIN-4644.)
+- A Jira status maps in one place, `jiraStatusToType` (`lib/providers/jira/index.js`): category first, refined only
+  within it by the status name and the resolution. The issue read, completedAt and `states()` all call it. Backlog and
+  canceled words live once, in `lib/providers/status-words.js`. (LIN-4642.)

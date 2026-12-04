@@ -56,8 +56,8 @@ import {
   createConnectionAccess,
   createSweepConnectionDataLoader,
   hydrateSession,
-  sanitizeSessionForPersist,
 } from '../../lib/connection-credential.js';
+import { sanitizeSessionForPersist } from '../../lib/session-codec.js';
 import { selectOwnerSessionRow, TOKEN_REFRESH_BUFFER_MS } from '../../lib/workspace-token-resolver.js';
 import { refreshOwnerWorkspaceToken } from '../../lib/workspace-token-refresh.js';
 import { runCredentialInvariantSweep } from '../../lib/credential-invariant-sweep.js';

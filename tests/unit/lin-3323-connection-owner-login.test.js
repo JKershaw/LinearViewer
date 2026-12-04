@@ -41,6 +41,7 @@ import { CREDENTIAL_LIFECYCLE_EVENT_KINDS } from '../../lib/credential-lifecycle
 import { workspaceTokenCacheKey, createWorkspaceTokenCache } from '../../lib/workspace-token-cache.js';
 import { createRejectedCredentialRegistry } from '../../lib/rejected-credentials.js';
 import { selectOwnerWorkspaceTokenExcludingSuperseded } from '../../lib/superseded-selection.js';
+import { readSessionRows } from '../../lib/session-codec.js';
 
 const SERVER_SRC = readFileSync(new URL('../../server.js', import.meta.url), 'utf8');
 function sliceServerFunction(name) {
@@ -113,6 +114,8 @@ function makeResolver(w, cache) {
     selectOwnerWorkspaceTokenExcludingSuperseded, rejectedCredentialRegistry: registry,
     accountStore: { resolveCanonicalAccountId: async (id) => id },
     sessionsCollection: { find: () => ({ toArray: async () => w.rows }) },
+    // LIN-4660: server.js reads session rows through the codec; the real reader over the fake collection.
+    readSessionRows,
     workspaceTokenCache: cache, ownerCredentialStore: { get: async () => null },
     refreshOnResolveGate: { shouldAttempt: () => false }, credentialLifecycleEventStore: lifecycle,
     attemptSuspectCredentialRefresh: async () => null, connectionAccess, Date,

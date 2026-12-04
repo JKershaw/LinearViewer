@@ -23,6 +23,7 @@ import { ensureIndexes, reportDeferredIndexes, scheduleDeferredIndexBuild } from
 import { runOwnerBackfill } from './lib/owner-backfill.js'
 import { Scheduler } from './lib/scheduler.js'
 import { MongoSessionStore } from './lib/session-store.js'
+import { readSessionRows, writeSessionContent } from './lib/session-codec.js'
 import { createSessionOptions, resolveSessionSecret, SESSION_TTL_SECONDS } from './lib/session-options.js'
 import { UserPreferencesStore, VALID_THEMES, setThemeCookie } from './lib/user-preferences.js'
 import { getWorkspaceOpenRouterKey as resolveOpenRouterKey, getUnattendedOpenRouterKey } from './lib/openrouter-key-resolver.js'
@@ -65,7 +66,7 @@ import { createWorkspaceOwnerCheck } from './lib/workspace-owner.js'
 import { createRunControlsResolver, setRunControlsResolver, requestFeatureFlags, resolveRunControls } from './lib/run-controls.js'
 import { OwnerCredentialStore } from './lib/owner-credential-store.js'
 import { ConnectionStore } from './lib/connection-store.js'
-import { sanitizeSessionForPersist, createHydrationMiddleware, createConnectionRefresher, createConnectionAccess, createSweepConnectionDataLoader, rehydrateAfterRefresh, rehydrateBindingAfterRefresh, createAuthorizedAccountConnectionReader, createInstallationTokenResolver, createReferentHolderReader, heldConnectionCredentials, connectionBackedWritesEnabled, convertToConnectionBacked, CONNECTION_RETRY_TITLE, CONNECTION_RETRY_MESSAGE } from './lib/connection-credential.js'
+import { createHydrationMiddleware, createConnectionRefresher, createConnectionAccess, createSweepConnectionDataLoader, rehydrateAfterRefresh, rehydrateBindingAfterRefresh, createAuthorizedAccountConnectionReader, createInstallationTokenResolver, createReferentHolderReader, heldConnectionCredentials, connectionBackedWritesEnabled, convertToConnectionBacked, CONNECTION_RETRY_TITLE, CONNECTION_RETRY_MESSAGE } from './lib/connection-credential.js'
 import { createUrlKeyHolderFinder } from './lib/urlkey-holders.js'
 import { createWorkspaceUrlKeyResolver } from './lib/workspace-urlkey.js'
 import { createSecondaryBindingRemint } from './lib/connection-secondary-remint.js'
@@ -2948,10 +2949,15 @@ app.use(createHeldConnectionRoutes({
 // leaving the row's existing `expires` — and so the session's original
 // 30-day-from-last-human-activity lifetime — untouched. This is the line that
 // keeps LIN-1373 inside LIN-1367's settled `(b)` envelope.
+//
+// LIN-4660: the write goes through the session codec's `writeSessionContent`
+// (lib/session-codec.js), which `$set`s ONLY `session` (never `expires`, never
+// an upsert) and stores the encoder's copy: it runs the LIN-3124 PR2 D1
+// backstop (sanitizeSessionForPersist: a connection-backed workspace never
+// persists a credential; a legacy shape is untouched) and never stores the
+// live session, which the headless refreshers keep using after this returns.
 function persistSessionRow(sid, session) {
-  // LIN-3124 PR2 (D1 backstop): a connection-backed workspace never persists a
-  // credential. A legacy shape is untouched, so this is a no-op today.
-  return sessionsCollection.updateOne({ _id: sid }, { $set: { session: sanitizeSessionForPersist(session) } });
+  return writeSessionContent(sessionsCollection, sid, session);
 }
 
 /**
@@ -3084,7 +3090,9 @@ async function resolveWorkspaceAccess(urlKey, ownerAccountId = UNSCOPED, { sourc
         urlKey,
         ownerAccountId,
         provider: cached.provider,
-        loadSessions: () => sessionsCollection.find({}).toArray(),
+        // LIN-4660: through the session codec. `includeExpired` keeps this
+        // scan exactly as it was (every row, expired-but-unswept included).
+        loadSessions: () => readSessionRows(sessionsCollection, { includeExpired: true }),
       });
       if (recovered) {
         workspaceTokenCache.set(cacheKey, { token: recovered.token, expiresAt: recovered.expiresAt, provider: recovered.provider, scope: recovered.scope });
@@ -3099,7 +3107,9 @@ async function resolveWorkspaceAccess(urlKey, ownerAccountId = UNSCOPED, { sourc
   // ownerAccountId (or owner-blind for UNSCOPED) via the pure selector.
   let connectionSummary = null;
   try {
-    const sessions = await sessionsCollection.find({}).toArray();
+    // LIN-4660: through the session codec; `includeExpired` keeps the scan
+    // exactly as it was (every row, expired-but-unswept included).
+    const sessions = await readSessionRows(sessionsCollection, { includeExpired: true });
 
     // LIN-3124 PR3 (D7/D12): connection-first arm. Owner-scoped only — an
     // UNSCOPED caller skips it entirely and runs the unchanged legacy scan

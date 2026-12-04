@@ -695,76 +695,13 @@ describe('LIN-2304 — Jira mode:new regenerate branch reaches the shared merge 
 
 // ---------------------------------------------------------------------------
 // LIN-1890 close-out — review F3: the carried refresh token on the FAILURE
-// exits.
-//
-// The multi-site `mode: 'new'` pick parks a rotating refresh token in the
-// session, and the deviation that allows it was accepted on a stated bound:
-// written once, read once, deleted on consumption. `finish()` only ever runs on
-// the success path, so before this the bound held there and nowhere else. Each
-// test below drives ONE exit that answers an error instead, and asserts the
-// value is gone — the distinguishing precondition in every case is `sites.length
-// > 1`, since a single-site grant never puts the token in the session at all.
-//
-// The abandoned pick is deliberately absent: it issues no request, so there is
-// no exit to test. That residue is documented in-tree rather than claimed away.
+// exits. The multi-site `mode: 'new'` pick parks a rotating refresh token in
+// the session on the bound "written once, read once, deleted on consumption",
+// and `finish()` only runs on success, so every exit that answers an error
+// instead must drop it too. LIN-2642 widened the drop to the whole pending pick;
+// its block below ("every exit that does not finish the pick drops jiraPending
+// whole") is the one owner of the per-exit tests, F3's included.
 // ---------------------------------------------------------------------------
-
-describe('LIN-1890 close-out (F3) — the carried refresh token is dropped on every error exit', () => {
-  /** Drive begin → callback with TWO sites, stopping at the pick page. */
-  async function pendingPick({ session, provider = fakeProvider(), stores = makeAccountStores() }) {
-    const app = makeApp({ session, store: makeStore(), provider, stores, fetches: stubs(TWO_SITES) });
-    await request(app, { path: '/auth/jira/oauth?mode=new' });
-    const callback = await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
-    assert.equal(callback.status, 200, 'the premise: two sites, so the token IS parked in the session');
-    assert.equal(session.jiraPending.refreshToken, 'atlassian-refresh-ROTATING');
-    return app;
-  }
-
-  const assertNoResidue = (session) => {
-    assert.equal(session.jiraPending?.refreshToken, undefined, 'the carried token is gone');
-    assert.equal(JSON.stringify(session).includes('atlassian-refresh-ROTATING'), false,
-      'and nothing else in the session kept a copy of it');
-  };
-
-  test('the unknown-site 400 — a forged cloudId does not leave the token parked', async () => {
-    const session = jiraOnlySession();
-    const app = await pendingPick({ session });
-    const forged = await request(app, { method: 'POST', path: '/auth/jira/oauth/link', body: { cloudId: 'cid-not-granted' } });
-    assert.equal(forged.status, 400);
-    assertNoResidue(session);
-  });
-
-  test('the identity-lookup 400 — a Jira /myself failure does not leave the token parked', async () => {
-    const session = jiraOnlySession();
-    const throwingProvider = { validateCredential: async () => { throw new Error('jira 500'); } };
-    const app = await pendingPick({ session, provider: throwingProvider });
-    const picked = await request(app, { method: 'POST', path: '/auth/jira/oauth/link', body: { cloudId: 'cid-2' } });
-    assert.equal(picked.status, 400);
-    assert.match(picked.text, /Authentication Failed/);
-    assertNoResidue(session);
-  });
-
-  test('the returning-container 409 — the one conflict exit that runs no regenerate', async () => {
-    // The `existing` branch answers 409 with the session fully intact (no
-    // regenerate to wipe it), which is what makes it the exit where residue
-    // would actually persist.
-    const session = makeSession({
-      accountId: 'acct-A',
-      workspaces: [{ id: `jira:${MYSELF.accountId}`, urlKey: jiraKeyFor('cid-2'), provider: 'jira', bindings: [] }],
-    });
-    const stores = makeAccountStores();
-    stores.accountStore.findAccountByIdentity = async () => ({ _id: 'acct-B' });
-
-    const app = await pendingPick({ session, stores });
-    const picked = await request(app, { method: 'POST', path: '/auth/jira/oauth/link', body: { cloudId: 'cid-2' } });
-    assert.equal(picked.status, 409);
-    assert.match(picked.text, /Account Conflict/);
-    assertNoResidue(session);
-    // LIN-2300: a MERGEABLE conflict must NOT clear session.accountId — it is
-    // needed by the merge-confirm flow this 409 dead-ends into today (LIN-2304).
-    assert.equal(session.accountId, 'acct-A', 'session.accountId preserved on a mergeable conflict');
-  });
-});
 
 // ---------------------------------------------------------------------------
 // LIN-2300 (sibling of LIN-2266/LIN-2267/the LIN-2267-amendment block above):
@@ -830,7 +767,7 @@ describe('LIN-2300 — OAuth add-source and existing-container unknown-account 4
     // above and the helper's full four-field contract.
     assert.equal(session.oauthState, undefined, 'OAuth state cleared');
     assert.equal(session.oauthIntent, undefined, 'OAuth intent cleared');
-    assert.equal(session.jiraPending?.refreshToken, undefined, 'the carried token is gone (dropCarriedRefreshToken, unchanged behavior)');
+    assert.equal(session.jiraPending?.refreshToken, undefined, 'the carried token is gone (with the whole pending pick since LIN-2642)');
     assert.equal(JSON.stringify(session).includes('atlassian-refresh-ROTATING'), false, 'and nothing else in the session kept a copy of it');
   });
 });
@@ -973,7 +910,8 @@ describe('LIN-1890 — the Jira container urlKey (LIN-3382: `deriveJiraUrlKey` i
 //      add-source path" and nothing checked it. Relax that gate and LIN-2340's
 //      leak becomes real. Pinned below.
 //   2. The exit now drops unconditionally anyway — defence in depth, and
-//      symmetry with its three siblings — so it is correct by construction
+//      symmetry with every sibling exit (since LIN-2642 it drops the whole
+//      pending pick, see that block) — so it is correct by construction
 //      rather than by a gate three hundred lines away. Witnessed below by
 //      seeding a token the way a relaxed gate would.
 // ---------------------------------------------------------------------------
@@ -1070,6 +1008,138 @@ describe('LIN-2340 — the add-source 409 exit drops a carried token regardless'
     assert.equal(picked.status, 302, 'the pick succeeds');
     assert.equal(session.jiraPending, undefined, 'pending state cleared wholesale on success');
     assert.equal(JSON.stringify(session).includes('atlassian-refresh-ROTATING'), false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// LIN-2642 — an exit that answers instead of finishing the pick leaves NOTHING
+// of the pending pick behind, not just no refresh token.
+//
+// LIN-1890 F3 / LIN-2340 dropped `jiraPending.refreshToken` on these exits and
+// left the rest of `jiraPending` — the live short-lived ACCESS token, the
+// grant's site list, the mode and target — in a session no regenerate runs on.
+// That half-dropped object was also usable: a re-POST of the pick after the
+// refusal resumed it with the refresh token gone, so a `mode: 'new'` login
+// completed with no durable refresh credential at all (the retry test below).
+// Every exit now drops `jiraPending` whole (`abandonPendingPick`); a retry
+// meets "Session Expired" and starts a fresh grant.
+//
+// One test per exit that runs no regenerate. The workspace-key refusal and the
+// resolver's fail-closed exit are driven in `lin-3382-bind-arms.test.js` and
+// `lin-3382-hop-class.test.js`, where the resolver seam lives.
+// ---------------------------------------------------------------------------
+
+describe('LIN-2642 — every exit that does not finish the pick drops jiraPending whole', () => {
+  /** Drive begin → callback with TWO sites, stopping at the pick page. */
+  async function pendingPick({ session, mode = 'new', workspace, provider = fakeProvider(), stores = makeAccountStores(), store = makeStore() }) {
+    const app = makeApp({ session, store, provider, stores, fetches: stubs(TWO_SITES) });
+    const query = mode === 'add-source' ? `mode=add-source&workspace=${workspace}` : 'mode=new';
+    await request(app, { path: `/auth/jira/oauth?${query}` });
+    const callback = await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
+    assert.equal(callback.status, 200, 'the premise: two sites, so the pick is pending');
+    assert.equal(session.jiraPending.accessToken, 'jira-access-1', 'and the pending pick holds the live access token');
+    if (mode === 'new') assert.equal(session.jiraPending.refreshToken, 'atlassian-refresh-ROTATING', 'and, on mode=new, the parked refresh token (LIN-1890 F3)');
+    return app;
+  }
+
+  const assertNothingPending = (session) => {
+    assert.equal(session.jiraPending, undefined, 'the pending pick is gone, not just its refresh token');
+    const dump = JSON.stringify(session);
+    assert.equal(dump.includes('jira-access-1'), false, 'the short-lived access token did not outlive the exit');
+    assert.equal(dump.includes('atlassian-refresh-ROTATING'), false, 'nor the rotating refresh token (LIN-1890 F3, unchanged)');
+  };
+
+  test('the unknown-site 400', async () => {
+    const session = jiraOnlySession();
+    const app = await pendingPick({ session });
+    const res = await request(app, { method: 'POST', path: '/auth/jira/oauth/link', body: { cloudId: 'cid-not-granted' } });
+    assert.equal(res.status, 400);
+    assert.match(res.text, /Unknown Jira Site/);
+    assertNothingPending(session);
+  });
+
+  test('the identity-lookup 400', async () => {
+    const session = jiraOnlySession();
+    const app = await pendingPick({ session, provider: { validateCredential: async () => { throw new Error('jira 500'); } } });
+    const res = await request(app, { method: 'POST', path: '/auth/jira/oauth/link', body: { cloudId: 'cid-2' } });
+    assert.equal(res.status, 400);
+    assert.match(res.text, /Authentication Failed/);
+    assertNothingPending(session);
+  });
+
+  test('the add-source no-active-workspace 400 — the exit that never dropped anything', async () => {
+    const session = withLinearSession();
+    const app = await pendingPick({ session, mode: 'add-source', workspace: 'acme-linear' });
+    session.workspaces = []; // the target was removed in another tab between callback and pick
+    const res = await request(app, { method: 'POST', path: '/auth/jira/oauth/link', body: { cloudId: 'cid-2' } });
+    assert.equal(res.status, 400);
+    assert.match(res.text, /No Active Workspace/);
+    assertNothingPending(session);
+  });
+
+  test('the add-source second-source 409', async () => {
+    const session = withLinearSession();
+    const app = await pendingPick({ session, mode: 'add-source', workspace: 'acme-linear' });
+    // A Jira site was bound to the target in another tab after the callback
+    // filtered the list, so the pick reaches the defence-in-depth refusal.
+    session.workspaces[0].bindings.push({ provider: 'jira', scope: 'https://acme.atlassian.net', credentials: { token: 'other' } });
+    const res = await request(app, { method: 'POST', path: '/auth/jira/oauth/link', body: { cloudId: 'cid-2' } });
+    assert.equal(res.status, 409);
+    assert.match(res.text, /One source per kind/);
+    assertNothingPending(session);
+  });
+
+  test('the add-source account-conflict 409 (LIN-2340\'s exit)', async () => {
+    const session = withLinearSession();
+    const stores = makeAccountStores();
+    stores.accountStore.findAccountByIdentity = async () => ({ _id: 'acct-B' });
+    const app = await pendingPick({ session, mode: 'add-source', workspace: 'acme-linear', stores });
+    const res = await request(app, { method: 'POST', path: '/auth/jira/oauth/link', body: { cloudId: 'cid-2' } });
+    assert.equal(res.status, 409);
+    assert.match(res.text, /Account Conflict/);
+    assertNothingPending(session);
+    assert.equal(session.accountId, 'acct-1', 'a mergeable conflict still keeps session.accountId (LIN-2300 F1)');
+  });
+
+  test('the new-login second-source 409 on the live container', async () => {
+    const session = makeSession({
+      accountId: 'acct-1',
+      workspaces: [{ id: `jira:${MYSELF.accountId}`, urlKey: jiraKeyFor('cid-1'), provider: 'jira',
+        bindings: [{ provider: 'jira', scope: 'https://acme.atlassian.net', credentials: { token: 'old' } }] }],
+    });
+    const app = await pendingPick({ session });
+    const res = await request(app, { method: 'POST', path: '/auth/jira/oauth/link', body: { cloudId: 'cid-2' } });
+    assert.equal(res.status, 409);
+    assert.match(res.text, /One source per kind/);
+    assertNothingPending(session);
+  });
+
+  test('the new-login returning-container 409', async () => {
+    const session = makeSession({
+      accountId: 'acct-A',
+      workspaces: [{ id: `jira:${MYSELF.accountId}`, urlKey: jiraKeyFor('cid-2'), provider: 'jira', bindings: [] }],
+    });
+    const stores = makeAccountStores();
+    stores.accountStore.findAccountByIdentity = async () => ({ _id: 'acct-B' });
+    const app = await pendingPick({ session, stores });
+    const res = await request(app, { method: 'POST', path: '/auth/jira/oauth/link', body: { cloudId: 'cid-2' } });
+    assert.equal(res.status, 409);
+    assert.match(res.text, /Account Conflict/);
+    assertNothingPending(session);
+    assert.equal(session.accountId, 'acct-A', 'a mergeable conflict still keeps session.accountId (LIN-2300)');
+  });
+
+  test('a retried pick after a refused one starts over — it cannot finish a login with the refresh token already dropped', async () => {
+    const session = jiraOnlySession();
+    const store = makeStore();
+    const app = await pendingPick({ session, store });
+    await request(app, { method: 'POST', path: '/auth/jira/oauth/link', body: { cloudId: 'cid-not-granted' } });
+
+    const retry = await request(app, { method: 'POST', path: '/auth/jira/oauth/link', body: { cloudId: 'cid-2' } });
+
+    assert.equal(retry.status, 400, 'the half-dropped pick is not resumable');
+    assert.match(retry.text, /Session Expired/);
+    assert.equal(store.records.size, 0, 'and nothing was bound without its refresh token');
   });
 });
 

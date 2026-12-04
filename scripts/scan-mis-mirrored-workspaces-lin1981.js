@@ -77,6 +77,7 @@ import { MongoClient } from 'mongodb'
 import { MangoClient } from '@jkershaw/mangodb'
 import { normalizeProviderName } from '../lib/workspace.js'
 import { describeExpiry } from '../lib/credential-diagnostics.js'
+import { readSessionRows } from '../lib/session-codec.js'
 
 function parseSessionData(row) {
   return typeof row.session === 'string' ? JSON.parse(row.session) : row.session
@@ -151,7 +152,9 @@ async function main() {
   const db = dbClient.db('linear-viewer')
 
   try {
-    const sessionRows = await db.collection('sessions').find({}).toArray()
+    // LIN-4660: it reads token fields (whether a row still carries a credential), so it reads through the session
+    // codec, every row as before (expired-but-unswept included).
+    const sessionRows = await readSessionRows(db.collection('sessions'), { includeExpired: true })
     const result = scanForDivergentWorkspaceProviders(sessionRows)
     console.log(`[scan] LIN-1981 — scanned ${result.scannedSessionRows} session row(s), ${result.scannedWorkspaceEntries} workspace entr${result.scannedWorkspaceEntries === 1 ? 'y' : 'ies'} across ${result.distinctAccountWorkspacePairs} (account, urlKey) pair(s).`)
     if (result.flagged.length === 0) {

@@ -885,9 +885,9 @@ describe('observer-pass: static import assertion', () => {
     const specifiers = [...src.matchAll(/^import\s+(?:[^;]*?from\s+)?['"](.+?)['"]\s*;?\s*$/gm)].map((m) => m[1]);
     assert.deepStrictEqual(
       specifiers.sort(),
-      ['./loose-json.js', './observer-sweep.js', './openrouter-error.js', './workspace-preferences.js'].sort(),
+      ['./loose-json.js', './observer-sweep.js', './openrouter-error.js', './session-codec.js', './workspace-preferences.js'].sort(),
       'a new import here (e.g. a direct lib/openrouter.js or dispatch-store/agent-status-store import bypassing the injected LLM seam) must be caught by this assertion. ' +
-      './loose-json.js is the pure shared JSON-reply extractor (LIN-3114). ./openrouter-error.js is the import-free leaf that classes an OpenRouter failure (LIN-4639: a refused tick records its class); it makes no call. ./observer-sweep.js is imported ONLY for its pure, I/O-free roster-union helpers (resolveRosterFromSessions/mergeRosterUnion) — reused rather than re-derived — never for buildSweepPayload or a fourth fleet summary.'
+      './loose-json.js is the pure shared JSON-reply extractor (LIN-3114). ./openrouter-error.js is the import-free leaf that classes an OpenRouter failure (LIN-4639: a refused tick records its class); it makes no call. ./observer-sweep.js is imported ONLY for its pure, I/O-free roster-union helpers (resolveRosterFromSessions/mergeRosterUnion) — reused rather than re-derived — never for buildSweepPayload or a fourth fleet summary. ./session-codec.js (LIN-4660) is the one seam every session-row read goes through (readSessionRows over the injected collection); it imports only the store-free ./connection-binding.js and ./session-row-live.js.'
     );
   });
 });

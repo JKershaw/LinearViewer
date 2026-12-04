@@ -9,8 +9,9 @@
  * provider surface that calls the codec, not the codec itself.
  *
  * Mirrors github-provider.test.js's shape. Pins:
- *   - the pure statusCategory → canonical state mapping (now id-stamped off
- *     the issue's REAL Jira status id, LIN-2018);
+ *   - the pure status → canonical state mapping: category first, refined
+ *     within it by the status name and resolution (LIN-4642), id-stamped off
+ *     the issue's REAL Jira status id (LIN-2018);
  *   - the capability profile (method capabilities + the ui surface, incl. the
  *     displayName override that keeps a bound row from rendering lowercase 'jira');
  *   - module-load self-registration under 'jira';
@@ -34,11 +35,11 @@ import assert from 'node:assert'
 import {
   JiraProvider,
   jiraProvider,
-  jiraStatusCategoryToCanonical,
+  jiraStatusToCanonical,
   isEpicParent,
   JIRA_ISSUE_FIELDS,
   CANONICAL_TYPE_TO_JIRA_STATUS_CATEGORY,
-  jiraReachableTierOrder,
+  jiraCategoryTierOrder,
   JiraInProgressCapExceededError,
 } from '../../lib/providers/jira/index.js'
 import { RefResolutionError } from '../../lib/proxy-ref-resolver.js'
@@ -265,25 +266,25 @@ function crossProjectEpicSeededProvider() {
 // Pure state mapping
 // =============================================================================
 
-describe('jiraStatusCategoryToCanonical', () => {
+describe('jiraStatusToCanonical', () => {
   test('new → unstarted', () => {
-    const state = jiraStatusCategoryToCanonical({ fields: { status: { id: '1', name: 'To Do', statusCategory: { key: 'new' } } } })
+    const state = jiraStatusToCanonical({ fields: { status: { id: '1', name: 'To Do', statusCategory: { key: 'new' } } } })
     assert.deepEqual(state, { id: '1', name: 'To Do', type: 'unstarted' })
   })
 
   test('indeterminate → started', () => {
-    const state = jiraStatusCategoryToCanonical({ fields: { status: { id: '3', name: 'In Progress', statusCategory: { key: 'indeterminate' } } } })
+    const state = jiraStatusToCanonical({ fields: { status: { id: '3', name: 'In Progress', statusCategory: { key: 'indeterminate' } } } })
     assert.deepEqual(state, { id: '3', name: 'In Progress', type: 'started' })
   })
 
   test('done → completed', () => {
-    const state = jiraStatusCategoryToCanonical({ fields: { status: { id: '10001', name: 'Done', statusCategory: { key: 'done' } } } })
+    const state = jiraStatusToCanonical({ fields: { status: { id: '10001', name: 'Done', statusCategory: { key: 'done' } } } })
     assert.deepEqual(state, { id: '10001', name: 'Done', type: 'completed' })
   })
 
   test('an unrecognized/missing category defaults to unstarted, never canceled/duplicate', () => {
-    assert.equal(jiraStatusCategoryToCanonical({ fields: { status: { id: '9', name: 'Weird', statusCategory: { key: 'something-else' } } } }).type, 'unstarted')
-    assert.equal(jiraStatusCategoryToCanonical({}).type, 'unstarted')
+    assert.equal(jiraStatusToCanonical({ fields: { status: { id: '9', name: 'Weird', statusCategory: { key: 'something-else' } } } }).type, 'unstarted')
+    assert.equal(jiraStatusToCanonical({}).type, 'unstarted')
   })
 
   // LIN-2018: the id stamp is now the issue's REAL Jira status id (previously
@@ -292,22 +293,32 @@ describe('jiraStatusCategoryToCanonical', () => {
   // CUSTOM workflow status name proves the stamp cannot be coming from a name
   // match: only the id ties it back to the real per-project status.
   test('stamps the REAL Jira status id — not a synthetic vocabulary id', () => {
-    const state = jiraStatusCategoryToCanonical({ fields: { status: { id: '10050', name: 'Ready for QA', statusCategory: { key: 'indeterminate' } } } })
+    const state = jiraStatusToCanonical({ fields: { status: { id: '10050', name: 'Ready for QA', statusCategory: { key: 'indeterminate' } } } })
     assert.equal(state.id, '10050')
     assert.equal(state.name, 'Ready for QA')
     assert.equal(state.type, 'started')
   })
 
   test('a status with no id (defensive — real Jira REST responses always carry one) stamps id: null rather than a synthetic placeholder', () => {
-    const state = jiraStatusCategoryToCanonical({ fields: { status: { name: 'Ready for QA', statusCategory: { key: 'indeterminate' } } } })
+    const state = jiraStatusToCanonical({ fields: { status: { name: 'Ready for QA', statusCategory: { key: 'indeterminate' } } } })
     assert.equal(state.id, null)
-    assert.equal(jiraStatusCategoryToCanonical({}).id, null)
+    assert.equal(jiraStatusToCanonical({}).id, null)
   })
 
-  test('never maps from the free-text status name', () => {
+  test('a status name refines its category but never crosses it (LIN-4642)', () => {
     // A status literally named "Done" but in the 'new' category must still read unstarted.
-    const state = jiraStatusCategoryToCanonical({ fields: { status: { id: '1', name: 'Done', statusCategory: { key: 'new' } } } })
+    const state = jiraStatusToCanonical({ fields: { status: { id: '1', name: 'Done', statusCategory: { key: 'new' } } } })
     assert.equal(state.type, 'unstarted')
+    // ...while "Backlog" in 'new' and "Won't Do" in 'done' refine within theirs.
+    assert.equal(jiraStatusToCanonical({ fields: { status: { id: '2', name: 'Backlog', statusCategory: { key: 'new' } } } }).type, 'backlog')
+    assert.equal(jiraStatusToCanonical({ fields: { status: { id: '3', name: "Won't Do", statusCategory: { key: 'done' } } } }).type, 'canceled')
+  })
+
+  test('the issue\'s resolution refines a done-category status: Won\'t Do → canceled, Duplicate → duplicate (LIN-4642)', () => {
+    const done = { id: '10001', name: 'Done', statusCategory: { key: 'done' } }
+    assert.equal(jiraStatusToCanonical({ fields: { status: done, resolution: { name: "Won't Do" } } }).type, 'canceled')
+    assert.equal(jiraStatusToCanonical({ fields: { status: done, resolution: { name: 'Duplicate' } } }).type, 'duplicate')
+    assert.equal(jiraStatusToCanonical({ fields: { status: done, resolution: { name: 'Done' } } }).type, 'completed')
   })
 })
 
@@ -802,8 +813,8 @@ describe('JiraProvider reads (fake client)', () => {
 // client's matching JQL-clause coverage
 // =============================================================================
 
-describe('CANONICAL_TYPE_TO_JIRA_STATUS_CATEGORY / jiraReachableTierOrder (LIN-2155)', () => {
-  test('the inverse map carries exactly the three types Jira can reach', () => {
+describe('CANONICAL_TYPE_TO_JIRA_STATUS_CATEGORY / jiraCategoryTierOrder (LIN-2155)', () => {
+  test('the inverse map carries exactly the three types that are Jira categories (backlog/canceled/duplicate ride their tiers, LIN-4642)', () => {
     assert.deepEqual(CANONICAL_TYPE_TO_JIRA_STATUS_CATEGORY, {
       started: 'In Progress',
       unstarted: 'To Do',
@@ -811,8 +822,8 @@ describe('CANONICAL_TYPE_TO_JIRA_STATUS_CATEGORY / jiraReachableTierOrder (LIN-2
     })
   })
 
-  test('jiraReachableTierOrder() returns the canonical STATE_ORDER-driven sequence, filtered to Jira-reachable types', () => {
-    assert.deepEqual(jiraReachableTierOrder(), ['started', 'unstarted', 'completed'])
+  test('jiraCategoryTierOrder() returns the canonical STATE_ORDER-driven sequence, filtered to the Jira category types', () => {
+    assert.deepEqual(jiraCategoryTierOrder(), ['started', 'unstarted', 'completed'])
   })
 })
 
@@ -1430,7 +1441,8 @@ describe('JiraProvider Step 2 reads (fake client)', () => {
       assert.equal(typeof s.id, 'string')
       assert.equal(typeof s.name, 'string')
       assert.equal(typeof s.position, 'number')
-      assert.ok(['unstarted', 'started', 'completed'].includes(s.type))
+      // LIN-4642: "Won't Do" reads canceled; no other type is reachable from this seed.
+      assert.ok(['unstarted', 'started', 'completed', 'canceled'].includes(s.type))
     }
   })
 
@@ -1455,11 +1467,15 @@ describe('JiraProvider Step 2 reads (fake client)', () => {
     assert.deepEqual(byId, { 11: 0, 12: 1, 13: 2, 14: 3, 15: 4 })
   })
 
-  test('states() surfaces two DISTINCT done-category statuses (Done / Won\'t Do) — the exact shape LIN-1941\'s hazard needs (LIN-2018)', async () => {
+  test('states() reads the two DISTINCT done-category statuses as Done completed and Won\'t Do canceled — LIN-1941\'s shape, told apart (LIN-2018, LIN-4642)', async () => {
     const scope = { email: 'a@b.com', apiToken: 't', site: SITE }
     const states = await provider.states(scope, 'ENG')
-    const doneCategory = states.filter(s => s.type === 'completed')
-    assert.deepEqual(doneCategory.map(s => s.name).sort(), ['Done', "Won't Do"])
+    const byName = Object.fromEntries(states.map(s => [s.name, s]))
+    assert.equal(byName.Done.id, '13')
+    assert.equal(byName.Done.type, 'completed')
+    assert.equal(byName["Won't Do"].id, '14')
+    assert.equal(byName["Won't Do"].type, 'canceled')
+    assert.deepEqual(states.filter(s => s.type === 'completed').map(s => s.name), ['Done'])
   })
 
   test('states() for a project with no seeded statuses returns [] rather than throwing', async () => {

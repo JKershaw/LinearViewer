@@ -107,6 +107,19 @@ describe('renderSourceErrorPage', () => {
     assert.match(secondary, /Go to settings/);
   });
 
+  // LIN-3826: Settings has no "reconnect" for a non-active source, so this page must not tell the reader to reconnect it
+  // (the active binding keeps reconnect: relinkNotice is real there). Same advice as the dashboard notice.
+  test('auth on a NON-active source names a real Settings control, chosen as the dashboard notice does (LIN-3826)', () => {
+    const gh = html(tagged(401, 'github', 'o/other'), linWs);
+    assert.match(gh, /remove GitHub Issues in Settings and add it again/);
+    assert.doesNotMatch(gh, /reconnect/i);
+    assert.doesNotMatch(gh, /Needs Reconnecting/);
+    const lin = html(tagged(401, 'linear', 'org-GONE'), ghWs);
+    assert.match(lin, /make Linear the active source in Settings/);
+    assert.doesNotMatch(lin, /reconnect/i);
+    assert.match(lin, /href="\/workspace\/acme\/settings\/sources"/);
+  });
+
   test('auth on the ACTIVE Jira source offers relinkNotice\'s /auth/jira target, not settings (M3 witness)', () => {
     const jiraWs = { provider: 'jira', urlKey: 'acme', name: 'Acme Jira', activeBinding: { provider: 'jira', scope: 'https://a.atlassian.net' } };
     const expected = relinkNotice(jiraWs).actionUrl;

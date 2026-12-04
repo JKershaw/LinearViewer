@@ -32,6 +32,7 @@ import { OwnerCredentialStore } from '../../lib/owner-credential-store.js';
 import { AccountStore } from '../../lib/account-store.js';
 import { AccountWorkspaceStore } from '../../lib/account-workspace-store.js';
 import * as seam from '../../lib/connection-credential.js';
+import { sanitizeSessionForPersist } from '../../lib/session-codec.js';
 import * as bindingModule from '../../lib/connection-binding.js';
 import * as ws from '../../lib/workspace.js';
 import { releaseConnectionCredential } from '../../lib/connection-lifecycle.js';
@@ -461,7 +462,7 @@ describe('LIN-3124 PR3 review fixes (verdict 71b71694)', () => {
         assert.equal(w.provider, 'linear');
         assert.equal(w.activeBinding, undefined, 'the stale marker is gone');
         assert.equal(ws.getWorkspaceToken(w), 'LIN_NEW', 'the fresh Linear credential is served');
-        const persisted = seam.sanitizeSessionForPersist(structuredClone({ workspaces: session.workspaces }));
+        const persisted = sanitizeSessionForPersist(structuredClone({ workspaces: session.workspaces }));
         assert.equal(persisted.workspaces[0].accessToken, 'LIN_NEW', 'and survives the persist sanitizer');
         assert.ok(persisted.workspaces[0].bindings.some(b => b.provider === 'jira' && b.connectionId), 'the Jira binding is kept');
       } finally {
@@ -496,7 +497,7 @@ describe('LIN-3124 PR3 review fixes (verdict 71b71694)', () => {
       const credentials = { token: 'T0', tokenExpiresAt: Date.now() + 3600_000 };
       ws.linkProvider(session.workspaces[0], 'linear', 'org-1', credentials);
       await seam.convertToConnectionBacked({ connectionStore: s.connectionStore, ownerCredentialStore: s.ownerCredentialStore, session, accountId: ACCT, workspaceId: 'ws-1', provider: 'linear', scope: 'org-1', credentials, refreshToken: 'R1', prior: 'none', writesEnabled: true });
-      await s.db.collection('sessions').insertOne({ _id: 'sid', session: seam.sanitizeSessionForPersist(structuredClone(session)) });
+      await s.db.collection('sessions').insertOne({ _id: 'sid', session: sanitizeSessionForPersist(structuredClone(session)) });
       await runRevert({ db: s.db, execute: true, log: () => {} });
 
       // Force expiry everywhere a lane could read one.
