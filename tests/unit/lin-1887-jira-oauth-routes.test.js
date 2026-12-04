@@ -33,6 +33,7 @@ import { createJiraAuthRoutes } from '../../routes/jira-auth.js';
 import { AccountStore } from '../../lib/account-store.js';
 import { AccountWorkspaceStore } from '../../lib/account-workspace-store.js';
 import { withResolver } from './lin-3382-resolver-harness.js';
+import { stampSeededOAuthState } from './helpers/oauth-state-seed.js';
 
 const ENV_KEYS = ['JIRA_CLIENT_ID', 'JIRA_CLIENT_SECRET', 'JIRA_REDIRECT_URI'];
 let savedEnv;
@@ -46,6 +47,10 @@ afterEach(() => { for (const k of ENV_KEYS) { if (savedEnv[k] === undefined) del
 
 /** A session shared across a test's requests, mimicking express-session. */
 function makeSession(over = {}) {
+  return stampSeededOAuthState(makeSessionUnstamped(over), over);
+}
+
+function makeSessionUnstamped(over = {}) {
   return {
     accountId: 'acct-1',
     workspaces: [{ id: 'ws-1', urlKey: 'acme', provider: 'linear', accessToken: 'linear-access', bindings: [{ provider: 'linear', scope: 'org-1', credentials: { token: 'linear-access' } }] }],
@@ -318,33 +323,15 @@ describe('LIN-1887 Step 4 — POST /auth/jira/oauth/link (the pick)', () => {
 });
 
 // === LIN-2499: the CSRF nonce's post-success lifetime ===
-// routes/jira-auth.js:562/621 already deleted oauthState/oauthIntent — LIN-2499
-// names this surface as the in-repo precedent the other three routers were
-// brought up to. Nothing asserted it, so these are characterization tests: they
-// pin the behaviour that is already correct, and they record WHERE Jira's clear
-// point actually is, which is not identical to the GitHub surfaces'.
-//
-// Jira clears at FLOW COMPLETION, not at the callback. With one reachable site
-// the callback IS the completion (it links and redirects), so the nonce is gone
-// when it returns and LIN-2499's acceptance holds. With SEVERAL sites the
-// callback renders a site picker and the nonce stays live until the POST pick —
-// and if the human ABANDONS the pick it is never consumed at all, so the window
-// is the life of the session, not the gap between two requests. Same unbounded-
-// residue shape routes/jira-auth.js:172-176 already documents for the carried
-// refresh token on this exact path.
-//
-// That second case is a REAL GAP, recorded here rather than pinned as correct.
-// It is not the beginInstall situation in lib/github-install-flow.js: that hop
-// keeps the nonce because it re-enters the same callback and must pass the
-// guard again. Nothing needs it here — `POST /auth/jira/oauth/link` reads only
-// `req.session.jiraPending` (`completeJiraOAuthLink` takes `mode` and
-// `workspaceUrlKey` off `pending`, never off `oauthIntent`), so the picker
-// render at routes/jira-auth.js:464 could clear it exactly as the two GitHub
-// pickers now do. It is left alone only because routes/jira-auth.js is outside
-// LIN-2499's file carve; the fix is filed as LIN-2530. These tests therefore
-// assert what the code DOES — the multi-site one is a witness for that
-// follow-up, not an endorsement of it.
-describe('LIN-2499 — Jira OAuth consumes the CSRF nonce at flow completion', () => {
+// Jira was LIN-2499's in-repo precedent for consuming the nonce, but it cleared
+// at FLOW COMPLETION: with several sites the nonce stayed live through the picker
+// until the POST pick, and an abandoned pick never consumed it (LIN-2530).
+// LIN-4691 moved every OAuth callback onto lib/oauth-state.js, whose state check
+// consumes the nonce and its intent at the callback, pass or fail, before any
+// picker renders. `POST /auth/jira/oauth/link` reads only `req.session.jiraPending`
+// (`completeJiraOAuthLink` takes `mode` and `workspaceUrlKey` off `pending`), so
+// nothing after the callback needs either field. These tests pin that.
+describe('LIN-2499 / LIN-4691 — Jira OAuth consumes the CSRF nonce at the callback', () => {
   test('single site: the callback completes the flow and the nonce is gone', async () => {
     const session = makeSession({ oauthState: 'nonce', oauthIntent: { mode: 'add-source', provider: 'jira', workspaceUrlKey: 'acme' } });
     const app = makeApp({ session, store: makeStore(), provider: fakeProvider(), fetches: stubs() });
@@ -366,16 +353,21 @@ describe('LIN-2499 — Jira OAuth consumes the CSRF nonce at flow completion', (
     assert.equal(replay.status, 400);
   });
 
-  // Witness for the gap described above (LIN-2530): the nonce is still
-  // replayable between the picker render and the pick. Invert this assertion
-  // when LIN-2530 lands — it records current behaviour, it does not defend it.
-  test('several sites: the nonce SURVIVES the picker render (gap) and is consumed by the pick', async () => {
+  // The gap described above (LIN-2530) is closed by LIN-4691: the callback's
+  // state check consumes the nonce, so it is no longer replayable between the
+  // picker render and the pick. The pick itself reads `jiraPending` only.
+  test('several sites: the nonce is consumed at the callback, before the picker renders, and the pick still links (LIN-2530, LIN-4691)', async () => {
     const session = makeSession({ oauthState: 'nonce', oauthIntent: { mode: 'add-source', provider: 'jira', workspaceUrlKey: 'acme' } });
     const app = makeApp({ session, store: makeStore(), provider: fakeProvider(), fetches: stubs(TWO_SITES) });
 
     const picker = await request(app, { path: '/auth/jira/oauth/callback?code=c&state=nonce' });
     assert.equal(picker.status, 200);
-    assert.equal(session.oauthState, 'nonce', 'still mid-flow — the pick has not happened yet');
+    assert.equal(session.oauthState, undefined, 'consumed at the check, mid-flow');
+    assert.equal(session.oauthIntent, undefined, 'the intent went with it; jiraPending carries the mode and target');
+
+    const replay = await request(app, { path: '/auth/jira/oauth/callback?code=c&state=nonce' });
+    assert.equal(replay.status, 400, 'a replay before the pick is refused');
+    assert.match(replay.text, /Session Expired/);
 
     const pick = await request(app, { method: 'POST', path: '/auth/jira/oauth/link', body: { cloudId: 'cid-2' } });
     assert.equal(pick.status, 302);
@@ -426,7 +418,7 @@ describe('LIN-2285 — a fresh Jira login with an already-merged identity canoni
   // — none of the `add-source` sessions above exercise that branch, so this
   // session needs its own `regenerate`, mirroring tests/unit/account-identity.test.js's.
   function makeFreshLoginSession() {
-    return {
+    return stampSeededOAuthState({
       workspaces: [],
       oauthState: 'nonce',
       oauthIntent: { mode: 'new', provider: 'jira' },
@@ -437,7 +429,7 @@ describe('LIN-2285 — a fresh Jira login with an already-merged identity canoni
         }
         cb();
       },
-    };
+    });
   }
 
   test('persistRefresh writes the rotating refresh token under the CANONICAL account, not the merged one', async () => {

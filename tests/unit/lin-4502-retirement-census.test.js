@@ -87,6 +87,11 @@ export const ALLOW = Object.freeze({
     words: ['the task-snapshots collection'],
     reason: 'the operator\'s urlKey dry run reads every collection that still holds workspace data; it goes with the erasure row',
   },
+  // LIN-4686: recorded data, like the eval fixtures below. Regenerated when the erasure row goes, then this one is stale.
+  'tests/fixtures/lin-4686-apply-erasure-trace.json': {
+    words: ['the task-snapshots collection'],
+    reason: 'the recorded write trace of a Full erasure, which still deletes the collection; it goes with the erasure row',
+  },
   // Dated records and recorded data, as the LIN-4495 census excludes dated papers: rewriting them would falsify them.
   'docs/prompt-pipeline/stage-descriptions/review-closeout.md': {
     words: ['the write-below route', 'the /snapshots routes'],

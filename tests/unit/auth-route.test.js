@@ -20,6 +20,8 @@ import { getWorkspaceByUrlKey } from '../../lib/workspace.js';
 import { establishAccount } from '../../lib/account-session.js';
 import { respondToAccountConflict } from '../../lib/account-conflict.js';
 import { withResolver } from './lin-3382-resolver-harness.js';
+import { stampSeededOAuthState } from './helpers/oauth-state-seed.js';
+import { seedOAuthState } from '../../lib/oauth-state.js';
 
 function fakeProvider(overrides = {}) {
   return {
@@ -50,6 +52,10 @@ function makeRes() {
 }
 
 function makeSession(initial = {}) {
+  return stampSeededOAuthState(makeSessionUnstamped(initial), initial);
+}
+
+function makeSessionUnstamped(initial = {}) {
   return {
     ...initial,
     save(cb) { if (cb) cb(); },
@@ -560,7 +566,7 @@ describe('routes/auth.js — Linear OAuth callback', () => {
 
     // The strongest witness: retrying on the SAME (now-cleaned) session succeeds
     // instead of repeating the 409 — this is what "self-heals" actually means.
-    session.oauthState = 'real2';
+    seedOAuthState(session, 'real2');
     const retryRes = makeRes();
     await handler({ query: { code: 'good-code', state: 'real2' }, session }, retryRes);
     assert.strictEqual(retryRes.statusCode, 200, 'retry no longer 409s');

@@ -31,6 +31,8 @@ import { AccountWorkspaceStore } from '../../lib/account-workspace-store.js';
 import { AccountMergeLogStore } from '../../lib/account-merge-log.js';
 import { OwnerCredentialStore } from '../../lib/owner-credential-store.js';
 import { withResolver } from './lin-3382-resolver-harness.js';
+import { stampSeededOAuthState } from './helpers/oauth-state-seed.js';
+import { seedOAuthState } from '../../lib/oauth-state.js';
 
 function getHandler(router, method, path) {
   const layer = router.stack.find(l => l.route?.path === path && l.route.methods[method]);
@@ -50,6 +52,10 @@ function makeRes() {
 }
 
 function makeSession(initial = {}) {
+  return stampSeededOAuthState(makeSessionUnstamped(initial), initial);
+}
+
+function makeSessionUnstamped(initial = {}) {
   return {
     ...initial,
     save(cb) { if (cb) cb(); },
@@ -123,7 +129,7 @@ describe('LIN-2233 — account identity carry-and-link, confirmed merge', () => 
     assert.ok(accountIdAfterA);
 
     idx.index = 1;
-    session.oauthState = 'real2';
+    seedOAuthState(session, 'real2');
     const res = makeRes();
     await handler({ query: { code: 'c2', state: 'real2' }, session }, res);
 
@@ -171,7 +177,7 @@ describe('LIN-2233 — account identity carry-and-link, confirmed merge', () => 
     assert.notStrictEqual(canonicalId, otherAccount._id);
 
     idx.index = 1;
-    session.oauthState = 'real2';
+    seedOAuthState(session, 'real2');
     const res = makeRes();
     await handler({ query: { code: 'c2', state: 'real2' }, session }, res);
 
@@ -224,7 +230,7 @@ describe('LIN-2233 — account identity carry-and-link, confirmed merge', () => 
     const canonicalId = session.accountId;
 
     idx.index = 1;
-    session.oauthState = 'real2';
+    seedOAuthState(session, 'real2');
     await callbackHandler({ query: { code: 'c2', state: 'real2' }, session }, makeRes());
     assert.ok(session.pendingMerge);
 
@@ -602,7 +608,7 @@ describe('LIN-2233 — account identity carry-and-link, confirmed merge', () => 
       assert.ok(canonicalId);
 
       idx.index = 1;
-      s1.oauthState = 'real2';
+      seedOAuthState(s1, 'real2');
       await callbackHandler({ query: { code: 'c2', state: 'real2' }, session: s1 }, makeRes());
       assert.ok(s1.pendingMerge, 'round 1: a merge is offered');
       await confirmHandler({ session: s1 }, makeRes());
@@ -631,7 +637,7 @@ describe('LIN-2233 — account identity carry-and-link, confirmed merge', () => 
       // straightforward already-signed-in idempotent re-link case — no
       // conflict, and definitely no cycle-forming merge offer.
       idx.index = 0;
-      s2.oauthState = 'real4';
+      seedOAuthState(s2, 'real4');
       const res3 = makeRes();
       await callbackHandler({ query: { code: 'c4', state: 'real4' }, session: s2 }, res3);
 
@@ -676,7 +682,7 @@ describe('LIN-2233 — account identity carry-and-link, confirmed merge', () => 
       assert.notStrictEqual(canonicalId, mineAccount._id);
 
       idx.index = 0; // viewer-mine, the pre-existing account, conflicts and merges in
-      s1.oauthState = 'real2';
+      seedOAuthState(s1, 'real2');
       await callbackHandler({ query: { code: 'c2', state: 'real2' }, session: s1 }, makeRes());
       assert.ok(s1.pendingMerge, 'round 1: a merge is offered');
       await confirmHandler({ session: s1 }, makeRes());
@@ -694,7 +700,7 @@ describe('LIN-2233 — account identity carry-and-link, confirmed merge', () => 
       assert.strictEqual(s2.accountId, canonicalId, 'session.accountId self-heals to the canonical id on this very login (LIN-2285)');
 
       idx.index = 1;
-      s2.oauthState = 'real4';
+      seedOAuthState(s2, 'real4');
       const res3 = makeRes();
       await callbackHandler({ query: { code: 'c4', state: 'real4' }, session: s2 }, res3);
 
@@ -888,7 +894,7 @@ describe('LIN-2233 — account identity carry-and-link, confirmed merge', () => 
 
       // Same session signs in with B's identity — B is already merged into A.
       idx.index = 1;
-      session.oauthState = 'real2';
+      seedOAuthState(session, 'real2');
       const offerRes = makeRes();
       await callbackHandler({ query: { code: 'c2', state: 'real2' }, session }, offerRes);
       assert.strictEqual(offerRes.statusCode, 409, 'a genuine conflict: C is a distinct canonical account from A');
@@ -950,7 +956,7 @@ describe('LIN-2233 — account identity carry-and-link, confirmed merge', () => 
       assert.strictEqual(session.accountId, a._id);
 
       idx.index = 1;
-      session.oauthState = 'real2';
+      seedOAuthState(session, 'real2');
       const res = makeRes();
       await handler({ query: { code: 'c2', state: 'real2' }, session }, res);
 

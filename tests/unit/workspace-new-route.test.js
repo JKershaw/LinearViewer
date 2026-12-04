@@ -226,8 +226,9 @@ describe('POST /workspace/new (local bootstrap)', () => {
     assert.match(res.sentBody, /Could not set up your workspace account\. Please try again\./);
     assert.strictEqual(req.session.accountId, undefined, 'stale accountId cleared');
     assert.strictEqual(req.session.identityAuthenticatedAt, undefined, 'freshness stamp cleared');
-    assert.strictEqual(req.session.oauthState, undefined, 'OAuth state cleared');
-    assert.strictEqual(req.session.oauthIntent, undefined, 'OAuth intent cleared');
+    // LIN-4691: a later request must not drop a newer round trip's nonce or intent.
+    assert.strictEqual(req.session.oauthState, 'state-abc', 'OAuth state left alone');
+    assert.deepStrictEqual(req.session.oauthIntent, { mode: 'new' }, 'OAuth intent left alone');
   });
 
   // LIN-2300 close-out — same-session self-heal: an unknown-account failure on

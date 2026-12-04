@@ -17,6 +17,7 @@
  * both surfaces.
  */
 import assert from 'node:assert';
+import { stampSeededOAuthState } from '../unit/helpers/oauth-state-seed.js';
 
 export function getHandler(router, method, path) {
   const layer = router.stack.find(l => l.route?.path === path && l.route.methods[method]);
@@ -36,6 +37,10 @@ export function makeRes() {
 }
 
 export function makeSession(initial = {}) {
+  return stampSeededOAuthState(makeSessionUnstamped(initial), initial);
+}
+
+function makeSessionUnstamped(initial = {}) {
   const session = {
     ...initial,
     save(cb) { if (cb) cb(); },
@@ -139,13 +144,13 @@ export function buildBranches(d) {
     {
       key: 'callback:error-access-denied',
       method: 'get', path: callback,
-      build: () => ({ req: { query: { error: 'access_denied' } }, session: makeSession() }),
+      build: () => ({ req: { query: { error: 'access_denied', state: 'real' } }, session: makeSession({ oauthState: 'real' }) }),
       provider: P,
     },
     {
       key: 'callback:error-other',
       method: 'get', path: callback,
-      build: () => ({ req: { query: { error: 'server_error' } }, session: makeSession() }),
+      build: () => ({ req: { query: { error: 'server_error', state: 'real' } }, session: makeSession({ oauthState: 'real' }) }),
       provider: P,
     },
     {

@@ -682,6 +682,24 @@ function settledStatus(response, body) {
 window.settledStatus = settledStatus;
 
 /**
+ * Sign out, then leave for `to` (LIN-4682). `/logout` signs out on POST only, so a cross-site link cannot; its GET
+ * asks first. A page whose session has just answered 401 has nothing to ask about: it posts the sign-out itself and
+ * goes on, whether or not the post succeeds. Every 401 redirect to `/logout` comes here.
+ *
+ * @global
+ * @param {string} [to='/']
+ * @returns {Promise<void>}
+ */
+window.signOutAndLeave = async function signOutAndLeave(to = '/') {
+  try {
+    await fetch('/logout', { method: 'POST', credentials: 'same-origin', redirect: 'manual' });
+  } catch (e) {
+    // Signed out or not, the page leaves: the next page asks the server who this is.
+  }
+  window.location.href = to;
+};
+
+/**
  * Shared JSON fetch wrapper — one error/401 contract for the client.
  *
  * The client carried five divergent fetch error/401 shapes across ~69 call
@@ -712,24 +730,6 @@ window.settledStatus = settledStatus;
  *                 The error carries `.status` and `.body` (the parsed error payload,
  *                 or null if it wasn't JSON).
  */
-/**
- * Sign out, then leave for `to` (LIN-4682). `/logout` signs out on POST only, so a cross-site link cannot; its GET
- * asks first. A page whose session has just answered 401 has nothing to ask about: it posts the sign-out itself and
- * goes on, whether or not the post succeeds. Every 401 redirect to `/logout` comes here.
- *
- * @global
- * @param {string} [to='/']
- * @returns {Promise<void>}
- */
-window.signOutAndLeave = async function signOutAndLeave(to = '/') {
-  try {
-    await fetch('/logout', { method: 'POST', credentials: 'same-origin', redirect: 'manual' });
-  } catch (e) {
-    // Signed out or not, the page leaves: the next page asks the server who this is.
-  }
-  window.location.href = to;
-};
-
 window.api = async function api(url, opts = {}) {
   const { on401 = '/logout', toastOnError = false, ...fetchOpts } = opts;
 

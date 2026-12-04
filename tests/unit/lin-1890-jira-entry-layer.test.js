@@ -47,6 +47,7 @@ import { AccountStore } from '../../lib/account-store.js';
 import { AccountWorkspaceStore } from '../../lib/account-workspace-store.js';
 import { getWorkspaceCallScope, getBindingCallScope, getWorkspaceToken } from '../../lib/workspace.js';
 import { withResolver } from './lin-3382-resolver-harness.js';
+import { stampSeededOAuthState } from './helpers/oauth-state-seed.js';
 
 const ENV_KEYS = ['JIRA_CLIENT_ID', 'JIRA_CLIENT_SECRET', 'JIRA_REDIRECT_URI'];
 let savedEnv;
@@ -70,6 +71,10 @@ afterEach(() => { for (const k of ENV_KEYS) { if (savedEnv[k] === undefined) del
  * `workspaces`, this is what makes that visible instead of silently passing.
  */
 function makeSession(over = {}) {
+  return stampSeededOAuthState(makeSessionUnstamped(over), over);
+}
+
+function makeSessionUnstamped(over = {}) {
   const session = {
     save(cb) { if (cb) cb(null); },
     regenerate(cb) {

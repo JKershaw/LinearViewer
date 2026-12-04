@@ -284,7 +284,8 @@ describe('LIN-3125 Phase 3 — acceptance witness: three repos, one connection',
     assert.equal(noCode.statusCode, 400);
     assert.equal(noCode.redirectedTo, null);
     assert.equal(deltas(mark, h.counters).mint, 0, 'no installation token minted');
-    assert.equal(session.oauthState, state, 'the nonce survives the refusal so the restart/retry still works');
+    // LIN-4691: the state check consumes the nonce on every exit; the restart below mints a fresh one.
+    assert.equal(session.oauthState, undefined, 'the refused callback consumed the nonce');
 
     // The page's action restarts the flow; the code-only callback lists the user's
     // installations (including the new one) and renders the re-bind picker.

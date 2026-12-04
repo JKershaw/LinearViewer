@@ -79,8 +79,9 @@ const IMPLEMENTATION_FILES = new Set([
   'lib/workspace-halt.js', 'lib/proxy-tokens.js', 'lib/dispatch-tokens.js',
   // LIN-3423: operator-run account erasure cancels a person's queued runs through
   // DispatchQueueStore#removeItem. No session reaches it: only scripts/erase-account.mjs
-  // imports it, and tests/unit/account-erasure.test.js fails if a route, server.js or
-  // another lib module ever does.
+  // imports it, besides the hourly abandoned-account sweep (LIN-4686), which takes only the
+  // sink-free `deleteInventoryRows`; tests/unit/account-erasure.test.js fails if a route,
+  // server.js or another lib module ever imports it, or if that delete ever reaches a sink.
   'lib/account-erasure.js'
 ]);
 

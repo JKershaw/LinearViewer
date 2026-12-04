@@ -181,8 +181,9 @@ describe('LIN-4678: the Basic lane never creates, links or adopts a sign-in iden
     assert.equal(w.probes, 0)
     assert.equal(s.accountId, undefined, 'the dead id is cleared so a fresh sign-in can follow')
     assert.equal(s.identityAuthenticatedAt, undefined)
-    assert.equal(s.oauthState, undefined)
-    assert.equal(s.oauthIntent, undefined)
+    // LIN-4691: only the callback's take consumes OAuth state; a later request leaves a round trip alone
+    assert.equal(s.oauthState, 'st', 'OAuth state left alone (LIN-4691)')
+    assert.deepEqual(s.oauthIntent, { mode: 'add-source' }, 'OAuth intent left alone (LIN-4691)')
     for (const name of ['accounts', 'account-workspaces', 'connections', 'workspaces']) {
       assert.equal(await w.count(name), 0, `${name}: nothing written`)
     }
