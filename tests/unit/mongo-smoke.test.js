@@ -1643,6 +1643,10 @@ describe(
           feedbackEntry('usage', '[usage] {"costUsd":1}', new Date('2026-06-02T10:01:00.000Z')),
           feedbackEntry('evidence', 'proof A', new Date('2026-06-02T10:02:00.000Z')),
           feedbackEntry('custom', '[ticket] LIN-1 started', new Date('2026-06-02T10:03:00.000Z')),
+          // LIN-2805: GitHub and Jira identifiers go through the same Mongo $regexMatch (PCRE).
+          feedbackEntry('custom', '[ticket] #55 started', new Date('2026-06-02T10:03:10.000Z')),
+          feedbackEntry('custom', '[ticket] ABC-12 done — shipped', new Date('2026-06-02T10:03:20.000Z')),
+          feedbackEntry('custom', '[ticket] LIN-XXXX done', new Date('2026-06-02T10:03:30.000Z')),
           feedbackEntry('failed', '[failed] boom', new Date('2026-06-02T10:04:00.000Z'))
         ];
         await collection.insertOne({ _id: id, feedback: rawFeedback });
@@ -1654,6 +1658,11 @@ describe(
         assert.deepStrictEqual(actual.usageEntry, expected.usageEntry);
         assert.strictEqual(actual.evidenceCount, expected.evidenceCount);
         assert.deepStrictEqual(actual.ticketMarkerEntries, expected.ticketMarkerEntries);
+        // The PCRE side takes the widened group and still leaves the placeholder out (LIN-2805).
+        assert.deepStrictEqual(
+          actual.ticketMarkerEntries.map((e) => e.message),
+          ['[ticket] LIN-1 started', '[ticket] #55 started', '[ticket] ABC-12 done — shipped']
+        );
         assert.strictEqual(actual.feedbackCount, expected.feedbackCount);
       });
 

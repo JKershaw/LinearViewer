@@ -223,6 +223,47 @@ describe('parseTicketMarkers (LIN-2242/LIN-2243)', () => {
   test('non-array input returns []', () => {
     assert.deepEqual(parseTicketMarkers(undefined), []);
   });
+
+  // LIN-2805: the marker carries the task's identifier as Harbour renders it, whatever the provider:
+  // GitHub `#<n>`, Jira `<KEY>-<n>`, local `LOCAL-<n>`, Linear `LIN-<n>` (and team keys with digits).
+  test('LIN-2805: reads GitHub, Jira and local identifiers exactly as written', () => {
+    const feedback = [
+      { message: '[ticket] #55 done', timestamp: 't1' },
+      { message: '[ticket] ABC-12 started', timestamp: 't2' },
+      { message: '[ticket] LOCAL-1 blocked — needs a host', timestamp: 't3' },
+      { message: '[ticket] M5-100 refused - acceptance unmet', timestamp: 't4' },
+      { message: '[ticket] WEB2-7 trimmed', timestamp: 't5' },
+      { message: '[ticket] lin-9 DONE', timestamp: 't6' },
+    ];
+    assert.deepEqual(parseTicketMarkers(feedback), [
+      { identifier: '#55', state: 'done', outcomeLine: null, timestamp: 't1' },
+      { identifier: 'ABC-12', state: 'started', outcomeLine: null, timestamp: 't2' },
+      { identifier: 'LOCAL-1', state: 'blocked', outcomeLine: 'needs a host', timestamp: 't3' },
+      { identifier: 'M5-100', state: 'refused', outcomeLine: 'acceptance unmet', timestamp: 't4' },
+      { identifier: 'WEB2-7', state: 'trimmed', outcomeLine: null, timestamp: 't5' },
+      { identifier: 'lin-9', state: 'done', outcomeLine: null, timestamp: 't6' },
+    ]);
+  });
+
+  // LIN-2805 guard: what the old LIN-only shape kept out stays out. The docs' `LIN-XXXX` placeholder
+  // has no digits, so a worker echoing the prompt never writes a walk entry.
+  test('LIN-2805 guard: placeholders, bare words, bare numbers, UUIDs and unknown states never match', () => {
+    const feedback = [
+      '[ticket] LIN-XXXX done',
+      '[ticket] LIN-YYYY blocked — <specific reason>',
+      '[ticket] <identifier> done',
+      '[ticket] done done',
+      '[ticket] #abc done',
+      '[ticket] # 55 done',
+      '[ticket] 55 done',
+      '[ticket] 3f2a9c1e-5b7d-4e2a-9c1e-5b7d4e2a9c1e done',
+      '[ticket] ABC- done',
+      '[ticket] -12 done',
+      '[ticket] #55 frobnicated',
+      '[ticket] ABC-12x done',
+    ].map((message) => ({ message }));
+    assert.deepEqual(parseTicketMarkers(feedback), []);
+  });
 });
 
 describe('parseParkedWait (LIN-2244)', () => {
@@ -387,6 +428,17 @@ describe('parseParkedWait skips non-state entries (LIN-4240)', () => {
       { kind: 'status', message: '[ticket] LIN-1 done', timestamp: 't2' },
     ];
     assert.deepEqual(parseParkedWait(feedback), { since: 't1', latest: 't1', what: 'a scheduled wakeup' });
+  });
+
+  // LIN-2805: a GitHub or Jira marker is a relay too, so it does not hide the park either.
+  test('park, then {kind:status, [ticket] #55 done} or ABC-12 started → still parked', () => {
+    for (const message of ['[ticket] #55 done', '[ticket] ABC-12 started']) {
+      const feedback = [
+        { message: PARK, timestamp: 't1' },
+        { kind: 'status', message, timestamp: 't2' },
+      ];
+      assert.deepEqual(parseParkedWait(feedback), { since: 't1', latest: 't1', what: 'a scheduled wakeup' }, message);
+    }
   });
 
   // Witness 5

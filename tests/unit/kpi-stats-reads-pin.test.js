@@ -12,6 +12,9 @@
  * the kinds table's `speaksForRun` role (a child agent's words, `agent-text`, are no terminal or ticket marker of the
  * run) before narrowing them to {message, timestamp}. Every other read is byte-identical; the result for every kind
  * that existed before is pinned in tests/unit/lin-4559-existing-kinds-characterization.test.js.
+ *
+ * LIN-2805 moved one more on purpose: `ticketMarkerEntries`' regex (the shared `TICKET_PREFIX`) takes any provider's
+ * identifier (`#55`, `ABC-12`, `LOCAL-1`) where it took only `LIN-\d+`. Every `LIN-<n>` marker still matches.
  */
 import { test } from 'node:test';
 import assert from 'node:assert';
@@ -501,7 +504,7 @@ const AGGREGATE_SNAPSHOT = [
                                     ''
                                   ]
                                 },
-                                regex: '^\\s*\\[ticket\\]\\s*(LIN-\\d+)\\s+(started|done|blocked|refused|dissolved|trimmed)\\b\\s*(?:[—-]\\s*(.*))?$',
+                                regex: '^\\s*\\[ticket\\]\\s*(#\\d+|[A-Z][A-Z0-9]*-\\d+)\\s+(started|done|blocked|refused|dissolved|trimmed)\\b\\s*(?:[—-]\\s*(.*))?$',
                                 options: 'i'
                               }
                             }

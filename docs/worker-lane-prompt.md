@@ -176,7 +176,8 @@ depends on it).
 At every ticket transition, alongside your ordinary claim/close-out comments, emit one
 feedback-marker line, in one of these three forms: `[ticket] LIN-XXXX done`,
 `[ticket] LIN-XXXX blocked — <specific reason>`, or
-`[ticket] LIN-XXXX refused — <what acceptance was unmet>`.
+`[ticket] LIN-XXXX refused — <what acceptance was unmet>`. `LIN-XXXX` stands for the task's
+identifier exactly as Harbour renders it (`LIN-123`, `#55`, `ABC-12`): write your own.
 
 **How you must actually write it, in your own turn text — this is the part that gets relayed,
 and getting the shape wrong is silent.** The relay that reads your turn text for this line
