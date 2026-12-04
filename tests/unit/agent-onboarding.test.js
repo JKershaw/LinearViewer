@@ -120,9 +120,10 @@ describe('every link the guide gives resolves to a real route', () => {
   // check, which is why the cold-agent walk is the real witness for these.
   const REGISTERED = {
     '/swipe': { file: 'server.js', needle: "app.get('/swipe/:identifier?'" },
-    '/auth/linear': { file: 'routes/auth.js', needle: "router.get('/auth/linear'" },
+    // LIN-4682: the starts are served by servePostOnly (POST starts, GET draws the Continue form a person opens).
+    '/auth/linear': { file: 'routes/auth.js', needle: "servePostOnly(router, '/auth/linear'" },
     '/auth/github': { file: 'routes/github-auth.js', needle: "basePath: '/auth/github'" },
-    '/auth/jira/oauth': { file: 'routes/jira-auth.js', needle: "router.get('/auth/jira/oauth'" },
+    '/auth/jira/oauth': { file: 'routes/jira-auth.js', needle: "servePostOnly(router, '/auth/jira/oauth'" },
     '/auth/email': { file: 'routes/email-auth.js', needle: "router.get('/auth/email'" },
     '/auth/openrouter': { file: 'routes/openrouter-auth.js', needle: "router.get('/auth/openrouter'" },
     '/workspace/<urlKey>/proxy': { file: 'server.js', needle: "app.get('/workspace/:urlKey/proxy'" },

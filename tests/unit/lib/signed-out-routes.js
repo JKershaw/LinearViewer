@@ -228,3 +228,39 @@ export function scannedWithoutRow(pages, table = PUBLIC_ROUTES) {
   const patterns = table.filter(r => r.method === 'GET').map(r => routePattern(r.path));
   return pages.filter(p => !patterns.some(re => re.test(p))).map(p => `${p}: scanned as public but no public GET row covers it`);
 }
+
+/**
+ * Check 7 (LIN-4682), the other side of check 6: every public GET row that answers a signed-out visitor with an
+ * HTML page is either scanned by the hourly public-page scanner or carries `unscanned` with its reason. Row 23 of
+ * the 10 Nov review found `/getting-started`, `/swim` and `/ship` public and unscanned, because nothing checked this
+ * direction.
+ *
+ * @param {string[]} htmlRowKeys the keys (`GET path`) of the rows whose signed-out GET answered 200 text/html
+ * @param {string[]} scannedPages the scanner's concrete page paths
+ * @param {readonly PublicRow[]} [table]
+ * @returns {string[]} the HTML rows that are neither scanned nor marked `unscanned`
+ */
+export function htmlPagesUnscanned(htmlRowKeys, scannedPages, table = PUBLIC_ROUTES) {
+  const keys = new Set(htmlRowKeys);
+  return table
+    .filter(r => keys.has(keyOf(r)) && !r.unscanned)
+    .filter(r => !scannedPages.some(p => routePattern(r.path).test(p)))
+    .map(r => `${keyOf(r)}: a public HTML page the hourly scan skips: add it to BASE_PUBLIC_PAGES (lib/scan-public-pages.js), or give its row \`unscanned\` with the reason`);
+}
+
+/** An Express 4 path pattern as an anchored regexp, for the pattern pieces this table uses. */
+function patternOf(path) {
+  const escape = (text) => text.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+  let src = '';
+  let last = 0;
+  for (const m of path.matchAll(/\/:(\w+)(?:\(([^)]*)\))?(\?)?|\*/g)) {
+    src += escape(path.slice(last, m.index));
+    if (m[0] === '*') src += '.*';
+    else {
+      const body = m[2] ? `(?:${m[2]})` : '[^/]+?';
+      src += m[3] ? `(?:/${body})?` : `/${body}`;
+    }
+    last = m.index + m[0].length;
+  }
+  return new RegExp(`^${src}${escape(path.slice(last))}/?$`, 'i');
+}

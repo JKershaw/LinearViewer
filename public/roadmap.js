@@ -314,7 +314,7 @@
       body: JSON.stringify(body)
     }).then(function(response) {
       if (response.status === 401) {
-        window.location.href = '/logout';
+        window.signOutAndLeave('/');
         return;
       }
       if (!response.ok) {
@@ -713,7 +713,7 @@
         })
       }).then(function(response) {
         if (response.status === 401) {
-          window.location.href = '/logout';
+          window.signOutAndLeave('/');
           return;
         }
         if (!response.ok) {

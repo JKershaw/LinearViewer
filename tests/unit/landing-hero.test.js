@@ -15,13 +15,13 @@ test('landing hero renders the brand lockup as the page <h1>', () => {
 
 test('landing hero always offers the Linear CTA', () => {
   const html = renderLandingHero({ githubEnabled: false });
-  assert.ok(html.includes('href="/auth/linear"'));
+  assert.ok(html.includes('action="/auth/linear"'));
   assert.ok(html.includes('data-testid="landing-cta-linear"'));
 });
 
 test('GitHub CTA appears only when the GitHub App is configured', () => {
   const enabled = renderLandingHero({ githubEnabled: true });
-  assert.ok(enabled.includes('href="/auth/github"'));
+  assert.ok(enabled.includes('action="/auth/github"'));
   assert.ok(enabled.includes('data-testid="landing-cta-github"'));
 
   const disabled = renderLandingHero({ githubEnabled: false });

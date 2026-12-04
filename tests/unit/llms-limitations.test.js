@@ -44,8 +44,9 @@ test('task editing is gated on ui.inlineEdit and redirects to the dashboard when
 
 test('logout destroys the session and returns to the landing page, with no OAuth step', () => {
   const src = read('routes/auth.js');
-  const m = src.match(/router\.get\('\/logout'[\s\S]*?\n {2}\}\)/);
-  assert.ok(m, 'GET /logout handler must exist in routes/auth.js');
+  // LIN-4682: the sign-out is registered on POST through servePostOnly; its GET only asks.
+  const m = src.match(/servePostOnly\(router, '\/logout'[\s\S]*?\n {2}\}, \{/);
+  assert.ok(m, 'the /logout handler must exist in routes/auth.js');
   assert.match(m[0], /req\.session\.destroy\(/);
   assert.match(m[0], /res\.redirect\('\/'\)/);
   assert.doesNotMatch(m[0], /oauth/i, '/logout must not involve an OAuth flow');
@@ -65,7 +66,7 @@ test('PAT mode re-signs in after logout, so the logout line must say it does not
 
 test('sign-in routes exist for the methods the Limitations line names', () => {
   // GitHub's routes come from a shared factory mounted at its basePath.
-  assert.ok(read('routes/auth.js').includes("router.get('/auth/linear'"), 'Linear sign-in route');
+  assert.ok(read('routes/auth.js').includes("servePostOnly(router, '/auth/linear'"), 'Linear sign-in route (POST only since LIN-4682)');
   assert.ok(read('routes/github-auth.js').includes("basePath: '/auth/github'"), 'GitHub sign-in basePath');
   assert.ok(read('routes/jira-auth.js').includes("router.get('/auth/jira'"), 'Jira sign-in route');
   assert.ok(read('routes/email-auth.js').includes("router.get('/auth/email'"), 'email sign-in route');

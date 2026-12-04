@@ -35,11 +35,11 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
   loses its own CAS. Test it on `tests/fixtures/mango-tmpdir.js` behind the sealed collection in
   `tests/unit/lin-4659-revision-stamp-cas.test.js`, where a value filter cannot match; a byte-identity comparison
   ignores `stamp` like a timestamp (LIN-4659).
-- Pending pick state in the session (`jiraPending`, `routes/jira-auth.js`) is dropped whole on every exit that answers
-  without finishing the pick, via `abandonPendingPick`: a pick missing one field can be resumed by a re-POST, and a Jira
-  login then finished with no refresh token (LIN-2642). A new exit calls it, tested in
-  `tests/unit/lin-1890-jira-entry-layer.test.js`. A new token carrier sets `createdAt` and joins `PENDING_CARRIERS`
-  (`lib/session-codec.js`) or lives 30 days (LIN-4662).
+- A pending pick (`jiraPending`, `routes/jira-auth.js`) is dropped whole on every exit not finishing it
+  (`abandonPendingPick`): a half-dropped one resumes on re-POST with no refresh token (LIN-2642). A carrier sets
+  `createdAt` and joins `PENDING_CARRIERS` (`lib/session-codec.js`) or lives 30 days (LIN-4662). Its refresh
+  token is stored only at the accepted pick, keyed `stagingAccountId`: sooner, a refusal leaves an unread one
+  (LIN-4692, `tests/unit/lin-4692-jira-refresh-after-pick.test.js`).
 - A `sessions` row is read or written only through `lib/session-codec.js` (`readSessionRows`, `writeSessionContent`
   and friends; enforced by `tests/unit/lin-4660-session-codec-census.test.js`). Keep each reader's
   expiry rule: a sweep passes its tick time as `now`, and `resolveWorkspaceAccess` passes `includeExpired`, as it scanned

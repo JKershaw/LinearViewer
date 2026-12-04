@@ -374,12 +374,10 @@ describe('renderSettingsPage — Providers section (LIN-634)', () => {
   test('the GitHub row offers the "as a new workspace" verb as a plain link, gated honest (LIN-2803)', () => {
     const html = renderSettingsPage('Acme', { ...BASE, githubEnabled: true });
     assert.match(html, /data-testid="settings-provider-new-workspace-github"/);
-    // A link, never a button/form — must not perturb the pinned button counts.
-    // LIN-3125 Phase 3 (F1): the explicit "as a new workspace" verb now carries
-    // the opt-in held-entry marker (this literal update is the deliberate,
-    // approved one named in the plan §1).
-    const anchorMatch = html.match(/<a href="\/auth\/github\?heldConnection=1"[^>]*data-testid="settings-provider-new-workspace-github"[^>]*>as a new workspace<\/a>/);
-    assert.ok(anchorMatch, 'expected the new-workspace verb anchor to carry the held-entry marker (LIN-3125 F1)');
+    // LIN-3125 Phase 3 (F1): the explicit "as a new workspace" verb carries the opt-in held-entry marker. LIN-4682:
+    // the start is POST only, so the verb is a one-button form posting to that URL, drawn as the same quiet link.
+    const formMatch = html.match(/<form method="post" action="\/auth\/github\?heldConnection=1" class="post-only-form"><button type="submit" class="post-only-button settings-link" data-testid="settings-provider-new-workspace-github">as a new workspace<\/button><\/form>/);
+    assert.ok(formMatch, 'expected the new-workspace verb form to carry the held-entry marker (LIN-3125 F1)');
   });
 
   test('Jira and Linear never render a new-workspace verb (LIN-2803 — Jira withheld pending LIN-2819, Linear already creates one)', () => {

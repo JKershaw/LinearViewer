@@ -4435,3 +4435,28 @@ a.context-node:hover { border-color: var(--text); background: var(--bg); }
   .sess-qcard { padding: 0.75rem 0.85rem; }
   .sess-qcard-case-chunk { line-height: 1.5; }
 }
+
+/* =============================================================================
+   Session-changing controls (LIN-4682)
+   =============================================================================
+   Signing out and starting a sign-in are POST forms (lib/components/post-only.js), drawn where a link was. The form
+   takes no box of its own, so its button sits in the parent's layout as the link did, and the button drops the UA
+   chrome so the link's classes (.login-button, .error-home-link, .frame-public__action, .settings-action, .btn …)
+   style it alone. */
+.post-only-form {
+  display: contents;
+}
+
+.post-only-button {
+  margin: 0;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+/* Zero added specificity: a class the button carries always wins over this reset. */
+.post-only-button:where(:not(.login-button):not(.btn)) {
+  padding: 0;
+  background: none;
+  border: 0;
+}

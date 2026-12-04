@@ -75,7 +75,7 @@ test.describe('Authenticated Dashboard', () => {
     await expect(page.locator(SELECTORS.nav.railMarked)).toHaveAttribute('data-place', 'home');
 
     // Logout is on the Settings page; reset is Backlog's; audit is reached from Settings.
-    await expect(page.locator(`${SELECTORS.nav.rail} a[href="/logout"]`)).toHaveCount(0);
+    await expect(page.locator(`${SELECTORS.nav.rail} form[action="/logout"]`)).toHaveCount(0);
     await expect(page.locator(`${SELECTORS.nav.rail} .reset-view`)).toHaveCount(0);
     await expect(page.locator(`${SELECTORS.nav.rail} a[href$="/audit"]`)).toHaveCount(0);
   });

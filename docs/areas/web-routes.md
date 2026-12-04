@@ -51,3 +51,11 @@ Area notes for `web-routes` in the registry. Format and rules: README.md.
 - A `/t/` link's refusals (revoked, expired) are decided in one gate, `resolveScopedRecord` (`routes/task-share.js`), so
   each answers the same 404 on the page, `/state` and `/timeline`. The owner's list words a link by that gate's own
   verdict (`expired` in `shareItem`, at the route's clock); the browser never works expiry out again (LIN-4676).
+- A route that changes the session (sign-out, a sign-in start) is served with `servePostOnly` (`lib/post-only-routes.js`)
+  and its path joins `POST_ONLY_PATHS` (`lib/components/post-only.js`): the cookie is Lax, so a cross-site link carries
+  it on a GET. Lax is not enough on POST either: a cookie-less cross-site POST that writes the session mints a new one
+  whose `Set-Cookie` replaces the person's, so `servePostOnly` runs the POST only for a same-origin request (LIN-4682,
+  finding-1284b529). Draw its control with `renderActionControl` and hand off to it from a POST with a 307, never a link or a
+  302; `tests/unit/lin-4682-post-only-paths.test.js` fails on either (LIN-4682). `servePostOnly` throws at boot
+  on a path the list lacks. Its control is a submit button, so a spec naming "the row's submit button" now matches two:
+  select by testid.

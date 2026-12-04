@@ -253,7 +253,7 @@ test.describe('OAuth Error Handling', () => {
   test('OAuth callback with error shows friendly message', async ({ page }) => {
     // Simulate user denying access. LIN-4691: the provider's error is shown only after the
     // callback's state check passes, so begin a real round trip first (same browser context).
-    const begin = await page.request.get('/auth/linear', { maxRedirects: 0 });
+    const begin = await page.request.post('/auth/linear', { maxRedirects: 0 });
     expect(begin.status()).toBe(302);
     const state = new URL(begin.headers()['location']).searchParams.get('state');
     expect(state).toBeTruthy();

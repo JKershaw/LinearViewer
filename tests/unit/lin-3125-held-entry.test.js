@@ -3,7 +3,7 @@
  *
  * Covers the approved plan's §D-F1/F2/F9 entry obligations:
  *   - the four approved emitters call `withHeldMarker` (pin + source scan);
- *   - `GET /auth/github` captures a MARKED request (D11 on, authorized held
+ *   - `POST /auth/github` captures a MARKED request (D11 on, authorized held
  *     connection) into the server-side `heldEntry` + picker redirect, and falls
  *     through BYTE-IDENTICALLY to today's authorize redirect for every other
  *     request (the F1 marker-isolation class);
@@ -113,7 +113,7 @@ describe('LIN-3125 Phase 3 — held-connection entry', () => {
       const handler = getHandler(buildFlow({
         listAuthorizedAccountConnections: async (args) => { calls.push(args); return [HELD_CONN]; },
         connectionBackedWritesEnabled: () => true,
-      }), 'get', '/auth/github');
+      }), 'post', '/auth/github');
       const session = makeSession();
       const res = makeRes();
 
@@ -133,7 +133,7 @@ describe('LIN-3125 Phase 3 — held-connection entry', () => {
       const handler = getHandler(buildFlow({
         listAuthorizedAccountConnections: async () => [HELD_CONN],
         connectionBackedWritesEnabled: () => true,
-      }), 'get', '/auth/github');
+      }), 'post', '/auth/github');
       const session = makeSession();
       const res = makeRes();
       await handler({ query: { mode: 'new', heldConnection: '1' }, session }, res);
@@ -147,7 +147,7 @@ describe('LIN-3125 Phase 3 — held-connection entry', () => {
       const handler = getHandler(buildFlow({
         listAuthorizedAccountConnections: async (a) => { calls.push(a); return [HELD_CONN]; },
         connectionBackedWritesEnabled: () => true,
-      }), 'get', '/auth/github');
+      }), 'post', '/auth/github');
       const session = makeSession();
       const res = makeRes();
       await handler({ query: { mode: 'new' }, session }, res);
@@ -166,7 +166,7 @@ describe('LIN-3125 Phase 3 — held-connection entry', () => {
         const handler = getHandler(buildFlow({
           listAuthorizedAccountConnections: async () => [],
           connectionBackedWritesEnabled: () => true,
-        }), 'get', '/auth/github');
+        }), 'post', '/auth/github');
         const session = makeSession();
         const res = makeRes();
         await handler({ query: { mode: 'add-source', workspace: 'acme', heldConnection: '1' }, session }, res);
@@ -179,7 +179,7 @@ describe('LIN-3125 Phase 3 — held-connection entry', () => {
       const handler = getHandler(buildFlow({
         listAuthorizedAccountConnections: async () => [HELD_CONN],
         connectionBackedWritesEnabled: () => true,
-      }), 'get', '/auth/github');
+      }), 'post', '/auth/github');
       const session = makeSession({ accountId: undefined });
       const res = makeRes();
       await handler({ query: { mode: 'new', heldConnection: '1' }, session }, res);
@@ -193,7 +193,7 @@ describe('LIN-3125 Phase 3 — held-connection entry', () => {
         provider: flowProvider({ name: 'jira', supports: () => false }),
         listAuthorizedAccountConnections: async (a) => { calls.push(a); return [HELD_CONN]; },
         connectionBackedWritesEnabled: () => true,
-      }), 'get', '/auth/github');
+      }), 'post', '/auth/github');
       const session = makeSession();
       const res = makeRes();
       await handler({ query: { mode: 'add-source', workspace: 'acme', heldConnection: '1' }, session }, res);
@@ -216,11 +216,11 @@ describe('LIN-3125 Phase 3 — held-connection entry', () => {
 
       const markedSession = makeSession();
       const markedRes = makeRes();
-      await getHandler(build(), 'get', '/auth/github')({ query: { mode: 'add-source', workspace: 'acme', heldConnection: '1' }, session: markedSession }, markedRes);
+      await getHandler(build(), 'post', '/auth/github')({ query: { mode: 'add-source', workspace: 'acme', heldConnection: '1' }, session: markedSession }, markedRes);
 
       const bareSession = makeSession();
       const bareRes = makeRes();
-      await getHandler(build(), 'get', '/auth/github')({ query: { mode: 'add-source', workspace: 'acme' }, session: bareSession }, bareRes);
+      await getHandler(build(), 'post', '/auth/github')({ query: { mode: 'add-source', workspace: 'acme' }, session: bareSession }, bareRes);
 
       assert.match(markedRes.redirectedTo, /^https:\/\/github\.com\/login\/oauth\/authorize\?/);
       assert.equal(stripState(markedRes.redirectedTo), stripState(bareRes.redirectedTo), 'marked off is byte-identical to unmarked');
@@ -240,7 +240,7 @@ describe('LIN-3125 Phase 3 — held-connection entry', () => {
       };
       const session = makeSession();
       // 1. the held entry stores the server-side intent.
-      await getHandler(buildFlow(deps), 'get', '/auth/github')({ query: { mode: 'add-source', workspace: 'acme', heldConnection: '1' }, session }, makeRes());
+      await getHandler(buildFlow(deps), 'post', '/auth/github')({ query: { mode: 'add-source', workspace: 'acme', heldConnection: '1' }, session }, makeRes());
       assert.equal(session.heldEntry.beginUrl, '/auth/github?mode=add-source&workspace=acme');
 
       // 2. GitHub returns statelessly after an update (no state, no code).
@@ -261,7 +261,7 @@ describe('LIN-3125 Phase 3 — held-connection entry', () => {
     test('F9 precedence: a live oauthIntent wins over the held entry (most recent wins)', async () => {
       const deps = { listAuthorizedAccountConnections: async () => [HELD_CONN], connectionBackedWritesEnabled: () => true };
       const session = makeSession();
-      await getHandler(buildFlow(deps), 'get', '/auth/github')({ query: { mode: 'add-source', workspace: 'acme', heldConnection: '1' }, session }, makeRes());
+      await getHandler(buildFlow(deps), 'post', '/auth/github')({ query: { mode: 'add-source', workspace: 'acme', heldConnection: '1' }, session }, makeRes());
       session.oauthIntent = { mode: 'add-source', workspaceUrlKey: 'other' };
       const res = makeRes();
       await getHandler(buildFlow(deps), 'get', '/auth/github/callback')({ query: { installation_id: '88', setup_action: 'update' }, session }, res);
@@ -278,7 +278,7 @@ describe('LIN-3125 Phase 3 — held-connection entry', () => {
       // 1. An UNMARKED begin (no `heldConnection`) falls through to authorize and
       //    must consume the abandoned held entry.
       const begin = makeRes();
-      await getHandler(buildFlow(deps), 'get', '/auth/github')({ query: { mode: 'new' }, session }, begin);
+      await getHandler(buildFlow(deps), 'post', '/auth/github')({ query: { mode: 'new' }, session }, begin);
       assert.match(begin.redirectedTo, /^https:\/\/github\.com\/login\/oauth\/authorize\?/);
       assert.equal(session.heldEntry, undefined, 'unmarked begin clears the stale heldEntry');
       assert.equal(session.oauthIntent.mode, 'new');
