@@ -353,7 +353,7 @@ describe('owner management surface', () => {
     try {
       const ok = await fetch(`${base}/workspace/acme/api/task/LIN-50/shares/s1/revoke`, { method: 'POST' });
       assert.equal(ok.status, 200);
-      assert.deepEqual(await ok.json(), { success: true, share: { id: 's1', createdAt: NOW.toISOString(), revokedAt: NOW.toISOString() } });
+      assert.deepEqual(await ok.json(), { success: true, share: { id: 's1', createdAt: NOW.toISOString(), revokedAt: NOW.toISOString(), expiresAt: null } });
       const missing = await fetch(`${base}/workspace/acme/api/task/LIN-50/shares/nope/revoke`, { method: 'POST' });
       assert.equal(missing.status, 404);
     } finally { await close(); }

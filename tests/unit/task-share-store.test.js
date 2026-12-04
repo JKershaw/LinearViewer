@@ -76,7 +76,8 @@ describe('TaskShareStore', () => {
     const rows = await store.listForTask('acme', 'LIN-50');
     assert.deepEqual(rows.map(r => r.id), [b._id, c._id, a._id], 'newest createdAt first, _id tie-break');
     for (const row of rows) {
-      assert.deepEqual(Object.keys(row).sort(), ['createdAt', 'id', 'revokedAt']);
+      // LIN-4676: `expiresAt` joins the projection (null for a link that never expires); still no token or hash.
+      assert.deepEqual(Object.keys(row).sort(), ['createdAt', 'expiresAt', 'id', 'revokedAt']);
       assert.ok(!JSON.stringify(row).includes('tokenHash'));
     }
   });

@@ -25,6 +25,12 @@
  * Revoked is deliberately indistinguishable from never-issued. There is no
  * stored-only fallback and no rate limit (John's rulings).
  *
+ * Expiry (LIN-4676): a link that reads Jira is stamped `expiresAt` when it is made
+ * (`TASK_SHARE_JIRA_TTL_MS`, lib/task-share-store.js), and at or after it the link is
+ * treated exactly like a revoked one, in `resolveScopedRecord`, the one gate all three
+ * guest routes pass first: the same 404, so a guest cannot tell expired from revoked from
+ * unknown. Linear, GitHub and local links get no stamp and never expire.
+ *
  * Render-time masking (LIN-3389): the page, the HTML fields of `/state` and the
  * timeline fragment (LIN-4405) pass through `maskSecretsInHtml` (existing secret-scan rules, over
  * entity-decoded text) at the response boundary. A hit is MASKED and served,
@@ -45,7 +51,7 @@ import { renderErrorPage } from '../lib/render.js';
 import { frameViewer } from '../lib/components/frame.js';
 import { jsonError } from '../lib/errors.js';
 import { isValidIssueId } from '../lib/workspace.js';
-import { isWellFormedTaskShareToken } from '../lib/task-share-store.js';
+import { isWellFormedTaskShareToken, isTaskShareExpired, TASK_SHARE_JIRA_TTL_MS } from '../lib/task-share-store.js';
 import { maskSecretsInHtml } from '../lib/mask-secrets-in-html.js';
 import { resolveOwnerMintRefusal, sendOwnerRefusal } from '../lib/owner-mint-refusals.js';
 import { readOwnerSeamStatus } from '../lib/workspace-owner.js';
@@ -73,7 +79,20 @@ function stringValue(value) {
  * The list projection (a share's public shape): never a token, never a hash.
  */
 function shareItem(record) {
-  return { id: record._id, createdAt: record.createdAt, revokedAt: record.revokedAt || null };
+  return { id: record._id, createdAt: record.createdAt, revokedAt: record.revokedAt || null, expiresAt: record.expiresAt || null };
+}
+
+/**
+ * LIN-4676: whether a new link on this workspace reads Jira, so it gets a lifetime. Either
+ * signal is enough. The declared workspace's own provider (`workspace.provider`, as
+ * routes/proxy-tokens-admin.js reads it) means a client's `?source=` can never opt a Jira
+ * workspace out. The task's own kind (`source`) names the binding the guest read goes to
+ * (`createGuestTaskAccess` forwards it, LIN-3335), so a Jira task on a workspace whose
+ * primary is another kind reads Jira too. A `source=jira` sent for a non-Jira task only
+ * shortens its own link: the safe direction.
+ */
+function readsJira(workspace, source) {
+  return workspace?.provider === 'jira' || source === 'jira';
 }
 
 function ownerRefusalResponse(res, refusal, workspace) {
@@ -156,7 +175,8 @@ export function createTaskShareRoutes({
     } catch {
       return { kind: 'unavailable' };
     }
-    if (!record || record.revokedAt) return { kind: 'notfound' };
+    // LIN-4676: an expired link is a revoked link, byte for byte, on every guest surface.
+    if (!record || record.revokedAt || isTaskShareExpired(record, now())) return { kind: 'notfound' };
     // LIN-3655 / LIN-3673: a throw (the seam's, or a throwing `status` getter on
     // the answer) is the 503 page; any other non-owner verdict, an unrecognised
     // answer included, is the 404 page. `threw` tells them apart.
@@ -337,8 +357,9 @@ export function createTaskShareRoutes({
         issueIdentifier: identifier,
         issueId: issueId && isValidIssueId(issueId) ? issueId : null,
         source: source || null,
+        ttlMs: readsJira(workspace, source) ? TASK_SHARE_JIRA_TTL_MS : null,
       });
-      return res.status(201).json({ id: record._id, path: `/t/${token}`, createdAt: record.createdAt });
+      return res.status(201).json({ id: record._id, path: `/t/${token}`, createdAt: record.createdAt, expiresAt: record.expiresAt || null });
     } catch (error) {
       console.error('Task share create error:', error.message);
       return jsonError(res, 500, 'Failed to create share link');

@@ -157,4 +157,31 @@ test.describe('Task share link (LIN-3330)', () => {
     await page.locator('[data-testid="task-share-revoke"]').click();
     await expect(page.locator('[data-testid="task-share-row"]')).toHaveAttribute('data-revoked', 'true');
   });
+
+  // LIN-4676: a link to a Jira task expires. A local workspace mints none that expire, so the list reply is given one
+  // expired and one live-but-expiring row; the page must word them and offer Revoke only on the live one.
+  test('the owner list says "expired" on an expired link, with no Revoke, and the date on a live one', async ({ page }) => {
+    await seedTask(page);
+    const DAY = 24 * 60 * 60 * 1000;
+    const created = new Date(Date.now() - 40 * DAY).toISOString();
+    const expiresLater = new Date(Date.now() + 5 * DAY);
+    await page.route(`**/workspace/${URL_KEY}/api/task/LOCAL-SHARE1/shares*`, (route) => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ shares: [
+        { id: 'live', createdAt: created, revokedAt: null, expiresAt: expiresLater.toISOString() },
+        { id: 'gone', createdAt: created, revokedAt: null, expiresAt: new Date(Date.now() - 10 * DAY).toISOString() },
+      ] }),
+    }));
+    await page.goto(`/workspace/${URL_KEY}/task/LOCAL-SHARE1`);
+    const expired = page.locator('[data-testid="task-share-row"][data-share-id="gone"]');
+    await expect(expired).toContainText('expired');
+    await expect(expired).toHaveAttribute('data-expired', 'true');
+    await expect(expired).toHaveAttribute('data-revoked', 'false', { message: 'an expired link is not a revoked one' });
+    await expect(expired.locator('[data-testid="task-share-revoke"]')).toHaveCount(0);
+    const live = page.locator('[data-testid="task-share-row"][data-share-id="live"]');
+    await expect(live).toContainText(`expires ${expiresLater.toISOString().slice(0, 10)}`);
+    await expect(live).toHaveAttribute('data-expired', 'false');
+    await expect(live.locator('[data-testid="task-share-revoke"]')).toHaveCount(1);
+  });
 });
