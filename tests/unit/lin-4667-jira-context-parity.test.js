@@ -12,12 +12,14 @@
  * client throws where the fake returns null, so the fake alone passes either way).
  *
  * Slice 1: parent, project = the epic, dates, blockers. Slice 2: siblings and cousins.
+ * Slice 3: a cut read named where Linear's is (childrenCapped, task chat), and attachments.
+ * The relay route witness is tests/unit/lin-4667-jira-attachment-relay.test.js.
  */
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { JiraProvider, JIRA_DETAIL_CHILD_CAP } from '../../lib/providers/jira/index.js';
-import { SIBLING_CAP, COUSIN_CAP } from '../../lib/openrouter.js';
+import { SIBLING_CAP, COUSIN_CAP, formatIssueContext } from '../../lib/openrouter.js';
 import { createFakeJiraClient } from '../../lib/providers/jira/fake-client.js';
 
 const SITE = 'https://acme.atlassian.net';
@@ -340,5 +342,114 @@ describe('LIN-4667 cousins: a subtask\'s story\'s epic-mates', () => {
     assert.deepEqual(ctx.cousins, []);
     assert.equal(ctx.cousinsTotal, 0);
     assert.deepEqual(ids(ctx.siblings), ['ENG-32', 'ENG-33', 'ENG-31'], 'the sibling search is unaffected');
+  });
+});
+
+describe('LIN-4667 a cut read is named where Linear names its own', () => {
+  test('childrenCapped: false for a subtask list read whole, true when the read hit its cap (Linear\'s field, read by the task page)', async () => {
+    const { provider } = familyProvider();
+    const whole = await provider.fetchIssueContext(SCOPE, 'ENG-2');
+    assert.equal(whole.childrenCapped, false);
+    const extra = Array.from({ length: JIRA_DETAIL_CHILD_CAP + 1 }, (_, i) => sub(String(100000 + i), `ENG-${5000 + i}`, TODO));
+    const { provider: big } = familyProvider(extra);
+    const cut = await big.fetchIssueContext(SCOPE, 'ENG-2');
+    assert.equal(cut.childrenCapped, true);
+  });
+
+  const chatIssue = { identifier: 'ENG-3', title: 'Card form', state: { name: 'To Do', type: 'unstarted' }, labels: [] };
+  const ref = (n, type = 'unstarted') => ({ id: `id-${n}`, identifier: `ENG-${n}`, title: `T${n}`, state: { name: type, type } });
+  const chatContext = extra => ({
+    parent: { id: 'p', identifier: 'ENG-2', title: 'Pay by card', state: { name: 'In Progress', type: 'started' } },
+    parentChildCount: 40,
+    siblings: [1, 2, 3, 4, 5].map(n => ref(n)),
+    siblingsTotal: 499,
+    cousins: [6, 7].map(n => ref(n)),
+    cousinsTotal: 500,
+    ...extra,
+  });
+
+  test('task chat names a cut sibling and cousin search: the count is a floor', () => {
+    const text = formatIssueContext(chatIssue, chatContext({ siblingsCut: true, cousinsCut: true }));
+    assert.match(text, /\*494\+ siblings not shown \(the read stopped at its cap, so more exist than were counted\)\./);
+    assert.match(text, /\*\*Related work in the parent epic:\*\* \(top 20 by relevance; 500\+ total\)/);
+    assert.match(text, /\*498\+ cousins not shown \(the read stopped at its cap, so more exist than were counted\)\./);
+  });
+
+  test('task chat with no cut flag (every Linear context) prints the lines unchanged', () => {
+    const text = formatIssueContext(chatIssue, chatContext({}));
+    assert.match(text, /\*494 siblings not shown\. If the plan/);
+    assert.match(text, /\(top 20 by relevance; 500 total\)/);
+    assert.match(text, /\*498 cousins not shown\. If the plan/);
+    assert.doesNotMatch(text, /stopped at its cap/);
+  });
+});
+
+// Jira's attachment field, as GET /rest/api/3/issue/{key} returns it.
+const jiraAttachment = (id, filename, mimeType) => ({
+  id, filename, mimeType, size: 1234, created: '2026-02-01T00:00:00.000Z',
+  self: `${SITE}/rest/api/3/attachment/${id}`,
+  content: `${SITE}/rest/api/3/attachment/content/${id}`,
+});
+
+describe('LIN-4667 attachments: att: handles, the parent\'s inherited', () => {
+  const withAttachments = () => {
+    const story = { ...STORY, fields: { ...STORY.fields, attachment: [jiraAttachment('10002', 'spec.pdf', 'application/pdf'), jiraAttachment('10001', 'design.png', 'image/png')] } };
+    const subtask = {
+      ...SUBTASK,
+      fields: {
+        ...SUBTASK.fields,
+        attachment: [jiraAttachment('10001', 'design.png', 'image/png')],
+        // A link in the description, as ADF carries it (a text node with a link mark).
+        description: { type: 'doc', version: 1, content: [{ type: 'paragraph', content: [
+          { type: 'text', text: 'See ' },
+          { type: 'text', text: 'shot', marks: [{ type: 'link', attrs: { href: 'https://uploads.linear.app/org/abc' } }] },
+        ] }] },
+      },
+    };
+    return fakeProvider({ issues: [EPIC, story, subtask, LONE] });
+  };
+
+  test('the task\'s own attachments list as att: handles with the Jira id and file name, then the parent\'s tagged inherited', async () => {
+    const { provider } = withAttachments();
+    const ctx = await provider.fetchIssueContext(SCOPE, 'ENG-3');
+    const own = ctx.attachments.filter(a => !a.inherited);
+    const inherited = ctx.attachments.filter(a => a.inherited);
+    assert.deepEqual(own[0], { id: 'att:10001', title: 'design.png', contentType: null, kind: 'file', url: `${SITE}/rest/api/3/attachment/content/10001` });
+    assert.ok(own.some(a => a.id.startsWith('md:') && a.title === 'shot'), 'an upload link in the description is collected too');
+    assert.deepEqual(inherited.map(a => [a.id, a.title, a.owner]), [['att:10002', 'spec.pdf', 'ENG-2 Pay by card']],
+      'the parent\'s design.png is the same handle as the task\'s own, so it is listed once, as the task\'s');
+  });
+
+  test('no attachment anywhere: an empty list', async () => {
+    const { provider } = fakeProvider();
+    const ctx = await provider.fetchIssueContext(SCOPE, 'ENG-4');
+    assert.deepEqual(ctx.attachments, []);
+  });
+
+  test('a failed parent read (throwing stub) keeps the task\'s own attachments, with no inherited', async () => {
+    const { client, provider } = withAttachments();
+    failingReads(client, ['ENG-2', '20002']);
+    const ctx = await provider.fetchIssueContext(SCOPE, 'ENG-3');
+    assert.ok(ctx.attachments.some(a => a.id === 'att:10001'));
+    assert.equal(ctx.attachments.some(a => a.inherited), false);
+  });
+
+  test('fetchAttachment resolves an id to { id, title, url }, and null for a missing one, on the fake and on the real client\'s 404', async () => {
+    const { client, provider } = withAttachments();
+    assert.deepEqual(await provider.fetchAttachment(SCOPE, '10002'),
+      { id: '10002', title: 'spec.pdf', url: `${SITE}/rest/api/3/attachment/content/10002` });
+    assert.equal(await provider.fetchAttachment(SCOPE, '99999'), null);
+    client.getAttachment = async id => {
+      const err = new Error(`Jira API GET /rest/api/3/attachment/${id} failed: 404 Not Found`);
+      err.status = 404;
+      throw err;
+    };
+    assert.equal(await provider.fetchAttachment(SCOPE, '10002'), null);
+  });
+
+  test('a non-404 failure of the attachment read propagates, so the relay maps it rather than answering 404', async () => {
+    const { client, provider } = withAttachments();
+    client.getAttachment = async () => { const err = new Error('Jira API failed: 503'); err.status = 503; throw err; };
+    await assert.rejects(() => provider.fetchAttachment(SCOPE, '10002'), /503/);
   });
 });
