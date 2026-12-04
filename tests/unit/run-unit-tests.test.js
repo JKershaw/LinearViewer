@@ -61,10 +61,17 @@ describe('unitTestEnv', () => {
   test('leaves every other variable alone and does not mutate its input', () => {
     const input = { OPENROUTER_API_KEY: 'sk-live', OPENROUTER_API_URL: 'https://example.test', OPENAI_API_KEY: 'x', CI: 'true' };
     const env = unitTestEnv(input);
-    assert.deepEqual(env, { ...input, OPENROUTER_API_KEY: '', OPENROUTER_FREE_TIER_KEY: '', [CREDENTIAL_KEY_ENV]: TEST_CREDENTIAL_KEY });
+    assert.deepEqual(env, { ...input, NODE_ENV: 'development', OPENROUTER_API_KEY: '', OPENROUTER_FREE_TIER_KEY: '', [CREDENTIAL_KEY_ENV]: TEST_CREDENTIAL_KEY });
     assert.equal(input.OPENROUTER_API_KEY, 'sk-live');
     assert.equal(input.OPENROUTER_FREE_TIER_KEY, undefined);
   });
+});
+
+test('unitTestEnv declares development when NODE_ENV is unset or blank, and keeps a declared mode (LIN-4679)', () => {
+  assert.equal(unitTestEnv({}).NODE_ENV, 'development');
+  assert.equal(unitTestEnv({ NODE_ENV: '' }).NODE_ENV, 'development');
+  assert.equal(unitTestEnv({ NODE_ENV: 'test' }).NODE_ENV, 'test');
+  assert.equal(unitTestEnv({ NODE_ENV: 'production' }).NODE_ENV, 'production');
 });
 
 test('unitTestEnv sets the test credential key over the caller\'s own (LIN-4661)', () => {

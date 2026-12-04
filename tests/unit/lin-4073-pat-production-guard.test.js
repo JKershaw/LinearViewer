@@ -52,15 +52,18 @@ describe('assertNoPATInProduction (LIN-4073)', () => {
     assert.doesNotThrow(() => assertNoPATInProduction({ NODE_ENV: 'production', LINEAR_ACCESS_TOKEN: '' }));
   });
 
-  for (const NODE_ENV of [undefined, 'development', 'test']) {
+  for (const NODE_ENV of ['development', 'test']) {
     test(`NODE_ENV=${NODE_ENV} with a token passes (local dev and the test harness keep PAT mode)`, () => {
       assert.doesNotThrow(() => assertNoPATInProduction({ NODE_ENV, LINEAR_ACCESS_TOKEN: TOKEN }));
     });
   }
 
-  test('production is keyed on strict NODE_ENV === "production", like the LIN-619 guard', () => {
-    assert.doesNotThrow(() => assertNoPATInProduction({ NODE_ENV: 'Production', LINEAR_ACCESS_TOKEN: TOKEN }));
-  });
+  // LIN-4679: a misspelt or unset mode no longer reads as "not production" and passes; it is refused.
+  for (const NODE_ENV of [undefined, 'Production', 'prod']) {
+    test(`NODE_ENV=${NODE_ENV} is refused as ambiguous, not passed as "not production" (LIN-4679)`, () => {
+      assert.throws(() => assertNoPATInProduction({ NODE_ENV, LINEAR_ACCESS_TOKEN: TOKEN }), /NODE_ENV/);
+    });
+  }
 });
 
 describe('patToken: the one "PAT mode is on" test (LIN-4073)', () => {

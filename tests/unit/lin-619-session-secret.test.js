@@ -79,7 +79,7 @@ describe('resolveSessionSecret under NODE_ENV=production (LIN-619)', () => {
 });
 
 describe('resolveSessionSecret outside production keeps today\'s fallback (LIN-619)', () => {
-  for (const NODE_ENV of ['development', 'test', undefined]) {
+  for (const NODE_ENV of ['development', 'test']) {
     test(`NODE_ENV=${NODE_ENV} with no secret falls back to the public default`, () => {
       assert.deepStrictEqual(
         resolveSessionSecret({ NODE_ENV }),
@@ -102,12 +102,12 @@ describe('resolveSessionSecret outside production keeps today\'s fallback (LIN-6
     );
   });
 
-  test('production is keyed on strict NODE_ENV === "production", like the other production gates', () => {
-    assert.deepStrictEqual(
-      resolveSessionSecret({ NODE_ENV: 'Production' }),
-      { secret: DEFAULT_SESSION_SECRET, usedDefault: true }
-    );
-  });
+  // LIN-4679: a misspelt or unset mode no longer falls back to the published default; it is refused.
+  for (const NODE_ENV of [undefined, 'Production', 'prod']) {
+    test(`NODE_ENV=${NODE_ENV} is refused as ambiguous, not given the public default (LIN-4679)`, () => {
+      assert.throws(() => resolveSessionSecret({ NODE_ENV }), /NODE_ENV/);
+    });
+  }
 });
 
 describe('server.js resolves the secret before anything connects or listens (LIN-619)', () => {

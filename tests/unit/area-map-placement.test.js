@@ -150,4 +150,10 @@ describe('code-shape area map placement (LIN-3729)', () => {
     assert.strictEqual(areaOf('lib/cost-format.js'), 'Front end: server-rendered pages');
     assert.strictEqual(areaOf('lib/usage-snapshot-intake.js'), 'Runs & dispatch');
   });
+
+  // LIN-4679: the one deployment signal sits in Platform & plumbing beside deploy-info and response-headers, not the
+  // `^lib/` catch-all.
+  test('the deployment-mode signal lands in Platform & plumbing', () => {
+    assert.strictEqual(areaOf('lib/deployment-mode.js'), 'Platform & plumbing');
+  });
 });

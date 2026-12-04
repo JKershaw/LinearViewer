@@ -3,6 +3,8 @@ Scope: environment variables and configuration. Moved verbatim from CLAUDE.md (L
 ## Environment Variables
 
 ```
+NODE_ENV                Required: exactly production, development or test (lib/deployment-mode.js, LIN-4679). Unset, blank or any other value (Production, prod) refuses to boot, as does a hosted process (RAILWAY_ENVIRONMENT_ID or RAILWAY_DEPLOYMENT_ID set) not in production. Every production-only check (secure cookies, trust proxy, HTTPS redirect, HSTS, the SESSION_SECRET, CREDENTIAL_ENCRYPTION_KEY, PAT and console-email refusals) reads it through that module. `npm run dev` sets development; the unit runner sets development when unset. Operator scripts that open stored credentials need it declared too.
+HARBOUR_TEST_ROUTES     Set to 1, with NODE_ENV=test, to mount the session-forging /test/* routes (the Playwright configs set it). NODE_ENV=test alone does not mount them (LIN-4679).
 LINEAR_CLIENT_ID        OAuth client ID from Linear
 LINEAR_CLIENT_SECRET    OAuth client secret from Linear
 LINEAR_REDIRECT_URI     Callback URL (must match Linear OAuth app config)

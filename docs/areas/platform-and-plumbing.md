@@ -43,3 +43,7 @@ Area notes for `platform-and-plumbing` in the registry. Format and rules: README
   any unreadable value. That is the only name the server may take from the erasure module: its queue cancel is exempt
   from the runner census only while no session reaches it, and `tests/unit/account-erasure.test.js` fails on any other
   importer. The plan for LIN-4686 put the shared delete there without seeing that guard; the test caught it.
+- A secret masker checks the text a reader sees, not the source. `secretRangesIn` (`lib/mask-secrets.js`) also scans the
+  text with its markdown backslash escapes removed and maps each hit back over the original; Jira escapes every `_`, so
+  seven token shapes reached `/t/` guests whole (LIN-4676). A new transform between source and reader goes into that one
+  core, never a caller. The escape rule is spelled once, `lib/utils/markdown-escapes.js`, shared with the Jira codec.
