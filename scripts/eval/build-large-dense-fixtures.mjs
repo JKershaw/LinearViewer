@@ -43,6 +43,7 @@ import { writeFileSync, mkdirSync, readFileSync, existsSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { formatIssueContext, SIBLING_CAP } from '../../lib/openrouter.js';
+import { decodeTicketText } from '../../lib/prompt-formatters.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT_DIR = join(HERE, 'fixtures', 'recommend');
@@ -268,10 +269,11 @@ function build() {
     bundles[t.id] = b;
     const descentExpect = t.descentExpect || t.id;
     targets.push({ id: t.id, role: t.role, expect: t.expect, descentExpect, note: t.note, labelSource: t.labelSource, changed: t.changed });
-    const chars = formatIssueContext(b.issue, {
+    // formatIssueContext returns ticketText tokens (hex): measure the decoded text, as the prompt carries it (LIN-4666).
+    const chars = decodeTicketText(formatIssueContext(b.issue, {
       parent: b.parent, siblings: b.siblings, siblingsTotal: b.siblingsTotal,
       project: b.project, children: b.children, comments: b.comments, focusedChild: b.focusedChild
-    }).length;
+    })).length;
     meta.push({ id: t.id, chars, tokens: approxTokens(chars), comments: (b.comments || []).length, children: (b.children || []).length, expect: t.expect.join('|'), descent: descentExpect, label: t.labelSource + (t.changed ? '*' : '') });
   }
 
