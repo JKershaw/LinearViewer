@@ -37,6 +37,10 @@
  *   4. an open question (a question record, LIN-4538; before that a loop-backed
  *      decision or a scan row) whose ticket type is in TERMINAL_TYPES. NO "a newer
  *      decision supersedes" half (revision 3).
+ *   8. (LIN-4670; numbered after the paired measures 5-7) an unstamped, un-terminated row of a step that was WAITING when a
+ *      fresh root run took its ticket over, taken before that take
+ *      (`selectSupersededCloses`, the take-time closer's rule, through the same
+ *      `selectForWorkspace` read the backfill uses).
  * Informational, not counted: a non-wake row with a later lineage row, no
  * lineage terminal (the ticket's state is not consulted here).
  * False closes (target 0): `handed-on` with no later tagged lineage row;
@@ -85,7 +89,7 @@ import { isDecisionLifecycleStampEntry } from '../lib/digest-feedback.js';
 import { TERMINAL_TYPES } from '../lib/providers/models.js';
 import { READ_HORIZON_MS } from '../lib/read-horizon.js';
 import { isLineageClosingTerminal } from '../lib/dispatch-terminal.js';
-import { TICKET_CLOSED_GRACE_MS } from '../lib/lineage-closure.js';
+import { TICKET_CLOSED_GRACE_MS, LINEAGE_CLOSE_REASONS, SUPERSEDED_REASON, BLOCKER_CLEARED_REASON, takesOverTicket, isStepRootRow } from '../lib/lineage-closure.js';
 import { statusWordOf, stepValuesOf } from '../lib/step-state.js';
 import { selectForWorkspace } from './lineage-close-backfill-lin3365.js';
 
@@ -221,13 +225,15 @@ async function ticketClauses({ urlKey, loops, now, readTicket, dispatchStore, re
 async function falseCloses({ dispatchStore, recordsStore, urlKey, now, readTicket }) {
   const history = dispatchStore.historyCollection;
   const horizon = new Date(now - READ_HORIZON_MS);
-  const stamped = await history.find({ urlKey, 'bookkeeping.reason': { $in: ['handed-on', 'lineage-terminal', 'ticket-closed'] }, dispatchedAt: { $gte: horizon } }).toArray();
+  const stamped = await history.find({ urlKey, 'bookkeeping.reason': { $in: [...LINEAGE_CLOSE_REASONS] }, dispatchedAt: { $gte: horizon } }).toArray();
   const roots = [...new Set(stamped.map(r => r?.stepId).filter(Boolean))];
   const lineage = roots.length ? await history.find({ urlKey, stepId: { $in: roots } }).toArray() : [];
   const byRoot = new Map();
   for (const r of lineage) { if (!byRoot.has((r?.stepId || null))) byRoot.set((r?.stepId || null), []); byRoot.get((r?.stepId || null)).push(r); }
 
-  const found = { 'handed-on': [], 'lineage-terminal': [], 'ticket-closed': [], 'reopened': [], 'unknown': 0 };
+  // `blocker-cleared` (LIN-4671's reason) has its bucket so its stamps are read, and is judged by that piece.
+  const found = { 'handed-on': [], 'lineage-terminal': [], 'ticket-closed': [], [SUPERSEDED_REASON]: [], [BLOCKER_CLEARED_REASON]: [], 'reopened': [], 'unknown': 0 };
+  const superseded = [];
   const ticketOutcome = async (issue) => {
     const st = issue ? await readTicket(urlKey, issue).catch(() => null) : null;
     if (!st) { found.unknown += 1; return null; }
@@ -246,6 +252,24 @@ async function falseCloses({ dispatchStore, recordsStore, urlKey, now, readTicke
     } else if (reason === 'ticket-closed') {
       const st = await ticketOutcome(r.issueIdentifier);
       if (st && !TERMINAL_TYPES.includes(st.stateType)) found.reopened.push(r._id);
+    } else if (reason === SUPERSEDED_REASON) {
+      superseded.push(r);
+    }
+  }
+  // LIN-4670: a `superseded` stamp is false when no root run on its step's ticket (the ROOT row's ticket, never a
+  // wake's) was taken, outside the step, by the stamp's time. One read of the candidate successors for every ticket.
+  if (superseded.length) {
+    const rootOf = (stepId) => (byRoot.get(stepId) || []).find(p => p._id === stepId && isStepRootRow(p)) || null;
+    const tickets = [...new Set(superseded.map(r => rootOf(r?.stepId || null)?.issueIdentifier).filter(Boolean))];
+    const takers = tickets.length ? (await history.find({ urlKey, issueIdentifier: { $in: tickets }, status: 'taken' }).toArray()).filter(takesOverTicket) : [];
+    for (const r of superseded) {
+      const step = r?.stepId || null;
+      const root = rootOf(step);
+      if (!root?.issueIdentifier) { found.unknown += 1; continue; }
+      const atMs = toMs(r.bookkeeping.at);
+      const overtaken = takers.some(p => p.issueIdentifier === root.issueIdentifier && (p.stepId || p._id) !== step
+        && toMs(p.dispatchedAt) > toMs(root.dispatchedAt) && toMs(p.resolvedAt) <= atMs);
+      if (!overtaken) found[SUPERSEDED_REASON].push(r._id);
     }
   }
   // Questions a ticket closer ended "ticket closed" (LIN-4538), whose ticket is not terminal now. Ended in the horizon only.
@@ -429,6 +453,7 @@ export async function runFalseLiveRows({
       const sel = await selectForWorkspace({ dispatchStore, urlKey, now });
       const clause1 = sel.writable.filter(c => c.reason === 'handed-on');
       const clause2 = sel.writable.filter(c => c.reason === 'lineage-terminal');
+      const clause8 = sel.writable.filter(c => c.reason === SUPERSEDED_REASON);
       const loops = await loopsOf(urlKey);
       const t = await ticketClauses({ urlKey, loops, now, readTicket: readTicketMemo, dispatchStore, recordsStore });
       const fc = await falseCloses({ dispatchStore, recordsStore, urlKey, now, readTicket: readTicketMemo });
@@ -437,7 +462,7 @@ export async function runFalseLiveRows({
         { projection: { feedback: 1, bookkeeping: 1 } }).toArray());
       perWorkspace.push({
         urlKey, readFailed: false,
-        clause1: clause1.length, clause2: clause2.length, clause3: t.clause3.length, clause4: t.clause4.length,
+        clause1: clause1.length, clause2: clause2.length, clause3: t.clause3.length, clause4: t.clause4.length, clause8: clause8.length,
         clause3NoStamp: t.clause3NoStamp.length, postsAfterEnd: pae,
         unknown: t.unknown.size + fc.unknown, ticketsChecked: t.checked.size,
         humanReopened: t.humanReopened.length, unverified: t.unverified,
@@ -459,15 +484,15 @@ export function buildReport({ perWorkspace, now, headSha, runner = null }) {
   const failed = perWorkspace.filter(w => w.readFailed);
   const sum = (f) => ok.reduce((n, w) => n + f(w), 0);
   const fc = (k) => sum(w => w.falseCloses[k].length);
-  const falseCloseTotal = fc('handed-on') + fc('lineage-terminal') + fc('ticket-closed');
+  const falseCloseTotal = fc('handed-on') + fc('lineage-terminal') + fc('ticket-closed') + fc(SUPERSEDED_REASON);
   // c3 is the stamp-disabled reading (LIN-3433; plan I and research §5: c3 is recomputed with C's row stamp
   // disabled). `clause3` (stamp honoured) is kept as a field and a detail line so the writer/measurer tie
   // (closeTicketRows takes it to 0) stays visible until J deletes the writer; it is not counted.
-  const total = sum(w => w.clause1 + w.clause2 + w.clause3NoStamp + w.clause4);
+  const total = sum(w => w.clause1 + w.clause2 + w.clause3NoStamp + w.clause4 + w.clause8);
 
   const L = [];
   // Headline: unknown FIRST, so an all-unreadable run cannot pass for a clean zero.
-  L.push(`# False live rows — unknown: ${sum(w => w.unknown)} | false-live: ${total} (c1 ${sum(w => w.clause1)}, c2 ${sum(w => w.clause2)}, c3 ${sum(w => w.clause3NoStamp)}, c4 ${sum(w => w.clause4)}) | false closes: ${falseCloseTotal}`);
+  L.push(`# False live rows — unknown: ${sum(w => w.unknown)} | false-live: ${total} (c1 ${sum(w => w.clause1)}, c2 ${sum(w => w.clause2)}, c3 ${sum(w => w.clause3NoStamp)}, c4 ${sum(w => w.clause4)}, c8 ${sum(w => w.clause8)}) | false closes: ${falseCloseTotal}`);
   if (runner) {
     L.push(`Paired measure (target 0 each) — runner unknown: ${runner.read ? runner.unknown : 'sessions.json not read'} | runner active zombies: ${runner.read ? runner.activeZombies : 'unknown'} | parked on terminal tickets: ${runner.read ? runner.parkedOnTerminal : 'unknown'} | posts after the end: ${sum(w => w.postsAfterEnd.rows.length)} rows`);
   }
@@ -486,6 +511,7 @@ export function buildReport({ perWorkspace, now, headSha, runner = null }) {
   L.push(`  2 un-terminated row taken before a lineage terminal (B(b)) ${String(sum(w => w.clause2)).padStart(5)}`);
   L.push(`  3 blocked/silent row on a terminal ticket past grace, C's stamp disabled ${String(sum(w => w.clause3NoStamp)).padStart(5)}`);
   L.push(`  4 open question on a terminal ticket                      ${String(sum(w => w.clause4)).padStart(5)}`);
+  L.push(`  8 waiting row a fresh root run on its ticket overtook (LIN-4670) ${String(sum(w => w.clause8)).padStart(5)}`);
   L.push('');
   L.push(`Human-reopened (a reversed row on a terminal ticket; a decision, not staleness, not counted): ${sum(w => w.humanReopened)}`);
   L.push(`Unverified (legacy digest not resolvable from raw feedback; held out, not counted): ${sum(w => w.unverified)}`);
@@ -515,6 +541,7 @@ export function buildReport({ perWorkspace, now, headSha, runner = null }) {
   L.push('False closes (target 0):');
   L.push(`  handed-on with no later tagged lineage row     ${fc('handed-on')}`);
   L.push(`  lineage-terminal with no lineage terminal      ${fc('lineage-terminal')}`);
+  L.push(`  superseded with no root run taken on its ticket ${fc(SUPERSEDED_REASON)}`);
   L.push(`  ticket-closed / withdrawal on a non-terminal ticket now (reopened or false close; unsplit, not counted toward 0 until shown never terminal): ${fc('reopened')}`);
   return L.join('\n');
 }

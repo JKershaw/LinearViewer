@@ -33,7 +33,7 @@ const ids = (sel) => sel.closes.map(c => c.id).sort();
 describe('selectLineageCloses (pure)', () => {
   test('exports the shared constants', () => {
     assert.equal(typeof TICKET_CLOSED_GRACE_MS, 'number');
-    assert.deepEqual([...LINEAGE_CLOSE_REASONS], ['handed-on', 'lineage-terminal', 'ticket-closed']);
+    assert.deepEqual([...LINEAGE_CLOSE_REASONS], ['handed-on', 'lineage-terminal', 'ticket-closed', 'superseded', 'blocker-cleared']);
   });
 
   test('lineage-terminal: closes earlier taken members, not later-dispatched / later-taken / stamped / non-member / no-root rows', () => {
@@ -442,5 +442,144 @@ describe('selectLineageCloses — junk timestamps fail closed (LIN-3456 characte
     for (const junk of JUNK) {
       assert.deepEqual(selectLineageCloses(rowsWith(junk)).skippedIds['membership-unresolved'], [], `timestamp=${String(junk)}`);
     }
+  });
+});
+
+describe('LIN-4670: the takeover predicates the closer, the selector and the instrument share', () => {
+  test('takesOverTicket: a row that starts a root run on a ticket, and nothing else', async () => {
+    const { takesOverTicket } = await import('../../lib/lineage-closure.js');
+    const yes = [
+      { kind: 'autopilot', issueIdentifier: 'LIN-1' },
+      { kind: 'implementation', issueIdentifier: 'LIN-1' },
+      { kind: 'plan', issueIdentifier: 'LIN-1', reportsTo: null, followUpTo: null }
+    ];
+    const no = [
+      { kind: 'implementation', issueIdentifier: 'LIN-1', reportsTo: 'sup' },
+      { kind: 'implementation', issueIdentifier: 'LIN-1', followUpTo: 'older' },
+      { kind: 'autopilot', issueIdentifier: 'LIN-1', followUpTo: 'kick' },
+      { kind: 'custom', issueIdentifier: 'LIN-1' },
+      { kind: 'wake', issueIdentifier: 'LIN-1' },
+      { kind: 'autopilot', issueIdentifier: null },
+      null
+    ];
+    for (const r of yes) assert.equal(takesOverTicket(r), true, JSON.stringify(r));
+    for (const r of no) assert.equal(takesOverTicket(r), false, JSON.stringify(r));
+  });
+
+  test('isStepRootRow: the row whose _id is its stepId (or a legacy row with none); never a wake, a follow-up or an abort', async () => {
+    const { isStepRootRow } = await import('../../lib/lineage-closure.js');
+    assert.equal(isStepRootRow({ _id: 'S', stepId: 'S', kind: 'autopilot' }), true);
+    assert.equal(isStepRootRow({ _id: 'S', stepId: null, kind: 'implementation' }), true, 'pre-LIN-1468: its own root');
+    assert.equal(isStepRootRow({ _id: 'W', stepId: 'S', kind: 'wake', followUpTo: 'S' }), false, 'a wake under the supervisor');
+    assert.equal(isStepRootRow({ _id: 'W', stepId: 'W', kind: 'wake', followUpTo: 'S' }), false, 'an untagged wake still holds its own id');
+    assert.equal(isStepRootRow({ _id: 'F', stepId: 'F', kind: 'custom', followUpTo: 'S' }), false, 'a follow-up');
+    assert.equal(isStepRootRow({ _id: 'A', stepId: 'A', kind: 'custom', abort: true }), false, 'an abort row');
+    assert.equal(isStepRootRow({ _id: 'X', stepId: 'S', kind: 'implementation' }), false, 'a member of another step');
+  });
+});
+
+// ─── LIN-4670: replay of the take-time `superseded` closer ─────────────────────────────────────────────────────────
+
+describe('LIN-4670 parity: the take-time superseded closer vs selectSupersededCloses over the closers-off rows (real MangoDB)', async () => {
+  const { selectSupersededCloses } = await import('../../lib/lineage-closure.js');
+  const S = await import('../fixtures/lin-4670-takeover-scenario.js');
+  const KEY = 'lin-4670-replay';
+  let dbDir, client, counter = 0;
+  before(async () => {
+    dbDir = mkdtempSync(join(tmpdir(), 'lineage-closure-4670-'));
+    client = new MangoClient(dbDir);
+    await client.connect();
+  });
+  after(async () => {
+    if (client?.close) await client.close();
+    if (dbDir) rmSync(dbDir, { recursive: true, force: true });
+  });
+
+  /** Seed, then apply the ops in order (each a row added to the queue and taken); returns the history rows at the end. */
+  async function run(docs, ops, closersOn) {
+    const db = client.db(`replay4670_${counter++}`);
+    const history = db.collection('dispatch-history');
+    const store = new DispatchQueueStore({ collection: db.collection('dispatch-queue'), historyCollection: history });
+    store._notifyWriteForDoc = () => {};
+    if (!closersOn) store.closeLineageRows = async () => ({ ok: true, closedIds: [] });
+    await S.seedHistory(history, docs);
+    const ids = {};
+    for (const op of ops) {
+      await new Promise(r => setTimeout(r, 3)); // distinct take times
+      // Beat 5: an op may only add (`queueOnly`), take a row added earlier (`take`), or post a marker (`post`).
+      if (op.take) { assert.ok(await store.takeItem(ids[op.take], KEY), `take ${op.take}`); continue; }
+      if (op.post) { await store.addFeedback(ids[op.post.to], KEY, { message: op.post.message }, null, null); continue; }
+      const added = await store.addItem(KEY, { prompt: 'go', target: 'cli', issueIdentifier: S.TICKET, ...op.item }, { id: op.id });
+      ids[op.id] = added._id;
+      if (op.queueOnly) continue;
+      assert.ok(await store.takeItem(added._id, KEY), `take ${op.id}`);
+    }
+    return { rows: await history.find({}).toArray(), ids };
+  }
+
+  async function parity(docs, ops) {
+    const on = await run(docs, ops, true);
+    const off = await run(docs, ops, false);
+    const live = on.rows.filter(r => r.bookkeeping?.reason === 'superseded').map(r => r._id).sort();
+    for (const r of on.rows.filter(x => x.bookkeeping?.reason === 'superseded')) assert.equal(r.bookkeeping.by, 'run-takeover');
+    const sel = selectSupersededCloses(off.rows);
+    const pure = sel.closes.map(c => c.id).sort();
+    assert.deepEqual(pure, live, 'selectSupersededCloses over the closers-off rows equals what the take wrote');
+    assert.equal(off.rows.filter(r => r.bookkeeping?.reason === 'superseded').length, 0, 'closers off wrote nothing');
+    return { live, sel, on, off };
+  }
+
+  const kickoff = (id) => ({ id, item: { kind: 'autopilot', promptName: 'autopilot' } });
+
+  test('LIN-4647\'s shape: the fresh kickoff closes the old supervisor\'s open rows, and the selector says the same', async () => {
+    const { live, sel, off } = await parity(S.lin4647Docs({ urlKey: KEY }), [kickoff('fresh')]);
+    assert.deepEqual(live, ['old-sup', 'old-wake-2']);
+    const taker = off.rows.find(r => r._id === 'fresh');
+    for (const c of sel.closes) {
+      assert.equal(c.reason, 'superseded');
+      assert.equal(c.stepId, 'old-sup');
+      assert.equal(c.eventAtMs, taker.resolvedAt.getTime(), 'the event is the take');
+    }
+  });
+
+  test('as of the take: a reply that resumes the old step AFTER the take does not hide the close (the final state reads working)', async () => {
+    const { live } = await parity(S.lin4647Docs({ urlKey: KEY }), [
+      kickoff('fresh'),
+      { id: 'reply', item: { kind: 'custom', promptName: 'reply', followUpTo: 'old-wake-2', stepId: 'old-sup' } }
+    ]);
+    assert.deepEqual(live, ['old-sup', 'old-wake-2']);
+  });
+
+  test('ticket by the ROOT row: an epic supervisor waiting via a wake under the ticket is not selected; an older run\'s waiting worker on the ticket is', async () => {
+    const docs = [...S.epicDocs({ urlKey: KEY }), ...S.waitingWorkerDocs({ urlKey: KEY }), ...S.lin4647Docs({ urlKey: KEY, issue: 'LIN-9999', prefix: 'other' })];
+    const { live } = await parity(docs, [kickoff('fresh')]);
+    assert.deepEqual(live, ['w-worker']);
+  });
+
+  test('two takeovers in a row: each row is closed once, at the first take', async () => {
+    const { live, sel, off } = await parity(S.lin4647Docs({ urlKey: KEY }), [kickoff('fresh-1'), { id: 'fresh-2', item: { kind: 'implementation', promptName: 'implementation' } }]);
+    assert.deepEqual(live, ['old-sup', 'old-wake-2']);
+    const first = off.rows.find(r => r._id === 'fresh-1').resolvedAt.getTime();
+    for (const c of sel.closes) assert.equal(c.eventAtMs, first);
+  });
+
+  test('a root run taken after its own child asked: the child is newer than the taker, so neither the take nor the selector closes it', async () => {
+    const { live, off } = await parity([], [
+      { id: 'anchor', queueOnly: true, item: { kind: 'autopilot', promptName: 'autopilot' } },
+      { id: 'worker', queueOnly: true, item: { kind: 'implementation', promptName: 'implementation', reportsTo: 'anchor' } },
+      { take: 'worker' },
+      { post: { to: 'worker', message: '[blocked] need your decision on the auth flow' } },
+      { take: 'anchor' }
+    ]);
+    assert.deepEqual(live, []);
+    assert.equal(off.rows.find(r => r._id === 'worker')?.stepState, 'waiting', 'setup: the worker waits after the kickoff\'s take');
+  });
+
+  test('no takeover: a reportsTo child and a stage-kind follow-up close nothing, and the selector selects nothing', async () => {
+    const { live } = await parity(S.lin4647Docs({ urlKey: KEY }), [
+      { id: 'child', item: { kind: 'implementation', promptName: 'implementation', reportsTo: 'old-sup' } },
+      { id: 'rework', item: { kind: 'implementation', promptName: 'implementation', followUpTo: 'old-build' } }
+    ]);
+    assert.deepEqual(live, []);
   });
 });

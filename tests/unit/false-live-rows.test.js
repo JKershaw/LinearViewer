@@ -86,7 +86,7 @@ describe('false-live-rows (LIN-3365)', () => {
     assert.equal(w(r).clause1, 1);
     assert.equal(w(r).clause2, 1);
     assert.equal(w(r).informational, 1);
-    assert.match(r.report.split('\n')[0], /^# False live rows — unknown: 0 \| false-live: 2 \(c1 1, c2 1, c3 0, c4 0\)/);
+    assert.match(r.report.split('\n')[0], /^# False live rows — unknown: 0 \| false-live: 2 \(c1 1, c2 1, c3 0, c4 0, c8 0\)/);
   });
 
   test('clause 3 flags blocked/silent rows on a terminal ticket (canceled and duplicate included); a row quiet less than the grace and an open ticket are not counted', async () => {
@@ -200,6 +200,38 @@ describe('false-live-rows (LIN-3365)', () => {
     await seed('ok-term', { bookkeeping: { at: ago(2, 40), by: 'x', reason: 'lineage-terminal' } });
     const r = await run();
     assert.deepEqual(w(r).falseCloses['lineage-terminal'], []);
+  });
+
+  test('LIN-4670: a superseded stamp is false unless a root run on its step\'s ROOT ticket was taken outside the step by the stamp', async () => {
+    // Step S (root on LIN-1) stamped superseded after a fresh run on LIN-1 was taken: a correct close.
+    await seed('S', { followUpTo: null, stepId: 'S', kind: 'autopilot', dispatchedAt: ago(2), resolvedAt: ago(2), bookkeeping: { at: ago(1, 10), by: 'run-takeover', reason: 'superseded' } });
+    await seed('S-wake', { followUpTo: 'S', stepId: 'S', kind: 'wake', dispatchedAt: ago(2, 5), resolvedAt: ago(2, 6), bookkeeping: { at: ago(1, 10), by: 'run-takeover', reason: 'superseded' } });
+    await seed('fresh', { followUpTo: null, stepId: 'fresh', kind: 'autopilot', dispatchedAt: ago(1, 9), resolvedAt: ago(1, 9) });
+    // Step E (root on the epic) stamped superseded although only its wake sits on LIN-1, under the child's ticket: false.
+    await seed('E', { followUpTo: null, stepId: 'E', kind: 'autopilot', issueIdentifier: 'LIN-EPIC', dispatchedAt: ago(2), resolvedAt: ago(2), bookkeeping: { at: ago(1, 10), by: 'run-takeover', reason: 'superseded' } });
+    await seed('E-wake', { followUpTo: 'E', stepId: 'E', kind: 'wake', issueIdentifier: 'LIN-1', dispatchedAt: ago(2, 5), resolvedAt: ago(2, 6), bookkeeping: { at: ago(1, 10), by: 'run-takeover', reason: 'superseded' } });
+    // Step T (root on LIN-2) stamped superseded with no run ever taken on LIN-2 after it: false.
+    await seed('T', { followUpTo: null, stepId: 'T', issueIdentifier: 'LIN-2', dispatchedAt: ago(2), resolvedAt: ago(2), bookkeeping: { at: ago(1, 10), by: 'run-takeover', reason: 'superseded' } });
+    // A child that reports to a supervisor is no takeover, even on the ticket.
+    await seed('child', { followUpTo: null, stepId: 'child', issueIdentifier: 'LIN-2', reportsTo: 'T', dispatchedAt: ago(1, 9), resolvedAt: ago(1, 9) });
+    const r = await run();
+    assert.deepEqual(w(r).falseCloses.superseded.sort(), ['E', 'E-wake', 'T']);
+    assert.deepEqual(w(r).falseCloses['blocker-cleared'], []);
+    assert.match(r.report, /superseded with no root run taken on its ticket 3/);
+    assert.match(r.report.split('\n')[0], /false closes: 3/);
+  });
+
+  test('LIN-4670: clause 8 counts the rows a fresh root run overtook while they waited, and reads 0 once the backfill stamps them', async () => {
+    const S = await import('../fixtures/lin-4670-takeover-scenario.js');
+    const { runLineageBackfill } = await import('../../scripts/lineage-close-backfill-lin3365.js');
+    await S.seedHistory(history, [...S.lin4647Docs({ urlKey: 'acme' }), S.supervisorDoc('fresh', { urlKey: 'acme', dispatched: S.ago(61) })]);
+    const before = await run({ now: Date.now() });
+    assert.equal(w(before).clause8, 2);
+    assert.match(before.report.split('\n')[0], /\(c1 0, c2 0, c3 0, c4 0, c8 2\)/);
+    await runLineageBackfill({ dispatchStore: store, urlKeys: ['acme'], now: Date.now(), execute: true });
+    const after = await run({ now: Date.now() });
+    assert.equal(w(after).clause8, 0);
+    assert.deepEqual(w(after).falseCloses.superseded, [], 'the backfill\'s stamps are correct closes');
   });
 
   test('after running the backfill on the fixture, clauses 1 and 2 read 0', async () => {

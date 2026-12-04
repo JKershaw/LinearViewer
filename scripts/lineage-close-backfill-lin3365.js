@@ -10,6 +10,13 @@
  * rule the live closers are parity-tested against; the write goes through
  * `closeLineageRows` (LIN-3364) with the same time bounds the live closers use.
  *
+ * LIN-4670: it also stamps `superseded` the rows a fresh root run's take would have
+ * closed (`selectSupersededCloses`, the take-time closer's rule over data). The live
+ * closer finds waiting steps by their STORED state, so a step stored under an older
+ * rule version (or never derived) is not found there; this selector reads the rows,
+ * never the stored state, so the backfill reaches it. A row both rules select keeps
+ * the lineage reason (unchanged from before LIN-4670).
+ *
  * NEW script, deliberately NOT an extension of scripts/fossil-pass-lin2633.js
  * (different selection criteria; mixing them would blur two reviewable passes).
  * NOT a route, NOT autopilot-reachable, no import site in the app. An operator
@@ -38,14 +45,16 @@ import { MangoClient } from '@jkershaw/mangodb';
 import { execFileSync } from 'node:child_process';
 import { DispatchQueueStore } from '../lib/dispatch-store.js';
 import { READ_HORIZON_MS } from '../lib/read-horizon.js';
-import { selectLineageCloses, SKIP_BUCKETS } from '../lib/lineage-closure.js';
+import { selectLineageCloses, selectSupersededCloses, SKIP_BUCKETS, SUPERSEDED_REASON } from '../lib/lineage-closure.js';
 
 export const STAMP_BY_DEFAULT = 'lineage-close-backfill-lin3365';
 
 // Columns the selector reads (plus `kind`/`status` for filtering and the report).
 const PROJECTION = {
   _id: 1, urlKey: 1, issueIdentifier: 1, stepId: 1, kind: 1, status: 1, dispatchedAt: 1, resolvedAt: 1,
-  followUpTo: 1, bookkeeping: 1, feedback: 1
+  followUpTo: 1, bookkeeping: 1, feedback: 1,
+  // LIN-4670: what `selectSupersededCloses` reads beyond the lineage rule (the takeover test and the step rule's replay).
+  reportsTo: 1, abort: 1, abortTo: 1
 };
 
 /**
@@ -92,7 +101,30 @@ export async function selectForWorkspace({ dispatchStore, urlKey, now }) {
   }
   const heldOpen = {};
   for (const b of SKIP_BUCKETS) heldOpen[b] = sel.skippedIds[b].filter(id => bandIds.has(id)).length;
-  return { writable, heldOpen, outsideHorizon, ownTerminalNow, noRoot, bandCount: band.length, sel, rows };
+
+  // LIN-4670: the superseded rule reads, beyond the lineages, every row on the band's tickets (the runs that took a
+  // ticket over, and the steps rooted there) and their anchors. Its own read, so `rows` and the lineage selection above
+  // are what they were before it.
+  const tickets = [...new Set(band.map(r => r.issueIdentifier).filter(Boolean))];
+  const wide = new Map(byId);
+  if (tickets.length) {
+    for (const r of await history.find({ urlKey, issueIdentifier: { $in: tickets } }, { projection: PROJECTION }).toArray()) if (!wide.has(r._id)) wide.set(r._id, r);
+    const more = [...new Set([...wide.values()].filter(r => r.kind !== 'wake' && r.followUpTo && !wide.has(r.followUpTo)).map(r => r.followUpTo))];
+    if (more.length) for (const a of await history.find({ urlKey, _id: { $in: more } }, { projection: PROJECTION }).toArray()) wide.set(a._id, a);
+  }
+  const supersededSel = selectSupersededCloses([...wide.values()]);
+  const lineageIds = new Set(sel.closes.map(c => c.id));
+  let supersededOwnTerminal = 0;
+  let supersededOutside = 0;
+  for (const c of supersededSel.closes) {
+    if (lineageIds.has(c.id)) continue; // the lineage reason stands (precedence unchanged)
+    if (c.ownTerminalNow) { supersededOwnTerminal += 1; continue; }
+    if (!bandIds.has(c.id)) { supersededOutside += 1; continue; }
+    writable.push({ ...c, currentRoot: wide.get(c.id)?.stepId || c.stepId });
+  }
+  ownTerminalNow += supersededOwnTerminal;
+  outsideHorizon += supersededOutside;
+  return { writable, heldOpen, outsideHorizon, ownTerminalNow, noRoot, bandCount: band.length, sel, supersededSel, rows };
 }
 
 /** Group the writable set so each `closeLineageRows` call carries one bound-set. */
@@ -137,7 +169,7 @@ export async function runLineageBackfill({
       perWorkspace.push({ urlKey, readFailed: true, error: err?.message || String(err) });
       continue;
     }
-    perWorkspace.push({ urlKey, readFailed: false, ...result, sel: undefined, rows: undefined });
+    perWorkspace.push({ urlKey, readFailed: false, ...result, sel: undefined, supersededSel: undefined, rows: undefined });
     log(`[lineage-backfill] ${urlKey}: ${result.writable.length} to stamp of ${result.bandCount} taken unstamped row(s) in the band`);
     if (!execute) continue;
 
@@ -191,7 +223,7 @@ export function buildReport({ perWorkspace, now, headSha, execute, stamped, rema
   L.push(`## Would stamp: ${sum(w => w.writable.length)}`);
   L.push('');
   L.push('By reason:');
-  for (const reason of ['lineage-terminal', 'handed-on']) L.push(`  ${reason.padEnd(18)} ${String(byReason[reason] || 0).padStart(5)}`);
+  for (const reason of ['lineage-terminal', 'handed-on', SUPERSEDED_REASON]) L.push(`  ${reason.padEnd(18)} ${String(byReason[reason] || 0).padStart(5)}`);
   L.push('');
   L.push('By workspace:');
   for (const w of ok) {
