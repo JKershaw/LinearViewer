@@ -23,6 +23,7 @@ test.describe('Jira pages from the held copy (LIN-4648)', () => {
     await page.waitForLoadState('networkidle');
     await expect(page.locator('.line:has-text("Jira task in progress")').first()).toBeAttached();
     const settled = await jiraRequests(page, urlKey);
+    expect(settled, 'the counter saw the first load').toBeGreaterThan(0);
 
     await page.goto(`${DASHBOARD}backlog`);
     await expect(page.locator('.line:has-text("Jira task to do")').first()).toBeAttached();

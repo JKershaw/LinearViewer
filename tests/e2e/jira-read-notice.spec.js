@@ -76,6 +76,7 @@ test.describe('Jira past the 2,000 in-progress cap: every page renders with one 
     await page.waitForLoadState('networkidle');
     await expectInProgressCutNotice(page);
     const settled = await jiraRequests(page, urlKey);
+    expect(settled, 'the counter saw the first load').toBeGreaterThan(0);
 
     // Home and Backlog read through the page copy (LIN-4648): the second load is served from it, with no Jira request.
     await page.goto(`${dashboard}backlog`);
