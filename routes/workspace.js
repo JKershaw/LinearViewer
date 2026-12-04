@@ -47,13 +47,10 @@ export function createWorkspaceCreationLimiter({ skip = () => isTestMode() } = {
 }
 export const workspaceCreationLimiter = createWorkspaceCreationLimiter()
 
-/**
- * LIN-4687: the least time between rendering the form and posting it. A person
- * takes longer; a script posting a nonce the instant it fetched one does not.
- * 0 in test mode (`isTestMode`, LIN-4679), as for the email send's form age.
- */
-export const WORKSPACE_NEW_MIN_FORM_MS = 1000
-const defaultMinFormMs = () => (isTestMode() ? 0 : WORKSPACE_NEW_MIN_FORM_MS)
+// LIN-4687: no least-form-age ("too fast") check, unlike the email send. The
+// rail and band forms are one button, so a person can submit within a second
+// of the render, and instances' clocks can differ by more than that; either
+// would refuse a real visitor, and the limiter already bounds a script.
 
 // One page for every refusal before the create: it does not say which check
 // failed (the log does), and it offers the way back to a fresh form.
@@ -78,13 +75,12 @@ function refuseCreate(res, reason) {
  * @param {import('../lib/workspace-store.js').WorkspaceStore} [deps.workspaceStore] - LIN-3700: write-only urlKey registry. No default: absent is a logged skip.
  * @param {function(Object): Promise<Object>} [deps.resolveWorkspaceUrlKey] - LIN-3382: the one urlKey resolver (lib/workspace-urlkey.js). NO default: `POST /workspace/new` fails closed (503 retry page, nothing written) without it.
  * @param {Function} [deps.creationLimiter] - LIN-4687: the per-address limiter; defaults to the module-scope {@link workspaceCreationLimiter} (one process-global budget).
- * @param {string} [deps.nonceSecret] - LIN-4687: the form-nonce secret; defaults to the session secret (lib/form-nonce.js `formNonceSecret`), read per request.
+ * @param {string} [deps.nonceSecret] - LIN-4687: the form-nonce secret; defaults to the session secret `server.js` installs at boot (lib/form-nonce.js `formNonceSecret`), read per request.
  * @param {() => number} [deps.now] - LIN-4687: clock for nonce ages (tests).
- * @param {number} [deps.minFormMs] - LIN-4687: least form age; defaults to {@link WORKSPACE_NEW_MIN_FORM_MS}, 0 in test mode, read per request.
  * @param {function({urlKey: string, workspaceId: string, accountId: string}): Promise<Object>} [deps.revokeWorkspaceArtifacts] - LIN-3421: `createWorkspaceRemovalRevoker(...).revoke`. Revokes the removing account's own proxy tokens, dispatch tokens and `/t/` links for the key, beside each `deleteAll`. Absent = nothing extra revoked (like `ownerCredentialStore`).
  * @returns {Router} Express router
  */
-export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspaceStore, evictWorkspaceToken, ownerCredentialStore, connectionStore, resolveWorkspaceUrlKey, revokeWorkspaceArtifacts, workspaceStore, creationLimiter = workspaceCreationLimiter, nonceSecret, now = Date.now, minFormMs } = {}) {
+export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspaceStore, evictWorkspaceToken, ownerCredentialStore, connectionStore, resolveWorkspaceUrlKey, revokeWorkspaceArtifacts, workspaceStore, creationLimiter = workspaceCreationLimiter, nonceSecret, now = Date.now } = {}) {
   const router = Router()
 
   // LIN-4687: the checks before a create, cheapest first, each before anything
@@ -102,7 +98,6 @@ export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspa
       now: now(),
     })
     if (!verdict.ok) return refuseCreate(res, `nonce-${verdict.reason}`)
-    if (verdict.ageMs < (minFormMs ?? defaultMinFormMs())) return refuseCreate(res, 'nonce-too-fast')
     next()
   }
 

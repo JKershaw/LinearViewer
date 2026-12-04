@@ -18,6 +18,8 @@ import {
   WORKSPACE_NEW_NONCE_PURPOSE,
   FORM_NONCE_MAX_AGE_MS,
   FORM_NONCE_KEY_LABEL,
+  installFormNonceSecret,
+  formNonceSecret,
 } from '../../lib/form-nonce.js';
 import { createWorkspaceCreationLimiter, WORKSPACE_CREATIONS_PER_HOUR } from '../../routes/workspace.js';
 import { createHmac } from 'node:crypto';
@@ -41,9 +43,9 @@ let harness;
 afterEach(async () => { await harness?.close(); harness = null; });
 
 /** A harness whose limiter never skips and whose nonce clock is `clock.ms`. */
-async function start({ clock = { ms: Date.now() }, minFormMs = 0, limiter = createWorkspaceCreationLimiter({ skip: () => false }) } = {}) {
+async function start({ clock = { ms: Date.now() }, limiter = createWorkspaceCreationLimiter({ skip: () => false }) } = {}) {
   harness = await startWorkspaceNewHarness({
-    routeOptions: { creationLimiter: limiter, nonceSecret: SECRET, now: () => clock.ms, minFormMs },
+    routeOptions: { creationLimiter: limiter, nonceSecret: SECRET, now: () => clock.ms },
   });
   return { harness, clock };
 }
@@ -75,11 +77,17 @@ describe('the form nonce (lib/form-nonce.js)', () => {
     assert.deepStrictEqual(verifyFormNonce(WORKSPACE_NEW_NONCE_PURPOSE, nonce, { secret: SECRET, now: t0 + 1500 }), { ok: true, issuedAt: t0, ageMs: 1500 });
   });
 
+  test('two mints in one minute are the same nonce (renders stay byte-identical); a later minute, a later one', () => {
+    assert.strictEqual(nonceAt(t0 + 10), nonceAt(t0 + 59_999));
+    assert.notStrictEqual(nonceAt(t0), nonceAt(t0 + 60_000));
+    assert.deepStrictEqual(verifyFormNonce(WORKSPACE_NEW_NONCE_PURPOSE, nonceAt(t0 + 59_999), { secret: SECRET, now: t0 + 60_000 }), { ok: true, issuedAt: t0, ageMs: 60_000 });
+  });
+
   test('two mints give two different nonces, both valid', () => {
     const a = nonceAt(t0);
-    const b = nonceAt(t0 + 1);
+    const b = nonceAt(t0 + 60_000);
     assert.notStrictEqual(a, b);
-    for (const n of [a, b]) assert.strictEqual(verifyFormNonce(WORKSPACE_NEW_NONCE_PURPOSE, n, { secret: SECRET, now: t0 + 10 }).ok, true);
+    for (const n of [a, b]) assert.strictEqual(verifyFormNonce(WORKSPACE_NEW_NONCE_PURPOSE, n, { secret: SECRET, now: t0 + 60_010 }).ok, true);
   });
 
   test('lives at least a day: valid just inside its lifetime, expired just past it', () => {
@@ -125,6 +133,39 @@ describe('the form nonce (lib/form-nonce.js)', () => {
   });
 });
 
+describe('the installed secret (server.js installs the session secret at boot)', () => {
+  test('mint and verify default to the installed secret; uninstalled, a random key of the process\'s own', () => {
+    const processKey = formNonceSecret();
+    assert.ok(processKey.length >= 32, 'a random process key, not a published default');
+    assert.notStrictEqual(processKey, 'dev-secret-change-in-production');
+    const previous = installFormNonceSecret('the-session-secret');
+    try {
+      assert.strictEqual(formNonceSecret(), 'the-session-secret');
+      const nonce = mintFormNonce(WORKSPACE_NEW_NONCE_PURPOSE);
+      assert.strictEqual(verifyFormNonce(WORKSPACE_NEW_NONCE_PURPOSE, nonce, { secret: 'the-session-secret' }).ok, true, 'minted under the installed secret');
+      assert.strictEqual(verifyFormNonce(WORKSPACE_NEW_NONCE_PURPOSE, nonce, { secret: processKey }).ok, false);
+    } finally {
+      installFormNonceSecret(previous);
+    }
+    assert.strictEqual(formNonceSecret(), processKey, 'putting it back restores the process key');
+  });
+
+  test('refuses an empty secret', () => {
+    assert.throws(() => installFormNonceSecret(''), /non-empty/);
+    assert.throws(() => installFormNonceSecret(undefined), /non-empty/);
+  });
+
+  test('rendering a page never resolves the secret from the environment, so an ambiguous NODE_ENV cannot make it throw', () => {
+    const saved = process.env.NODE_ENV;
+    try {
+      delete process.env.NODE_ENV;
+      assert.match(mintFormNonce(WORKSPACE_NEW_NONCE_PURPOSE), /^\d+\.[A-Za-z0-9_-]{43}$/);
+    } finally {
+      process.env.NODE_ENV = saved;
+    }
+  });
+});
+
 describe('POST /workspace/new: the nonce is required, and a refusal writes nothing', () => {
   test('a valid nonce creates the workspace (the control)', async () => {
     const { harness: h, clock } = await start();
@@ -157,16 +198,6 @@ describe('POST /workspace/new: the nonce is required, and a refusal writes nothi
       assert.ok(!lines.some(l => l.includes('203.0.113.7')), 'never the address');
     });
   }
-
-  test('a form submitted faster than a person could is refused, then the same nonce works once old enough', async () => {
-    const { harness: h, clock } = await start({ minFormMs: 1000 });
-    const nonce = nonceAt(clock.ms - 200);
-    const { result: fast } = await capturingWarn(() => create(h, { nonce }));
-    assertRefusedWithoutWriting(fast, 403);
-    assert.deepStrictEqual(await h.counts(), NOTHING);
-    clock.ms += 1000;
-    assertCreated(await create(h, { nonce }));
-  });
 });
 
 describe('POST /workspace/new: a cross-site POST is refused and writes nothing', () => {
