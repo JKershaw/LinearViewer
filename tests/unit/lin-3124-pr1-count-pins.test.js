@@ -73,7 +73,11 @@ function countBindingWriters(sources) {
  * lib/account-workspace-store.js). 3 -> 4: the held `mode=new` picker arm writes
  * the new workspace's owner edge DIRECTLY (no `establishAccount`, so no
  * identityAuthenticatedAt freshness stamp). The reason is stated here and at the
- * call site in routes/held-connection.js.
+ * call site in routes/held-connection.js. 4 -> 5 (LIN-4678): the Jira Basic
+ * API-token link no longer calls `establishAccount` (it must never link a sign-in
+ * identity), so it writes its edge to the session's own account DIRECTLY, after
+ * every refusal and the Connection write; reason at the call site in
+ * routes/jira-auth.js.
  */
 function countWorkspaceEdgeWriters(sources) {
   let n = 0;
@@ -139,10 +143,11 @@ const PINS = [
   {
     // LIN-3125 Phase 3 (F8): the account↔workspace edge writers. 3 -> 4 (the
     // held new-workspace owner edge). Deliberate new pin; reason in
-    // `countWorkspaceEdgeWriters` and at the call site.
+    // `countWorkspaceEdgeWriters` and at the call site. 4 -> 5 (LIN-4678): the
+    // Jira Basic link's direct edge, replacing its `establishAccount`.
     id: 'workspace-edge-writers',
     label: 'account<->workspace edge writers (bindAccountToWorkspace)',
-    expected: 4,
+    expected: 5,
     sources: REAL,
     count: countWorkspaceEdgeWriters,
     plus: (s) => countWorkspaceEdgeWriters(withLine(s, 'lib/workspace.js', "await accountWorkspaceStore.bindAccountToWorkspace('a', 'w');")),
