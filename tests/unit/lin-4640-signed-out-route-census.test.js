@@ -5,8 +5,8 @@
  * visitor can reach. This test is that list, kept honest: it boots the real `server.js` as a child
  * process in production mode, reads every route the live app registered
  * (tests/unit/helpers/route-census-hook.mjs), sends each one a request with no session, and compares
- * the answers with the public list (lib/public-routes.js, re-exported by
- * tests/unit/lib/signed-out-routes.js). It fails when:
+ * the answers with the public list (lib/public-routes.js) through the comparison in
+ * tests/unit/lib/signed-out-routes.js. It fails when:
  *   1. a route has no row and does not refuse (an undecided new route);
  *   2. a row names a route that is gone (a stale decision);
  *   3. a route with no row answers instead of refusing (2xx, 400, 5xx, a redirect elsewhere, or a
@@ -39,9 +39,10 @@ import express from 'express';
 import { freePort, waitFor } from './helpers/server-boot.js';
 import { walkStack } from './helpers/route-census-hook.mjs';
 import {
-  PUBLIC_ROUTES, STATIC_EXTENSIONS, STATIC_FILES, STATIC_PROBE, PRE_GATE_LAYERS, GATE_LAYER,
+  STATIC_EXTENSIONS, STATIC_FILES, STATIC_PROBE, PRE_GATE_LAYERS, GATE_LAYER,
   keyOf, censusUrl, refusalOf, compareCensus, crossAccountLeaks, exemptWithoutRow, scannedWithoutRow
 } from './lib/signed-out-routes.js';
+import { PUBLIC_ROUTES } from '../../lib/public-routes.js';
 import { isAuthExemptPath } from '../../lib/guest-task-path.js';
 import { discoverPublicPages } from '../../lib/scan-public-pages.js';
 

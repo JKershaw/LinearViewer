@@ -33,4 +33,6 @@ Area notes for `wiring` in the registry. Format and rules: README.md.
   `lib/public-routes.js` names the route (LIN-4683). A layer mounted above the gate can answer a signed-out request
   for any path, so `tests/unit/lin-4640-signed-out-route-census.test.js` pins that list in order (`PRE_GATE_LAYERS`
   in `tests/unit/lib/signed-out-routes.js`). Mount a new layer below the gate; one that must sit above it joins that
-  list with what it answers.
+  list with what it answers. "Signed in" is one test, `isSignedIn` in `lib/public-routes.js`: the gate and PAT
+  auto-login just above it (`lib/pat-session.js`) both ask it, since a session PAT leaves alone must be one the gate
+  passes. A new reader asks it too; the LIN-4683 build first spelled it twice.

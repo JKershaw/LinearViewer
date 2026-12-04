@@ -3,7 +3,8 @@
  *
  * `PUBLIC_ROUTES` lives in lib/public-routes.js: it names every route a signed-out request is meant
  * to reach, each with a reason, and `signedOutGate` (mounted in server.js) refuses every other
- * signed-out request. This module re-exports that list and holds the census's own tables (the
+ * signed-out request. This module reads that list (its importers import it from lib/, never from
+ * here) and holds the census's own tables (the
  * path-scoped middleware, the layers before the gate, the static files) and its comparison. The
  * census test (tests/unit/lin-4640-signed-out-route-census.test.js) boots the real server, lists its
  * routes and layers with tests/unit/helpers/route-census-hook.mjs, probes each route, and hands the
@@ -32,9 +33,6 @@ import { PUBLIC_ROUTES, routePattern } from '../../../lib/public-routes.js';
 
 /** @typedef {{method: string, path: string}} Route */
 /** @typedef {import('../../../lib/public-routes.js').PublicRow} PublicRow */
-
-/** The one list, read by the gate and by this census (LIN-4683). */
-export { PUBLIC_ROUTES };
 
 /**
  * The path-scoped middleware (`app.use('/x', fn)`) the live app mounts, audited once. A middleware
