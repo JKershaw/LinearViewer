@@ -13,6 +13,7 @@ import assert from 'node:assert';
 import express from 'express';
 import { PUBLIC_ROUTES, isPublicRoute, isSignedIn, routePattern, signedOutGate } from '../../lib/public-routes.js';
 import { censusUrl, keyOf } from './lib/signed-out-routes.js';
+import { listen } from './lib/entrance-route-sweep.js';
 import { isAuthExemptPath } from '../../lib/guest-task-path.js';
 
 describe('the public list matcher (LIN-4683)', () => {
@@ -55,5 +56,75 @@ describe('the public list matcher (LIN-4683)', () => {
     const app = express.Router();
     app.get('/library/:slug.md', () => {});
     assert.strictEqual(String(routePattern('/library/:slug.md')), String(app.stack[0].regexp));
+  });
+});
+
+/**
+ * A synthetic app shaped like server.js: a session layer, then the gate, then a root layer that
+ * answers by testing req.path itself (the LIN-4640 reviewer's mutation, which the census could not
+ * see), a route nobody named, and named routes. The session comes from a test header.
+ */
+function gatedApp(gate = signedOutGate) {
+  const app = express();
+  app.use((req, _res, next) => { req.session = JSON.parse(req.headers['x-test-session'] || '{}'); next(); });
+  app.use(gate);
+  app.use((req, res, next) => (req.path === '/__rootmw' ? res.send('leak') : next()));
+  app.get('/unnamed', (_req, res) => res.send('open'));
+  app.post('/unnamed', (_req, res) => res.send('open'));
+  app.get('/workspace/:urlKey/api/unnamed', (_req, res) => res.json({ open: true }));
+  app.get('/privacy', (_req, res) => res.send('privacy'));
+  app.get('/api/proxy/me', (_req, res) => res.status(401).json({ code: 'PROXY_TOKEN_INVALID' }));
+  return app;
+}
+
+async function answers(app, session) {
+  const server = await listen(app);
+  try {
+    const out = {};
+    for (const [method, url] of [['GET', '/__rootmw'], ['GET', '/unnamed'], ['POST', '/unnamed'], ['GET', '/workspace/alpha/api/unnamed'], ['GET', '/privacy'], ['HEAD', '/privacy'], ['GET', '/api/proxy/me']]) {
+      const headers = session ? { 'x-test-session': JSON.stringify(session) } : {};
+      const res = await fetch(server.base + url, { method, headers, redirect: 'manual' });
+      const text = await res.text();
+      out[`${method} ${url}`] = res.status >= 300 && res.status < 400 ? `${res.status} ${res.headers.get('location')}` : `${res.status} ${text}`;
+    }
+    return out;
+  } finally {
+    await server.close();
+  }
+}
+
+describe('the signed-out gate (LIN-4683)', () => {
+  test('signed out: a root layer and a route nobody named are refused; named routes answer', async () => {
+    assert.deepStrictEqual(await answers(gatedApp()), {
+      'GET /__rootmw': '302 /',
+      'GET /unnamed': '302 /',
+      'POST /unnamed': '302 /',
+      'GET /workspace/alpha/api/unnamed': '401 {"error":"Not authenticated"}',
+      'GET /privacy': '200 privacy',
+      'HEAD /privacy': '200 ',
+      'GET /api/proxy/me': '401 {"code":"PROXY_TOKEN_INVALID"}'
+    });
+  });
+
+  test('signed in, by a workspace or by an email-only account, nothing is touched', async () => {
+    const open = {
+      'GET /__rootmw': '200 leak',
+      'GET /unnamed': '200 open',
+      'POST /unnamed': '200 open',
+      'GET /workspace/alpha/api/unnamed': '200 {"open":true}',
+      'GET /privacy': '200 privacy',
+      'HEAD /privacy': '200 ',
+      'GET /api/proxy/me': '401 {"code":"PROXY_TOKEN_INVALID"}'
+    };
+    assert.deepStrictEqual(await answers(gatedApp(), { workspaces: [{ id: 'w', urlKey: 'alpha' }] }), open);
+    assert.deepStrictEqual(await answers(gatedApp(), { accountId: 'acct-1' }), open);
+  });
+
+  test('isSignedIn: a workspace or an account; an empty or missing session is signed out', () => {
+    assert.strictEqual(isSignedIn({ workspaces: [{ id: 'w' }] }), true);
+    assert.strictEqual(isSignedIn({ accountId: 'a' }), true);
+    for (const session of [undefined, null, {}, { workspaces: [] }, { workspaces: 'x' }, { accountId: '' }, { cookie: {} }]) {
+      assert.strictEqual(isSignedIn(session), false, JSON.stringify(session));
+    }
   });
 });

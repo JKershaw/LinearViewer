@@ -52,6 +52,37 @@ export const KNOWN_MOUNTS = Object.freeze([
   { path: '/t', name: '<anonymous>', reason: 'the guest page\'s header middleware (routes/task-share.js)' },
 ]);
 
+/** The signed-out gate's layer label (lib/public-routes.js `signedOutGate`, mounted in server.js). */
+export const GATE_LAYER = 'signedOutGate';
+
+/**
+ * The app's top-level layers that run BEFORE the signed-out gate, in order, audited once (LIN-4683).
+ * The gate needs the session, so the layers that build it come first; everything mounted after the
+ * gate cannot answer a signed-out request for a path the public list does not name. A layer here
+ * can, so a new one fails the census until it is listed with what it answers. Labels are
+ * `layerLabel`'s (tests/unit/helpers/route-census-hook.mjs); the census boots production, so the
+ * NODE_ENV=test seams (routes/test.js and its two body parsers, also before the gate) are not here.
+ *
+ * @type {readonly {label: string, reason: string}[]}
+ */
+export const PRE_GATE_LAYERS = Object.freeze([
+  { label: 'query', reason: 'Express\'s own: parses the query string; never answers' },
+  { label: 'expressInit', reason: 'Express\'s own: sets up req and res; never answers' },
+  { label: 'route GET /health', reason: 'the deploy healthcheck, above the HTTPS redirect on purpose (LIN-1691); a public row, so the census checks it' },
+  { label: '<anonymous>', reason: 'the production HTTPS redirect (server.js): answers only with a 301 to the same URL on https' },
+  { label: '<anonymous>', reason: 'hstsHeader (lib/response-headers.js): sets a header; never answers' },
+  { label: 'router', reason: 'the vendor assets router (lib/vendor-assets.js): browser libraries and shared lib/ leaves at fixed paths, each an `asset` row the census checks' },
+  { label: 'serveStatic', reason: 'express.static over public/: outside the gate by design; the census checks public/ holds only code and assets' },
+  { label: '<anonymous>', reason: 'defaultCacheControl (lib/response-headers.js): sets a header; never answers' },
+  { label: '<anonymous>', reason: 'securityHeaders (lib/security-headers.js): sets headers on HTML; never answers' },
+  { label: 'urlencodedParser', reason: 'body parser; answers only a malformed body (400) with no handler run' },
+  { label: 'jsonParser', reason: 'body parser; answers only a malformed or oversized body (400/413) with no handler run' },
+  { label: 'session', reason: 'express-session: loads the session the gate reads' },
+  { label: 'hydrateConnections', reason: 'fills the session\'s Connection side-table (lib/connection-credential.js); never answers' },
+  { label: 'frameViewerContext', reason: 'binds the request\'s viewer for the public frame (lib/components/frame.js); never answers' },
+  { label: 'ensurePATSession', reason: 'PAT auto-login (lib/pat-session.js): local development only, refused at production boot (LIN-4073); signs in before the gate, never answers' },
+]);
+
 /**
  * Static files: `express.static('public')` serves every file under `public/` to anyone. These are
  * not routes, so the census checks the directory instead: every file is of a kind that is code or
