@@ -48,3 +48,6 @@ Area notes for `web-routes` in the registry. Format and rules: README.md.
   per handler, so that table is the only list of what is open, and the allow-list a default-deny would start from. A
   handler that names a workspace looks it up in the session before acting on either branch: `/remove` once tore down
   the caller's own only workspace whatever key was named (LIN-4640).
+- A `/t/` link's refusals (revoked, expired) are decided in one gate, `resolveScopedRecord` (`routes/task-share.js`), so
+  each answers the same 404 on the page, `/state` and `/timeline`. The owner's list words a link by that gate's own
+  verdict (`expired` in `shareItem`, at the route's clock); the browser never works expiry out again (LIN-4676).
