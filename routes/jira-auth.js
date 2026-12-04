@@ -19,22 +19,25 @@
  *                             session, or the link fails (LIN-4663,
  *                             decision-15b9423e).
  *
- * The BASIC routes above are ADD-SOURCE ONLY, and the reason is a FLOW
- * decision, not a property of API tokens.
+ * The BASIC routes above are ADD-SOURCE ONLY, enforced on the server
+ * (LIN-4678). They never create, link or adopt a sign-in identity: the
+ * account is the one the signed-in session already holds
+ * (`resolveSessionAccount`, lib/account-session.js), a session with none is
+ * refused (403) before anything else, and every refusal runs before anything
+ * durable is written.
  *
- * This comment used to say "an API token authenticates a workspace binding,
- * not a human, so it cannot establish a login". That is false, and refuted by
- * this very file, in `POST /auth/jira/link` below, which validates via
- * `GET /rest/api/3/myself` and then calls `establishAccount(..., 'jira',
- * myself.accountId, ...)` — the SAME durable-identity function the OAuth path
- * uses — under a comment reading "keyed on the human's Jira accountId". The
- * Basic lane authenticates a human and Harbour treats Jira-by-token as an
- * identity provider.
+ * Why it matters: an API token DOES authenticate a human (the probe's `GET
+ * /rest/api/3/myself` returns that person's Atlassian `accountId`). Until
+ * LIN-4678 this route fed that id to `establishAccount(..., 'jira', ...)`,
+ * the same durable-identity function the OAuth lane uses, so whoever held
+ * someone else's token could link that person's Jira identity onto their own
+ * account, and the real person's later "Continue with Jira" landed there. It
+ * also ran before two refusals (the account-wide OAuth 409 and the
+ * conversion 503), so a refused link still left the identity linked. Sign-in
+ * with Jira is the OAuth lane's job alone.
  *
- * The actual reason: this lane has no `mode: 'new'` bootstrap. `GET
- * /auth/jira` 400s unless `?workspace=` names a workspace already in the
- * session, so the form is unreachable except from an existing workspace. The
- * OAuth lane grew that bootstrap in LIN-1890; this one did not.
+ * This lane has no `mode: 'new'` bootstrap either: `GET /auth/jira` 400s
+ * unless `?workspace=` names a workspace already in the session.
  *
  * Because these routes have no OAuth redirect round-trip, the target
  * workspace's urlKey rides as a plain form field (GET → hidden POST field)
@@ -49,10 +52,10 @@
  *                                            → settings "add a source"
  *
  * Both entry points share the SAME three routes and differ only by the
- * server-side `mode` in `req.session.oauthIntent` — the GitHub precedent
+ * server-side `mode` in the session's OAuth intent (lib/oauth-state.js) — the GitHub precedent
  * (`routes/github-auth.js`), never intent encoded into the `state` nonce.
  */
-import crypto from 'crypto'
+import { beginOAuthState, newOAuthNonce, takeOAuthState } from '../lib/oauth-state.js'
 import { Router } from 'express'
 import { renderErrorPage, renderJiraLinkForm, renderJiraSiteSelectPage, renderSignInUnavailablePage } from '../lib/render-pages.js'
 import {
@@ -64,7 +67,7 @@ import {
   sameKindSourceBound,
   oneSourcePerKindMessage,
 } from '../lib/workspace.js'
-import { establishAccount, clearUnresolvableAccountSession } from '../lib/account-session.js'
+import { establishAccount, clearUnresolvableAccountSession, resolveSessionAccount } from '../lib/account-session.js'
 import { recordWorkspace } from '../lib/workspace-registry.js'
 import { respondToAccountConflict, reproofUrlForAccount } from '../lib/account-conflict.js'
 import { writeConnection } from '../lib/connection-store.js'
@@ -81,6 +84,7 @@ import {
 } from '../lib/providers/jira/oauth.js'
 
 const NO_WORKSPACE_MESSAGE = 'Jira can only be added as an additional source on an existing workspace — open Settings on the workspace you want to add it to, then try again.'
+const SIGNED_OUT_MESSAGE = 'Adding Jira with an API token needs a signed-in Harbour account. Sign in, then add Jira from Settings on the workspace you want it on.'
 const INVALID_SITE_MESSAGE = 'Site must be a Jira Cloud URL like https://yourteam.atlassian.net — no path, port, or credentials.'
 
 /**
@@ -134,12 +138,13 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
   /**
    * Resolve the ADD-SOURCE target workspace for an OAuth hop. Same contract as
    * the Basic routes above (an existing workspace is required), but the urlKey
-   * arrives from `req.session.oauthIntent` rather than a form field, because an
-   * OAuth round-trip has nowhere else to carry it. Never called on the
-   * `mode: 'new'` path, which by definition has no workspace to resolve.
+   * arrives from the OAuth intent the state check returned (`takeOAuthState`,
+   * lib/oauth-state.js) rather than a form field, because an OAuth round-trip
+   * has nowhere else to carry it. Never called on the `mode: 'new'` path, which
+   * by definition has no workspace to resolve.
    */
-  const resolveIntentWorkspace = (req) => {
-    const urlKey = req.session.oauthIntent?.workspaceUrlKey
+  const resolveIntentWorkspace = (req, intent) => {
+    const urlKey = intent?.workspaceUrlKey
     if (!validateWorkspaceUrlKey(urlKey)) return null
     return getWorkspaceByUrlKey(req.session, urlKey) || null
   }
@@ -188,8 +193,9 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
    * container). They bypass `server.js /settings/providers/add`, so relying on
    * the `linkProvider` throw alone would surface a generic 500 — and the
    * connection-backed OAuth path can stage a durable write first. This runs
-   * before `establishAccount` (and before any staged `put`), so a refused add
-   * writes nothing. `scope` is the resolved site URL, so a same-site re-link
+   * before any identity or durable write (the OAuth arms' `establishAccount`
+   * and staged `put`; the Basic arm writes no identity at all, LIN-4678), so a
+   * refused add writes nothing. `scope` is the resolved site URL, so a same-site re-link
    * stays idempotent (`sameKindSourceBound` returns null). Returns true when it
    * responded.
    *
@@ -218,6 +224,44 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
   }
 
   /**
+   * LIN-4678: the Basic lane's refusal for a session that holds no (live)
+   * account. 403 is a refusal the signed-out route census counts as closed
+   * (`tests/unit/lib/signed-out-routes.js`).
+   * @param {import('express').Response} res
+   */
+  const refuseSignedOut = (res) => res.status(403).send(renderErrorPage('Sign In Required', SIGNED_OUT_MESSAGE, {
+    action: 'Go to homepage', actionUrl: '/'
+  }))
+
+  /**
+   * The session's account for a Basic route, or null once the response has been
+   * sent: 403 for a session with no live account, 503 when the account read
+   * itself fails. Without this the store error would reach the LIN-609 error
+   * middleware (lib/async-errors.js) as a generic 500; answering 503 with the
+   * connection-retry page matches the handler's other transient failures.
+   * @param {import('express').Request} req
+   * @param {import('express').Response} res
+   * @returns {Promise<{ok: true, accountId: string}|null>}
+   */
+  const sessionAccountOrRefuse = async (req, res) => {
+    let sessionAccount
+    try {
+      sessionAccount = await resolveSessionAccount(req.session, accountStore)
+    } catch (err) {
+      console.error('[jira-auth] could not resolve the session account:', err)
+      res.status(503).send(renderErrorPage(CONNECTION_RETRY_TITLE, CONNECTION_RETRY_MESSAGE, {
+        action: 'Go to homepage', actionUrl: '/'
+      }))
+      return null
+    }
+    if (!sessionAccount.ok) {
+      refuseSignedOut(res)
+      return null
+    }
+    return sessionAccount
+  }
+
+  /**
    * Step 1: render the link form for the workspace the user is adding Jira
    * onto. `?workspace=<urlKey>` mirrors every other add-source entry point's
    * `workspace` query param (routes/github-auth.js).
@@ -231,7 +275,10 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
    * this file). "this phase" is the same stale framing LIN-2302 stripped from
    * the sibling surfaces.
    */
-  router.get('/auth/jira', (req, res) => {
+  router.get('/auth/jira', async (req, res) => {
+    // LIN-4678: add-source only, so a session with no (live) account is
+    // refused before the form renders — the same check the POST makes.
+    if (!(await sessionAccountOrRefuse(req, res))) return
     const workspaceUrlKey = req.query.workspace
     if (!validateWorkspaceUrlKey(workspaceUrlKey) || !getWorkspaceByUrlKey(req.session, workspaceUrlKey)) {
       return res.status(400).send(renderErrorPage('No Workspace Selected', NO_WORKSPACE_MESSAGE, {
@@ -246,6 +293,16 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
    */
   router.post('/auth/jira/link', async (req, res) => {
     const { email, apiToken, site, workspace: workspaceUrlKey } = req.body || {}
+
+    // LIN-4678: this lane is ADD-SOURCE ONLY on the server. It never creates,
+    // links or adopts a sign-in identity: the account is the one the signed-in
+    // session already holds, and a session without one is refused here, first,
+    // before any probe or write. It used to call `establishAccount(..., 'jira',
+    // myself.accountId, ...)`, which linked the token owner's Jira identity onto
+    // whatever account the session held, so anyone holding another person's API
+    // token could claim that person's "Continue with Jira" sign-in.
+    const sessionAccount = await sessionAccountOrRefuse(req, res)
+    if (!sessionAccount) return
 
     const workspace = validateWorkspaceUrlKey(workspaceUrlKey) && getWorkspaceByUrlKey(req.session, workspaceUrlKey)
     if (!workspace) {
@@ -270,7 +327,7 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
 
     // LIN-3334 (R1): the Basic link arm has no OAuth redirect round-trip and
     // never passes through `/settings/providers/add`, so refuse a second Jira
-    // source here — before establishAccount and any durable write. Same-site
+    // source here — before the probe and any durable write. Same-site
     // re-link (a credential refresh) is idempotent.
     if (refuseSecondJiraSource(req, res, provider, workspace, normalizedSite)) return
 
@@ -292,46 +349,27 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
     if (sameSite && !isConnectionBacked(sameSite) && sameSite.credentials?.authType === 'oauth') return refuseOAuthSite()
     if (sameSite && isConnectionBacked(sameSite) && await jiraConnectionHeldByOAuth({ connectionStore, connectionId: sameSite.connectionId })) return refuseOAuthSite()
 
+    // LIN-4663 (LIN-1522 D6, trap 1, second half): the Connection this link
+    // would write is `${accountId}::jira::${site}`, account-wide, so another
+    // workspace of this account may hold it through OAuth. LIN-4678: the
+    // account comes from the session now, so this refusal runs here with the
+    // others, before the probe and before anything durable is written.
+    if (await jiraConnectionHeldByOAuth({ connectionStore, accountId: sessionAccount.accountId, site: normalizedSite })) return refuseOAuthSite()
+
     // Validate BEFORE linking — a lightweight read probe (GET /rest/api/3/myself)
     // rather than the settings refresh route's generic READ_PROBES list, which
     // Jira's Phase 1 surface has no fetchViewer/fetchOrganization/
     // fetchProjectsList to satisfy. A failed probe never links a dead credential.
-    let myself
+    // The probe proves the credential works; the Jira `accountId` it returns is
+    // deliberately NOT used as an identity (LIN-4678).
     try {
-      myself = await provider.validateCredential({ email, apiToken, site: normalizedSite })
+      await provider.validateCredential({ email, apiToken, site: normalizedSite })
     } catch (err) {
       return res.status(400).send(renderJiraLinkForm({
         workspaceUrlKey,
         error: 'Could not authenticate with Jira. Check the email, API token, and site URL and try again.',
       }))
     }
-
-    // LIN-1329: establish the durable account for this identity. `jira` is
-    // its own identity provider (mirrors GitHub's userId-keyed identity,
-    // github-projects/routes/github-auth.js), keyed on the human's Jira
-    // accountId — never the workspace/site, which is a resource address, not
-    // an identity (the LIN-1329 Q1 ruling: a resource-scoped identity would
-    // let two humans sharing a site false-conflict).
-    const established = await establishAccount(
-      req.session, accountStore, accountWorkspaceStore, 'jira', myself.accountId,
-      { email: myself.emailAddress, displayName: myself.displayName }, workspace.id,
-      { name: myself.displayName ?? null }
-    )
-    if (!established.ok) {
-      if (!established.conflict) clearUnresolvableAccountSession(req.session)
-      return res.status(409).send(renderErrorPage('Account Conflict', 'This Jira account is already linked to a different Harbour account. Please sign in with that account, or contact support.', {
-        action: 'Go to homepage', actionUrl: '/'
-      }))
-    }
-
-    // LIN-3700: record {urlKey -> id, provider} in the registry, best-effort, straight after the refusal blocks and before the bind is persisted (see lib/workspace-registry.js).
-    await recordWorkspace(workspaceStore, workspace)
-
-    // LIN-4663 (LIN-1522 D6, trap 1, second half): the Connection this link
-    // would write is `${accountId}::jira::${site}`, account-wide, so another
-    // workspace of this account may hold it through OAuth. Refuse before any
-    // credential write, like the same-workspace check above.
-    if (await jiraConnectionHeldByOAuth({ connectionStore, accountId: established.accountId, site: normalizedSite })) return refuseOAuthSite()
 
     // linkProvider (lib/workspace.js) is phase A: it writes `credentials` into
     // the (provider, scope) binding in memory. `site` is the binding's `scope`
@@ -363,7 +401,7 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
     // CONNECTION_BACKED_WRITES off too (the converter returns legacy there, and
     // legacy is a failure here).
     const conversion = await convertToConnectionBacked({
-      connectionStore, ownerCredentialStore, session: req.session, accountId: established.accountId,
+      connectionStore, ownerCredentialStore, session: req.session, accountId: sessionAccount.accountId,
       workspaceId: workspace.id, provider: 'jira', scope: normalizedSite, credentials: basicCredentials, prior: priorBinding,
     })
     if (!conversion.connectionBacked || conversion.error) {
@@ -374,6 +412,14 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
         action: 'Back to settings', actionUrl: `/workspace/${encodeURIComponent(workspace.urlKey)}/settings`
       }))
     }
+
+    // LIN-4678: the account↔workspace edge and the registry row are written
+    // only now, after every refusal above (and the conversion) has passed, so
+    // a 409 or 503 leaves nothing durable behind. The edge is idempotent: the
+    // workspace is already in this signed-in session, so it is normally bound
+    // to this account already. LIN-3700: record the registry row beside it.
+    await accountWorkspaceStore.bindAccountToWorkspace(sessionAccount.accountId, workspace.id)
+    await recordWorkspace(workspaceStore, workspace)
 
     // One-shot session flash (LIN-2803): Basic add binds onto the viewed
     // workspace exactly like every other add-source arm — it just isn't an
@@ -393,7 +439,7 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
    * Step 1: begin the 3LO round-trip.
    *
    * `state` is an OPAQUE CSRF nonce and carries no intent; intent lives in
-   * `req.session.oauthIntent`, the LIN-562 convention every other router follows
+   * the session's OAuth intent (`beginOAuthState`, lib/oauth-state.js), the LIN-562 convention every other router follows
    * (`routes/github-auth.js`). LIN-1887 built the whole round-trip — nonce,
    * intent carry, config gate — and recorded `mode` so this could be added
    * without reshaping the session state.
@@ -420,7 +466,7 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
       }))
     }
 
-    const state = crypto.randomUUID()
+    const state = newOAuthNonce()
     let authorizeUrl
     try {
       authorizeUrl = buildJiraAuthorizeUrl({ state })
@@ -429,10 +475,9 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
       return notConfigured(res)
     }
 
-    req.session.oauthState = state
     const intent = { mode, provider: 'jira' }
     if (mode === 'add-source') intent.workspaceUrlKey = workspaceUrlKey
-    req.session.oauthIntent = intent
+    beginOAuthState(req.session, intent, { nonce: state })
     req.session.save(() => res.redirect(authorizeUrl))
   })
 
@@ -460,22 +505,29 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
     if (getMissingJiraOAuthConfig().length > 0) return notConfigured(res)
 
     const { code, state, error } = req.query
+    // LIN-4691: state is checked FIRST, before any provider `?error=` text is
+    // shown, and the check consumes the nonce and its intent, pass or fail, so
+    // every exit below (a provider error, a failed exchange, no sites, the pick
+    // page) leaves no live nonce. A nonce older than 30 minutes fails
+    // (lib/oauth-state.js). From here on the intent is `taken.intent`; an intent
+    // another provider's round trip left behind is not this callback's.
+    const taken = takeOAuthState(req.session, state, { provider: 'jira' })
+    if (!taken.ok) {
+      return res.status(400).send(renderErrorPage('Session Expired', 'Your Jira sign-in session expired or was invalid. Please try again.', {
+        action: 'Go to homepage', actionUrl: '/'
+      }))
+    }
     if (error) {
       return res.status(400).send(renderErrorPage('Connection Cancelled',
         error === 'access_denied' ? 'You cancelled the Jira authorization request.' : `Jira authorization failed: ${error}`,
         { action: 'Go to homepage', actionUrl: '/' }))
     }
-    if (!state || state !== req.session.oauthState) {
-      return res.status(400).send(renderErrorPage('Session Expired', 'Your Jira sign-in session expired or was invalid. Please try again.', {
-        action: 'Go to homepage', actionUrl: '/'
-      }))
-    }
 
     // LIN-1890 E2: `mode: 'new'` has no workspace to resolve — the container is
     // found-or-created at pick time, once identity and the site are both known.
     // `add-source` keeps LIN-1887's guard verbatim.
-    const mode = req.session.oauthIntent?.mode === 'add-source' ? 'add-source' : 'new'
-    const workspace = mode === 'add-source' ? resolveIntentWorkspace(req) : null
+    const mode = taken.intent.mode === 'add-source' ? 'add-source' : 'new'
+    const workspace = mode === 'add-source' ? resolveIntentWorkspace(req, taken.intent) : null
     if (mode === 'add-source' && !workspace) {
       return res.status(400).send(renderErrorPage('No Workspace Selected', NO_WORKSPACE_MESSAGE, {
         action: 'Go to homepage', actionUrl: '/'
@@ -629,10 +681,11 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
   /**
    * Steps 4–5: identity, then the binding write.
    *
-   * Identity is the HUMAN's Atlassian `accountId` from `GET /rest/api/3/myself`
-   * — the same endpoint and the same id Phase 1 keys on, so a human upgrading a
-   * Basic link to OAuth resolves to the same Harbour account. Keying on cloudId
-   * or site instead would false-conflict two humans on one site (LIN-1329 Q1).
+   * Identity is the HUMAN's Atlassian `accountId` from `GET /rest/api/3/myself`.
+   * Only this OAuth lane signs in with it: the Basic API-token lane probes the
+   * same endpoint but never keys an identity on it (LIN-4678, add-source only).
+   * Keying on cloudId or site instead would false-conflict two humans on one
+   * site (LIN-1329 Q1).
    */
   async function completeJiraOAuthLink(req, res, site, refreshToken) {
     const pending = req.session.jiraPending
@@ -755,9 +808,10 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
 
     // One-shot session flash (LIN-2803) — see the Basic add-source arm above.
     if (!conversion.error) req.session.providerAdded = { provider: 'jira', scope: site.url }
+    // No OAuth state to clear: the callback's check consumed the nonce and the
+    // intent (LIN-4691). Clearing here, in the pick's later request, would only
+    // drop a newer round trip begun in another tab.
     delete req.session.jiraPending
-    delete req.session.oauthState
-    delete req.session.oauthIntent
     await saveSession(req.session)
     await conversion.finalize()
     if (conversion.error) {
@@ -822,9 +876,8 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
     }
 
     const finish = async (workspace, conversion) => {
+      // The OAuth state went at the callback's check (LIN-4691); see the add-source finish above.
       delete req.session.jiraPending
-      delete req.session.oauthState
-      delete req.session.oauthIntent
       await saveSession(req.session)
       if (conversion.error) {
         return res.status(503).send(renderErrorPage(CONNECTION_RETRY_TITLE, CONNECTION_RETRY_MESSAGE, {

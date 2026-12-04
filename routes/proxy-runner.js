@@ -38,6 +38,8 @@
 import { requireStageWrite } from '../lib/stage-write-gate.js';
 import { Router } from 'express';
 import { badRequest, jsonError, notFound, replyStoreFault } from '../lib/errors.js';
+// LIN-4680: polled items carry their prompts, which quote tickets.
+import { withUntrustedText } from '../lib/records/words.js';
 import { validateFeedbackBody } from '../lib/dispatch-feedback-validation.js';
 import { UUID_REGEX } from '../lib/dispatch-validation.js';
 import { buildWakeCredentialProvisioner } from '../lib/wake-credential.js';
@@ -122,7 +124,7 @@ export function createProxyRunnerRoutes({
       // `dash`. An absent target counts as `cli` (isRunnerTarget).
       const runnable = items.filter((i) => isRunnerTarget(i.target));
       logEvent(req, POLL_ROUTE, 200);
-      res.json({ items: runnable, ...(halt ? { halt } : {}), otherConsumerLastSeenAt });
+      res.json(withUntrustedText({ items: runnable, ...(halt ? { halt } : {}), otherConsumerLastSeenAt }));
     } catch (err) {
       // LIN-3805: a store fault is a retryable 503, never the final 500/404 answers.
       if (replyStoreFault(res, err, { logEvent: (status) => logEvent(req, POLL_ROUTE, status) })) return;

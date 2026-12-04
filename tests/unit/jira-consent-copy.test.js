@@ -290,13 +290,15 @@ describe('LIN-2302 — the sibling claims found by sweeping the same file', () =
   test('the API-token lane genuinely authenticates a human, so the second reason was false too', () => {
     // The reason LIN-2302's own first fix put in its place, inherited from
     // CLAUDE.md: "an API token authenticates a workspace binding, not a human,
-    // so it cannot establish a login". Also false — `POST /auth/jira/link`
-    // calls `establishAccount(..., 'jira', myself.accountId, ...)`, the same
-    // durable-identity function the OAuth path uses.
+    // so it cannot establish a login". Also false — the probe returns the
+    // human's Atlassian `accountId`, and until LIN-4678 `POST /auth/jira/link`
+    // fed it to `establishAccount`. Since LIN-4678 the lane deliberately does
+    // NOT use it as an identity (add-source only, enforced on the server;
+    // tests/unit/lin-4678-jira-basic-add-source-only.test.js).
     //
     // Asserted through the provider's own credential-validation contract,
-    // which is what returns the human identity that call is keyed on.
+    // which is what returns that human identity.
     assert.equal(typeof jira.validateCredential, 'function',
-      'the Basic lane validates a credential and gets an identity back — that is what establishAccount is keyed on');
+      'the Basic lane validates a credential and gets a human identity back, which it must not sign in with');
   });
 });

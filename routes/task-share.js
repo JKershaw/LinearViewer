@@ -19,11 +19,17 @@
  * returns a copy, so the cached page result is never changed. `/t/:token/state` carries no timeline at all.
  *
  * Refusal contract (the plan's request matrix): a malformed token 404s BEFORE
- * any store read; unknown, revoked, owner-changed and (for the page) a
+ * any store read; unknown, revoked, expired (LIN-4676), owner-changed and (for the page) a
  * tracker-not-found all answer the SAME 404; a store/owner-check throw, a
  * credential that cannot be used, and a tracker outage all answer the SAME 503.
  * Revoked is deliberately indistinguishable from never-issued. There is no
  * stored-only fallback and no rate limit (John's rulings).
+ *
+ * Expiry (LIN-4676): every link is stamped `expiresAt` when it is made, whatever the
+ * provider (`TASK_SHARE_TTL_MS`, 30 days, set by the store), and at or after it the link is
+ * treated exactly like a revoked one, in `resolveScopedRecord`, the one gate all three
+ * guest routes pass first: the same 404, so a guest cannot tell expired from revoked from
+ * unknown. A row made before LIN-4676 has no stamp and serves until the backfill gives it one.
  *
  * Render-time masking (LIN-3389): the page, the HTML fields of `/state` and the
  * timeline fragment (LIN-4405) pass through `maskSecretsInHtml` (existing secret-scan rules, over
@@ -45,7 +51,7 @@ import { renderErrorPage } from '../lib/render.js';
 import { frameViewer } from '../lib/components/frame.js';
 import { jsonError } from '../lib/errors.js';
 import { isValidIssueId } from '../lib/workspace.js';
-import { isWellFormedTaskShareToken } from '../lib/task-share-store.js';
+import { isWellFormedTaskShareToken, isTaskShareExpired } from '../lib/task-share-store.js';
 import { maskSecretsInHtml } from '../lib/mask-secrets-in-html.js';
 import { resolveOwnerMintRefusal, sendOwnerRefusal } from '../lib/owner-mint-refusals.js';
 import { readOwnerSeamStatus } from '../lib/workspace-owner.js';
@@ -70,10 +76,19 @@ function stringValue(value) {
 }
 
 /**
- * The list projection (a share's public shape): never a token, never a hash.
+ * The list projection (a share's public shape): never a token, never a hash. Takes a stored
+ * record (`_id`) or a `listForTask` row (`id`). LIN-4676: `expired` is the guest gate's own
+ * verdict (`isTaskShareExpired` at the route's clock), so the owner's list never works expiry
+ * out a second way in the browser.
  */
-function shareItem(record) {
-  return { id: record._id, createdAt: record.createdAt, revokedAt: record.revokedAt || null };
+function shareItem(share, at) {
+  return {
+    id: share.id ?? share._id,
+    createdAt: share.createdAt,
+    revokedAt: share.revokedAt || null,
+    expiresAt: share.expiresAt || null,
+    expired: isTaskShareExpired(share, at),
+  };
 }
 
 function ownerRefusalResponse(res, refusal, workspace) {
@@ -82,7 +97,7 @@ function ownerRefusalResponse(res, refusal, workspace) {
 }
 
 /**
- * The 404 body, byte-identical for malformed, unknown, revoked and owner-changed.
+ * The 404 body, byte-identical for malformed, unknown, revoked, expired (LIN-4676) and owner-changed.
  * Built from constants only: never echo the token or the refusal kind (no oracle).
  */
 function notFound(res) {
@@ -156,7 +171,8 @@ export function createTaskShareRoutes({
     } catch {
       return { kind: 'unavailable' };
     }
-    if (!record || record.revokedAt) return { kind: 'notfound' };
+    // LIN-4676: an expired link is a revoked link, byte for byte, on every guest surface.
+    if (!record || record.revokedAt || isTaskShareExpired(record, now())) return { kind: 'notfound' };
     // LIN-3655 / LIN-3673: a throw (the seam's, or a throwing `status` getter on
     // the answer) is the 503 page; any other non-owner verdict, an unrecognised
     // answer included, is the 404 page. `threw` tells them apart.
@@ -338,7 +354,7 @@ export function createTaskShareRoutes({
         issueId: issueId && isValidIssueId(issueId) ? issueId : null,
         source: source || null,
       });
-      return res.status(201).json({ id: record._id, path: `/t/${token}`, createdAt: record.createdAt });
+      return res.status(201).json({ id: record._id, path: `/t/${token}`, createdAt: record.createdAt, expiresAt: record.expiresAt || null });
     } catch (error) {
       console.error('Task share create error:', error.message);
       return jsonError(res, 500, 'Failed to create share link');
@@ -353,7 +369,8 @@ export function createTaskShareRoutes({
     const { identifier } = req.params;
     if (!isValidIssueId(identifier)) return jsonError(res, 404, 'Task not found');
     try {
-      const shares = await taskShareStore.listForTask(workspace.urlKey, identifier);
+      const at = now();
+      const shares = (await taskShareStore.listForTask(workspace.urlKey, identifier)).map((s) => shareItem(s, at));
       return res.json({ shares });
     } catch (error) {
       console.error('Task share list error:', error.message);
@@ -371,7 +388,7 @@ export function createTaskShareRoutes({
     try {
       const record = await taskShareStore.revoke(id, { urlKey: workspace.urlKey, issueIdentifier: identifier });
       if (!record) return jsonError(res, 404, 'Share link not found');
-      return res.json({ success: true, share: shareItem(record) });
+      return res.json({ success: true, share: shareItem(record, now()) });
     } catch (error) {
       console.error('Task share revoke error:', error.message);
       return jsonError(res, 500, 'Failed to revoke share link');

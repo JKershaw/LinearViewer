@@ -134,6 +134,8 @@ describe('prompt-trace retention is opt-in per workspace (LIN-4638)', () => {
     assert.ok(start > 0);
     const call = SERVER_SRC.slice(start, SERVER_SRC.indexOf('cleanupTimer = setInterval', start));
     assert.match(call, /sweepTraceRetention: \(\) => sweepTraceRetention\(\{ workspacePreferencesStore, promptTraceStore \}\)/);
+    // LIN-4686: the hourly run is handed the abandoned local-account sweep over the db.
+    assert.match(call, /sweepAbandonedLocalAccounts: \(\) => sweepAbandonedLocalAccounts\(\{ db \}\)/);
   });
 
   test('the run with no sweep wired is unchanged (the block is optional)', async () => {

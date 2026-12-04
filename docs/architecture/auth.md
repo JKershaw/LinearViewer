@@ -12,7 +12,11 @@ GET /logout          → Destroy session, redirect to login
 
 - Sessions stored in MongoDB (production) or MangoDB file-based storage (development)
 - Tokens expire after 24 hours (with automatic refresh)
-- State parameter validated to prevent CSRF
+- State parameter validated to prevent CSRF. One module, `lib/oauth-state.js` (LIN-4691), holds the OAuth state for the
+  Linear, Jira and GitHub sign-ins: each callback checks `state` first, before it shows any provider `?error=` text (a
+  failed check gets the "Session Expired" page); the check consumes the nonce, pass or fail, so it is good for one
+  callback; and the nonce expires 30 minutes after begin. GitHub first-time connect is the one round trip that reuses
+  it (the App install hop), re-armed with its original begin time only after the install URL was built.
 - A workspace whose stored credential does not open (LIN-4661 reads it as absent) or is missing, Linear or Jira, gets a 401 page that says so
   and offers the provider's sign-in (`/auth/linear`, or the Jira OAuth add), never a link back into the workspace
   (`relinkNotice` with `RELINK_CAUSE.NO_READABLE_CREDENTIAL`, `lib/refresh-strategy.js`). The verdict is `credentialReadability`
@@ -185,6 +189,30 @@ in, not signed out: `/`, `/swipe`, `/swim` and `/ship` redirect it to `/account`
 auto-login (`lib/pat-session.js`) skips it. Connecting GitHub from `/account` reuses the
 `github:<userId>` container (the LIN-2802 fresh-container gate requires an existing
 workspace). Workspaces don't follow a person to a new device yet (follow-up behind LIN-2149).
+
+### Signed-out requests: default-deny (LIN-4683)
+
+A request with no signed-in session (no workspace and no `accountId`) is refused unless the one
+public list names its method and path. The list and the gate are `lib/public-routes.js`
+(`PUBLIC_ROUTES`, `isPublicRoute`, `signedOutGate`); `server.js` mounts the gate once, right after
+PAT auto-login. A refused request gets what `workspaceFromUrl` gives a signed-out one: a JSON 401
+`Not authenticated` on an API path, a redirect to `/` otherwise. A signed-in request is not touched:
+which workspace it may act on is still each handler's check (`workspaceFromUrl` and the rest).
+
+- The list names the public pages, assets, sign-in flows, `POST /workspace/new`, the token-held
+  pages (`/t/:token`, held connection links, the runner kit), and two `credential` prefix rows,
+  `/api/proxy/*` and `/api/dispatch/*`: the bearer APIs an agent, the runner and the dispatch
+  consumer call with no session, which the gate passes to the route's own token check.
+- Matching is Express's own (`routePattern` compiles a row with Express's Layer): case-insensitive,
+  one optional trailing slash, no percent-decoding. HEAD is answered by a GET row.
+- What runs before the gate (static `public/`, the vendor assets, body parsers, session, hydration,
+  PAT auto-login, `/health`) can still answer; the census pins that list (`PRE_GATE_LAYERS`).
+- The same list is the signed-out route census's table:
+  `tests/unit/lin-4640-signed-out-route-census.test.js` boots the server and fails on a route that
+  answers signed-out with no row, a stale row, a credential route that answers with no credential,
+  or a new layer before the gate. A route a signed-out visitor needs gets a row with its reason.
+- `isAuthExemptPath` (`lib/guest-task-path.js`) answers a different question (skip session mint and
+  token refresh); every path it exempts has a row.
 
 ### Free Tier (Run-Limited)
 

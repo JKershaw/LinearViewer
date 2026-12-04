@@ -179,9 +179,12 @@ async function withWrites(value, fn) {
 
 const WS = { id: 'ws-basic', name: 'Acme', urlKey: 'acme' };
 
-/** A browser holding one workspace that links Jira Basic with `token`. */
+/**
+ * A signed-in browser holding one workspace that links Jira Basic with `token`. The Basic lane is add-source only
+ * (LIN-4678): it takes the session's own account and never mints one, so the browser is seeded signed in.
+ */
 async function linkBasic(w, token = BASIC, b = browser(w.sessionStore), site = SITE) {
-  if (!b.sid) await b.seed({ workspaces: [{ ...WS }] });
+  if (!b.sid) await b.seed({ accountId: (await w.stores.accountStore.createAccount())._id, workspaces: [{ ...WS }] });
   const r = await b.request(w.basicLink, { method: 'POST', body: { workspace: WS.urlKey, email: ME.emailAddress, apiToken: token, site } });
   return { b, ...r };
 }
@@ -444,7 +447,7 @@ describe('W7: legacy Basic sessions, seeded raw as production holds them, are dr
     // A session object that still carries a legacy Basic binding (the codec would drop the stored row; this is the
     // in-memory shape the seam sees if one arrives): the seam reads that prior as `none` and converts.
     const session = basicSession();
-    delete session.accountId; // a fresh identity: the seam establishes the account
+    session.accountId = (await w.stores.accountStore.createAccount())._id; // signed in: the lane is add-source only (LIN-4678)
     session.save = (cb) => cb?.();
     const res = makeRes();
     await w.basicLink({ body: { workspace: WS.urlKey, email: ME.emailAddress, apiToken: ROTATED, site: SITE }, session }, res);

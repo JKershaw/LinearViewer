@@ -5,7 +5,8 @@
  * visitor can reach. This test is that list, kept honest: it boots the real `server.js` as a child
  * process in production mode, reads every route the live app registered
  * (tests/unit/helpers/route-census-hook.mjs), sends each one a request with no session, and compares
- * the answers with the table in tests/unit/lib/signed-out-routes.js. It fails when:
+ * the answers with the public list (lib/public-routes.js) through the comparison in
+ * tests/unit/lib/signed-out-routes.js. It fails when:
  *   1. a route has no row and does not refuse (an undecided new route);
  *   2. a row names a route that is gone (a stale decision);
  *   3. a route with no row answers instead of refusing (2xx, 400, 5xx, a redirect elsewhere, or a
@@ -15,11 +16,14 @@
  *   5. a path `isAuthExemptPath` exempts from sign-in has no row;
  *   6. a page the hourly public-page scanner scans has no public row.
  * Plus: a new path-scoped middleware, a file in `public/` that is not code or an asset, and any
- * socket the booted server opens off the machine.
+ * socket the booted server opens off the machine. And, since LIN-4683: a route under a `credential`
+ * prefix row that answers a request with no credential; a path no row names that is not refused by
+ * the signed-out gate; the bearer APIs no longer reaching their own check; a layer before the gate
+ * that is not audited in PRE_GATE_LAYERS.
  *
- * The census is a detective control: a route can still be written open by mistake, and this makes
- * that fail CI instead of shipping. The cause fix is default-deny for signed-out requests, ticketed
- * from LIN-4640; this table is its allow-list.
+ * The list is also the allow-list of the signed-out gate (`signedOutGate`, lib/public-routes.js,
+ * LIN-4683), which refuses any signed-out request it does not name: default-deny is the cause fix,
+ * and this census proves the list and the gate's position stay what they say.
  *
  * Run with: node scripts/run-unit-tests.mjs tests/unit/lin-4640-signed-out-route-census.test.js
  */
@@ -35,9 +39,10 @@ import express from 'express';
 import { freePort, waitFor } from './helpers/server-boot.js';
 import { walkStack } from './helpers/route-census-hook.mjs';
 import {
-  PUBLIC_ROUTES, STATIC_EXTENSIONS, STATIC_FILES, STATIC_PROBE,
+  STATIC_EXTENSIONS, STATIC_FILES, STATIC_PROBE, PRE_GATE_LAYERS, GATE_LAYER,
   keyOf, censusUrl, refusalOf, compareCensus, crossAccountLeaks, exemptWithoutRow, scannedWithoutRow
 } from './lib/signed-out-routes.js';
+import { PUBLIC_ROUTES } from '../../lib/public-routes.js';
 import { isAuthExemptPath } from '../../lib/guest-task-path.js';
 import { discoverPublicPages } from '../../lib/scan-public-pages.js';
 
@@ -184,12 +189,23 @@ describe('census comparison (LIN-4640)', () => {
     assert.deepStrictEqual(exemptWithoutRow(live, isAuthExemptPath, []), ['GET /privacy: exempt from sign-in by isAuthExemptPath but has no row']);
   });
 
+  test('a credential row: a route under it that refuses passes, one that answers fails, and a row with no route under it is stale (LIN-4683)', () => {
+    const rows = [{ method: 'ALL', path: '/api/bearer/*', kind: 'credential', reason: 'r' }];
+    const live = [{ method: 'GET', path: '/api/bearer/a' }, { method: 'POST', path: '/api/bearer/:id/b' }];
+    const answers = new Map([['GET /api/bearer/a', { status: 401 }], ['POST /api/bearer/:id/b', { status: 200 }]]);
+    const out = compareCensus({ live, answers, table: rows, mounts: [] });
+    assert.deepStrictEqual(out.answering, ['POST /api/bearer/:id/b: under the credential row /api/bearer/*, so it must refuse a request with no credential, and a signed-out request got 200']);
+    assert.deepStrictEqual(out.stale, []);
+    assert.deepStrictEqual(compareCensus({ live: [{ method: 'GET', path: '/api/bearerx' }], answers: new Map([['GET /api/bearerx', { status: 401 }]]), table: rows, mounts: [] }).stale,
+      ['ALL /api/bearer/*: a credential row no live route sits under']);
+  });
+
   test('a scanned public page with no public GET row fails (check 6)', () => {
     assert.deepStrictEqual(scannedWithoutRow(['/open', '/secret'], table), ['/secret: scanned as public but no public GET row covers it']);
   });
 
   test('every row has a reason, a known kind, and is unique', () => {
-    const kinds = new Set(['page', 'asset', 'sign-in', 'account', 'token', 'probe']);
+    const kinds = new Set(['page', 'asset', 'sign-in', 'account', 'token', 'probe', 'credential']);
     const seen = new Set();
     for (const row of PUBLIC_ROUTES) {
       assert.ok(row.reason && row.reason.length > 5, `${keyOf(row)} has a reason`);
@@ -226,7 +242,7 @@ describe('the signed-out route census, live (LIN-4640)', () => {
   let address = 0;
 
   /** One request, from its own forwarded address so the per-address limiters stay out of the way. */
-  async function send(method, url, { cookie, body, form } = {}) {
+  async function send(method, url, { cookie, body, form, authorization } = {}) {
     address += 1;
     const headers = {
       accept: 'text/html,application/json',
@@ -234,6 +250,7 @@ describe('the signed-out route census, live (LIN-4640)', () => {
       'x-forwarded-for': `10.${(address >> 16) & 255}.${(address >> 8) & 255}.${address & 255}`
     };
     if (cookie) headers.cookie = cookie;
+    if (authorization) headers.authorization = authorization;
     const init = { method, headers, redirect: 'manual' };
     if (form) {
       headers['content-type'] = 'application/x-www-form-urlencoded';
@@ -243,13 +260,14 @@ describe('the signed-out route census, live (LIN-4640)', () => {
       init.body = JSON.stringify(body ?? {});
     }
     const res = await fetch(base + url, init);
-    await res.arrayBuffer();
+    const text = await res.text();
     const setCookie = res.headers.getSetCookie();
     return {
       status: res.status,
       location: res.headers.get('location') || '',
       setsSession: setCookie.some(c => c.startsWith('connect.sid=')),
-      session: (setCookie.find(c => c.startsWith('connect.sid=')) || '').split(';')[0]
+      session: (setCookie.find(c => c.startsWith('connect.sid=')) || '').split(';')[0],
+      json: () => JSON.parse(text)
     };
   }
 
@@ -387,6 +405,41 @@ describe('the signed-out route census, live (LIN-4640)', () => {
     const pages = await discoverPublicPages(base, { maxArchive: 0 });
     assert.ok(pages.length >= 3, 'the scanner\'s own page list');
     assert.deepStrictEqual(scannedWithoutRow(pages), []);
+  });
+
+  test('a signed-out request to a path no row names is refused by the gate, not left to a 404 (LIN-4683)', async () => {
+    assert.ok(owner, 'needs the accounts');
+    // No route serves these, so without the gate each falls through to a 404: the gate's own answer
+    // (a redirect to / for a page, the JSON 401 for an API path) is what proves it ran.
+    for (const [method, url] of [['GET', '/__census-unnamed'], ['POST', '/__census-unnamed'], ['GET', `/workspace/${encodeURIComponent(owner.urlKey)}/__census-unnamed`], ['GET', '/auth/__census-unnamed']]) {
+      const res = await send(method, url);
+      assert.deepStrictEqual([res.status, res.location, res.setsSession], [302, '/', false], `${method} ${url}`);
+    }
+    const api = await send('GET', '/api/__census-unnamed');
+    assert.strictEqual(api.status, 401);
+    assert.deepStrictEqual(api.json(), { error: 'Not authenticated' });
+    // Signed in, the same path is not the gate's: it falls through to the app's 404.
+    assert.strictEqual((await send('GET', '/__census-unnamed', { cookie: owner.cookie })).status, 404);
+  });
+
+  test('the bearer APIs still reach their own credential check with no session (LIN-4683)', async () => {
+    const junk = `Bearer ${randomBytes(24).toString('base64url')}`;
+    for (const authorization of [junk, undefined]) {
+      const proxy = await send('GET', '/api/proxy/me', { authorization });
+      assert.strictEqual(proxy.status, 401);
+      assert.strictEqual(proxy.json().code, 'PROXY_TOKEN_INVALID', `the proxy's own check answered (${authorization ? 'junk' : 'no'} bearer)`);
+      const dispatch = await send('GET', '/api/dispatch/poll', { authorization });
+      assert.strictEqual(dispatch.status, 401);
+      assert.strictEqual(dispatch.json().code, 'DISPATCH_TOKEN_INVALID', `the dispatch check answered (${authorization ? 'junk' : 'no'} bearer)`);
+    }
+  });
+
+  test('the signed-out gate is mounted once, and only the audited layers run before it (LIN-4683)', () => {
+    const at = census.layers.indexOf(GATE_LAYER);
+    assert.ok(at >= 0, `${GATE_LAYER} is not mounted: a signed-out request reaches every handler`);
+    assert.strictEqual(census.layers.lastIndexOf(GATE_LAYER), at, 'the gate is mounted once');
+    assert.deepStrictEqual(census.layers.slice(0, at), PRE_GATE_LAYERS.map(l => l.label),
+      'a layer before the signed-out gate can answer a signed-out request the public list does not name: mount it after the gate, or audit it in PRE_GATE_LAYERS with its reason');
   });
 
   test('static public/ is served to a signed-out visitor, as the static rule assumes', async () => {

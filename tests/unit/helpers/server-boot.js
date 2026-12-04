@@ -1,7 +1,7 @@
 /**
  * Helpers for the tests that boot the real `server.js` as a child process (the
- * production boot refusals: LIN-619 SESSION_SECRET, LIN-4073
- * LINEAR_ACCESS_TOKEN). One copy, so each boot test does not carry its own.
+ * boot refusals: LIN-619 SESSION_SECRET, LIN-4073 LINEAR_ACCESS_TOKEN, LIN-4661
+ * CREDENTIAL_ENCRYPTION_KEY, LIN-4679 NODE_ENV). One copy, so each boot test does not carry its own.
  */
 import { once } from 'node:events';
 import { createServer } from 'node:net';

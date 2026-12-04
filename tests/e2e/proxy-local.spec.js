@@ -33,6 +33,7 @@
  */
 
 import { test, expect } from '../fixtures/test-base.js';
+import { UNTRUSTED_TEXT } from '../../lib/records/words.js';
 
 const LOCAL_URL_KEY = 'local-workspace';
 // teamId/labelId must be UUID-shaped to clear the route's format validation.
@@ -171,7 +172,8 @@ test.describe('Proxy API — local workspace e2e (LIN-584)', () => {
   test('GET /cycles is empty (local has no cycle concept)', async ({ request }) => {
     const resp = await read(request, '/api/proxy/cycles');
     expect(resp.status()).toBe(200);
-    expect(await resp.json()).toEqual({ cycles: [] });
+    // LIN-4680: cycle names and descriptions are tracker text, so the read carries the framing field.
+    expect(await resp.json()).toEqual({ cycles: [], untrustedText: UNTRUSTED_TEXT });
   });
 
   // ---- Writes: issues + comments ------------------------------------------

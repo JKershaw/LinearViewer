@@ -28,6 +28,7 @@ import { buildRunnerKickoff, RUNNER_KIT_FILES } from '../../lib/prompts/runner-k
 import { requireGrant } from '../../lib/require-grant.js';
 import { buildInstructions } from '../../lib/proxy-instructions.js';
 import { ACME, BASE_DEPS, buildApp, call } from './lib/proxy-fake-deps.js';
+import { UNTRUSTED_TEXT } from '../../lib/records/words.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -113,7 +114,7 @@ describe('GET /api/proxy/runner/prompt (the real composer, routes/proxy.js)', ()
     const { app } = composerApp(['take', 'dispatch']);
     const r = await call(app, 'GET', '/api/proxy/runner/poll');
     assert.equal(r.status, 200);
-    assert.deepEqual(r.body, { items: [], otherConsumerLastSeenAt: null });
+    assert.deepEqual(r.body, { items: [], otherConsumerLastSeenAt: null, untrustedText: UNTRUSTED_TEXT });
   });
 
   test('routes/proxy.js mounts the prompt route before createProxyRunnerRoutes', () => {

@@ -45,6 +45,8 @@ import { createAuthRoutes } from '../../routes/auth.js';
 import { createAccountMergeRoutes } from '../../routes/account-merge.js';
 import { withResolver } from './lin-3382-resolver-harness.js';
 import { openedOwnerRows, openedConnectionRows } from './helpers/stored-credentials.js';
+import { stampSeededOAuthState } from './helpers/oauth-state-seed.js';
+import { seedOAuthState } from '../../lib/oauth-state.js';
 
 const LINK_SPY = ['link', 'readConnectionOutcome', 'put', 'readConnectionById'];
 const OWNER_SPY = ['getByConnection', 'putByConnection', 'copyToConnection', 'finalizePromotion', 'deleteByConnection', 'put', 'get'];
@@ -78,6 +80,10 @@ function makeRes() {
 }
 
 function makeSession(initial = {}) {
+  return stampSeededOAuthState(makeSessionUnstamped(initial), initial);
+}
+
+function makeSessionUnstamped(initial = {}) {
   return {
     ...initial,
     save(cb) { if (cb) cb(); },
@@ -469,7 +475,7 @@ describe('LIN-3124 PR3 checkpoint E — convertToConnectionBacked', () => {
   async function linearLogin(s, session, provider = linearProvider()) {
     const router = createAuthRoutes({ ...withResolver(), provider, ...s });
     const res = makeRes();
-    session.oauthState = 'st';
+    seedOAuthState(session, 'st');
     await getHandler(router, 'get', '/auth/callback')({ query: { code: 'c', state: 'st' }, session }, res);
     return res;
   }
@@ -685,9 +691,11 @@ describe('LIN-3124 PR3 checkpoint E — convertToConnectionBacked', () => {
         while (idx >= 0) {
           seen++;
           const head = src.slice(0, idx);
+          // LIN-4678: the Jira Basic seam has no establishAccount (add-source only);
+          // its account refusal is the signed-out/unknown-account one.
           const refusal = rel === 'routes/account-merge.js'
             ? head.lastIndexOf('Workspace Limit Reached')
-            : Math.max(head.lastIndexOf('if (!established.ok)'), head.lastIndexOf('const established = await establishAccount('));
+            : Math.max(head.lastIndexOf('if (!established.ok)'), head.lastIndexOf('const established = await establishAccount('), head.lastIndexOf('if (!sessionAccount) return'));
           assert.ok(refusal >= 0, `${rel}: a conversion with no refusal before it`);
           idx = src.indexOf('convertToConnectionBacked({', idx + 1);
         }
@@ -696,6 +704,19 @@ describe('LIN-3124 PR3 checkpoint E — convertToConnectionBacked', () => {
       // Jira's new-login seams share one `convert` helper; both call sites
       // follow their own establishAccount refusal.
       const jira = read('routes/jira-auth.js');
+      // LIN-4678: the Basic seam's conversion follows its own session-account
+      // refusal and the account-wide OAuth refusal, and nothing durable precedes them.
+      const basicStart = jira.indexOf("router.post('/auth/jira/link'");
+      const basicConvert = jira.indexOf('convertToConnectionBacked({', basicStart);
+      const basicHead = jira.slice(basicStart, basicConvert).split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n');
+      // The refusal itself (403 signed-out, 503 on a throwing account read) lives in
+      // sessionAccountOrRefuse; the handler must call it and return on its refusal.
+      assert.ok(basicHead.includes('const sessionAccount = await sessionAccountOrRefuse(req, res)'), 'Basic: session-account refusal before the conversion');
+      assert.ok(basicHead.includes('if (!sessionAccount) return'), 'Basic: returns on the session-account refusal');
+      assert.ok(basicHead.includes('accountId: sessionAccount.accountId, site: normalizedSite })) return refuseOAuthSite()'), 'Basic: account-wide OAuth refusal before the conversion');
+      for (const write of ['establishAccount(', 'bindAccountToWorkspace(', 'recordWorkspace(']) {
+        assert.ok(!basicHead.includes(write), `Basic: no ${write} before the conversion`);
+      }
       for (const call of ['await convert(established.accountId, existing', 'await convert(established.accountId, workspace']) {
         const at = jira.indexOf(call);
         assert.ok(at > 0 && jira.lastIndexOf('if (!established.ok)', at) > 0, call);

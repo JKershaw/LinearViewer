@@ -5,7 +5,7 @@ import { expectNoClippedOverflow, SELECTORS } from '../helpers.js';
 // LIN-3330: a task share link, end to end. The owner mints a link from the task
 // page; a fresh SIGNED-OUT browser context opens it at 360px and sees the same
 // task page with only the owner controls hidden; the owner revokes it and the
-// same URL is gone. `/s/<anything>` stays 404 (the retired share surface).
+// same URL is gone. `/s/<anything>` serves nothing (the retired share surface; signed out, the gate redirects it).
 //
 // A local-provider workspace backs the tracker read (a real LocalStore), so the
 // guest's owner-away credential resolution (`resolveWorkspaceAccess`) is
@@ -112,8 +112,11 @@ test.describe('Task share link (LIN-3330)', () => {
     expect((await gone.goto(`${BASE}${path}`)).status()).toBe(404);
     const never = `${BASE}/t/${'A'.repeat(43)}`;
     expect((await gone.goto(never)).status()).toBe(404);
-    // The retired /s/ surface stays 404.
-    expect((await gone.goto(`${BASE}/s/${'A'.repeat(43)}`)).status()).toBe(404);
+    // The retired /s/ surface serves nothing: no public row names it, so a signed-out visitor gets the signed-out
+    // gate's redirect to the landing page (LIN-4683).
+    const retired = await gone.request.get(`${BASE}/s/${'A'.repeat(43)}`, { maxRedirects: 0 });
+    expect(retired.status()).toBe(302);
+    expect(retired.headers().location).toBe('/');
     await goneCtx.close();
   });
 
@@ -154,7 +157,37 @@ test.describe('Task share link (LIN-3330)', () => {
     const url = await page.locator('[data-testid="task-share-url"]').inputValue();
     expect(url).toMatch(new RegExp(`^${BASE.replace(/\./g, '\\.')}/t/[A-Za-z0-9_-]{43}$`));
     await expect(page.locator('[data-testid="task-share-row"]')).toHaveCount(1);
+    // LIN-4676: a new link, on any provider (this one is local), lives 30 days and says so.
+    await expect(page.locator('[data-testid="task-share-row"]')).toContainText('expires 20');
+    await expect(page.locator('[data-testid="task-share-row"]')).toHaveAttribute('data-expired', 'false');
     await page.locator('[data-testid="task-share-revoke"]').click();
     await expect(page.locator('[data-testid="task-share-row"]')).toHaveAttribute('data-revoked', 'true');
+  });
+
+  // LIN-4676: every link expires 30 days after it is made. A link minted now cannot be expired in a spec, so the list
+  // reply is given one expired and one live row; the page must word them and offer Revoke only on the live one.
+  test('the owner list says "expired" on an expired link, with no Revoke, and the date on a live one', async ({ page }) => {
+    await seedTask(page);
+    const DAY = 24 * 60 * 60 * 1000;
+    const created = new Date(Date.now() - 40 * DAY).toISOString();
+    const expiresLater = new Date(Date.now() + 5 * DAY);
+    await page.route(`**/workspace/${URL_KEY}/api/task/LOCAL-SHARE1/shares*`, (route) => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ shares: [
+        { id: 'live', createdAt: created, revokedAt: null, expiresAt: expiresLater.toISOString(), expired: false },
+        { id: 'gone', createdAt: created, revokedAt: null, expiresAt: new Date(Date.now() - 10 * DAY).toISOString(), expired: true },
+      ] }),
+    }));
+    await page.goto(`/workspace/${URL_KEY}/task/LOCAL-SHARE1`);
+    const expired = page.locator('[data-testid="task-share-row"][data-share-id="gone"]');
+    await expect(expired).toContainText('expired');
+    await expect(expired).toHaveAttribute('data-expired', 'true');
+    await expect(expired).toHaveAttribute('data-revoked', 'false', { message: 'an expired link is not a revoked one' });
+    await expect(expired.locator('[data-testid="task-share-revoke"]')).toHaveCount(0);
+    const live = page.locator('[data-testid="task-share-row"][data-share-id="live"]');
+    await expect(live).toContainText(`expires ${expiresLater.toISOString().slice(0, 10)}`);
+    await expect(live).toHaveAttribute('data-expired', 'false');
+    await expect(live.locator('[data-testid="task-share-revoke"]')).toHaveCount(1);
   });
 });

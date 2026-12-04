@@ -34,8 +34,11 @@ const SCAN_ROOTS = ['lib', 'routes', 'server.js', 'scripts'];
 const EXCLUDED = ['scripts/eval/fixtures/'];
 const CODE = /\.(m?js|cjs)$/;
 
-/** The codec's functions: the only calls that may take the raw collection. */
-const CODEC_FUNCTIONS = ['readSessionRows', 'readSessionRow', 'writeSessionRow', 'writeSessionContent'];
+/**
+ * The codec's functions: the only calls that may take the raw collection. LIN-4686 adds `liveSessionAccountIds`, a reader
+ * that reads through `readSessionRows` (lib/session-codec.js) and hands back account ids only.
+ */
+const CODEC_FUNCTIONS = ['readSessionRows', 'readSessionRow', 'writeSessionRow', 'writeSessionContent', 'liveSessionAccountIds'];
 
 /** Files that may touch the sessions collection directly, each with the reason it never reads or writes a secret. */
 export const ALLOW = Object.freeze({

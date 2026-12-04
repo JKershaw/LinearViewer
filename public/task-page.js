@@ -359,6 +359,25 @@ function shareTime(doc, value, now) {
   return when;
 }
 
+/**
+ * LIN-4676: a listed share's state for its row: 'revoked', 'expired' or 'live'. Expiry is the server's verdict
+ * (`expired`, from the guest gate's own `isTaskShareExpired`, routes/task-share.js shareItem), never worked out here
+ * against the browser's clock. Revoked wins: a link revoked before it expired reads revoked.
+ */
+function shareRowState(share) {
+  if (share.revokedAt) return 'revoked';
+  if (share.expired) return 'expired';
+  return 'live';
+}
+
+/** LIN-4676: a live link's expiry as words for its row (" · expires 2026-12-31"), or '' for a row with no stamp yet. */
+function shareExpiryWords(share) {
+  if (!share.expiresAt) return '';
+  var at = new Date(share.expiresAt);
+  if (isNaN(at.getTime())) return '';
+  return ' · expires ' + at.toISOString().slice(0, 10);
+}
+
 /** The absolute URL a created share's path points at, as shown once. */
 function absoluteUrl(path) {
   if (typeof window !== 'undefined' && window.location && window.location.origin) {
@@ -402,12 +421,18 @@ function initShare(doc) {
       li.className = 'task-share-row';
       li.setAttribute('data-testid', 'task-share-row');
       li.setAttribute('data-share-id', share.id);
+      // LIN-4676: an expired link is not a revoked one; `data-revoked` stays the stored fact, `data-expired` says expiry.
+      var state = shareRowState(share);
       li.setAttribute('data-revoked', share.revokedAt ? 'true' : 'false');
+      li.setAttribute('data-expired', state === 'expired' ? 'true' : 'false');
       var when = shareTime(doc, share.createdAt);
       li.appendChild(when);
-      if (share.revokedAt) li.appendChild(doc.createTextNode(' · revoked'));
+      if (state === 'revoked') li.appendChild(doc.createTextNode(' · revoked'));
+      else if (state === 'expired') li.appendChild(doc.createTextNode(' · expired'));
+      else if (share.expiresAt) li.appendChild(doc.createTextNode(shareExpiryWords(share)));
       if (window.initLocalTimes) window.initLocalTimes(li);
-      if (!share.revokedAt) {
+      // Only a live link can be revoked: an expired one already answers the same 404 a revoked one does.
+      if (state === 'live') {
         var revoke = doc.createElement('button');
         revoke.type = 'button';
         revoke.className = 'btn btn--quiet task-share-revoke';
@@ -853,6 +878,8 @@ export {
   openCheckIns,
   restoreCheckIns,
   shareTime,
+  shareRowState,
+  shareExpiryWords,
   repaintHeader,
   isGuestStateUrl,
   goneHandlerFor,

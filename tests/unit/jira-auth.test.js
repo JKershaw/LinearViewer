@@ -26,6 +26,7 @@ import { OwnerCredentialStore } from '../../lib/owner-credential-store.js'
 import { isCredentialEnvelope } from '../../lib/credential-envelope.js'
 import { CONNECTION_RETRY_TITLE } from '../../lib/connection-credential.js'
 import { withResolver } from './lin-3382-resolver-harness.js';
+import { stampSeededOAuthState } from './helpers/oauth-state-seed.js';
 
 const SITE = 'https://acme.atlassian.net'
 
@@ -59,6 +60,10 @@ function makeRes() {
 }
 
 function makeSession(initial = {}) {
+  return stampSeededOAuthState(makeSessionUnstamped(initial), initial);
+}
+
+function makeSessionUnstamped(initial = {}) {
   return {
     ...initial,
     save(cb) { if (cb) cb() },
@@ -86,6 +91,12 @@ describe('routes/jira-auth.js', () => {
       accountWorkspaceStore: new AccountWorkspaceStore({ collection: db.collection('account-workspaces') }),
     }
   }
+  // LIN-4678: the Basic lane is add-source only, so every POST that gets past the
+  // signed-out refusal needs a session holding a live account of its own.
+  async function signedIn(accountStore, initial = {}) {
+    const { _id } = await accountStore.createAccount()
+    return makeSession({ accountId: _id, ...initial })
+  }
   // LIN-4663: the Basic seam lands connection-backed or fails, so a successful link needs the durable stores.
   function freshStores() {
     const db = dbClient.db(`acct_${acctCounter++}`)
@@ -100,40 +111,53 @@ describe('routes/jira-auth.js', () => {
 
   describe('GET /auth/jira', () => {
     test('400s with no ?workspace', async () => {
-      const router = createJiraAuthRoutes({ ...withResolver(), provider: workingProvider(), ...freshAccountStores() })
+      const stores = freshAccountStores()
+      const router = createJiraAuthRoutes({ ...withResolver(), provider: workingProvider(), ...stores })
       const handler = getHandler(router, 'get', '/auth/jira')
       const res = makeRes()
-      await handler({ query: {}, session: makeSession({ workspaces: [] }) }, res)
+      await handler({ query: {}, session: await signedIn(stores.accountStore, { workspaces: [] }) }, res)
       assert.equal(res.statusCode, 400)
       assert.match(res.body, /No Workspace Selected/)
     })
 
     test('400s when the named workspace is not in this session', async () => {
-      const router = createJiraAuthRoutes({ ...withResolver(), provider: workingProvider(), ...freshAccountStores() })
+      const stores = freshAccountStores()
+      const router = createJiraAuthRoutes({ ...withResolver(), provider: workingProvider(), ...stores })
       const handler = getHandler(router, 'get', '/auth/jira')
       const res = makeRes()
-      await handler({ query: { workspace: 'acme' }, session: makeSession({ workspaces: [] }) }, res)
+      await handler({ query: { workspace: 'acme' }, session: await signedIn(stores.accountStore, { workspaces: [] }) }, res)
       assert.equal(res.statusCode, 400)
     })
 
     test('renders the link form, carrying the target workspace as a hidden field', async () => {
-      const router = createJiraAuthRoutes({ ...withResolver(), provider: workingProvider(), ...freshAccountStores() })
+      const stores = freshAccountStores()
+      const router = createJiraAuthRoutes({ ...withResolver(), provider: workingProvider(), ...stores })
       const handler = getHandler(router, 'get', '/auth/jira')
       const res = makeRes()
-      const session = makeSession({ workspaces: [{ id: 'ws-1', name: 'Acme', urlKey: 'acme' }] })
+      const session = await signedIn(stores.accountStore, { workspaces: [{ id: 'ws-1', name: 'Acme', urlKey: 'acme' }] })
       await handler({ query: { workspace: 'acme' }, session }, res)
       assert.equal(res.statusCode, 200)
       assert.match(res.body, /data-testid="jira-link-form"/)
       assert.match(res.body, /name="workspace" value="acme"/)
     })
+
+    test('403s a signed-out session before anything else (LIN-4678: add-source only)', async () => {
+      const router = createJiraAuthRoutes({ ...withResolver(), provider: workingProvider(), ...freshAccountStores() })
+      const handler = getHandler(router, 'get', '/auth/jira')
+      const res = makeRes()
+      await handler({ query: { workspace: 'acme' }, session: makeSession({ workspaces: [{ id: 'ws-1', name: 'Acme', urlKey: 'acme' }] }) }, res)
+      assert.equal(res.statusCode, 403)
+      assert.match(res.body, /Sign In Required/)
+    })
   })
 
   describe('POST /auth/jira/link', () => {
     test('400s when email/apiToken/site are missing', async () => {
-      const router = createJiraAuthRoutes({ ...withResolver(), provider: workingProvider(), ...freshAccountStores() })
+      const stores = freshAccountStores()
+      const router = createJiraAuthRoutes({ ...withResolver(), provider: workingProvider(), ...stores })
       const handler = getHandler(router, 'post', '/auth/jira/link')
       const res = makeRes()
-      const session = makeSession({ workspaces: [{ id: 'ws-1', name: 'Acme', urlKey: 'acme' }] })
+      const session = await signedIn(stores.accountStore, { workspaces: [{ id: 'ws-1', name: 'Acme', urlKey: 'acme' }] })
       await handler({ body: { workspace: 'acme', email: 'a@b.com' }, session }, res)
       assert.equal(res.statusCode, 400)
       assert.match(res.body, /required/)
@@ -144,10 +168,11 @@ describe('routes/jira-auth.js', () => {
       // provider.validateCredential throwing on any call proves the network
       // probe never happens — the site is rejected purely by validation.
       const spyProvider = { validateCredential: () => { throw new Error('must not be called for a rejected site') } }
-      const router = createJiraAuthRoutes({ ...withResolver(), provider: spyProvider, ...freshAccountStores() })
+      const stores = freshAccountStores()
+      const router = createJiraAuthRoutes({ ...withResolver(), provider: spyProvider, ...stores })
       const handler = getHandler(router, 'post', '/auth/jira/link')
       const res = makeRes()
-      const session = makeSession({ workspaces: [{ id: 'ws-1', name: 'Acme', urlKey: 'acme' }] })
+      const session = await signedIn(stores.accountStore, { workspaces: [{ id: 'ws-1', name: 'Acme', urlKey: 'acme' }] })
       await handler({ body: { workspace: 'acme', email: 'a@b.com', apiToken: 't', site: 'http://169.254.169.254' }, session }, res)
       assert.equal(res.statusCode, 400)
       assert.match(res.body, /Jira Cloud URL/)
@@ -162,7 +187,7 @@ describe('routes/jira-auth.js', () => {
       const router = createJiraAuthRoutes({ ...withResolver(), provider: spyProvider, accountStore, accountWorkspaceStore })
       const handler = getHandler(router, 'post', '/auth/jira/link')
       const res = makeRes()
-      const session = makeSession({ workspaces: [{
+      const session = await signedIn(accountStore, { workspaces: [{
         id: 'ws-1', name: 'Acme', urlKey: 'acme', provider: 'jira', accessToken: 'api',
         bindings: [{ provider: 'jira', scope: SITE, credentials: { token: 'api', email: 'a@b.c', tokenExpiresAt: Number.MAX_SAFE_INTEGER } }],
       }] })
@@ -171,14 +196,15 @@ describe('routes/jira-auth.js', () => {
       assert.match(res.body, /already has a Jira source \(https:\/\/acme\.atlassian\.net\)/)
       assert.match(res.body, /one ticket source of each kind/)
       assert.equal(session.workspaces[0].bindings.length, 1, 'no second source written')
-      assert.equal(session.accountId, undefined, 'establishAccount never ran')
+      assert.equal(await accountStore.findAccountByIdentity('jira', 'jira-acct-1'), null, 'no identity written')
     })
 
     test('400s when the target workspace is not in this session', async () => {
-      const router = createJiraAuthRoutes({ ...withResolver(), provider: workingProvider(), ...freshAccountStores() })
+      const stores = freshAccountStores()
+      const router = createJiraAuthRoutes({ ...withResolver(), provider: workingProvider(), ...stores })
       const handler = getHandler(router, 'post', '/auth/jira/link')
       const res = makeRes()
-      const session = makeSession({ workspaces: [] })
+      const session = await signedIn(stores.accountStore, { workspaces: [] })
       await handler({ body: { workspace: 'nope', email: 'a@b.com', apiToken: 't', site: SITE }, session }, res)
       assert.equal(res.statusCode, 400)
       assert.match(res.body, /No Active Workspace/)
@@ -189,12 +215,14 @@ describe('routes/jira-auth.js', () => {
       const router = createJiraAuthRoutes({ ...withResolver(), provider: badCredentialProvider(), accountStore, accountWorkspaceStore })
       const handler = getHandler(router, 'post', '/auth/jira/link')
       const res = makeRes()
-      const session = makeSession({ workspaces: [{ id: 'ws-1', name: 'Acme', urlKey: 'acme' }] })
+      const session = await signedIn(accountStore, { workspaces: [{ id: 'ws-1', name: 'Acme', urlKey: 'acme' }] })
+      const accountId = session.accountId
       await handler({ body: { workspace: 'acme', email: 'a@b.com', apiToken: 'bad-token', site: SITE }, session }, res)
       assert.equal(res.statusCode, 400)
       assert.match(res.body, /Could not authenticate with Jira/)
       assert.equal(session.workspaces[0].provider, undefined)
-      assert.equal(session.accountId, undefined)
+      assert.equal(session.accountId, accountId, 'the session keeps its own account')
+      assert.deepEqual(await accountWorkspaceStore.listWorkspacesForAccount(accountId), [], 'no edge written')
     })
 
     test('a successful probe lands the binding connection-backed: the token is sealed in the Connection row, never in the session (LIN-4663)', async () => {
@@ -202,7 +230,8 @@ describe('routes/jira-auth.js', () => {
       const router = createJiraAuthRoutes({ ...withResolver(), provider: workingProvider(), accountStore, accountWorkspaceStore, connectionStore, ownerCredentialStore })
       const handler = getHandler(router, 'post', '/auth/jira/link')
       const res = makeRes()
-      const session = makeSession({ workspaces: [{ id: 'ws-1', name: 'Acme', urlKey: 'acme' }] })
+      const session = await signedIn(accountStore, { workspaces: [{ id: 'ws-1', name: 'Acme', urlKey: 'acme' }] })
+      const accountId = session.accountId
 
       await handler({ body: { workspace: 'acme', email: 'ada@acme.com', apiToken: 'tok-123', site: `${SITE}/` }, session }, res)
 
@@ -229,14 +258,12 @@ describe('routes/jira-auth.js', () => {
       assert.equal(row.credentials.authType, undefined)
       assert.equal(await db.collection('owner-credentials').countDocuments({}), 0, 'Basic has no owner record')
 
-      assert.ok(session.accountId, 'session.accountId set by establishAccount')
-      const account = await accountStore.getAccount(session.accountId)
-      assert.deepEqual(account.identities, [{
-        provider: 'jira', scope: 'jira-acct-1',
-        credentials: { email: 'ada@acme.com', displayName: 'Ada Lovelace' },
-        name: 'Ada Lovelace',
-      }])
-      const workspaces = await accountWorkspaceStore.listWorkspacesForAccount(session.accountId)
+      // LIN-4678: add-source only — the source lands on the session's own account, and no sign-in identity is written.
+      assert.equal(session.accountId, accountId, 'the session keeps its own account')
+      const account = await accountStore.getAccount(accountId)
+      assert.deepEqual(account.identities, [], 'no identity linked from an API token')
+      assert.equal(await accountStore.findAccountByIdentity('jira', 'jira-acct-1'), null)
+      const workspaces = await accountWorkspaceStore.listWorkspacesForAccount(accountId)
       assert.deepEqual(workspaces, ['ws-1'])
     })
 
@@ -254,7 +281,7 @@ describe('routes/jira-auth.js', () => {
         const router = createJiraAuthRoutes({ ...withResolver(), provider: workingProvider(), ...deps })
         const handler = getHandler(router, 'post', '/auth/jira/link')
         const res = makeRes()
-        const session = makeSession({ workspaces: [{ id: 'ws-1', name: 'Acme', urlKey: 'acme' }] })
+        const session = await signedIn(deps.accountStore, { workspaces: [{ id: 'ws-1', name: 'Acme', urlKey: 'acme' }] })
         const before = JSON.stringify(session.workspaces)
         const prev = process.env.CONNECTION_BACKED_WRITES
         process.env.CONNECTION_BACKED_WRITES = 'off'
@@ -269,6 +296,7 @@ describe('routes/jira-auth.js', () => {
         assert.equal(JSON.stringify(session.workspaces), before, 'no binding, no mirror: the workspace is unchanged')
         assert.equal(session.providerAdded, undefined)
         if (deps.db) assert.equal(await deps.db.collection('connections').countDocuments({}), 0, 'nothing durable')
+        assert.deepEqual(await deps.accountWorkspaceStore.listWorkspacesForAccount(session.accountId), [], 'no edge on a 503 (LIN-4678)')
       })
     }
 
@@ -279,7 +307,7 @@ describe('routes/jira-auth.js', () => {
       const handler = getHandler(router, 'post', '/auth/jira/link')
       const res = makeRes()
       const binding = { provider: 'jira', scope: SITE, credentials: { token: 'old-oauth', authType: 'oauth', cloudId: 'cid-1' } }
-      const session = makeSession({ workspaces: [{ id: 'ws-1', name: 'Acme', urlKey: 'acme', bindings: [binding] }] })
+      const session = await signedIn(accountStore, { workspaces: [{ id: 'ws-1', name: 'Acme', urlKey: 'acme', bindings: [binding] }] })
 
       await handler({ body: { workspace: 'acme', email: 'ada@acme.com', apiToken: 'basic-secret-tok', site: SITE }, session }, res)
 
@@ -295,7 +323,7 @@ describe('routes/jira-auth.js', () => {
       const handler = getHandler(router, 'post', '/auth/jira/link')
 
       // Link Basic, then re-enter a rotated token on the same session (the 409 trap: a connection-backed binding).
-      const session = makeSession({ workspaces: [{ id: 'ws-1', name: 'Acme', urlKey: 'acme' }] })
+      const session = await signedIn(accountStore, { workspaces: [{ id: 'ws-1', name: 'Acme', urlKey: 'acme' }] })
       await handler({ body: { workspace: 'acme', email: 'ada@acme.com', apiToken: 'tok-old', site: SITE }, session }, makeRes())
       const connectionId = session.workspaces[0].bindings[0].connectionId
       assert.ok(connectionId)
@@ -319,8 +347,8 @@ describe('routes/jira-auth.js', () => {
       const { db, accountStore, accountWorkspaceStore, connectionStore, ownerCredentialStore } = freshStores()
       const router = createJiraAuthRoutes({ ...withResolver(), provider: workingProvider(), accountStore, accountWorkspaceStore, connectionStore, ownerCredentialStore })
       const handler = getHandler(router, 'post', '/auth/jira/link')
-      // Establish the account with a Basic link on another site, then give the account an OAuth Connection on SITE.
-      const session = makeSession({ workspaces: [{ id: 'ws-1', name: 'Acme', urlKey: 'acme' }, { id: 'ws-2', name: 'Other', urlKey: 'other' }] })
+      // A Basic link on another site first, then give the account an OAuth Connection on SITE.
+      const session = await signedIn(accountStore, { workspaces: [{ id: 'ws-1', name: 'Acme', urlKey: 'acme' }, { id: 'ws-2', name: 'Other', urlKey: 'other' }] })
       await handler({ body: { workspace: 'other', email: 'ada@acme.com', apiToken: 'tok-x', site: 'https://other.atlassian.net' }, session }, makeRes())
       await connectionStore.link(session.accountId, 'jira', SITE, { token: 'oauth-access', authType: 'oauth', cloudId: 'cid-1', tokenExpiresAt: Date.now() + 3600_000 }, { urlKey: 'elsewhere', provider: 'jira', scope: SITE })
 
@@ -331,71 +359,51 @@ describe('routes/jira-auth.js', () => {
       assert.ok(!JSON.stringify(await db.collection('connections').find({}).toArray()).includes('basic-secret-tok'))
     })
 
-    test('LIN-3127 refusal: Basic 409 (identity owned by another account) writes NO Connection record', async () => {
-      const { accountStore, accountWorkspaceStore } = freshAccountStores()
+    // LIN-4678: the identity-shaped behaviour this route used to have is gone. It
+    // used to link the token owner's Jira identity onto the session's account
+    // (LIN-1329), 409 when another account owned it (LIN-3127, LIN-2300), and let a
+    // returning token owner land on "their" account from a fresh session. An API
+    // token is not a sign-in: the lane is add-source only, so each of those cases
+    // now lands the source on the session's own account, or refuses a session
+    // that has none.
+    test('a Jira identity another account owns is not a conflict: the source lands on the session\'s account, the identity untouched', async () => {
+      const { accountStore, accountWorkspaceStore, connectionStore, ownerCredentialStore } = freshStores()
       const otherAccount = await accountStore.createAccount()
       await accountStore.linkIdentity(otherAccount._id, 'jira', 'jira-acct-1', {})
-      const myAccount = await accountStore.createAccount()
-      const calls = []
-      const connectionStore = { link: async (...args) => { calls.push(args); return true }, put: async (...args) => { calls.push(args); return true }, readConnectionById: async () => null, readConnectionOutcome: async () => null }
-      const router = createJiraAuthRoutes({ ...withResolver(), provider: workingProvider(), accountStore, accountWorkspaceStore, connectionStore })
-      const handler = getHandler(router, 'post', '/auth/jira/link')
-      const res = makeRes()
-      const session = makeSession({ accountId: myAccount._id, workspaces: [{ id: 'ws-1', name: 'Acme', urlKey: 'acme' }] })
-
-      await handler({ body: { workspace: 'acme', email: 'ada@acme.com', apiToken: 'tok-123', site: SITE }, session }, res)
-
-      assert.equal(res.statusCode, 409)
-      assert.equal(calls.length, 0, 'no Connection residue on a refused Basic link')
-    })
-
-    test('a returning Jira identity (fresh session, previously-seen accountId) lands on their EXISTING account', async () => {
-      const { accountStore, accountWorkspaceStore, connectionStore, ownerCredentialStore } = freshStores()
       const router = createJiraAuthRoutes({ ...withResolver(), provider: workingProvider(), accountStore, accountWorkspaceStore, connectionStore, ownerCredentialStore })
       const handler = getHandler(router, 'post', '/auth/jira/link')
-
-      const firstSession = makeSession({ workspaces: [{ id: 'ws-1', name: 'Acme', urlKey: 'acme' }] })
-      await handler({ body: { workspace: 'acme', email: 'ada@acme.com', apiToken: 'tok-1', site: SITE }, session: firstSession }, makeRes())
-      const firstAccountId = firstSession.accountId
-
-      // A second, unrelated fresh session links the SAME Jira human onto a different workspace.
-      const secondSession = makeSession({ workspaces: [{ id: 'ws-2', name: 'Other', urlKey: 'other' }] })
-      await handler({ body: { workspace: 'other', email: 'ada@acme.com', apiToken: 'tok-2', site: SITE }, session: secondSession }, makeRes())
-
-      assert.equal(secondSession.accountId, firstAccountId, 'same Jira human resolves to the same durable account')
-      const workspaces = await accountWorkspaceStore.listWorkspacesForAccount(firstAccountId)
-      assert.deepEqual(workspaces.sort(), ['ws-1', 'ws-2'])
-    })
-
-    // LIN-2300: this synchronous, no-OAuth-round-trip site had zero
-    // conflict/unknown-account coverage of either kind before this ticket.
-    // Mergeable characterization first — a real merge candidate must NOT
-    // have session.accountId cleared, matching respondToAccountConflict's
-    // (routes/auth.js) own policy.
-    test('a MERGEABLE conflict (Jira identity already linked to a DIFFERENT account) returns 409 and preserves session.accountId', async () => {
-      const { accountStore, accountWorkspaceStore } = freshAccountStores()
-      const otherAccount = await accountStore.createAccount()
-      await accountStore.linkIdentity(otherAccount._id, 'jira', 'jira-acct-1', {})
-      const myAccount = await accountStore.createAccount()
-
-      const router = createJiraAuthRoutes({ ...withResolver(), provider: workingProvider(), accountStore, accountWorkspaceStore })
-      const handler = getHandler(router, 'post', '/auth/jira/link')
       const res = makeRes()
-      const session = makeSession({ accountId: myAccount._id, workspaces: [{ id: 'ws-1', name: 'Acme', urlKey: 'acme' }] })
+      const session = await signedIn(accountStore, { workspaces: [{ id: 'ws-1', name: 'Acme', urlKey: 'acme' }] })
+      const myAccountId = session.accountId
 
       await handler({ body: { workspace: 'acme', email: 'ada@acme.com', apiToken: 'tok-123', site: SITE }, session }, res)
 
-      assert.equal(res.statusCode, 409)
-      assert.match(res.body, /Account Conflict/)
-      assert.equal(session.workspaces[0].provider, undefined, 'no binding written')
-      assert.equal(session.accountId, myAccount._id, 'session.accountId preserved on a mergeable conflict')
+      assert.equal(res.redirectedTo, '/workspace/acme/settings/sources?provider_ok=jira', res.body)
+      assert.equal(session.accountId, myAccountId)
+      assert.equal(session.workspaces[0].bindings[0].connectionId, `${myAccountId}::jira::${SITE}`)
+      assert.equal((await accountStore.findAccountByIdentity('jira', 'jira-acct-1'))._id, otherAccount._id, 'the identity stays with its owner')
     })
 
-    // Non-mergeable: session.accountId points at an account that no longer
-    // exists (deleted account, restored/repointed datastore) and no other
-    // account owns the arriving identity. This site never regenerates the
-    // session, so an uncleared stale id would 409 every retry.
-    test('an unknown-account 409 clears the stale session.accountId (LIN-2300)', async () => {
+    test('a signed-out session is refused (403) before the probe: an API token never mints an account', async () => {
+      const spyProvider = { ui: { displayName: 'Jira' }, validateCredential: () => { throw new Error('must not probe for a signed-out session') } }
+      const { db, accountStore, accountWorkspaceStore, connectionStore, ownerCredentialStore } = freshStores()
+      const router = createJiraAuthRoutes({ ...withResolver(), provider: spyProvider, accountStore, accountWorkspaceStore, connectionStore, ownerCredentialStore })
+      const handler = getHandler(router, 'post', '/auth/jira/link')
+      const res = makeRes()
+      const session = makeSession({ workspaces: [{ id: 'ws-1', name: 'Acme', urlKey: 'acme' }] })
+
+      await handler({ body: { workspace: 'acme', email: 'ada@acme.com', apiToken: 'tok-123', site: SITE }, session }, res)
+
+      assert.equal(res.statusCode, 403)
+      assert.match(res.body, /Sign In Required/)
+      assert.equal(session.accountId, undefined)
+      assert.equal(await db.collection('accounts').countDocuments({}), 0, 'no account minted')
+      assert.equal(await db.collection('connections').countDocuments({}), 0)
+    })
+
+    // LIN-2300 kept: a session whose account no longer exists is cleared, so it
+    // does not refuse every retry on a dead id; the visitor signs in again.
+    test('a session account that no longer exists is cleared and refused (403), writing nothing (LIN-2300, LIN-4678)', async () => {
       const { accountStore, accountWorkspaceStore } = freshAccountStores()
       const router = createJiraAuthRoutes({ ...withResolver(), provider: workingProvider(), accountStore, accountWorkspaceStore })
       const handler = getHandler(router, 'post', '/auth/jira/link')
@@ -410,41 +418,15 @@ describe('routes/jira-auth.js', () => {
 
       await handler({ body: { workspace: 'acme', email: 'ada@acme.com', apiToken: 'tok-123', site: SITE }, session }, res)
 
-      assert.equal(res.statusCode, 409)
-      assert.match(res.body, /Account Conflict/)
+      assert.equal(res.statusCode, 403)
+      assert.match(res.body, /Sign In Required/)
       assert.equal(session.accountId, undefined, 'stale accountId cleared')
       assert.equal(session.identityAuthenticatedAt, undefined, 'freshness stamp cleared')
-      assert.equal(session.oauthState, undefined, 'OAuth state cleared')
-      assert.equal(session.oauthIntent, undefined, 'OAuth intent cleared')
+      // LIN-4691: only the callback's take consumes OAuth state; a later request leaves a round trip alone
+      assert.equal(session.oauthState, 'state-abc', 'OAuth state left alone (LIN-4691)')
+      assert.deepEqual(session.oauthIntent, { mode: 'add-source' }, 'OAuth intent left alone (LIN-4691)')
       assert.equal(session.workspaces[0].provider, undefined, 'no binding written')
-    })
-
-    // LIN-2300 close-out — same-session self-heal: an unknown-account 409 on
-    // attempt 1 must not doom every later attempt on the same session. Attempt
-    // 2, after the stale id is cleared, mints and lands on a fresh account.
-    test('self-heals: after an unknown-account 409 clears the session, a second attempt on the SAME session succeeds (LIN-2300)', async () => {
-      const { accountStore, accountWorkspaceStore, connectionStore, ownerCredentialStore } = freshStores()
-      const router = createJiraAuthRoutes({ ...withResolver(), provider: workingProvider(), accountStore, accountWorkspaceStore, connectionStore, ownerCredentialStore })
-      const handler = getHandler(router, 'post', '/auth/jira/link')
-      const session = makeSession({
-        accountId: 'acct-DELETED',
-        workspaces: [{ id: 'ws-1', name: 'Acme', urlKey: 'acme' }],
-      })
-
-      const attempt1 = makeRes()
-      await handler({ body: { workspace: 'acme', email: 'ada@acme.com', apiToken: 'tok-123', site: SITE }, session }, attempt1)
-      assert.equal(attempt1.statusCode, 409, 'attempt 1: the stale accountId fails as before')
-      assert.equal(session.accountId, undefined, 'attempt 1: stale accountId cleared, opening the door to a retry')
-
-      // Same session object, second attempt — the account is re-established fresh.
-      const attempt2 = makeRes()
-      await handler({ body: { workspace: 'acme', email: 'ada@acme.com', apiToken: 'tok-456', site: SITE }, session }, attempt2)
-
-      assert.equal(attempt2.redirectedTo, '/workspace/acme/settings/sources?provider_ok=jira', 'attempt 2: succeeds and redirects')
-      assert.ok(session.accountId, 'attempt 2: a fresh accountId is established on the same session')
-      const account = await accountStore.getAccount(session.accountId)
-      assert.ok(account, 'attempt 2: the newly established account is real and durable')
-      assert.equal(session.workspaces[0].provider, 'jira', 'attempt 2: the retried binding is written')
+      assert.equal(await accountStore.findAccountByIdentity('jira', 'jira-acct-1'), null, 'no identity written')
     })
   })
 })
