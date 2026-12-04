@@ -235,8 +235,9 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
   /**
    * The session's account for a Basic route, or null once the response has been
    * sent: 403 for a session with no live account, 503 when the account read
-   * itself fails. Express 4 does not catch an async handler's rejection, so an
-   * unguarded store error would hang the request instead of answering.
+   * itself fails. Without this the store error would reach the LIN-609 error
+   * middleware (lib/async-errors.js) as a generic 500; answering 503 with the
+   * connection-retry page matches the handler's other transient failures.
    * @param {import('express').Request} req
    * @param {import('express').Response} res
    * @returns {Promise<{ok: true, accountId: string}|null>}

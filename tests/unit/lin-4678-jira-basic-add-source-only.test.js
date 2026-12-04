@@ -226,7 +226,7 @@ describe('LIN-4678: the Basic lane never creates, links or adopts a sign-in iden
     assert.equal(await w.count('connections'), 0, 'no Connection')
   })
 
-  test('an account read that throws answers 503 on the form and the link, never a hung request', async () => {
+  test('an account read that throws answers 503 (connection retry) on the form and the link, writing nothing', async () => {
     const w = world()
     const me = await visitor(w)
     w.accountStore.getAccount = async () => { throw new Error('datastore down') }
