@@ -1,0 +1,438 @@
+/**
+ * LIN-4670 (piece 1 of LIN-4665, plan-c0fa44eb): a newer root run ends an older run's wait.
+ *
+ * When a row that starts a root run (`startsRunRow`, no `reportsTo`, no `followUpTo`) is taken, every step on the same
+ * ticket and workspace whose stored `stepState` is `waiting` is stamped closed with the reason `superseded`
+ * (`closeLineageRows` over the step's rows up to the take). Every "needs you" surface reads the stored step state, so
+ * the old run stops saying it waits; an open question it asked still shows and can be answered.
+ *
+ * Real store, real engine: a `DispatchQueueStore` over a MangoDB tmpdir, the setup of
+ * `tests/unit/dispatch-store-close-rows.test.js` (the closer's filter uses `noOwnTerminalMarkerFilter`'s `$not` /
+ * `$elemMatch`-on-regex over `feedback`, which the mock collection cannot evaluate). Rows are seeded with no terminal
+ * marker of their own, so that filter returns them, and their step values are stored by the rule
+ * (`recomputeLineageRows`) before the take, as a live store holds them.
+ *
+ * Witnesses:
+ *   - the surface test, LIN-4647's shape (an old supervisor step with several rows and a `[blocked]` newest wake; a fresh
+ *     autopilot kickoff on the same ticket is taken): the proxy list, the task page (sessions, check-ins, header
+ *     sentence), the Runs card, `runIsWaiting` and the Live Console stop showing the wait; an open question still shows;
+ *   - the guards, each tried: a `reportsTo` child, a cancelled queued fresh run, a `followUpTo` reply (custom and
+ *     stage-kind), another ticket, another urlKey, an epic supervisor waiting via a wake filed under the ticket, and a
+ *     supervised re-run under the same supervisor (an older worker's wait stays, as expected);
+ *   - take is safe: a take whose closer read (or closer write) throws still returns its item;
+ *   - answer after the stamp: the decision stands and one forced follow-up goes to the old tail.
+ *
+ * Run with: node scripts/run-unit-tests.mjs tests/unit/lin-4670-superseded-wait.test.js
+ */
+process.env.NODE_ENV = 'test';
+
+import { describe, test, before, after, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import express from 'express';
+import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
+import { DispatchQueueStore } from '../../lib/dispatch-store.js';
+import { recomputeLineageRows } from '../../lib/step-state.js';
+import { RecordsStore, RECORDS_COLLECTION, REFS_COLLECTION, QUERY_LOG_COLLECTION } from '../../lib/records-store.js';
+import { createRecordWrites } from '../../lib/records/writes.js';
+import { isTerminalState } from '../../lib/providers/state-map.js';
+import { fixedIdOf } from '../../lib/records/refs.js';
+import { createQuestionAnswers } from '../../lib/question-answers.js';
+import { openQuestionsForRun, openQuestionsForTask } from '../../lib/open-questions.js';
+import { createProxyRoutes } from '../../routes/proxy.js';
+import { createLiveConsoleRoutes } from '../../routes/live-console.js';
+import { getLoopsForIssue, getRunsForWorkspace } from '../../lib/pipeline-loops.js';
+import { buildTaskPageModel } from '../../lib/task-page-loader.js';
+import { enrichLoop } from '../../lib/run-loop-state.js';
+import { deriveRunWaiting } from '../../routes/dashboard-run-state.js';
+import { buildRunPayload } from '../../routes/dashboard-feed.js';
+import { runIsWaiting } from '../../lib/run-view.js';
+import { computeSupersededLoopIds } from '../../lib/loop-supersede.js';
+
+const URL_KEY = 'lin-4670';
+const OTHER_KEY = 'lin-4670-other';
+const TICKET = 'LIN-4647';
+const OWNER = 'acct-owner';
+const PEOPLE = [{ accountId: OWNER, name: 'Owner' }];
+const NOW = Date.now();
+/** A time `min` minutes before the test's now: the 15-minute activity rule reads the real clock. */
+const ago = (min) => new Date(NOW - min * 60_000);
+const BLOCKED_TEXT = '[blocked] Waiting for PR #2580 to merge before the next beat.';
+
+const harness = createMangoTmpdir('lin-4670-superseded-');
+let db, store, history, queue, records, writes;
+
+before(() => harness.connect());
+after(() => harness.close());
+
+beforeEach(async () => {
+  db = harness.freshDb();
+  queue = db.collection('dispatch-queue');
+  history = db.collection('dispatch-history');
+  store = new DispatchQueueStore({ collection: queue, historyCollection: history });
+  store._notifyWriteForDoc = () => {};
+  await db.collection(RECORDS_COLLECTION).createIndex({ urlKey: 1, id: 1, v: 1 }, { unique: true });
+  records = new RecordsStore({ records: db.collection(RECORDS_COLLECTION), refs: db.collection(REFS_COLLECTION), queryLog: db.collection(QUERY_LOG_COLLECTION) });
+  writes = createRecordWrites({ recordsStore: records, isTerminalState, readTicket: null, askedText: () => '', stageKinds: ['implementation'], listPeople: async () => PEOPLE });
+});
+
+// ─── Rows (the stored history shape) ──────────────────────────────────────────────────────────────────────────
+
+const progress = (step, min, text = 'working on it') => ({ message: text, kind: 'progress', stepId: step, timestamp: ago(min) });
+const marker = (step, min, text) => ({ message: text, stepId: step, timestamp: ago(min) });
+
+function takenDoc(id, { kind, dispatched, issue = TICKET, urlKey = URL_KEY, feedback = [], ...rest }) {
+  const at = new Date(dispatched.getTime() + 30_000);
+  return {
+    _id: id, urlKey, prompt: 'work', promptName: kind, kind, target: 'cli', issueIdentifier: issue, issueUrl: null,
+    dispatchedAt: dispatched, dispatchedBy: OWNER, takenAt: at, resolvedAt: at, status: 'taken', followUpTo: null,
+    reportsTo: null, abort: false, cascade: false, sessionId: null, bookkeeping: null, feedback,
+    expiresAt: new Date('2099-01-01T00:00:00.000Z'), ...rest
+  };
+}
+const supervisorDoc = (id, o) => takenDoc(id, { kind: 'autopilot', stepId: id, passId: id, ...o });
+const workerDoc = (id, sup, o) => takenDoc(id, { kind: 'implementation', reportsTo: sup, sessionId: sup, stepId: id, passId: id, ...o });
+const wakeDoc = (id, sup, o) => takenDoc(id, { kind: 'wake', followUpTo: sup, reportsTo: sup, stepId: sup, ...o });
+
+/** Insert history docs, then store their step values by the rule, as the live store holds them before the take. */
+async function seedHistory(docs) {
+  for (const d of docs) await history.insertOne(d);
+  const byKey = new Map();
+  for (const d of docs) { if (!byKey.has(d.urlKey)) byKey.set(d.urlKey, []); byKey.get(d.urlKey).push(d._id); }
+  for (const [key, ids] of byKey) await recomputeLineageRows(history, key, ids, { wholeStep: true });
+}
+
+/**
+ * LIN-4647's shape: the supervisor `old-sup` on the ticket; two workers that ended `[done]`, each waking it; the
+ * first wake handed on; the newest wake, filed under the ticket, holds the supervisor's `[blocked]` (two hours ago).
+ */
+function lin4647Docs({ urlKey = URL_KEY, issue = TICKET, prefix = 'old' } = {}) {
+  const sup = `${prefix}-sup`;
+  return [
+    supervisorDoc(sup, { urlKey, issue, dispatched: ago(240), feedback: [progress(sup, 239, 'Reading the ticket')] }),
+    workerDoc(`${prefix}-survey`, sup, { urlKey, issue, kind: 'survey-task', dispatched: ago(230), feedback: [progress(`${prefix}-survey`, 225), marker(`${prefix}-survey`, 200, '[done] surveyed')] }),
+    wakeDoc(`${prefix}-wake-1`, sup, { urlKey, issue, dispatched: ago(199), feedback: [progress(sup, 198, 'Dispatching the build')], bookkeeping: { at: ago(148), by: 'closer', reason: 'handed-on' } }),
+    workerDoc(`${prefix}-build`, sup, { urlKey, issue, dispatched: ago(197), feedback: [progress(`${prefix}-build`, 190), marker(`${prefix}-build`, 150, '[done] PR opened')] }),
+    wakeDoc(`${prefix}-wake-2`, sup, { urlKey, issue, dispatched: ago(149), feedback: [progress(sup, 148, 'Reading the build report'), marker(sup, 120, BLOCKED_TEXT)] })
+  ];
+}
+/** The rows of the old supervisor's step that carry no stamp and no own terminal: the ones the take must stamp. */
+const OLD_OPEN_ROWS = ['old-sup', 'old-wake-2'];
+const OLD_RUN_ROWS = ['old-sup', 'old-survey', 'old-wake-1', 'old-build', 'old-wake-2'];
+
+/** Add a row to the queue and take it, as a runner does. */
+async function addAndTake(item, { urlKey = URL_KEY } = {}) {
+  const added = await store.addItem(urlKey, { prompt: 'go', target: 'cli', ...item });
+  const taken = await store.takeItem(added._id, urlKey);
+  assert.ok(taken, `the take of ${added._id} returned its item`);
+  return taken;
+}
+const freshKickoff = (issue = TICKET) => ({ kind: 'autopilot', promptName: 'autopilot', issueIdentifier: issue });
+
+const doc = (id) => history.findOne({ _id: id });
+async function storedStateOf(id) { return (await doc(id))?.stepState ?? null; }
+async function stampOf(id) { return (await doc(id))?.bookkeeping ?? null; }
+
+// ─── Surfaces ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+const deps = () => ({ dispatchStore: store, agentStatusStore: { listStatus: async () => ({ items: [], total: 0 }) } });
+
+function proxyApp() {
+  const app = express();
+  app.use(express.json());
+  app.use(createProxyRoutes({
+    proxyTokenStore: { validateToken: async () => ({ tokenId: 't1', urlKey: URL_KEY, label: 'test', scope: 'read', createdBy: 'u1' }) },
+    proxyEventStore: { recordEvent: async () => {} },
+    resolveWorkspaceAccess: async () => ({ token: 'test-token', reason: 'ok' }),
+    getWorkspaceAccessToken: async () => 'test-token',
+    getWorkspaceOpenRouterKey: async () => null,
+    agentStatusStore: {},
+    dispatchQueueStore: store,
+    workspaceFromUrl: (req, res, next) => next(),
+    freeTierStore: { tryUse: async () => ({ allowed: true }) }
+  }));
+  return app;
+}
+
+function liveApp() {
+  const app = express();
+  app.use(createLiveConsoleRoutes({
+    workspaceFromUrl: (req, res, next) => {
+      req.workspace = { urlKey: URL_KEY, name: 'Acme' };
+      req.session = { workspaces: [{ urlKey: URL_KEY, name: 'Acme' }], features: { liveConsole: true } };
+      next();
+    },
+    agentStatusStore: { listStatus: async () => ({ items: [], total: 0 }) },
+    dispatchQueueStore: store,
+    getOpenRouterSource: () => null,
+    getDeployInfo: () => ({})
+  }));
+  return app;
+}
+
+async function call(app, path) {
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  try {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}${path}`, { headers: { Authorization: 'Bearer anything' } });
+    return { status: res.status, body: await res.json() };
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+}
+
+/** Every "needs you" surface, read over the store as it stands. */
+async function readSurfaces() {
+  const proxy = await call(proxyApp(), '/api/proxy/dispatch?limit=100');
+  assert.equal(proxy.status, 200, `proxy answered ${proxy.status}: ${JSON.stringify(proxy.body)}`);
+  const proxyItems = new Map(proxy.body.items.map(i => [i.id, i]));
+
+  const loops = await getLoopsForIssue(URL_KEY, TICKET, { ...deps(), horizon: 'all', noPrompt: true, steps: true });
+  const model = buildTaskPageModel({ identifier: TICKET, loops, enrichLoop, deriveRunWaiting, now: new Date() });
+  const superseded = computeSupersededLoopIds(loops);
+  const waitingLoops = loops.filter(l => runIsWaiting(l, superseded)).map(l => l.loopId);
+
+  const cards = new Map();
+  for (const run of await getRunsForWorkspace(URL_KEY, { ...deps(), lean: true })) cards.set(run.runId, buildRunPayload(run, { urlKey: URL_KEY, name: URL_KEY }));
+
+  const live = await call(liveApp(), `/workspace/${URL_KEY}/api/live-console/events`);
+  assert.equal(live.status, 200, `live console answered ${live.status}: ${JSON.stringify(live.body)}`);
+  const liveWaits = (live.body.events || []).filter(e => /is waiting on you/.test(e.summary || '')).map(e => e.loopId);
+
+  return { proxyItems, model, waitingLoops, cards, liveWaits };
+}
+
+/** What each surface says waits, as one comparable object. */
+function waitsOf(s) {
+  return {
+    proxyWaiting: [...s.proxyItems.values()].filter(i => i.stepState === 'waiting').map(i => i.id).sort(),
+    taskSessionsWaiting: s.model.attempts.filter(a => a.state === 'waiting').map(a => a.loopId).sort(),
+    taskCheckInsWaiting: s.model.stages.flatMap(st => st.checkIns).filter(c => c.state === 'waiting').map(c => c.loopId).sort(),
+    taskWaitingFor: s.model.waitingFor,
+    headerSaysWaiting: /Waiting for PR #2580/.test(s.model.sentence || ''),
+    runsCardWaiting: s.cards.get('old-sup')?.waiting ?? 'no card for old-sup',
+    runIsWaiting: [...s.waitingLoops].sort(),
+    liveConsoleWaiting: [...new Set(s.liveWaits)].sort()
+  };
+}
+
+/** A question the old run asked the person, on the ticket's task. */
+async function askQuestionOf(run) {
+  const made = await records.ensureTask(URL_KEY, { identifier: TICKET, title: TICKET }, { by: 'autopilot' });
+  assert.ok(made.id, `task refused: ${JSON.stringify(made)}`);
+  const snap = await writes.add({
+    urlKey: URL_KEY, kind: 'question', by: 'autopilot', pass: run,
+    input: { asks: 'Merge PR #2580 first, or carry on without it?', options: ['wait', 'carry on'], recommended: 'wait', 'if-unanswered': 'wait', to: `person:${OWNER}`, in: TICKET }
+  });
+  assert.ok(snap.record, `question refused: ${JSON.stringify(snap.problems)}`);
+  return snap.record.id;
+}
+
+// ─── The surface test ───────────────────────────────────────────────────────────────────────────────────────────
+
+describe('LIN-4647\'s shape: a fresh root run on the ticket ends the old run\'s wait on every surface', () => {
+  test('the seeded store is what LIN-4647 saw: the old supervisor\'s step is waiting, on every surface (setup check)', async () => {
+    await seedHistory(lin4647Docs());
+    for (const id of OLD_OPEN_ROWS) assert.equal(await storedStateOf(id), 'waiting', `${id}: stored waiting before the take`);
+    const before = waitsOf(await readSurfaces());
+    assert.deepEqual(before.proxyWaiting, ['old-sup', 'old-wake-1', 'old-wake-2'], 'proxy shows the step waiting');
+    assert.ok(before.taskSessionsWaiting.length > 0, `task page sessions show the wait: ${JSON.stringify(before)}`);
+    assert.equal(before.runsCardWaiting, true, 'the Runs card is waiting');
+    assert.ok(before.runIsWaiting.length > 0, 'runIsWaiting holds for a delivery of the old run');
+  });
+
+  test('taking a fresh autopilot kickoff stamps the old step\'s open rows closed / superseded, on the proxy list', async () => {
+    await seedHistory(lin4647Docs());
+    const fresh = await addAndTake(freshKickoff());
+    const { proxyItems } = await readSurfaces();
+    for (const id of OLD_OPEN_ROWS) {
+      const item = proxyItems.get(id);
+      assert.equal(item.status, 'closed', `${id}: status`);
+      assert.equal(item.closedReason, 'superseded', `${id}: closedReason`);
+      assert.equal((await stampOf(id))?.reason, 'superseded', `${id}: the stored stamp`);
+      assert.equal((await stampOf(id))?.by, 'run-takeover', `${id}: stamped by the take`);
+    }
+    assert.equal(proxyItems.get('old-wake-1').closedReason, 'handed-on', 'an existing stamp is kept');
+    for (const id of ['old-survey', 'old-build']) assert.equal(await stampOf(id), null, `${id}: a row with its own [done] is not stamped`);
+    assert.equal(await stampOf(fresh.id), null, 'the new run is not stamped');
+    assert.equal(proxyItems.get(fresh.id).stepState, 'working', 'the new run works');
+  });
+
+  test('every "needs you" surface stops showing the old run: task page sessions, check-ins and header, Runs card, runIsWaiting, Live Console', async () => {
+    await seedHistory(lin4647Docs());
+    await addAndTake(freshKickoff());
+    const after = waitsOf(await readSurfaces());
+    assert.deepEqual(after, {
+      proxyWaiting: [],
+      taskSessionsWaiting: [],
+      taskCheckInsWaiting: [],
+      taskWaitingFor: null,
+      headerSaysWaiting: false,
+      runsCardWaiting: false,
+      runIsWaiting: [],
+      liveConsoleWaiting: []
+    });
+    for (const id of OLD_RUN_ROWS) assert.notEqual(await storedStateOf(id), 'waiting', `${id}: stored state no longer waiting`);
+  });
+
+  test('an open question the old run asked still shows, answerable, on the task and the run', async () => {
+    await seedHistory(lin4647Docs());
+    const q = await askQuestionOf('old-sup');
+    await addAndTake(freshKickoff());
+    for (const id of OLD_OPEN_ROWS) assert.equal((await stampOf(id))?.reason, 'superseded', `${id}: stamped (so the question is read over a superseded run)`);
+    const onTask = await openQuestionsForTask({ recordsStore: records, dispatchStore: store, urlKey: URL_KEY, accountId: OWNER, ticket: TICKET });
+    const onRun = await openQuestionsForRun({ recordsStore: records, dispatchStore: store, urlKey: URL_KEY, accountId: OWNER, runId: 'old-sup' });
+    for (const [where, rows] of [['task', onTask], ['run', onRun]]) {
+      assert.deepEqual(rows.map(r => r.questionId), [q], `${where}: the question still shows`);
+      assert.equal(rows[0].interactive, true, `${where}: answerable`);
+      assert.equal(rows[0].state, 'resumable', `${where}: its run can be resumed`);
+    }
+    assert.equal((await records.current(URL_KEY, q)).state, 'open', 'the question stays open');
+  });
+
+  test('a fresh stage run (kind implementation, no reportsTo, no followUpTo) on the ticket supersedes too', async () => {
+    await seedHistory(lin4647Docs());
+    await addAndTake({ kind: 'implementation', promptName: 'implementation', issueIdentifier: TICKET });
+    for (const id of OLD_OPEN_ROWS) assert.equal((await stampOf(id))?.reason, 'superseded', `${id}: stamped`);
+  });
+});
+
+// ─── The guards ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** The old step is untouched: no new stamp, still stored waiting. */
+async function assertUntouched(ids = OLD_OPEN_ROWS) {
+  for (const id of ids) {
+    assert.equal(await stampOf(id), null, `${id}: not stamped`);
+    assert.equal(await storedStateOf(id), 'waiting', `${id}: still waiting`);
+  }
+}
+
+describe('guards: what a take must not close', () => {
+  test('a child with reportsTo the waiting supervisor leaves it waiting', async () => {
+    await seedHistory(lin4647Docs());
+    await addAndTake({ kind: 'implementation', promptName: 'implementation', issueIdentifier: TICKET, reportsTo: 'old-sup' });
+    await assertUntouched();
+  });
+
+  test('a queued fresh run that is cancelled closes nothing', async () => {
+    await seedHistory(lin4647Docs());
+    const added = await store.addItem(URL_KEY, { prompt: 'go', target: 'cli', ...freshKickoff() });
+    assert.ok(await store.removeItem(URL_KEY, added._id), 'cancelled');
+    await assertUntouched();
+  });
+
+  test('a followUpTo reply to the old tail resumes the step rather than closing it', async () => {
+    await seedHistory(lin4647Docs());
+    await addAndTake({ kind: 'custom', promptName: 'reply', issueIdentifier: TICKET, followUpTo: 'old-wake-2', stepId: 'old-sup' });
+    for (const id of OLD_OPEN_ROWS) assert.equal(await stampOf(id), null, `${id}: not stamped`);
+    const view = await store.stepViewOfId(URL_KEY, 'old-sup');
+    assert.equal(view.storedState, 'working', 'the step resumed');
+  });
+
+  test('a stage-kind follow-up (followUpTo set) on the ticket is not a root run: it closes nothing', async () => {
+    await seedHistory([...lin4647Docs(), workerDoc('older-impl', null, { dispatched: ago(300), reportsTo: null, sessionId: null, feedback: [marker('older-impl', 290, '[done] built')] })]);
+    await addAndTake({ kind: 'implementation', promptName: 'implementation', issueIdentifier: TICKET, followUpTo: 'older-impl' });
+    await assertUntouched();
+  });
+
+  test('a waiting step on another ticket is untouched', async () => {
+    await seedHistory(lin4647Docs());
+    await addAndTake(freshKickoff('LIN-9999'));
+    await assertUntouched();
+  });
+
+  test('a waiting step in another urlKey is untouched', async () => {
+    await seedHistory(lin4647Docs({ urlKey: OTHER_KEY }));
+    await addAndTake(freshKickoff());
+    for (const id of OLD_OPEN_ROWS) {
+      const d = await history.findOne({ _id: id, urlKey: OTHER_KEY });
+      assert.equal(d.bookkeeping, null, `${id}: not stamped`);
+      assert.equal(d.stepState, 'waiting', `${id}: still waiting`);
+    }
+  });
+
+  test('an epic supervisor waiting via a wake filed under the ticket is untouched (a step\'s ticket is its root row\'s)', async () => {
+    const epic = [
+      supervisorDoc('epic-sup', { issue: 'LIN-4665', dispatched: ago(240), feedback: [progress('epic-sup', 239, 'Planning the epic')] }),
+      workerDoc('epic-child', 'epic-sup', { kind: 'autopilot', dispatched: ago(230), feedback: [progress('epic-child', 225), marker('epic-child', 150, '[done] child finished')] }),
+      // The wake carries the child's ticket under the supervisor's step (lib/dispatch-wake.js).
+      wakeDoc('epic-wake', 'epic-sup', { dispatched: ago(149), feedback: [progress('epic-sup', 148), marker('epic-sup', 120, BLOCKED_TEXT)] })
+    ];
+    await seedHistory(epic);
+    for (const id of ['epic-sup', 'epic-wake']) assert.equal(await storedStateOf(id), 'waiting', `${id}: waiting before (setup check)`);
+    await addAndTake(freshKickoff());
+    await assertUntouched(['epic-sup', 'epic-wake']);
+  });
+
+  test('a supervised re-run under the same supervisor leaves an older worker\'s wait as it is (expected: a sibling never ends a sibling, LIN-1469)', async () => {
+    await seedHistory([
+      supervisorDoc('sup', { dispatched: ago(240), feedback: [progress('sup', 5, 'watching the workers')] }),
+      workerDoc('worker-1', 'sup', { dispatched: ago(200), feedback: [progress('worker-1', 190), marker('worker-1', 120, '[blocked] Which schema do you want?')] })
+    ]);
+    assert.equal(await storedStateOf('worker-1'), 'waiting', 'setup check');
+    await addAndTake({ kind: 'implementation', promptName: 'implementation', issueIdentifier: TICKET, reportsTo: 'sup' });
+    await assertUntouched(['worker-1']);
+  });
+});
+
+// ─── Take is safe ───────────────────────────────────────────────────────────────────────────────────────────────
+
+describe('take is safe: the closer never fails a take', () => {
+  test('a take whose closer read throws still returns its item, and the closer did run', async () => {
+    await seedHistory(lin4647Docs());
+    const realFind = history.find.bind(history);
+    let closerReads = 0;
+    history.find = (query, ...rest) => {
+      if (JSON.stringify(query ?? {}).includes('"stepState":"waiting"')) { closerReads += 1; throw new Error('store down (test)'); }
+      return realFind(query, ...rest);
+    };
+    try {
+      const added = await store.addItem(URL_KEY, { prompt: 'go', target: 'cli', ...freshKickoff() });
+      const taken = await store.takeItem(added._id, URL_KEY);
+      assert.equal(taken?.id, added._id, 'the take returned its item');
+      assert.ok(closerReads > 0, 'the take-time closer read the waiting steps (and that read threw)');
+    } finally {
+      history.find = realFind;
+    }
+    await assertUntouched();
+  });
+
+  test('a take whose closer write throws still returns its item', async () => {
+    await seedHistory(lin4647Docs());
+    let closerCalls = 0;
+    store.closeLineageRows = async () => { closerCalls += 1; throw new Error('closeRows fault (test)'); };
+    const added = await store.addItem(URL_KEY, { prompt: 'go', target: 'cli', ...freshKickoff() });
+    const taken = await store.takeItem(added._id, URL_KEY);
+    assert.equal(taken?.id, added._id, 'the take returned its item');
+    assert.ok(closerCalls > 0, 'the take-time closer was called (and threw)');
+  });
+});
+
+// ─── Answer after the stamp ─────────────────────────────────────────────────────────────────────────────────────
+
+describe('answer after the stamp', () => {
+  test('answering the open question on a superseded run stands the decision and sends one forced follow-up to the old tail', async () => {
+    await seedHistory(lin4647Docs());
+    const q = await askQuestionOf('old-sup');
+    await addAndTake(freshKickoff());
+    for (const id of OLD_OPEN_ROWS) assert.equal((await stampOf(id))?.reason, 'superseded', `${id}: stamped before the answer`);
+
+    const enqueueCalls = [];
+    const service = createQuestionAnswers({
+      recordsStore: records, writes, dispatchStore: store, now: () => new Date(),
+      enqueueResume: async (args) => {
+        enqueueCalls.push(args);
+        await queue.insertOne({ _id: `fu-${enqueueCalls.length}`, urlKey: URL_KEY, followUpTo: args.followUpTo, stepId: 'old-sup', prompt: args.prompt, feedback: [], status: 'queued', dispatchedAt: new Date(), target: 'cli', expiresAt: new Date('2099-01-01T00:00:00.000Z') });
+        return { status: 200, body: { queued: true, itemId: `fu-${enqueueCalls.length}` } };
+      }
+    });
+    const out = await service.answer({ urlKey: URL_KEY, questionId: q, option: 'carry on', words: 'It merged; carry on.', by: `person:${OWNER}`, dispatchedBy: OWNER });
+    assert.equal(out.status, 200, JSON.stringify(out.body));
+    assert.equal(out.body.resumed, true, 'the old run was resumed');
+    assert.equal(enqueueCalls.length, 1, 'one follow-up');
+    assert.equal(enqueueCalls[0].followUpTo, 'old-wake-2', 'to the old tail');
+    assert.equal(enqueueCalls[0].force, true, 'forced: the tail\'s step has ended (superseded)');
+    const decision = await records.current(URL_KEY, fixedIdOf('decision', q, 'answer'));
+    assert.equal(decision?.fields?.answer, 'carry on', 'the decision stands');
+    assert.equal((await records.current(URL_KEY, q)).state, 'answered');
+  });
+});
