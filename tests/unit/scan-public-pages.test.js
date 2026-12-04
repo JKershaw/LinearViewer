@@ -104,6 +104,10 @@ describe('discoverPublicPages and scanPublicPages (Hermetic HTTP Server)', () =>
             <body>KPIs Page</body>
           </html>
         `);
+      } else if (url.pathname === '/getting-started' || url.pathname === '/swim' || url.pathname === '/ship') {
+        // LIN-4682: the public pages row 23 of the 10 Nov review found unscanned.
+        res.writeHead(200, { 'Content-Type': 'text/html' });
+        res.end(`<html><script>var page = ${JSON.stringify(url.pathname)};</script><body>Public page</body></html>`);
       } else if (url.pathname === '/library') {
         res.writeHead(200, { 'Content-Type': 'text/html' });
         res.end('<html><script>var libraryIndex = true;</script><body>Library</body></html>');
@@ -155,7 +159,7 @@ describe('discoverPublicPages and scanPublicPages (Hermetic HTTP Server)', () =>
     };
 
     const pages = await discoverPublicPages(baseUrl, { maxArchive: 5, fetchImpl: instrumentedFetch });
-    assert.deepEqual(pages, ['/', '/kpis', '/library', '/library/doc/the-folded-loop', '/archive/1', '/archive/2']);
+    assert.deepEqual(pages, ['/', '/kpis', '/getting-started', '/swim', '/ship', '/library', '/library/doc/the-folded-loop', '/archive/1', '/archive/2']);
     assert.equal(archiveProbeCount, 3, 'Expected exactly 3 archive probes (stopping at /archive/3 404)');
   });
 
@@ -169,7 +173,7 @@ describe('discoverPublicPages and scanPublicPages (Hermetic HTTP Server)', () =>
     };
 
     const pages = await discoverPublicPages(baseUrl, { maxArchive: 5, fetchImpl: errorFetch, errors });
-    assert.deepEqual(pages, ['/', '/kpis', '/library', '/library/doc/the-folded-loop', '/archive/1']);
+    assert.deepEqual(pages, ['/', '/kpis', '/getting-started', '/swim', '/ship', '/library', '/library/doc/the-folded-loop', '/archive/1']);
     assert.equal(errors.length, 1);
     assert.equal(errors[0].type, 'archive-probe');
     assert.equal(errors[0].status, 500);
@@ -183,7 +187,7 @@ describe('discoverPublicPages and scanPublicPages (Hermetic HTTP Server)', () =>
     try {
       const always200Fetch = async () => new Response('<html>Archive</html>', { status: 200 });
       const pages = await discoverPublicPages('http://127.0.0.1:3000', { maxArchive: 3, fetchImpl: always200Fetch });
-      assert.equal(pages.length, 7); // / , /kpis, /library, doc page, /archive/1, 2, 3
+      assert.equal(pages.length, 10); // / , /kpis, /getting-started, /swim, /ship, /library, doc page, /archive/1, 2, 3
       assert.ok(warnings.some(w => w.includes('Reached maxArchive cap of 3')));
     } finally {
       console.warn = origWarn;
@@ -198,6 +202,7 @@ describe('discoverPublicPages and scanPublicPages (Hermetic HTTP Server)', () =>
     assert.equal(result.errors.length, 0);
     assert.ok(result.scannedPages.includes('/'));
     assert.ok(result.scannedPages.includes('/kpis'));
+    for (const page of ['/getting-started', '/swim', '/ship']) assert.ok(result.scannedPages.includes(page), `${page} is scanned (LIN-4682)`);
     assert.ok(result.scannedPages.includes('/library'));
     assert.ok(result.scannedPages.includes('/library/doc/the-folded-loop'));
     assert.ok(result.scannedPages.includes('/archive/1'));

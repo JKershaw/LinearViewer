@@ -189,7 +189,7 @@ async function linkEverything(flag) {
     // Linear: begin, then callback (routes/auth.js). Browser A signs in as viewer A.
     const next = { org: { id: 'org-a', name: 'Org A', urlKey: 'org-a' }, viewer: 'viewer-a', access: S.linAccess, refresh: S.linRefresh };
     const linear = createAuthRoutes({ ...withResolver(), provider: linearProvider(next), ...stores });
-    const begin = getHandler(linear, 'get', '/auth/linear');
+    const begin = getHandler(linear, 'post', '/auth/linear');
     const callback = getHandler(linear, 'get', '/auth/callback');
     const a = out.browsers.a = browser(sessionStore);
     let r = await a.request(begin);
@@ -236,7 +236,7 @@ async function linkEverything(flag) {
 
     // Jira OAuth, a new login on one site: begin, callback, linked (routes/jira-auth.js).
     const jira = createJiraAuthRoutes({ ...withResolver(), provider: { validateCredential: async () => ({ accountId: 'atl-1', emailAddress: 'a@x', displayName: 'A' }) }, ...stores });
-    const jBegin = getHandler(jira, 'get', '/auth/jira/oauth');
+    const jBegin = getHandler(jira, 'post', '/auth/jira/oauth');
     const jCallback = getHandler(jira, 'get', '/auth/jira/oauth/callback');
     const j = out.browsers.j = browser(sessionStore);
     r = await j.request(jBegin, { query: { mode: 'new' } });

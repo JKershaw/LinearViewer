@@ -63,7 +63,7 @@ test.describe('Operator audit', () => {
       await page.goto(`/workspace/${localWorkerUrlKey}/audit`);
 
       // Logout lives in Settings
-      await expect(page.locator(`${SELECTORS.nav.rail} a[href="/logout"]`)).toHaveCount(0);
+      await expect(page.locator(`${SELECTORS.nav.rail} form[action="/logout"]`)).toHaveCount(0);
     });
 
     test('runs audit and displays report', async ({ page, localWorkerUrlKey }) => {

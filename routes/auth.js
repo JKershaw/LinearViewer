@@ -1,9 +1,10 @@
 /**
  * OAuth 2.0 authentication routes for Linear.
  * Implements Authorization Code flow:
- * 1. /auth/linear - Initiates OAuth by redirecting to Linear
+ * 1. POST /auth/linear - Initiates OAuth by redirecting to Linear
  * 2. /auth/callback - Exchanges code for access token
- * 3. /logout - Destroys session
+ * 3. POST /logout - Destroys session
+ * The GET of 1 and 3 writes nothing and draws a Continue form (LIN-4682, lib/post-only-routes.js).
  */
 import crypto from 'crypto'
 import { Router } from 'express'
@@ -21,6 +22,7 @@ import { establishAccount } from '../lib/account-session.js'
 import { recordWorkspace } from '../lib/workspace-registry.js'
 import { evictWorkspaceTokenPair } from '../lib/workspace-token-cache.js'
 import { respondToAccountConflict, reproofUrlForAccount } from '../lib/account-conflict.js'
+import { servePostOnly } from '../lib/post-only-routes.js'
 
 /**
  * Create auth routes with required dependencies.
@@ -57,8 +59,12 @@ export function createAuthRoutes({ userPreferencesStore, provider, accountStore,
    * Step 1: Initiate OAuth flow
    * Generates a CSRF-prevention state token, stores it in session,
    * and redirects user to Linear's OAuth authorization page.
+   *
+   * POST only (LIN-4682): it overwrites `oauthState` and `oauthIntent`, so a cross-site link must not reach it. A
+   * cross-site POST carries no session cookie (`sameSite: 'lax'`), so it needs no token. The GET draws a Continue
+   * form that posts here with the same query (`mode`, `workspace`).
    */
-  router.get('/auth/linear', async (req, res) => {
+  servePostOnly(router, '/auth/linear', async (req, res) => {
     const missing = getMissingOAuthVars();
     if (missing.length > 0) {
       return res.status(503).send(renderSignInUnavailablePage('Linear', missing));
@@ -82,7 +88,7 @@ export function createAuthRoutes({ userPreferencesStore, provider, accountStore,
     // the mechanism that targets the current account. Without one, fall back to a
     // normal login rather than linking against nothing.
     if (mode === 'add-source' && !req.session.accountId) {
-      return res.redirect('/auth/linear')
+      return res.redirect(307, '/auth/linear')
     }
 
     req.session.oauthState = state
@@ -98,6 +104,17 @@ export function createAuthRoutes({ userPreferencesStore, provider, accountStore,
     req.session.save(() => {
       res.redirect(authProvider.beginAuth({ state }))
     })
+  }, {
+    title: 'Continue to Linear',
+    subtitle: 'Harbour will send you to Linear to sign in.',
+    button: 'Continue to Linear',
+    testid: 'continue-linear',
+    unavailable: (req, res) => {
+      const missing = getMissingOAuthVars()
+      if (missing.length === 0) return false
+      res.status(503).send(renderSignInUnavailablePage('Linear', missing))
+      return true
+    },
   })
 
   /**
@@ -508,8 +525,11 @@ export function createAuthRoutes({ userPreferencesStore, provider, accountStore,
   /**
    * Step 3: Logout
    * Destroys the session, logging the user out.
+   *
+   * POST only (LIN-4682): a cross-site link must not sign anyone out. A cross-site POST carries no session cookie
+   * (`sameSite: 'lax'`), so it needs no token. The GET asks first, with a Sign out form that posts here.
    */
-  router.get('/logout', (req, res) => {
+  servePostOnly(router, '/logout', (req, res) => {
     // LIN-1507: capture accountId + workspaces BEFORE destroy() — the session
     // data is gone once the callback fires, so the eviction keys must be
     // derived now or not at all.
@@ -525,6 +545,11 @@ export function createAuthRoutes({ userPreferencesStore, provider, accountStore,
       }
       res.redirect('/')
     })
+  }, {
+    title: 'Sign out',
+    subtitle: 'Sign out of Harbour in this browser.',
+    button: 'Sign out',
+    testid: 'continue-sign-out',
   })
 
   return router

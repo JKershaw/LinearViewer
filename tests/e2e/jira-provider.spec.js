@@ -443,7 +443,7 @@ test.describe('LIN-2001 — Jira OAuth callback driven as real HTTP', () => {
     // Begin: the same call landing.spec.js/settings-providers.spec.js already
     // make, on THIS test's own `page.request` context so it shares cookies
     // with the callback below and the later `page.goto`.
-    const beginRes = await page.request.get('/auth/jira/oauth?mode=new', { maxRedirects: 0 });
+    const beginRes = await page.request.post('/auth/jira/oauth?mode=new', { maxRedirects: 0 });
     expect(beginRes.status()).toBe(302);
     const consent = new URL(beginRes.headers()['location']);
     expect(consent.origin).toBe('https://auth.atlassian.com');
@@ -586,7 +586,7 @@ test.describe('LIN-4637 — the daily Jira path, end to end', () => {
       const seeded = await page.request.post('/test/seed-jira-sign-in', { data: { seed: dailyPathSeed } });
       expect(seeded.ok(), await seeded.text()).toBe(true);
 
-      const begin = await page.request.get('/auth/jira/oauth?mode=new', { maxRedirects: 0 });
+      const begin = await page.request.post('/auth/jira/oauth?mode=new', { maxRedirects: 0 });
       expect(begin.status()).toBe(302);
       const state = new URL(begin.headers()['location']).searchParams.get('state');
       const callback = await page.request.get(`/auth/jira/oauth/callback?code=fake-code&state=${encodeURIComponent(state)}`, { maxRedirects: 0 });
@@ -733,7 +733,7 @@ test.describe('LIN-4637 — the daily Jira path, end to end', () => {
     const signIn = async (seed) => {
       const seeded = await page.request.post('/test/seed-jira-sign-in', { data: { seed } });
       expect(seeded.ok(), await seeded.text()).toBe(true);
-      const begin = await page.request.get('/auth/jira/oauth?mode=new', { maxRedirects: 0 });
+      const begin = await page.request.post('/auth/jira/oauth?mode=new', { maxRedirects: 0 });
       const state = new URL(begin.headers()['location']).searchParams.get('state');
       const callback = await page.request.get(`/auth/jira/oauth/callback?code=fake-code&state=${encodeURIComponent(state)}`, { maxRedirects: 0 });
       expect(callback.status()).toBe(302);
@@ -778,7 +778,7 @@ test.describe('LIN-4644 — "Me" on Jira', () => {
   test('a person signed in with Jira gets a Me row that shows only their tasks, and is remembered', async ({ page, context }) => {
     const seeded = await page.request.post('/test/seed-jira-sign-in', { data: { seed: meSeed } });
     expect(seeded.ok(), await seeded.text()).toBe(true);
-    const begin = await page.request.get('/auth/jira/oauth?mode=new', { maxRedirects: 0 });
+    const begin = await page.request.post('/auth/jira/oauth?mode=new', { maxRedirects: 0 });
     const state = new URL(begin.headers()['location']).searchParams.get('state');
     const callback = await page.request.get(`/auth/jira/oauth/callback?code=fake-code&state=${encodeURIComponent(state)}`, { maxRedirects: 0 });
     expect(callback.status()).toBe(302);

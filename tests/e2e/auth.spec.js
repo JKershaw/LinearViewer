@@ -43,10 +43,11 @@ test.describe('Authentication Flow', () => {
     // no expand step, always reachable for keyboard/screen-reader users.
     const loginLink = page.locator('[data-testid="landing-cta-linear"]');
     await expect(loginLink).toBeVisible();
-    await expect(loginLink).toHaveAttribute('href', '/auth/linear');
+    // LIN-4682: the start is POST only, so the CTA is the one button of a form posting to it.
+    await expect(page.locator('form[action="/auth/linear"] [data-testid="landing-cta-linear"]')).toHaveCount(1);
     await expect(loginLink).toContainText('Log in with Linear');
 
-    // Reachable by keyboard (it's a real <a>, in the tab order).
+    // Reachable by keyboard (a real button, in the tab order).
     await loginLink.focus();
     await expect(loginLink).toBeFocused();
   });
@@ -89,7 +90,7 @@ test.describe('Logout Flow', () => {
     // Click logout on settings page and wait for navigation
     await Promise.all([
       page.waitForURL('/'),
-      page.click('a[href="/logout"]')
+      page.click('[data-testid="settings-logout"]')
     ]);
 
     // Should be redirected to landing page
@@ -102,7 +103,7 @@ test.describe('Logout Flow', () => {
     // Click logout on settings page and wait for redirect
     await Promise.all([
       page.waitForURL('/'),
-      page.click('a[href="/logout"]')
+      page.click('[data-testid="settings-logout"]')
     ]);
 
     // Navigate again to verify session is truly destroyed

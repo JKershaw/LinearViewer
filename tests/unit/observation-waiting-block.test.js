@@ -64,6 +64,7 @@ const byId = (world, id) => world.document.getElementById(id);
 // the client wrote with replaceState. `world.page` is the page's module, booted as a browser boots it.
 async function makeWorld({ fetchImpl, href = 'https://harbour.test/workspace/acme/observation' } = {}) {
   const replaced = [];
+  const signedOut = [];
   const common = loadCommonWindow();
   const world = importWorld({
     window: {
@@ -77,7 +78,9 @@ async function makeWorld({ fetchImpl, href = 'https://harbour.test/workspace/acm
       // The page loads common.js first; its readers take this shared predicate at call time (LIN-2712).
       flushedFailureStatus: common.flushedFailureStatus,
       settledStatus: common.settledStatus,
-      api: async () => { throw new Error('window.api not stubbed'); }
+      api: async () => { throw new Error('window.api not stubbed'); },
+      // LIN-4682: common.js's shared sign-out (POST /logout, then leave); recorded here.
+      signOutAndLeave: (to) => { signedOut.push(to); }
     },
     globals: {
       escapeHtml,
@@ -90,6 +93,7 @@ async function makeWorld({ fetchImpl, href = 'https://harbour.test/workspace/acm
   worlds.push(world);
   world.document.body.innerHTML = REGIONS_MARKUP;
   world.replaced = replaced;
+  world.signedOut = signedOut;
   world.window.__OBSERVATION_DATA__ = { urlKey: 'acme', workspaces: [{ urlKey: 'acme', name: 'Acme' }], activeTabWindowMs: 24 * 60 * 60 * 1000 };
   world.page = await world.importPage('observation.js');
   // The boot runs with the tab hidden: the page's pollers skip a hidden tab, so the boot makes no read.
@@ -540,11 +544,11 @@ describe('a failure inside a keepalive-committed 200 is the reader\'s own failed
     assert.deepEqual([...getOpenLoopIds()], ['loop-p']);
   });
 
-  test('a flushed 401 on the rulings read and on the sessions poll redirects to /logout', async () => {
+  test('a flushed 401 on the rulings read and on the sessions poll signs out (POST /logout, LIN-4682) and leaves for /', async () => {
     const rulings = await makeWorld({ fetchImpl: async () => flushed(401, 'Token expired or invalid') });
     rulings.window.location.href = 'https://harbour.test/workspace/acme/observation';
     await rulings.page.pollRulings();
-    assert.equal(rulings.window.location.href, '/logout');
+    assert.deepEqual(rulings.signedOut, ['/']);
 
     const sessions = await makeWorld({
       fetchImpl: async (url) => (/rulings/.test(url) ? jsonResponse({ rulings: [], openLoopIds: [] }) : flushed(401, 'Token expired or invalid'))
@@ -552,7 +556,7 @@ describe('a failure inside a keepalive-committed 200 is the reader\'s own failed
     sessions.window.location.href = 'https://harbour.test/workspace/acme/observation';
     await sessions.page.pollCurrentView();
     await flush();
-    assert.equal(sessions.window.location.href, '/logout');
+    assert.deepEqual(sessions.signedOut, ['/']);
   });
 
   test('a flushed failure on the sessions poll shows disconnected and keeps the feed', async () => {

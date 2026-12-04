@@ -77,7 +77,8 @@ for (const path of ['/auth/linear', '/auth/callback']) {
         env: { NODE_ENV: 'production' },
       });
       const res = makeRes();
-      await getHandler(router, 'get', path)({ query: { code: 'x', state: 'y' }, session: {} }, res);
+      // LIN-4682: the start is POST only; the callback stays a GET.
+      await getHandler(router, path === '/auth/linear' ? 'post' : 'get', path)({ query: { code: 'x', state: 'y' }, session: {} }, res);
       assert.equal(res.statusCode, 503);
       assert.match(res.body, /Linear sign-in is not set up/);
       assert.doesNotMatch(res.body, /LINEAR_CLIENT_ID|LINEAR_CLIENT_SECRET|LINEAR_REDIRECT_URI/);
@@ -100,7 +101,7 @@ test('the Jira door names no environment variable when unconfigured', () => {
   try {
     const router = createJiraAuthRoutes({});
     const res = makeRes();
-    getHandler(router, 'get', '/auth/jira/oauth')({ query: {}, session: {} }, res);
+    getHandler(router, 'post', '/auth/jira/oauth')({ query: {}, session: {} }, res);
     assert.equal(res.statusCode, 503);
     assert.match(res.body, /Jira sign-in is not set up/);
     assert.doesNotMatch(res.body, /JIRA_[A-Z_]+/);

@@ -5,10 +5,19 @@ Scope: authentication — Linear OAuth 2.0 and related auth flows. Moved verbati
 ### Linear OAuth 2.0
 
 ```
-GET /auth/linear     → Redirect to Linear OAuth (with state parameter)
+POST /auth/linear    → Redirect to Linear OAuth (with state parameter)
 GET /auth/callback   → Exchange code for access token, store in session
-GET /logout          → Destroy session, redirect to login
+POST /logout         → Destroy session, redirect to login
 ```
+
+- Sign-out and every sign-in start (`/logout`, `/auth/linear`, `/auth/github`, `/auth/github-projects`,
+  `/auth/jira/oauth`) change the session on POST only (LIN-4682). The cookie is `sameSite: 'lax'`, so a cross-site
+  link would carry it on a GET but a cross-site POST does not: no CSRF token is needed. A GET to any of them writes
+  nothing and draws a Continue page whose one button POSTs to the same URL and query (`lib/post-only-routes.js`).
+  The paths are listed once, in `lib/components/post-only.js`; every page draws its control through
+  `renderActionControl` (or `actionRow` / `renderErrorPage`), which picks a POST form for them. Settings' add-source
+  hands off with a 307 so the browser re-POSTs; a 401 in the browser signs out with `signOutAndLeave`
+  (`public/common.js`).
 
 - Sessions stored in MongoDB (production) or MangoDB file-based storage (development)
 - Tokens expire after 24 hours (with automatic refresh)
@@ -74,7 +83,7 @@ Users can log in with — or add — a GitHub source via a **GitHub App installa
 multi-step router:
 
 ```
-GET  /auth/github           → Redirect to the GitHub App install page (repo picker)
+POST /auth/github           → Redirect to the GitHub App install page (repo picker); GET asks first (LIN-4682)
 GET  /auth/github/callback  → Mint an installation token from installation_id, show repo-select page
 POST /auth/github/link      → Write the binding: linkProvider(workspace, 'github', repo, creds)
 ```

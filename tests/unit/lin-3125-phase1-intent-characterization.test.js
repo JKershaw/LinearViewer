@@ -65,7 +65,7 @@ describe('LIN-3125 Phase 1 — intent.fresh characterization (extraction is beha
       provider: fakeGithubProvider(),
       accountStore: new AccountStore({ collection: db.collection('accounts') }),
       accountWorkspaceStore: new AccountWorkspaceStore({ collection: db.collection('account-workspaces') }),
-    }), 'get', '/auth/github');
+    }), 'post', '/auth/github');
   }
 
   test('signed-in with a workspace + mode=new: intent.fresh === true (switcher / as-new-workspace)', async () => {

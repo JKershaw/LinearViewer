@@ -151,7 +151,7 @@ async function harness(client) {
 /** Add #1 through the REAL first-connect path (authorize -> code -> install -> picker -> link). */
 async function firstConnect(h, session, repo) {
   const g = makeRes();
-  await getHandler(h.flow, 'get', '/auth/github')({ query: { mode: 'new' }, session }, g);
+  await getHandler(h.flow, 'post', '/auth/github')({ query: { mode: 'new' }, session }, g);
   assert.match(g.redirectedTo, /login\/oauth\/authorize/, 'begin reaches the authorize URL');
   const state = session.oauthState;
   assert.ok(state, 'begin minted an oauth state');
@@ -178,7 +178,7 @@ async function firstConnect(h, session, repo) {
 /** Start from the exact URL the Settings POST emits and follow the held path. */
 async function heldAdd(h, session, repo) {
   const g = makeRes();
-  await getHandler(h.flow, 'get', '/auth/github')({ query: { mode: 'add-source', workspace: WORKSPACE, heldConnection: '1' }, session }, g);
+  await getHandler(h.flow, 'post', '/auth/github')({ query: { mode: 'add-source', workspace: WORKSPACE, heldConnection: '1' }, session }, g);
   assert.equal(g.redirectedTo, '/connect/github/held', 'marked entry captured into the held picker');
   const p = makeRes();
   await getHandler(h.picker, 'get', '/connect/:provider/held')({ params: { provider: 'github' }, session }, p);
@@ -235,7 +235,7 @@ describe('LIN-3125 Phase 3 — acceptance witness: three repos, one connection',
     // kind), and the refusal costs no network at all. ----
     h.setInstallationsVisible(true);
     const g = makeRes();
-    await getHandler(h.flow, 'get', '/auth/github')({ query: { mode: 'add-source', workspace: WORKSPACE, heldConnection: '1' }, session }, g);
+    await getHandler(h.flow, 'post', '/auth/github')({ query: { mode: 'add-source', workspace: WORKSPACE, heldConnection: '1' }, session }, g);
     assert.equal(g.redirectedTo, '/connect/github/held', 'marked entry captured into the held picker');
     assert.doesNotMatch(g.redirectedTo || '', /login\/oauth\/authorize|installations\/new/);
 
@@ -274,7 +274,7 @@ describe('LIN-3125 Phase 3 — acceptance witness: three repos, one connection',
     const h = await harness(client);
     const session = makeSession();
     const g = makeRes();
-    await getHandler(h.flow, 'get', '/auth/github')({ query: { mode: 'new' }, session }, g);
+    await getHandler(h.flow, 'post', '/auth/github')({ query: { mode: 'new' }, session }, g);
     const state = session.oauthState;
     h.setInstallationsVisible(true);
     const mark = snap(h.counters);
@@ -289,7 +289,7 @@ describe('LIN-3125 Phase 3 — acceptance witness: three repos, one connection',
     // The page's action restarts the flow; the code-only callback lists the user's
     // installations (including the new one) and renders the re-bind picker.
     const restart = makeRes();
-    await getHandler(h.flow, 'get', '/auth/github')({ query: { mode: 'new' }, session }, restart);
+    await getHandler(h.flow, 'post', '/auth/github')({ query: { mode: 'new' }, session }, restart);
     const c = makeRes();
     await getHandler(h.flow, 'get', '/auth/github/callback')({ query: { code: 'code-3', state: session.oauthState }, session }, c);
     assert.match(c.body, /github-repo-form/, 'restart reaches the picker');
@@ -325,7 +325,7 @@ describe('LIN-3125 Phase 3 — acceptance witness: three repos, one connection',
     const before = snap(h.counters);
     // Unmarked: begins at the authorize URL, not the picker.
     const g = makeRes();
-    await getHandler(h.flow, 'get', '/auth/github')({ query: { mode: 'add-source', workspace: WORKSPACE }, session }, g);
+    await getHandler(h.flow, 'post', '/auth/github')({ query: { mode: 'add-source', workspace: WORKSPACE }, session }, g);
     assert.match(g.redirectedTo, /login\/oauth\/authorize/, 'no marker => authorize');
     const state = session.oauthState;
     const c = makeRes();

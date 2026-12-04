@@ -100,31 +100,31 @@ export function buildBranches(d) {
     // --- begin ---------------------------------------------------------
     {
       key: 'begin:not-configured',
-      method: 'get', path: begin,
+      method: 'post', path: begin,
       build: () => ({ req: { query: {} }, session: makeSession() }),
       provider: P, notConfigured: true,
     },
     {
       key: 'begin:mode-absent-defaults-new',
-      method: 'get', path: begin,
+      method: 'post', path: begin,
       build: () => ({ req: { query: {} }, session: makeSession() }),
       provider: P,
     },
     {
       key: 'begin:mode-add-source-with-workspace',
-      method: 'get', path: begin,
+      method: 'post', path: begin,
       build: () => ({ req: { query: { mode: 'add-source', workspace: 'acme' } }, session: makeSession() }),
       provider: P,
     },
     {
       key: 'begin:mode-add-source-malformed-workspace-ignored',
-      method: 'get', path: begin,
+      method: 'post', path: begin,
       build: () => ({ req: { query: { mode: 'add-source', workspace: 'not a valid key!' } }, session: makeSession() }),
       provider: P,
     },
     {
       key: 'begin:beginAuth-throws',
-      method: 'get', path: begin,
+      method: 'post', path: begin,
       build: () => ({ req: { query: {} }, session: makeSession() }),
       provider: () => ({ ...P(), beginAuth: () => { throw new Error('boom from beginAuth'); } }),
     },

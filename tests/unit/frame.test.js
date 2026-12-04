@@ -104,7 +104,7 @@ describe('the rail top and foot', () => {
     assert.ok(!/remove/i.test(menu), 'removing a workspace lives in Settings');
     const fromSwim = page({ place: 'swim' }).match(/<div class="frame-menu"[\s\S]*?<\/div>\s*<\/div>/)[0];
     assert.match(fromSwim, /href="\/workspace\/beta\/swim"/, 'a place everyone reaches keeps its path on switch');
-    const adds = all(menu, /class="frame-menu__row frame-menu__add"/g).length;
+    const adds = all(menu, /class="(?:post-only-button )?frame-menu__row frame-menu__add"/g).length;
     assert.equal(adds, all(menu, /frame-menu__add/g).length, 'every add row shares one class');
   });
 
@@ -191,7 +191,8 @@ describe('the public frame', () => {
     const accountOnly = renderPublicFrame({ title: 'Oops', viewer: frameViewer({ accountId: 'acct-1', workspaces: [] }) });
     const signedOut = renderPublicFrame({ title: 'Oops', viewer: frameViewer(null) });
     for (const html of [inWorkspace, accountOnly]) {
-      assert.match(html, /<a class="frame-public__action" href="\/logout" data-testid="frame-sign-out">Sign out<\/a>/);
+      // LIN-4682: signing out is a POST; the band draws a one-button form where the link was.
+      assert.match(html, /<form method="post" action="\/logout" class="post-only-form"><button type="submit" class="post-only-button frame-public__action frame-public__button" data-testid="frame-sign-out">Sign out<\/button><\/form>/);
       assert.equal(all(html, /data-testid="frame-sign-out"/g).length, 1, 'once');
       assert.ok(html.indexOf('data-testid="frame-sign-out"') > html.indexOf('data-testid="frame-public-band"'), 'it is in the band');
     }
@@ -278,7 +279,7 @@ describe('the request\'s viewer (frameViewerContext)', () => {
       try {
         for (const name of Object.keys(pages)) {
           const html = await (await fetch(`http://127.0.0.1:${server.address().port}/${name}`)).text();
-          if (signedIn) assert.match(html, /href="\/logout" data-testid="frame-sign-out">Sign out<\/a>/, `${name} (signed in)`);
+          if (signedIn) assert.match(html, /action="\/logout" class="post-only-form"><button [^>]*data-testid="frame-sign-out">Sign out<\/button>/, `${name} (signed in)`);
           else assert.ok(!html.includes('frame-sign-out'), `${name} (signed out)`);
         }
       } finally {

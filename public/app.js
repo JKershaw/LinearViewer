@@ -1762,7 +1762,7 @@ function initFeatureToggles() {
     } catch (err) {
       // Auth failure — redirect to re-authenticate (covers 401 and 403).
       if (err.status === 401 || err.status === 403) {
-        window.location.href = '/logout'
+        window.signOutAndLeave('/')
         return
       }
       // Validation / server / network error — fall back to standard form POST.

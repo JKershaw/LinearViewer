@@ -19,7 +19,7 @@ test.describe('Landing Swipe Page (/swipe)', () => {
     // GitHub, and now Jira), so it is ambiguous under Playwright strict mode as
     // soon as a second one renders. Name the Linear CTA by its own testid.
     await expect(page.locator('[data-testid="nav-login-linear"]')).toBeVisible();
-    await expect(page.locator('[data-testid="nav-login-linear"]')).toHaveAttribute('href', '/auth/linear');
+    await expect(page.locator('[data-testid="nav-login-linear"]').locator('xpath=ancestor::form[1]')).toHaveAttribute('action', '/auth/linear');
 
     // LIN-1890 close-out, ledger item 3 (E4's approved assertion, in its
     // CORRECT polarity). E4 named an absence check here — count 0 — on the
@@ -29,7 +29,7 @@ test.describe('Landing Swipe Page (/swipe)', () => {
     // presence is what actually guards the gate; the absence version would have
     // failed, which is why it was dropped rather than landed.
     await expect(page.locator('[data-testid="nav-login-jira"]')).toBeVisible();
-    await expect(page.locator('[data-testid="nav-login-jira"]')).toHaveAttribute('href', '/auth/jira/oauth?mode=new');
+    await expect(page.locator('[data-testid="nav-login-jira"]').locator('xpath=ancestor::form[1]')).toHaveAttribute('action', '/auth/jira/oauth?mode=new');
     // LIN-1892 (G2): the email CTA, gated on isEmailSignInAvailable(), which the
     // Playwright server's EMAIL_TRANSPORT=capture turns on.
     await expect(page.locator('[data-testid="nav-login-email"]')).toBeVisible();

@@ -318,7 +318,7 @@ describe('GitHub Projects auth routes', () => {
   test('GET /auth/github-projects 503s when GitHub App env is not configured', async () => {
     delete process.env.GITHUB_APP_ID;
     const router = createGitHubProjectsAuthRoutes({ ...withResolver(), provider: fakeProvider(), ...freshAccountStores() });
-    const handler = getHandler(router, 'get', '/auth/github-projects');
+    const handler = getHandler(router, 'post', '/auth/github-projects');
     const res = makeRes();
     await handler({ query: {}, session: makeSession() }, res);
     assert.equal(res.statusCode, 503);
@@ -332,7 +332,7 @@ describe('GitHub Projects auth routes', () => {
   test('GET /auth/github-projects 503s when GITHUB_APP_PRIVATE_KEY is set but not a valid PEM (LIN-2081 finding 4)', async () => {
     process.env.GITHUB_APP_PRIVATE_KEY = 'not-a-pem';
     const router = createGitHubProjectsAuthRoutes({ ...withResolver(), provider: fakeProvider(), ...freshAccountStores() });
-    const handler = getHandler(router, 'get', '/auth/github-projects');
+    const handler = getHandler(router, 'post', '/auth/github-projects');
     const res = makeRes();
     await handler({ query: {}, session: makeSession() }, res);
     assert.equal(res.statusCode, 503);
@@ -346,7 +346,7 @@ describe('GitHub Projects auth routes', () => {
   test('GET /auth/github-projects 503s (never hangs) on a partial config: App vars set, GITHUB_CLIENT_ID absent (LIN-761)', async () => {
     delete process.env.GITHUB_CLIENT_ID;
     const router = createGitHubProjectsAuthRoutes({ ...withResolver(), provider: fakeProvider(), ...freshAccountStores() });
-    const handler = getHandler(router, 'get', '/auth/github-projects');
+    const handler = getHandler(router, 'post', '/auth/github-projects');
     const res = makeRes();
     const session = makeSession();
     await handler({ query: {}, session }, res);
@@ -367,7 +367,7 @@ describe('GitHub Projects auth routes', () => {
       beginAuth: () => { throw new Error('boom from beginAuth'); },
     };
     const router = createGitHubProjectsAuthRoutes({ ...withResolver(), provider: throwingProvider, ...freshAccountStores() });
-    const handler = getHandler(router, 'get', '/auth/github-projects');
+    const handler = getHandler(router, 'post', '/auth/github-projects');
     const res = makeRes();
     const session = makeSession();
     const origSave = session.save;
@@ -380,7 +380,7 @@ describe('GitHub Projects auth routes', () => {
 
   test('GET /auth/github-projects mints state, stores intent server-side, and redirects', async () => {
     const router = createGitHubProjectsAuthRoutes({ ...withResolver(), provider: fakeProvider(), ...freshAccountStores() });
-    const handler = getHandler(router, 'get', '/auth/github-projects');
+    const handler = getHandler(router, 'post', '/auth/github-projects');
     const res = makeRes();
     const session = makeSession();
     await handler({ query: { mode: 'add-source' }, session }, res);
@@ -393,7 +393,7 @@ describe('GitHub Projects auth routes', () => {
 
   test('GET /auth/github-projects (add-source) carries a validated viewed-workspace urlKey', async () => {
     const router = createGitHubProjectsAuthRoutes({ ...withResolver(), provider: fakeProvider(), ...freshAccountStores() });
-    const handler = getHandler(router, 'get', '/auth/github-projects');
+    const handler = getHandler(router, 'post', '/auth/github-projects');
     const res = makeRes();
     const session = makeSession();
     await handler({ query: { mode: 'add-source', workspace: 'acme' }, session }, res);
@@ -495,7 +495,7 @@ describe('GitHub Projects auth routes', () => {
       assert.equal(res.redirectedTo, null);
       assert.deepEqual(calls, []);
       assert.match(res.body, /Authentication Required/);
-      assert.ok(res.body.includes('href="/auth/github-projects"'));
+      assert.ok(res.body.includes('action="/auth/github-projects"'));
     });
 
     test('an array-valued installation_id or code never matches or mints', async () => {
@@ -1276,7 +1276,7 @@ describe('GitHub Projects auth routes', () => {
     assert.equal(res.statusCode, 400);
     assert.match(res.body, /Installation Cancelled/);
     assert.match(res.body, /You cancelled the GitHub App installation request\./);
-    assert.match(res.body, /href="\/auth\/github-projects"/);
+    assert.match(res.body, /action="\/auth\/github-projects"/);
   });
 
   test('GET callback 400s Installation Cancelled with the raw error value interpolated for a non-access_denied error [LIN-2397 gap]', async () => {
@@ -1325,7 +1325,7 @@ describe('GitHub Projects auth routes', () => {
 
   test('GET /auth/github-projects defaults mode to "new" in the session intent when ?mode is absent [LIN-2397 gap]', async () => {
     const router = createGitHubProjectsAuthRoutes({ ...withResolver(), provider: fakeProvider(), ...freshAccountStores() });
-    const handler = getHandler(router, 'get', '/auth/github-projects');
+    const handler = getHandler(router, 'post', '/auth/github-projects');
     const res = makeRes();
     const session = makeSession();
     await handler({ query: {}, session }, res);
@@ -1334,7 +1334,7 @@ describe('GitHub Projects auth routes', () => {
 
   test('GET /auth/github-projects defaults mode to "new" in the session intent when ?mode is garbage [LIN-2397 gap]', async () => {
     const router = createGitHubProjectsAuthRoutes({ ...withResolver(), provider: fakeProvider(), ...freshAccountStores() });
-    const handler = getHandler(router, 'get', '/auth/github-projects');
+    const handler = getHandler(router, 'post', '/auth/github-projects');
     const res = makeRes();
     const session = makeSession();
     await handler({ query: { mode: 'nonsense' }, session }, res);
@@ -1388,7 +1388,7 @@ describe('GitHub Projects auth routes', () => {
 
   test('GET /auth/github-projects (add-source) ignores a malformed workspace query param [LIN-2397 gap]', async () => {
     const router = createGitHubProjectsAuthRoutes({ ...withResolver(), provider: fakeProvider(), ...freshAccountStores() });
-    const handler = getHandler(router, 'get', '/auth/github-projects');
+    const handler = getHandler(router, 'post', '/auth/github-projects');
     const res = makeRes();
     const session = makeSession();
     await handler({ query: { mode: 'add-source', workspace: 'not a valid key!' }, session }, res);
@@ -1425,12 +1425,12 @@ describe('GitHub Projects auth routes', () => {
 
     assert.equal(res.statusCode, 409);
     assert.match(res.body, /Sign in again to confirm/, 'the reauth-required arm was reached');
-    assert.match(res.body, /<a href="\/auth\/github-projects" class="login-button">Sign in again<\/a>/,
+    assert.match(res.body, /<form method="post" action="\/auth\/github-projects" class="post-only-form"><button type="submit" class="post-only-button login-button">Sign in again<\/button><\/form>/,
       'the Projects surface sends the user back to its OWN base path');
     // The negative is the assertion that actually catches the cross-wire: the
     // Issues base path is a strict prefix of this one, so only the closing quote
     // distinguishes them.
-    assert.doesNotMatch(res.body, /href="\/auth\/github"/,
+    assert.doesNotMatch(res.body, /action="\/auth\/github"/,
       'never the GitHub Issues sibling\'s base path');
   });
 

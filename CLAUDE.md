@@ -25,7 +25,7 @@ AI agents, and verifies the work on real evidence.
 - `npm run test:hermetic:proxy` - The same check with `HTTPS_PROXY`/`HTTP_PROXY` set. A connect to the configured proxy endpoint itself counts as an escape (LIN-2992), part of LIN-1880's acceptance. `npm run test:hermetic:keyed` is the same check with dummy `OPENROUTER_API_KEY`/`OPENROUTER_FREE_TIER_KEY` set (LIN-2369, the CI keyed arm); the runner blanks both keys for every unit run, so the result must not change
 - `npm run test:ui` - Run Playwright tests with the Playwright UI
 - `npm run secret-scan` - Run secret scan over repository source in CI (LIN-2573)
-- `npm run scan:public-pages` - Run public pages secret scan on schedule (landing, /kpis, /archive/:n; LIN-2573)
+- `npm run scan:public-pages` - Run public pages secret scan on schedule (`BASE_PUBLIC_PAGES`, /archive/:n; LIN-2573)
 
 ## Code Style
 

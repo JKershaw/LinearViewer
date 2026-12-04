@@ -95,14 +95,14 @@ test.describe('Settings — Providers section (LIN-634)', () => {
       form: { provider: 'jira', authType: 'oauth' },
       maxRedirects: 0,
     })
-    expect(addRes.status()).toBe(302)
+    expect(addRes.status()).toBe(307) // LIN-4682: a 307, so the browser re-POSTs to the POST-only start
     // LIN-1890 E1: `mode=add-source` is now EXPLICIT. The route's default became
     // `new` (the landing "Continue with Jira" entry), so an add-source caller
     // that omitted it would mint a SECOND workspace instead of binding onto this
     // one. Asserting the literal URL here is what pins that.
     expect(addRes.headers()['location']).toBe(`/auth/jira/oauth?mode=add-source&workspace=${urlKey}`)
 
-    const beginRes = await page.request.get(`/auth/jira/oauth?mode=add-source&workspace=${urlKey}`, { maxRedirects: 0 })
+    const beginRes = await page.request.post(`/auth/jira/oauth?mode=add-source&workspace=${urlKey}`, { maxRedirects: 0 })
     expect(beginRes.status()).toBe(302)
     const consent = new URL(beginRes.headers()['location'])
     expect(consent.origin).toBe('https://auth.atlassian.com')
@@ -179,7 +179,7 @@ test.describe('Settings — Providers section (LIN-634)', () => {
       extraBindings: [{ provider: 'linear', scope: 'org-x', credentials: { token: 'lin-tok', tokenExpiresAt: Number.MAX_SAFE_INTEGER } }],
     }))
     const res = await page.request.post(`/workspace/${urlKey}/settings/providers/add`, { form: { provider: 'linear' }, maxRedirects: 0 })
-    expect(res.status()).toBe(302)
+    expect(res.status()).toBe(307)
     expect(res.headers()['location']).toBe(`/auth/linear?mode=add-source&workspace=${urlKey}`)
   })
 

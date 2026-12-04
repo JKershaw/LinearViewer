@@ -72,7 +72,7 @@ const JIRA_ENTRY_HREF = '/auth/jira/oauth?mode=new';
 describe('LIN-1890 E3 — the landing hero', () => {
   test('offers the Jira CTA when Jira OAuth is configured', () => {
     const html = renderLandingHero({ jiraEnabled: true });
-    assert.ok(html.includes(`href="${JIRA_ENTRY_HREF}"`), 'the CTA points at the new-login entry');
+    assert.ok(html.includes(`action="${JIRA_ENTRY_HREF}"`), 'the CTA points at the new-login entry');
     assert.ok(html.includes('data-testid="landing-cta-jira"'));
     assert.match(html, /Continue with Jira/);
   });
@@ -90,9 +90,9 @@ describe('LIN-1890 E3 — the landing hero', () => {
   test('CHARACTERIZATION: the Linear and GitHub CTAs are unchanged', () => {
     // Adding a third CTA must not disturb the two that were already there.
     const html = renderLandingHero({ githubEnabled: true, jiraEnabled: true });
-    assert.ok(html.includes('href="/auth/linear"'));
+    assert.ok(html.includes('action="/auth/linear"'));
     assert.ok(html.includes('data-testid="landing-cta-linear"'));
-    assert.ok(html.includes('href="/auth/github"'));
+    assert.ok(html.includes('action="/auth/github"'));
     assert.ok(html.includes('data-testid="landing-cta-github"'));
     // And the gates stay independent of one another.
     const jiraOnly = renderLandingHero({ githubEnabled: false, jiraEnabled: true });
@@ -118,7 +118,7 @@ describe('LIN-1890 E4 — the preview sign-in path', () => {
   test('offers the Jira CTA when configured, reading the provider predicate directly', () => {
     configureJira();
     const html = renderPreviewSignIn();
-    assert.ok(html.includes(`href="${JIRA_ENTRY_HREF}"`));
+    assert.ok(html.includes(`action="${JIRA_ENTRY_HREF}"`));
     assert.ok(html.includes('data-testid="nav-login-jira"'));
   });
 
@@ -145,7 +145,7 @@ describe('LIN-1890 E4 — the preview sign-in path', () => {
     assert.ok(html.includes('data-testid="nav-login-linear"'));
     // The shared class is retained for styling — the testid is what makes the
     // three CTAs individually selectable.
-    const loginCtas = html.match(/class="frame-public__action login"/g) || [];
+    const loginCtas = html.match(/class="(?:post-only-button )?frame-public__action login\b/g) || [];
     assert.ok(loginCtas.length >= 2, 'more than one CTA carries the shared class, which is why it cannot be a selector');
   });
 
@@ -169,7 +169,7 @@ describe('LIN-1890 E5 — renderLoginPage (dead in production, consistency only)
   test('offers the Jira CTA when configured', () => {
     configureJira();
     const html = renderLoginPage();
-    assert.ok(html.includes(`href="${JIRA_ENTRY_HREF}"`));
+    assert.ok(html.includes(`action="${JIRA_ENTRY_HREF}"`));
     assert.ok(html.includes('data-testid="login-jira"'));
   });
 
@@ -188,7 +188,7 @@ describe('LIN-1890 E5 — renderLoginPage (dead in production, consistency only)
   test('CHARACTERIZATION: Linear, GitHub and the local-workspace CTA are unchanged', () => {
     configureJira();
     const html = renderLoginPage({ githubEnabled: true });
-    assert.ok(html.includes('href="/auth/linear"'));
+    assert.ok(html.includes('action="/auth/linear"'));
     assert.ok(html.includes('data-testid="login-github"'));
     assert.ok(html.includes('local-workspace-cta'));
   });
@@ -214,7 +214,7 @@ describe('LIN-2010 step 9 — the landing hero (mirrors Jira E3)', () => {
   test('offers the GitHub CTA when GitHub is configured', () => {
     configureGithub();
     const html = renderLandingHero({ githubEnabled: isGitHubConfigured() });
-    assert.ok(html.includes(`href="${GITHUB_ENTRY_HREF}"`));
+    assert.ok(html.includes(`action="${GITHUB_ENTRY_HREF}"`));
     assert.ok(html.includes('data-testid="landing-cta-github"'));
     assert.match(html, /Continue with GitHub/);
   });
@@ -231,7 +231,7 @@ describe('LIN-2010 step 9 — the preview sign-in path (mirrors Jira E4)', () =>
   test('offers the GitHub CTA when configured, reading the provider predicate directly', () => {
     configureGithub();
     const html = renderPreviewSignIn();
-    assert.ok(html.includes(`href="${GITHUB_ENTRY_HREF}"`));
+    assert.ok(html.includes(`action="${GITHUB_ENTRY_HREF}"`));
     assert.ok(html.includes('data-testid="nav-login-github"'));
   });
 
@@ -254,7 +254,7 @@ describe('LIN-2010 step 9 — renderLoginPage (mirrors Jira E5; N1: default para
   test('offers the GitHub CTA when configured', () => {
     configureGithub();
     const html = renderLoginPage();
-    assert.ok(html.includes(`href="${GITHUB_ENTRY_HREF}"`));
+    assert.ok(html.includes(`action="${GITHUB_ENTRY_HREF}"`));
     assert.ok(html.includes('data-testid="login-github"'));
   });
 

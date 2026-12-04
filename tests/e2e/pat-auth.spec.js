@@ -43,7 +43,7 @@ test.describe('PAT Authentication Mode', () => {
     await page.goto(SETTINGS_URL)
     await page.waitForLoadState('networkidle')
 
-    const sessionLink = page.locator('a[href="/logout"]')
+    const sessionLink = page.locator('form[action="/logout"] [data-testid="settings-logout"]')
     await expect(sessionLink).toBeVisible()
     await expect(sessionLink).toContainText('refresh session')
   })

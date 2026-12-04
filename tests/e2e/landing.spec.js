@@ -43,7 +43,7 @@ test.describe('Landing Page', () => {
     // The hero carries the directly-reachable Linear sign-in CTA instead.
     const linearCta = page.locator('[data-testid="landing-cta-linear"]');
     await expect(linearCta).toBeVisible();
-    await expect(linearCta).toHaveAttribute('href', '/auth/linear');
+    await expect(linearCta.locator('xpath=ancestor::form[1]')).toHaveAttribute('action', '/auth/linear');
     // The hero header itself carries no legacy reset chrome.
     await expect(page.locator('header .reset-view')).toHaveCount(0);
   });
@@ -65,11 +65,11 @@ test.describe('Landing Page', () => {
     // route defaults to `new`), but the CTA states its intent explicitly, and an
     // add-source URL appearing here would be a real bug — it would bind onto
     // some other workspace instead of bootstrapping one.
-    await expect(jiraCta).toHaveAttribute('href', '/auth/jira/oauth?mode=new');
+    await expect(jiraCta.locator('xpath=ancestor::form[1]')).toHaveAttribute('action', '/auth/jira/oauth?mode=new');
 
     // The HTTP leg. Stops at Harbour's own redirect: Atlassian is not
     // contacted, same bound as settings-providers.spec.js.
-    const begin = await page.request.get('/auth/jira/oauth?mode=new', { maxRedirects: 0 });
+    const begin = await page.request.post('/auth/jira/oauth?mode=new', { maxRedirects: 0 });
     expect(begin.status()).toBe(302);
     const consent = new URL(begin.headers()['location']);
     expect(consent.origin).toBe('https://auth.atlassian.com');
@@ -145,7 +145,7 @@ test.describe('Landing Page', () => {
     await page.goto('/');
     const linearCta = page.locator('[data-testid="landing-cta-linear"]');
     await expect(linearCta).toBeVisible();
-    await expect(linearCta).toHaveAttribute('href', '/auth/linear');
+    await expect(linearCta.locator('xpath=ancestor::form[1]')).toHaveAttribute('action', '/auth/linear');
     await linearCta.focus();
     await expect(linearCta).toBeFocused();
   });

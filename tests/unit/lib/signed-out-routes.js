@@ -33,10 +33,20 @@ import { sampleUrl } from './entrance-route-sweep.js';
  * A row: a route a signed-out visitor reaches. `refuses: true` marks a route that sits under a
  * sign-in-exempt prefix (`isAuthExemptPath`, so no session is minted or refreshed for it) but whose
  * handler itself refuses a signed-out request; the census still checks that it refuses.
- * @typedef {{method: string, path: string, kind: 'page'|'asset'|'sign-in'|'account'|'token'|'probe', reason: string, refuses?: boolean}} PublicRow
+ *
+ * `unscanned` (LIN-4682) is the reason a GET row that answers a signed-out visitor with an HTML page is not in the
+ * hourly public-page secret scan (`BASE_PUBLIC_PAGES`, lib/scan-public-pages.js). Such a row is scanned or says why
+ * not: the census's check 7 fails on any that does neither, so a new public page is decided, not missed.
+ * @typedef {{method: string, path: string, kind: 'page'|'asset'|'sign-in'|'account'|'token'|'probe', reason: string, refuses?: boolean, unscanned?: string}} PublicRow
  */
 
-const page = (path, reason) => ({ method: 'GET', path, kind: 'page', reason });
+const page = (path, reason, unscanned) => ({ method: 'GET', path, kind: 'page', reason, ...(unscanned ? { unscanned } : {}) });
+/**
+ * LIN-4682: a GET to a session-changing path writes nothing and draws a Continue form that posts to it
+ * (lib/post-only-routes.js); the POST row beside it is the work.
+ */
+const CONTINUE_PAGE = 'renders a Continue form that posts to the same URL; writes nothing (LIN-4682, lib/post-only-routes.js)';
+const CONTINUE_UNSCANNED = 'the Continue form: fixed words and the request\'s own path and query, no configuration or data';
 const asset = (path) => ({ method: 'GET', path, kind: 'asset', reason: 'a browser library or shared leaf module served from node_modules or lib/ (lib/vendor-assets.js); code, never data' });
 const signIn = (method, path, reason) => ({ method, path, kind: 'sign-in', reason });
 const token = (method, path, reason) => ({ method, path, kind: 'token', reason });
@@ -57,14 +67,14 @@ export const PUBLIC_ROUTES = Object.freeze([
   asset('/lib/state-words.js'),
 
   page('/', 'the landing page; redirects a signed-in visitor into the workspace'),
-  page('/swipe/:identifier?', 'the landing\'s swipe demo over sample data; redirects a signed-in visitor'),
+  page('/swipe/:identifier?', 'the landing\'s swipe demo over sample data; redirects a signed-in visitor', 'the same preview frame and sample data (lib/sample-data/) as /swim and /ship, which are scanned; it embeds no secret-bearing value of its own'),
   page('/swim', 'the landing\'s swim demo over sample data; redirects a signed-in visitor'),
   page('/ship', 'the landing\'s ship demo over sample data; redirects a signed-in visitor'),
-  page('/privacy', 'the privacy policy'),
-  page('/terms', 'the terms'),
+  page('/privacy', 'the privacy policy', 'static legal text in the public frame: its only scripts are the shared, hashed ones every scanned page carries'),
+  page('/terms', 'the terms', 'static legal text in the public frame: its only scripts are the shared, hashed ones every scanned page carries'),
   page('/archive/:n(\\d+)', 'a numbered public archive document (scanned hourly by lib/scan-public-pages.js)'),
-  page('/styleguide', 'the public style guide'),
-  page('/templates', 'the public prompt-template catalogue: app text, no workspace data'),
+  page('/styleguide', 'the public style guide', 'fixed app markup rendered from code; no configuration or data reaches it'),
+  page('/templates', 'the public prompt-template catalogue: app text, no workspace data', 'app text rendered from the template definitions in code; no configuration or workspace data reaches it'),
   page('/kpis', 'instance-wide aggregate counts; lib/kpi-stats.js is the privacy boundary'),
   page('/getting-started', 'the agent onboarding guide (LIN-4085)'),
   page('/getting-started.md', 'the agent onboarding guide as Markdown (LIN-4085)'),
@@ -77,27 +87,32 @@ export const PUBLIC_ROUTES = Object.freeze([
   page('/sitemap.xml', 'the public sitemap (Library pages)'),
   page('/robots.txt', 'robots rules'),
 
-  signIn('GET', '/auth/linear', 'starts Linear OAuth'),
+  { ...signIn('GET', '/auth/linear', CONTINUE_PAGE), unscanned: CONTINUE_UNSCANNED },
+  signIn('POST', '/auth/linear', 'starts Linear OAuth (POST only: it overwrites the sign-in state, LIN-4682)'),
   signIn('GET', '/auth/callback', 'Linear OAuth callback; checks state against the session'),
-  signIn('GET', '/auth/github', 'starts GitHub sign-in'),
+  { ...signIn('GET', '/auth/github', CONTINUE_PAGE), unscanned: CONTINUE_UNSCANNED },
+  signIn('POST', '/auth/github', 'starts GitHub sign-in (POST only: it overwrites the sign-in state, LIN-4682)'),
   signIn('GET', '/auth/github/callback', 'GitHub sign-in callback; checks state against the session'),
   signIn('POST', '/auth/github/link', 'GitHub installation pick; needs a pending pick in the session'),
-  signIn('GET', '/auth/github-projects', 'starts GitHub Projects sign-in'),
+  { ...signIn('GET', '/auth/github-projects', CONTINUE_PAGE), unscanned: CONTINUE_UNSCANNED },
+  signIn('POST', '/auth/github-projects', 'starts GitHub Projects sign-in (POST only: it overwrites the sign-in state, LIN-4682)'),
   signIn('GET', '/auth/github-projects/callback', 'GitHub Projects callback; checks state against the session'),
   signIn('POST', '/auth/github-projects/link', 'GitHub Projects installation pick; needs a pending pick in the session'),
   signIn('GET', '/auth/jira', 'the Jira sign-in page'),
   signIn('POST', '/auth/jira/link', 'Jira API-token sign-in: the token is the credential'),
-  signIn('GET', '/auth/jira/oauth', 'starts Jira OAuth'),
+  { ...signIn('GET', '/auth/jira/oauth', CONTINUE_PAGE), unscanned: CONTINUE_UNSCANNED },
+  signIn('POST', '/auth/jira/oauth', 'starts Jira OAuth (POST only: it overwrites the sign-in state, LIN-4682)'),
   signIn('GET', '/auth/jira/oauth/callback', 'Jira OAuth callback; checks state against the session'),
   signIn('POST', '/auth/jira/oauth/link', 'Jira site pick; needs a pending pick in the session'),
   signIn('POST', '/auth/merge/confirm', 'confirms an account merge; needs a pending merge in the session'),
-  signIn('GET', '/auth/email', 'the email sign-in page'),
+  { ...signIn('GET', '/auth/email', 'the email sign-in page'), unscanned: 'a fixed form: its words and the request\'s own query, no configuration or data' },
   { ...signIn('GET', '/auth/email/register', 'adds an email to a signed-in account; with no session it redirects to /'), refuses: true },
   { ...signIn('GET', '/auth/email/reproof', 're-proves a signed-in account\'s email; with no session it redirects to /'), refuses: true },
   signIn('POST', '/auth/email/send', 'sends a magic link; rate-limited per address and per email'),
   signIn('GET', '/auth/email/confirm', 'the magic-link landing; the link token is the credential'),
   signIn('POST', '/auth/email/confirm', 'redeems a magic link; the link token is the credential'),
-  signIn('GET', '/logout', 'signs out; harmless with no session'),
+  { ...signIn('GET', '/logout', CONTINUE_PAGE), unscanned: CONTINUE_UNSCANNED },
+  signIn('POST', '/logout', 'signs out (POST only, LIN-4682); harmless with no session'),
 
   // Under the sign-in-exempt `/auth/` prefix, but the handler itself needs a session: checked to refuse.
   { ...signIn('POST', '/auth/merge/decline', 'declines a pending account merge; with no session it redirects to /'), refuses: true },
@@ -267,6 +282,25 @@ export function exemptWithoutRow(live, isExempt, table = PUBLIC_ROUTES, values =
 export function scannedWithoutRow(pages, table = PUBLIC_ROUTES) {
   const patterns = table.filter(r => r.method === 'GET').map(r => patternOf(r.path));
   return pages.filter(p => !patterns.some(re => re.test(p))).map(p => `${p}: scanned as public but no public GET row covers it`);
+}
+
+/**
+ * Check 7 (LIN-4682), the other side of check 6: every public GET row that answers a signed-out visitor with an
+ * HTML page is either scanned by the hourly public-page scanner or carries `unscanned` with its reason. Row 23 of
+ * the 10 Nov review found `/getting-started`, `/swim` and `/ship` public and unscanned, because nothing checked this
+ * direction.
+ *
+ * @param {string[]} htmlRowKeys the keys (`GET path`) of the rows whose signed-out GET answered 200 text/html
+ * @param {string[]} scannedPages the scanner's concrete page paths
+ * @param {readonly PublicRow[]} [table]
+ * @returns {string[]} the HTML rows that are neither scanned nor marked `unscanned`
+ */
+export function htmlPagesUnscanned(htmlRowKeys, scannedPages, table = PUBLIC_ROUTES) {
+  const keys = new Set(htmlRowKeys);
+  return table
+    .filter(r => keys.has(keyOf(r)) && !r.unscanned)
+    .filter(r => !scannedPages.some(p => patternOf(r.path).test(p)))
+    .map(r => `${keyOf(r)}: a public HTML page the hourly scan skips: add it to BASE_PUBLIC_PAGES (lib/scan-public-pages.js), or give its row \`unscanned\` with the reason`);
 }
 
 /** An Express 4 path pattern as an anchored regexp, for the pattern pieces this table uses. */
