@@ -4,7 +4,7 @@ import { seedJiraWorkspace, defaultJiraSeed } from '../fixtures/jira-harness.js'
 // LIN-4688 (piece A of LIN-4675): after the owner signs out, a Copy token reaches a Jira workspace exactly as it reaches
 // a Linear one, through the durable Connection. The real path end to end: a Jira workspace (Basic, so connection-backed,
 // LIN-4663) whose sign-in recorded its urlKey registry row; a Copy token (a grant-less bootstrap exchanged at the real
-// POST /api/proxy/token); the real GET /logout; then a read with the working token. Before LIN-4688 the signed-out read
+// POST /api/proxy/token); the real POST /logout; then a read with the working token. Before LIN-4688 the signed-out read
 // looked for a Linear Connection only and failed WORKSPACE_OWNER_SIGNED_OUT.
 //
 // `own: true` gives the spec its own workspace, urlKey, account and fake, so no other spec's session row for the same
@@ -23,7 +23,7 @@ async function copyToken(page, urlKey) {
 const read = (page, token) => page.request.get('/api/proxy/stack?limit=3', { headers: { Authorization: `Bearer ${token}` } });
 
 async function signOut(page) {
-  const res = await page.request.get('/logout', { maxRedirects: 0 });
+  const res = await page.request.post('/logout', { maxRedirects: 0 });
   expect(res.status()).toBe(302);
 }
 
