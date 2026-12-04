@@ -31,7 +31,7 @@ import { deriveJourney } from '../lib/ship-journey.js';
  * @param {Object} deps
  * @param {Function} deps.workspaceFromUrl - middleware: session + req.workspace
  * @param {Object}   deps.reportHistoryStore - durable roadmap-report store (listFull)
- * @param {Function} deps.fetchRawProjects - (workspace) => Promise<{issues, truncated, cappedTiers, failedTiers}>,
+ * @param {Function} deps.fetchRawProjects - (workspace) => Promise<{issues, truncated, cappedTiers, failedTiers}> (called with the session's accountId, as every page read does),
  *   the raw provider read, which carries the issues and what the read cut (LIN-4658)
  * @param {Function} deps.getOpenRouterSource - (req) => 'oauth'|'env'|'free'|null
  * @param {Function} deps.getDeployInfo - () => deploy metadata
@@ -52,7 +52,7 @@ export function createShipJourneyRoutes({ workspaceFromUrl, reportHistoryStore, 
     try {
       const [reports, read] = await Promise.all([
         reportHistoryStore ? reportHistoryStore.listFull(workspace.urlKey) : Promise.resolve([]),
-        fetchRawProjects(workspace),
+        fetchRawProjects(workspace, null, null, { accountId: req.session.accountId }),
       ]);
       const journey = deriveJourney({ reports, issues: read?.issues || [] });
 
