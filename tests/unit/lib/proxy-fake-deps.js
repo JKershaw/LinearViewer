@@ -158,7 +158,7 @@ export async function call(app, method, path, { body, headers } = {}) {
     const text = await res.text();
     let parsed;
     try { parsed = JSON.parse(text); } catch { parsed = text; }
-    return { status: res.status, body: parsed, contentType: res.headers.get('content-type') };
+    return { status: res.status, body: parsed, contentType: res.headers.get('content-type'), headers: res.headers };
   } finally {
     await new Promise(resolve => server.close(resolve));
   }

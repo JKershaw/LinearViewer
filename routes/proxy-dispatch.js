@@ -13,6 +13,7 @@ import { armKeepalive } from '../lib/http-keepalive.js';
 import { clampWaitSeconds, holdForChange } from '../lib/dispatch-watch.js';
 import { maskFeedbackFields } from '../lib/dispatch-feedback-masking.js';
 import { jsonError, keepaliveError, notFound, replyStoreFault } from '../lib/errors.js';
+import { withUntrustedText } from '../lib/records/words.js';
 import { MAX_NAME_LENGTH, DANGEROUS_CHARS_REGEX } from '../lib/issue-write-validation.js';
 import { closedProjection, NEVER_RAN } from '../lib/dispatch-terminal.js';
 import { isEndedState } from '../lib/step-state.js';
@@ -614,7 +615,8 @@ export function createDispatchRoutes({
       }
 
       logEvent(req, '/api/proxy/dispatch/:id/prompt', 200);
-      res.json({
+      // LIN-4680: the prompt quotes the ticket; the field frames it for a reader that is not the dispatched session.
+      res.json(withUntrustedText({
         id: item.id,
         promptName: item.promptName,
         kind: item.kind || 'custom',
@@ -626,7 +628,7 @@ export function createDispatchRoutes({
         followUpTo: item.followUpTo || null,
         reportsTo: item.reportsTo || null,
         dispatchedAt: item.dispatchedAt
-      });
+      }));
     } catch (err) {
       if (replyStoreFault(res, err, { logEvent: (status) => logEvent(req, '/api/proxy/dispatch/:id/prompt', status) })) return;
       logEvent(req, '/api/proxy/dispatch/:id/prompt', 500);

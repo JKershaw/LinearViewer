@@ -17,6 +17,7 @@ import { badRequest, jsonError, notFound, serviceUnavailable } from '../lib/erro
 import { MAX_NAME_LENGTH } from '../lib/issue-write-validation.js';
 import { UUID_REGEX, isValidIssueId } from '../lib/workspace.js';
 import { getProvider } from '../lib/providers/registry.js';
+import { UNTRUSTED_TEXT } from '../lib/records/words.js';
 import { ownerlessCompatEnabled } from '../lib/ownerless-token-policy.js';
 import { BOOTSTRAP_TOKEN_TTL_SECONDS, PROMPT_PROXY_LABEL } from '../lib/proxy-tokens.js';
 import { SCOPES, RUNNER_GRANTS } from '../lib/proxy-scopes.js';
@@ -70,8 +71,9 @@ const RUNNER_CREDENTIAL_SUBJECT = 'a runner credential';
 // `agent` (LIN-3491) is the Proxy page's "read-write + dispatch" Agent Prompt:
 // the same grants and profile as `driver`, under its own label and message.
 // `providerIdentity` marks the rows whose response carries
-// `providerDisplayName` (the driver block names the declared backend); the
-// runner response stays as it was.
+// `providerDisplayName` (the driver block names the declared backend) and,
+// since LIN-4680, `untrustedText` (the block's framing sentence); the runner
+// response stays as it was.
 export const COPY_PURPOSES = Object.freeze({
   runner: Object.freeze({
     grants: Object.freeze([...RUNNER_GRANTS]),
@@ -262,6 +264,9 @@ export function createTokensAdminRoutes({ proxyTokenStore, proxyEventStore, work
           expiresAt: minted.expiresAt,
           lifetimeProfile: minted.lifetimeProfile,
           providerDisplayName: getProvider(workspace.provider)?.ui?.displayName ?? null,
+          // LIN-4680: the block this copy is pasted with frames tracker text in the one owner's words
+          // (lib/records/words.js); the browser takes them from here, never retyped in public/common.js.
+          untrustedText: UNTRUSTED_TEXT,
           message: row.message
         });
       }
@@ -367,6 +372,8 @@ export function createTokensAdminRoutes({ proxyTokenStore, proxyEventStore, work
         kind: result.kind,
         singleUse: result.singleUse,
         providerDisplayName,
+        // LIN-4680: as the driver copy above, for the +proxy toggle's block.
+        untrustedText: UNTRUSTED_TEXT,
         message: 'Token created. Save this token now - it cannot be retrieved later.'
       });
     } catch (err) {

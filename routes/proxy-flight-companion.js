@@ -39,6 +39,8 @@ import { buildCensusSeedText } from '../lib/flight-companion-census-seed.js';
 import { runIsTerminal } from '../lib/run-loop-state.js';
 import { armKeepalive } from '../lib/http-keepalive.js';
 import { jsonError, keepaliveError } from '../lib/errors.js';
+// LIN-4680: saved chats quote tracker text the companion read.
+import { withUntrustedText } from '../lib/records/words.js';
 import { CHAT_MESSAGE_MAX_LENGTH, resolveChatCredential, isAiUnavailable } from '../lib/chat-request.js';
 import { publicOrigin } from '../lib/public-origin.js';
 
@@ -371,7 +373,7 @@ export function createProxyFlightCompanionRoutes({
     try {
       const chats = await savedChatStore.listByTask(req.proxyUrlKey, req.proxyCreatedBy, 'flight-companion');
       logEvent(req, TRANSCRIPTS_ENDPOINT, 200);
-      res.json({ chats });
+      res.json(withUntrustedText({ chats }));
     } catch (err) {
       logEvent(req, TRANSCRIPTS_ENDPOINT, 500);
       jsonError(res, 500, 'Failed to read saved chat transcripts');

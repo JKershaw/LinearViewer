@@ -14,7 +14,7 @@ Area notes for `llm-and-prompts` in the registry. Format and rules: README.md.
 - The Surveys get no area notes pointer: survey-place reads no shape reports, which feed the
   notes. Scoping cites its pointer in its final message; both share `AREA_NOTES_WHERE` (LIN-4346).
 - `lib/prompt-template-defs.js` and the budget test change in almost every merge: rebase,
-  then re-measure. Its fixture passes no context (the empty-context branch), so dropping one
+  then re-measure. Its fixture passes no context, so dropping one
   can raise a ceiling while real renders shrink (LIN-4393).
 - The `## As asked` heading and `BRIEF_HINT` have one owner, `lib/records/words.js`: import them,
   never retype the heading (LIN-4362, LIN-4536).
@@ -23,13 +23,13 @@ Area notes for `llm-and-prompts` in the registry. Format and rules: README.md.
   in `tests/unit/stage-kind-tables.test.js` fails on a literal elsewhere, except as a row key of a table it
   lists; the stage kinds' tables are views of `STAGE_KINDS`, so that list names the record (LIN-4466, LIN-4470).
 - A stage kind's name is a literal once, as its key in `STAGE_KINDS` (`lib/prompts/stage-kinds.js`). A kind whose
-  words code outside the record reads gets one leaf constant that the record imports: the blind read has one, and no
-  other kind gets one, since a second constant per kind would be a second home (LIN-4470).
+  words code outside the record reads gets one leaf constant the record imports (the blind read's); no other
+  kind gets one, a second per kind being a second home (LIN-4470).
 - The code routes' order lives once, in `CODE_ROUTES` (`lib/code-routes.js`). A new route is an
   entry with its `emits`, plus the one "Code route order" line in
   `docs/architecture/prompt-system.md` and in `docs/architecture/source-map.md`;
   `tests/unit/lin-4465-code-routes.test.js` fails until all three agree. Point at the list; never
-  restate the order or count the routes in prose (LIN-4465).
+  restate the order or count the routes (LIN-4465).
 - `lib/prompt-template-defs.js` cannot import what imports `lib/prompt-templates.js` (a
   cycle): shared words live in a leaf that imports only leaves, as `lib/prompts/leftover-words.js`
   (LIN-4376) and `lib/prompts/autopilot-precedence.js` (never restate a rank; LIN-4382).
@@ -41,8 +41,8 @@ Area notes for `llm-and-prompts` in the registry. Format and rules: README.md.
   text bypasses it (LIN-4349). A scoped run's Periodical is opt-in by goal: no tail, no flag
   (LIN-4415).
 - `lib/periodicals.js`: close-out merges a Periodical's PR and sets Done as for any task;
-  give no Periodical its own merge rule: notes are prompt input (LIN-4390). The rule is retyped
-  in five files; only a test links them.
+  give no Periodical its own merge rule: notes are prompt input (LIN-4390). Five files retype
+  the rule; only a test links them.
 - Model facts come from the OpenRouter catalog: add no model list or rate (LIN-4358);
   tests seed `tests/unit/helpers/pinned-catalog.js`. Post via `postChatCompletions` (data
   policy); map a failure via `openRouterReplyOf` (LIN-4639).
@@ -50,7 +50,7 @@ Area notes for `llm-and-prompts` in the registry. Format and rules: README.md.
   figure's alt text stays under 12 words or becomes the summary; a new first paragraph
   re-pins `tests/fixtures/library-doc-summaries.json` (LIN-4428).
 - A blind reader's limits are instructions, not access: with the repo checked out it still
-  sees commit subjects (`git worktree add` prints the head's) and area notes (LIN-4436).
+  sees commit subjects and area notes (LIN-4436).
   Code hands a blind stage SHAs and PR URLs, never a PR body or commit log.
 - `lib/periodicals.js`: Stability names no measures; it defers to the repo's declaration (LIN-4424).
   Edit Harbour's in `docs/reviews/stability-measures/README.md` and its script, never the shared
@@ -66,9 +66,10 @@ Area notes for `llm-and-prompts` in the registry. Format and rules: README.md.
   kind, fresh and fix round, at HEAD and on the branch, not by the budget test, whose ceilings are caps (LIN-4441).
 - `tests/fixtures/lin-4467-witness.json` stays as a ratchet: a sha256 per real-context render, fresh and fix
   round. A render change regenerates it (`node tests/fixtures/lin-4467-witness.js --write`) beside the byte
-  ceilings and the change log; its byte counts witness real context, which the budget's caps do not (LIN-4469).
+  ceilings and the change log; its byte counts witness real context, not caps (LIN-4469).
 - The blind-read scan in `tests/unit/stage-kind-tables.test.js` reads `git ls-files`: a new file is not
   scanned until committed, so a pass before the first commit proves nothing (LIN-4467).
 - `lib/prompts/area-registry-path.js` imports nothing (`tests/unit/area-map-placement.test.js`); leaves import it (LIN-4470).
-- A prompt that sends a stage to records names the read (the query): the brief shows only the last stage's run (LIN-4533).
+- A prompt that sends a stage to records names the read: the brief shows only the last stage's run (LIN-4533).
 - Ticket text enters a prompt only through `ticketText`; the capability pass shapes the skeleton (LIN-4666).
+- `UNTRUSTED_TEXT` (`lib/records/words.js`) frames tracker text: once, in the access block (`lib/proxy-preamble.js`), never in a template (LIN-4680).

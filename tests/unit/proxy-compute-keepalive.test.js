@@ -26,6 +26,7 @@ import assert from 'node:assert/strict';
 import { createComputeRoutes } from '../../routes/proxy-compute.js';
 import { generatePrompt, deriveDispatchKind } from '../../lib/prompt-templates.js';
 import { promptContextOf } from '../../lib/prompts/prompt-context.js';
+import { UNTRUSTED_TEXT } from '../../lib/records/words.js';
 
 // A res that records both the flushed-heartbeat path (status/setHeader/
 // flushHeaders/write/end) and the fast json() path — same shape as the
@@ -159,7 +160,9 @@ describe('routes/proxy-compute.js keepalive-body characterization (LIN-2538)', (
       truncated: false,
       recommendedAction: KIND,
       kind: deriveDispatchKind(KIND),
-      override: true
+      override: true,
+      // LIN-4680: the prompt quotes the ticket, so the framing field rides the body.
+      untrustedText: UNTRUSTED_TEXT
     }, 'body carries the deterministic kind-override recommendation (no statusCode on a 200)');
     // The fast json() path must NOT have been used — the whole point is the flushed branch.
     assert.equal(res.jsonBody, null, 'prompt rode the flushed res.end path, not the fast res.json path');
