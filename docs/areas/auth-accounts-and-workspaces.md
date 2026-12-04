@@ -38,6 +38,10 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
   loses its own CAS. Test it on `tests/fixtures/mango-tmpdir.js` behind the sealed collection in
   `tests/unit/lin-4659-revision-stamp-cas.test.js`, where a value filter cannot match; a byte-identity comparison
   ignores `stamp` like a timestamp (LIN-4659).
+- Pending OAuth pick state in the session (`jiraPending` in `routes/jira-auth.js`) is dropped whole on every exit that
+  answers without finishing the pick, through the one helper (`abandonPendingPick`). Dropping one field leaves a pick a
+  re-POST can resume with that field gone: a Jira login then finished with no durable refresh token (LIN-2642). A new
+  exit calls the helper, and a new test joins the per-exit block in `tests/unit/lin-1890-jira-entry-layer.test.js`.
 - A `sessions` row is read or written only through `lib/session-codec.js` (`readSessionRows`, `writeSessionContent`
   and friends; `tests/unit/lin-4660-session-codec-census.test.js` fails on any other read or write). Keep each reader's
   expiry rule: a sweep passes its tick time as `now`, and `resolveWorkspaceAccess` passes `includeExpired`, as it scanned

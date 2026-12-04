@@ -141,22 +141,38 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
   }
 
   /**
-   * LIN-1890 close-out (review F3). The `mode: 'new'` MULTI-SITE pick is the one
-   * path that parks a rotating refresh token in the session (see the callback's
-   * note below), and the success path deletes it in `finish()`. Every exit that
-   * answers an error INSTEAD of reaching `finish()` drops it here, so the
-   * "written once, read exactly once, and deleted the moment it is consumed"
-   * bound the deviation was accepted on holds on the failure paths too, not
-   * only the happy one.
+   * LIN-2642. Every exit that answers INSTEAD of finishing the pick drops the
+   * whole pending pick: `jiraPending` and everything in it — the short-lived
+   * access token, the grant's site list, the mode and target and, on a
+   * `mode: 'new'` multi-site grant, the carried rotating refresh token. None of
+   * these exits runs `regenerate()`, so whatever is not dropped here stays in
+   * the session until its expiry or the next successful sign-in. The two
+   * success paths delete `jiraPending` themselves (`finish()`, and the end of
+   * the add-source arm); the `mode: 'new'` fresh-container arm regenerates.
    *
-   * The bound this CANNOT extend to, stated rather than left implicit: a pick
-   * the human simply abandons sends no further request, so nothing runs to
-   * clear it. That residue lives until the session's own expiry or the next
-   * successful sign-in — which is why the value is deliberately not the
-   * credential a refresh rotates against.
+   * Whole, not field by field, for two reasons. The object with a credential
+   * in it is `jiraPending` itself — the access token is there on EVERY pick,
+   * while the refresh token is there only on a `mode: 'new'` multi-site one —
+   * so dropping only `refreshToken` (LIN-1890 F3, LIN-2340) left the token that
+   * is always present. And a half-dropped pick was still resumable: re-POSTing
+   * the pick after a refusal ran the link again with the refresh token gone, so
+   * a `mode: 'new'` login could finish with no durable refresh credential. With
+   * nothing pending, a retry meets "Session Expired" and starts a fresh grant.
+   *
+   * What this CANNOT reach, and why that is accepted: a pick the human simply
+   * abandons sends no further request, so nothing runs to clear it. Its
+   * `jiraPending` — the short-lived access token included — lives until the
+   * session expires, the next successful sign-in replaces it, or the next
+   * callback that reaches the pick replaces it (a callback that refuses or
+   * fails before then leaves it in place). That is allowed deliberately: the access token
+   * expires on its own (`expiresIn`, an hour at Atlassian), it is the same
+   * class of credential session workspaces already hold, and nothing rotates
+   * against it, so it cannot go stale in a way that costs a later refresh. The
+   * refresh token a `mode: 'new'` multi-site pick parks beside it is never the
+   * credential a refresh rotates against (that is always the durable record).
    */
-  const dropCarriedRefreshToken = (req) => {
-    if (req.session?.jiraPending) delete req.session.jiraPending.refreshToken
+  const abandonPendingPick = (req) => {
+    if (req.session) delete req.session.jiraPending
   }
 
   /**
@@ -170,12 +186,10 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
    * stays idempotent (`sameKindSourceBound` returns null). Returns true when it
    * responded.
    *
-   * LIN-3334 close-out (review F1): a `mode: 'new'` multi-site grant parks the
-   * rotating refresh token in `jiraPending.refreshToken` for the pick, so a
-   * refusal on this exit must drop it exactly like the arm's other error exits
-   * (LIN-1890 F3 / LIN-2340) — otherwise a refused second-site pick leaves the
-   * token behind. The drop is unconditional and a no-op on the add-source
-   * callers, which carry no token (their carry is gated on `mode === 'new'`).
+   * LIN-3334 close-out (review F1), widened by LIN-2642: a refusal here ends
+   * the pick, so it drops the whole pending pick like every other exit that
+   * answers instead of finishing it (`abandonPendingPick`) — on both callers,
+   * add-source and the `mode: 'new'` live container.
    *
    * @param {import('express').Request} req
    * @param {import('express').Response} res
@@ -187,7 +201,7 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
   function refuseSecondJiraSource(req, res, provider, workspace, scope) {
     const conflict = sameKindSourceBound(workspace, 'jira', scope)
     if (!conflict) return false
-    dropCarriedRefreshToken(req)
+    abandonPendingPick(req)
     res.status(409).send(renderErrorPage(
       'One source per kind',
       oneSourcePerKindMessage(provider?.ui?.displayName || 'Jira', conflict.scope),
@@ -529,7 +543,10 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
     }
 
     // `jiraPending` carries NO rotating credential on the add-source path —
-    // only the pick's inputs and the short-lived access token.
+    // only the pick's inputs and the short-lived access token. Every exit that
+    // answers without finishing the pick drops it whole (`abandonPendingPick`,
+    // LIN-2642); only an abandoned pick leaves it behind, and why that is
+    // accepted is recorded there.
     req.session.jiraPending = {
       mode,
       workspaceUrlKey: workspace?.urlKey,
@@ -544,8 +561,8 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
     // nowhere else to wait. This is narrower than the LIN-1524 anti-pattern it
     // resembles: the value is written once, read exactly once, and deleted the
     // moment it is consumed — on the success path in `finish()`, and on every
-    // error exit that returns instead via `dropCarriedRefreshToken` (LIN-1890
-    // close-out, review F3). The one residue that survives is a pick the human
+    // error exit that returns instead, with the rest of the pending pick, via
+    // `abandonPendingPick` (LIN-1890 F3, LIN-2642). The one residue that survives is a pick the human
     // ABANDONS, which sends no request for anything to run on. Even then it is
     // never the credential a REFRESH rotates against (that is always the
     // durable record), so it cannot go stale and cannot lose a rotation. With a
@@ -578,7 +595,7 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
     }
     const site = (pending.sites || []).find(s => s.cloudId === req.body?.cloudId)
     if (!site) {
-      dropCarriedRefreshToken(req)
+      abandonPendingPick(req)
       return res.status(400).send(renderErrorPage('Unknown Jira Site', 'That Jira site is not one your account authorized. Please try again.', {
         action: 'Go to homepage', actionUrl: '/'
       }))
@@ -599,6 +616,8 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
     const mode = pending?.mode === 'add-source' ? 'add-source' : 'new'
     const workspace = mode === 'add-source' ? getWorkspaceByUrlKey(req.session, pending.workspaceUrlKey) : null
     if (mode === 'add-source' && !workspace) {
+      // LIN-2642: the target is gone, so the pick cannot finish; drop it.
+      abandonPendingPick(req)
       return res.status(400).send(renderErrorPage('No Active Workspace', NO_WORKSPACE_MESSAGE, {
         action: 'Go to homepage', actionUrl: '/'
       }))
@@ -615,7 +634,7 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
       myself = await provider.validateCredential({ authType: 'oauth', accessToken: pending.accessToken, cloudId: site.cloudId, site: site.url })
     } catch (err) {
       console.error('Jira OAuth identity lookup error:', err)
-      dropCarriedRefreshToken(req)
+      abandonPendingPick(req)
       return res.status(400).send(renderErrorPage('Authentication Failed', 'Could not verify your Jira account. Please try again.', {
         action: 'Go to homepage', actionUrl: '/'
       }))
@@ -635,30 +654,24 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
       { name: myself.displayName ?? null }
     )
     if (!established.ok) {
-      // LIN-2340, and read the next sentence before trusting the ticket: the
-      // leak it describes is NOT reachable here today. `jiraPending.refreshToken`
-      // has exactly one writer in this file, and it is gated on
-      // `mode === 'new' && sites.length > 1` — while this branch is reached
-      // only when `mode !== 'new'` (the `new` arm returns into
-      // `completeJiraNewLogin` above). On the single-site add-source path the
-      // token is a function ARGUMENT and never touches the session at all. So
-      // on this exit there has never been anything to drop.
-      //
-      // This call is therefore DEFENCE IN DEPTH, not a fix for a live leak. It
-      // is worth having because the safety of this exit currently rests on a
-      // gate three hundred lines away: relax that gate and this becomes a real
-      // token leak, silently. With this line the exit is correct by
-      // construction, and it matches its three siblings (the unknown-site 400,
-      // the identity-lookup 400, and the binding-add 409), which all drop
-      // unconditionally.
+      // This exit drops the WHOLE pending pick (`abandonPendingPick`), like every
+      // sibling exit that answers without finishing it. History: LIN-2340 first
+      // dropped only `jiraPending.refreshToken` here as defence in depth — that
+      // token has exactly one writer in this file, gated on
+      // `mode === 'new' && sites.length > 1`, while this branch is reached only
+      // when `mode !== 'new'`, so it is normally absent here; the drop kept this
+      // exit from resting on a gate three hundred lines away. LIN-2642 widened it
+      // to the whole pick, which DOES hold a credential here — the short-lived
+      // access token — and also clears the refresh token wherever a relaxed gate
+      // could put one.
       //
       // Unconditional, and above the identity clear. Token residue is a
       // different class from the stale-accountId one LIN-2300 closed on this
       // same exit — that clear is correctly gated on `!established.conflict`,
       // since a MERGEABLE conflict needs `session.accountId` to survive as the
-      // canonical id. A refresh token has no such reason to survive either
+      // canonical id. The pending pick has no such reason to survive either
       // branch.
-      dropCarriedRefreshToken(req)
+      abandonPendingPick(req)
       if (!established.conflict) clearUnresolvableAccountSession(req.session)
       return res.status(409).send(renderErrorPage('Account Conflict', 'This Jira account is already linked to a different Harbour account. Please sign in with that account, or contact support.', {
         action: 'Go to homepage', actionUrl: '/'
@@ -815,8 +828,8 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
     // regenerate / upsertWorkspace / establishAccount / convert / persistRefresh
     // (it reads the CURRENT session workspaces, which regenerate() wipes), so a
     // refusal (another account holds the site's key) or a resolver failure
-    // writes nothing. Both exits drop the carried refresh token, like every other
-    // Jira exit that answers instead of reaching `finish()`. `source ===
+    // writes nothing. Both exits drop the pending pick, like every other Jira
+    // exit that answers instead of reaching `finish()` (`abandonPendingPick`). `source ===
     // 'session'` means the container is already live under exactly the key the
     // rule derives; a live container under any other name is not kept (it is
     // re-derived and re-created below).
@@ -832,7 +845,7 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
     const resolved = await resolveKeyOrRespond({
       resolve: resolveWorkspaceUrlKey, res, renderPage: renderErrorPage, arm: 'jira',
       retry: { action: 'Try again', actionUrl: '/auth/jira/oauth?mode=new' },
-      beforeRespond: () => dropCarriedRefreshToken(req),
+      beforeRespond: () => abandonPendingPick(req),
       request: {
         arm: 'jira', provider: 'jira', scope: site.url, workspaceId,
         ids: { cloudId: site.cloudId },
@@ -848,9 +861,9 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
         { name: myself.displayName ?? null }
       )
       if (!established.ok) {
-        // The one 409 that runs no regenerate — the session, and the carried
-        // token in it, both survive this exit unless dropped here.
-        dropCarriedRefreshToken(req)
+        // The one 409 that runs no regenerate — the session, and the pending
+        // pick in it, both survive this exit unless dropped here.
+        abandonPendingPick(req)
         if (!established.conflict) clearUnresolvableAccountSession(req.session)
         return res.status(409).send(renderErrorPage('Account Conflict', 'This Jira account is already linked to a different Harbour account. Please sign in with that account, or contact support.', {
           action: 'Go to homepage', actionUrl: '/'

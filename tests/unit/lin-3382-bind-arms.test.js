@@ -477,7 +477,7 @@ describe('Jira (stable id jira:<atlassianAccountId>)', () => {
     return res;
   }
 
-  test('a different account binding the same site is refused: 409, nothing written, the carried refresh token dropped', async () => {
+  test('a different account binding the same site is refused: 409, nothing written, the pending pick (carried refresh token included) dropped', async () => {
     const world = makeWorld();
     const alice = await newAccount(world);
     await holdByReferent(world, alice, JIRA_KEY, 'jira', SITE.url);
@@ -494,10 +494,10 @@ describe('Jira (stable id jira:<atlassianAccountId>)', () => {
     assert.deepEqual(await counts(world), beforeCounts);
     assert.deepEqual(session.workspaces, [], 'no workspace, no regenerate');
     assert.equal(session.accountId, undefined);
-    assert.equal(session.jiraPending.refreshToken, undefined, 'the rotating token does not outlive the refusal');
+    assert.equal(session.jiraPending, undefined, 'the pending pick, rotating token and access token included, does not outlive the refusal (LIN-2642)');
   });
 
-  test('fails closed with no resolver: 503, nothing written, the carried refresh token dropped', async () => {
+  test('fails closed with no resolver: 503, nothing written, the pending pick (carried refresh token included) dropped', async () => {
     const world = makeWorld();
     const session = jiraSession();
     const beforeCounts = await counts(world);
@@ -506,7 +506,7 @@ describe('Jira (stable id jira:<atlassianAccountId>)', () => {
     assert.match(res.body, RETRY);
     assert.deepEqual(await counts(world), beforeCounts);
     assert.deepEqual(session.workspaces, []);
-    assert.equal(session.jiraPending.refreshToken, undefined);
+    assert.equal(session.jiraPending, undefined, 'the pending pick is dropped whole (LIN-2642)');
   });
 
   test('fails closed when the resolver throws', async () => {
@@ -514,7 +514,7 @@ describe('Jira (stable id jira:<atlassianAccountId>)', () => {
     const session = jiraSession();
     const res = await pick(world, { session, resolve: async () => { throw new Error('mongo down'); } });
     assert.equal(res.statusCode, 503);
-    assert.equal(session.jiraPending.refreshToken, undefined);
+    assert.equal(session.jiraPending, undefined, 'the pending pick is dropped whole (LIN-2642)');
   });
 
   test('a first-time bind gets jira-<cloudId>-<sha6(W)>, and that key is what the connection referent carries', async () => {
