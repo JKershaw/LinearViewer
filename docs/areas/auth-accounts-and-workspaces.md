@@ -60,4 +60,4 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
   that seeds or inspects a raw row seals or opens it with `tests/unit/helpers/stored-credentials.js`, never by
   comparing stored bytes; a new secret field joins its store's seal and open in the same change (LIN-4661).
   The bound collection name is the store's exported constant (`OWNER_CREDENTIALS_COLLECTION`,
-  `CONNECTIONS_COLLECTION`): purge and test by it, never a second literal (the LIN-4661 leftovers pass).
+  `CONNECTIONS_COLLECTION`): purge and test by it, never a second literal (LIN-4661).
