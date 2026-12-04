@@ -25,6 +25,7 @@ import { createFakeJiraClient } from '../../lib/providers/jira/fake-client.js';
 import { createTaskFactsHolder, createTaskFactsRefresh, createPageCopyReader } from '../../lib/task-facts-holder.js';
 import { createProxyRoutes } from '../../routes/proxy.js';
 import { renderReadNotice } from '../../lib/components/read-notice.js';
+import { UNTRUSTED_TEXT } from '../../lib/records/words.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SERVER_SRC = readFileSync(join(__dirname, '../../server.js'), 'utf8');
@@ -198,7 +199,8 @@ describe('/api/proxy/stack on a cut read (witness: stack)', () => {
   test('answers 200 with truncated, cappedTiers and failedTiers added; tasks, total and view keep their shape', async () => {
     const { status, body } = await getStack(buildApp(jiraProvider()));
     assert.equal(status, 200, JSON.stringify(body));
-    assert.deepEqual(Object.keys(body).sort(), ['cappedTiers', 'failedTiers', 'tasks', 'total', 'truncated', 'view']);
+    // LIN-4680: the stack's titles and headlines are tracker text, so it carries the framing field too.
+    assert.deepEqual(Object.keys(body).sort(), ['cappedTiers', 'failedTiers', 'tasks', 'total', 'truncated', 'untrustedText', 'view']);
     assert.equal(body.truncated, true);
     assert.deepEqual(body.cappedTiers, ['in-progress']);
     assert.deepEqual(body.failedTiers, []);

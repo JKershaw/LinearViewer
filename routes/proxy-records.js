@@ -49,6 +49,8 @@
  */
 import { Router } from 'express';
 import { jsonError } from '../lib/errors.js';
+// LIN-4680: a task record's `asked` quotes the ticket, and records are written by other runs and people.
+import { withUntrustedText } from '../lib/records/words.js';
 import { writerOf, WRITER_REFUSAL } from '../lib/run-lineage.js';
 import { TOKEN_ORIGIN, WRITES, proxyAskerOf } from '../lib/stage-writes.js';
 import { RecordsVersionConflict, RecordsNotFound } from '../lib/records-store.js';
@@ -357,7 +359,7 @@ export function createProxyRecordsRoutes({ recordsStore, proxyLimiter, authentic
       await recordsStore.logQuery(urlKey, { by: askerOf(req), cmd: 'get', recordId: id, asOf: asOf ?? null });
       if (!snap) return reply(req, res, endpoint, 404, { error: `no record '${req.params.id}'` });
       const history = versions.filter((x) => x.id === snap.id && x.v <= snap.v).map((x) => ({ v: x.v, at: x.at, by: x.by, state: x.state, op: x.op, ...(x.reason ? { reason: x.reason } : {}) }));
-      return reply(req, res, endpoint, 200, { ...(await recordsStore.viewOfRecord(urlKey, snap, asOf)), versions: history });
+      return reply(req, res, endpoint, 200, withUntrustedText({ ...(await recordsStore.viewOfRecord(urlKey, snap, asOf)), versions: history }));
     } catch (err) {
       return failed(req, res, endpoint, err);
     }
@@ -381,7 +383,7 @@ export function createProxyRecordsRoutes({ recordsStore, proxyLimiter, authentic
       });
       await recordsStore.logQuery(urlKey, { by: askerOf(req), cmd: 'find', taskId: typeof q.in === 'string' ? q.in : null, asOf: asOf ?? null });
       if (q.count !== undefined) return reply(req, res, endpoint, 200, { count: matched.length });
-      return reply(req, res, endpoint, 200, { records: await recordsStore.viewsOf(urlKey, matched, asOf) });
+      return reply(req, res, endpoint, 200, withUntrustedText({ records: await recordsStore.viewsOf(urlKey, matched, asOf) }));
     } catch (err) {
       return failed(req, res, endpoint, err);
     }
@@ -397,10 +399,10 @@ export function createProxyRecordsRoutes({ recordsStore, proxyLimiter, authentic
       await recordsStore.logQuery(urlKey, { by: askerOf(req), cmd: 'show', taskId: req.params.id, asOf: asOf ?? null });
       if (!task || task.kind !== 'task') return reply(req, res, endpoint, 404, { error: `'${req.params.id}' is not a task` });
       const records = await recordsStore.find(urlKey, { inRef: task.id, asOf });
-      return reply(req, res, endpoint, 200, {
+      return reply(req, res, endpoint, 200, withUntrustedText({
         task: await recordsStore.viewOfRecord(urlKey, task, asOf),
         records: await recordsStore.viewsOf(urlKey, records, asOf)
-      });
+      }));
     } catch (err) {
       return failed(req, res, endpoint, err);
     }

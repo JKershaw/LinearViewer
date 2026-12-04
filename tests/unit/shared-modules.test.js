@@ -31,13 +31,13 @@ const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
  * Sent raw with node:http, never fetch: WHATWG URL parsing collapses dot segments before fetch sends them, so
  * `fetch('/lib/../server.js')` is really `/server.js` and proves nothing about the /lib/ boundary (LIN-4471).
  */
-function rawGet(port, path) {
+function rawGet(port, path, headers = {}) {
   return new Promise((resolve, reject) => {
-    const req = request({ host: '127.0.0.1', port, path, method: 'GET' }, (res) => {
+    const req = request({ host: '127.0.0.1', port, path, method: 'GET', headers }, (res) => {
       let body = '';
       res.setEncoding('utf8');
       res.on('data', (chunk) => { body += chunk; });
-      res.on('end', () => resolve({ status: res.statusCode, type: res.headers['content-type'] ?? '', body }));
+      res.on('end', () => resolve({ status: res.statusCode, type: res.headers['content-type'] ?? '', location: res.headers.location ?? '', body }));
     });
     req.on('error', reject);
     req.end();
@@ -267,10 +267,17 @@ describe('the real server: 404s for the paths the allow-list does not serve', ()
     assert.equal(ok.status, 200);
     assert.match(ok.headers.get('content-type'), /javascript/);
     assert.deepEqual(Buffer.from(await ok.arrayBuffer()), readFileSync(join(ROOT, 'lib/cost-format.js')));
+    // Signed in, so the request reaches the app's own 404: signed out, the signed-out gate (LIN-4683)
+    // refuses a path no public row names before any route could, which would hide a catch-all.
+    const signIn = await fetch(`http://127.0.0.1:${port}/workspace/new`, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'name=Shared' });
+    const cookie = (signIn.headers.getSetCookie().find((c) => c.startsWith('connect.sid=')) || '').split(';')[0];
+    assert.ok(cookie, `POST /workspace/new signs in (got ${signIn.status})`);
     for (const path of [...NOT_SERVED, RETIRED_SHARED_URL]) {
-      const res = await rawGet(port, path);
+      const res = await rawGet(port, path, { cookie });
       // A real 404 status: a catch-all that answered 200 with the app's HTML shell would fail here.
       assert.equal(res.status, 404, `${path} should be a real 404, got ${res.status}`);
+      const signedOut = await rawGet(port, path);
+      assert.ok(signedOut.status === 404 || (signedOut.status === 302 && signedOut.location === '/'), `${path} signed out: a 404 or the gate's redirect, got ${signedOut.status} ${signedOut.location}`);
     }
   });
 });

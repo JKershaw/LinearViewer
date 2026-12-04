@@ -14,6 +14,10 @@
  *  C5d every browser POST to `/api/proxy/tokens` is listed (the three common.js
  *      mints, plus the two Settings mints, which are out: grant-less);
  *  C5e the dispatch-forced sites, which mint server-side (M2), are pinned.
+ *  C5f (LIN-4673) every copy caller says what its token is bound to (`bound`):
+ *      `ticket-bound` sites pass the prompt's ticket (`binding: copyBindingOf(`),
+ *      `ticketless` ones (a prompt that names no ticket) pass none and say why,
+ *      and `driver` ones are forced copies (the driver mint, LIN-4674's).
  *
  * The scanners are pure functions over `{file, src}`, so the mutation witnesses
  * plant a change in a synthetic copy and assert the scan fails.
@@ -55,29 +59,36 @@ const COPY_SITES = [
     file: 'public/app.js', class: 'driver-conditional', count: 1,
     call: 'textToCopy = await maybeAppendProxyBlock(textToCopy, urlKey, { force: forceProxy })',
     derivation: "const forceProxy = promptContainer.dataset.proxyForce === 'true'",
-    reason: 'home/issue Autopilot and periodical "+ Autopilot" copy (render.js data-proxy-force containers)'
+    reason: 'home/issue Autopilot and periodical "+ Autopilot" copy (render.js data-proxy-force containers)',
+    bound: 'ticketless',
+    boundReason: 'lib/render.js renderPromptContainer (the landing Setup Prompt and the Periodicals rows) names no ticket, so an unforced copy has none to bind to; its token stays unrestricted (finding-0c5f9ed5)'
   },
   {
     file: 'public/app.js', class: 'driver-conditional', count: 1,
     call: 'textToDownload = await maybeAppendProxyBlock(textToDownload, urlKey, { force: forceProxy })',
     derivation: "const forceProxy = promptContainer.dataset.proxyForce === 'true'",
-    reason: 'the same containers, download'
+    reason: 'the same containers, download',
+    bound: 'ticketless',
+    boundReason: 'the same containers: no ticket in the DOM (finding-0c5f9ed5)'
   },
   {
     file: 'public/prompt-section.js', class: 'driver-conditional', count: 2,
-    call: 'const text = await window.ProxyToggle.maybeAppend(raw, opts.urlKey, { force });',
+    call: 'const text = await window.ProxyToggle.maybeAppend(raw, opts.urlKey, { force, binding: copyBindingOf(state.result, issue) });',
     derivation: 'const force = !!(state.result && state.result.proxyForce);',
-    reason: 'prompt-section Autopilot result copy and download (proxyForce set only on the autopilot entry)'
+    reason: 'prompt-section Autopilot result copy and download (proxyForce set only on the autopilot entry)',
+    bound: 'ticket-bound'
   },
   {
     file: 'public/flight-companion.js', class: 'driver-forced', count: 1,
     call: 'text = await window.ProxyToggle.maybeAppend(text, urlKey, { force: true });',
-    reason: 'Flight Companion copy (behind the proxy feature gate)'
+    reason: 'Flight Companion copy (behind the proxy feature gate)',
+    bound: 'driver'
   },
   {
     file: 'public/passage-planner.js', class: 'driver-forced', count: 1,
     call: 'text = await window.ProxyToggle.maybeAppend(text, urlKey, { force: true });',
-    reason: 'Passage Planner copy (behind the proxy feature gate)'
+    reason: 'Passage Planner copy (behind the proxy feature gate)',
+    bound: 'driver'
   }
 ];
 
@@ -85,7 +96,8 @@ const COPY_CALL = /\bmaybeAppend(ProxyBlock)?\(/;
 const COPY_EXCLUDED = ['async function maybeAppend(', 'window.maybeAppendProxyBlock = ('];
 
 function forceExpr(text) {
-  const m = text.match(/\{\s*force(?:\s*:\s*([^}]+?))?\s*\}/);
+  // LIN-4673: `force` may be followed by the binding (`{ force, binding: ... }`).
+  const m = text.match(/\{\s*force(?:\s*:\s*([^,}]+?))?\s*[,}]/);
   if (!m) return null;
   return m[1] === undefined ? 'force' : m[1].trim();
 }
@@ -105,6 +117,19 @@ function scanCopyCallers(files, table = COPY_SITES) {
     }
     if (site.class === 'driver-forced' && expr !== 'true') {
       offenders.push({ kind: 'forced-not-literal-true', file: row.file, line: row.i + 1, text: row.text });
+    }
+    // C5f (LIN-4673): what the token is bound to.
+    const binds = /\bbinding:\s*copyBindingOf\(/.test(row.text);
+    if (!['ticket-bound', 'ticketless', 'driver'].includes(site.bound)) {
+      offenders.push({ kind: 'unbound-class', file: row.file, line: row.i + 1, text: row.text });
+    } else if (site.bound === 'ticket-bound' && !binds) {
+      offenders.push({ kind: 'ticket-bound-without-binding', file: row.file, line: row.i + 1, text: row.text });
+    } else if (site.bound !== 'ticket-bound' && binds) {
+      offenders.push({ kind: 'binding-on-unbound-site', file: row.file, line: row.i + 1, text: row.text });
+    } else if (site.bound === 'ticketless' && !site.boundReason) {
+      offenders.push({ kind: 'ticketless-without-reason', file: row.file, line: row.i + 1, text: row.text });
+    } else if (site.bound === 'driver' && site.class !== 'driver-forced') {
+      offenders.push({ kind: 'driver-not-forced', file: row.file, line: row.i + 1, text: row.text });
     }
     if (site.class === 'driver-conditional') {
       const above = row.lines.slice(Math.max(0, row.i - 4), row.i).map(l => l.trim());
@@ -166,7 +191,7 @@ function scanEmitters(files, table = EMITTERS) {
 // ── C5d — browser token-mint POSTs ──────────────────────────────────────────
 
 const MINT_POSTS = [
-  { file: 'public/common.js', body: "body: JSON.stringify({ label: 'prompt-proxy', scope: 'readWrite', bootstrap: true }),", class: 'toggle', reason: 'grant-less prompt-proxy (unforced copies)' },
+  { file: 'public/common.js', body: "body: JSON.stringify({ label: 'prompt-proxy', scope: 'readWrite', bootstrap: true, ...binding }),", class: 'toggle', reason: 'grant-less prompt-proxy (unforced copies); LIN-4673: `binding` is only the ticket and kind (copyBindingBody), from which the server derives the stamp' },
   { file: 'public/common.js', body: 'body: JSON.stringify({ runner: true }),', class: 'runner', reason: 'owner-checked runner copy (LIN-3131)' },
   { file: 'public/common.js', body: "body: JSON.stringify({ purpose: 'driver' }),", class: 'driver', reason: 'owner-checked driver copy (forced copies, M5)' },
   { file: 'public/proxy.js', body: 'body: JSON.stringify(mintBody),', class: 'agent', reason: 'Proxy page "Generate agent prompt": grant-less agent-prompt for read/readWrite, or the owner-checked { purpose: \'agent\' } for "read-write + dispatch" (LIN-3491)' },
@@ -231,6 +256,18 @@ describe('LIN-3136 C5a — every copy caller is listed and forced correctly', ()
       'text = await window.ProxyToggle.maybeAppend(text, urlKey, { force: true });',
       'text = await window.ProxyToggle.maybeAppend(text, urlKey, { force: maybe });');
     assert.ok(scanCopyCallers(changed, table).some(o => o.kind === 'forced-not-literal-true'));
+  });
+
+  test('LIN-4673 mutation: a new unforced caller with no binding class fails', () => {
+    const table = [...COPY_SITES, { file: 'public/new-surface.js', class: 'driver-conditional', count: 1, call: 'const t = await window.ProxyToggle.maybeAppend(raw, urlKey, { force });', derivation: 'const force = false;' }];
+    const planted = [...SOURCES, { file: 'public/new-surface.js', src: 'const force = false;\nconst t = await window.ProxyToggle.maybeAppend(raw, urlKey, { force });\n' }];
+    assert.ok(scanCopyCallers(planted, table).some(o => o.kind === 'unbound-class'));
+  });
+
+  test('LIN-4673 mutation: the task-page copy that drops its binding fails', () => {
+    const table = COPY_SITES.map(s => (s.bound === 'ticket-bound' ? { ...s, call: 'const text = await window.ProxyToggle.maybeAppend(raw, opts.urlKey, { force });' } : s));
+    const dropped = replaceIn(SOURCES, 'public/prompt-section.js', /, binding: copyBindingOf\(state\.result, issue\)/g, '');
+    assert.ok(scanCopyCallers(dropped, table).some(o => o.kind === 'ticket-bound-without-binding'));
   });
 
   test('mutation: a conditional site whose derivation changed fails', () => {

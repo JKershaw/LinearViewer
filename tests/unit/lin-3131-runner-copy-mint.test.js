@@ -24,6 +24,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import { createProxyRoutes } from '../../routes/proxy.js';
 import { ProxyTokenStore } from '../../lib/proxy-tokens.js';
+import { UNTRUSTED_TEXT } from '../../lib/records/words.js';
 
 const TOKENS_PATH = '/workspace/acme/api/proxy/tokens';
 
@@ -350,8 +351,11 @@ describe('LIN-3131 S2b.2 — the no-runner path is unchanged', () => {
 
     assert.equal(res.status, 201, JSON.stringify(res.body));
     assert.deepEqual(Object.keys(res.body).sort(), [
-      'kind', 'label', 'message', 'providerDisplayName', 'scope', 'singleUse', 'success', 'token', 'tokenId'
-    ].sort(), 'the default success body keeps exactly its existing keys');
+      'kind', 'label', 'message', 'providerDisplayName', 'scope', 'singleUse', 'success', 'token', 'tokenId',
+      // LIN-4680: the one framing sentence the browser's block carries, taken from here.
+      'untrustedText'
+    ].sort(), 'the default success body keeps exactly its existing keys, plus untrustedText');
+    assert.equal(res.body.untrustedText, UNTRUSTED_TEXT);
     assert.equal(res.body.success, true);
     assert.equal(res.body.kind, 'bootstrap');
     assert.equal(res.body.label, 'prompt-proxy');

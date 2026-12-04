@@ -29,6 +29,7 @@ import { COPY_PURPOSES } from '../../routes/proxy-tokens-admin.js';
 import { ProxyTokenStore } from '../../lib/proxy-tokens.js';
 import { RUNNER_GRANTS } from '../../lib/proxy-scopes.js';
 import { createMockCollection } from '../fixtures/mock-collection.js';
+import { UNTRUSTED_TEXT } from '../../lib/records/words.js';
 
 const TOKENS_PATH = '/workspace/acme/api/proxy/tokens';
 const HOURS_48 = 48 * 3600;
@@ -113,6 +114,7 @@ describe('LIN-3136 S5 — purpose:driver mints the owner-checked driver bootstra
     assert.deepEqual(res.body.grants, ['dispatch'], 'never take, never RUNNER_GRANTS');
     assert.equal(res.body.lifetimeProfile, 'worker');
     assert.equal(res.body.providerDisplayName, 'Linear', 'buildBlock reads the declared provider');
+    assert.equal(res.body.untrustedText, UNTRUSTED_TEXT, 'LIN-4680: buildBlock reads the framing sentence from here');
     const ttl = (new Date(res.body.expiresAt).getTime() - before) / 1000;
     assert.ok(ttl > HOURS_48 - 5 && ttl <= HOURS_48 + 5, `worker bootstrap TTL is 48h, got ${ttl}s`);
 
@@ -246,7 +248,9 @@ describe('LIN-3136 S5 — the runner alias and the default path are unchanged', 
     const res = await mint(buildApp({ proxyTokenStore, session: session() }), { label: 'prompt-proxy', scope: 'readWrite', bootstrap: true });
     assert.equal(res.status, 201, JSON.stringify(res.body));
     assert.deepEqual(Object.keys(res.body).sort(),
-      ['kind', 'label', 'message', 'providerDisplayName', 'scope', 'singleUse', 'success', 'token', 'tokenId']);
+      ['kind', 'label', 'message', 'providerDisplayName', 'scope', 'singleUse', 'success', 'token', 'tokenId', 'untrustedText']);
+    // LIN-4680: the toggle's block takes the framing sentence from this response.
+    assert.equal(res.body.untrustedText, UNTRUSTED_TEXT);
     assert.equal(res.body.label, 'prompt-proxy');
     assert.deepEqual(collection._docs[0].grants ?? [], []);
   });

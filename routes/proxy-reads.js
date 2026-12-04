@@ -46,6 +46,8 @@ import {
 } from '../lib/proxy-wire.js';
 import { badRequest, clientErrorStatus, jsonError, notFound } from '../lib/errors.js';
 import { createProxyFetch } from '../lib/proxy-fetch.js';
+// LIN-4680: every read that returns tracker text says so in its body (or, for raw bytes, a header).
+import { withUntrustedText, UNTRUSTED_TEXT, UNTRUSTED_TEXT_HEADER } from '../lib/records/words.js';
 import { UUID_REGEX, isValidIssueId, requireTeamMembership, TeamNotFoundError } from '../lib/workspace.js';
 import { graphqlErrorExtra, graphqlErrorDetail } from '../lib/proxy-graphql-errors.js';
 
@@ -185,7 +187,7 @@ export function createReadRoutes({ proxyLimiter, authenticateProxyToken, resolve
     async ({ req, res, provider, token }) => {
       const projects = await provider.projects(token);
       logEvent(req, '/api/proxy/projects', 200);
-      res.json({ projects: projects.map(neutralizeProject) });
+      res.json(withUntrustedText({ projects: projects.map(neutralizeProject) }));
     },
   ));
 
@@ -202,13 +204,13 @@ export function createReadRoutes({ proxyLimiter, authenticateProxyToken, resolve
 
       const { nodes, pageInfo } = await provider.issues(token, { teamId, first: limit, after });
       logEvent(req, '/api/proxy/issues', 200);
-      res.json({
+      res.json(withUntrustedText({
         issues: nodes.map(flattenIssue),
         pageInfo: {
           hasNextPage: pageInfo.hasNextPage || false,
           endCursor: pageInfo.endCursor || null,
         },
-      });
+      }));
     },
   ));
 
@@ -233,7 +235,7 @@ export function createReadRoutes({ proxyLimiter, authenticateProxyToken, resolve
       applyTrashedSignal(issue);
 
       logEvent(req, '/api/proxy/issues/:id', 200);
-      res.json(flattenIssue(issue));
+      res.json(withUntrustedText(flattenIssue(issue)));
     },
   ));
 
@@ -250,7 +252,7 @@ export function createReadRoutes({ proxyLimiter, authenticateProxyToken, resolve
 
       const results = await provider.search(token, query, { first: 50 });
       logEvent(req, '/api/proxy/search', 200);
-      res.json({ issues: results.map(flattenIssue) });
+      res.json(withUntrustedText({ issues: results.map(flattenIssue) }));
     },
   ));
 
@@ -283,7 +285,7 @@ export function createReadRoutes({ proxyLimiter, authenticateProxyToken, resolve
       const teamId = await scopeToTeam(provider, token, req);
       const cycles = await provider.cycles(token, teamId);
       logEvent(req, '/api/proxy/cycles', 200);
-      res.json({ cycles });
+      res.json(withUntrustedText({ cycles }));
     },
   ));
 
@@ -301,7 +303,7 @@ export function createReadRoutes({ proxyLimiter, authenticateProxyToken, resolve
         return reply.refuse(req, res, 404, 'Cycle not found');
       }
       logEvent(req, '/api/proxy/cycle', 200);
-      res.json(flattenCycle(cycle));
+      res.json(withUntrustedText(flattenCycle(cycle)));
     },
   ));
 
@@ -326,12 +328,12 @@ export function createReadRoutes({ proxyLimiter, authenticateProxyToken, resolve
       // now-deleted issue was related to. Plain arrays, no {nodes} wrapper,
       // like every other read (LIN-310).
       logEvent(req, '/api/proxy/relations', 200);
-      res.json({
+      res.json(withUntrustedText({
         trashed: isTrashed(issueRelations),
         ...flattenRelations(issueRelations),
         // LIN-4322: a list cut short is named here, beside `trashed`; absent when none was cut.
         ...(issueRelations.truncated ? { truncated: issueRelations.truncated } : {}),
-      });
+      }));
     },
   ));
 
@@ -615,6 +617,8 @@ export function createReadRoutes({ proxyLimiter, authenticateProxyToken, resolve
       res.set('Content-Disposition', `attachment; filename="${safeName}"`);
       res.set('X-Content-Type-Options', 'nosniff');
       res.set('Cache-Control', 'private, max-age=3600');
+      // LIN-4680: raw bytes have no body field to carry the framing, so it rides a header.
+      res.set(UNTRUSTED_TEXT_HEADER, UNTRUSTED_TEXT);
       logUpstream(200);
       res.send(Buffer.from(bytes));
     } catch (error) {

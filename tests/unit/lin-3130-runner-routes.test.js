@@ -23,6 +23,7 @@ import { ACME, buildApp, call } from './lib/proxy-fake-deps.js';
 import { createDispatchRoutes } from '../../routes/dispatch.js';
 import { WorkspaceHaltStore } from '../../lib/workspace-halt.js';
 import { createMockCollection } from '../fixtures/mock-collection.js';
+import { UNTRUSTED_TEXT } from '../../lib/records/words.js';
 
 const RUNNER_POLL = '/api/proxy/runner/poll';
 const TAKE_ID = '00000000-0000-4000-8000-000000000000';
@@ -170,7 +171,8 @@ describe('LIN-3130 S2a — GET /api/proxy/runner/poll', () => {
     const { app } = makeRunnerApp({ token: runnerToken({ grants: ['take'] }), items: [] });
     const res = await call(app, 'GET', RUNNER_POLL);
     assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.deepEqual(res.body, { items: [], otherConsumerLastSeenAt: null });
+    // LIN-4680: polled items carry prompts that quote tickets, so the framing field rides the poll.
+    assert.deepEqual(res.body, { items: [], otherConsumerLastSeenAt: null, untrustedText: UNTRUSTED_TEXT });
   });
 
   test('items + halt -> { items, halt, otherConsumerLastSeenAt }', async () => {
@@ -185,6 +187,7 @@ describe('LIN-3130 S2a — GET /api/proxy/runner/poll', () => {
       items: [{ id: 'd1' }, { id: 'd2' }],
       halt: { mode: 'pause', setAt: '2026-01-01T00:00:00.000Z', setBy: 'alice' },
       otherConsumerLastSeenAt: null,
+      untrustedText: UNTRUSTED_TEXT,
     });
   });
 

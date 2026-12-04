@@ -7,10 +7,13 @@
  * list honest: routes registered from tables, nested routers and path-mounted routers all appear,
  * which a grep of the source does not see. Nothing in `server.js` changes for it.
  *
- * What it writes to `ROUTE_CENSUS_OUT` (JSON): `{ routes: [{method, path}], mounts: [{path, name}] }`.
+ * What it writes to `ROUTE_CENSUS_OUT` (JSON): `{ routes: [{method, path}], mounts: [{path, name}], layers: [string] }`.
  *   - `routes`: one entry per verb and path form. `ALL` for `app.all`.
  *   - `mounts`: the path-scoped middleware layers (`app.use('/x', fn)`), which answer requests
  *     without being routes. Root middleware (`app.use(fn)`) is not listed: it runs for every path.
+ *   - `layers`: the app's own top-level layers in order, one label each (`layerLabel`), so the census
+ *     can pin what runs before the signed-out gate (LIN-4683): a layer there can still answer a
+ *     signed-out request, and one after it cannot answer a path the public list does not name.
  *
  * It lists method and path only and never hands a handler to anyone, the LIN-2505 rule
  * `tests/unit/lib/entrance-route-sweep.js` states. Like `enumerateRoutes` there, it throws on a
@@ -100,12 +103,30 @@ export function walkStack(stack, mounts = mountOf) {
   return { routes, mounts: scoped };
 }
 
+/**
+ * One top-level layer as a label: `route METHOD,... path` for a route, else the layer's function
+ * name (`<anonymous>` for none), with ` at <path>` when it is mounted below the root.
+ *
+ * @param {object} layer
+ * @param {WeakMap<object, unknown>} [mounts]
+ * @returns {string}
+ */
+export function layerLabel(layer, mounts = mountOf) {
+  if (layer.route) {
+    const methods = Object.keys(layer.route.methods).filter(m => layer.route.methods[m]).map(m => (m === '_all' ? 'ALL' : m.toUpperCase()));
+    return `route ${methods.join(',')} ${String(layer.route.path)}`;
+  }
+  const mount = mounts.get(layer);
+  const name = layer.name || '<anonymous>';
+  return mount === '/' || mount === undefined ? name : `${name} at ${String(mount)}`;
+}
+
 const out = process.env.ROUTE_CENSUS_OUT;
 if (out) {
   const originalListen = express.application.listen;
   express.application.listen = function censusListen(...args) {
     try {
-      writeFileSync(out, JSON.stringify(walkStack(this._router.stack)));
+      writeFileSync(out, JSON.stringify({ ...walkStack(this._router.stack), layers: this._router.stack.map(layer => layerLabel(layer)) }));
     } catch (err) {
       writeFileSync(out, JSON.stringify({ error: err.message }));
       process.exit(1);

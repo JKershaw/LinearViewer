@@ -20,6 +20,7 @@ import { renderFrame, renderPublicFrame, renderFrameFooter, frameViewer, frameVi
 import { renderErrorPage, renderSourceErrorPage, renderUpstreamAwareErrorPage } from '../../lib/render-pages.js';
 import { renderFilterLine } from '../../lib/components/navbar.js';
 import { railFor } from '../../lib/places.js';
+import { isSignedIn } from '../../lib/public-routes.js';
 import { renderProxyPage } from '../../lib/render-proxy.js';
 import { renderSearchPage } from '../../lib/render-search.js';
 
@@ -202,6 +203,16 @@ describe('the public frame', () => {
   test('frameViewer: no workspaces is signed out', () => {
     assert.equal(frameViewer(undefined).signedIn, false);
     assert.equal(frameViewer({ workspaces: [] }).signedIn, false);
+  });
+
+  // LIN-4683: 'signed in' is isSignedIn's rule (lib/public-routes.js), the gate's own: a workspace with no urlKey counts,
+  // but has no Home to go back to, so the frame still draws the public frame.
+  test('frameViewer: signed in is the gate\'s rule; a workspace with no urlKey has no Home', () => {
+    const viewer = frameViewer({ workspaces: [{ id: 'w' }] });
+    assert.equal(viewer.signedIn, isSignedIn({ workspaces: [{ id: 'w' }] }));
+    assert.equal(viewer.signedIn, true);
+    assert.equal(viewer.homeHref, null);
+    assert.match(renderPublicFrame({ title: 'Oops', viewer }), /href="\/" data-testid="frame-back">← Harbour<\/a>/);
   });
 
   // LIN-4567: an account with no workspace yet (an email-only sign-in) is signed in; its Home is the account home.

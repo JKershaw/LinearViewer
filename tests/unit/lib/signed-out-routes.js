@@ -1,16 +1,15 @@
 /**
- * The signed-out route census table and its comparison (LIN-4640).
+ * The signed-out route census comparison (LIN-4640), over the app's one public list (LIN-4683).
  *
- * `PUBLIC_ROUTES` names every route a signed-out visitor is meant to reach, each with a reason.
- * Every other route the live app registers must refuse a signed-out request. The census test
- * (tests/unit/lin-4640-signed-out-route-census.test.js) boots the real server, lists its routes
- * with tests/unit/helpers/route-census-hook.mjs, probes each, and hands the results to
- * `compareCensus` here. A new route fails CI until it is decided: a row here with its reason, or
- * a refusal.
- *
- * Access is decided handler by handler today, so this table is the one list of what is open. It is
- * the allow-list a default-deny for signed-out requests would start from (the default-deny ticket
- * filed from LIN-4640).
+ * `PUBLIC_ROUTES` lives in lib/public-routes.js: it names every route a signed-out request is meant
+ * to reach, each with a reason, and `signedOutGate` (mounted in server.js) refuses every other
+ * signed-out request. This module reads that list (its importers import it from lib/, never from
+ * here) and holds the census's own tables (the
+ * path-scoped middleware, the layers before the gate, the static files) and its comparison. The
+ * census test (tests/unit/lin-4640-signed-out-route-census.test.js) boots the real server, lists its
+ * routes and layers with tests/unit/helpers/route-census-hook.mjs, probes each route, and hands the
+ * results to `compareCensus` here. A new route fails CI until it is decided: a row with its reason,
+ * or a refusal (which the gate gives it by default).
  *
  * What the census proves, and what it does not:
  *   - It proves the ANSWER to a signed-out request (and to another account's cookie). It does not
@@ -20,103 +19,20 @@
  *     refuses a well-formed WRONG value that happens to exist. That is the row's own tests' job.
  *   - A `sign-in` row answers whatever its flow answers to an empty request; the census records
  *     that it is open, not that the flow is sound (tests/unit/*jira-auth*, *email-auth* do that).
- *   - Root middleware that answers a path by testing req.path itself is invisible here (it is not
- *     a route or a path-scoped mount); default-deny (LIN-4683) is what closes it.
+ *   - A `credential` row passes a signed-out request to the route's own bearer check; the census
+ *     proves each route under it refuses a request with no credential, not that the check is sound.
+ *   - Root middleware that answers a path by testing req.path itself is not a route, so it is not
+ *     listed; after the gate it cannot answer a signed-out request the list does not name, and the
+ *     layers before the gate are pinned in `PRE_GATE_LAYERS` (LIN-4683).
  *
  * A plain (non-`.test.js`) module on purpose, like entrance-route-sweep.js beside it: importing a
  * `.test.js` file would register its tests a second time.
  */
 import { sampleUrl } from './entrance-route-sweep.js';
+import { PUBLIC_ROUTES, routePattern } from '../../../lib/public-routes.js';
 
 /** @typedef {{method: string, path: string}} Route */
-/**
- * A row: a route a signed-out visitor reaches. `refuses: true` marks a route that sits under a
- * sign-in-exempt prefix (`isAuthExemptPath`, so no session is minted or refreshed for it) but whose
- * handler itself refuses a signed-out request; the census still checks that it refuses.
- * @typedef {{method: string, path: string, kind: 'page'|'asset'|'sign-in'|'account'|'token'|'probe', reason: string, refuses?: boolean}} PublicRow
- */
-
-const page = (path, reason) => ({ method: 'GET', path, kind: 'page', reason });
-const asset = (path) => ({ method: 'GET', path, kind: 'asset', reason: 'a browser library or shared leaf module served from node_modules or lib/ (lib/vendor-assets.js); code, never data' });
-const signIn = (method, path, reason) => ({ method, path, kind: 'sign-in', reason });
-const token = (method, path, reason) => ({ method, path, kind: 'token', reason });
-
-/** @type {readonly PublicRow[]} */
-export const PUBLIC_ROUTES = Object.freeze([
-  { method: 'GET', path: '/health', kind: 'probe', reason: 'the deploy healthcheck: a static {status:"ok"}, no DB read (server.js)' },
-
-  asset('/purify.min.js'),
-  asset('/marked.min.js'),
-  asset('/chart.umd.min.js'),
-  asset('/lib/cost-format.js'),
-  asset('/lib/time-words.js'),
-  asset('/lib/question-record-card.js'),
-  asset('/lib/task-page-href.js'),
-  asset('/lib/prompt-filename.js'),
-  asset('/lib/transcript.js'),
-  asset('/lib/state-words.js'),
-
-  page('/', 'the landing page; redirects a signed-in visitor into the workspace'),
-  page('/swipe/:identifier?', 'the landing\'s swipe demo over sample data; redirects a signed-in visitor'),
-  page('/swim', 'the landing\'s swim demo over sample data; redirects a signed-in visitor'),
-  page('/ship', 'the landing\'s ship demo over sample data; redirects a signed-in visitor'),
-  page('/privacy', 'the privacy policy'),
-  page('/terms', 'the terms'),
-  page('/archive/:n(\\d+)', 'a numbered public archive document (scanned hourly by lib/scan-public-pages.js)'),
-  page('/styleguide', 'the public style guide'),
-  page('/templates', 'the public prompt-template catalogue: app text, no workspace data'),
-  page('/kpis', 'instance-wide aggregate counts; lib/kpi-stats.js is the privacy boundary'),
-  page('/getting-started', 'the agent onboarding guide (LIN-4085)'),
-  page('/getting-started.md', 'the agent onboarding guide as Markdown (LIN-4085)'),
-  page('/library', 'the public Library index (LIN-3344)'),
-  page('/library/:slug', 'a public Library document'),
-  page('/library/:slug.md', 'a public Library document as Markdown'),
-  page('/library/doc/:slug', 'a public Library repo doc'),
-  page('/library/doc/:slug.md', 'a public Library repo doc as Markdown'),
-  page('/library/figures/*', 'a public Library figure'),
-  page('/sitemap.xml', 'the public sitemap (Library pages)'),
-  page('/robots.txt', 'robots rules'),
-
-  signIn('GET', '/auth/linear', 'starts Linear OAuth'),
-  signIn('GET', '/auth/callback', 'Linear OAuth callback; checks state against the session'),
-  signIn('GET', '/auth/github', 'starts GitHub sign-in'),
-  signIn('GET', '/auth/github/callback', 'GitHub sign-in callback; checks state against the session'),
-  signIn('POST', '/auth/github/link', 'GitHub installation pick; needs a pending pick in the session'),
-  signIn('GET', '/auth/github-projects', 'starts GitHub Projects sign-in'),
-  signIn('GET', '/auth/github-projects/callback', 'GitHub Projects callback; checks state against the session'),
-  signIn('POST', '/auth/github-projects/link', 'GitHub Projects installation pick; needs a pending pick in the session'),
-  signIn('GET', '/auth/jira', 'the Jira sign-in page'),
-  signIn('POST', '/auth/jira/link', 'Jira API-token sign-in: the token is the credential'),
-  signIn('GET', '/auth/jira/oauth', 'starts Jira OAuth'),
-  signIn('GET', '/auth/jira/oauth/callback', 'Jira OAuth callback; checks state against the session'),
-  signIn('POST', '/auth/jira/oauth/link', 'Jira site pick; needs a pending pick in the session'),
-  signIn('POST', '/auth/merge/confirm', 'confirms an account merge; needs a pending merge in the session'),
-  signIn('GET', '/auth/email', 'the email sign-in page'),
-  { ...signIn('GET', '/auth/email/register', 'adds an email to a signed-in account; with no session it redirects to /'), refuses: true },
-  { ...signIn('GET', '/auth/email/reproof', 're-proves a signed-in account\'s email; with no session it redirects to /'), refuses: true },
-  signIn('POST', '/auth/email/send', 'sends a magic link; rate-limited per address and per email'),
-  signIn('GET', '/auth/email/confirm', 'the magic-link landing; the link token is the credential'),
-  signIn('POST', '/auth/email/confirm', 'redeems a magic link; the link token is the credential'),
-  signIn('GET', '/logout', 'signs out; harmless with no session'),
-
-  // Under the sign-in-exempt `/auth/` prefix, but the handler itself needs a session: checked to refuse.
-  { ...signIn('POST', '/auth/merge/decline', 'declines a pending account merge; with no session it redirects to /'), refuses: true },
-  { ...signIn('GET', '/auth/openrouter', 'connects OpenRouter to a signed-in account'), refuses: true },
-  { ...signIn('POST', '/auth/openrouter/begin', 'starts the OpenRouter connect for a signed-in account'), refuses: true },
-  { ...signIn('GET', '/auth/openrouter/callback', 'the OpenRouter connect callback, for a signed-in account'), refuses: true },
-  { ...signIn('POST', '/auth/openrouter/disconnect', 'disconnects OpenRouter from a signed-in account'), refuses: true },
-  { ...signIn('POST', '/auth/openrouter/consent', 'records a signed-in account\'s OpenRouter consent'), refuses: true },
-  { ...signIn('POST', '/auth/openrouter/consent/clear', 'clears a signed-in account\'s OpenRouter consent'), refuses: true },
-
-  { method: 'POST', path: '/workspace/new', kind: 'account', reason: 'creates a local workspace and signs the visitor in to it: the one route that makes an account with no credential' },
-
-  token('GET', '/t/:token', 'the guest task page; the share token is the credential (lib/task-share-store.js)'),
-  token('GET', '/t/:token/state', 'the guest task page state; the share token is the credential'),
-  token('GET', '/t/:token/timeline', 'the guest task timeline; the share token is the credential'),
-  token('GET', '/runner-kit/:file', 'the runner kit files; a fixed allow-list of file names, code not data (routes/runner-kit.js)'),
-  token('GET', '/connect/:provider/held', 'a held connection link; the held id in the session or query is the credential (routes/held-connection.js)'),
-  token('POST', '/connect/:provider/held/bind', 'binds a held connection; needs the held id'),
-]);
+/** @typedef {import('../../../lib/public-routes.js').PublicRow} PublicRow */
 
 /**
  * The path-scoped middleware (`app.use('/x', fn)`) the live app mounts, audited once. A middleware
@@ -132,6 +48,37 @@ export const KNOWN_MOUNTS = Object.freeze([
   { path: '/api/proxy/runner', name: 'authenticateProxyToken', reason: 'the runner mount\'s bearer check' },
   { path: '/api/proxy/runner', name: 'requireGrantMiddleware', reason: 'the runner mount\'s take-grant check' },
   { path: '/t', name: '<anonymous>', reason: 'the guest page\'s header middleware (routes/task-share.js)' },
+]);
+
+/** The signed-out gate's layer label (lib/public-routes.js `signedOutGate`, mounted in server.js). */
+export const GATE_LAYER = 'signedOutGate';
+
+/**
+ * The app's top-level layers that run BEFORE the signed-out gate, in order, audited once (LIN-4683).
+ * The gate needs the session, so the layers that build it come first; everything mounted after the
+ * gate cannot answer a signed-out request for a path the public list does not name. A layer here
+ * can, so a new one fails the census until it is listed with what it answers. Labels are
+ * `layerLabel`'s (tests/unit/helpers/route-census-hook.mjs); the census boots production, so the
+ * NODE_ENV=test seams (routes/test.js and its two body parsers, also before the gate) are not here.
+ *
+ * @type {readonly {label: string, reason: string}[]}
+ */
+export const PRE_GATE_LAYERS = Object.freeze([
+  { label: 'query', reason: 'Express\'s own: parses the query string; never answers' },
+  { label: 'expressInit', reason: 'Express\'s own: sets up req and res; never answers' },
+  { label: 'route GET /health', reason: 'the deploy healthcheck, above the HTTPS redirect on purpose (LIN-1691); a public row, so the census checks it' },
+  { label: '<anonymous>', reason: 'the production HTTPS redirect (server.js): answers only with a 301 to the same URL on https' },
+  { label: '<anonymous>', reason: 'hstsHeader (lib/response-headers.js): sets a header; never answers' },
+  { label: 'router', reason: 'the vendor assets router (lib/vendor-assets.js): browser libraries and shared lib/ leaves at fixed paths, each an `asset` row the census checks' },
+  { label: 'serveStatic', reason: 'express.static over public/: outside the gate by design; the census checks public/ holds only code and assets' },
+  { label: '<anonymous>', reason: 'defaultCacheControl (lib/response-headers.js): sets a header; never answers' },
+  { label: '<anonymous>', reason: 'securityHeaders (lib/security-headers.js): sets headers on HTML; never answers' },
+  { label: 'urlencodedParser', reason: 'body parser; answers only a malformed body (400) with no handler run' },
+  { label: 'jsonParser', reason: 'body parser; answers only a malformed or oversized body (400/413) with no handler run' },
+  { label: 'session', reason: 'express-session: loads the session the gate reads' },
+  { label: 'hydrateConnections', reason: 'fills the session\'s Connection side-table (lib/connection-credential.js); never answers' },
+  { label: 'frameViewerContext', reason: 'binds the request\'s viewer for the public frame (lib/components/frame.js); never answers' },
+  { label: 'ensurePATSession', reason: 'PAT auto-login (lib/pat-session.js): local development only, refused at production boot (LIN-4073); signs in before the gate, never answers' },
 ]);
 
 /**
@@ -199,9 +146,14 @@ export function refusalOf({ status, location = '', setsSession = false }) {
  * @returns {{undecided: string[], stale: string[], answering: string[], newMounts: string[], staleMounts: string[]}}
  */
 export function compareCensus({ live, liveMounts = [], answers, table = PUBLIC_ROUTES, mounts = KNOWN_MOUNTS }) {
-  const rows = new Set(table.filter(r => !r.refuses).map(keyOf));
-  const refusingRows = new Set(table.filter(r => r.refuses).map(keyOf));
+  // A `credential` row is a prefix the gate passes to the route's own bearer check: every live route
+  // under it is checked to refuse a request with no credential, like a `refuses` row (LIN-4683).
+  const credentialRows = table.filter(r => r.kind === 'credential');
+  const exactRows = table.filter(r => r.kind !== 'credential');
+  const rows = new Set(exactRows.filter(r => !r.refuses).map(keyOf));
+  const refusingRows = new Set(exactRows.filter(r => r.refuses).map(keyOf));
   const liveKeys = new Set(live.map(keyOf));
+  const underCredential = (route) => credentialRows.find(row => routePattern(row.path).test(censusUrl(route.path).split('?')[0]));
   const undecided = [];
   const answering = [];
   for (const route of live) {
@@ -210,9 +162,17 @@ export function compareCensus({ live, liveMounts = [], answers, table = PUBLIC_R
     const answer = answers.get(key);
     if (!answer) { undecided.push(`${key}: no row and never probed`); continue; }
     const { refuses, why } = refusalOf(answer);
-    if (!refuses) answering.push(`${key}: ${refusingRows.has(key) ? 'its row says it refuses' : 'no row'}, and a signed-out request got ${why}`);
+    if (refuses) continue;
+    const prefix = underCredential(route);
+    const whose = refusingRows.has(key) ? 'its row says it refuses'
+      : prefix ? `under the credential row ${prefix.path}, so it must refuse a request with no credential`
+        : 'no row';
+    answering.push(`${key}: ${whose}, and a signed-out request got ${why}`);
   }
-  const stale = [...rows, ...refusingRows].filter(k => !liveKeys.has(k)).map(k => `${k}: a row whose route is gone`);
+  const stale = [
+    ...[...rows, ...refusingRows].filter(k => !liveKeys.has(k)).map(k => `${k}: a row whose route is gone`),
+    ...credentialRows.filter(row => !live.some(route => underCredential(route) === row)).map(row => `${keyOf(row)}: a credential row no live route sits under`)
+  ];
   const mountKey = (m) => `${m.name} at ${m.path}`;
   const known = new Set(mounts.map(mountKey));
   const seen = new Set(liveMounts.map(mountKey));
@@ -265,23 +225,6 @@ export function exemptWithoutRow(live, isExempt, table = PUBLIC_ROUTES, values =
  * @returns {string[]} the scanned pages no public GET row covers
  */
 export function scannedWithoutRow(pages, table = PUBLIC_ROUTES) {
-  const patterns = table.filter(r => r.method === 'GET').map(r => patternOf(r.path));
+  const patterns = table.filter(r => r.method === 'GET').map(r => routePattern(r.path));
   return pages.filter(p => !patterns.some(re => re.test(p))).map(p => `${p}: scanned as public but no public GET row covers it`);
-}
-
-/** An Express 4 path pattern as an anchored regexp, for the pattern pieces this table uses. */
-function patternOf(path) {
-  const escape = (text) => text.replace(/[.+^${}()|[\]\\]/g, '\\$&');
-  let src = '';
-  let last = 0;
-  for (const m of path.matchAll(/\/:(\w+)(?:\(([^)]*)\))?(\?)?|\*/g)) {
-    src += escape(path.slice(last, m.index));
-    if (m[0] === '*') src += '.*';
-    else {
-      const body = m[2] ? `(?:${m[2]})` : '[^/]+?';
-      src += m[3] ? `(?:/${body})?` : `/${body}`;
-    }
-    last = m.index + m[0].length;
-  }
-  return new RegExp(`^${src}${escape(path.slice(last))}/?$`, 'i');
 }

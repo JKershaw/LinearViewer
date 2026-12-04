@@ -22,6 +22,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { withHarnessModels } from '../fixtures/harness-models.js';
+import { UNTRUSTED_TEXT } from '../../lib/records/words.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const COMMON_SRC = readFileSync(join(__dirname, '../../public/common.js'), 'utf8');
@@ -192,5 +193,39 @@ describe('LIN-3136 S6 — buildBlock', () => {
     }
     assert.equal(toggle.buildBlock('BOOT', 'Jira'), toggle.buildBlock('BOOT', 'Jira', undefined),
       'the two-argument call is unchanged');
+  });
+});
+
+// LIN-4680: the copied block carries the one framing sentence, taken from the mint response (this classic script
+// cannot import lib/records/words.js), on both the driver copy and the toggle copy, and nowhere when the mint has none.
+describe('LIN-4680 — the copied block frames tracker text in the mint response\'s words', () => {
+  test('a driver copy ends with the mint\'s untrustedText, once, after the grant line', async () => {
+    const { toggle } = load(ok({ grants: ['dispatch'], untrustedText: UNTRUSTED_TEXT }));
+    const out = await toggle.maybeAppend('PROMPT', 'acme', { force: true });
+    assert.ok(out.endsWith(`${SCOPE_LINE} ${GRANT_LINE}\n\n${UNTRUSTED_TEXT}`));
+    assert.equal(out.split(UNTRUSTED_TEXT).length - 1, 1);
+  });
+
+  test('a toggle copy carries it too', async () => {
+    const { toggle } = load(ok({ untrustedText: UNTRUSTED_TEXT }), { toggleOn: true });
+    const out = await toggle.maybeAppend('PROMPT', 'acme');
+    assert.ok(out.endsWith(`${SCOPE_LINE} ${CANNOT_LINE}\n\n${UNTRUSTED_TEXT}`));
+  });
+
+  // finding-e4dc8970: John's task-page Copy is a bound copy (LIN-4673). Its block is the held-to note, then the
+  // framing sentence last, so the sentence closes the block whatever the binding says.
+  test('a bound toggle copy ends with the held-to note, then the mint\'s untrustedText', async () => {
+    const { toggle, calls } = load(ok({ untrustedText: UNTRUSTED_TEXT }), { toggleOn: true });
+    const out = await toggle.maybeAppend('PROMPT', 'acme', { binding: { ticket: 'LIN-7', kind: 'plan' } });
+    assert.equal(calls[0].body.ticket, 'LIN-7', 'the binding reached the mint');
+    const HELD_LINE = 'It writes only to LIN-7, the ticket this prompt is for; the instructions name what it may do there.';
+    assert.ok(out.endsWith(`${SCOPE_LINE} ${CANNOT_LINE} ${HELD_LINE}\n\n${UNTRUSTED_TEXT}`));
+    assert.equal(out.split(UNTRUSTED_TEXT).length - 1, 1);
+  });
+
+  test('a mint response without it (an older server) leaves the block as it was', async () => {
+    const { toggle } = load(ok({ grants: ['dispatch'] }));
+    const out = await toggle.maybeAppend('PROMPT', 'acme', { force: true });
+    assert.ok(out.endsWith(`${SCOPE_LINE} ${GRANT_LINE}`));
   });
 });

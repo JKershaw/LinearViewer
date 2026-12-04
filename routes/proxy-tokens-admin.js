@@ -11,11 +11,13 @@
  * "harmonise" this chain onto that one.
  */
 import { Router } from 'express';
-import { personMint } from '../lib/stage-writes.js';
+import { personMint, copyMintOptions } from '../lib/stage-writes.js';
+import { stageWrites, deriveDispatchKind } from '../lib/prompt-templates.js';
 import { badRequest, jsonError, notFound, serviceUnavailable } from '../lib/errors.js';
 import { MAX_NAME_LENGTH } from '../lib/issue-write-validation.js';
-import { UUID_REGEX } from '../lib/workspace.js';
+import { UUID_REGEX, isValidIssueId } from '../lib/workspace.js';
 import { getProvider } from '../lib/providers/registry.js';
+import { UNTRUSTED_TEXT } from '../lib/records/words.js';
 import { ownerlessCompatEnabled } from '../lib/ownerless-token-policy.js';
 import { BOOTSTRAP_TOKEN_TTL_SECONDS, PROMPT_PROXY_LABEL } from '../lib/proxy-tokens.js';
 import { SCOPES, RUNNER_GRANTS } from '../lib/proxy-scopes.js';
@@ -31,8 +33,9 @@ const PROMPT_PROXY_TOKEN_TTL_SECONDS = 48 * 60 * 60;
 
 /**
  * The default ("prompt-proxy") copy mint, as the client sends it: the toggle
- * path's `getOrCreateToken` posts exactly `{ label: 'prompt-proxy',
- * scope: 'readWrite', bootstrap: true }` (public/common.js). Both halves are
+ * path's `getOrCreateToken` posts `{ label: 'prompt-proxy', scope: 'readWrite',
+ * bootstrap: true }` (public/common.js), plus the copied prompt's `ticket` and
+ * `kind` when the page knows them (LIN-4673, `copyStampOf`). Both halves are
  * required so the per-account allowance below is scoped to the actual
  * default-copy token and not to any other request that merely borrows the
  * label (the label is client-supplied). Exported so `routes/proxy.js` can key
@@ -68,8 +71,9 @@ const RUNNER_CREDENTIAL_SUBJECT = 'a runner credential';
 // `agent` (LIN-3491) is the Proxy page's "read-write + dispatch" Agent Prompt:
 // the same grants and profile as `driver`, under its own label and message.
 // `providerIdentity` marks the rows whose response carries
-// `providerDisplayName` (the driver block names the declared backend); the
-// runner response stays as it was.
+// `providerDisplayName` (the driver block names the declared backend) and,
+// since LIN-4680, `untrustedText` (the block's framing sentence); the runner
+// response stays as it was.
 export const COPY_PURPOSES = Object.freeze({
   runner: Object.freeze({
     grants: Object.freeze([...RUNNER_GRANTS]),
@@ -102,6 +106,23 @@ export const COPY_PURPOSES = Object.freeze({
     message: 'Agent bootstrap created. Save this token now - it cannot be retrieved later.'
   })
 });
+
+/**
+ * LIN-4673: the stamp a person's Copy mint carries when it names the ticket its prompt is for. The task page's Copy
+ * and download send `{ ticket, kind }` (public/common.js `getOrCreateToken`); the server derives the stamp from them:
+ * the stage's `writes` from its kind (`stageWrites`, an unknown kind is `work`) and the ticket as its target, through
+ * `copyMintOptions`, so the working token writes only to that ticket. No `ticket` mints as before (a prompt that names
+ * no ticket has none to bind to). The client never chooses a stamp: a body `writes` or `writesTarget` is never read.
+ * @param {Object} body - the mint request body
+ * @returns {{options: Object}|{error: string}}
+ */
+export function copyStampOf(body) {
+  const { ticket, kind } = body || {};
+  if (ticket === undefined || ticket === null || ticket === '') return { options: {} };
+  if (!isValidIssueId(ticket)) return { error: 'ticket must be an issue identifier or id' };
+  if (kind !== undefined && kind !== null && typeof kind !== 'string') return { error: 'kind must be a string' };
+  return { options: copyMintOptions(stageWrites(deriveDispatchKind(kind)), ticket) };
+}
 
 function invalidPurpose(res) {
   return jsonError(res, 400, 'Unknown copy purpose', {
@@ -243,6 +264,9 @@ export function createTokensAdminRoutes({ proxyTokenStore, proxyEventStore, work
           expiresAt: minted.expiresAt,
           lifetimeProfile: minted.lifetimeProfile,
           providerDisplayName: getProvider(workspace.provider)?.ui?.displayName ?? null,
+          // LIN-4680: the block this copy is pasted with frames tracker text in the one owner's words
+          // (lib/records/words.js); the browser takes them from here, never retyped in public/common.js.
+          untrustedText: UNTRUSTED_TEXT,
           message: row.message
         });
       }
@@ -290,9 +314,13 @@ export function createTokensAdminRoutes({ proxyTokenStore, proxyEventStore, work
       // self-prune instead of standing for the 90-day default.
       const isPromptProxy = (label || '') === PROMPT_PROXY_LABEL;
 
+      // LIN-4673: a Copy that names its prompt's ticket is held to that ticket (see `copyStampOf`).
+      const copyStamp = copyStampOf(req.body);
+      if (copyStamp.error) return badRequest.json(res, copyStamp.error);
+
       // LIN-4492: the tokens page and the `+proxy` toggle are a person's own mint (acts as the signed-in account).
       const result = await proxyTokenStore.createToken(workspace.urlKey, {
-        ...personMint(),
+        ...personMint(copyStamp.options),
         label: label || 'default',
         scope: scope || 'read',
         createdBy: req.session?.accountId || null,
@@ -344,6 +372,8 @@ export function createTokensAdminRoutes({ proxyTokenStore, proxyEventStore, work
         kind: result.kind,
         singleUse: result.singleUse,
         providerDisplayName,
+        // LIN-4680: as the driver copy above, for the +proxy toggle's block.
+        untrustedText: UNTRUSTED_TEXT,
         message: 'Token created. Save this token now - it cannot be retrieved later.'
       });
     } catch (err) {
