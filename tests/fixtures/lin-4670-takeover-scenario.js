@@ -1,8 +1,8 @@
 /**
  * LIN-4670: the takeover scenarios (a fresh root run on a ticket overtakes older waits), as stored history rows, for
  * the replay of `selectSupersededCloses` (tests/unit/lineage-closure.test.js) and the backfill
- * (tests/unit/lineage-close-backfill-lin3365.test.js). The same shapes as the surface witness
- * (tests/unit/lin-4670-superseded-wait.test.js, LIN-4647's shape), which keeps its own copy as written in beat 1.
+ * (tests/unit/lineage-close-backfill.test.js). The same shapes as the surface witness
+ * (tests/unit/lin-4670-superseded-wait.test.js, LIN-4647's shape), which imports these builders.
  *
  * Times are relative to the real clock at import: the step-state rule reads it (15-minute activity).
  */

@@ -49,16 +49,11 @@ import { deriveRunWaiting } from '../../routes/dashboard-run-state.js';
 import { buildRunPayload } from '../../routes/dashboard-feed.js';
 import { runIsWaiting } from '../../lib/run-view.js';
 import { computeSupersededLoopIds } from '../../lib/loop-supersede.js';
+import { TICKET, OWNER, ago, progress, marker, supervisorDoc, workerDoc, lin4647Docs, epicDocs, seedHistory } from '../fixtures/lin-4670-takeover-scenario.js';
 
 const URL_KEY = 'lin-4670';
 const OTHER_KEY = 'lin-4670-other';
-const TICKET = 'LIN-4647';
-const OWNER = 'acct-owner';
 const PEOPLE = [{ accountId: OWNER, name: 'Owner' }];
-const NOW = Date.now();
-/** A time `min` minutes before the test's now: the 15-minute activity rule reads the real clock. */
-const ago = (min) => new Date(NOW - min * 60_000);
-const BLOCKED_TEXT = '[blocked] Waiting for PR #2580 to merge before the next beat.';
 
 const harness = createMangoTmpdir('lin-4670-superseded-');
 let db, store, history, queue, records, writes;
@@ -79,44 +74,6 @@ beforeEach(async () => {
 
 // ─── Rows (the stored history shape) ──────────────────────────────────────────────────────────────────────────
 
-const progress = (step, min, text = 'working on it') => ({ message: text, kind: 'progress', stepId: step, timestamp: ago(min) });
-const marker = (step, min, text) => ({ message: text, stepId: step, timestamp: ago(min) });
-
-function takenDoc(id, { kind, dispatched, issue = TICKET, urlKey = URL_KEY, feedback = [], ...rest }) {
-  const at = new Date(dispatched.getTime() + 30_000);
-  return {
-    _id: id, urlKey, prompt: 'work', promptName: kind, kind, target: 'cli', issueIdentifier: issue, issueUrl: null,
-    dispatchedAt: dispatched, dispatchedBy: OWNER, takenAt: at, resolvedAt: at, status: 'taken', followUpTo: null,
-    reportsTo: null, abort: false, cascade: false, sessionId: null, bookkeeping: null, feedback,
-    expiresAt: new Date('2099-01-01T00:00:00.000Z'), ...rest
-  };
-}
-const supervisorDoc = (id, o) => takenDoc(id, { kind: 'autopilot', stepId: id, passId: id, ...o });
-const workerDoc = (id, sup, o) => takenDoc(id, { kind: 'implementation', reportsTo: sup, sessionId: sup, stepId: id, passId: id, ...o });
-const wakeDoc = (id, sup, o) => takenDoc(id, { kind: 'wake', followUpTo: sup, reportsTo: sup, stepId: sup, ...o });
-
-/** Insert history docs, then store their step values by the rule, as the live store holds them before the take. */
-async function seedHistory(docs) {
-  for (const d of docs) await history.insertOne(d);
-  const byKey = new Map();
-  for (const d of docs) { if (!byKey.has(d.urlKey)) byKey.set(d.urlKey, []); byKey.get(d.urlKey).push(d._id); }
-  for (const [key, ids] of byKey) await recomputeLineageRows(history, key, ids, { wholeStep: true });
-}
-
-/**
- * LIN-4647's shape: the supervisor `old-sup` on the ticket; two workers that ended `[done]`, each waking it; the
- * first wake handed on; the newest wake, filed under the ticket, holds the supervisor's `[blocked]` (two hours ago).
- */
-function lin4647Docs({ urlKey = URL_KEY, issue = TICKET, prefix = 'old' } = {}) {
-  const sup = `${prefix}-sup`;
-  return [
-    supervisorDoc(sup, { urlKey, issue, dispatched: ago(240), feedback: [progress(sup, 239, 'Reading the ticket')] }),
-    workerDoc(`${prefix}-survey`, sup, { urlKey, issue, kind: 'survey-task', dispatched: ago(230), feedback: [progress(`${prefix}-survey`, 225), marker(`${prefix}-survey`, 200, '[done] surveyed')] }),
-    wakeDoc(`${prefix}-wake-1`, sup, { urlKey, issue, dispatched: ago(199), feedback: [progress(sup, 198, 'Dispatching the build')], bookkeeping: { at: ago(148), by: 'closer', reason: 'handed-on' } }),
-    workerDoc(`${prefix}-build`, sup, { urlKey, issue, dispatched: ago(197), feedback: [progress(`${prefix}-build`, 190), marker(`${prefix}-build`, 150, '[done] PR opened')] }),
-    wakeDoc(`${prefix}-wake-2`, sup, { urlKey, issue, dispatched: ago(149), feedback: [progress(sup, 148, 'Reading the build report'), marker(sup, 120, BLOCKED_TEXT)] })
-  ];
-}
 /** The rows of the old supervisor's step that carry no stamp and no own terminal: the ones the take must stamp. */
 const OLD_OPEN_ROWS = ['old-sup', 'old-wake-2'];
 const OLD_RUN_ROWS = ['old-sup', 'old-survey', 'old-wake-1', 'old-build', 'old-wake-2'];
@@ -233,7 +190,7 @@ async function askQuestionOf(run) {
 
 describe('LIN-4647\'s shape: a fresh root run on the ticket ends the old run\'s wait on every surface', () => {
   test('the seeded store is what LIN-4647 saw: the old supervisor\'s step is waiting, on every surface (setup check)', async () => {
-    await seedHistory(lin4647Docs());
+    await seedHistory(history, lin4647Docs({ urlKey: URL_KEY }));
     for (const id of OLD_OPEN_ROWS) assert.equal(await storedStateOf(id), 'waiting', `${id}: stored waiting before the take`);
     const before = waitsOf(await readSurfaces());
     assert.deepEqual(before.proxyWaiting, ['old-sup', 'old-wake-1', 'old-wake-2'], 'proxy shows the step waiting');
@@ -243,7 +200,7 @@ describe('LIN-4647\'s shape: a fresh root run on the ticket ends the old run\'s 
   });
 
   test('taking a fresh autopilot kickoff stamps the old step\'s open rows closed / superseded, on the proxy list', async () => {
-    await seedHistory(lin4647Docs());
+    await seedHistory(history, lin4647Docs({ urlKey: URL_KEY }));
     const fresh = await addAndTake(freshKickoff());
     const { proxyItems } = await readSurfaces();
     for (const id of OLD_OPEN_ROWS) {
@@ -260,7 +217,7 @@ describe('LIN-4647\'s shape: a fresh root run on the ticket ends the old run\'s 
   });
 
   test('every "needs you" surface stops showing the old run: task page sessions, check-ins and header, Runs card, runIsWaiting, Live Console', async () => {
-    await seedHistory(lin4647Docs());
+    await seedHistory(history, lin4647Docs({ urlKey: URL_KEY }));
     await addAndTake(freshKickoff());
     const after = waitsOf(await readSurfaces());
     assert.deepEqual(after, {
@@ -277,7 +234,7 @@ describe('LIN-4647\'s shape: a fresh root run on the ticket ends the old run\'s 
   });
 
   test('an open question the old run asked still shows, answerable, on the task and the run', async () => {
-    await seedHistory(lin4647Docs());
+    await seedHistory(history, lin4647Docs({ urlKey: URL_KEY }));
     const q = await askQuestionOf('old-sup');
     await addAndTake(freshKickoff());
     for (const id of OLD_OPEN_ROWS) assert.equal((await stampOf(id))?.reason, 'superseded', `${id}: stamped (so the question is read over a superseded run)`);
@@ -292,7 +249,7 @@ describe('LIN-4647\'s shape: a fresh root run on the ticket ends the old run\'s 
   });
 
   test('a fresh stage run (kind implementation, no reportsTo, no followUpTo) on the ticket supersedes too', async () => {
-    await seedHistory(lin4647Docs());
+    await seedHistory(history, lin4647Docs({ urlKey: URL_KEY }));
     await addAndTake({ kind: 'implementation', promptName: 'implementation', issueIdentifier: TICKET });
     for (const id of OLD_OPEN_ROWS) assert.equal((await stampOf(id))?.reason, 'superseded', `${id}: stamped`);
   });
@@ -310,7 +267,7 @@ async function assertUntouched(ids = OLD_OPEN_ROWS) {
 
 describe('guards: what a take must not close', () => {
   test('a child with reportsTo the waiting supervisor leaves it waiting', async () => {
-    await seedHistory(lin4647Docs());
+    await seedHistory(history, lin4647Docs({ urlKey: URL_KEY }));
     await addAndTake({ kind: 'implementation', promptName: 'implementation', issueIdentifier: TICKET, reportsTo: 'old-sup' });
     await assertUntouched();
   });
@@ -330,14 +287,14 @@ describe('guards: what a take must not close', () => {
   });
 
   test('a queued fresh run that is cancelled closes nothing', async () => {
-    await seedHistory(lin4647Docs());
+    await seedHistory(history, lin4647Docs({ urlKey: URL_KEY }));
     const added = await store.addItem(URL_KEY, { prompt: 'go', target: 'cli', ...freshKickoff() });
     assert.ok(await store.removeItem(URL_KEY, added._id), 'cancelled');
     await assertUntouched();
   });
 
   test('a followUpTo reply to the old tail resumes the step rather than closing it', async () => {
-    await seedHistory(lin4647Docs());
+    await seedHistory(history, lin4647Docs({ urlKey: URL_KEY }));
     await addAndTake({ kind: 'custom', promptName: 'reply', issueIdentifier: TICKET, followUpTo: 'old-wake-2', stepId: 'old-sup' });
     for (const id of OLD_OPEN_ROWS) assert.equal(await stampOf(id), null, `${id}: not stamped`);
     const view = await store.stepViewOfId(URL_KEY, 'old-sup');
@@ -345,19 +302,19 @@ describe('guards: what a take must not close', () => {
   });
 
   test('a stage-kind follow-up (followUpTo set) on the ticket is not a root run: it closes nothing', async () => {
-    await seedHistory([...lin4647Docs(), workerDoc('older-impl', null, { dispatched: ago(300), reportsTo: null, sessionId: null, feedback: [marker('older-impl', 290, '[done] built')] })]);
+    await seedHistory(history, [...lin4647Docs({ urlKey: URL_KEY }), workerDoc('older-impl', null, { urlKey: URL_KEY, dispatched: ago(300), reportsTo: null, sessionId: null, feedback: [marker('older-impl', 290, '[done] built')] })]);
     await addAndTake({ kind: 'implementation', promptName: 'implementation', issueIdentifier: TICKET, followUpTo: 'older-impl' });
     await assertUntouched();
   });
 
   test('a waiting step on another ticket is untouched', async () => {
-    await seedHistory(lin4647Docs());
+    await seedHistory(history, lin4647Docs({ urlKey: URL_KEY }));
     await addAndTake(freshKickoff('LIN-9999'));
     await assertUntouched();
   });
 
   test('a waiting step in another urlKey is untouched', async () => {
-    await seedHistory(lin4647Docs({ urlKey: OTHER_KEY }));
+    await seedHistory(history, lin4647Docs({ urlKey: OTHER_KEY }));
     await addAndTake(freshKickoff());
     for (const id of OLD_OPEN_ROWS) {
       const d = await history.findOne({ _id: id, urlKey: OTHER_KEY });
@@ -367,22 +324,17 @@ describe('guards: what a take must not close', () => {
   });
 
   test('an epic supervisor waiting via a wake filed under the ticket is untouched (a step\'s ticket is its root row\'s)', async () => {
-    const epic = [
-      supervisorDoc('epic-sup', { issue: 'LIN-4665', dispatched: ago(240), feedback: [progress('epic-sup', 239, 'Planning the epic')] }),
-      workerDoc('epic-child', 'epic-sup', { kind: 'autopilot', dispatched: ago(230), feedback: [progress('epic-child', 225), marker('epic-child', 150, '[done] child finished')] }),
-      // The wake carries the child's ticket under the supervisor's step (lib/dispatch-wake.js).
-      wakeDoc('epic-wake', 'epic-sup', { dispatched: ago(149), feedback: [progress('epic-sup', 148), marker('epic-sup', 120, BLOCKED_TEXT)] })
-    ];
-    await seedHistory(epic);
+    const epic = epicDocs({ urlKey: URL_KEY });
+    await seedHistory(history, epic);
     for (const id of ['epic-sup', 'epic-wake']) assert.equal(await storedStateOf(id), 'waiting', `${id}: waiting before (setup check)`);
     await addAndTake(freshKickoff());
     await assertUntouched(['epic-sup', 'epic-wake']);
   });
 
   test('a supervised re-run under the same supervisor leaves an older worker\'s wait as it is (expected: a sibling never ends a sibling, LIN-1469)', async () => {
-    await seedHistory([
-      supervisorDoc('sup', { dispatched: ago(240), feedback: [progress('sup', 5, 'watching the workers')] }),
-      workerDoc('worker-1', 'sup', { dispatched: ago(200), feedback: [progress('worker-1', 190), marker('worker-1', 120, '[blocked] Which schema do you want?')] })
+    await seedHistory(history, [
+      supervisorDoc('sup', { urlKey: URL_KEY, dispatched: ago(240), feedback: [progress('sup', 5, 'watching the workers')] }),
+      workerDoc('worker-1', 'sup', { urlKey: URL_KEY, dispatched: ago(200), feedback: [progress('worker-1', 190), marker('worker-1', 120, '[blocked] Which schema do you want?')] })
     ]);
     assert.equal(await storedStateOf('worker-1'), 'waiting', 'setup check');
     await addAndTake({ kind: 'implementation', promptName: 'implementation', issueIdentifier: TICKET, reportsTo: 'sup' });
@@ -394,7 +346,7 @@ describe('guards: what a take must not close', () => {
 
 describe('take is safe: the closer never fails a take', () => {
   test('a take whose closer read throws still returns its item, and the closer did run', async () => {
-    await seedHistory(lin4647Docs());
+    await seedHistory(history, lin4647Docs({ urlKey: URL_KEY }));
     const realFind = history.find.bind(history);
     let closerReads = 0;
     history.find = (query, ...rest) => {
@@ -413,7 +365,7 @@ describe('take is safe: the closer never fails a take', () => {
   });
 
   test('a take whose closer write throws still returns its item', async () => {
-    await seedHistory(lin4647Docs());
+    await seedHistory(history, lin4647Docs({ urlKey: URL_KEY }));
     let closerCalls = 0;
     store.closeLineageRows = async () => { closerCalls += 1; throw new Error('closeRows fault (test)'); };
     const added = await store.addItem(URL_KEY, { prompt: 'go', target: 'cli', ...freshKickoff() });
@@ -427,7 +379,7 @@ describe('take is safe: the closer never fails a take', () => {
 
 describe('answer after the stamp', () => {
   test('answering the open question on a superseded run stands the decision and sends one forced follow-up to the old tail', async () => {
-    await seedHistory(lin4647Docs());
+    await seedHistory(history, lin4647Docs({ urlKey: URL_KEY }));
     const q = await askQuestionOf('old-sup');
     await addAndTake(freshKickoff());
     for (const id of OLD_OPEN_ROWS) assert.equal((await stampOf(id))?.reason, 'superseded', `${id}: stamped before the answer`);
@@ -467,7 +419,7 @@ describe('the old run\'s records after the takeover (the real run-records seam)'
 
     // The old run as it ran: taken (its run opened), briefed (the brief carried the person's finding), then blocked.
     // Its wakes carry its run (`passId`), as a wake minted under it does.
-    await seedHistory(lin4647Docs().map(d => (d.kind === 'wake' ? { ...d, passId: 'old-sup' } : d)));
+    await seedHistory(history, lin4647Docs({ urlKey: URL_KEY }));
     await store.runRecords.onTaken(await doc('old-sup'));
     const taskId = (await taskOfTicket(URL_KEY, TICKET)).id;
     const finding = await writes.add({ urlKey: URL_KEY, kind: 'finding', input: { says: 'Keep the old flag.', to: taskId, in: taskId }, by: `person:${OWNER}`, via: 'comment', fixedId: fixedIdOf('finding', 'comment', 'c-4670'), at: ago(200).toISOString() });
@@ -497,7 +449,7 @@ describe('a later resume of the superseded run (the run page does not contradict
     const taskOfTicket = async (urlKey, ticket) => records.ensureTask(urlKey, { identifier: ticket, title: ticket }, { by: 'autopilot' });
     store.runRecords = createRunRecords({ recordsStore: records, taskOfTicket, readRow: (u, id) => store.rowForRunRecords(u, id) });
 
-    await seedHistory(lin4647Docs().map(d => (d.kind === 'wake' ? { ...d, passId: 'old-sup' } : d)));
+    await seedHistory(history, lin4647Docs({ urlKey: URL_KEY }));
     await store.runRecords.onTaken(await doc('old-sup'));
     const q = await askQuestionOf('old-sup');
     await addAndTake(freshKickoff());
@@ -545,7 +497,7 @@ describe('answer after the stamp, through the route and the real factory (beat 4
   test('a superseded run\'s question is answered over HTTP: 200, the decision stands, ONE forced follow-up to the old tail, no RUN_STOPPED', async (t) => {
     const { createQuestionAnswerRoutes } = await import('../../routes/question-answers.js');
     const { createDispatchItem } = await import('../../lib/dispatch-factory.js');
-    await seedHistory(lin4647Docs().map(d => (d.kind === 'wake' ? { ...d, passId: 'old-sup' } : d)));
+    await seedHistory(history, lin4647Docs({ urlKey: URL_KEY }));
     const q = await askQuestionOf('old-sup');
     // The fresh kickoff, through the real factory and the store's take: the take-time closer supersedes the old run.
     const kick = await createDispatchItem({
