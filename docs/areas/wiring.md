@@ -4,6 +4,11 @@ Area notes for `wiring` in the registry. Format and rules: README.md.
 
 ## Lessons
 
+- Production-only safety reads one signal, `lib/deployment-mode.js` (`isProduction`, `isTestMode`, `testRoutesEnabled`),
+  never `NODE_ENV` itself (LIN-4679, LIN-4583). The class grew one site per ticket, and each direct read switched off
+  silently when the mode was unset or misspelt, sealing credentials under the published key. The module refuses an
+  ambiguous mode, and `tests/unit/deployment-mode-guard.test.js` fails on a new direct read: a new check calls the module;
+  a test-mode shortcut moved onto `isTestMode` lowers its census row.
 - A ticket's task is made through one seam, built once in `server.js` (`taskForTicketAt`, LIN-4501) over the checked
   writer (`lib/records/writes.js` `taskOfTicket`) with `askedOf` (`lib/asked-of.js`). The dispatch seat and the take
   fallback share it. A new place that needs a ticket's task calls it; it does not build another `createRecordWrites`,

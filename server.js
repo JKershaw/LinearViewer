@@ -26,6 +26,7 @@ import { MongoSessionStore } from './lib/session-store.js'
 import { readSessionRows, writeSessionContent } from './lib/session-codec.js'
 import { createSessionOptions, resolveSessionSecret, SESSION_TTL_SECONDS } from './lib/session-options.js'
 import { resolveCredentialKey, installCredentialKey, warnIfDefaultCredentialKey } from './lib/credential-envelope.js'
+import { resolveDeploymentMode, isProduction, testRoutesEnabled } from './lib/deployment-mode.js'
 import { ensureCredentialKeyCanary } from './lib/credential-key-canary.js'
 import { UserPreferencesStore, VALID_THEMES, setThemeCookie } from './lib/user-preferences.js'
 import { getWorkspaceOpenRouterKey as resolveOpenRouterKey, getUnattendedOpenRouterKey } from './lib/openrouter-key-resolver.js'
@@ -251,6 +252,10 @@ import { createVendorAssetsRouter } from './lib/vendor-assets.js'
 // Validate required environment variables at startup to fail fast with clear errors
 const oauthEnvVars = ['LINEAR_CLIENT_ID', 'LINEAR_CLIENT_SECRET', 'LINEAR_REDIRECT_URI'];
 
+// NODE_ENV (LIN-4679): resolved first, so an unset or misspelled mode, or a
+// hosted deployment (lib/deployment-mode.js HOSTING_MARKERS) not in production
+// mode, refuses to boot before any other refusal and before the database is
+// touched. Every production-only check below reads lib/deployment-mode.js.
 // SESSION_SECRET (LIN-619): production refuses to start without a real secret.
 // Other environments fall back to the public default, with a warning.
 // LINEAR_ACCESS_TOKEN (LIN-4073): production refuses to start with one set, since
@@ -261,6 +266,7 @@ const oauthEnvVars = ['LINEAR_CLIENT_ID', 'LINEAR_CLIENT_SECRET', 'LINEAR_REDIRE
 let sessionSecret;
 let credentialKey;
 try {
+  resolveDeploymentMode(process.env);
   sessionSecret = resolveSessionSecret(process.env);
   assertNoPATInProduction(process.env);
   credentialKey = resolveCredentialKey(process.env);
@@ -1274,14 +1280,14 @@ app.get('/health', (req, res) => {
 })
 
 // Trust the reverse proxy for X-Forwarded-* headers (required for secure cookies)
-if (process.env.NODE_ENV === 'production') {
+if (isProduction(process.env)) {
   app.set('trust proxy', 1)
 }
 
 // Force HTTPS in production by checking the X-Forwarded-Proto header
 // (set by the reverse proxy)
 app.use((req, res, next) => {
-  if (process.env.NODE_ENV === 'production' && req.headers['x-forwarded-proto'] !== 'https') {
+  if (isProduction(process.env) && req.headers['x-forwarded-proto'] !== 'https') {
     return res.redirect(301, `https://${req.hostname}${req.url}`)
   }
   next()
@@ -1304,10 +1310,11 @@ app.use(defaultCacheControl())
 app.use(securityHeaders())
 app.use(express.urlencoded({ extended: false }))
 // LIN-4024: the seeded Home measure posts a ~3,700-task workspace to the test seed route in one body. Under
-// NODE_ENV=test only that route takes the larger body; every other route keeps the 250kb limit.
-if (process.env.NODE_ENV === 'test') app.use('/test/set-local-session', express.json({ limit: '4mb' }))
+// test routes only (NODE_ENV=test and HARBOUR_TEST_ROUTES=1, LIN-4679) that route takes the larger body; every other
+// route keeps the 250kb limit.
+if (testRoutesEnabled(process.env)) app.use('/test/set-local-session', express.json({ limit: '4mb' }))
 // LIN-4658: a Jira seed past the 2,000 in-progress cap is about 1 MB; the test seam alone takes it.
-if (process.env.NODE_ENV === 'test') app.use('/test/set-jira-session', express.json({ limit: '4mb' }))
+if (testRoutesEnabled(process.env)) app.use('/test/set-jira-session', express.json({ limit: '4mb' }))
 app.use(express.json({ limit: '250kb' }))
 
 // Session middleware configuration: no resave, no session until something is
@@ -1333,7 +1340,9 @@ app.use(frameViewerContext)
 // =============================================================================
 // Test Mode Setup
 // =============================================================================
-if (process.env.NODE_ENV === 'test') {
+// The session-forging /test/* routes mount only on an explicit flag, not on
+// NODE_ENV=test alone (LIN-4679): lib/deployment-mode.js testRoutesEnabled.
+if (testRoutesEnabled(process.env)) {
   // LIN-3798: the fake `test-token` never leaves the process (routes/test.js).
   installTestTokenLinearTransport()
   // dispatchHistoryCollection/proxyEventsCollection/resetKpiCache (LIN-3002):
