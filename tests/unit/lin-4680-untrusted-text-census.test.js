@@ -63,7 +63,7 @@ const CARRIES = {
   '/api/proxy/stack': 'task titles and digest headlines',
   '/api/proxy/issues/:identifier/prompt/:templateKey': 'a generated prompt quoting the ticket',
   '/api/proxy/prompt/:identifier/:templateKey': 'alias of the above',
-  '/api/proxy/issues/:identifier/recommend': 'a generated prompt quoting the ticket',
+  '/api/proxy/issues/:identifier/recommend': 'a generated prompt quoting the ticket: framed by field, and by header on ?format=md',
   '/api/proxy/recommend/:identifier': 'alias of the above',
   '/api/proxy/issues/:identifier/brief': 'the brief quotes the ticket under `## As asked`',
   '/api/proxy/brief/:identifier': 'alias of the above',
@@ -177,6 +177,9 @@ describe('LIN-4680 — the provider reads carry the field and return the text un
     cycles: async () => [{ id: CYCLE, name: HOSTILE }],
     cycleDetail: async (token, id) => ({ id, name: HOSTILE, description: HOSTILE }),
     relations: async (token, id) => ({ id, relations: { nodes: [] }, inverseRelations: { nodes: [] } }),
+    fetchIssueContext: async () => ({
+      issue: { ...issue(), labels: [], url: '' }, parent: null, siblings: [], project: null, children: [], comments: [], attachments: [],
+    }),
   };
   const app = () => buildApp({ provider, resolveProviderAccess: async () => ({ token: 't', reason: 'ok', provider }) });
 
@@ -194,6 +197,13 @@ describe('LIN-4680 — the provider reads carry the field and return the text un
     assert.equal(body.title, HOSTILE);
     assert.equal(body.description, HOSTILE);
     assert.equal(body.comments[0].body, HOSTILE);
+  });
+
+  test('the recommend ?format=md download (bare prompt, no JSON body) carries the header', async () => {
+    const { status, headers, body } = await call(app(), 'GET', '/api/proxy/recommend/LIN-1?kind=plan&format=md');
+    assert.equal(status, 200);
+    assert.ok(String(body).includes(HOSTILE), 'the bare prompt quotes the ticket, which is why it needs the framing');
+    assert.equal(headers.get(UNTRUSTED_TEXT_HEADER), UNTRUSTED_TEXT);
   });
 
   test('the attachment relay names the header in its source (raw bytes have no body field)', () => {

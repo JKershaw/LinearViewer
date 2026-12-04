@@ -30,7 +30,7 @@ import { isHermeticTestToken } from '../lib/should-mock-ai.js';
 import { composeRunBrief, composeTaskBrief } from '../lib/records/run-brief.js';
 import { stageOf } from '../lib/records/brief.js';
 // LIN-4680: a read that returns tracker text (titles, headlines, a prompt quoting the ticket, the brief) says so.
-import { COORDINATOR_STAGE, withUntrustedText } from '../lib/records/words.js';
+import { COORDINATOR_STAGE, withUntrustedText, UNTRUSTED_TEXT, UNTRUSTED_TEXT_HEADER } from '../lib/records/words.js';
 import { TOKEN_ORIGIN, WRITES, proxyAskerOf } from '../lib/stage-writes.js';
 import { readCutOf } from '../lib/components/read-notice.js';
 
@@ -437,6 +437,8 @@ export function createComputeRoutes({
           if (!keepalive.flushed) {
             res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
             res.setHeader('Content-Disposition', `attachment; filename="${buildPromptFilename(rec.identifier, 'recommend')}"`);
+            // LIN-4680: the bare prompt quotes the ticket and has no JSON body to carry the field, so the header frames it.
+            res.setHeader(UNTRUSTED_TEXT_HEADER, UNTRUSTED_TEXT);
           }
           return res.end(rec.prompt || '');
         }
