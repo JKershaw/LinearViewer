@@ -114,6 +114,16 @@ export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspa
       return res.status(400).send(renderErrorPage('Bad Request', 'Invalid workspace ID'))
     }
 
+    // LIN-4640: the named workspace must be one this session holds, on BOTH branches. The
+    // last-workspace branch below used to run before this lookup, so with one workspace in the
+    // session any key at all (another account's, or one nobody holds) tore down the caller's own
+    // workspace: its durable credential, tokens and /t/ links, then the session. The signed-out
+    // route census (tests/unit/lin-4640-signed-out-route-census.test.js) found it.
+    const workspace = getWorkspaceByUrlKey(req.session, req.params.urlKey)
+    if (!workspace) {
+      return res.status(404).send(renderErrorPage('Not Found', 'Workspace not found'))
+    }
+
     // If only one workspace, just logout entirely
     if (removingEndsSession(req.session.workspaces)) {
       // LIN-1507: same treatment as /logout — capture accountId + workspaces
@@ -136,11 +146,6 @@ export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspa
         await releaseConnectionCredential({ connectionStore, ownerCredentialStore, workspace, mode: 'remove', evict: (urlKey) => evictWorkspaceTokenPair(evictWorkspaceToken, urlKey, accountId) })
       }
       return req.session.destroy(() => res.redirect('/'))
-    }
-
-    const workspace = getWorkspaceByUrlKey(req.session, req.params.urlKey)
-    if (!workspace) {
-      return res.status(404).send(renderErrorPage('Not Found', 'Workspace not found'))
     }
 
     // LIN-1507: the session survives this removal (unlike the branch above),
