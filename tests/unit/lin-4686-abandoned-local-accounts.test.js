@@ -294,11 +294,19 @@ const KEEP_CASES = [
     }
   },
   {
-    // Share links carry no expiry (lib/task-share-store.js): live means not revoked.
-    name: 'an unrevoked task share link for its urlKey',
+    // Live means not revoked and not expired; a link with no expiresAt (made before LIN-4676) is live.
+    name: 'an unrevoked task share link for its urlKey with no expiresAt',
     make: async (db) => {
       const a = await makeLocalAccount(db);
       await db.collection('task_share_links').insertOne({ _id: `sl-${a.accountId}`, tokenHash: `h-${a.accountId}`, urlKey: a.urlKey, workspaceId: a.workspaceId, ownerAccountId: a.accountId, issueIdentifier: 'LOCAL-1', createdAt: new Date(), revokedAt: null });
+      return a;
+    }
+  },
+  {
+    name: 'an unrevoked task share link for its urlKey that expires in the future',
+    make: async (db) => {
+      const a = await makeLocalAccount(db);
+      await db.collection('task_share_links').insertOne({ _id: `sl-${a.accountId}`, tokenHash: `h-${a.accountId}`, urlKey: a.urlKey, workspaceId: a.workspaceId, ownerAccountId: a.accountId, issueIdentifier: 'LOCAL-1', createdAt: new Date(), revokedAt: null, expiresAt: FUTURE });
       return a;
     }
   },
@@ -697,6 +705,15 @@ describe('LIN-4686: a failure keeps accounts, and a stopped delete is finished o
     await db.collection('dispatch-tokens').insertOne({ _id: 'dt-x', tokenHash: 'h1', urlKey: a.urlKey, createdBy: a.accountId, createdAt: PAST, expiresAt: PAST });
     await db.collection('proxy-tokens').insertOne({ _id: 'pt-x', tokenHash: 'h2', urlKey: a.urlKey, createdBy: a.accountId, createdAt: PAST, expiresAt: FUTURE, singleUse: true, consumed: true });
     await db.collection('task_share_links').insertOne({ _id: 'sl-x', tokenHash: 'h3', urlKey: a.urlKey, ownerAccountId: a.accountId, createdAt: PAST, revokedAt: PAST });
+    const result = await sweepAbandonedLocalAccounts({ db, now: later() });
+    assert.deepEqual(result.swept, [a.accountId]);
+    assert.deepEqual(await inventoryRowsLeft(db, a), {});
+  });
+
+  test('swept: an unrevoked share link whose expiresAt is in the past reaches nothing (LIN-4676)', async () => {
+    const db = harness.freshDb();
+    const a = await makeLocalAccount(db);
+    await db.collection('task_share_links').insertOne({ _id: 'sl-exp', tokenHash: 'h4', urlKey: a.urlKey, ownerAccountId: a.accountId, createdAt: PAST, revokedAt: null, expiresAt: PAST });
     const result = await sweepAbandonedLocalAccounts({ db, now: later() });
     assert.deepEqual(result.swept, [a.accountId]);
     assert.deepEqual(await inventoryRowsLeft(db, a), {});
