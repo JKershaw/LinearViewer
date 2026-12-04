@@ -2604,7 +2604,7 @@ async function handleUnauthorizedError(workspace, session, teamId, assigneeState
 
   // LIN-1887: no durable record. A non-destructive provider stops at the re-link
   // page. This is the line a Basic-auth Jira workspace lands on (it has no durable
-  // record at all), so LIN-1885's non-destructive guarantee is preserved by the
+  // owner record at all), so LIN-1885's non-destructive guarantee is preserved by the
   // declaration rather than by a hard-coded `provider === 'jira'` branch above.
   // Until LIN-4672 a destructive provider (Linear) removed the workspace here
   // (LIN-1545/LIN-1524: "genuinely disconnected"); it no longer does, see below.
@@ -2612,7 +2612,8 @@ async function handleUnauthorizedError(workspace, session, teamId, assigneeState
   // LIN-4672: a miss here (the read above found no record with a refresh token: absent, or it did not open, or a
   // legacy session with no accountId) is asked of `credentialReadability`, the one owner of that verdict. Unreadable
   // -> the credential notice, workspace kept, nothing deleted (Linear and Jira OAuth alike; a Jira Basic binding
-  // never had a durable record, so `relinkNotice` keeps its generic Basic copy for it). A readable store or a failed
+  // has no owner record, its token lives in its Connection row (decision-15b9423e, LIN-4663), so `relinkNotice`
+  // keeps its API-token Basic copy for it). A readable store or a failed
   // read ('unknown') keeps the pre-LIN-4672 handling below.
   if (await credentialReadability(workspace, session.accountId) === 'unreadable') {
     return sendUnreadableCredentialNotice(workspace, res);

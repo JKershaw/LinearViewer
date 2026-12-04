@@ -542,3 +542,96 @@ describe('the test fixtures seed Jira Basic connection-backed (routes/test.js)',
     assert.equal(res.body.connectionBacked, true);
   });
 });
+
+describe('the Basic guards in lib/connection-credential.js each have a test that goes red without them (review of PR #2599)', () => {
+  const spyOwnerStore = (inner) => {
+    const calls = [];
+    return { calls, store: new Proxy(inner, { get: (t, k) => (typeof t[k] === 'function' ? (...a) => { calls.push(String(k)); return t[k](...a); } : t[k]) }) };
+  };
+  const accessFor = (w, ownerCredentialStore, refreshConnection) => createConnectionAccess({
+    connectionStore: w.stores.connectionStore,
+    ownerCredentialStore,
+    refreshConnection,
+    resolveCanonicalAccountId: async (id) => id,
+    selectOwnerSessionRow,
+    normalizeProvider: (ws) => ws?.provider || 'linear',
+    fingerprintCredential,
+    gate: { shouldAttempt: () => true },
+    lifecycleEventStore: { recordEvent: async () => {} },
+    bufferMs: 60_000,
+  });
+
+  test('(a) a Basic Jira 401 goes through the suspect refresh: null, no OAuth exchange, no owner record read, and the Basic re-link notice', async () => {
+    const { createConnectionRefresher } = await import('../../lib/connection-credential.js');
+    const { relinkNotice } = await import('../../lib/refresh-strategy.js');
+    const w = world();
+    const { b, session } = await linkBasic(w);
+    const spy = spyOwnerStore(w.stores.ownerCredentialStore);
+    let exchanges = 0;
+    const refreshConnection = createConnectionRefresher({
+      connectionStore: w.stores.connectionStore,
+      ownerCredentialStore: spy.store,
+      resolveProvider: () => { exchanges += 1; return null; },
+      resolveExchange: () => { exchanges += 1; return async () => { throw new Error('no OAuth exchange for a Basic token'); }; },
+      refreshAccessToken: async () => { exchanges += 1; throw new Error('no OAuth exchange for a Basic token'); },
+      fetchImpl: async () => { exchanges += 1; throw new Error('no network for a Basic refresh'); },
+      now: () => Date.now(),
+      evict: () => {},
+      lifecycleEventStore: { recordEvent: async () => {} },
+    });
+    const connectionId = `${session.accountId}::jira::${SITE}`;
+    assert.equal(await refreshConnection(connectionId, session.accountId), null, 'the refresher returns null for a Basic row');
+    assert.deepEqual(spy.calls, [], 'no owner-record read');
+    assert.equal(exchanges, 0, 'no OAuth exchange was reached');
+
+    const access = accessFor(w, spy.store, refreshConnection);
+    const suspect = await access.refreshConnectionForSuspect({ urlKey: WS.urlKey, ownerAccountId: session.accountId, provider: 'jira', loadSessions: async () => [] });
+    assert.equal(suspect, null, 'the suspect path gets null for a Basic 401');
+    assert.deepEqual(spy.calls.filter((c) => c !== 'getByConnection'), [], 'only the gate fingerprint may read; nothing refreshes or writes');
+    assert.equal(exchanges, 0);
+
+    const live = await b.load();
+    await hydrateSession(live, { connectionStore: w.stores.connectionStore });
+    const notice = relinkNotice(live.workspaces[0]);
+    assert.equal(notice.title, 'Access Token Invalid');
+    assert.match(notice.message, /Your Jira API token is no longer valid/);
+    assert.doesNotMatch(notice.actionUrl, /\/auth\/jira\/oauth/);
+  });
+
+  test('(b) a Basic Connection row with a stale connection-keyed owner record resolves to the Basic row\'s own token', async () => {
+    const w = world();
+    const { session } = await linkBasic(w);
+    const connectionId = `${session.accountId}::jira::${SITE}`;
+    // What a replaced OAuth grant leaves: an owner record keyed by this Connection holding another token.
+    await w.stores.ownerCredentialStore.putByConnection(connectionId, { provider: 'jira', token: 'STALE-OAUTH-ACCESS', refreshToken: 'STALE-OAUTH-REFRESH', tokenExpiresAt: Date.now() + 3600_000 });
+    const planted = await w.stores.ownerCredentialStore.getByConnection(connectionId);
+    assert.equal(planted?.token, 'STALE-OAUTH-ACCESS', 'the stale record is in place');
+    const rows = await readSessionRows(w.sessions);
+    const access = accessFor(w, w.stores.ownerCredentialStore, async () => { throw new Error('a Basic token is never refreshed'); });
+    const resolved = await access.resolveConnectionBackedAccess({ urlKey: WS.urlKey, ownerAccountId: session.accountId, sessions: rows });
+    assert.equal(resolved?.result?.token, BASIC, 'the Basic row\'s own token, not the record\'s');
+    assert.deepEqual(resolved.result.scope, { email: ME.emailAddress, apiToken: BASIC, site: SITE });
+    assert.equal((await w.stores.connectionStore.readConnectionById(connectionId)).credentials.token, BASIC, 'the row was not repaired from the record');
+  });
+});
+
+describe('LIN-4672 relinkNotice knows a connection-backed Jira binding can be Basic (decision-15b9423e)', () => {
+  test('a Basic binding whose Connection token is sealed for another row draws the API-token notice, never the OAuth door', async () => {
+    const { relinkNotice, RELINK_CAUSE } = await import('../../lib/refresh-strategy.js');
+    const { sealCredential } = await import('../../lib/credential-envelope.js');
+    const { CONNECTIONS_COLLECTION } = await import('../../lib/connection-store.js');
+    const w = world();
+    const { b, session } = await linkBasic(w);
+    const connectionId = `${session.accountId}::jira::${SITE}`;
+    await w.db.collection('connections').updateOne({ _id: connectionId }, { $set: { [CONNECTION_TOKEN_PATH]: sealCredential('not-this-places-secret', { collection: CONNECTIONS_COLLECTION, id: 'some-other-id', field: CONNECTION_TOKEN_PATH }) } });
+    const live = await b.load();
+    assert.equal(await hydrateSession(live, { connectionStore: w.stores.connectionStore }), 1);
+    const workspace = live.workspaces[0];
+    assert.equal(getWorkspaceCallScope(workspace).apiToken, undefined, 'the token does not open');
+    const notice = relinkNotice(workspace, { cause: RELINK_CAUSE.NO_READABLE_CREDENTIAL });
+    assert.equal(notice.title, 'Access Token Invalid');
+    assert.match(notice.message, /Your Jira API token is no longer valid/);
+    assert.equal(notice.actionUrl, '/auth/jira?workspace=acme');
+    assert.doesNotMatch(notice.actionUrl, /\/auth\/jira\/oauth/);
+  });
+});
