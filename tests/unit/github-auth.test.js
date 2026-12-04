@@ -471,7 +471,7 @@ describe('GitHub auth routes', () => {
   // LIN-3424: the GitHub start used to sweep sessions behind an OPTIONAL guard
   // (`sessionStore?.cleanup`), so a leftover call passes every test that omits
   // the store. Hand it a recording store and require zero calls.
-  test('GET /auth/github never sweeps sessions (LIN-3424)', async () => {
+  test('POST /auth/github never sweeps sessions (LIN-3424)', async () => {
     const sessionStore = { calls: [], cleanup: async () => { sessionStore.calls.push('cleanup'); } };
     const router = createGitHubAuthRoutes({ ...withResolver(), provider: fakeProvider(), sessionStore, ...freshAccountStores() });
     const res = makeRes();
@@ -480,7 +480,7 @@ describe('GitHub auth routes', () => {
     assert.deepStrictEqual(sessionStore.calls, []);
   });
 
-  test('GET /auth/github 503s when GitHub App env is not configured', async () => {
+  test('POST /auth/github 503s when GitHub App env is not configured', async () => {
     delete process.env.GITHUB_APP_ID;
     const router = createGitHubAuthRoutes({ ...withResolver(), provider: fakeProvider(), ...freshAccountStores() });
     const handler = getHandler(router, 'post', '/auth/github');
@@ -495,7 +495,7 @@ describe('GitHub auth routes', () => {
   // (getGitHubConfigProblems), so a shape-invalid-but-present key 503s here at
   // the very first gate, never letting the request start down a flow that
   // cannot complete.
-  test('GET /auth/github 503s when GITHUB_APP_PRIVATE_KEY is set but not a valid PEM (LIN-2081 finding 4)', async () => {
+  test('POST /auth/github 503s when GITHUB_APP_PRIVATE_KEY is set but not a valid PEM (LIN-2081 finding 4)', async () => {
     process.env.GITHUB_APP_PRIVATE_KEY = 'not-a-pem';
     const router = createGitHubAuthRoutes({ ...withResolver(), provider: fakeProvider(), ...freshAccountStores() });
     const handler = getHandler(router, 'post', '/auth/github');
@@ -511,7 +511,7 @@ describe('GitHub auth routes', () => {
   // sail past the App-only guard and throw in beginAuth INSIDE session.save,
   // hanging until the platform H12 killed the request at 30s. The complete gate
   // (getMissingGitHubConfig over the full set) now returns a clean 503 up front.
-  test('GET /auth/github 503s (never hangs) on a partial config: App vars set, GITHUB_CLIENT_ID absent (LIN-761)', async () => {
+  test('POST /auth/github 503s (never hangs) on a partial config: App vars set, GITHUB_CLIENT_ID absent (LIN-761)', async () => {
     delete process.env.GITHUB_CLIENT_ID;
     const router = createGitHubAuthRoutes({ ...withResolver(), provider: fakeProvider(), ...freshAccountStores() });
     const handler = getHandler(router, 'post', '/auth/github');
@@ -531,7 +531,7 @@ describe('GitHub auth routes', () => {
   // LIN-761 root cause A — defense-in-depth: even with a complete config, a throw
   // from beginAuth must be caught BEFORE session.save, never escape the async
   // callback. A provider whose beginAuth throws yields a clean 503, not a hang.
-  test('GET /auth/github is throw-safe out of session.save when beginAuth throws (LIN-761)', async () => {
+  test('POST /auth/github is throw-safe out of session.save when beginAuth throws (LIN-761)', async () => {
     let saveCalled = false;
     const throwingProvider = {
       ...fakeProvider(),
@@ -551,7 +551,7 @@ describe('GitHub auth routes', () => {
     assert.equal(saveCalled, false);
   });
 
-  test('GET /auth/github mints state, stores intent server-side, and redirects', async () => {
+  test('POST /auth/github mints state, stores intent server-side, and redirects', async () => {
     const router = createGitHubAuthRoutes({ ...withResolver(), provider: fakeProvider(), ...freshAccountStores() });
     const handler = getHandler(router, 'post', '/auth/github');
     const res = makeRes();
@@ -584,7 +584,7 @@ describe('GitHub auth routes', () => {
     assert.match(res.body, /admin to approve/);
   });
 
-  test('GET /auth/github (add-source) carries a validated viewed-workspace urlKey in the intent', async () => {
+  test('POST /auth/github (add-source) carries a validated viewed-workspace urlKey in the intent', async () => {
     const router = createGitHubAuthRoutes({ ...withResolver(), provider: fakeProvider(), ...freshAccountStores() });
     const handler = getHandler(router, 'post', '/auth/github');
     const res = makeRes();
@@ -595,7 +595,7 @@ describe('GitHub auth routes', () => {
     assert.ok(!res.redirectedTo.includes('acme'));
   });
 
-  test('GET /auth/github (add-source) ignores a malformed workspace query param', async () => {
+  test('POST /auth/github (add-source) ignores a malformed workspace query param', async () => {
     const router = createGitHubAuthRoutes({ ...withResolver(), provider: fakeProvider(), ...freshAccountStores() });
     const handler = getHandler(router, 'post', '/auth/github');
     const res = makeRes();
@@ -1869,7 +1869,7 @@ describe('GitHub auth routes', () => {
     assert.match(res.body, /An unexpected error occurred during GitHub authentication/);
   });
 
-  test('GET /auth/github defaults mode to "new" in the session intent when ?mode is absent [LIN-2397 gap]', async () => {
+  test('POST /auth/github defaults mode to "new" in the session intent when ?mode is absent [LIN-2397 gap]', async () => {
     const router = createGitHubAuthRoutes({ ...withResolver(), provider: fakeProvider(), ...freshAccountStores() });
     const handler = getHandler(router, 'post', '/auth/github');
     const res = makeRes();
@@ -1878,7 +1878,7 @@ describe('GitHub auth routes', () => {
     assert.deepEqual(intentShape(session.oauthIntent), { mode: 'new', provider: 'github' });
   });
 
-  test('GET /auth/github defaults mode to "new" in the session intent when ?mode is garbage [LIN-2397 gap]', async () => {
+  test('POST /auth/github defaults mode to "new" in the session intent when ?mode is garbage [LIN-2397 gap]', async () => {
     const router = createGitHubAuthRoutes({ ...withResolver(), provider: fakeProvider(), ...freshAccountStores() });
     const handler = getHandler(router, 'post', '/auth/github');
     const res = makeRes();

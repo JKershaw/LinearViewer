@@ -6,7 +6,7 @@
  * This file deliberately imports ONLY the flow (not the held-entry module), so
  * it passes on the pre-extraction tree and on the post-extraction tree alike —
  * that is the behaviour-preservation evidence. The extraction must not change
- * which GET /auth/github requests set `intent.fresh`.
+ * which POST /auth/github requests set `intent.fresh`.
  *
  * Run with: node --test tests/unit/lin-3125-phase1-intent-characterization.test.js
  */

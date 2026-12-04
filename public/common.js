@@ -696,7 +696,7 @@ window.settledStatus = settledStatus;
  * @global
  * @param {string} url                       Request URL
  * @param {Object} [opts]                     Passed to fetch (method, headers, body, …) plus:
- * @param {string|false} [opts.on401='/logout'] On a 401, redirect here; `false` opts out
+ * @param {string|false} [opts.on401='/logout'] On a 401, go here; `'/logout'` signs out (a POST, LIN-4682) and lands on `/`; `false` opts out
  *                                            (the error is thrown like any other so the
  *                                            caller can branch on `.status`). Other 401
  *                                            targets are supported (e.g. audit.js → `/`).

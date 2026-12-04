@@ -1865,7 +1865,7 @@ async function initFreeTierStatus() {
   }
   if (!urlKey) return
 
-  // on401:false — a background status fetch must not bounce the page to /logout.
+  // on401:false — a background status fetch must not sign the person out.
   try {
     const data = await window.api(`/workspace/${encodeURIComponent(urlKey)}/api/recommend/status`, { on401: false })
     if (data && data.modelName) updateFooterModel(data.modelName)

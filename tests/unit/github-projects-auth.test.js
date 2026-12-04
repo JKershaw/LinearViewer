@@ -315,7 +315,7 @@ describe('GitHub Projects auth routes', () => {
     assert.deepEqual(row.referents, [{ urlKey, provider: 'github-projects', scope }]);
   }
 
-  test('GET /auth/github-projects 503s when GitHub App env is not configured', async () => {
+  test('POST /auth/github-projects 503s when GitHub App env is not configured', async () => {
     delete process.env.GITHUB_APP_ID;
     const router = createGitHubProjectsAuthRoutes({ ...withResolver(), provider: fakeProvider(), ...freshAccountStores() });
     const handler = getHandler(router, 'post', '/auth/github-projects');
@@ -329,7 +329,7 @@ describe('GitHub Projects auth routes', () => {
   // LIN-2081 review finding 4 — byte-symmetric with github-auth.js: the front
   // gate now uses the WIDER predicate (getGitHubConfigProblems), so a
   // shape-invalid-but-present key 503s at the very first gate.
-  test('GET /auth/github-projects 503s when GITHUB_APP_PRIVATE_KEY is set but not a valid PEM (LIN-2081 finding 4)', async () => {
+  test('POST /auth/github-projects 503s when GITHUB_APP_PRIVATE_KEY is set but not a valid PEM (LIN-2081 finding 4)', async () => {
     process.env.GITHUB_APP_PRIVATE_KEY = 'not-a-pem';
     const router = createGitHubProjectsAuthRoutes({ ...withResolver(), provider: fakeProvider(), ...freshAccountStores() });
     const handler = getHandler(router, 'post', '/auth/github-projects');
@@ -343,7 +343,7 @@ describe('GitHub Projects auth routes', () => {
 
   // LIN-761 — partial config (App vars present, GITHUB_CLIENT_ID absent) returns a
   // clean up-front 503, never hangs in beginAuth. Byte-symmetric with Issues.
-  test('GET /auth/github-projects 503s (never hangs) on a partial config: App vars set, GITHUB_CLIENT_ID absent (LIN-761)', async () => {
+  test('POST /auth/github-projects 503s (never hangs) on a partial config: App vars set, GITHUB_CLIENT_ID absent (LIN-761)', async () => {
     delete process.env.GITHUB_CLIENT_ID;
     const router = createGitHubProjectsAuthRoutes({ ...withResolver(), provider: fakeProvider(), ...freshAccountStores() });
     const handler = getHandler(router, 'post', '/auth/github-projects');
@@ -360,7 +360,7 @@ describe('GitHub Projects auth routes', () => {
 
   // LIN-761 root cause A — throw-safe begin: a throw from beginAuth is caught
   // before session.save, yielding a clean 503 rather than an escaped async throw.
-  test('GET /auth/github-projects is throw-safe out of session.save when beginAuth throws (LIN-761)', async () => {
+  test('POST /auth/github-projects is throw-safe out of session.save when beginAuth throws (LIN-761)', async () => {
     let saveCalled = false;
     const throwingProvider = {
       ...fakeProvider(),
@@ -378,7 +378,7 @@ describe('GitHub Projects auth routes', () => {
     assert.equal(saveCalled, false);
   });
 
-  test('GET /auth/github-projects mints state, stores intent server-side, and redirects', async () => {
+  test('POST /auth/github-projects mints state, stores intent server-side, and redirects', async () => {
     const router = createGitHubProjectsAuthRoutes({ ...withResolver(), provider: fakeProvider(), ...freshAccountStores() });
     const handler = getHandler(router, 'post', '/auth/github-projects');
     const res = makeRes();
@@ -391,7 +391,7 @@ describe('GitHub Projects auth routes', () => {
     assert.ok(!res.redirectedTo.includes('add-source'), 'mode not encoded into opaque state');
   });
 
-  test('GET /auth/github-projects (add-source) carries a validated viewed-workspace urlKey', async () => {
+  test('POST /auth/github-projects (add-source) carries a validated viewed-workspace urlKey', async () => {
     const router = createGitHubProjectsAuthRoutes({ ...withResolver(), provider: fakeProvider(), ...freshAccountStores() });
     const handler = getHandler(router, 'post', '/auth/github-projects');
     const res = makeRes();
@@ -1323,7 +1323,7 @@ describe('GitHub Projects auth routes', () => {
     assert.match(res.body, /An unexpected error occurred during GitHub authentication/);
   });
 
-  test('GET /auth/github-projects defaults mode to "new" in the session intent when ?mode is absent [LIN-2397 gap]', async () => {
+  test('POST /auth/github-projects defaults mode to "new" in the session intent when ?mode is absent [LIN-2397 gap]', async () => {
     const router = createGitHubProjectsAuthRoutes({ ...withResolver(), provider: fakeProvider(), ...freshAccountStores() });
     const handler = getHandler(router, 'post', '/auth/github-projects');
     const res = makeRes();
@@ -1332,7 +1332,7 @@ describe('GitHub Projects auth routes', () => {
     assert.deepEqual(intentShape(session.oauthIntent), { mode: 'new', provider: 'github-projects' });
   });
 
-  test('GET /auth/github-projects defaults mode to "new" in the session intent when ?mode is garbage [LIN-2397 gap]', async () => {
+  test('POST /auth/github-projects defaults mode to "new" in the session intent when ?mode is garbage [LIN-2397 gap]', async () => {
     const router = createGitHubProjectsAuthRoutes({ ...withResolver(), provider: fakeProvider(), ...freshAccountStores() });
     const handler = getHandler(router, 'post', '/auth/github-projects');
     const res = makeRes();
@@ -1386,7 +1386,7 @@ describe('GitHub Projects auth routes', () => {
     assert.match(res.body, /GITHUB_403/, 'the HTTP status is surfaced');
   });
 
-  test('GET /auth/github-projects (add-source) ignores a malformed workspace query param [LIN-2397 gap]', async () => {
+  test('POST /auth/github-projects (add-source) ignores a malformed workspace query param [LIN-2397 gap]', async () => {
     const router = createGitHubProjectsAuthRoutes({ ...withResolver(), provider: fakeProvider(), ...freshAccountStores() });
     const handler = getHandler(router, 'post', '/auth/github-projects');
     const res = makeRes();

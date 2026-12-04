@@ -39,7 +39,7 @@ test.describe('Authentication Flow', () => {
   test('login link exists and points to auth endpoint', async ({ page }) => {
     await page.goto('/');
 
-    // The Linear CTA in the hero is a plain, directly-visible link (LIN-726) —
+    // The Linear CTA in the hero is a plain, directly-visible button (LIN-726; a POST form since LIN-4682) —
     // no expand step, always reachable for keyboard/screen-reader users.
     const loginLink = page.locator('[data-testid="landing-cta-linear"]');
     await expect(loginLink).toBeVisible();
@@ -81,7 +81,7 @@ test.describe('Logout Flow', () => {
     await page.goto(`/test/set-session?urlKey=${workerUrlKey}`);
   });
 
-  test('logout link destroys session and shows landing page', async ({ page, workerUrlKey }) => {
+  test('Sign out destroys session and shows landing page', async ({ page, workerUrlKey }) => {
     await page.goto(`/workspace/${workerUrlKey}/settings/account`);
 
     // Verify we're authenticated (LIN-4566: Settings sits in the frame, whose rail is drawn only for a signed-in person)

@@ -162,7 +162,7 @@ const stubs = (sites = ONE_SITE, bag = TOKEN_BAG) => ({
   '/oauth/token': async () => ({ ok: true, status: 200, json: async () => bag }),
 });
 
-describe('LIN-1887 Step 4 — GET /auth/jira/oauth (begin)', () => {
+describe('LIN-1887 Step 4 — POST /auth/jira/oauth (begin)', () => {
   test('redirects to Atlassian consent, minting an opaque state that carries no intent', async () => {
     const session = makeSession();
     const app = makeApp({ session, store: makeStore(), provider: fakeProvider() });

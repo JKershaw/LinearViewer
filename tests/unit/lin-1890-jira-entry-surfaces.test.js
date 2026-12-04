@@ -139,7 +139,7 @@ describe('LIN-1890 E4 — the preview sign-in path', () => {
       'a half-configured server must not promise a Jira sign-in');
   });
 
-  test('the Linear CTA is nameable on its own (N4 — `nav a.login` is now ambiguous)', () => {
+  test('the Linear CTA is nameable on its own (N4 — `nav .login` is now ambiguous)', () => {
     configureJira();
     const html = renderPreviewSignIn();
     assert.ok(html.includes('data-testid="nav-login-linear"'));

@@ -98,7 +98,7 @@ describe('routes/auth.js — Linear OAuth callback', () => {
   // LIN-3424: the hourly loop (lib/hourly-cleanup.js) is the only trigger for
   // sweeping expired sessions. A sessionStore handed to the router (a stale
   // caller) must never be swept by the sign-in start or the callback.
-  test('GET /auth/linear never sweeps sessions (LIN-3424)', async () => {
+  test('POST /auth/linear never sweeps sessions (LIN-3424)', async () => {
     const sessionStore = { calls: [], cleanup: async () => { sessionStore.calls.push('cleanup'); } };
     const router = createAuthRoutes({ ...withResolver(), provider: fakeProvider(), sessionStore, ...freshAccountStores() });
     const res = makeRes();

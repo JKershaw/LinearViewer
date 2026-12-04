@@ -39,7 +39,7 @@ test.describe('Landing Page', () => {
     // the landing, the frame's named exception, draws no band and no rail.
     await expect(page.locator(SELECTORS.nav.publicBand)).toHaveCount(0);
     await expect(page.locator(SELECTORS.nav.rail)).toHaveCount(0);
-    await expect(page.locator('nav a.login')).toHaveCount(0);
+    await expect(page.locator('nav .login')).toHaveCount(0);
     // The hero carries the directly-reachable Linear sign-in CTA instead.
     const linearCta = page.locator('[data-testid="landing-cta-linear"]');
     await expect(linearCta).toBeVisible();
@@ -141,7 +141,7 @@ test.describe('Landing Page', () => {
     await expect(emailCta).toHaveText('Continue with email');
   });
 
-  test('hero sign-in CTA is a directly reachable link', async ({ page }) => {
+  test('hero sign-in CTA is a directly reachable button', async ({ page }) => {
     await page.goto('/');
     const linearCta = page.locator('[data-testid="landing-cta-linear"]');
     await expect(linearCta).toBeVisible();

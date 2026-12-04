@@ -29,7 +29,7 @@ import { createJiraAuthRoutes } from '../../routes/jira-auth.js';
 import { createGitHubAuthRoutes } from '../../routes/github-auth.js';
 import { createGitHubProjectsAuthRoutes } from '../../routes/github-projects-auth.js';
 import { POST_ONLY_PATHS, isPostOnlyUrl, renderActionControl } from '../../lib/components/post-only.js';
-import { continueActionFor } from '../../lib/post-only-routes.js';
+import { continueActionFor, servePostOnly } from '../../lib/post-only-routes.js';
 import { renderLandingHero } from '../../lib/components/landing-hero.js';
 import { renderPreviewSignIn } from '../../lib/components/navbar.js';
 import { renderPublicFrame, frameViewer } from '../../lib/components/frame.js';
@@ -325,5 +325,14 @@ describe('a door this server has not configured (LIN-4682)', () => {
       for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
       await new Promise(resolve => server.close(resolve));
     }
+  });
+});
+
+describe('the paths are listed once (LIN-4682 leftovers)', () => {
+  test('servePostOnly refuses a path POST_ONLY_PATHS does not list, so no page draws its control as a link', () => {
+    const router = express.Router();
+    const words = { title: 't', subtitle: 's', button: 'b', testid: 'x' };
+    assert.throws(() => servePostOnly(router, '/auth/unlisted', () => {}, words), /not in POST_ONLY_PATHS/);
+    for (const path of POST_ONLY_PATHS) assert.doesNotThrow(() => servePostOnly(express.Router(), path, () => {}, words), path);
   });
 });

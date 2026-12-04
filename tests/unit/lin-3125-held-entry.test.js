@@ -3,7 +3,7 @@
  *
  * Covers the approved plan's §D-F1/F2/F9 entry obligations:
  *   - the four approved emitters call `withHeldMarker` (pin + source scan);
- *   - `GET /auth/github` captures a MARKED request (D11 on, authorized held
+ *   - `POST /auth/github` captures a MARKED request (D11 on, authorized held
  *     connection) into the server-side `heldEntry` + picker redirect, and falls
  *     through BYTE-IDENTICALLY to today's authorize redirect for every other
  *     request (the F1 marker-isolation class);
