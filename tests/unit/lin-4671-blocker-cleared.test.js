@@ -245,6 +245,16 @@ describe('the last declared blocker\'s terminal write ends the blocked ticket\'s
     for (const id of OPEN_ROWS) assert.equal((await stampOf(id))?.reason, 'blocker-cleared');
   });
 
+  test('the written blocker B counts as terminal whatever a lagging read of C still says of it', async () => {
+    await seedC();
+    // The tracker has not caught up: it keeps B `started` in C's relations while the write's payload says `completed`.
+    const t = tracker({ blocks: [['LIN-B', C]], states: { 'LIN-B': 'started' } });
+    const out = await closer()({ urlKey: URL_KEY, written: { id: 'id-LIN-B', identifier: 'LIN-B', state: { type: 'completed' } }, readRelations: t.readRelations });
+    assert.equal(t.states['LIN-B'], 'started', 'setup: the tracker still reads B as started');
+    assert.deepEqual(out.blockerCleared.cleared, [C]);
+    for (const id of OPEN_ROWS) assert.equal((await stampOf(id))?.reason, 'blocker-cleared', `${id}: closed on the write's word, not the lagging read`);
+  });
+
   test('C with an open question on its task does not close', async () => {
     await seedC();
     await askOpenQuestion();
