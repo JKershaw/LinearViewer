@@ -1,14 +1,13 @@
 /**
  * LIN-1887 Steps 3–6 and 9 — the Jira OAuth 3LO auth shape.
  *
- * Everything here is REAL for the wiring and says nothing about whether
- * Atlassian accepts the request. No live Atlassian OAuth app exists (D3), so
- * every claim about Atlassian's RUNTIME behaviour — the consent round-trip, the
- * token response shape and actual `expires_in`, that refresh tokens rotate as
- * documented, the `accessible-resources` payload, and that
- * `/ex/jira/{cloudId}/rest/api/3/...` accepts a Bearer token identically to the
- * tenant REST base — is doc-derived and unobserved. These tests pin what Harbour
- * SENDS and how it stores what comes back.
+ * Everything here is REAL for the wiring and fakes Atlassian's side. What
+ * Atlassian does at runtime is recorded in lib/providers/jira/oauth.js ("Runtime
+ * contract"): the consent round-trip, the token response shape,
+ * `accessible-resources` and the `/ex/jira/{cloudId}` Bearer read were seen on
+ * production (LIN-1947); refresh-token rotation and the real `expires_in` were
+ * not, and stay as Atlassian documents them. These tests pin what Harbour SENDS
+ * and how it stores what comes back.
  */
 import { test, describe, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert';

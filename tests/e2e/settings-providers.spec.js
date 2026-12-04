@@ -81,7 +81,8 @@ test.describe('Settings — Providers section (LIN-634)', () => {
   // It stops at Harbour's own redirect to the Atlassian consent URL and contacts
   // nothing: `isJiraOAuthConfigured` is a presence check, so the placeholder
   // JIRA_* vars in playwright.config.js are enough to prove reachability. What
-  // happens after that redirect is unobserved until a real app exists (D3).
+  // happens after that redirect is Atlassian's, not this spec's (see the
+  // "Runtime contract" in lib/providers/jira/oauth.js for what was seen live).
   test('the Jira OAuth option is reachable from Settings without a hand-typed URL (LIN-1887)', async ({ page }) => {
     const oauthBtn = page.locator('[data-testid="settings-provider-add-btn-jira-oauth"]')
     await expect(oauthBtn).toBeVisible()

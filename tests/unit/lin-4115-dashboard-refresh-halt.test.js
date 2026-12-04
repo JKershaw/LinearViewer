@@ -69,7 +69,6 @@ async function refresh({ workspaceHaltStore, haltReadTimeoutMs, featureFlags = O
     getFeatureFlags: () => ({}),
     homeRowStates: async () => null,
     resolveRunControls: async () => featureFlags,
-    getProviderForWorkspace: () => ({ supports: () => false }),
     ...(workspaceHaltStore !== undefined ? { workspaceHaltStore } : {}),
     ...(haltReadTimeoutMs !== undefined ? { haltReadTimeoutMs } : {})
   };

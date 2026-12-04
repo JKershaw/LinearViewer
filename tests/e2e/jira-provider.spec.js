@@ -243,9 +243,8 @@ test.describe('Jira provider — empty project', () => {
 // entry route IS driven as HTTP elsewhere — this server is Jira-OAuth-configured
 // (playwright.config.js), so `landing.spec.js` asserts `/auth/jira/oauth?mode=new`
 // → 302 to Atlassian and `settings-providers.spec.js` asserts the add-source
-// leg. What genuinely has no e2e coverage is the CALLBACK: the code→token
-// exchange has no stub seam, so the bootstrap round trip is unit-proven only.
-// That is a real harness limitation, not a config one.
+// leg. The CALLBACK is driven as real HTTP further down (LIN-2001), against
+// the in-process fake of Atlassian, not Atlassian itself.
 // ---------------------------------------------------------------------------
 test.describe('LIN-1890 — a Jira-only session on an OAuth binding', () => {
   test.beforeEach(async ({ page }) => {
@@ -409,7 +408,7 @@ test.describe('Jira provider — browser write lane (LIN-1942)', () => {
 //
 // Every other Jira OAuth spec in this repo (settings-providers.spec.js,
 // landing.spec.js) stops at the begin leg's 302 to Atlassian's consent
-// screen — no live Atlassian app exists (D3). The callback
+// screen: the harness never contacts Atlassian. The callback
 // (`GET /auth/jira/oauth/callback`) and the `mode:'new'` session-bootstrap it
 // drives were previously proven only by unit tests that fake `fetch`
 // (tests/unit/lin-1890-jira-entry-layer.test.js); nothing exercised the
@@ -418,8 +417,8 @@ test.describe('Jira provider — browser write lane (LIN-1942)', () => {
 // (playwright.config.js) points the two direct-fetch call sites in
 // `lib/providers/jira/oauth.js` at the in-process fake Atlassian routes
 // (routes/test.js), so this spec drives begin → callback → dashboard for a
-// zero-Linear `mode=new` session with no live Atlassian app and no other
-// fake HTTP endpoint.
+// zero-Linear `mode=new` session without contacting Atlassian and with no
+// other fake HTTP endpoint.
 //
 // Explicit non-goal: this does not re-prove the unit-tested error branches
 // (`regenerate()` throwing → 500, refresh-token dropped on an error exit,
@@ -753,5 +752,76 @@ test.describe('LIN-4637 — the daily Jira path, end to end', () => {
     await page.goto(`${second}?assignee=all`);
     await page.waitForLoadState('networkidle');
     expect(await runningIds(page)).toContain(WALK_TASK);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// LIN-4644 — "Me" on Jira, through the real sign-in.
+//
+// Jira tells Harbour who signed in: the callback stores `/myself`'s displayName on the account (LIN-4493), and that
+// stored name is Me (server.js canFilterByMeFor / resolveAssigneeSelection). The sign-in fake's `/myself` is Tester
+// (lib/providers/jira/fake-client.js), so the seed gives Tester one unstarted and one started task beside Ada's and
+// Grace's. Before LIN-4644 the Me row did not render on Jira at all (the gate was `supports('viewer')`, false for Jira).
+// It stays in this file with the other sign-in-fake specs, so none of them runs at once.
+// ---------------------------------------------------------------------------
+const TESTER = { accountId: 'fake-account', displayName: 'Tester' };
+const meSeed = {
+  ...dailyPathSeed,
+  issues: [
+    ...dailyPathSeed.issues,
+    walkIssue('20015', 'ENG-15', 'Write the Me release note', TODO, TESTER, ENGINEERING_EPIC),
+    walkIssue('20016', 'ENG-16', 'Pair on the Me filter review', IN_PROGRESS, TESTER, PAYMENTS_EPIC),
+  ],
+};
+
+test.describe('LIN-4644 — "Me" on Jira', () => {
+  test('a person signed in with Jira gets a Me row that shows only their tasks, and is remembered', async ({ page, context }) => {
+    const seeded = await page.request.post('/test/seed-jira-sign-in', { data: { seed: meSeed } });
+    expect(seeded.ok(), await seeded.text()).toBe(true);
+    const begin = await page.request.get('/auth/jira/oauth?mode=new', { maxRedirects: 0 });
+    const state = new URL(begin.headers()['location']).searchParams.get('state');
+    const callback = await page.request.get(`/auth/jira/oauth/callback?code=fake-code&state=${encodeURIComponent(state)}`, { maxRedirects: 0 });
+    expect(callback.status()).toBe(302);
+    const home = callback.headers()['location'];
+    // The per-key reset after the callback (finding-7515d097), as the walk above does.
+    const reset = await page.request.post('/test/reset-session-keys');
+    expect(reset.ok(), await reset.text()).toBe(true);
+
+    // Start from no remembered choice: the sign-in path runs no seed reset.
+    await page.goto(`${home}?assignee=all`);
+    await page.waitForLoadState('networkidle');
+    expect(await runningIds(page)).toEqual(expect.arrayContaining(['ENG-16', WALK_TASK]));
+
+    const meOption = page.locator('#assignee-options .nav-option[data-assignee="me"]');
+    await expect(meOption).toHaveCount(1);
+    await page.locator('#assignee-toggle').click();
+    await meOption.click();
+    await expect(page.locator('#assignee-toggle')).toHaveText('me');
+    await page.waitForLoadState('networkidle');
+    expect(await upNextIds(page)).toEqual(['ENG-15']);
+    expect(await runningIds(page)).toEqual(['ENG-16']);
+
+    // Remembered: a new tab on the bare Home URL still has Me applied.
+    const later = await context.newPage();
+    await later.goto(home);
+    await later.waitForLoadState('networkidle');
+    await expect(later).toHaveURL(new RegExp(`${home}$`));
+    await expect(later.locator('#assignee-toggle')).toHaveText('me');
+    expect(await upNextIds(later)).toEqual(['ENG-15']);
+    expect(await runningIds(later)).toEqual(['ENG-16']);
+
+    // /backlog offers the same Me, applies the remembered choice, and lists only Tester's tasks (its project sections hold
+    // the unstarted work; the started ENG-16 is Home's Running).
+    await later.goto(`${home}backlog`);
+    await later.waitForLoadState('networkidle');
+    await expect(later.locator('#assignee-options .nav-option[data-assignee="me"]')).toHaveCount(1);
+    await expect(later.locator('#assignee-toggle')).toHaveText('me');
+    const backlogIds = await later.locator('[data-testid="issue-line"]').evaluateAll((rows) => rows.map((r) => r.dataset.identifier));
+    expect(backlogIds).toContain('ENG-15');
+    expect(backlogIds.filter((id) => !['ENG-15', 'ENG-16'].includes(id)), `backlog rows ${backlogIds}`).toEqual([]);
+    await later.close();
+
+    // Leave no remembered Me behind for the other sign-in specs on this account.
+    await page.goto(`${home}?assignee=all`);
   });
 });

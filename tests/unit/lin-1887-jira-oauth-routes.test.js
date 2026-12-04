@@ -12,7 +12,8 @@
  *     so a client cannot assert a site the grant does not reach;
  *  4. the binding carries a REAL expiry, not the Phase 1 sentinel.
  *
- * Nothing here proves Atlassian accepts any of it — see D3.
+ * Atlassian is faked here; what has been seen of it live (and what has not:
+ * refresh-token rotation) is recorded in lib/providers/jira/oauth.js.
  *
  * LIN-1890 E1 note: the add-source cases below now pass `mode=add-source`
  * EXPLICITLY. They used to rely on the route hard-coding that mode; the landing

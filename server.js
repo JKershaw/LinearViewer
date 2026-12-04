@@ -2214,11 +2214,13 @@ async function handleTokenRefreshAndRetry(workspace, session, teamId, assigneeSt
  * is lib/dashboard-refresh.js; this passes it the server's own reads, so every caller keeps the same signature.
  */
 async function renderDashboardAfterRefresh(workspace, session, teamId, assigneeState, openRouterSource, res) {
+  // LIN-4644: the refresh offers Me by the same rule as the page it replaces (canFilterByMeFor), read as this session.
+  const canFilterByMe = await canFilterByMeFor({ session, workspace }, getProviderForWorkspace(workspace));
   return renderRefreshedDashboard({
-    customPromptsStore, getDeployInfo, getFeatureFlags, getProviderForWorkspace, fetchAndPrepareProjects,
+    customPromptsStore, getDeployInfo, getFeatureFlags, fetchAndPrepareProjects,
     resolveRunControls, homeRowStates, orderIssuesForSwipe, renderPage, writeTaskFacts,
     taskModeStore, accountStore, readFilledRung, workspaceHaltStore
-  }, { workspace, session, teamId, assigneeState, openRouterSource, res });
+  }, { workspace, session, teamId, assigneeState, canFilterByMe, openRouterSource, res });
 }
 
 /**
@@ -3728,8 +3730,17 @@ async function resolveAssigneeChoice(req, workspace, { persist }) {
 }
 
 // LIN-4494: the signed-in person's name as the workspace shows it (lib/workspace-people.js), read by their canonical account.
-// Used by resolveAssigneeSelection's `me` name; a failed read is logged and falls through to the provider's viewer.
-async function storedPersonNameOf(req) {
+// Used by resolveAssigneeSelection's `me` name and by canFilterByMeFor (LIN-4644); a failed read is logged and gives null.
+// LIN-4644: read once per request. Home and /backlog ask twice (is Me offered, and what does it resolve to), so the read's
+// promise is kept on the request object (`req.storedPersonNameRead`) and the second ask reuses it. The refresh passes a bare
+// `{ session, workspace }` object, which is its own request here.
+function storedPersonNameOf(req) {
+  if (!req.storedPersonNameRead) req.storedPersonNameRead = readStoredPersonName(req);
+  return req.storedPersonNameRead;
+}
+
+async function readStoredPersonName(req) {
+  if (!req.session?.accountId) return null;
   try {
     return await storedNameOf({ accountId: req.session.accountId, urlKey: req.workspace.urlKey }, {
       listPeople: listWorkspacePeople,
@@ -3762,6 +3773,12 @@ async function storedPersonNameOf(req) {
  * can't be detected here (no issues are loaded yet); it degrades the same
  * way downstream, in fetchAndPrepareProjects's filter seam.
  *
+ * LIN-4644: on Jira, `me` is the signed-in person's stored sign-in name or
+ * nothing (meIsStoredNameOnly, below): never `viewer()`, whose call scope is
+ * the workspace credential's holder, not the person signed in. The Me row is
+ * offered on exactly the same condition (canFilterByMeFor), so on Jira a
+ * typed `?assignee=me` with no stored name is the only silent degrade left.
+ *
  * @param {import('express').Request} req
  * @param {import('./lib/providers/interface.js').ProviderInterface} provider
  * @param {*} scope - the provider call scope (getWorkspaceCallScope's output)
@@ -3775,14 +3792,19 @@ async function resolveAssigneeSelection(req, provider, scope, rawAssignee = req.
   }
 
   if (rawAssignee === 'me') {
-    if (!provider.supports('viewer')) {
+    const storedNameOnly = meIsStoredNameOnly(provider);
+    if (!storedNameOnly && !provider.supports('viewer')) {
       return { selectedAssignee: 'all', resolvedAssigneeName: null };
     }
     // LIN-4494: the signed-in person's name as the workspace shows it (lib/workspace-people.js) comes before the provider's
-    // viewer, so Home and the other filtered pages read one name. An account with no stored name falls through to the viewer.
+    // viewer, so Home and the other filtered pages read one name. An account with no stored name falls through to the viewer,
+    // except on Jira (LIN-4644), where there is no fallback: the viewer there is the credential holder, not this person.
     if (req.session?.accountId) {
       const stored = await storedPersonNameOf(req);
       if (stored) return { selectedAssignee: 'me', resolvedAssigneeName: stored };
+    }
+    if (storedNameOnly) {
+      return { selectedAssignee: 'all', resolvedAssigneeName: null };
     }
     try {
       const viewer = await provider.viewer(scope);
@@ -3798,6 +3820,24 @@ async function resolveAssigneeSelection(req, provider, scope, rawAssignee = req.
   }
 
   return { selectedAssignee: rawAssignee, resolvedAssigneeName: rawAssignee };
+}
+
+// LIN-4644: the one rule for "Me". On Jira, Me is the signed-in person's stored sign-in name (the displayName Jira gave at
+// sign-in, LIN-4493) or nothing, never `provider.viewer(scope)`: a Jira workspace's call scope is the credential holder's,
+// so a member with no stored name would get the holder's tasks under their own "Me". Every other provider keeps the
+// `supports('viewer')` gate with the stored name first and `viewer()` as the fallback (LIN-2526, LIN-4494), since there
+// the viewer is the person's own credential. These sit inside the resolveAssigneeSelection slice the unit tests run in a
+// vm (they bound it at the next docstring), so they use line comments and call nothing those tests do not stub.
+function meIsStoredNameOnly(provider) {
+  return provider?.name === 'jira';
+}
+
+// LIN-4644: whether the assignee filter offers a Me row. Home, /backlog and the post-401 refresh all ask here, so the
+// refresh offers the same Me the page did. On Jira the row is offered exactly when it can be honoured (a stored name for
+// the signed-in account); an account with none (signed in before LIN-4493) gets no row until its next sign-in.
+async function canFilterByMeFor(req, provider) {
+  if (!meIsStoredNameOnly(provider)) return provider.supports('viewer');
+  return Boolean(await storedPersonNameOf(req));
 }
 
 
@@ -3820,7 +3860,7 @@ app.get('/workspace/:urlKey/', workspaceFromUrl, async (req, res) => {
   const provider = getProviderForWorkspace(workspace);
   const assigneeChoice = await resolveAssigneeChoice(req, workspace, { persist: true });
   const assigneeState = await resolveAssigneeSelection(req, provider, getWorkspaceCallScope(workspace), assigneeChoice);
-  const canFilterByMe = provider.supports('viewer');
+  const canFilterByMe = await canFilterByMeFor(req, provider);
 
   // Determine OpenRouter connection status for the rail's AI status
   const openRouterSource = getOpenRouterSource(req);
@@ -3928,7 +3968,7 @@ app.get('/workspace/:urlKey/backlog', workspaceFromUrl, async (req, res) => {
   const provider = getProviderForWorkspace(workspace);
   const assigneeChoice = await resolveAssigneeChoice(req, workspace, { persist: true });
   const assigneeState = await resolveAssigneeSelection(req, provider, getWorkspaceCallScope(workspace), assigneeChoice);
-  const canFilterByMe = provider.supports('viewer');
+  const canFilterByMe = await canFilterByMeFor(req, provider);
 
   const openRouterSource = getOpenRouterSource(req);
 

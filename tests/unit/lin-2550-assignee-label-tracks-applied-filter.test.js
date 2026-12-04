@@ -134,6 +134,8 @@ function baseContext(calls, appliedAssigneeName, assigneeState) {
     // LIN-4643: the choice the route hands the resolver; the stubbed resolver below decides the state either way.
     resolveAssigneeChoice: async () => undefined,
     resolveAssigneeSelection: async () => assigneeState,
+    // LIN-4644: whether the Me row is offered comes from the one Me rule (server.js canFilterByMeFor); offered here.
+    canFilterByMeFor: async () => true,
     // LIN-4104 D2: the primary route reads the filled run button once per load; a workspace with no dispatch fills Next step.
     readFilledRung: async () => 'next-step', taskModeStore: null, accountStore: null,
     getProviderForWorkspace: () => ({ supports: () => true }),
@@ -176,13 +178,12 @@ async function runRenderDashboardAfterRefresh({ appliedAssigneeName, assigneeSta
     customPromptsStore: base.customPromptsStore,
     getDeployInfo: base.getDeployInfo,
     getFeatureFlags: base.getFeatureFlags,
-    getProviderForWorkspace: base.getProviderForWorkspace,
     fetchAndPrepareProjects: base.fetchAndPrepareProjects,
     resolveRunControls: base.resolveRunControls,
     homeRowStates: base.homeRowStates,
     orderIssuesForSwipe: base.orderIssuesForSwipe,
     renderPage: base.renderPage,
-  }, { workspace, session, teamId: null, assigneeState, openRouterSource: null, res });
+  }, { workspace, session, teamId: null, assigneeState, canFilterByMe: true, openRouterSource: null, res });
   return calls;
 }
 

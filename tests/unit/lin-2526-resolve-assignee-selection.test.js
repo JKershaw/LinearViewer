@@ -5,7 +5,9 @@
  * absent/`all` param means unfiltered, a literal name is passed through
  * as-is (options come from the loaded issue set, never free text), and `me`
  * is capability-gated on `provider.supports('viewer')` then resolved via
- * `provider.viewer(scope)`.
+ * `provider.viewer(scope)`. These providers have no `name`, so they take that
+ * path; Jira's Me (the stored sign-in name only, never `viewer()`) is
+ * tests/unit/lin-4644-me-for-jira.test.js.
  *
  * `me` must degrade SILENTLY to unfiltered — no thrown error, no visible
  * failure page — on two of its three failure paths (provider lacks `viewer`,

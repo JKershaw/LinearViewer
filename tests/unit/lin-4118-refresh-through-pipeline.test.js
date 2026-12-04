@@ -55,7 +55,6 @@ describe('W6 (b): the sign-in refresh renders through the shared pipeline, with 
       customPromptsStore: { list: async () => [] },
       getDeployInfo: () => ({ version: 'w6' }),
       getFeatureFlags: () => ({}),
-      getProviderForWorkspace: () => ({ supports: () => false }),
       fetchAndPrepareProjects: async (...args) => { fetchCalls.push(args); return fx; },
       resolveRunControls: async () => ({ runControls: false }),
       homeRowStates: async () => ({ states: new Map(), roots: homeStatesRoots, rulingCount: 0 }),
