@@ -28,6 +28,9 @@
  * to the published test key, whatever the caller holds, so every test runs real
  * encryption under one known key and a developer's own key never seals a
  * fixture. See lib/credential-envelope.js.
+ *
+ * Deployment mode (LIN-4679): NODE_ENV is declared as development when the
+ * caller left it unset, since lib/deployment-mode.js refuses an undeclared mode.
  */
 import { spawn } from 'node:child_process';
 import { availableParallelism } from 'node:os';
@@ -41,6 +44,10 @@ const OPENROUTER_CREDENTIALS = ['OPENROUTER_API_KEY', 'OPENROUTER_FREE_TIER_KEY'
 
 export function unitTestEnv(env) {
   const out = { ...env };
+  // LIN-4679: lib/deployment-mode.js refuses an undeclared NODE_ENV. Unset was
+  // "not production, not test" at every site, which is development; a caller's
+  // declared mode is kept.
+  if (!out.NODE_ENV) out.NODE_ENV = 'development';
   for (const name of OPENROUTER_CREDENTIALS) out[name] = '';
   out[CREDENTIAL_KEY_ENV] = TEST_CREDENTIAL_KEY;
   return out;

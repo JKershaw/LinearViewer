@@ -29,7 +29,8 @@ import { DEFAULT_DOCS_ROOT, FIGURE_TYPES, loadLibrary } from '../lib/library.js'
 import { babyScriptHash } from '../lib/library-baby.js';
 import { renderLibraryDoc, renderLibraryIndex } from '../lib/render-library.js';
 import { isPublicLibraryPath } from '../lib/guest-task-path.js';
-import { publicOrigin, configuredPublicOrigin, isProduction } from '../lib/public-origin.js';
+import { publicOrigin, configuredPublicOrigin } from '../lib/public-origin.js';
+import { isProduction } from '../lib/deployment-mode.js';
 
 /**
  * The HTML CSP: only the shell's inline theme script and the Baby emulator may

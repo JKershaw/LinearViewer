@@ -67,9 +67,10 @@ function makeStore() {
 }
 
 /**
- * Minimal account stores. Real ones, not nulls: `establishAccount` is the same
- * seam Phase 1 uses, and stubbing it out would hide whether the OAuth link
- * resolves to the same Harbour account a Basic link does.
+ * Minimal account stores. Real ones, not nulls: the OAuth lane signs in through
+ * `establishAccount`, and stubbing it out would hide which Harbour account the
+ * link resolves to. (The Basic lane never calls it since LIN-4678; it only reads
+ * the session's account, through `getAccount`.)
  */
 function makeAccountStores() {
   const identities = new Map();
@@ -77,6 +78,8 @@ function makeAccountStores() {
     accountStore: {
       async findAccountByIdentity(provider, scope) { return identities.get(`${provider}:${scope}`) ?? null; },
       async createAccount() { return { _id: 'acct-new' }; },
+      // LIN-4678: `resolveSessionAccount` (the Basic lane) checks the session's account exists.
+      async getAccount(accountId) { return accountId ? { _id: accountId } : null; },
       async linkIdentity(accountId, provider, scope) { identities.set(`${provider}:${scope}`, { _id: accountId }); return { ok: true }; },
       // This fake models no merging, so canonicalization is always a no-op —
       // mirrors AccountStore.resolveCanonicalAccountId's no-mergedInto case.
@@ -382,7 +385,7 @@ describe('LIN-2499 — Jira OAuth consumes the CSRF nonce at flow completion', (
 });
 
 describe('LIN-1887 — the Phase 1 Basic routes are untouched', () => {
-  test('GET /auth/jira still renders the API-token form', async () => {
+  test('GET /auth/jira still renders the API-token form (to a signed-in session, LIN-4678)', async () => {
     const app = makeApp({ session: makeSession(), store: makeStore(), provider: fakeProvider() });
     const res = await request(app, { path: '/auth/jira?workspace=acme' });
     assert.equal(res.status, 200);

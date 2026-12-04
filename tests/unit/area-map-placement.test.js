@@ -52,6 +52,8 @@ describe('code-shape area map placement (LIN-3729)', () => {
     assert.strictEqual(areaOf('lib/proxy-fetch.js'), 'Platform & plumbing');
     assert.strictEqual(areaOf('lib/openrouter-key-resolver.js'), 'Auth, accounts & workspaces');
     assert.strictEqual(areaOf('lib/guest-task-path.js'), 'Auth, accounts & workspaces');
+    // LIN-4683: the public list and the signed-out gate sit beside the exemption predicate, not in the ^lib/ catch-all.
+    assert.strictEqual(areaOf('lib/public-routes.js'), 'Auth, accounts & workspaces');
     assert.strictEqual(areaOf('lib/vendor-assets.js'), 'Platform & plumbing'); // LIN-3787
   });
 
@@ -149,5 +151,11 @@ describe('code-shape area map placement (LIN-3729)', () => {
   test('the served formatter leaf lands in front-end pages; the usage-snapshot intake counter lands in Runs & dispatch', () => {
     assert.strictEqual(areaOf('lib/cost-format.js'), 'Front end: server-rendered pages');
     assert.strictEqual(areaOf('lib/usage-snapshot-intake.js'), 'Runs & dispatch');
+  });
+
+  // LIN-4679: the one deployment signal sits in Platform & plumbing beside deploy-info and response-headers, not the
+  // `^lib/` catch-all.
+  test('the deployment-mode signal lands in Platform & plumbing', () => {
+    assert.strictEqual(areaOf('lib/deployment-mode.js'), 'Platform & plumbing');
   });
 });

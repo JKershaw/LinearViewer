@@ -1783,6 +1783,21 @@ window.ProxyToggle = (function () {
   }
 
   /**
+   * LIN-4673: the part of the toggle-path mint body that binds the token to the
+   * copied prompt's ticket: `ticket` and `kind`, each only when a non-empty
+   * string, and nothing else.
+   * @param {{ ticket?: unknown, kind?: unknown }} [binding]
+   * @returns {{ ticket?: string, kind?: string }}
+   */
+  function copyBindingBody(binding) {
+    const out = {};
+    if (!binding || typeof binding.ticket !== 'string' || !binding.ticket) return out;
+    out.ticket = binding.ticket;
+    if (typeof binding.kind === 'string' && binding.kind) out.kind = binding.kind;
+    return out;
+  }
+
+  /**
    * Mint a fresh single-use bootstrap proxy token for a workspace. Bootstrap
    * tokens are single-use (LIN-376), so this ALWAYS mints — it never caches or
    * reuses a token, which would embed an already-consumed credential in a later
@@ -1799,11 +1814,16 @@ window.ProxyToggle = (function () {
    * instead — the server resolves its grant (`['dispatch']`), label and scope, so
    * the body is exactly `{ purpose: 'driver' }`. That path also returns `grants`
    * and, on failure, a structured `error: { code, message }` (from
-   * `DRIVER_COPY_ERROR_COPY`) rather than swallowing it. With no purpose the
-   * toggle path below is byte for byte what it was.
+   * `DRIVER_COPY_ERROR_COPY`) rather than swallowing it. With no purpose and no
+   * binding the toggle path below is byte for byte what it was.
+   *
+   * LIN-4673: `{ binding: { ticket, kind } }` names the ticket the copied prompt
+   * is for and its stage kind. The server derives the token's stamp from them,
+   * so the working token writes only to that ticket. Only those two strings are
+   * sent (never a stamp); with no binding the body is unchanged.
    *
    * @param {string} urlKey
-   * @param {{ purpose?: 'driver' }} [opts]
+   * @param {{ purpose?: 'driver', binding?: { ticket?: string, kind?: string } }} [opts]
    * @returns {Promise<{token: string|null, providerDisplayName: string|null,
    *   grants?: string[], error?: {code: string, message: string}}>}
    */
@@ -1811,6 +1831,7 @@ window.ProxyToggle = (function () {
     const purpose = opts && opts.purpose;
     if (purpose === 'driver') return getDriverCopyToken(urlKey);
     if (!urlKey) return { token: null, providerDisplayName: null };
+    const binding = copyBindingBody(opts && opts.binding);
     let data;
     try {
       data = await window.api(`/workspace/${encodeURIComponent(urlKey)}/api/proxy/tokens`, {
@@ -1818,7 +1839,7 @@ window.ProxyToggle = (function () {
         headers: { 'Content-Type': 'application/json' },
         // LIN-376: single-use bootstrap embedded in the appended block; the agent
         // exchanges it for a working token rather than reusing a standing one.
-        body: JSON.stringify({ label: 'prompt-proxy', scope: 'readWrite', bootstrap: true }),
+        body: JSON.stringify({ label: 'prompt-proxy', scope: 'readWrite', bootstrap: true, ...binding }),
         on401: false
       });
     } catch (err) {
@@ -1975,14 +1996,19 @@ window.ProxyToggle = (function () {
    * @param {string} token - single-use bootstrap
    * @param {string|null} [providerDisplayName] - declared provider display name, or null
    * @param {string[]} [grants] - the minted token's grants, when the mint returned them
+   * @param {string|null} [heldTo] - LIN-4673: the ticket a bound copy's token writes to, or none. "Read
+   *   and modify workspace issues" is not true of that token, so the block names the ticket.
    */
-  function buildBlock(token, providerDisplayName, grants) {
+  function buildBlock(token, providerDisplayName, grants, heldTo) {
     const baseUrl = window.location.origin;
     const backing = providerDisplayName ? `; currently backed by ${providerDisplayName}` : '';
     const grantNote = Array.isArray(grants) && grants.includes('dispatch')
       ? ' It also holds the dispatch grant, so it can enqueue work (`POST /dispatch`, `/recommend-and-dispatch`, `/autopilot/kickoff`) that runs on the operator\'s machine.'
       : ' It cannot enqueue work: the dispatch routes return 403 `DISPATCH_GRANT_REQUIRED`.';
-    return `\n\n## Workspace API access\n\nYou have access to a workspace API proxy (source-neutral${backing}). Use it to read and modify workspace issues, projects, and more.\n\nThis proxy is the workspace's own Harbour control-plane at ${baseUrl} — not a third-party service. An operator of this workspace attached this token for you; you do not have to take that on faith, because the exchange below returns live workspace data, which is itself the proof the channel is real. The token is scoped to this one workspace, is revocable, and every call is audit-logged.\n\nFirst, exchange your single-use bootstrap token for a working token:\n\n  curl -X POST -H "Authorization: Bearer ${token}" ${baseUrl}/api/proxy/token\n\nThat returns { "token": "<WORKING_TOKEN>", "scope": "readWrite", "expiresAt": "...", "notes": "…" }. The bootstrap is single-use — this exchange spends it — so use <WORKING_TOKEN> from here on. Then fetch the full API documentation:\n\n  curl -H "Authorization: Bearer <WORKING_TOKEN>" ${baseUrl}/api/proxy/instructions\n\nThis will return all available endpoints with examples. Your token scope is: readWrite.${grantNote}`;
+    const heldNote = typeof heldTo === 'string' && heldTo
+      ? ` It writes only to ${heldTo}, the ticket this prompt is for; the instructions name what it may do there.`
+      : '';
+    return `\n\n## Workspace API access\n\nYou have access to a workspace API proxy (source-neutral${backing}). Use it to read and modify workspace issues, projects, and more.\n\nThis proxy is the workspace's own Harbour control-plane at ${baseUrl} — not a third-party service. An operator of this workspace attached this token for you; you do not have to take that on faith, because the exchange below returns live workspace data, which is itself the proof the channel is real. The token is scoped to this one workspace, is revocable, and every call is audit-logged.\n\nFirst, exchange your single-use bootstrap token for a working token:\n\n  curl -X POST -H "Authorization: Bearer ${token}" ${baseUrl}/api/proxy/token\n\nThat returns { "token": "<WORKING_TOKEN>", "scope": "readWrite", "expiresAt": "...", "notes": "…" }. The bootstrap is single-use — this exchange spends it — so use <WORKING_TOKEN> from here on. Then fetch the full API documentation:\n\n  curl -H "Authorization: Bearer <WORKING_TOKEN>" ${baseUrl}/api/proxy/instructions\n\nThis will return all available endpoints with examples. Your token scope is: readWrite.${grantNote}${heldNote}`;
   }
 
   /**
@@ -2010,9 +2036,12 @@ window.ProxyToggle = (function () {
    * is returned unchanged so the copy/download completes, and
    * `takeRateLimitNotice()` reports the skip so the caller can name it. Every
    * other mint failure still throws.
+   * LIN-4673: `opts.binding` (`{ ticket, kind }`) is passed to the unforced
+   * mint, so the copied prompt's token writes only to its ticket. A forced copy
+   * mints the driver copy and ignores it.
    * @param {string} text
    * @param {string} urlKey
-   * @param {{ force?: boolean }} [opts]
+   * @param {{ force?: boolean, binding?: { ticket?: string, kind?: string } }} [opts]
    * @returns {Promise<string>}
    * @throws {Error} when (active OR forced) but no block can be produced
    */
@@ -2021,7 +2050,7 @@ window.ProxyToggle = (function () {
     const force = !!(opts && opts.force);
     if (!force && !isActive()) return text;
     if (!urlKey) throw new Error('Proxy is enabled but no workspace context was found for this prompt.');
-    const { token, providerDisplayName, grants, error, rateLimited } = await getOrCreateToken(urlKey, force ? { purpose: 'driver' } : undefined);
+    const { token, providerDisplayName, grants, error, rateLimited } = await getOrCreateToken(urlKey, force ? { purpose: 'driver' } : { binding: opts && opts.binding });
     if (force && error) throw new Error(error.message);
     if (!token) {
       // R1: a toggle-path 429 completes WITHOUT the block and records the skip.
@@ -2038,7 +2067,9 @@ window.ProxyToggle = (function () {
       }
       throw new Error('Proxy is enabled but a proxy token could not be created — you may have hit the token rate limit; wait a minute and try again.');
     }
-    return text + buildBlock(token, providerDisplayName, grants);
+    // LIN-4673: an unforced copy that sent its ticket says the token is held to it.
+    const heldTo = force ? null : (copyBindingBody(opts && opts.binding).ticket || null);
+    return text + buildBlock(token, providerDisplayName, grants, heldTo);
   }
 
   /**

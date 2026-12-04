@@ -23,8 +23,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { freePort, waitFor } from './helpers/server-boot.js';
-import { PUBLIC_ROUTES, censusUrl } from './lib/signed-out-routes.js';
-import { publicOrigin, isProduction, configuredPublicOrigin, CANONICAL_PUBLIC_ORIGIN } from '../../lib/public-origin.js';
+import { censusUrl } from './lib/signed-out-routes.js';
+import { PUBLIC_ROUTES } from '../../lib/public-routes.js';
+import { publicOrigin, configuredPublicOrigin, CANONICAL_PUBLIC_ORIGIN } from '../../lib/public-origin.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const EVIL = 'evil.example';
@@ -102,9 +103,7 @@ describe('publicOrigin in public-page mode (LIN-4682)', () => {
     assert.strictEqual(publicOrigin(req('h.example'), { env: { NODE_ENV: 'production' } }), 'https://h.example');
   });
 
-  test('isProduction and configuredPublicOrigin read only their env', () => {
-    assert.strictEqual(isProduction({ NODE_ENV: 'production' }), true);
-    for (const NODE_ENV of [undefined, 'development', 'test', 'Production']) assert.strictEqual(isProduction({ NODE_ENV }), false, String(NODE_ENV));
+  test('configuredPublicOrigin reads only its env (production is lib/deployment-mode.js, LIN-4679)', () => {
     assert.strictEqual(configuredPublicOrigin({}), null);
     assert.strictEqual(configuredPublicOrigin({ PUBLIC_ORIGIN: 'harbour.cat' }), null, 'an invalid value is none');
     assert.strictEqual(configuredPublicOrigin({ PUBLIC_ORIGIN: 'https://h.example/x' }), 'https://h.example');

@@ -31,7 +31,7 @@ import { freePort, waitFor } from './helpers/server-boot.js';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const REFUSAL = new RegExp(CREDENTIAL_KEY_ENV);
 const randomKey = () => randomBytes(32).toString('base64');
-const keyFrom = (b64) => resolveCredentialKey({ [CREDENTIAL_KEY_ENV]: b64 });
+const keyFrom = (b64) => resolveCredentialKey({ NODE_ENV: 'test', [CREDENTIAL_KEY_ENV]: b64 });
 
 /** Runs `fn` with another key installed, then puts the previous one back. */
 async function withKey(b64, fn) {
@@ -75,10 +75,17 @@ describe('resolveCredentialKey (W4)', () => {
   });
 
   test('outside production an unset or blank key falls back to the development key', () => {
-    for (const env of [{ NODE_ENV: 'test' }, { NODE_ENV: 'development', [CREDENTIAL_KEY_ENV]: '  ' }, {}]) {
+    for (const env of [{ NODE_ENV: 'test' }, { NODE_ENV: 'development', [CREDENTIAL_KEY_ENV]: '  ' }]) {
       const resolved = resolveCredentialKey(env);
       assert.equal(resolved.usedDefault, true);
       assert.equal(resolved.key.toString('base64'), DEV_CREDENTIAL_KEY);
+    }
+  });
+
+  // LIN-4679: an unset or misspelt mode used to land here too, sealing company tokens under the published key.
+  test('an unset or misspelt NODE_ENV is refused, never given the development key (LIN-4679)', () => {
+    for (const env of [{}, { NODE_ENV: '' }, { NODE_ENV: 'Production' }, { NODE_ENV: 'prod', [CREDENTIAL_KEY_ENV]: randomKey() }]) {
+      assert.throws(() => resolveCredentialKey(env), /NODE_ENV/, JSON.stringify(env.NODE_ENV));
     }
   });
 

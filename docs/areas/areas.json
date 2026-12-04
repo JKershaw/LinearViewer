@@ -59,14 +59,14 @@
       "name": "Platform & plumbing",
       "slug": "platform-and-plumbing",
       "match": [
-        "^lib/utils/|^lib/(db-indexes|scheduler|hourly-cleanup|errors|proxy-fetch|async-errors|sse|http-keepalive|loose-json|deploy-info|response-headers|vendor-assets|feature-defaults|read-horizon|secret-scan|mask-secrets|partial-write-error|drop-shares-collection|drop-task-snapshots-collection|drop-brief-recap-caches|expire-ownerless-dispatch-tokens|kpi-page|free-tier-store|plan-allowance|workflow-config|unpriced-models)\\.js$"
+        "^lib/utils/|^lib/(db-indexes|scheduler|hourly-cleanup|errors|proxy-fetch|async-errors|sse|http-keepalive|loose-json|deploy-info|deployment-mode|response-headers|vendor-assets|feature-defaults|read-horizon|secret-scan|mask-secrets|partial-write-error|drop-shares-collection|drop-task-snapshots-collection|drop-brief-recap-caches|expire-ownerless-dispatch-tokens|kpi-page|free-tier-store|plan-allowance|workflow-config|unpriced-models)\\.js$"
       ]
     },
     {
       "name": "Auth, accounts & workspaces",
       "slug": "auth-accounts-and-workspaces",
       "match": [
-        "^routes/(auth|email-auth|github-auth|github-projects-auth|jira-auth|openrouter-auth|provider-auth-routers|account-merge|held-connection)\\.js$|^lib/(account-[^/]*|connection-[^/]*|credential-[^/]*|email-auth|email-availability|email-transport|public-origin|post-only-routes|github-install-flow|held-connection-entry|owner-[^/]*|ownerless-token-policy|pat-session|guest-task-path|openrouter-key-resolver|persist-binding|rejected-credentials|refresh-[^/]*|token-refresh|suspect-credential-refresh|session-store|session-options|user-preferences|workspace|workspace-(?!kpi-stats\\.js)[^/]*|urlkey-holders|wake-credential|session-row-live|session-codec|task-share-access|task-share-store)\\.js$"
+        "^routes/(auth|email-auth|github-auth|github-projects-auth|jira-auth|openrouter-auth|provider-auth-routers|account-merge|held-connection)\\.js$|^lib/(account-[^/]*|connection-[^/]*|credential-[^/]*|email-auth|email-availability|email-transport|public-origin|post-only-routes|github-install-flow|held-connection-entry|owner-[^/]*|ownerless-token-policy|pat-session|guest-task-path|public-routes|openrouter-key-resolver|persist-binding|rejected-credentials|refresh-[^/]*|token-refresh|suspect-credential-refresh|session-store|session-options|user-preferences|workspace|workspace-(?!kpi-stats\\.js)[^/]*|urlkey-holders|wake-credential|session-row-live|session-codec|task-share-access|task-share-store)\\.js$"
       ]
     },
     {

@@ -37,7 +37,7 @@ const randomKey = () => randomBytes(32).toString('base64');
 
 /** Runs `fn` with another key installed, then puts the previous one back. */
 async function withKey(b64, fn) {
-  const previous = installCredentialKey(resolveCredentialKey({ [CREDENTIAL_KEY_ENV]: b64 }));
+  const previous = installCredentialKey(resolveCredentialKey({ NODE_ENV: 'test', [CREDENTIAL_KEY_ENV]: b64 }));
   try { return await fn(); } finally { if (previous) installCredentialKey(previous); }
 }
 

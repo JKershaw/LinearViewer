@@ -195,14 +195,16 @@ test.describe('Settings › Models (LIN-3855)', () => {
     await expect(stateOf(page)).toHaveText('No priced runs')
   })
 
-  test('the retired forms are gone, the Dispatch presets section stays, and the old POSTs write nothing', async ({ page, request }) => {
+  test('the retired forms are gone, the Dispatch presets section stays, and the old POSTs write nothing', async ({ page }) => {
     await openModels(page)
     await expect(page.locator('[data-testid="settings-section-ai-model"]')).toHaveCount(0)
     await expect(page.locator('[data-testid="settings-section-dispatch-defaults"]')).toHaveCount(0)
     await expect(page.locator('[data-testid="settings-section-dispatch-presets"]')).toBeVisible()
 
     for (const path of ['settings/model', 'settings/dispatch-defaults', 'settings/ai-model-overrides']) {
-      const res = await request.post(`/workspace/${urlKey}/${path}`, { form: { modelId: 'anthropic/claude-opus-5', defaultModel: 'x' }, maxRedirects: 0 })
+      // Signed in (the page's session), so a 404 means the route is gone: signed out, the signed-out gate (LIN-4683)
+      // would redirect any POST here before a route could answer.
+      const res = await page.request.post(`/workspace/${urlKey}/${path}`, { form: { modelId: 'anthropic/claude-opus-5', defaultModel: 'x' }, maxRedirects: 0 })
       expect(res.status()).toBe(404)
     }
     await openModels(page)

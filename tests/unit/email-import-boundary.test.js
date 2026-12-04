@@ -7,8 +7,9 @@
  * finds its strongly connected components with Tarjan's algorithm, and
  * asserts:
  *   - no new email module is a member of any import cycle;
- *   - `lib/email-availability.js` has zero imports (a leaf, so the navbar and
- *     settings cycle members can import it without growing the cycle);
+ *   - `lib/email-availability.js` imports only `lib/deployment-mode.js`, which
+ *     itself has zero imports (LIN-4679), so the navbar and settings cycle
+ *     members can import it without growing the cycle;
  *   - `lib/email-auth.js` and `lib/email-transport.js` import no cycle member,
  *     directly or transitively, and nothing beyond their planned imports;
  *   - no cycle member imports an email module other than the leaf predicate
@@ -170,17 +171,20 @@ describe('email import boundary (LIN-1892 N6)', () => {
     }
   });
 
-  test('lib/email-availability.js has zero imports', () => {
+  test('lib/email-availability.js imports only the zero-import lib/deployment-mode.js (LIN-4679)', () => {
     const source = readFileSync(join(ROOT, 'lib/email-availability.js'), 'utf8');
-    assert.deepStrictEqual(importSpecifiers(source), []);
+    assert.deepStrictEqual(importSpecifiers(source), ['./deployment-mode.js']);
     assert.doesNotMatch(source, /\bimport\s*\(/);
+    const leaf = readFileSync(join(ROOT, 'lib/deployment-mode.js'), 'utf8');
+    assert.deepStrictEqual(importSpecifiers(leaf), [], 'lib/deployment-mode.js stays a leaf');
+    assert.doesNotMatch(leaf, /\bimport\s*\(/);
   });
 
-  test('lib/email-transport.js and lib/email-auth.js import only node:crypto and lib/email-availability.js', () => {
+  test('lib/email-transport.js and lib/email-auth.js import only node:crypto, lib/email-availability.js and lib/deployment-mode.js', () => {
     for (const file of ['lib/email-transport.js', 'lib/email-auth.js']) {
       const specs = importSpecifiers(readFileSync(join(ROOT, file), 'utf8'));
       for (const spec of specs) {
-        assert.ok(['node:crypto', './email-availability.js'].includes(spec), `${file} imports ${spec}`);
+        assert.ok(['node:crypto', './email-availability.js', './deployment-mode.js'].includes(spec), `${file} imports ${spec}`);
       }
     }
   });
