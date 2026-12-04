@@ -3652,9 +3652,9 @@ app.use(createRunnerSetupRoutes({ workspaceFromUrl, getOpenRouterSource, getDepl
 app.use(createLiveConsoleRoutes({ workspaceFromUrl, agentStatusStore, dispatchQueueStore, proxyEventStore, getOpenRouterSource, getDeployInfo }))
 
 // Mount ship-journey routes (experimental animated journey map — LIN-1675 P3).
-// fetchWorkspaceIssues is the current-issue-state seam (mirrors createDashboardRoutes'
-// wiring, NOT fetchAndPrepareProjects's project trees — see routes/ship-journey.js).
-app.use(createShipJourneyRoutes({ workspaceFromUrl, reportHistoryStore, fetchWorkspaceIssues, getOpenRouterSource, getDeployInfo }))
+// fetchRawProjects is the current-issue-state seam (LIN-4647: it passes allowCut, so a cut read renders with its notice,
+// where fetchWorkspaceIssues throws past Jira's in-progress cap; its flat `issues`, not the prepared trees — see routes/ship-journey.js).
+app.use(createShipJourneyRoutes({ workspaceFromUrl, reportHistoryStore, fetchRawProjects, getOpenRouterSource, getDeployInfo }))
 
 // The Ship's Biscuit (experimental, LIN-818): flag-gated LLM-set newspaper — a
 // deterministic edition model over the wired event stores + one editor-in-chief
