@@ -42,9 +42,10 @@
  * Uses the same MONGODB_URI / HARBOUR_DATA_DIR convention as server.js and
  * scripts/repair-account-merge-lin2233.js.
  *
- * Usage:
- *   node scripts/revert-connection-backed.js            # dry run (report only)
- *   node scripts/revert-connection-backed.js --execute  # write
+ * Usage (it opens stored credentials, so it needs the deployment's mode and key:
+ * an unset NODE_ENV is refused, LIN-4679, rather than run under the development key):
+ *   NODE_ENV=production CREDENTIAL_ENCRYPTION_KEY=<prod> node scripts/revert-connection-backed.js            # dry run (report only)
+ *   NODE_ENV=production CREDENTIAL_ENCRYPTION_KEY=<prod> node scripts/revert-connection-backed.js --execute  # write
  */
 
 import { MongoClient } from 'mongodb'

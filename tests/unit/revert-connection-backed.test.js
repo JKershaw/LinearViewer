@@ -195,7 +195,7 @@ describe('LIN-3124 T28 — scripts/revert-connection-backed.js', () => {
   test('a database whose key canary was sealed under another key: the script refuses and writes nothing', async () => {
     const { db } = await seed();
     const keyB64 = (byte) => Buffer.alloc(32, byte).toString('base64');
-    const keyOf = (byte) => resolveCredentialKey({ [CREDENTIAL_KEY_ENV]: keyB64(byte) });
+    const keyOf = (byte) => resolveCredentialKey({ NODE_ENV: 'test', [CREDENTIAL_KEY_ENV]: keyB64(byte) });
     const original = installCredentialKey(keyOf(7));
     try {
       await ensureCredentialKeyCanary(db); // sealed under key A

@@ -176,8 +176,10 @@ Node.js 24 or newer is required. `.nvmrc` names the version CI tests (`nvm use` 
 ```bash
 npm install
 npx playwright install   # first-time setup, for E2E tests
-npm start
+npm run dev              # NODE_ENV=development node server.js
 ```
+
+`NODE_ENV` is required: exactly `production`, `development` or `test`. The server refuses to boot when it is unset or misspelt, and a hosted (Railway) deployment must set `production` (LIN-4679, see `docs/architecture/configuration.md`). `npm start` reads it from `.env` or the host.
 
 Visit `http://localhost:3000`. For a local workspace, open `/swipe` and press **+ Local workspace**. For Linear, click **Login with Linear** (or, in PAT mode, you'll be logged in automatically); GitHub and Jira sign-in appear once their variables are set.
 

@@ -26,6 +26,7 @@ import { MongoSessionStore } from './lib/session-store.js'
 import { readSessionRows, writeSessionContent } from './lib/session-codec.js'
 import { createSessionOptions, resolveSessionSecret, SESSION_TTL_SECONDS } from './lib/session-options.js'
 import { resolveCredentialKey, installCredentialKey, warnIfDefaultCredentialKey } from './lib/credential-envelope.js'
+import { resolveDeploymentMode, isProduction, testRoutesEnabled } from './lib/deployment-mode.js'
 import { ensureCredentialKeyCanary } from './lib/credential-key-canary.js'
 import { UserPreferencesStore, VALID_THEMES, setThemeCookie } from './lib/user-preferences.js'
 import { getWorkspaceOpenRouterKey as resolveOpenRouterKey, getUnattendedOpenRouterKey } from './lib/openrouter-key-resolver.js'
@@ -216,6 +217,7 @@ import { TaskShareStore } from './lib/task-share-store.js'
 import { createWorkspaceRemovalRevoker } from './lib/workspace-removal-revocation.js'
 import { createGuestTaskAccess } from './lib/task-share-access.js'
 import { isAuthExemptPath } from './lib/guest-task-path.js'
+import { signedOutGate, refuseSignedOut } from './lib/public-routes.js'
 import { createLiveConsoleRoutes } from './routes/live-console.js'
 import { createShipJourneyRoutes } from './routes/ship-journey.js'
 import { createFlightCompanionRoutes } from './routes/flight-companion.js'
@@ -251,6 +253,10 @@ import { createVendorAssetsRouter } from './lib/vendor-assets.js'
 // Validate required environment variables at startup to fail fast with clear errors
 const oauthEnvVars = ['LINEAR_CLIENT_ID', 'LINEAR_CLIENT_SECRET', 'LINEAR_REDIRECT_URI'];
 
+// NODE_ENV (LIN-4679): resolved first, so an unset or misspelled mode, or a
+// hosted deployment (lib/deployment-mode.js HOSTING_MARKERS) not in production
+// mode, refuses to boot before any other refusal and before the database is
+// touched. Every production-only check below reads lib/deployment-mode.js.
 // SESSION_SECRET (LIN-619): production refuses to start without a real secret.
 // Other environments fall back to the public default, with a warning.
 // LINEAR_ACCESS_TOKEN (LIN-4073): production refuses to start with one set, since
@@ -261,6 +267,7 @@ const oauthEnvVars = ['LINEAR_CLIENT_ID', 'LINEAR_CLIENT_SECRET', 'LINEAR_REDIRE
 let sessionSecret;
 let credentialKey;
 try {
+  resolveDeploymentMode(process.env);
   sessionSecret = resolveSessionSecret(process.env);
   assertNoPATInProduction(process.env);
   credentialKey = resolveCredentialKey(process.env);
@@ -1274,14 +1281,14 @@ app.get('/health', (req, res) => {
 })
 
 // Trust the reverse proxy for X-Forwarded-* headers (required for secure cookies)
-if (process.env.NODE_ENV === 'production') {
+if (isProduction(process.env)) {
   app.set('trust proxy', 1)
 }
 
 // Force HTTPS in production by checking the X-Forwarded-Proto header
 // (set by the reverse proxy)
 app.use((req, res, next) => {
-  if (process.env.NODE_ENV === 'production' && req.headers['x-forwarded-proto'] !== 'https') {
+  if (isProduction(process.env) && req.headers['x-forwarded-proto'] !== 'https') {
     return res.redirect(301, `https://${req.hostname}${req.url}`)
   }
   next()
@@ -1304,10 +1311,11 @@ app.use(defaultCacheControl())
 app.use(securityHeaders())
 app.use(express.urlencoded({ extended: false }))
 // LIN-4024: the seeded Home measure posts a ~3,700-task workspace to the test seed route in one body. Under
-// NODE_ENV=test only that route takes the larger body; every other route keeps the 250kb limit.
-if (process.env.NODE_ENV === 'test') app.use('/test/set-local-session', express.json({ limit: '4mb' }))
+// test routes only (NODE_ENV=test and HARBOUR_TEST_ROUTES=1, LIN-4679) that route takes the larger body; every other
+// route keeps the 250kb limit.
+if (testRoutesEnabled(process.env)) app.use('/test/set-local-session', express.json({ limit: '4mb' }))
 // LIN-4658: a Jira seed past the 2,000 in-progress cap is about 1 MB; the test seam alone takes it.
-if (process.env.NODE_ENV === 'test') app.use('/test/set-jira-session', express.json({ limit: '4mb' }))
+if (testRoutesEnabled(process.env)) app.use('/test/set-jira-session', express.json({ limit: '4mb' }))
 app.use(express.json({ limit: '250kb' }))
 
 // Session middleware configuration: no resave, no session until something is
@@ -1333,7 +1341,9 @@ app.use(frameViewerContext)
 // =============================================================================
 // Test Mode Setup
 // =============================================================================
-if (process.env.NODE_ENV === 'test') {
+// The session-forging /test/* routes mount only on an explicit flag, not on
+// NODE_ENV=test alone (LIN-4679): lib/deployment-mode.js testRoutesEnabled.
+if (testRoutesEnabled(process.env)) {
   // LIN-3798: the fake `test-token` never leaves the process (routes/test.js).
   installTestTokenLinearTransport()
   // dispatchHistoryCollection/proxyEventsCollection/resetKpiCache (LIN-3002):
@@ -1390,6 +1400,14 @@ const resolveWorkspaceUrlKey = createWorkspaceUrlKeyResolver({
 })
 
 app.use(createEnsurePATSession({ accountStore, accountWorkspaceStore, resolveWorkspaceUrlKey, workspaceStore }));
+
+// LIN-4683: default-deny for signed-out requests. A request with no signed-in session goes on only
+// if the one public list (lib/public-routes.js, also the signed-out route census's table) names its
+// method and path; any other gets the JSON 401 (API path) or the redirect to / that
+// workspaceFromUrl gives. Every route and root layer below is behind it. It needs the session, so
+// the layers above it (static, parsers, session, hydration, PAT) run first: they are pinned in
+// tests/unit/lib/signed-out-routes.js (PRE_GATE_LAYERS), so a new one fails the census.
+app.use(signedOutGate)
 
 // =============================================================================
 // Token Refresh Middleware
@@ -2851,12 +2869,8 @@ function workspaceFromUrl(req, res, next) {
 
     // Check if user is authenticated (has any workspaces)
     if (!req.session.workspaces || req.session.workspaces.length === 0) {
-      // For API routes, return JSON error
-      if (req.path.includes('/api/')) {
-        return unauthorized.json(res, 'Not authenticated')
-      }
-      // For page routes, redirect to login
-      return res.redirect('/')
+      // The one signed-out answer (shared with signedOutGate): JSON 401 for API, redirect to login for pages
+      return refuseSignedOut(req, res)
     }
 
     // Find workspace in session

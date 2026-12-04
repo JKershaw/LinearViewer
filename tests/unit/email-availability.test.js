@@ -37,14 +37,17 @@ const MATRIX = [
   { name: 'development / none', env: { NODE_ENV: 'development' }, kind: null, step: 'off', warns: false },
   { name: 'test / none', env: { NODE_ENV: 'test' }, kind: null, step: 'off', warns: false },
   { name: 'production / none', env: { NODE_ENV: 'production' }, kind: null, step: 'off', warns: false },
-  { name: 'unset / EMAIL_TRANSPORT=console', env: { EMAIL_TRANSPORT: 'console' }, kind: 'console', step: 'off', warns: false },
-  { name: 'unset / EMAIL_TRANSPORT=console, EMAIL_PROMPT_STEP=on', env: { EMAIL_TRANSPORT: 'console', EMAIL_PROMPT_STEP: 'on' }, kind: 'console', step: 'on', warns: false },
+  // LIN-4679: a dev/test transport needs a declared mode; an undeclared one is refused, not taken as development.
+  { name: 'unset / EMAIL_TRANSPORT=console', env: { EMAIL_TRANSPORT: 'console' }, throws: true },
+  { name: 'unset / EMAIL_TRANSPORT=console, EMAIL_PROMPT_STEP=on', env: { EMAIL_TRANSPORT: 'console', EMAIL_PROMPT_STEP: 'on' }, throws: true },
+  { name: 'development / EMAIL_TRANSPORT=console, EMAIL_PROMPT_STEP=on', env: { NODE_ENV: 'development', EMAIL_TRANSPORT: 'console', EMAIL_PROMPT_STEP: 'on' }, kind: 'console', step: 'on', warns: false },
   { name: 'development / EMAIL_TRANSPORT=console', env: { NODE_ENV: 'development', EMAIL_TRANSPORT: 'console' }, kind: 'console', step: 'off', warns: false },
   { name: 'production / EMAIL_TRANSPORT=console', env: { NODE_ENV: 'production', EMAIL_TRANSPORT: 'console' }, kind: null, step: 'off', warns: true },
   // Not marked "+ warning" in the plan's matrix, but the rule is one rule: an
   // explicit EMAIL_TRANSPORT the resolver can't honour is named at startup.
   { name: 'development / EMAIL_TRANSPORT=capture', env: { NODE_ENV: 'development', EMAIL_TRANSPORT: 'capture' }, kind: null, step: 'off', warns: true },
-  { name: 'unset / EMAIL_TRANSPORT=capture', env: { EMAIL_TRANSPORT: 'capture' }, kind: null, step: 'off', warns: true },
+  { name: 'unset / EMAIL_TRANSPORT=capture', env: { EMAIL_TRANSPORT: 'capture' }, throws: true },
+  { name: 'Production (misspelt) / EMAIL_TRANSPORT=console', env: { NODE_ENV: 'Production', EMAIL_TRANSPORT: 'console' }, throws: true },
   { name: 'test / EMAIL_TRANSPORT=capture', env: { NODE_ENV: 'test', EMAIL_TRANSPORT: 'capture' }, kind: 'capture', step: 'opt-in', warns: false },
   // S2-3 (G3-a): a developer's .env passes these through beside Playwright's
   // command-line EMAIL_TRANSPORT=capture (server.js loads .env under test).
@@ -66,7 +69,7 @@ const MATRIX = [
   { name: 'production / key + from + both origins', env: { NODE_ENV: 'production', RESEND_API_KEY: KEY, EMAIL_FROM: FROM, PUBLIC_ORIGIN: ORIGIN, EMAIL_LINK_ORIGIN: 'https://alias.example' }, kind: 'resend', step: 'on', warns: false },
   { name: 'production / key + from + an invalid PUBLIC_ORIGIN (valid alias is not consulted)', env: { NODE_ENV: 'production', RESEND_API_KEY: KEY, EMAIL_FROM: FROM, PUBLIC_ORIGIN: 'harbour.example', EMAIL_LINK_ORIGIN: ORIGIN }, kind: null, step: 'off', warns: true },
   { name: 'unset / origin only', env: { EMAIL_LINK_ORIGIN: ORIGIN }, kind: null, step: 'off', warns: false },
-  { name: 'unset / EMAIL_TRANSPORT=console + origin', env: { EMAIL_TRANSPORT: 'console', EMAIL_LINK_ORIGIN: ORIGIN }, kind: 'console', step: 'off', warns: false },
+  { name: 'development / EMAIL_TRANSPORT=console + origin', env: { NODE_ENV: 'development', EMAIL_TRANSPORT: 'console', EMAIL_LINK_ORIGIN: ORIGIN }, kind: 'console', step: 'off', warns: false },
   { name: 'production / key + from + EMAIL_TRANSPORT=console', env: { NODE_ENV: 'production', RESEND_API_KEY: KEY, EMAIL_FROM: FROM, EMAIL_TRANSPORT: 'console' }, kind: null, step: 'off', warns: true },
   { name: 'production / EMAIL_TRANSPORT=resend without key + from', env: { NODE_ENV: 'production', EMAIL_TRANSPORT: 'resend' }, kind: null, step: 'off', warns: true },
   { name: 'unset / EMAIL_PROMPT_STEP=on only', env: { EMAIL_PROMPT_STEP: 'on' }, kind: null, step: 'off', warns: false },
@@ -84,6 +87,14 @@ describe('email-availability env matrix', () => {
   for (const row of MATRIX) {
     test(row.name, () => {
       const env = Object.freeze({ ...row.env });
+      if (row.throws) {
+        // LIN-4679: fails closed on an ambiguous mode, at every reader.
+        for (const fn of [resolveEmailTransportKind, isEmailSignInAvailable, resolvePromptStepMode, resolveEmailTransportRefusal]) {
+          assert.throws(() => fn(env), /NODE_ENV/, fn.name);
+        }
+        assert.throws(() => createEmailTransport({ env }), /NODE_ENV/, 'createEmailTransport');
+        return;
+      }
       assert.strictEqual(resolveEmailTransportKind(env), row.kind, 'kind');
       assert.strictEqual(isEmailSignInAvailable(env), row.kind !== null, 'predicate');
       assert.strictEqual(resolvePromptStepMode(env), row.step, 'step mode');
@@ -137,9 +148,10 @@ describe('email-availability', () => {
     }
   });
 
-  test('the source has no import (a leaf: it can never close an import cycle, N6)', () => {
+  test('the source imports only the zero-import deployment-mode leaf (it can never close an import cycle, N6; LIN-4679)', () => {
     const source = readFileSync(SOURCE_PATH, 'utf8');
-    assert.doesNotMatch(source, /^\s*import\b/m);
+    const imports = source.match(/^\s*import\b.*$/gm) || [];
+    assert.deepStrictEqual(imports.map(l => l.trim()), ["import { isProduction, isTestMode } from './deployment-mode.js';"]);
     assert.doesNotMatch(source, /\bimport\s*\(/);
     assert.doesNotMatch(source, /\brequire\s*\(/);
   });
@@ -169,15 +181,15 @@ describe('email link origin (Host-header poisoning guard)', () => {
     assert.match(refusal, /PUBLIC_ORIGIN/);
     assert.match(refusal, /EMAIL_LINK_ORIGIN/);
     assert.match(refusal, /not an http\(s\) URL/);
-    const warning = resolveEmailLinkOriginWarning({ EMAIL_TRANSPORT: 'console', PUBLIC_ORIGIN: 'nope' });
+    const warning = resolveEmailLinkOriginWarning({ NODE_ENV: 'development', EMAIL_TRANSPORT: 'console', PUBLIC_ORIGIN: 'nope' });
     assert.match(warning, /PUBLIC_ORIGIN/);
     assert.match(warning, /EMAIL_LINK_ORIGIN/);
     assert.match(warning, /not an http\(s\) URL/);
   });
 
   test('the link-origin warning: only an unusable origin under a dev/test transport (Resend refuses instead)', () => {
-    assert.strictEqual(resolveEmailLinkOriginWarning({ EMAIL_TRANSPORT: 'console' }), null, 'unset is fine for dev: links only reach the log');
-    assert.match(resolveEmailLinkOriginWarning({ EMAIL_TRANSPORT: 'console', EMAIL_LINK_ORIGIN: 'nope' }), /not an http\(s\) URL/);
+    assert.strictEqual(resolveEmailLinkOriginWarning({ NODE_ENV: 'development', EMAIL_TRANSPORT: 'console' }), null, 'unset is fine for dev: links only reach the log');
+    assert.match(resolveEmailLinkOriginWarning({ NODE_ENV: 'development', EMAIL_TRANSPORT: 'console', EMAIL_LINK_ORIGIN: 'nope' }), /not an http\(s\) URL/);
     assert.match(resolveEmailLinkOriginWarning({ NODE_ENV: 'test', EMAIL_TRANSPORT: 'capture', EMAIL_LINK_ORIGIN: 'nope' }), /not an http\(s\) URL/);
     assert.strictEqual(resolveEmailLinkOriginWarning({ NODE_ENV: 'production', RESEND_API_KEY: KEY, EMAIL_FROM: FROM, EMAIL_LINK_ORIGIN: 'nope' }), null, 'Resend: the refusal reason covers it (no double warning)');
     assert.match(resolveEmailTransportRefusal({ NODE_ENV: 'production', RESEND_API_KEY: KEY, EMAIL_FROM: FROM, EMAIL_LINK_ORIGIN: 'nope' }), /EMAIL_LINK_ORIGIN/);

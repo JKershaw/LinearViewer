@@ -14,6 +14,7 @@
   },
   "scripts": {
     "start": "node server.js",
+    "dev": "NODE_ENV=development node server.js",
     "test": "node scripts/run-unit-tests.mjs tests/unit/*.test.js scripts/eval/eval-dense.test.mjs scripts/code-shape/*.test.mjs && playwright test",
     "test:ui": "playwright test --ui",
     "test:home-shape": "playwright test --config=playwright.perf.config.js",

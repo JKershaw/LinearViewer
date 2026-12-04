@@ -244,9 +244,11 @@ const SITES = [
     }
   },
   {
-    site: 'routes/jira-auth.js:295 (Basic link)', provider: 'linear', id: LIVE.id, urlKey: 'live',
-    async run(world, { conflict }) {
-      const accountId = conflict ? await conflictAccounts(world, { provider: 'jira', scope: MYSELF.accountId }) : await newAccount(world, { provider: 'jira', scope: MYSELF.accountId });
+    // LIN-4678: add-source only, it never touches an identity, so there is no account conflict to refuse; its
+    // refusals (signed out, OAuth-held site, failed conversion) write no row (lin-4678-jira-basic-add-source-only.test.js).
+    site: 'routes/jira-auth.js (Basic link)', provider: 'linear', id: LIVE.id, urlKey: 'live', conflict: null,
+    async run(world) {
+      const accountId = await newAccount(world, null);
       const session = makeSession({ accountId, workspaces: [structuredClone(LIVE)], activeWorkspaceId: LIVE.id });
       const res = makeRes();
       await getHandler(jiraRouter(world), 'post', '/auth/jira/link')({
@@ -256,7 +258,7 @@ const SITES = [
     }
   },
   {
-    site: 'routes/jira-auth.js:629 (OAuth add-source)', provider: 'linear', id: LIVE.id, urlKey: 'live',
+    site: 'routes/jira-auth.js (OAuth add-source)', provider: 'linear', id: LIVE.id, urlKey: 'live',
     async run(world, { conflict }) {
       const accountId = conflict ? await conflictAccounts(world, { provider: 'jira', scope: MYSELF.accountId }) : await newAccount(world, { provider: 'jira', scope: MYSELF.accountId });
       const session = makeSession({
@@ -269,7 +271,7 @@ const SITES = [
     }
   },
   {
-    site: 'routes/jira-auth.js:838 (live Jira container)', provider: 'jira', id: JIRA_W, urlKey: JIRA_KEY,
+    site: 'routes/jira-auth.js (live Jira container)', provider: 'jira', id: JIRA_W, urlKey: JIRA_KEY,
     async run(world, { conflict }) {
       const accountId = conflict ? await conflictAccounts(world, { provider: 'jira', scope: MYSELF.accountId }) : await newAccount(world, { provider: 'jira', scope: MYSELF.accountId });
       const session = makeSession({
@@ -282,7 +284,7 @@ const SITES = [
     }
   },
   {
-    site: 'routes/jira-auth.js:927 (new Jira container)', provider: 'jira', id: JIRA_W, urlKey: JIRA_KEY,
+    site: 'routes/jira-auth.js (new Jira container)', provider: 'jira', id: JIRA_W, urlKey: JIRA_KEY,
     async run(world, { conflict }) {
       const session = makeSession({ workspaces: [], jiraPending: jiraPending() });
       if (conflict) session.accountId = await conflictAccounts(world, { provider: 'jira', scope: MYSELF.accountId });

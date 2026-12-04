@@ -432,12 +432,14 @@ export function createComputeRoutes({
         // markdown file for external consumers (LIN-316). When the keepalive
         // already flushed JSON headers (>25s runs) we can no longer set the
         // attachment headers, so we just stream the prompt bytes — a curl
-        // consumer redirecting to a file still gets the right content.
+        // consumer redirecting to a file still gets the right content. The same limit
+        // holds for the LIN-4680 framing header: on that flushed path it cannot be sent,
+        // so the bare prompt goes out unframed.
         if (req.query.format === 'md') {
           if (!keepalive.flushed) {
             res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
             res.setHeader('Content-Disposition', `attachment; filename="${buildPromptFilename(rec.identifier, 'recommend')}"`);
-            // LIN-4680: the bare prompt quotes the ticket and has no JSON body to carry the field, so the header frames it.
+            // LIN-4680: the bare prompt quotes the ticket and has no JSON body to carry the field, so the header frames it when headers are still unsent.
             res.setHeader(UNTRUSTED_TEXT_HEADER, UNTRUSTED_TEXT);
           }
           return res.end(rec.prompt || '');

@@ -4,6 +4,15 @@ Area notes for `wiring` in the registry. Format and rules: README.md.
 
 ## Lessons
 
+- Production-only safety reads one signal, `lib/deployment-mode.js` (`isProduction`, `isTestMode`, `testRoutesEnabled`),
+  never `NODE_ENV` itself (LIN-4679, LIN-4583). The class grew one site per ticket, and each direct read switched off
+  silently when the mode was unset or misspelt, sealing credentials under the published key. The module refuses an
+  ambiguous mode, and `tests/unit/deployment-mode-guard.test.js` fails on a new direct read: a new check calls the module;
+  a test-mode shortcut moved onto `isTestMode` lowers its census row.
+- An operator script that opens a stored credential resolves the credential key, and so the mode: it refuses an
+  unset `NODE_ENV` (LIN-4679) instead of silently opening under the development key. Its usage line names
+  `NODE_ENV=production` and the key, as `scripts/revert-connection-backed.js` does. A script that only reads envelope
+  form (`scripts/purge-plaintext-credentials.mjs`) needs neither; check by running it with no `NODE_ENV`.
 - A ticket's task is made through one seam, built once in `server.js` (`taskForTicketAt`, LIN-4501) over the checked
   writer (`lib/records/writes.js` `taskOfTicket`) with `askedOf` (`lib/asked-of.js`). The dispatch seat and the take
   fallback share it. A new place that needs a ticket's task calls it; it does not build another `createRecordWrites`,
@@ -20,3 +29,10 @@ Area notes for `wiring` in the registry. Format and rules: README.md.
   sliced function's body in the one function (nest a helper inside it). Or put the helper after it, above the docstring
   that ends the slice, with `//` comments only, since a `/**` there ends some slices early (LIN-4644: `meIsStoredNameOnly`
   and `canFilterByMeFor` ride in every `resolveAssigneeSelection` slice that way).
+- Every layer mounted after `signedOutGate` is behind default-deny: a signed-out request reaches it only when
+  `lib/public-routes.js` names the route (LIN-4683). A layer mounted above the gate can answer a signed-out request
+  for any path, so `tests/unit/lin-4640-signed-out-route-census.test.js` pins that list in order (`PRE_GATE_LAYERS`
+  in `tests/unit/lib/signed-out-routes.js`). Mount a new layer below the gate; one that must sit above it joins that
+  list with what it answers. "Signed in" is one test, `isSignedIn` in `lib/public-routes.js`: the gate and PAT
+  auto-login just above it (`lib/pat-session.js`) both ask it, since a session PAT leaves alone must be one the gate
+  passes. A new reader asks it too; the LIN-4683 build first spelled it twice.

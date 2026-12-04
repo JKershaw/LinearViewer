@@ -38,3 +38,7 @@ Area notes for `platform-and-plumbing` in the registry. Format and rules: README
   `lib/hourly-cleanup.js`; an unreadable, unlisted or malformed value means keep, never a default that deletes. The
   evidence stores still have no collection-wide `cleanup()` (`tests/unit/server-lifetime-retention-wiring.test.js`), and a
   shorter default would delete existing rows on deploy, so it is the team's call, not a builder's (LIN-4638).
+- A secret masker checks the text a reader sees, not the source. `secretRangesIn` (`lib/mask-secrets.js`) also scans the
+  text with its markdown backslash escapes removed and maps each hit back over the original; Jira escapes every `_`, so
+  seven token shapes reached `/t/` guests whole (LIN-4676). A new transform between source and reader goes into that one
+  core, never a caller. The escape rule is spelled once, `lib/utils/markdown-escapes.js`, shared with the Jira codec.

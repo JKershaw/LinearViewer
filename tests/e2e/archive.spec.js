@@ -258,9 +258,12 @@ test.describe('Archive Pages', () => {
     expect(response.status()).toBe(404);
   });
 
-  test('404s a non-numeric archive path', async ({ page }) => {
-    const response = await page.goto('/archive/not-a-number');
-    expect(response.status()).toBe(404);
+  // No public row names a non-numeric archive path, so a signed-out visitor gets the signed-out gate's redirect to
+  // the landing page (LIN-4683), never an archive document.
+  test('a non-numeric archive path is not an archive document', async ({ page }) => {
+    const response = await page.request.get('/archive/not-a-number', { maxRedirects: 0 });
+    expect(response.status()).toBe(302);
+    expect(response.headers().location).toBe('/');
   });
 
   test('landing page links to the latest archive edition', async ({ page }) => {
