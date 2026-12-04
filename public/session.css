@@ -207,12 +207,17 @@
   font-family: var(--font-content);
   font-size: var(--font-size-sm);
   color: var(--text);
-  margin: 0.2rem 0;
+  margin: var(--space-1) 0 0;
 }
+/* LIN-4664: one rhythm for the face's stacked lines (title, child link, times): each sits --space-1 below the
+   last, and a wrapped times row keeps that same gap between its lines, not the --space-2h it keeps between
+   items on one line (the 21ch elapsed slot wraps it at 390px). */
+.sess-run-child,
+.sess-run-times { margin-top: var(--space-1); }
 .sess-run-times {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2h);
+  gap: var(--space-1) var(--space-2h);
   font-family: var(--font-structural);
   font-size: var(--font-size-sm);
   color: var(--muted);
@@ -313,7 +318,8 @@
   border-right: none;
   border-bottom: none;
   border-radius: 0;
-  padding: 0.6rem 0;
+  /* LIN-4664: the same gutter a bare run keeps from its status accent, so the text never touches it. */
+  padding: 0.6rem 0 0.6rem var(--space-2h);
   margin-bottom: 0;
   background: transparent;
 }
