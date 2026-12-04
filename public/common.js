@@ -1785,7 +1785,7 @@ window.ProxyToggle = (function () {
    * @param {string} urlKey
    * @param {{ purpose?: 'driver' }} [opts]
    * @returns {Promise<{token: string|null, providerDisplayName: string|null,
-   *   grants?: string[], error?: {code: string, message: string}}>}
+   *   untrustedText?: string|null, grants?: string[], error?: {code: string, message: string}}>}
    */
   async function getOrCreateToken(urlKey, opts) {
     const purpose = opts && opts.purpose;

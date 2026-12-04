@@ -443,8 +443,9 @@ export function createComputeRoutes({
         // recommendedAction + kind are additive (LIN-321); deferredVia + the terminal
         // identifier are additive (LIN-327): existing clients that read
         // identifier/reasoning/prompt/truncated are unaffected. `override` is
-        // additive too and present only on the kind-override path (LIN-839), so the
-        // default no-kind response stays byte-identical.
+        // additive too and present only on the kind-override path (LIN-839). LIN-4680
+        // adds `untrustedText` to every 200 body, the default one included: the prompt
+        // quotes the ticket.
         keepalive.send(200, withUntrustedText({
           identifier: rec.identifier,
           reasoning: rec.reasoning,
