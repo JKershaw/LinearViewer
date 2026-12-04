@@ -45,6 +45,8 @@ import { createAuthRoutes } from '../../routes/auth.js';
 import { createAccountMergeRoutes } from '../../routes/account-merge.js';
 import { withResolver } from './lin-3382-resolver-harness.js';
 import { openedOwnerRows, openedConnectionRows } from './helpers/stored-credentials.js';
+import { stampSeededOAuthState } from './helpers/oauth-state-seed.js';
+import { seedOAuthState } from '../../lib/oauth-state.js';
 
 const LINK_SPY = ['link', 'readConnectionOutcome', 'put', 'readConnectionById'];
 const OWNER_SPY = ['getByConnection', 'putByConnection', 'copyToConnection', 'finalizePromotion', 'deleteByConnection', 'put', 'get'];
@@ -78,6 +80,10 @@ function makeRes() {
 }
 
 function makeSession(initial = {}) {
+  return stampSeededOAuthState(makeSessionUnstamped(initial), initial);
+}
+
+function makeSessionUnstamped(initial = {}) {
   return {
     ...initial,
     save(cb) { if (cb) cb(); },
@@ -469,7 +475,7 @@ describe('LIN-3124 PR3 checkpoint E — convertToConnectionBacked', () => {
   async function linearLogin(s, session, provider = linearProvider()) {
     const router = createAuthRoutes({ ...withResolver(), provider, ...s });
     const res = makeRes();
-    session.oauthState = 'st';
+    seedOAuthState(session, 'st');
     await getHandler(router, 'get', '/auth/callback')({ query: { code: 'c', state: 'st' }, session }, res);
     return res;
   }

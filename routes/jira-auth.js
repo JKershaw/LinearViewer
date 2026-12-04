@@ -52,10 +52,10 @@
  *                                            → settings "add a source"
  *
  * Both entry points share the SAME three routes and differ only by the
- * server-side `mode` in `req.session.oauthIntent` — the GitHub precedent
+ * server-side `mode` in the session's OAuth intent (lib/oauth-state.js) — the GitHub precedent
  * (`routes/github-auth.js`), never intent encoded into the `state` nonce.
  */
-import crypto from 'crypto'
+import { beginOAuthState, newOAuthNonce, takeOAuthState } from '../lib/oauth-state.js'
 import { Router } from 'express'
 import { renderErrorPage, renderJiraLinkForm, renderJiraSiteSelectPage, renderSignInUnavailablePage } from '../lib/render-pages.js'
 import {
@@ -138,12 +138,13 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
   /**
    * Resolve the ADD-SOURCE target workspace for an OAuth hop. Same contract as
    * the Basic routes above (an existing workspace is required), but the urlKey
-   * arrives from `req.session.oauthIntent` rather than a form field, because an
-   * OAuth round-trip has nowhere else to carry it. Never called on the
-   * `mode: 'new'` path, which by definition has no workspace to resolve.
+   * arrives from the OAuth intent the state check returned (`takeOAuthState`,
+   * lib/oauth-state.js) rather than a form field, because an OAuth round-trip
+   * has nowhere else to carry it. Never called on the `mode: 'new'` path, which
+   * by definition has no workspace to resolve.
    */
-  const resolveIntentWorkspace = (req) => {
-    const urlKey = req.session.oauthIntent?.workspaceUrlKey
+  const resolveIntentWorkspace = (req, intent) => {
+    const urlKey = intent?.workspaceUrlKey
     if (!validateWorkspaceUrlKey(urlKey)) return null
     return getWorkspaceByUrlKey(req.session, urlKey) || null
   }
@@ -438,7 +439,7 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
    * Step 1: begin the 3LO round-trip.
    *
    * `state` is an OPAQUE CSRF nonce and carries no intent; intent lives in
-   * `req.session.oauthIntent`, the LIN-562 convention every other router follows
+   * the session's OAuth intent (`beginOAuthState`, lib/oauth-state.js), the LIN-562 convention every other router follows
    * (`routes/github-auth.js`). LIN-1887 built the whole round-trip — nonce,
    * intent carry, config gate — and recorded `mode` so this could be added
    * without reshaping the session state.
@@ -465,7 +466,7 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
       }))
     }
 
-    const state = crypto.randomUUID()
+    const state = newOAuthNonce()
     let authorizeUrl
     try {
       authorizeUrl = buildJiraAuthorizeUrl({ state })
@@ -474,10 +475,9 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
       return notConfigured(res)
     }
 
-    req.session.oauthState = state
     const intent = { mode, provider: 'jira' }
     if (mode === 'add-source') intent.workspaceUrlKey = workspaceUrlKey
-    req.session.oauthIntent = intent
+    beginOAuthState(req.session, intent, { nonce: state })
     req.session.save(() => res.redirect(authorizeUrl))
   })
 
@@ -505,22 +505,29 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
     if (getMissingJiraOAuthConfig().length > 0) return notConfigured(res)
 
     const { code, state, error } = req.query
+    // LIN-4691: state is checked FIRST, before any provider `?error=` text is
+    // shown, and the check consumes the nonce and its intent, pass or fail, so
+    // every exit below (a provider error, a failed exchange, no sites, the pick
+    // page) leaves no live nonce. A nonce older than 30 minutes fails
+    // (lib/oauth-state.js). From here on the intent is `taken.intent`; an intent
+    // another provider's round trip left behind is not this callback's.
+    const taken = takeOAuthState(req.session, state, { provider: 'jira' })
+    if (!taken.ok) {
+      return res.status(400).send(renderErrorPage('Session Expired', 'Your Jira sign-in session expired or was invalid. Please try again.', {
+        action: 'Go to homepage', actionUrl: '/'
+      }))
+    }
     if (error) {
       return res.status(400).send(renderErrorPage('Connection Cancelled',
         error === 'access_denied' ? 'You cancelled the Jira authorization request.' : `Jira authorization failed: ${error}`,
         { action: 'Go to homepage', actionUrl: '/' }))
     }
-    if (!state || state !== req.session.oauthState) {
-      return res.status(400).send(renderErrorPage('Session Expired', 'Your Jira sign-in session expired or was invalid. Please try again.', {
-        action: 'Go to homepage', actionUrl: '/'
-      }))
-    }
 
     // LIN-1890 E2: `mode: 'new'` has no workspace to resolve — the container is
     // found-or-created at pick time, once identity and the site are both known.
     // `add-source` keeps LIN-1887's guard verbatim.
-    const mode = req.session.oauthIntent?.mode === 'add-source' ? 'add-source' : 'new'
-    const workspace = mode === 'add-source' ? resolveIntentWorkspace(req) : null
+    const mode = taken.intent.mode === 'add-source' ? 'add-source' : 'new'
+    const workspace = mode === 'add-source' ? resolveIntentWorkspace(req, taken.intent) : null
     if (mode === 'add-source' && !workspace) {
       return res.status(400).send(renderErrorPage('No Workspace Selected', NO_WORKSPACE_MESSAGE, {
         action: 'Go to homepage', actionUrl: '/'
@@ -801,9 +808,10 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
 
     // One-shot session flash (LIN-2803) — see the Basic add-source arm above.
     if (!conversion.error) req.session.providerAdded = { provider: 'jira', scope: site.url }
+    // No OAuth state to clear: the callback's check consumed the nonce and the
+    // intent (LIN-4691). Clearing here, in the pick's later request, would only
+    // drop a newer round trip begun in another tab.
     delete req.session.jiraPending
-    delete req.session.oauthState
-    delete req.session.oauthIntent
     await saveSession(req.session)
     await conversion.finalize()
     if (conversion.error) {
@@ -868,9 +876,8 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
     }
 
     const finish = async (workspace, conversion) => {
+      // The OAuth state went at the callback's check (LIN-4691); see the add-source finish above.
       delete req.session.jiraPending
-      delete req.session.oauthState
-      delete req.session.oauthIntent
       await saveSession(req.session)
       if (conversion.error) {
         return res.status(503).send(renderErrorPage(CONNECTION_RETRY_TITLE, CONNECTION_RETRY_MESSAGE, {

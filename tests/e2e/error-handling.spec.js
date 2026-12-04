@@ -251,14 +251,33 @@ test.describe('Team persistence across all five routes (LIN-2521)', () => {
 test.describe('OAuth Error Handling', () => {
   // PINNED: OAuth callbacks are the auth bootstrap the local harness does not model.
   test('OAuth callback with error shows friendly message', async ({ page }) => {
-    // Simulate user denying access
-    await page.goto('/auth/callback?error=access_denied');
+    // Simulate user denying access. LIN-4691: the provider's error is shown only after the
+    // callback's state check passes, so begin a real round trip first (same browser context).
+    const begin = await page.request.get('/auth/linear', { maxRedirects: 0 });
+    expect(begin.status()).toBe(302);
+    const state = new URL(begin.headers()['location']).searchParams.get('state');
+    expect(state).toBeTruthy();
+    const callbackUrl = `/auth/callback?error=access_denied&state=${encodeURIComponent(state)}`;
+    await page.goto(callbackUrl);
 
     // Should show error page with message
     // LIN-4567: the page sits in the public frame; its subject is the page's one h1.
     await expect(page.locator('.error-container')).toBeVisible();
     await expect(page.locator(SELECTORS.nav.heading)).toContainText('Authorization Cancelled');
     await expect(page.locator('.error-message')).toContainText('cancelled');
+
+    // LIN-4691: the check consumed the nonce, and the real express-session store persisted that
+    // (resave:false), so replaying the same URL in a later request is refused.
+    await page.goto(callbackUrl);
+    await expect(page.locator(SELECTORS.nav.heading)).toContainText('Session Expired');
+    await expect(page.locator('.error-message')).not.toContainText('cancelled');
+  });
+
+  test('OAuth callback with an error but no live state shows Session Expired, not the provider text (LIN-4691)', async ({ page }) => {
+    await page.goto('/auth/callback?error=provider-text-marker');
+
+    await expect(page.locator(SELECTORS.nav.heading)).toContainText('Session Expired');
+    await expect(page.locator('.error-container')).not.toContainText('provider-text-marker');
   });
 
   test('OAuth callback with invalid state shows error', async ({ page }) => {
