@@ -29,7 +29,8 @@ import { badRequest, jsonError, keepaliveError, notFound } from '../lib/errors.j
 import { isHermeticTestToken } from '../lib/should-mock-ai.js';
 import { composeRunBrief, composeTaskBrief } from '../lib/records/run-brief.js';
 import { stageOf } from '../lib/records/brief.js';
-import { COORDINATOR_STAGE } from '../lib/records/words.js';
+// LIN-4680: a read that returns tracker text (titles, headlines, a prompt quoting the ticket, the brief) says so.
+import { COORDINATOR_STAGE, withUntrustedText, UNTRUSTED_TEXT, UNTRUSTED_TEXT_HEADER } from '../lib/records/words.js';
 import { TOKEN_ORIGIN, WRITES, proxyAskerOf } from '../lib/stage-writes.js';
 import { readCutOf } from '../lib/components/read-notice.js';
 
@@ -177,7 +178,7 @@ export function createComputeRoutes({
       const { tasks, total, view: resolvedView } = buildTaskStack({ projects, issues, limit, view, askedByTicket });
 
       logEvent(req, '/api/proxy/stack', 200);
-      res.json({ tasks, total, view: resolvedView, ...readCutOf(read) });
+      res.json(withUntrustedText({ tasks, total, view: resolvedView, ...readCutOf(read) }));
     } catch (err) {
       const status = graphqlErrorStatus(err, req);
       logEvent(req, '/api/proxy/stack', status);
@@ -240,12 +241,12 @@ export function createComputeRoutes({
       }
 
       logEvent(req, '/api/proxy/prompt', 200);
-      res.json({
+      res.json(withUntrustedText({
         identifier: issue.identifier,
         templateKey,
         promptName: result.name,
         prompt: result.prompt
-      });
+      }));
     } catch (err) {
       if (err.message?.includes('not found')) {
         logEvent(req, '/api/proxy/prompt', 404);
@@ -431,20 +432,25 @@ export function createComputeRoutes({
         // markdown file for external consumers (LIN-316). When the keepalive
         // already flushed JSON headers (>25s runs) we can no longer set the
         // attachment headers, so we just stream the prompt bytes — a curl
-        // consumer redirecting to a file still gets the right content.
+        // consumer redirecting to a file still gets the right content. The same limit
+        // holds for the LIN-4680 framing header: on that flushed path it cannot be sent,
+        // so the bare prompt goes out unframed.
         if (req.query.format === 'md') {
           if (!keepalive.flushed) {
             res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
             res.setHeader('Content-Disposition', `attachment; filename="${buildPromptFilename(rec.identifier, 'recommend')}"`);
+            // LIN-4680: the bare prompt quotes the ticket and has no JSON body to carry the field, so the header frames it when headers are still unsent.
+            res.setHeader(UNTRUSTED_TEXT_HEADER, UNTRUSTED_TEXT);
           }
           return res.end(rec.prompt || '');
         }
         // recommendedAction + kind are additive (LIN-321); deferredVia + the terminal
         // identifier are additive (LIN-327): existing clients that read
         // identifier/reasoning/prompt/truncated are unaffected. `override` is
-        // additive too and present only on the kind-override path (LIN-839), so the
-        // default no-kind response stays byte-identical.
-        keepalive.send(200, {
+        // additive too and present only on the kind-override path (LIN-839). LIN-4680
+        // adds `untrustedText` to every 200 body, the default one included: the prompt
+        // quotes the ticket.
+        keepalive.send(200, withUntrustedText({
           identifier: rec.identifier,
           reasoning: rec.reasoning,
           prompt: rec.prompt,
@@ -458,7 +464,7 @@ export function createComputeRoutes({
           ...(rec.override ? { override: true } : {}),
           // LIN-4392: present only when a stage run is live (no step, no prompt).
           ...(rec.liveWait ? { liveWait: rec.liveWait } : {})
-        });
+        }));
       } catch (err) {
         // A hang-up aborts the model call, which surfaces as a timeout: the client
         // left, and that is not an AI outage.
@@ -984,7 +990,7 @@ export function createComputeRoutes({
         return jsonError(res, 500, 'Failed to compose brief', { detail: built.problem });
       }
       logEvent(req, endpoint, 200);
-      res.json({ status: 'fresh', identifier: matched, task: built.task, reader: built.actor, brief: built.text, bytes: built.bytes });
+      res.json(withUntrustedText({ status: 'fresh', identifier: matched, task: built.task, reader: built.actor, brief: built.text, bytes: built.bytes }));
     } catch (err) {
       logEvent(req, endpoint, 500);
       console.error('Proxy /brief error:', err.message);

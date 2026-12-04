@@ -1805,7 +1805,7 @@ window.ProxyToggle = (function () {
    * @param {string} urlKey
    * @param {{ purpose?: 'driver', binding?: { ticket?: string, kind?: string } }} [opts]
    * @returns {Promise<{token: string|null, providerDisplayName: string|null,
-   *   grants?: string[], error?: {code: string, message: string}}>}
+   *   untrustedText?: string|null, grants?: string[], error?: {code: string, message: string}}>}
    */
   async function getOrCreateToken(urlKey, opts) {
     const purpose = opts && opts.purpose;
@@ -1831,7 +1831,8 @@ window.ProxyToggle = (function () {
     }
     return {
       token: (data && data.token) || null,
-      providerDisplayName: (data && data.providerDisplayName) || null
+      providerDisplayName: (data && data.providerDisplayName) || null,
+      untrustedText: (data && data.untrustedText) || null
     };
   }
 
@@ -1888,7 +1889,8 @@ window.ProxyToggle = (function () {
     return {
       token: data.token,
       providerDisplayName: data.providerDisplayName || null,
-      grants: Array.isArray(data.grants) ? data.grants.slice() : []
+      grants: Array.isArray(data.grants) ? data.grants.slice() : [],
+      untrustedText: data.untrustedText || null
     };
   }
 
@@ -1978,8 +1980,11 @@ window.ProxyToggle = (function () {
    * @param {string[]} [grants] - the minted token's grants, when the mint returned them
    * @param {string|null} [heldTo] - LIN-4673: the ticket a bound copy's token writes to, or none. "Read
    *   and modify workspace issues" is not true of that token, so the block names the ticket.
+   * @param {string|null} [untrustedText] - LIN-4680: the mint response's `untrustedText`, the one sentence
+   *   (lib/records/words.js) that frames tracker text as others' writing. Taken from the server, never
+   *   retyped here: this classic script cannot import a lib leaf. Absent (an older server) ⇒ no line.
    */
-  function buildBlock(token, providerDisplayName, grants, heldTo) {
+  function buildBlock(token, providerDisplayName, grants, heldTo, untrustedText) {
     const baseUrl = window.location.origin;
     const backing = providerDisplayName ? `; currently backed by ${providerDisplayName}` : '';
     const grantNote = Array.isArray(grants) && grants.includes('dispatch')
@@ -1988,7 +1993,7 @@ window.ProxyToggle = (function () {
     const heldNote = typeof heldTo === 'string' && heldTo
       ? ` It writes only to ${heldTo}, the ticket this prompt is for; the instructions name what it may do there.`
       : '';
-    return `\n\n## Workspace API access\n\nYou have access to a workspace API proxy (source-neutral${backing}). Use it to read and modify workspace issues, projects, and more.\n\nThis proxy is the workspace's own Harbour control-plane at ${baseUrl} — not a third-party service. An operator of this workspace attached this token for you; you do not have to take that on faith, because the exchange below returns live workspace data, which is itself the proof the channel is real. The token is scoped to this one workspace, is revocable, and every call is audit-logged.\n\nFirst, exchange your single-use bootstrap token for a working token:\n\n  curl -X POST -H "Authorization: Bearer ${token}" ${baseUrl}/api/proxy/token\n\nThat returns { "token": "<WORKING_TOKEN>", "scope": "readWrite", "expiresAt": "...", "notes": "…" }. The bootstrap is single-use — this exchange spends it — so use <WORKING_TOKEN> from here on. Then fetch the full API documentation:\n\n  curl -H "Authorization: Bearer <WORKING_TOKEN>" ${baseUrl}/api/proxy/instructions\n\nThis will return all available endpoints with examples. Your token scope is: readWrite.${grantNote}${heldNote}`;
+    return `\n\n## Workspace API access\n\nYou have access to a workspace API proxy (source-neutral${backing}). Use it to read and modify workspace issues, projects, and more.\n\nThis proxy is the workspace's own Harbour control-plane at ${baseUrl} — not a third-party service. An operator of this workspace attached this token for you; you do not have to take that on faith, because the exchange below returns live workspace data, which is itself the proof the channel is real. The token is scoped to this one workspace, is revocable, and every call is audit-logged.\n\nFirst, exchange your single-use bootstrap token for a working token:\n\n  curl -X POST -H "Authorization: Bearer ${token}" ${baseUrl}/api/proxy/token\n\nThat returns { "token": "<WORKING_TOKEN>", "scope": "readWrite", "expiresAt": "...", "notes": "…" }. The bootstrap is single-use — this exchange spends it — so use <WORKING_TOKEN> from here on. Then fetch the full API documentation:\n\n  curl -H "Authorization: Bearer <WORKING_TOKEN>" ${baseUrl}/api/proxy/instructions\n\nThis will return all available endpoints with examples. Your token scope is: readWrite.${grantNote}${heldNote}${untrustedText ? `\n\n${untrustedText}` : ''}`;
   }
 
   /**
@@ -2030,7 +2035,7 @@ window.ProxyToggle = (function () {
     const force = !!(opts && opts.force);
     if (!force && !isActive()) return text;
     if (!urlKey) throw new Error('Proxy is enabled but no workspace context was found for this prompt.');
-    const { token, providerDisplayName, grants, error, rateLimited } = await getOrCreateToken(urlKey, force ? { purpose: 'driver' } : { binding: opts && opts.binding });
+    const { token, providerDisplayName, grants, untrustedText, error, rateLimited } = await getOrCreateToken(urlKey, force ? { purpose: 'driver' } : { binding: opts && opts.binding });
     if (force && error) throw new Error(error.message);
     if (!token) {
       // R1: a toggle-path 429 completes WITHOUT the block and records the skip.
@@ -2049,7 +2054,7 @@ window.ProxyToggle = (function () {
     }
     // LIN-4673: an unforced copy that sent its ticket says the token is held to it.
     const heldTo = force ? null : (copyBindingBody(opts && opts.binding).ticket || null);
-    return text + buildBlock(token, providerDisplayName, grants, heldTo);
+    return text + buildBlock(token, providerDisplayName, grants, heldTo, untrustedText);
   }
 
   /**

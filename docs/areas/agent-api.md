@@ -25,15 +25,15 @@ Area notes for `agent-api` in the registry. Format and rules: README.md.
   Jira key or a Linear identifier in `parentId` vanished. Check presence first, then the writable
   contract, then the format (`routes/proxy-writes.js`, LIN-4451 create, LIN-4452 PATCH).
 - A typed error reaches a caller only if every route catching it maps it, by class before any message
-  test: `refs`/`partial` in the proxy write `SPEC`, each session or feedback catch by hand (provider tests
-  passed while create lanes answered a bare 500, LIN-4452), `openRouterFailureOf` in `lib/openrouter-error.js`
+  test: `refs`/`partial` in the proxy write `SPEC`, each session or feedback catch by hand (create lanes
+  answered a bare 500, LIN-4452), `openRouterFailureOf` in `lib/openrouter-error.js`
   (OpenRouter's 401 "User not found." read as `404 Issue not found`, LIN-4615). Pin it at the route boundary
   (`routes/proxy-writes.js`; `tests/unit/lin-4452-create-lane-envelope.test.js`, `tests/unit/lin-4615-openrouter-error-class.test.js`).
 - Every proxy write mount names its operation: `requireWriteScope('<op>')` for a readWrite route,
   `requireStageWrite('<op>')` for a grant-gated one, with `<op>` in `STAGE_WRITE_OPS`
   (`lib/stage-writes.js`; the gate is `lib/stage-write-gate.js`). A stamped token is refused any
-  operation its allowance does not list, so a route nobody named would be refused to a reading
-  stage without a word, and an unnamed name throws at mount. A new write route adds its operation
+  operation its allowance does not list, so a route nobody named is refused to a reading
+  stage silently, and an unnamed name throws at mount. A new write route adds its operation
   to that list and a row to `CENSUS` in `tests/unit/lin-4468-stage-write-allowance.test.js`, or the
   census fails (LIN-4468); a ticket write also gives its `tie`. Agent text names an allowance and never
   lists its operations: a prose list beside `TICKET_BOUND_OPS` was a second spelling (LIN-4673).
@@ -43,14 +43,13 @@ Area notes for `agent-api` in the registry. Format and rules: README.md.
   row (`stampForWakeParent`; a held release reads the producing build's id from the store). A mint
   with neither is unrestricted: right only for a person's own or `custom` mint, listed in
   `tests/unit/dispatch-entrance-mint-sweep.test.js` (LIN-4468). Not a Copy, which leaves the person's
-  hands: its `work` token is bound to its ticket (`copyMintOptions`,
-  LIN-4673).
+  hands: its `work` token is bound to its ticket (`copyMintOptions`, LIN-4673).
 - A proxy token records its `origin` and, for a dispatch token, its `passId`, set at mint and copied once by the
   exchange (LIN-4492). A person's mint goes through `personMint()` (`lib/stage-writes.js`), which the census pins to the tokens
   page and the test seams; a bare `origin: 'person'` is ignored. Find every mint by its call (`tests/unit/lin-4492-mint-census.test.js`):
-  a helper-name search misses a bare `createToken`, which is how LIN-4468 found its gap. A new mint fails the census until it is listed.
+  a helper-name search misses a bare `createToken` (LIN-4468).
   An owner-issued runner or agent grant copy is a `person` credential: it acts as the owner, so a record written with it is filed as
-  `person:<owner>` by design, and a comment posted with it is the owner's finding (one person test, `personOfCredential`, LIN-4548). `lib/run-lineage.js` `writerOf` is the pure refusal check; the records routes (`routes/proxy-records.js`,
+  `person:<owner>` by design, and a comment posted with it is the owner's finding (LIN-4548). `lib/run-lineage.js` `writerOf` is the pure refusal check; the records routes (`routes/proxy-records.js`,
   LIN-4493) call it, reading the runs from the records store, and a refusal names its reason (403).
 - The dispatch factory allocates a row's id before its prompt is finalized (LIN-4492, `lib/dispatch-factory.js`). The prompt and every
   credential minted for the row name it; `addItem` takes that id only as its trusted third argument, never from a body field.
@@ -64,3 +63,5 @@ Area notes for `agent-api` in the registry. Format and rules: README.md.
   on its own task: a run's end ends them (LIN-4536).
 - Who a credential speaks for is `personOfCredential` (`lib/run-lineage.js`): a new route asks it, never its own origin
   test, and a comment post passes it as `by` to `lib/harbour-comment-post.js`. `proxyAskerOf` is a known copy (LIN-4548).
+- A GET returning tracker text uses `withUntrustedText` (raw bytes: a header), or
+  `tests/unit/lin-4680-untrusted-text-census.test.js` fails (LIN-4680).

@@ -172,23 +172,23 @@
     },
     "survey-task:fresh": {
       "name": "survey-task",
-      "bytes": 2537,
-      "sha256": "a505e16f0ae8ffe7ff7251a3c4b8f9ef0599888f8ed78a690d27490bd3933a62"
+      "bytes": 2571,
+      "sha256": "6ecc5648b522dfe445ad14e43406a286afb3ff0f1086a902e7e1a5f9b3b1b72e"
     },
     "survey-task:fix": {
       "name": "survey-task",
-      "bytes": 2537,
-      "sha256": "a505e16f0ae8ffe7ff7251a3c4b8f9ef0599888f8ed78a690d27490bd3933a62"
+      "bytes": 2571,
+      "sha256": "6ecc5648b522dfe445ad14e43406a286afb3ff0f1086a902e7e1a5f9b3b1b72e"
     },
     "survey-place:fresh": {
       "name": "survey-place",
-      "bytes": 3452,
-      "sha256": "e09dfd49415abe6d92a9a4bcff7454ad2f2d3398a3e74f8b6833e46b2399808b"
+      "bytes": 3486,
+      "sha256": "fff36c3d98ac3fbdc3553b0d995320bb61e8caba36f6fb9d5dd80c82ef94e298"
     },
     "survey-place:fix": {
       "name": "survey-place",
-      "bytes": 3452,
-      "sha256": "e09dfd49415abe6d92a9a4bcff7454ad2f2d3398a3e74f8b6833e46b2399808b"
+      "bytes": 3486,
+      "sha256": "fff36c3d98ac3fbdc3553b0d995320bb61e8caba36f6fb9d5dd80c82ef94e298"
     },
     "blind-read:fresh": {
       "name": "blind-read",
