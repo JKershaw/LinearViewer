@@ -552,6 +552,22 @@ describe('LIN-4468 mint sweep — World S (a restricted stage stamps every mint 
     for (const p of w.plains()) assert.equal('writes' in p.opts, false, 'no stamp key on a work mint');
   });
 
+  // LIN-4673: only a task-page Copy stores a ticket on a work token (copyMintOptions), which binds it. A dispatched
+  // plan or research run must not be bound by accident: its mints carry no stamp key and no target.
+  for (const kind of ['plan', 'research']) {
+    test(`LIN-4673: proxy POST /dispatch, a ${kind} launch: no mint carries a target, so the run is not ticket-bound`, async () => {
+      const w = await makeWorld();
+      w.reset();
+      const res = await w.viaProxy(DISPATCH, { prompt: 'p', issueIdentifier: 'TEST-1', target: 'cli', appendProxyContext: true, harness: 'claude-code', kind });
+      assert.equal(res.status, 201, res.text);
+      assert.ok(w.plains().length > 0, 'the launch minted');
+      for (const opts of [...w.plains().map(p => p.opts), ...w.grants()]) {
+        assert.equal('writesTarget' in opts, false, `no target on a ${kind} mint`);
+        assert.equal('writes' in opts, false, `no stamp key on a ${kind} mint`);
+      }
+    });
+  }
+
   test('refire broker, a restricted row with no record: the plain mint carries the row\'s stage and ticket', async () => {
     const w = await makeWorld();
     const itemId = await w.seedParent({ kind: RESTRICTED });

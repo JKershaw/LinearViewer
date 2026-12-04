@@ -59,7 +59,7 @@ import { appendBlock, replace as replaceInDescription, DescriptionEditError } fr
 import { addedPlanHeadings, PLAN_HEADING_WORDS, PLAN_IN_DESCRIPTION } from '../lib/legacy-plan-text.js';
 import { postHarbourComment, repairHarbourCommentRecord, rememberCommentPoster, commentPosterOf, HARBOUR } from '../lib/harbour-comment-post.js';
 import { personOfCredential } from '../lib/run-lineage.js';
-import { isRestrictedStamp, sameTicketKey, ISSUE_PATCH_FIELDS } from '../lib/stage-writes.js';
+import { isHeldToTarget, isTicketBoundStamp, sameTicketKey, ISSUE_PATCH_FIELDS } from '../lib/stage-writes.js';
 import { jsonError } from '../lib/errors.js';
 import { parseFeedbackImage } from '../lib/attachment-upload.js';
 import { workspaceChanged } from '../lib/tracker-changes.js';
@@ -270,14 +270,15 @@ export function createProxyWriteRoutes({
   }
 
   /**
-   * LIN-4468: a restricted stamp (lib/stage-writes.js) may write to its one ticket only. The request's
+   * LIN-4468: a restricted stamp (lib/stage-writes.js) may write to its one ticket only, and since LIN-4673 so may a
+   * ticket-bound `work` stamp (a task-page Copy, `isTicketBoundStamp`). The request's
    * key is compared first: a literal match is the same ticket. Otherwise the stamped target is resolved
    * through the same provider and the two issues' ids compared, so any form of that ticket (identifier,
    * UUID, provider key) passes and nothing else does. Returns true when the write is outside the stamp.
    */
   async function outsideStageTarget(ctx, issue) {
     const { req, token, provider } = ctx;
-    if (!isRestrictedStamp(req.proxyWrites)) return false;
+    if (!isHeldToTarget(req.proxyWrites, req.proxyWritesTarget)) return false;
     const target = req.proxyWritesTarget;
     if (!target) return true;
     if (sameTicketKey(req.params.issueId, target)) return false;
@@ -292,6 +293,32 @@ export function createProxyWriteRoutes({
     return target
       ? `This stage may write only to ${target}; ${req.params.issueId} is outside its allowance.`
       : `This stage's write allowance names no ticket, so it may not write to ${req.params.issueId}.`;
+  }
+
+  /**
+   * LIN-4673 (John's answer (b), decision-6f4c88b6): a ticket-bound Copy token may create a ticket only as a child of
+   * its target. "Child" is the provider's own form: `parentId` where its write contract has one (Linear, Local), else
+   * `projectId` (Jira, whose canonical project is the epic, an issue). A provider with neither (GitHub) has no child
+   * form, so a Copy create there is refused. The parent the create names, already converted by the field loop (Jira's
+   * `projectId` resolved to the epic's id), is compared with the target resolved through the same write guard
+   * `outsideStageTarget` uses. No parent, or one that is not the target, is a 403 naming the form to use, before any
+   * write. Returns true once it has refused. An unrestricted token, and a restricted stamp (whose gate refuses
+   * `createIssue` before this), pass through.
+   */
+  async function refusedByCopyParent(ctx, input, writable) {
+    const { req, token, provider } = ctx;
+    const target = req.proxyWritesTarget;
+    if (!isTicketBoundStamp(req.proxyWrites, target)) return false;
+    const field = ['parentId', 'projectId'].find(name => writable.includes(name)) ?? null;
+    const parent = field ? input[field] : null;
+    if (parent && typeof provider.issueWriteGuard === 'function') {
+      const resolved = await provider.issueWriteGuard(token, target);
+      if (resolved?.id && String(resolved.id).toLowerCase() === String(parent).toLowerCase()) return false;
+    }
+    const how = field
+      ? `send ${field} as ${target}'s id`
+      : 'this provider has no child form, so a copied prompt cannot create a ticket here';
+    return refuse(ctx, 403, `A copied prompt's token may create a ticket only as a child of ${target}: ${how}.`, { code: 'COPY_CREATE_OUTSIDE_TICKET' });
   }
 
   /** Fire-and-forget ticket-closer seam (LIN-3366) once the response is out. */
@@ -435,6 +462,8 @@ export function createProxyWriteRoutes({
       if (uuid && refuseNonUuidRef(ctx, name, value)) return;
       input[key] = convert ? await convert(value) : value;
     }
+    // LIN-4673: a copied prompt's token files only children of its ticket.
+    if (await refusedByCopyParent(ctx, input, writable)) return;
 
     const created = normalizeWritePayload(await provider.createIssue(token, input), 'issue');
     if (writeRejected(req, res, endpoint, created, 'Issue was not created')) return;

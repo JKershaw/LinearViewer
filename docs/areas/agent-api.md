@@ -38,12 +38,12 @@ Area notes for `agent-api` in the registry. Format and rules: README.md.
   census fails (LIN-4468).
 - A token minted for a stage carries its `writes` and ticket, or has a reason not to. Pass both into
   the mint helpers (`lib/proxy-preamble.js`), or read them from the row (`lib/item-stage-stamp.js`).
-  A wake, immediate or held, takes the stamp of the session it resumes, the parent, not the row that
-  reported (`stampForWakeParent`; a held release gets the producing build's id from the store). A mint
-  with neither is unrestricted, which is right only for a person's or a `custom` mint, listed with its
-  reason in `tests/unit/dispatch-entrance-mint-sweep.test.js`. The refire broker minted unrestricted
-  tokens for read-only rows because its mint was a bare `createToken`, which no helper-name search
-  finds (LIN-4468).
+  A wake, immediate or held, takes the stamp of the session it resumes (the parent), not the reporting
+  row (`stampForWakeParent`; a held release reads the producing build's id from the store). A mint
+  with neither is unrestricted: right only for a person's own or `custom` mint, listed in
+  `tests/unit/dispatch-entrance-mint-sweep.test.js` (LIN-4468). Not a Copy, which leaves the person's
+  hands: its `work` token is bound to its ticket (`copyMintOptions`), refused `by-id` routes
+  (no ticket check, LIN-4673).
 - A proxy token records its `origin` and, for a dispatch token, its `passId`, set at mint and copied once by the
   exchange (LIN-4492). A person's mint goes through `personMint()` (`lib/stage-writes.js`), which the census pins to the tokens
   page and the test seams; a bare `origin: 'person'` is ignored. Find every mint by its call (`tests/unit/lin-4492-mint-census.test.js`):

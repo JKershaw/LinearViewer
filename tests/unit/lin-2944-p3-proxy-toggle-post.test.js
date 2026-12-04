@@ -110,3 +110,45 @@ describe('LIN-2944 P3 — the 429 toggle-path append SKIPS, other failures throw
     await assert.rejects(sandbox.window.ProxyToggle.maybeAppend('PROMPT', 'acme', { force: true }), /Too many prompt copies/);
   });
 });
+
+describe('LIN-4673: the toggle-path mint body carries the copied prompt\'s ticket and kind, and nothing else', () => {
+  /** A capturing `window.api` that answers a mint with a token, so maybeAppend completes. */
+  function captureMints(sandbox) {
+    const calls = [];
+    sandbox.window.api = async (url, opts) => {
+      calls.push({ url, body: opts.body ? JSON.parse(opts.body) : null });
+      return { token: 'bootstrap-1', providerDisplayName: null };
+    };
+    return calls;
+  }
+
+  test('a bound copy sends ticket and kind with the prompt-proxy body', async () => {
+    const sandbox = load({ proxyActive: 'true' });
+    const calls = captureMints(sandbox);
+    await sandbox.window.ProxyToggle.maybeAppend('PROMPT', 'acme', { force: false, binding: { ticket: 'LIN-7', kind: 'research' } });
+    assert.deepEqual(calls.map(c => c.body), [{ label: 'prompt-proxy', scope: 'readWrite', bootstrap: true, ticket: 'LIN-7', kind: 'research' }]);
+  });
+
+  test('no binding keeps the body byte for byte; a binding with no ticket sends nothing extra', async () => {
+    const sandbox = load({ proxyActive: 'true' });
+    const calls = captureMints(sandbox);
+    await sandbox.window.ProxyToggle.maybeAppend('PROMPT', 'acme');
+    await sandbox.window.ProxyToggle.maybeAppend('PROMPT', 'acme', { force: false, binding: { ticket: '', kind: 'plan' } });
+    assert.equal(calls.length, 2);
+    for (const c of calls) assert.deepEqual(c.body, { label: 'prompt-proxy', scope: 'readWrite', bootstrap: true });
+  });
+
+  test('the client never forwards a stamp: only ticket and kind leave the page', async () => {
+    const sandbox = load({ proxyActive: 'true' });
+    const calls = captureMints(sandbox);
+    await sandbox.window.ProxyToggle.maybeAppend('PROMPT', 'acme', { binding: { ticket: 'LIN-7', kind: null, writes: 'work', writesTarget: 'LIN-1' } });
+    assert.deepEqual(calls[0].body, { label: 'prompt-proxy', scope: 'readWrite', bootstrap: true, ticket: 'LIN-7' });
+  });
+
+  test('a forced copy mints the driver copy and ignores the binding (LIN-4674 owns that path)', async () => {
+    const sandbox = load({ proxyActive: 'false' });
+    const calls = captureMints(sandbox);
+    await sandbox.window.ProxyToggle.maybeAppend('PROMPT', 'acme', { force: true, binding: { ticket: 'LIN-7', kind: 'plan' } });
+    assert.deepEqual(calls[0].body, { purpose: 'driver' });
+  });
+});
