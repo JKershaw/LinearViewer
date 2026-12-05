@@ -16,7 +16,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { takingWorkOf, canTakeWork, takingWorkStateText, wayStatus } from '../../lib/taking-work.js';
 import { NOBODY_LISTENING_MS } from '../../lib/consumer-poll-warning.js';
-import { buildKeyList } from '../../lib/settings-keys.js';
+import { buildKeyList, hasTakeGrant } from '../../lib/settings-keys.js';
 import { takingWorkBody, agentAccessBody, runningBody } from '../../lib/render-settings-workspace.js';
 import { renderSettingsPage } from '../../lib/render-settings.js';
 import { AREAS, getArea, STATE_MAX_LENGTH } from '../../lib/settings-areas.js';
@@ -215,6 +215,21 @@ describe('Taking work: what it is, where to get the key, the keys, whether it wo
     assert.match(html, /href="\/workspace\/acme\/runner"[^>]*data-testid="settings-runner-setup"/);
     assert.match(html, /lasts 24h/);
     assert.match(html, /href="\/workspace\/acme\/settings\/taking-work"[^>]*data-testid="settings-dispatcher-status-check"/);
+  });
+
+  test('the Working note renders its minutes from NOBODY_LISTENING_MS, not a second number', () => {
+    const html = page({ isOwner: true });
+    assert.match(html, new RegExp(`in the last ${Math.round(NOBODY_LISTENING_MS / 60000)} minutes`));
+    const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../lib/render-settings-workspace.js'), 'utf8');
+    assert.doesNotMatch(src, /last \d+ minutes/);
+  });
+
+  test('one take-grant rule: the key list and the way state agree on what a runner key is', () => {
+    const rows = [runnerWorking(), proxyRow({ tokenId: 'dr', scope: 'readWrite', grants: ['dispatch'] }), proxyRow()];
+    const way = Object.fromEntries(buildKeyList({ proxyRows: rows, now: NOW }).map(k => [k.id, k.way]));
+    for (const r of rows) assert.equal(way[r.tokenId] === 'runner', hasTakeGrant(r), r.tokenId);
+    const tw = takingWorkOf({ proxyRows: rows, now: NOW });
+    assert.equal(tw.runner.liveCount, rows.filter(hasTakeGrant).length);
   });
 
   test('the mint and copy controls have their own accessible names', () => {
