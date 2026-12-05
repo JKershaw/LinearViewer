@@ -468,7 +468,7 @@ describe("Home's Waiting on you: no notes, for anyone (LIN-4709)", () => {
   });
 
   test('the section draws no note, even when handed one, and is drawn minimised with nothing waiting', () => {
-    const records = [{ recordId: 'finding-abc', says: 'the footer is wrong', lead: 'the footer is wrong', ticket: null, title: null }];
+    const records = [{ recordId: 'finding-abc', says: 'the footer is wrong', ticket: null, title: null }];
     const owner = renderWaitingSection({ rows: [], records }, { urlKey: URL_KEY, owner: true });
     assert.doesNotMatch(owner, /waiting-note/);
     assert.doesNotMatch(owner, /the footer is wrong/);

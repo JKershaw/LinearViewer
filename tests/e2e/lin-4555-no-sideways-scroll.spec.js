@@ -2,7 +2,7 @@
  * LIN-4555 (LIN-4546 piece 7, "Done when": no sideways scroll at 390px).
  *
  * In the walk's workspace (tests/fixtures/question-walk.js: long questions with lists and long options, dozens of notes, running
- * runs, an asking run), each of the six surfaces (Home, the Questions page, Runs, a task page, a run page, Flight Companion) is
+ * runs, an asking run), each walked surface (Home, the Questions page, Runs, a task page, a run page, Flight Companion, and for the owner the Notes page, LIN-4709) is
  * loaded at 390x844, in light and in dark, as the owner and as a member, with everything a person can open on it opened (the same
  * walkSurfaces as the raw-text scan), and the page must not scroll sideways:
  *   - document.documentElement.scrollWidth is at most its clientWidth; and, because that alone cannot fail here,
@@ -48,7 +48,7 @@ function escapes() {
 }
 
 for (const role of ['owner', 'member']) {
-  test(`${role}: no sideways scroll at 390px on any of the six surfaces, light and dark, with everything opened`, async ({ page, seedLocal, localWorkerUrlKey: urlKey }) => {
+  test(`${role}: no sideways scroll at 390px on every walked surface, light and dark, with everything opened`, async ({ page, seedLocal, localWorkerUrlKey: urlKey }) => {
     const { runId, rows } = await seedQuestionWalk(page, seedLocal, urlKey);
     if (role === 'member') await becomeMember(page, urlKey);
     await mockPendingDecisions(page, rows);

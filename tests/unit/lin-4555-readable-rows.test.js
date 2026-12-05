@@ -10,7 +10,7 @@
  * finding-6d2b47e0: the bounded tracker title lookup (lib/question-task-titles.js) was wired for the Questions tab, the run page
  * and Flight Companion but not for Home or the task page. A question whose task is neither in the held set nor titled on its asking
  * run's row showed its identifier alone on Home. Now Home's standing (lib/home-row-states.js createWaitingStanding) and the task
- * page ask it too, and Home's notes take the same chain.
+ * page ask it too. (Home's notes took the same chain until LIN-4709 moved them to the Notes page, which asks its own lookup.)
  */
 import { describe, test, before, after, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -110,7 +110,7 @@ describe('LIN-4555 — the reader reads the asker\'s words once, for every surfa
     assert.equal(reads, 0);
   });
 
-  test('a note\'s words and its lead read the same way, its tickets in one claims read with the tasks it quotes', async () => {
+  test('a note\'s words read the same way, its tickets in one claims read with the tasks it quotes', async () => {
     const own = await taskOf('LIN-4');
     const quoted = await taskOf('LIN-5');
     await add('finding', { says: `${quoted}: person:${OWNER} saw the ISO time ${STAMP} on the Records section. A second sentence.` }, { inTask: own });
@@ -120,7 +120,7 @@ describe('LIN-4555 — the reader reads the asker\'s words once, for every surfa
     const [note] = await openFindingsFor({ recordsStore: counted, urlKey: URL_KEY, accountId: OWNER, listPeople, now: () => NOW });
     assert.equal(note.ticket, 'LIN-4');
     assert.equal(note.says, 'LIN-5: John saw the ISO time 2 hours ago on the Records section. A second sentence.');
-    assert.equal(note.lead, 'LIN-5: John saw the ISO time 2 hours ago on the Records section.');
+    assert.equal('lead' in note, false, 'LIN-4709: no first-sentence lead; only Home\'s retired note line read it');
     assert.equal(claimReads, 1, 'still one claims read, whatever the notes quote');
   });
 });

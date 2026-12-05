@@ -23,3 +23,8 @@ Area notes for `other-features` in the registry. Format and rules: README.md.
   through Harbour calls `workspaceChanged` (`lib/tracker-changes.js`) after it lands, or a stale copy is served;
   `tests/unit/lin-4648-write-sites.test.js` fails a write site that does not. A test that holds a fetch open gives its
   wait a deadline: the unit runner has no test timeout, so a wrong wait hangs the run instead of failing it.
+- Moving a record kind off a surface leaves its readers' inputs behind. When LIN-4709 took notes off Home's Waiting
+  (`lib/waiting-section.js`), `openFindingsFor` (`lib/open-questions.js`) still built a `lead` and a title-only lookup branch
+  only Home read, and the cross-surface walk (`tests/fixtures/question-walk.js`) still seeded 36 notes that no walked page
+  showed, so its raw-text and 390px scans passed while covering nothing. Delete what only the old surface read, and move the
+  walk to the new surface in the same change.

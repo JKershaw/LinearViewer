@@ -4225,9 +4225,9 @@ a.context-node:hover { border-color: var(--text); background: var(--bg); }
   border: 0;
   background: none;
   text-align: left;
-  font: inherit;
-  font-weight: 600;
-  font-family: var(--font-content);
+  /* The shape rule above sets the weight and face; the button takes only the page's size and leading. */
+  font-size: inherit;
+  line-height: inherit;
   overflow-wrap: anywhere;
 }
 .waiting-section[data-state="clear"] .waiting-header { color: var(--text); }

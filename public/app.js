@@ -634,9 +634,12 @@ function waitingCountIn(main) {
   return openWaitingCardsIn(main.querySelector('[data-testid="waiting-on-you"]'))
 }
 
-/** LIN-4709: the open question cards in one Waiting section, the one selector the count line, badge and header read. */
+/** The open question cards in Waiting: one selector for the count (count line, badge, header) and the key set (waitingKeysIn). */
+const OPEN_WAITING_CARD = '.waiting-question [data-testid="question-record-card"]:not([data-settled="true"])'
+
+/** LIN-4709: the open question cards in one Waiting section. */
 function openWaitingCardsIn(section) {
-  return section ? section.querySelectorAll('.waiting-question [data-testid="question-record-card"]:not([data-settled="true"])').length : 0
+  return section ? section.querySelectorAll(OPEN_WAITING_CARD).length : 0
 }
 
 /** LIN-4532 (P2b): a question record card was answered or dismissed here. The card stays (settled, with its outcome); the count
@@ -694,7 +697,7 @@ function onRulingGone({ main, countLine, live, detail }) {
  */
 function waitingKeysIn(body) {
   if (!body) return []
-  const cards = body.querySelectorAll('.waiting-question [data-testid="question-record-card"]:not([data-settled="true"])')
+  const cards = body.querySelectorAll(OPEN_WAITING_CARD)
   return [...cards].map(questionKeyOf).filter(Boolean).sort()
 }
 
