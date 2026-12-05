@@ -61,6 +61,8 @@ export const sha256 = value => createHash('sha256').update(value).digest('hex');
  * @param {'on'|'off'|'opt-in'} [options.promptStep] - the S3 provider-user prompt gate
  * @param {number|null} [options.minFormMs] - minimum GET-to-POST ms for a send (default 0 here; production 2000; null = the router's own default)
  * @param {number|null} [options.alarmPerHour] - the rolling-hour send-volume alarm threshold (default: never here; production 50; null = the router's own default)
+ * @param {Object} [options.emailRoutes] - extra dependencies for `createEmailAuthRoutes` (LIN-4701: the Dismiss revoke's
+ *   `revokeWorkspaceArtifacts` / `evictWorkspaceToken`), as server.js passes them
  * @param {boolean} [options.restore] - LIN-4701: wire the REAL workspace restore as server.js does: the reconcile
  *   middleware right after the session, and `workspaceRestore` into the email and merge routers (`stores.workspaceRestore`
  *   for a `mount`). Off by default, so the older tests see the routers exactly as before.
@@ -68,7 +70,7 @@ export const sha256 = value => createHash('sha256').update(value).digest('hex');
  *   email router so a test can compose another REAL router (e.g. the Linear OAuth
  *   callback for the S3-4 end-to-end re-proof witness) over the same real session.
  */
-export async function startEmailAuthHarness({ transport = createCaptureTransport(), sendLimiter = (req, res, next) => next(), sharedSendLimiter = null, storeClock, nonceClock, linkOrigin = null, promptStep = 'off', minFormMs = 0, alarmPerHour = Infinity, restore = false, mount } = {}) {
+export async function startEmailAuthHarness({ transport = createCaptureTransport(), sendLimiter = (req, res, next) => next(), sharedSendLimiter = null, storeClock, nonceClock, linkOrigin = null, promptStep = 'off', minFormMs = 0, alarmPerHour = Infinity, restore = false, emailRoutes = {}, mount } = {}) {
   const dbDir = mkdtempSync(join(tmpdir(), 'email-auth-harness-'));
   const client = new MangoClient(dbDir);
   await client.connect();
@@ -179,6 +181,7 @@ export async function startEmailAuthHarness({ transport = createCaptureTransport
   app.use(createEmailAuthRoutes({
     ...stores,
     workspaceRestore,
+    ...emailRoutes,
     transport,
     sendLimiter,
     linkOrigin,

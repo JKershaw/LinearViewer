@@ -351,6 +351,22 @@ describe('LIN-1890 E2 — a Jira-only sign-in lands in a working workspace', () 
     assert.equal(session.activeWorkspaceId, `jira:${MYSELF.accountId}`);
   });
 
+  test('LIN-4701: the session\'s lost list is carried across the regenerate (same account), and not onto another', async () => {
+    // A lost credential must stay lost across a sign-in that keeps the account, or the restore would add it back
+    // and the failure would loop. Mutating `carryLostWorkspaces` to a no-op in routes/jira-auth.js goes red here.
+    const lost = [{ id: 'ws-x', urlKey: 'x', provider: 'linear', name: 'X' }];
+    const session = withLinearSession();
+    session.lostWorkspaces = lost.map(e => ({ ...e }));
+    await signInWithJira({ session });
+    assert.equal(session.accountId, 'acct-1', 'the live account is carried through');
+    assert.deepEqual(session.lostWorkspaces, lost);
+
+    const fresh = jiraOnlySession();
+    fresh.lostWorkspaces = lost.map(e => ({ ...e }));
+    await signInWithJira({ session: fresh });
+    assert.equal(fresh.lostWorkspaces, undefined, 'a session with no account carries none');
+  });
+
   test('durable preferences are rehydrated after regenerate, against the ESTABLISHED account', async () => {
     const session = jiraOnlySession();
     const prefsStore = makePrefsStore();

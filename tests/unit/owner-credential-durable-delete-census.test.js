@@ -37,7 +37,7 @@
  * general form — every path that learns a credential is dead revokes it, and
  * only a path that tears the workspace down uses the whole-workspace verb.
  *
- * Known durable-delete call sites (7, all `if-guarded or unconditional`
+ * Known durable-delete call sites (8, all `if-guarded or unconditional`
  * `ownerCredentialStore.delete(`/`ownerCredentialStore.deleteAll(` calls):
  *   - server.js: ensureValidToken's NON-destructive arm (per-partition, gated on definitive revocation — LIN-1887 close-out F2) [exempt: the workspace survives]
  *   - server.js: handleUnauthorizedError's NON-destructive arm (the reactive twin of the same — LIN-1887 close-out F2) [exempt: the workspace survives; removal goes via handleWorkspaceRemoval]
@@ -46,8 +46,9 @@
  *   - server.js: /workspace/:urlKey/settings/providers/remove (per-partition, any provider; gated on an actual unlink — Finding #2) [revoke only when the unlink empties workspace.bindings]
  *   - routes/workspace.js: /workspace/:urlKey/remove, single-workspace-logout-equivalent arm [revoke: LIN-3421]
  *   - routes/workspace.js: /workspace/:urlKey/remove, multi-workspace remove-one arm [revoke: LIN-3421]
+ *   - routes/email-auth.js: POST /account/workspaces/dismiss, Dismiss on a Reconnect line, the same act as removal [revoke: LIN-4701]
  *
- * LIN-3619: each of the 7 sites is classified revoke/exempt in the census below.
+ * LIN-3619: each of the 8 sites is classified revoke/exempt in the census below.
  * A new site must be added to that CLASSES table with a revoke/exempt decision;
  * bumping KNOWN_DURABLE_DELETE_COUNT alone is not enough.
  *
@@ -78,13 +79,14 @@ function countDurableDeletes(source) {
   return (source.match(/\bownerCredentialStore\.delete(All)?\(/g) || []).length;
 }
 
-const KNOWN_DURABLE_DELETE_COUNT = 7;
+const KNOWN_DURABLE_DELETE_COUNT = 8;
 
 describe('LIN-1524 close-out Finding #1 — ownerCredentialStore.delete( census', () => {
-  test('the total count of ownerCredentialStore.delete( across server.js + routes/workspace.js is exactly 7', () => {
+  test('the total count of ownerCredentialStore.delete( across server.js + routes/workspace.js + routes/email-auth.js is exactly 8', () => {
     const counts = {
       'server.js': countDurableDeletes(read('server.js')),
       'routes/workspace.js': countDurableDeletes(read('routes/workspace.js')),
+      'routes/email-auth.js': countDurableDeletes(read('routes/email-auth.js')),
     };
     const total = Object.values(counts).reduce((a, b) => a + b, 0);
 
@@ -100,7 +102,7 @@ describe('LIN-1524 close-out Finding #1 — ownerCredentialStore.delete( census'
       'ownerCredentialStore.delete(accountId, urlKey, provider) call for the new/removed teardown path. See the existing ' +
       'sites: server.js (ensureValidToken — non-destructive arm + catch, both per-partition; handleUnauthorizedError — non-destructive arm, per-partition; ' +
       'handleWorkspaceRemoval — deleteAll; providers/remove — per-partition) and routes/workspace.js ' +
-      '(/workspace/:urlKey/remove, both arms). Do NOT add one for a plain logout — durable credentials must ' +
+      '(/workspace/:urlKey/remove, both arms) and routes/email-auth.js (POST /account/workspaces/dismiss). Do NOT add one for a plain logout — durable credentials must ' +
       'survive human logout by design (see the /logout test below).'
     );
   });
@@ -129,6 +131,7 @@ describe('LIN-3619 — every owner-credential delete site is classified revoke /
   // Enclosing function/route -> (marker that splits it into arms) -> class.
   function classify(source, file, idx) {
     if (file === 'routes/workspace.js') return 'routes/workspace.js:remove';
+    if (file === 'routes/email-auth.js') return 'routes/email-auth.js:dismiss';
     const enclosing = [
       ['ensureValidToken', 'async function ensureValidToken('],
       ['handleWorkspaceRemoval', 'async function handleWorkspaceRemoval('],
@@ -155,11 +158,12 @@ describe('LIN-3619 — every owner-credential delete site is classified revoke /
     'handleUnauthorizedError': { count: 1, kind: 'exempt' },            // non-destructive arm only; removal goes via handleWorkspaceRemoval
     'providers/remove': { count: 1, kind: 'revoke' },                   // only when the unlink empties workspace.bindings
     'routes/workspace.js:remove': { count: 2, kind: 'revoke' },         // LIN-3421, both arms
+    'routes/email-auth.js:dismiss': { count: 1, kind: 'revoke' },       // LIN-4701: Dismiss is the same act as removal
   };
 
   function sites() {
     const out = [];
-    for (const file of ['server.js', 'routes/workspace.js']) {
+    for (const file of ['server.js', 'routes/workspace.js', 'routes/email-auth.js']) {
       const source = read(file);
       for (const m of source.matchAll(/\bownerCredentialStore\.delete(?:All)?\(/g)) {
         // Up to the next delete site or 1500 chars: the revoke sits beside its delete.
@@ -192,8 +196,8 @@ describe('LIN-3619 — every owner-credential delete site is classified revoke /
     }
   });
 
-  test('the revoker is wired exactly at the three server.js revoke sites (plus the routes/workspace.js hand-off)', () => {
-    assert.equal((read('server.js').match(/\bworkspaceRemovalRevoker\.revoke\(/g) || []).length, 3 + 1);
+  test('the revoker is wired exactly at the three server.js revoke sites (plus the routes/workspace.js and routes/email-auth.js hand-offs)', () => {
+    assert.equal((read('server.js').match(/\bworkspaceRemovalRevoker\.revoke\(/g) || []).length, 3 + 2);
   });
 });
 

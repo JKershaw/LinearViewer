@@ -172,13 +172,9 @@ export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspa
       tokenExpiresAt: Number.MAX_SAFE_INTEGER, // keeps token-refresh from firing for local
     })
 
-    try {
-      upsertWorkspace(req.session, workspace)
-    } catch (err) {
-      // MAX_WORKSPACES reached. LIN-4701 (D4): a local entry never counts against the cap (countsAgainstCap,
-      // lib/workspace.js: the account can rebuild it), so this arm is kept only as the guard on that rule.
-      return res.status(400).send(renderErrorPage('Bad Request', err.message))
-    }
+    // LIN-4701 (D4): a local entry never counts against the cap (countsAgainstCap, lib/workspace.js: the account can
+    // rebuild it), so this add cannot hit MAX_WORKSPACES; tests/unit/workspace-new-route.test.js witnesses it at the cap.
+    upsertWorkspace(req.session, workspace)
     req.session.activeWorkspaceId = workspace.id
 
     // LIN-1329 (Phase C): establish the durable account for this identity —

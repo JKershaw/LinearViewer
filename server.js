@@ -1898,7 +1898,7 @@ for (const provider of getAllProviders()) {
 // mounts first).
 app.use(createAccountMergeRoutes({ accountStore, accountWorkspaceStore, ownerCredentialStore, accountMergeLogStore, userPreferencesStore, connectionStore, workspaceStore, workspaceRestore }))
 // LIN-1892 S2: the email magic-link door. Every route 503s when emailTransport is null.
-app.use(createEmailAuthRoutes({ accountStore, accountWorkspaceStore, workspaceRestore, userPreferencesStore, magicLinkStore, transport: emailTransport, linkOrigin: emailLinkOrigin, promptStep: resolvePromptStepMode(process.env), sendLimiter: emailSendLimiter }))
+app.use(createEmailAuthRoutes({ accountStore, accountWorkspaceStore, workspaceRestore, ownerCredentialStore, connectionStore, evictWorkspaceToken, revokeWorkspaceArtifacts: (args) => workspaceRemovalRevoker.revoke(args), userPreferencesStore, magicLinkStore, transport: emailTransport, linkOrigin: emailLinkOrigin, promptStep: resolvePromptStepMode(process.env), sendLimiter: emailSendLimiter }))
 app.use(createWorkspaceRoutes({ localStore, accountStore, accountWorkspaceStore, evictWorkspaceToken, ownerCredentialStore, connectionStore, resolveWorkspaceUrlKey, workspaceStore, creationLimiter: workspaceCreationLimiter, revokeWorkspaceArtifacts: (args) => workspaceRemovalRevoker.revoke(args) }))
 app.use(createOpenRouterAuthRoutes({ userPreferencesStore }))
 // Note: Dispatch routes mounted after workspaceFromUrl middleware is defined

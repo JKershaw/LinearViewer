@@ -127,7 +127,7 @@ POST /auth/email/send     → One "check your inbox" page for every address
 GET  /auth/email/confirm  → Confirm page (mints a confirm nonce); NEVER consumes the link
 POST /auth/email/confirm  → CSRF checks → N2 guard → consume → sign in → /account or first workspace
 GET  /account             → The account page for every signed-in account (LIN-4701, below)
-POST /account/workspaces/dismiss → Dismiss a Reconnect line: marks the edge removed for the group
+POST /account/workspaces/dismiss → Dismiss a Reconnect line: marks the edge removed for the group and ends what was made for it, as removal does
 ```
 
 **Availability** — `lib/email-availability.js` (zero imports) is the one predicate
@@ -349,7 +349,7 @@ the middleware runs right after the session, never blocks the request, and logs 
   no edge at all is kept (edges are written best-effort). PAT sessions are not reconciled.
 - **Reconnect.** A live edge with no Connection naming it (revoked and released, or from before
   Connections), or no registry row, is a Reconnect line on `/account`, never a session entry. It
-  offers the provider's add-source sign-in and Dismiss, which marks the edge removed for the group.
+  offers the provider's add-source sign-in and Dismiss, which marks the edge removed for the group and, as `POST /workspace/:urlKey/remove` does, evicts and deletes the owner credentials, revokes the proxy tokens, Simple Dispatcher keys and share links made for it, and releases its Connection referent (a GitHub Connection is retained, D13).
 - **The lost list (no loop).** A drop with cause `'lost'` records the workspace on the session's
   `lostWorkspaces` (`lib/workspace.js`), and the reconcile does not re-add it while it is there,
   even though its Connection is kept: it shows as Reconnect instead. Any add path clears the entry
@@ -363,7 +363,7 @@ the middleware runs right after the session, never blocks the request, and logs 
   (`countsAgainstCap`); connection-backed and local entries do not count, and are never refused.
 - **The account page** (`lib/render-account-home.js`) shows who is signed in, where they are, their
   workspaces, Reconnect lines, adding a workspace and signing out; the band names the email
-  (`session.accountEmail`, refreshed by each reconcile) and the active workspace.
+  (`session[ACCOUNT_EMAIL_FIELD]`, lib/session-codec.js, refreshed by each reconcile) and the active workspace.
 
 ### Workspace ownership (LIN-1892)
 

@@ -47,7 +47,10 @@ import {
 import { establishAccount } from '../lib/account-session.js';
 import { respondToAccountConflict, EMAIL_REPROOF_URL } from '../lib/account-conflict.js';
 import { saveSession, clearLostWorkspace, lostWorkspaces, lostWorkspacesToCarry, carryLostWorkspaces } from '../lib/workspace.js';
-import { ACCOUNT_EMAIL_FIELD, accountPageViewOf } from '../lib/account-workspace-restore.js';
+import { accountPageViewOf } from '../lib/account-workspace-restore.js';
+import { ACCOUNT_EMAIL_FIELD } from '../lib/session-codec.js';
+import { releaseConnectionCredential } from '../lib/connection-lifecycle.js';
+import { evictWorkspaceTokenPair } from '../lib/workspace-token-cache.js';
 import { isCrossSiteRequest } from '../lib/post-only-routes.js';
 import { applyUserPreferencesToSession, setThemeCookie } from '../lib/user-preferences.js';
 import {
@@ -163,6 +166,10 @@ export function createEmailAuthRoutes({
   accountStore,
   accountWorkspaceStore,
   workspaceRestore = null,
+  ownerCredentialStore = null,
+  connectionStore = null,
+  evictWorkspaceToken = null,
+  revokeWorkspaceArtifacts = null,
   userPreferencesStore,
   magicLinkStore,
   transport,
@@ -420,8 +427,12 @@ export function createEmailAuthRoutes({
   // LIN-4701 (D2): Dismiss on a Reconnect line. The person says they do not hold this workspace: the edge is marked
   // removed for their merge group (`markRemovedForGroup`, the same act as the remove route's mark), so it is neither
   // restored nor shown again on any device, and it leaves this session's lost list. A workspace the session still
-  // holds is refused: removing one is Settings › Sources (it also revokes its keys). Same-origin POST only, like the
-  // other session-changing routes (lib/post-only-routes.js).
+  // holds is refused: removing one is Settings › Sources. Dismiss is the same act as that removal, so it also ends what
+  // the person made for the workspace, as `POST /workspace/:urlKey/remove` does (LIN-1523, LIN-3421, LIN-3124 D4): the
+  // cached and durable owner credentials, the proxy tokens / Simple Dispatcher keys / share links made for it, and its
+  // Connection referent (last referent only). A lost entry whose Connection was kept (a non-definitive refresh failure,
+  // the GitHub re-mint failure) would otherwise stay live with the person's keys still resolving. Same-origin POST
+  // only, like the other session-changing routes (lib/post-only-routes.js).
   router.post(ACCOUNT_DISMISS_PATH, async (req, res) => {
     if (isCrossSiteRequest(req)) return res.status(403).send('Refused: this request did not come from this site.');
     if (!req.session.accountId) return res.redirect('/');
@@ -432,12 +443,28 @@ export function createEmailAuthRoutes({
     if (held) return res.status(409).send('This workspace is open in this session: remove it from Settings › Sources instead.');
     const lost = lostWorkspaces(req.session).find(entry => (urlKey && entry.urlKey === urlKey) || (workspaceId && entry.id === workspaceId));
     const markId = workspaceId || lost?.id || '';
+    const revokeUrlKey = lost?.urlKey || urlKey;
+    const accountId = req.session.accountId;
+    // The Connection that still names this workspace, read BEFORE the mark (the read leaves out a removed edge).
+    let kept = null;
+    if (revokeUrlKey && connectionStore && workspaceRestore) {
+      const read = await workspaceRestore.readAccountWorkspaces(accountId);
+      if (read.ok) kept = read.restorable.find(w => w.urlKey === revokeUrlKey) || null;
+    }
     if (markId && accountWorkspaceStore) {
       try {
         await accountWorkspaceStore.markRemovedForGroup({ accountStore, accountId: req.session.accountId, workspaceId: markId });
       } catch (err) {
         console.error(`[account] dismiss could not mark the edge removed: ${err?.name || 'Error'}`);
         return res.status(500).send('Could not dismiss it. Nothing was changed; please try again.');
+      }
+    }
+    if (revokeUrlKey) {
+      evictWorkspaceTokenPair(evictWorkspaceToken, revokeUrlKey, accountId);
+      if (ownerCredentialStore) await ownerCredentialStore.deleteAll(accountId, revokeUrlKey);
+      if (revokeWorkspaceArtifacts) await revokeWorkspaceArtifacts({ urlKey: revokeUrlKey, workspaceId: markId, accountId });
+      if (kept) {
+        await releaseConnectionCredential({ connectionStore, ownerCredentialStore, workspace: kept, mode: 'remove', evict: (key) => evictWorkspaceTokenPair(evictWorkspaceToken, key, accountId) });
       }
     }
     if (urlKey) clearLostWorkspace(req.session, urlKey);
