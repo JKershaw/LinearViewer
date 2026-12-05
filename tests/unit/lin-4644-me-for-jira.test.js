@@ -225,3 +225,29 @@ describe('witness 6: Jira sign-in is not said to have never run live', () => {
     assert.match(oauth, /NOT observed, and still taken from Atlassian's documentation: that refresh\n \* tokens rotate/);
   });
 });
+
+describe('LIN-3092: a viewer that answers for an app is never Me (GitHub)', () => {
+  // GitHub's viewer() is the App's bot account (the agent API's identity), declared by viewerIsSignedInPerson: false.
+  const githubLike = () => ({ ...makeProvider({ name: 'github', supportsViewer: true, viewerName: 'harbour-app[bot]' }), viewerIsSignedInPerson: false });
+
+  test('canFilterByMeFor offers no Me row, even with a stored name, and reads no name to decide', async () => {
+    const { canFilterByMeFor, reads } = loadMeRule({ stored: 'Ann Example' });
+    assert.equal(await canFilterByMeFor(signedIn(), githubLike()), false);
+    assert.equal(reads.stored, 0);
+  });
+
+  test('?assignee=me resolves to "all", never to the bot, and viewer() is never called', async () => {
+    const { resolveAssigneeSelection } = loadMeRule({ stored: 'Ann Example' });
+    const provider = githubLike();
+    const out = plain(await resolveAssigneeSelection(signedIn(), provider, { repo: 'o/r', token: 'x' }));
+    assert.deepEqual(out, { selectedAssignee: 'all', resolvedAssigneeName: null });
+    assert.equal(provider.calls.viewer, 0);
+  });
+
+  test('the real GitHubProvider declares it', async () => {
+    const { GitHubProvider } = await import('../../lib/providers/github/index.js');
+    const provider = new GitHubProvider();
+    assert.equal(provider.supports('viewer'), true);
+    assert.equal(provider.viewerIsSignedInPerson, false);
+  });
+});
