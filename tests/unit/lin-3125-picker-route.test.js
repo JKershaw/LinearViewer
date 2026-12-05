@@ -6,7 +6,7 @@
  * `convertToConnectionBacked`/`persistBinding` seam. Only the network-facing
  * provider methods and the connection refresher are fakes, at the injected
  * seams. Proves:
- *   - GET happy paths (github + github-projects) and the offer map;
+ *   - GET happy path (github) and the offer map;
  *   - a stale token is refreshed ONCE, before enumeration, and a refresh
  *     failure yields the all-failed state;
  *   - empty / suspended states use registry `displayName`/`scopeType` copy;
@@ -71,15 +71,6 @@ function githubProvider({ scopes, onList } = {}) {
       if (item.private) view.detail = 'private';
       return view;
     },
-  };
-}
-
-function projectsProvider({ scopes } = {}) {
-  return {
-    name: 'github-projects', scopeType: 'board', ui: { displayName: 'GitHub Projects' },
-    supports: (m) => m === 'listConnectionScopes',
-    async listConnectionScopes() { return scopes ?? [{ login: 'octo', number: 5, title: 'Roadmap', shortDescription: 'd5', installationId: INSTALL }] },
-    heldScopeView(item = {}) { return { scope: `${item.login}/${item.number}`, label: item.title, detail: item.shortDescription, installationId: item.installationId } },
   };
 }
 
@@ -150,18 +141,6 @@ describe('LIN-3125 Phase 3 — held picker route', () => {
     assert.match(res.body, /octo\/a/);
     assert.match(res.body, /octo\/b \(private\)/);
     assert.deepEqual(session.heldEntry.offered, { 'octo/a': CONN_ID, 'octo/b': CONN_ID });
-  });
-
-  test('GET github-projects: renders the board picker with formAction and board offer map', async () => {
-    const { connectionStore } = await store();
-    await seedConnection(connectionStore, { _id: `${ACCT}::github-projects::${INSTALL}`, provider: 'github-projects' });
-    const session = makeSession({ heldEntry: { provider: 'github-projects', mode: 'add-source', workspaceUrlKey: 'acme', beginUrl: '/auth/github-projects?mode=add-source&workspace=acme' } });
-    const res = await get(buildRoute(connectionStore, { provider: projectsProvider() }), session);
-
-    assert.match(res.body, /action="\/connect\/github-projects\/held\/bind"/);
-    assert.match(res.body, /name="board"/);
-    assert.match(res.body, /octo\/5/);
-    assert.deepEqual(session.heldEntry.offered, { 'octo/5': `${ACCT}::github-projects::${INSTALL}` });
   });
 
   test('GET refuses with the one-source-per-kind message when the workspace already has this kind (LIN-3334)', async () => {

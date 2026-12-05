@@ -37,7 +37,7 @@ import { taskFromReferer } from '../lib/places.js';
  * both load-bearing (mirroring routes/task-edit.js's `loadStates`):
  *
  *   1. `supports(method)` — a REAL declared capability, so a provider that never
- *      implemented the read (e.g. github-projects' `fetchTeams`) short-circuits
+ *      implemented the read (e.g. GitHub's `fetchTeams`) short-circuits
  *      with no network call.
  *   2. `try/catch → []` — an implemented read can still fail upstream. The page
  *      must never 500 over an unavailable option list; every branch below

@@ -464,8 +464,8 @@ describe('buildAutopilotKickoff (providerUi capability gate, LIN-2804)', () => {
 
   describe('providerUi.search (LIN-2804 review Finding 1)', () => {
     // `/search` is itself capability-gated (routes/proxy-reads.js's
-    // `denyIfUnsupported(provider, 'search', ...)`) — GitHub Projects
-    // supports neither `issueDetail` nor `search` (Jira, since LIN-4645, supports
+    // `denyIfUnsupported(provider, 'search', ...)`) — a provider may support
+    // neither `issueDetail` nor `search` (Jira, since LIN-4645, supports
     // `issueDetail` but not `search`), so the Setup guide's
     // unconditional `GET /search` mention was the same defect class this
     // ticket exists to remove.
@@ -499,10 +499,9 @@ describe('buildAutopilotKickoff (providerUi capability gate, LIN-2804)', () => {
       const { linearProvider } = await import('../../lib/providers/linear/index.js');
       const { localProvider } = await import('../../lib/providers/local/index.js');
       const { githubProvider } = await import('../../lib/providers/github/index.js');
-      const { githubProjectsProvider } = await import('../../lib/providers/github-projects/index.js');
       const { jiraProvider } = await import('../../lib/providers/jira/index.js');
 
-      for (const provider of [linearProvider, localProvider, githubProvider, githubProjectsProvider, jiraProvider]) {
+      for (const provider of [linearProvider, localProvider, githubProvider, jiraProvider]) {
         const text = buildAutopilotKickoff({ baseUrl: BASE_URL, issue, providerUi: provider.ui });
         if (text.includes(`GET /issues/${issue.identifier}`)) {
           assert.equal(provider.supports('issueDetail'), true, `${provider.name}: rendered /issues/{id} but does not support issueDetail`);

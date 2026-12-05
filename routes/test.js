@@ -26,12 +26,6 @@ import { defaultLocalSeed, LOCAL_WORKSPACE_URL_KEY } from '../tests/fixtures/loc
 import '../lib/providers/github/index.js';
 import { createFakeGitHubClient } from '../lib/providers/github/fake-client.js';
 import { defaultGitHubSeed, GITHUB_WORKSPACE_URL_KEY, GITHUB_REPO } from '../tests/fixtures/github-harness.js';
-// Same self-registration for the GitHub Projects v2 provider (LIN-560): importing
-// it registers 'github-projects' so the read seam can resolve a board-backed
-// workspace, and its fake GraphQL client backs the E2E with no network/auth.
-import '../lib/providers/github-projects/index.js';
-import { createFakeGitHubProjectsClient } from '../lib/providers/github-projects/fake-client.js';
-import { defaultGitHubProjectsSeed, GITHUB_PROJECTS_WORKSPACE_URL_KEY, GITHUB_PROJECTS_BOARD } from '../tests/fixtures/github-projects-harness.js';
 // Same self-registration for the Jira Cloud provider (LIN-1885, Phase 1 of
 // LIN-275): importing it registers 'jira' so the read seam can resolve a
 // Jira-backed workspace, and its fake REST client backs the E2E with no
@@ -114,8 +108,8 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
   const router = Router();
 
   // ── Connection-backed fixture variants (LIN-3124 PR3 checkpoint F, T27) ────
-  // The four fixture writers below (local `extraBindings`, github,
-  // github-projects, jira) default to the LEGACY session-carried shape, byte-
+  // The three fixture writers below (local `extraBindings`, github,
+  // jira) default to the LEGACY session-carried shape, byte-
   // identical to before the cutover. `connectionBacked: true` (body or query)
   // runs the REAL phase-B converter on the session-resident workspace after
   // establishAccount, exactly as a live seam does, so an e2e spec can drive a
@@ -189,6 +183,19 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
         })),
       })),
     });
+  });
+
+  // LIN-4696: append a leftover entry naming a provider Harbour no longer registers to the CURRENT session, with a
+  // credential of its own, so a spec can drive a real request through server.js's refuseUnregisteredProviders mount
+  // (nothing else can forge one: every seeding seam names a registered provider). Adds no account and no edge.
+  router.get('/test/add-retired-provider-entry', (req, res) => {
+    const urlKey = String(req.query.urlKey || 'retired-board');
+    req.session.workspaces = [...(req.session.workspaces || []), {
+      id: crypto.randomUUID(), name: 'Retired board', urlKey, provider: 'retired-provider',
+      accessToken: 'retired-provider-token', addedAt: Date.now(),
+      bindings: [{ provider: 'retired-provider', scope: 'org/1', credentials: { token: 'retired-provider-token' } }],
+    }];
+    req.session.save(() => res.json({ ok: true, urlKey }));
   });
 
   // ── Mock Yap server (LIN-450) ─────────────────────────────────────────────
@@ -2062,8 +2069,7 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
       req.session.activeWorkspaceId = GITHUB_WS_UUID;
 
       // LIN-1329 fixture re-point (Q4): `github` identity scope is the human's
-      // GitHub user id (Q1), shared with GitHub Projects (Q3) — this fixture's
-      // simulated human is distinct from the Projects fixture's.
+      // GitHub user id (Q1).
       await establishAccount(req.session, accountStore, accountWorkspaceStore, 'github', 'test-github-user-id', {}, GITHUB_WS_UUID);
       const connectionBacked = wantsConnectionBacked(req);
       if (connectionBacked) {
@@ -2107,86 +2113,8 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
   })
 
   // ---------------------------------------------------------------------------
-  // GitHub Projects v2 provider harness (LIN-560) — a board-shaped backend.
-  // Configures the registered `github-projects` singleton with an in-memory fake
-  // GraphQL client (no network, no auth) and establishes a
-  // `provider: 'github-projects'` session whose binding is scoped to a board
-  // (`org/projectNumber`). The dashboard then renders the board through the real
-  // getProviderForWorkspace + getWorkspaceCallScope read seam — proving the
-  // canonical model maps a Projects v2 board's Status columns offline.
-  // ---------------------------------------------------------------------------
-  const GITHUB_PROJECTS_WS_UUID = '55555555-5555-5555-5555-555555555555';
-  // Stand-in installation access token (mirrors the Issues harness): the binding
-  // credential is the installation token, NOT the board slug. The clientFactory
-  // seam ignores it (returns the fake) but it travels through the real read scope.
-  const GITHUB_PROJECTS_INSTALL_TOKEN = 'ghs_fake_projects_installation_token';
-
-  // POST → seeds a custom `{ seed }` body (the clean board shape, falls back to
-  //        defaultGitHubProjectsSeed). GET → seeds the default.
-  const setGitHubProjectsSession = async (req, res) => {
-    try {
-      const body = req.body || {};
-      const seed = (body.seed && typeof body.seed === 'object') ? body.seed : defaultGitHubProjectsSeed;
-
-      if (body.features && typeof body.features === 'object') {
-        const validated = {}
-        for (const [key, value] of Object.entries(body.features)) {
-          if (isValidFeatureKey(key)) validated[key] = value
-        }
-        req.session.features = validated
-      }
-
-      // Wire the request-time path: the `clientFactory` test seam resolves the
-      // per-request GraphQL client (`_clientForToken`) to the SAME fake, proving
-      // the per-request read path offline. `client` backs any bare-string boot call.
-      const provider = getProvider('github-projects');
-      if (!provider) throw new Error('github-projects provider not registered');
-      const fake = createFakeGitHubProjectsClient({ [GITHUB_PROJECTS_BOARD]: seed });
-      provider.configure({ client: fake, clientFactory: () => fake });
-
-      // GitHub App binding shape: the credential is an INSTALLATION TOKEN and the
-      // board is the binding SCOPE (not the token). The read seam threads
-      // { token, scope } so the provider builds a request-time client from the
-      // installation token. Not 'test-token', so the mock short-circuit never fires.
-      req.session.workspaces = [{
-        id: GITHUB_PROJECTS_WS_UUID,
-        name: 'GitHub Projects Workspace',
-        urlKey: GITHUB_PROJECTS_WORKSPACE_URL_KEY,
-        provider: 'github-projects',
-        bindings: [{
-          provider: 'github-projects',
-          scope: GITHUB_PROJECTS_BOARD,
-          credentials: { token: GITHUB_PROJECTS_INSTALL_TOKEN, installationId: '4243', tokenExpiresAt: Number.MAX_SAFE_INTEGER },
-        }],
-        credentials: { token: GITHUB_PROJECTS_INSTALL_TOKEN, installationId: '4243' },
-        accessToken: GITHUB_PROJECTS_INSTALL_TOKEN,
-        tokenExpiresAt: Number.MAX_SAFE_INTEGER,
-        addedAt: Date.now(),
-      }];
-      req.session.activeWorkspaceId = GITHUB_PROJECTS_WS_UUID;
-
-      // LIN-1329 fixture re-point (Q4): `github` identity scope is the human's
-      // GitHub user id (Q1) — SAME identity provider as GitHub Issues (Q3), but
-      // this fixture's simulated human is a distinct one from the Issues fixture.
-      await establishAccount(req.session, accountStore, accountWorkspaceStore, 'github', 'test-github-projects-user-id', {}, GITHUB_PROJECTS_WS_UUID);
-      const connectionBacked = wantsConnectionBacked(req);
-      if (connectionBacked) {
-        const conversion = await convertFixtureBinding(req, GITHUB_PROJECTS_WS_UUID, req.session.workspaces[0].bindings[0]);
-        if (!conversion.connectionBacked) throw new Error('connection-backed github-projects fixture did not convert');
-      }
-
-      await resetSessionKeys(req);
-      req.session.save(() => res.json({ ok: true, urlKey: GITHUB_PROJECTS_WORKSPACE_URL_KEY, board: GITHUB_PROJECTS_BOARD, ...(connectionBacked ? { connectionBacked } : {}) }));
-    } catch (err) {
-      res.status(500).json({ error: err.message });
-    }
-  };
-  router.get('/test/set-github-projects-session', setGitHubProjectsSession);
-  router.post('/test/set-github-projects-session', setGitHubProjectsSession);
-
-  // ---------------------------------------------------------------------------
   // Jira Cloud provider harness (LIN-1885, Phase 1 of LIN-275) — a genuinely
-  // hostile third-party schema, mirrors the GitHub Projects harness above.
+  // hostile third-party schema, mirrors the GitHub harness above.
   // Configures the registered `jira` singleton with an in-memory fake REST
   // client (no network, no Basic auth) and establishes a `provider: 'jira'`
   // session whose binding is scoped to a Jira site. The dashboard then renders
@@ -2194,7 +2122,7 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
   // read seam — proving the status→canonical mapping (jiraStatusToType) offline.
   // ---------------------------------------------------------------------------
   const JIRA_WS_UUID = '66666666-6666-6666-6666-666666666666';
-  // Stand-in Basic-auth credential (mirrors the Projects harness's stand-in
+  // Stand-in Basic-auth credential (mirrors the GitHub harness's stand-in
   // installation token): the binding credential is {email, apiToken}, NOT the
   // site — the clientFactory seam below (`jiraFakeFor`, LIN-1890 E6b)
   // ASSERTS this shape rather than ignoring it, but it still travels through

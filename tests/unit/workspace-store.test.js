@@ -112,7 +112,7 @@ describe('workspace-store', () => {
     const ws = sampleWorkspace({
       bindings: [
         { provider: 'github', scope: 'owner/repo', credentials: { token: 'issues-tok' } },
-        { provider: 'github-projects', scope: 'org/42', credentials: { token: 'projects-tok' } }
+        { provider: 'jira', scope: 'https://acme.atlassian.net', credentials: { token: 'jira-tok' } }
       ]
     });
 
@@ -122,7 +122,7 @@ describe('workspace-store', () => {
     assert.strictEqual(fetched.bindings.length, 2);
     assert.deepStrictEqual(fetched.bindings, [
       { provider: 'github', scope: 'owner/repo' },
-      { provider: 'github-projects', scope: 'org/42' }
+      { provider: 'jira', scope: 'https://acme.atlassian.net' }
     ]);
   });
 
@@ -398,7 +398,9 @@ describe('workspace-store', () => {
         [{ id: 'w', urlKey: 'x'.repeat(51), provider: 'github' }, 'invalid-urlkey'],
         [{ id: 'w', urlKey: undefined, provider: 'github' }, 'invalid-urlkey'],
         [{ id: 'w', urlKey: 'ok', provider: 'email' }, 'invalid-provider'],
-        [{ id: 'w', urlKey: 'ok', provider: undefined }, 'invalid-provider']
+        [{ id: 'w', urlKey: 'ok', provider: undefined }, 'invalid-provider'],
+        // LIN-4696: a provider Harbour no longer registers is refused like any unknown name.
+        [{ id: 'w', urlKey: 'ok', provider: 'retired-provider' }, 'invalid-provider']
       ];
       for (const [input, reason] of bad) {
         assert.deepStrictEqual(await store.registerWorkspace(input), { ok: false, reason }, JSON.stringify(input));
@@ -408,7 +410,7 @@ describe('workspace-store', () => {
 
     test('every accepted provider kind registers', async () => {
       const store = freshStore();
-      for (const provider of ['linear', 'github', 'github-projects', 'jira', 'local']) {
+      for (const provider of ['linear', 'github', 'jira', 'local']) {
         const result = await store.registerWorkspace({ id: `w-${provider}`, urlKey: `k-${provider}`, provider });
         assert.strictEqual(result.ok, true, provider);
       }

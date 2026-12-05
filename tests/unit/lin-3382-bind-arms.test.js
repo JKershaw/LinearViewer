@@ -28,7 +28,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MangoClient } from '@jkershaw/mangodb';
 import { createGitHubAuthRoutes } from '../../routes/github-auth.js';
-import { createGitHubProjectsAuthRoutes } from '../../routes/github-projects-auth.js';
 import { createHeldConnectionRoutes } from '../../routes/held-connection.js';
 import { createJiraAuthRoutes } from '../../routes/jira-auth.js';
 import { createAuthRoutes } from '../../routes/auth.js';
@@ -155,15 +154,14 @@ function fakeGithubProvider(name = 'github') {
 }
 const freshPending = (over = {}) => ({ token: 'gho_token', mode: 'new', fresh: true, login: 'octocat', userId: '42', installationId: '99', tokenExpiresAt: '2030-06-25T20:00:00Z', ...over });
 
-async function linkGithub(world, { session, repo, resolve = world.resolve, projects = false }) {
-  const make = projects ? createGitHubProjectsAuthRoutes : createGitHubAuthRoutes;
-  const router = make({
-    provider: fakeGithubProvider(projects ? 'github-projects' : 'github'),
+async function linkGithub(world, { session, repo, resolve = world.resolve }) {
+  const router = createGitHubAuthRoutes({
+    provider: fakeGithubProvider('github'),
     accountStore: world.accountStore, accountWorkspaceStore: world.accountWorkspaceStore, connectionStore: world.connectionStore,
     ...(resolve === null ? {} : { resolveWorkspaceUrlKey: resolve })
   });
   const res = makeRes();
-  await getHandler(router, 'post', projects ? '/auth/github-projects/link' : '/auth/github/link')({ body: projects ? { board: repo } : { repo }, session }, res);
+  await getHandler(router, 'post', '/auth/github/link')({ body: { repo }, session }, res);
   return res;
 }
 const githubSession = (accountId, over = {}) => makeSession({
@@ -254,7 +252,7 @@ describe('GitHub fresh (random id)', () => {
   });
 });
 
-describe('GitHub account container (stable id github:<userId>), shared with /auth/github-projects', () => {
+describe('GitHub account container (stable id github:<userId>)', () => {
   const containerSession = (accountId, over = {}) => makeSession({
     githubHumanId: 'human-42', githubPending: freshPending({ fresh: false }), accountId, workspaces: [], ...over
   });
@@ -290,19 +288,12 @@ describe('GitHub account container (stable id github:<userId>), shared with /aut
     assert.equal(session.workspaces[0].urlKey, 'gh-42');
   });
 
-  test('the same arm serves /auth/github-projects, and fails closed without a resolver', async () => {
+  test('the container arm fails closed without a resolver', async () => {
     const world = makeWorld();
     const me = await newAccount(world, { provider: 'github', scope: 'human-42' });
-    const ok = containerSession(me, { githubProjectsPending: freshPending({ fresh: false }) });
-    delete ok.githubPending;
-    const res = await linkGithub(world, { session: ok, repo: 'octocat/7', projects: true });
-    assert.equal(res.statusCode, 200);
-    assert.equal(ok.workspaces[0].urlKey, 'gh-42');
-
-    const bare = containerSession(me, { githubProjectsPending: freshPending({ fresh: false }) });
-    delete bare.githubPending;
+    const bare = containerSession(me);
     const beforeCounts = await counts(world);
-    const failed = await linkGithub(world, { session: bare, repo: 'octocat/7', projects: true, resolve: null });
+    const failed = await linkGithub(world, { session: bare, repo: 'octocat/hello-world', resolve: null });
     assert.equal(failed.statusCode, 503);
     assert.deepEqual(await counts(world), beforeCounts);
   });

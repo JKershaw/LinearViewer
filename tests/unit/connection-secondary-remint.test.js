@@ -152,7 +152,7 @@ describe('LIN-3790 isSecondaryBinding', () => {
   test('a legacy binding of another kind than the primary is a secondary', () => {
     const { seam } = rig();
     const ws = { id: 'w', provider: 'linear', bindings: [] };
-    for (const provider of ['github', 'github-projects', 'jira']) {
+    for (const provider of ['github', 'jira']) {
       assert.equal(seam.isSecondaryBinding(ws, { provider, scope: 's', credentials: { token: 't' } }), true, provider);
     }
   });
@@ -258,7 +258,8 @@ describe('LIN-3774 ensureFresh (proactive)', () => {
   test('ensureFreshAll re-mints every stale secondary and nothing else', async () => {
     const { seam, counts } = rig();
     const ws = workspace();
-    const second = { provider: 'github-projects', scope: 'JKershaw/2', connectionId: GH_CONN };
+    // A second re-mint secondary on the same installation (a pre-LIN-3334 row: the seam does not enforce one per kind).
+    const second = { provider: 'github', scope: 'JKershaw/2', connectionId: GH_CONN };
     setBindingCredential(second, { token: 'stale-2', tokenExpiresAt: NOW - 5 });
     ws.bindings.push(second);
     await seam.ensureFreshAll(ws, ACCT);

@@ -15,8 +15,6 @@
  *   3. `POST .../link` branches on `pending.fresh`: a fresh invocation mints a
  *      brand-new random-id container (never `github:<userId>`), even when the
  *      account already holds one; the MAX_WORKSPACES cap still applies.
- *   4. `github-projects` never sets `supportsFreshContainer`, so its signed-in
- *      `mode=new` behavior is untouched (F4 of the plan review).
  */
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert';
@@ -26,7 +24,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MangoClient } from '@jkershaw/mangodb';
 import { createGitHubAuthRoutes } from '../../routes/github-auth.js';
-import { createGitHubProjectsAuthRoutes } from '../../routes/github-projects-auth.js';
 import { AccountStore } from '../../lib/account-store.js';
 import { AccountWorkspaceStore } from '../../lib/account-workspace-store.js';
 import { deriveUrlKey } from '../../lib/workspace-urlkey.js';
@@ -50,10 +47,6 @@ function fakeGithubProvider() {
     listReboundableRepos: async () => ([]),
     fetchViewer: async () => ({ id: 'human-42', login: 'octocat', name: 'The Octocat' }),
   };
-}
-
-function fakeGithubProjectsProvider() {
-  return { ...fakeGithubProvider(), name: 'github-projects' };
 }
 
 // LIN-3382: `deriveGithubFreshUrlKey` (a session-local collision loop) is gone;

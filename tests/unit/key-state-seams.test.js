@@ -4,7 +4,7 @@
  * the reset, so the call count, the workspace it names and the order against `session.save` are all checked.
  *
  * The seams: /test/set-session (default, multiWorkspace, maxWorkspaces), /test/set-local-session,
- * /test/set-merge-conflict-session, /test/set-github-session, /test/set-github-projects-session, /test/set-jira-session.
+ * /test/set-merge-conflict-session, /test/set-github-session, /test/set-jira-session.
  *
  * Run with: node --test tests/unit/key-state-seams.test.js
  */
@@ -159,14 +159,6 @@ describe('the seed seams call the one per-key reset (LIN-4168)', () => {
     const countersRes = { json(b) { counters.res = b; return this; } };
     await getHandler(router, 'get', '/test/github-fake-counters')({}, countersRes);
     assert.deepEqual(counters.res, { listUserInstallations: 0, beginAuth: 0, beginInstall: 0, completeAuth: 0, completeInstallation: 0 });
-  });
-
-  test('/test/set-github-projects-session calls the reset once, before the save', async () => {
-    const { router, calls, log } = harness();
-    const { req, res } = makeReqRes(log);
-    await getHandler(router, 'get', '/test/set-github-projects-session')(req, res);
-    assert.equal(calls.length, 1);
-    assert.deepEqual(log, [`reset:${calls[0].urlKey}`, 'save']);
   });
 
   test('/test/set-jira-session calls the reset once, before the save', async () => {

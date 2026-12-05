@@ -226,7 +226,6 @@ describe('C2 class guard over the real tree', () => {
       'lib/workspace-urlkey.js',
       'routes/auth.js',
       'routes/github-auth.js',
-      'routes/github-projects-auth.js',
       'routes/held-connection.js',
       'routes/jira-auth.js',
       'routes/workspace.js',

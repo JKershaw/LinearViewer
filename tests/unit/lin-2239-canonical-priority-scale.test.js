@@ -82,7 +82,7 @@ describe('LIN-2239 — flattenIssue derives priorityLevel additively', () => {
   });
 
   test('a provider with no priority signal (native 0) reads canonical unknown, with no source branch needed', () => {
-    // Mirrors github/github-projects/jira's _toCanonicalIssue: priority: 0, no priorityLabel.
+    // Mirrors github/jira's _toCanonicalIssue: priority: 0, no priorityLabel.
     const issue = { id: 'gh-1', priority: 0 };
     flattenIssue(issue);
     assert.equal(issue.priorityLevel, 0);

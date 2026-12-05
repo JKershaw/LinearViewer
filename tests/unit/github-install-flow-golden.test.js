@@ -1,9 +1,11 @@
 /**
- * LIN-2397 stage A — byte-parity golden harness for the two GitHub App
- * install-flow routers (routes/github-auth.js, routes/github-projects-auth.js).
+ * LIN-2397 stage A — byte-parity golden harness for the GitHub App
+ * install-flow router (routes/github-auth.js). It covered a second, board-picking
+ * router too until LIN-4696 removed it with its provider; its entries left the
+ * fixture then, and the `github` entries stayed byte-identical.
  *
  * The research comment on LIN-2397 (§3) measured the existing suites
- * (tests/unit/github-auth.test.js, github-projects-auth.test.js): 67
+ * (tests/unit/github-auth.test.js and the board router's suite): 67
  * `assert.match(res.body, /…/)` regex assertions and ZERO exact-body
  * assertions. A green suite there proves "a page whose title matches
  * survived", not "the same bytes came back" — a parameterization slip in the
@@ -46,7 +48,6 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { MangoClient } from '@jkershaw/mangodb';
 import { createGitHubAuthRoutes } from '../../routes/github-auth.js';
-import { createGitHubProjectsAuthRoutes } from '../../routes/github-projects-auth.js';
 import { AccountStore } from '../../lib/account-store.js';
 import { AccountWorkspaceStore } from '../../lib/account-workspace-store.js';
 import { withResolver } from './lin-3382-resolver-harness.js';
@@ -84,26 +85,6 @@ function fakeGithubProvider() {
   };
 }
 
-function fakeGithubProjectsProvider() {
-  return {
-    name: 'github-projects',
-    beginAuth: ({ state }) => `https://github.com/login/oauth/authorize?client_id=cid&state=${state}`,
-    beginInstall: ({ state }) => `https://github.com/apps/my-app/installations/new?state=${state}`,
-    completeInstallation: async (installationId) => {
-      if (installationId === 'bad') throw new Error('GitHub App auth: installation-token request failed');
-      return { token: 'ghs_inst', login: 'octocat', userId: '42', installationId: String(installationId), tokenExpiresAt: '2026-06-25T20:00:00Z' };
-    },
-    listBoards: async (_token, login) => ([{ login, number: 5, title: 'Roadmap', url: 'u', shortDescription: null, closed: false }]),
-    completeAuth: async (code) => {
-      if (code === 'bad') { const e = new Error('bad_verification_code'); e.detail = 'bad_verification_code'; throw e; }
-      return { access_token: 'gho_user' };
-    },
-    listReboundableBoards: async () => ([{ login: 'octocat', number: 5, title: 'Roadmap', url: 'u', shortDescription: null, closed: false, installationId: '77' }]),
-    listUserInstallations: async () => ([{ id: '99', account: { login: 'octocat' } }]),
-    fetchViewer: async () => ({ id: 'human-42', login: 'octocat', name: 'The Octocat' }),
-  };
-}
-
 const DESCRIPTORS = [
   {
     routerKey: 'github',
@@ -118,20 +99,6 @@ const DESCRIPTORS = [
     listReboundableMethod: 'listReboundableRepos',
     rebindMapKey: 'repoInstallations',
     baseFakeProvider: fakeGithubProvider,
-  },
-  {
-    routerKey: 'github-projects',
-    createRoutes: createGitHubProjectsAuthRoutes,
-    basePath: '/auth/github-projects',
-    providerName: 'github-projects',
-    bodyField: 'board',
-    pendingKey: 'githubProjectsPending',
-    goodSlug: 'octocat/5',
-    notEnumeratedSlug: 'octocat/99',
-    listChoicesMethod: 'listBoards',
-    listReboundableMethod: 'listReboundableBoards',
-    rebindMapKey: 'boardInstallations',
-    baseFakeProvider: fakeGithubProjectsProvider,
   },
 ];
 

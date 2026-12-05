@@ -244,9 +244,9 @@ describe('LIN-4036 — a caller\'s title wins, and a dispatch that needs no titl
     assert.equal(captured.item.issueTitle, null);
   });
 
-  test('a provider without issueWriteGuard (github-projects) stamps nothing and dispatches', async () => {
+  test('a provider without issueWriteGuard stamps nothing and dispatches', async () => {
     const captured = {};
-    const provider = { name: 'github-projects', supports: () => true };
+    const provider = { name: 'unguarded-tracker', supports: () => true };
     const res = await call(proxyApp(captured, provider), 'post', PROXY, { prompt: 'x', issueIdentifier: 'PVT-1' });
     assert.equal(res.status, 201, JSON.stringify(res.body));
     assert.equal(captured.item.issueTitle, null);

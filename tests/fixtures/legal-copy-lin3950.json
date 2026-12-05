@@ -37,7 +37,7 @@
     "sections": [
       {
         "title": "Service Description",
-        "body": "Harbour is a web application for viewing and orchestrating work across your issue tracker. It supports Linear, GitHub, GitHub Projects, Jira and a local workspace, and you can sign in with Linear, GitHub or Jira, or with an email sign-in link, where this server offers them. Your data and how it is handled are described in the Privacy Policy."
+        "body": "Harbour is a web application for viewing and orchestrating work across your issue tracker. It supports Linear, GitHub, Jira and a local workspace, and you can sign in with Linear, GitHub or Jira, or with an email sign-in link, where this server offers them. Your data and how it is handled are described in the Privacy Policy."
       },
       {
         "title": "No Warranty",

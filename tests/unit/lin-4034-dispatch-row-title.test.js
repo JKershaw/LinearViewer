@@ -67,7 +67,7 @@ describe('LIN-4034 — probeDanglingReferent answers the issue; the boolean wrap
     ['a resolved referent', fakeProvider({ issue: 'Ship it' }), { dangling: false, title: 'Ship it' }],
     ['a definitive absence', fakeProvider({ resolves: false }), { dangling: true, title: null }],
     ['a throwing probe (fails open, no title)', fakeProvider({ throws: true }), { dangling: false, title: null }],
-    ['a provider without the guard (skipped)', fakeProvider({ omitGuard: true, name: 'github-projects' }), { dangling: false, title: null }],
+    ['a provider without the guard (skipped)', fakeProvider({ omitGuard: true, name: 'unguarded-tracker' }), { dangling: false, title: null }],
   ];
   for (const [label, provider, want] of cases) {
     test(`${label}`, async () => {

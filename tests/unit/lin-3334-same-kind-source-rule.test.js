@@ -40,9 +40,8 @@ describe('LIN-3334 — sameKindSourceBound predicate', () => {
     assert.deepEqual(sameKindSourceBound(ws, 'github'), { provider: 'github', scope: 'octo/a' });
   });
 
-  test('a different provider is not this kind (github vs github-projects vs jira vs linear)', () => {
+  test('a different provider is not this kind (github vs jira vs linear)', () => {
     const ws = { id: 'ws', bindings: [{ provider: 'github', scope: 'octo/a' }] };
-    assert.equal(sameKindSourceBound(ws, 'github-projects', 'octo/5'), null);
     assert.equal(sameKindSourceBound(ws, 'jira', 'https://a'), null);
     assert.equal(sameKindSourceBound(ws, 'linear', 'org-1'), null);
   });

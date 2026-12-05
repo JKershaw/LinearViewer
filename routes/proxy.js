@@ -68,7 +68,7 @@ import { isDanglingReferent, ISSUE_NOT_FOUND_CODE, DANGLING_REFERENT_MESSAGE } f
 // capability gate (provider.supports -> 422) is now a real runtime path, not
 // only a test-injected one. The lib/linear.js shim stays the frozen back-compat
 // surface for the dashboard fetchers only.
-import '../lib/providers/index.js'; // side effect: registers github, github-projects, jira (LIN-3554: task-stack no longer reaches the barrel via render-swipe)
+import '../lib/providers/index.js'; // side effect: registers github, jira (LIN-3554: task-stack no longer reaches the barrel via render-swipe)
 import '../lib/providers/linear/index.js'; // side effect: self-registers the Linear provider into the registry
 import { localProvider } from '../lib/providers/local/index.js';
 import { getProviderForWorkspace } from '../lib/providers/registry.js';
@@ -692,8 +692,8 @@ export function createProxyRoutes({ proxyTokenStore, proxyEventStore, agentStatu
    *
    * LIN-1891: `token` is the provider's structured call scope when the
    * workspace's active binding needs one (a bare string for linear/local,
-   * unchanged; `{token, repo}` / `{token, scope}` / `{email, apiToken, site}`
-   * for github/github-projects/jira) — substituted in only when a scalar
+   * unchanged; `{token, repo}` / `{email, apiToken, site}`
+   * for github/jira) — substituted in only when a scalar
    * token was already present, so a missing credential still resolves `token:
    * null` and 503s exactly as before.
    *
@@ -1205,7 +1205,7 @@ export function createProxyRoutes({ proxyTokenStore, proxyEventStore, agentStatu
    *  - 401 otherwise → 401 (workspace token invalid/expired); on the Jira/GitHub shape a
    *    never-expires sentinel expiry (API token, PAT) is not a live expiry, so it is always this
    *  - 403 from Linear → 401 (or 503 when transient, as above)
-   *  - 403 from Jira/GitHub/GitHub Projects → 403: one missing permission, and it
+   *  - 403 from Jira/GitHub → 403: one missing permission, and it
    *    does not mark the credential suspect. A 403 whose message says "rate limit"
    *    (GitHub's secondary limit) → 429 instead.
    *  - 404 → 404 (resource not found)

@@ -10,10 +10,11 @@
  * session-less agent request.
  *
  * Before LIN-1499 Phase 1, that refresh-on-resolve path (and ensureValidToken
- * itself) was Linear-only: a GitHub/github-projects workspace's refreshability
+ * itself) was Linear-only: a GitHub-family workspace's refreshability
  * predicate required `refreshToken`, which a GitHub-family binding never has
  * by design (it re-mints from `installationId` instead) — so GitHub got no
- * off-session refresh at all (D1), and `github-projects` was actively routed
+ * off-session refresh at all (D1), and the GitHub board provider (since removed,
+ * LIN-4696) was actively routed
  * into Linear's `refreshAccessToken(undefined)` on the WEB path, which throws
  * and deletes the workspace/session (D2, destructive).
  *
@@ -459,15 +460,6 @@ describe('selectExpiredOwnerRow (LIN-1499, Block C — GitHub-family provider-aw
     assert.equal(row.refreshToken, undefined);
   });
 
-  test('C2: a github-projects row with installationId is ALSO selected (the family, not just github)', () => {
-    const sessions = [
-      githubSessionRow('sid-1', 'account-A', 'acme-ghp', { accessToken: 'stale-ghp', expiresAt: NOW + PAST_MS, installationId: '555', provider: 'github-projects' }),
-    ];
-    const row = selectExpiredOwnerRow(sessions, 'acme-ghp', 'account-A');
-    assert.ok(row);
-    assert.equal(row.provider, 'github-projects');
-  });
-
   test('C3: an expired GitHub row MISSING installationId stays unselectable (fail-closed, not select-then-throw)', () => {
     const sessions = [
       githubSessionRow('sid-1', 'account-A', 'acme-gh', { accessToken: 'stale-gh', expiresAt: NOW + PAST_MS, installationId: undefined }),
@@ -607,7 +599,7 @@ describe('refreshOwnerWorkspaceToken (LIN-1499, Block D — GitHub-family routin
     _resetInflightForTests();
   });
 
-  // A fake minting provider, shaped like GitHubProvider/GitHubProjectsProvider's
+  // A fake minting provider, shaped like GitHubProvider's
   // real refreshCredential: rotated token + real ms expiry + installationId, no
   // refreshToken. Captures the exact `opts` it was called with so Block D's
   // seam tests can assert on it directly.
@@ -668,44 +660,23 @@ describe('refreshOwnerWorkspaceToken (LIN-1499, Block D — GitHub-family routin
     assert.deepStrictEqual(result.scope, { token: 'ghs_fresh', repo: 'octocat/repo' });
   });
 
-  test('D2 [D2 FIXED at the routing layer]: a github-projects row is refreshed via the provider seam and NEVER handed to refreshAccessToken', async () => {
-    const sessions = [
-      githubSessionRow('sid-1', 'account-A', 'acme-ghp', { accessToken: 'stale-ghp', expiresAt: NOW + PAST_MS, installationId: '555', provider: 'github-projects' }),
-    ];
-    const calls = [];
-    const provider = fakeMintProvider({ token: 'ghp_fresh', tokenExpiresAt: NOW + FAR_FUTURE_MS, installationId: '555' }, calls);
-    const resolveProvider = () => provider;
-    let refreshAccessTokenCalled = false;
-    const refreshAccessToken = async () => { refreshAccessTokenCalled = true; return { access_token: 'WRONG-linear-shaped', refresh_token: 'WRONG', expires_in: 3600 }; };
-    const persistSession = async () => {};
-
-    const result = await refreshOwnerWorkspaceToken({
-      sessions, urlKey: 'acme-ghp', ownerAccountId: 'account-A', refreshAccessToken, persistSession, resolveProvider
-    });
-
-    assert.equal(result.token, 'ghp_fresh');
-    assert.equal(result.provider, 'github-projects');
-    assert.equal(calls.length, 1, 'the minting provider was invoked exactly once');
-    assert.equal(refreshAccessTokenCalled, false, 'D2: github-projects must NEVER reach the Linear refreshAccessToken exchange');
-  });
-
-  test("D3 [D2's destructive mode cannot recur here]: a github-projects refresh never calls anything Linear-shaped, and persists cleanly — no exception to be caught, nothing to remove", async () => {
-    // Before the fix, this exact shape (github-projects, no refreshToken) drove
+  test("D3 [D2's destructive mode cannot recur here]: a GitHub-family refresh never calls anything Linear-shaped, and persists cleanly — no exception to be caught, nothing to remove", async () => {
+    // Before the fix, this exact shape (a GitHub-family row, no refreshToken) drove
     // refreshAccessToken(undefined), which throws TokenRefreshError('Invalid
     // refresh token','INVALID') — the throw that fed ensureValidToken's catch
     // into removeWorkspace + session.destroy. Proving this call now resolves
     // (not rejects) for a healthy installationId is the orchestration-layer half
     // of "the destructive mode is gone"; Block E pins the server.js branch itself.
     const sessions = [
-      githubSessionRow('sid-1', 'account-A', 'acme-ghp', { accessToken: 'stale-ghp', expiresAt: NOW + PAST_MS, installationId: '555', provider: 'github-projects' }),
+      githubSessionRow('sid-1', 'account-A', 'acme-gh', { accessToken: 'stale-gh', expiresAt: NOW + PAST_MS, installationId: '555' }),
     ];
-    const provider = fakeMintProvider({ token: 'ghp_fresh', tokenExpiresAt: NOW + FAR_FUTURE_MS, installationId: '555' }, []);
+    const provider = fakeMintProvider({ token: 'ghs_fresh', tokenExpiresAt: NOW + FAR_FUTURE_MS, installationId: '555' }, []);
     const resolveProvider = () => provider;
     const refreshAccessToken = async () => { throw new TokenRefreshError('Invalid refresh token', 'INVALID'); };
     const persistSession = async () => {};
 
     await assert.doesNotReject(() =>
-      refreshOwnerWorkspaceToken({ sessions, urlKey: 'acme-ghp', ownerAccountId: 'account-A', refreshAccessToken, persistSession, resolveProvider })
+      refreshOwnerWorkspaceToken({ sessions, urlKey: 'acme-gh', ownerAccountId: 'account-A', refreshAccessToken, persistSession, resolveProvider })
     );
   });
 
@@ -863,14 +834,14 @@ describe('refreshOwnerWorkspaceToken (LIN-1499, Block D — GitHub-family routin
 // 'github' only, which is exactly how D2 was introduced/survived before this
 // ticket). It does not execute ensureValidToken; Block D above proves the
 // primitive the branch now calls (remintActiveCredential via the provider
-// seam) behaves correctly for github-projects; this block proves server.js
-// actually invokes it for github-projects instead of the Linear arm.
+// seam) behaves correctly for the GitHub family; this block proves server.js
+// actually invokes it for a re-mint provider instead of the Linear arm.
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SERVER_SRC = readFileSync(join(__dirname, '../../server.js'), 'utf8');
 
 describe('ensureValidToken branch widening (LIN-1499, Block E — source-text pin)', () => {
-  test("E1: the re-mint branch condition covers BOTH 'github' and 'github-projects'", () => {
+  test("E1: the re-mint branch condition is selected by the shared declaration, and covers 'github'", () => {
     // LIN-1887 Step 1 moved this condition OUT of the two dispatches and into
     // one declaration both read, so the guard no longer names the providers —
     // the table does. The D2 regression this test exists to prevent (the branch
@@ -884,7 +855,6 @@ describe('ensureValidToken branch widening (LIN-1499, Block E — source-text pi
     assert.ok(ifLine, 'expected an `if (...)` guarding the remintActiveCredential call');
     assert.match(ifLine, /declaration\.strategy === REFRESH_STRATEGY\.REMINT/, 'the re-mint arm must be selected by the shared declaration, not a re-inlined provider list');
     assert.equal(refreshStrategyFor({ provider: 'github' }), REFRESH_STRATEGY.REMINT);
-    assert.equal(refreshStrategyFor({ provider: 'github-projects' }), REFRESH_STRATEGY.REMINT, "D2 regression guard: the re-mint set must not narrow back to 'github' only");
   });
 
   test('E2: the off-session refresh call site passes resolveProvider through to refreshOwnerWorkspaceToken', () => {

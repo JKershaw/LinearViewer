@@ -287,7 +287,6 @@
         "^routes/auth\\.js$",
         "^routes/email-auth\\.js$",
         "^routes/github-auth\\.js$",
-        "^routes/github-projects-auth\\.js$",
         "^routes/held-connection\\.js$",
         "^routes/jira-auth\\.js$",
         "^routes/openrouter-auth\\.js$",

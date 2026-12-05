@@ -4,12 +4,12 @@
  *
  * The old notice said "reconnect <source> in Settings", and Settings has no reconnect: a source row offers Make
  * active, Test connection and Remove, and Add refuses a second source of a kind (LIN-3334). The witnesses:
- *   1. the copy, per provider, on Home and Backlog: no "reconnect"; remove-and-add for GitHub, GitHub Projects and
+ *   1. the copy, per provider, on Home and Backlog: no "reconnect"; remove-and-add for GitHub and
  *      Jira, make-active for Linear;
  *   2. the words name real controls: the Settings › Sources page the notice links to renders the control the notice
  *      names, for that very (provider, scope);
  *   3. the remedy works: Remove (the route's `unlinkProvider`) then Add leaves a connection-backed binding with the
- *      workspace's urlKey unchanged, for github, github-projects and Jira OAuth (through the staged path); with
+ *      workspace's urlKey unchanged, for github and Jira OAuth (through the staged path); with
  *      CONNECTION_BACKED_WRITES off it stays legacy, which the copy cannot see (named in the test);
  *   4. no second renewal path: a legacy secondary is still never renewable, and the converted one is renewed by the
  *      one seam (`refreshConnectionForWorkspace`).
@@ -31,9 +31,9 @@ import { convertToConnectionBacked, bindingShapeAt } from '../../lib/connection-
 import { createSecondaryBindingRemint } from '../../lib/connection-secondary-remint.js';
 import { linkProvider, unlinkProvider, sameKindSourceBound } from '../../lib/workspace.js';
 
-const SCOPES = { github: 'o/r', 'github-projects': 'o/5', jira: 'https://a.atlassian.net', linear: 'org-2' };
-const NAMES = { github: 'GitHub Issues', 'github-projects': 'GitHub Projects', jira: 'Jira', linear: 'Linear' };
-const EXPECTED = { github: 'remove-and-add', 'github-projects': 'remove-and-add', jira: 'remove-and-add', linear: 'make-active' };
+const SCOPES = { github: 'o/r', jira: 'https://a.atlassian.net', linear: 'org-2' };
+const NAMES = { github: 'GitHub Issues', jira: 'Jira', linear: 'Linear' };
+const EXPECTED = { github: 'remove-and-add', jira: 'remove-and-add', linear: 'make-active' };
 
 const notice = (html) => {
   const at = html.indexOf('data-testid="dashboard-source-notice"');
@@ -159,7 +159,6 @@ describe('LIN-3826 witness 3: Remove then Add yields a connection-backed binding
 
   const REMINT = [
     ['github', { installationId: '9', token: 'ghs_old', tokenExpiresAt: 1 }, { installationId: '9', token: 'ghs_new', tokenExpiresAt: Date.now() + 3600_000 }],
-    ['github-projects', { installationId: '77', token: 'g_old', tokenExpiresAt: 1 }, { installationId: '77', token: 'g_new', tokenExpiresAt: Date.now() + 3600_000 }],
   ];
   for (const [provider, oldCreds, newCreds] of REMINT) {
     test(`${provider}: before remove, Add is refused and a re-link stays legacy; after, the add converts`, async () => {

@@ -334,17 +334,16 @@ describe('buildProxyContextPreamble token-delivery modes (LIN-1155)', () => {
         // The review's own blocking finding: every prior test built a fake
         // provider with a hand-written `ui` literal, so none of them could have
         // caught a rendered hint the RECEIVING provider doesn't actually
-        // support. This drives buildProxyContextPreamble with the five real,
+        // support. This drives buildProxyContextPreamble with the four real,
         // registered provider singletons' own `.ui` (imported directly, no
         // hand-typed literal) and asserts every endpoint the rendered text
         // names is `supports()`-true on that same provider.
         const { linearProvider } = await import('../../lib/providers/linear/index.js');
         const { localProvider } = await import('../../lib/providers/local/index.js');
         const { githubProvider } = await import('../../lib/providers/github/index.js');
-        const { githubProjectsProvider } = await import('../../lib/providers/github-projects/index.js');
         const { jiraProvider } = await import('../../lib/providers/jira/index.js');
 
-        for (const provider of [linearProvider, localProvider, githubProvider, githubProjectsProvider, jiraProvider]) {
+        for (const provider of [linearProvider, localProvider, githubProvider, jiraProvider]) {
           const out = buildProxyContextPreamble({ baseUrl: 'https://host', token: 'TOK123', issueIdentifier: 'X-42', providerUi: provider.ui });
           if (out.includes('/api/proxy/issues/X-42')) {
             assert.equal(provider.supports('issueDetail'), true, `${provider.name}: rendered /issues/{id} but does not support issueDetail`);

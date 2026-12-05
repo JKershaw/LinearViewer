@@ -48,8 +48,7 @@ const LIN_2355_METHODS = ['projects', 'issues', 'search', 'states', 'labels', 'c
 
 /**
  * A provider that cannot serve `viewer`/`issueDetail`, shaped exactly like the
- * real ones this ticket is about (`GitHubProvider`, `JiraProvider`,
- * `GitHubProjectsProvider`): it extends `ProviderInterface` and overrides
+ * real ones this ticket is about (`GitHubProvider`, `JiraProvider`): it extends `ProviderInterface` and overrides
  * neither read, so it INHERITS the throwing `NotImplementedError` stubs.
  *
  * Nothing here is hand-stubbed — `supports()` is the real prototype-derived

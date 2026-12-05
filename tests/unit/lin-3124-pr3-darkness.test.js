@@ -91,10 +91,6 @@ describe('LIN-3124 PR3 checkpoint A — legacy byte-identity', () => {
       { token: 'gh', repo: 'o/r' }
     );
     assert.deepEqual(
-      getBindingCallScope({ provider: 'github-projects', scope: 'board', credentials: { token: 'gp' } }),
-      { token: 'gp', scope: 'board' }
-    );
-    assert.deepEqual(
       getBindingCallScope({ provider: 'jira', scope: 'https://s', credentials: { token: 'jt', authType: 'oauth', cloudId: 'c1' } }),
       { authType: 'oauth', accessToken: 'jt', cloudId: 'c1', site: 'https://s' }
     );

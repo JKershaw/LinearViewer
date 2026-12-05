@@ -2,8 +2,8 @@
  * LIN-3125 Phase 0 — one shared `completeAppInstallation` + provider-level
  * `fetchImpl` DI.
  *
- * Before Phase 0, `GitHubProvider.completeInstallation` and
- * `GitHubProjectsProvider.completeInstallation` carried byte-identical copies of
+ * Before Phase 0, `GitHubProvider.completeInstallation` and a second GitHub
+ * provider's (removed by LIN-4696) carried byte-identical copies of
  * the mint+fetch body, so the identity shape had to be fixed twice and no single
  * seam existed to drive the REAL body offline. Phase 0 moves the body to
  * `lib/providers/github/app-auth.js:completeAppInstallation` and threads a
@@ -11,7 +11,7 @@
  * acceptance witness can run the real flow and count calls by URL.
  *
  * Tests:
- *   1. both providers drive the ONE shared body, observable via injected fetchImpl
+ *   1. the provider drives the ONE shared body, observable via injected fetchImpl
  *      (exactly one access_tokens POST + one installation GET per call, identical
  *      result);
  *   2. a source guard: exactly one body calls both `mintInstallationToken(` and
@@ -24,13 +24,11 @@ import { test, describe, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { GitHubProvider } from '../../lib/providers/github/index.js';
-import { GitHubProjectsProvider } from '../../lib/providers/github-projects/index.js';
 import { loadStrippedSources } from '../fixtures/connection-access-guards.js';
 import { namedCallOffenders } from '../fixtures/connection-access-guards.js';
 
 const APP_AUTH = 'lib/providers/github/app-auth.js';
 const GH_INDEX = 'lib/providers/github/index.js';
-const GP_INDEX = 'lib/providers/github-projects/index.js';
 
 // Ephemeral RSA keypair so the App JWT signing runs for real against a valid PEM.
 const { privateKey: RSA_PRIVATE_KEY } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -108,21 +106,17 @@ describe('LIN-3125 Phase 0 — completeAppInstallation collapse + fetchImpl DI',
     }
   });
 
-  test('lin3125 phase0: both providers drive ONE completeAppInstallation (observed by injected fetchImpl: exactly one access_tokens POST + one installation GET per call, identical result)', async () => {
+  test('lin3125 phase0: the provider drives ONE completeAppInstallation (observed by injected fetchImpl: exactly one access_tokens POST + one installation GET per call)', async () => {
     // A global fetch that would explode proves the injected seam is the one used.
     const realFetch = global.fetch;
     global.fetch = () => { throw new Error('global fetch must not be reached when fetchImpl is injected'); };
     try {
       const githubCalls = [];
-      const projectsCalls = [];
       const github = await new GitHubProvider({ fetchImpl: recordingFetch(githubCalls) }).completeInstallation('42');
-      const projects = await new GitHubProjectsProvider({ fetchImpl: recordingFetch(projectsCalls) }).completeInstallation('42');
 
       assert.deepEqual(github, EXPECTED, 'GitHub identity shape preserved');
-      assert.deepEqual(projects, EXPECTED, 'Projects identity shape preserved');
-      assert.deepEqual(github, projects, 'both providers produce the identical result from the one body');
 
-      for (const [label, calls] of [['github', githubCalls], ['github-projects', projectsCalls]]) {
+      for (const [label, calls] of [['github', githubCalls]]) {
         assert.equal(calls.length, 2, `${label}: exactly the two App calls`);
         assert.equal(calls.filter(c => c.method === 'POST' && c.url.endsWith('/app/installations/42/access_tokens')).length, 1, `${label}: one access_tokens POST`);
         assert.equal(calls.filter(c => c.method === 'GET' && c.url.endsWith('/app/installations/42')).length, 1, `${label}: one installation GET`);
@@ -139,15 +133,15 @@ describe('LIN-3125 Phase 0 — completeAppInstallation collapse + fetchImpl DI',
     assert.match(shared, /mintInstallationToken\s*\(/, 'shared body mints the installation token');
     assert.match(shared, /fetchInstallation\s*\(/, 'shared body reads the installation');
 
-    // Neither provider carries its own copy of the body — each delegates.
-    for (const rel of [GH_INDEX, GP_INDEX]) {
+    // The provider carries no copy of the body — it delegates.
+    for (const rel of [GH_INDEX]) {
       const body = methodBody(REAL.get(rel), 'completeInstallation');
       assert.match(body, /completeAppInstallation\s*\(/, `${rel}: completeInstallation delegates to the shared body`);
       assert.doesNotMatch(body, /mintInstallationToken\s*\(/, `${rel}: no duplicated mint call`);
       assert.doesNotMatch(body, /fetchInstallation\s*\(/, `${rel}: no duplicated installation read`);
     }
 
-    // `fetchInstallation(` has no caller outside app-auth.js: the shared body and the LIN-3125 Phase 1 `fetchInstallationLogin` read wrapper (the callers pin makes a reintroduced copy fail here).
+    // `fetchInstallation(` has no caller outside app-auth.js: the shared body (the callers pin makes a reintroduced copy fail here).
     assert.deepEqual(
       namedCallOffenders(REAL, ['fetchInstallation'], [APP_AUTH]),
       [],

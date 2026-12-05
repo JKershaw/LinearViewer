@@ -45,7 +45,6 @@ import { makeStubProvider } from '../fixtures/stub-provider.js';
 import { localProvider } from '../../lib/providers/local/index.js';
 import { githubProvider } from '../../lib/providers/github/index.js';
 import { jiraProvider } from '../../lib/providers/jira/index.js';
-import { githubProjectsProvider } from '../../lib/providers/github-projects/index.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -195,8 +194,8 @@ describe('provider registry', () => {
       assert.strictEqual(getProviderForWorkspace(null), linearProvider);
     });
 
-    test('falls back to Linear when workspace.provider names an unknown provider', () => {
-      assert.strictEqual(getProviderForWorkspace({ provider: 'no-such-provider' }), linearProvider);
+    test('a named provider that is not registered resolves to nothing, never Linear (LIN-4696)', () => {
+      assert.strictEqual(getProviderForWorkspace({ provider: 'retired-provider' }), undefined);
     });
   });
 });
@@ -438,11 +437,9 @@ describe('provider.ui surface (LIN-332)', () => {
       }
     });
 
-    test('GitHub implements issueDetail but not relations (LIN-3092); GitHub Projects implements neither', () => {
+    test('GitHub implements issueDetail but not relations (LIN-3092)', () => {
       assert.strictEqual(githubProvider.ui.issueDetail, true, 'github.ui.issueDetail');
       assert.strictEqual(githubProvider.ui.relations, false, 'github.ui.relations');
-      assert.strictEqual(githubProjectsProvider.ui.issueDetail, false, 'github-projects.ui.issueDetail');
-      assert.strictEqual(githubProjectsProvider.ui.relations, false, 'github-projects.ui.relations');
     });
 
     test('mutation check: flags derive from real supports(), not a hardcoded true', () => {
@@ -525,10 +522,7 @@ describe('provider.ui surface (LIN-332)', () => {
 //
 // The create form's field set is capability-derived from this list, per
 // provider — never a fixed six-field/hard-teamId form. `labels` must never
-// appear (no in-tree create path round-trips it), and Jira/github-projects
-// must inherit the base default unmodified (ui.inlineCreate is false for
-// both, so createFields() is never consulted for them, but the contract
-// should still be the harmless base default rather than something wider).
+// appear (no in-tree create path round-trips it).
 
 describe('createFields() capability contract (LIN-1504/LIN-1972)', () => {
   test('base ProviderInterface default: title + description only', () => {
@@ -557,13 +551,12 @@ describe('createFields() capability contract (LIN-1504/LIN-1972)', () => {
     assert.strictEqual(githubProvider.createFields().includes('priority'), false);
   });
 
-  test('Jira: its own create contract (LIN-4451: the project is the team); github-projects: no override — inherit the base default', () => {
+  test('Jira: its own create contract (LIN-4451: the project is the team)', () => {
     assert.deepStrictEqual(jiraProvider.createFields(), ['title', 'description', 'teamId']);
-    assert.deepStrictEqual(githubProjectsProvider.createFields(), ['title', 'description']);
   });
 
   test('labels is absent from every registered provider\'s createFields()', () => {
-    for (const p of [new ProviderInterface(), linearProvider, localProvider, githubProvider, jiraProvider, githubProjectsProvider]) {
+    for (const p of [new ProviderInterface(), linearProvider, localProvider, githubProvider, jiraProvider]) {
       assert.strictEqual(p.createFields().includes('labels'), false, `${p.name} must not declare labels`);
     }
   });
@@ -615,8 +608,7 @@ describe('apiWriteFields() headless write-door capability contract (LIN-1557)', 
     assert.deepStrictEqual(githubProvider.apiWriteFields(), ['title', 'description', 'projectId']);
   });
 
-  test('Jira: apiWriteFields adds the epic (projectId) only, never stateId or parentId (LIN-4451); github-projects: no override', () => {
+  test('Jira: apiWriteFields adds the epic (projectId) only, never stateId or parentId (LIN-4451)', () => {
     assert.deepStrictEqual(jiraProvider.apiWriteFields(), ['title', 'description', 'teamId', 'projectId']);
-    assert.deepStrictEqual(githubProjectsProvider.apiWriteFields(), ['title', 'description']);
   });
 });

@@ -8,7 +8,7 @@
  */
 import { test, describe } from 'node:test';
 import assert from 'node:assert';
-import { renderLoginPage, renderGitHubRepoSelectPage, renderGitHubProjectSelectPage, renderMergeConfirmPage, renderMergeReauthRequiredPage, renderOpenRouterConsentPage } from '../../lib/render-pages.js';
+import { renderLoginPage, renderGitHubRepoSelectPage, renderMergeConfirmPage, renderMergeReauthRequiredPage, renderOpenRouterConsentPage } from '../../lib/render-pages.js';
 
 describe('renderLoginPage — GitHub CTA gating (LIN-541)', () => {
   test('shows the GitHub button when GitHub OAuth is enabled', () => {
@@ -30,39 +30,6 @@ describe('renderLoginPage — GitHub CTA gating (LIN-541)', () => {
     assert.doesNotMatch(html, /data-testid="login-github"/);
     // Linear login is always offered.
     assert.match(html, /action="\/auth\/linear"/);
-  });
-});
-
-describe('renderGitHubProjectSelectPage (LIN-560 Session 2)', () => {
-  const boards = [
-    { login: 'octocat', number: 5, title: 'Roadmap', url: 'u5', shortDescription: 'd5' },
-    { login: 'octocat', number: 7, title: 'Bugs' },
-  ];
-
-  test('renders a board picker form posting to the Projects link route', () => {
-    const html = renderGitHubProjectSelectPage(boards, { mode: 'new', login: 'octocat' });
-    assert.match(html, /action="\/auth\/github-projects\/link"/);
-    assert.match(html, /data-testid="github-projects-board-select"/);
-    // Option value is the org/projectNumber slug; label folds in the board title.
-    assert.match(html, /<option value="octocat\/5">Roadmap \(octocat\/5\)<\/option>/);
-    assert.match(html, /Installed for octocat/);
-  });
-
-  test('uses add-source heading when linking onto an existing workspace', () => {
-    const html = renderGitHubProjectSelectPage(boards, { mode: 'add-source', login: 'octocat' });
-    assert.match(html, /Add a GitHub project board/);
-  });
-
-  test('empty state names the Projects (read) permission prerequisite (no form)', () => {
-    const html = renderGitHubProjectSelectPage([], { mode: 'new', login: 'octocat' });
-    assert.match(html, /Projects \(read\)/);
-    assert.doesNotMatch(html, /github-projects-board-form/);
-  });
-
-  test('escapes board slugs/titles to prevent injection', () => {
-    const html = renderGitHubProjectSelectPage([{ login: 'a', number: 1, title: '<b>x</b>' }], {});
-    assert.doesNotMatch(html, /<b>x<\/b>/);
-    assert.match(html, /&lt;b&gt;x&lt;\/b&gt;/);
   });
 });
 
@@ -220,7 +187,6 @@ describe('GitHub pickers submit once (LIN-3192)', () => {
     return m[0];
   };
   const repos = [{ slug: 'o/r', name: 'r', private: false }];
-  const boards = [{ login: 'o', number: 1, title: 'Board' }];
 
   for (const [label, html] of [
     ['repo picker, link arm (default action)', renderGitHubRepoSelectPage(repos, {})],
@@ -228,16 +194,6 @@ describe('GitHub pickers submit once (LIN-3192)', () => {
   ]) {
     test(label, () => {
       assert.match(formTag(html, 'github-repo-form'), /\sdata-submit-once[\s>]/);
-      assert.ok(html.includes('src="/form-behaviours.js"'), 'loads form-behaviours.js');
-    });
-  }
-
-  for (const [label, html] of [
-    ['board picker, link arm (default action)', renderGitHubProjectSelectPage(boards, {})],
-    ['board picker, held bind action', renderGitHubProjectSelectPage(boards, { formAction: '/connect/github-projects/held/bind' })],
-  ]) {
-    test(label, () => {
-      assert.match(formTag(html, 'github-projects-board-form'), /\sdata-submit-once[\s>]/);
       assert.ok(html.includes('src="/form-behaviours.js"'), 'loads form-behaviours.js');
     });
   }
