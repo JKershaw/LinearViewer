@@ -327,6 +327,19 @@ describe('LIN-3092 — GET /api/proxy/projects and /api/proxy/me on GitHub', () 
     assert.equal(stored.milestone.number, 3);
   });
 
+  test('a projectId read from /projects past the 100th milestone resolves on POST /issues (the board\'s one-page read would 422)', async () => {
+    const milestones = Array.from({ length: 150 }, (_, k) => ({ number: k + 1, title: `M${k + 1}`, state: 'open', description: null }));
+    const { app, fake } = githubWorld({ milestones });
+    assert.equal((await fake.listMilestones(REPO)).length, 100, 'the board read is one page, as the real client\'s is');
+    const listed = await call(app, 'GET', '/api/proxy/projects');
+    assert.equal(listed.body.projects.length, 150);
+    const id = listed.body.projects[139].id;
+    assert.equal(id, '140');
+    const created = await call(app, 'POST', '/api/proxy/issues', { body: { title: 'filed late', projectId: id } });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    assert.equal((await fake.getIssue(REPO, created.body.issue.id)).milestone.number, 140);
+  });
+
   test('me on the App path is the App\'s bot account, read by its login', async () => {
     process.env.GITHUB_APP_SLUG = 'harbour-app';
     const { app } = githubWorld({ _users: { 'harbour-app[bot]': { id: 4242, login: 'harbour-app[bot]' } } }, { scope: { repo: REPO, token: 'inst' } });
@@ -447,16 +460,45 @@ describe('LIN-3092 — createGitHubClient walks every page and says when it was 
     assert.equal(seen.length, 2);
   });
 
-  test('a list longer than the cap is cut and flagged; one exactly at the cap is not', async () => {
-    const over = createGitHubClient({ token: 't', fetchImpl: pagedFetch(Array.from({ length: 250 }, (_, i) => ({ name: `l${i}` })), []) });
+  test('a list longer than the cap is cut and flagged; one exactly at the cap is not; the walk stops reading at its bound', async () => {
+    const rows = (n) => Array.from({ length: n }, (_, i) => ({ name: `l${i}` }));
+    // 450 rows, cap 200: pages 1-2 fill the cap, page 3 is the one look-ahead that finds more; pages 4-5 are never read.
+    const seen = [];
+    const over = createGitHubClient({ token: 't', fetchImpl: pagedFetch(rows(450), seen) });
     const cut = await over.listLabels(REPO, { cap: 200 });
     assert.equal(cut.length, 200);
     assert.equal(cut.truncated, true);
+    assert.equal(seen.length, Math.ceil(200 / 100) + 1, `read ${seen.length} pages: ${seen.join(' ')}`);
+    assert.match(seen[seen.length - 1], /page=3$/);
 
-    const exact = createGitHubClient({ token: 't', fetchImpl: pagedFetch(Array.from({ length: 200 }, (_, i) => ({ name: `l${i}` })), []) });
+    // Exactly at the cap: the look-ahead page is empty, so nothing is flagged and nothing past it is read.
+    const exactSeen = [];
+    const exact = createGitHubClient({ token: 't', fetchImpl: pagedFetch(rows(200), exactSeen) });
     const whole = await exact.listLabels(REPO, { cap: 200 });
     assert.equal(whole.length, 200);
     assert.equal(whole.truncated, undefined);
+    assert.equal(exactSeen.length, Math.ceil(200 / 100) + 1);
+
+    // The same bound holds for every walked list, not only labels.
+    for (const read of ['listAllMilestones', 'listOpenMilestones']) {
+      const s2 = [];
+      const c = createGitHubClient({ token: 't', fetchImpl: pagedFetch(rows(450), s2) });
+      const out = await c[read](REPO, { cap: 200 });
+      assert.equal(out.length, 200, read);
+      assert.equal(out.truncated, true, read);
+      assert.equal(s2.length, 3, `${read} read ${s2.length} pages`);
+    }
+  });
+
+  test('listAllMilestones asks for every state; the board\'s listMilestones is still one page', async () => {
+    const seen = [];
+    const client = createGitHubClient({ token: 't', fetchImpl: pagedFetch(Array.from({ length: 130 }, (_, i) => ({ number: i + 1 })), seen) });
+    assert.equal((await client.listAllMilestones(REPO)).length, 130);
+    assert.match(seen[0], /\/milestones\?state=all&per_page=100&page=1$/);
+    assert.equal(seen.length, 2);
+    seen.length = 0;
+    assert.equal((await client.listMilestones(REPO)).length, 100);
+    assert.equal(seen.length, 1);
   });
 
   test('open milestones are read with state=open; the issue page keeps pull requests for the caller', async () => {
