@@ -310,6 +310,11 @@ const ROWS = [
     note: '"Label not present" short-circuit — UUID labelId skips resolveLabelInput\'s lookup, fake issueLabels() has no labels (:3477)',
     run: () => call(buildApp(), 'DELETE', '/api/proxy/issues/LIN-1/labels/11111111-1111-1111-1111-111111111111'),
   },
+  {
+    group: 'E', method: 'POST', url: '/api/proxy/labels', expect: 400,
+    note: 'LIN-3092: label create, name required (routes/proxy-writes.js validateLabelCreate)',
+    run: () => call(buildApp(), 'POST', '/api/proxy/labels', { body: {} }),
+  },
 
   // --- Group F: task-automation compute ---
   {

@@ -296,6 +296,8 @@ const CENSUS = [
   { m: 'DELETE', p: '/api/proxy/issues/:issueId/relations/:relationId', kind: 'scoped', op: 'deleteRelation', tie: 'by-id' },
   { m: 'POST', p: '/api/proxy/issues/:issueId/labels', kind: 'scoped', op: 'addLabel', tie: 'guard-target' },
   { m: 'DELETE', p: '/api/proxy/issues/:issueId/labels/:labelId', kind: 'scoped', op: 'removeLabel', tie: 'guard-target' },
+  // LIN-3092: a label catalog write names no ticket at all ('repo-wide'), so like a by-id write a Copy may not hold it.
+  { m: 'POST', p: '/api/proxy/labels', kind: 'scoped', op: 'createLabel', tie: 'repo-wide' },
   // Agent status, halt, model routing, kickoff, dispatch
   { m: 'POST', p: '/api/proxy/agent/status', kind: 'scoped', op: 'agentStatus' },
   { m: 'POST', p: '/api/proxy/foreman/status', kind: 'scoped', op: 'agentStatus' },
@@ -786,17 +788,18 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
 const TIED_BODY = { body: 'x', block: 'x', oldString: 'old', newString: 'new', image: PNG, relatedIssueId: 'LIN-9', type: 'blocks', labelId: LABEL_ID, stateId: '11111111-1111-4111-8111-111111111111' };
 
 describe('LIN-4673 — the census says how each ticket write is tied to a ticket', () => {
-  test('every SPEC operation has a tied census row, and every tie is one of the three', () => {
+  test('every SPEC operation has a tied census row, and every tie is one of the four', () => {
     for (const op of SPEC_OPERATIONS) assert.ok(TIED_ROWS.some(r => r.op === op), `${op} has a tie`);
-    for (const row of TIED_ROWS) assert.ok(['guard-target', 'create-parent', 'by-id'].includes(row.tie), `${row.m} ${row.p}`);
+    for (const row of TIED_ROWS) assert.ok(['guard-target', 'create-parent', 'by-id', 'repo-wide'].includes(row.tie), `${row.m} ${row.p}`);
   });
 
-  test('a ticket-bound token holds no by-id operation, and every ticket write it holds is tied by a check', () => {
+  test('a ticket-bound token holds no by-id or repo-wide operation, and every ticket write it holds is tied by a check', () => {
     for (const row of TIED_ROWS) {
       if (row.tie === 'by-id') assert.ok(!TICKET_BOUND_OPS.includes(row.op), `${row.op} is keyed on another id, so a Copy may not hold it`);
+      if (row.tie === 'repo-wide') assert.ok(!TICKET_BOUND_OPS.includes(row.op), `${row.op} names no ticket, so a Copy may not hold it`);
     }
     for (const op of TICKET_BOUND_OPS.filter(o => SPEC_OPERATIONS.includes(o))) {
-      assert.ok(TIED_ROWS.filter(r => r.op === op).every(r => r.tie !== 'by-id'), op);
+      assert.ok(TIED_ROWS.filter(r => r.op === op).every(r => r.tie !== 'by-id' && r.tie !== 'repo-wide'), op);
     }
   });
 
@@ -832,7 +835,7 @@ describe('LIN-4673 — over HTTP: a ticket-bound Copy token is refused every tic
       const path = row.p.replace(':issueId', 'LIN-10').replace(/:(\w+)/g, (_, name) => ({ commentId: 'c1', relationId: 'r1', labelId: LABEL_ID })[name]);
       const res = await call(app, row.m, path, { body: TIED_BODY });
       assert.equal(res.status, 403, JSON.stringify(res.body));
-      const expected = row.tie === 'by-id'
+      const expected = row.tie === 'by-id' || row.tie === 'repo-wide'
         ? new RegExp(`^This stage's write allowance \\(work, ticket LIN-9\\) does not permit ${row.op}\\.`)
         : /^This stage may write only to LIN-9; LIN-10 is outside its allowance\.$/;
       assert.match(res.body.error, expected);

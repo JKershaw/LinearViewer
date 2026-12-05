@@ -4,7 +4,8 @@
  *
  * Consumer-API write endpoints: POST /issues, PATCH /issues/:issueId,
  * description append/replace, comments create/delete/patch, attachments
- * upload, relations create/delete, labels add/remove.
+ * upload, relations create/delete, labels add/remove, and label create
+ * (POST /labels, LIN-3092: the one write here that names no ticket).
  *
  * The description writes (PATCH `description`, append, replace and the
  * description-target attachment) carry the plan-heading guard (LIN-4504, `refusedByPlanHeading`)
@@ -47,7 +48,9 @@ import {
   isValidPriority,
   validateIssueWriteFields,
   validateCommentBody,
+  validateLabelCreate,
 } from '../lib/issue-write-validation.js';
+import { LabelExistsError } from '../lib/providers/interface.js';
 import { canonicalPriorityToLinear } from '../lib/providers/models.js';
 import { isTrashed } from '../lib/trashed-signal.js';
 import { checkPeriodicalReportGate } from '../lib/periodical-report-gate.js';
@@ -110,6 +113,7 @@ const ATTACHMENT_EMBED_RESERVE = 200;
  *    is thrown by the resolve*Input closures and by createIssue / updateIssue;
  *    PartialWriteError only by createIssue and updateIssue (the write landed, its
  *    confirmation failed). Only the routes that call those map them.
+ *  - labelExists: the catch maps LabelExistsError (createLabel only) to 409.
  *  - pre: validation that runs before any resolution.
  */
 const SPEC = {
@@ -125,6 +129,8 @@ const SPEC = {
   deleteRelation: { endpoint: '/api/proxy/issues/relations', needs: 'deleteRelation', source: true, issueId: 'silent', failure: 'Failed to delete relation', label: 'delete relation' },
   addLabel: { endpoint: '/api/proxy/issues/labels', needs: 'addLabel', source: true, issueId: 'silent', failure: 'Failed to add label', label: 'add label', refs: true },
   removeLabel: { endpoint: '/api/proxy/issues/labels', needs: 'removeLabel', source: true, issueId: 'silent', failure: 'Failed to remove label', label: 'remove label', refs: true },
+  // LIN-3092: a catalog write, not a ticket write: it names no issue, so it has no issueId check and no ticket tie.
+  createLabel: { endpoint: '/api/proxy/labels', needs: 'createLabel', source: true, failure: 'Failed to create label', label: 'create label', labelExists: true },
 };
 
 /** The operation names the SPEC table holds, so a test reads the table itself (LIN-4468: each must be classified in lib/stage-writes.js). */
@@ -198,8 +204,13 @@ export function createProxyWriteRoutes({
   }
 
   /** The mapped catch: typed provider errors (where the route maps them), then the generic envelope. */
-  function fail({ req, res, endpoint }, err, { failure, label, refs, partial }) {
+  function fail({ req, res, endpoint }, err, { failure, label, refs, partial, labelExists }) {
     if (refs && refResolutionFailed(req, res, endpoint, err)) return;
+    if (labelExists && err instanceof LabelExistsError) {
+      logEvent(req, endpoint, 409);
+      jsonError(res, 409, err.message, { code: err.code, label: err.label });
+      return;
+    }
     if (partial && partialWriteFailed(req, res, endpoint, err)) {
       // LIN-4648: a partial write landed the issue, so the workspace did change.
       workspaceChanged({ urlKey: req.proxyUrlKey, accountId: req.proxyCreatedBy ?? null });
@@ -923,6 +934,24 @@ export function createProxyWriteRoutes({
     noop: 'Label not present',
     rejected: 'Label was not removed',
   })));
+
+  // ---------------------------------------------------------------------------
+  // Label catalog
+  // ---------------------------------------------------------------------------
+
+  // POST /api/proxy/labels: create a label (LIN-3092), so a workspace can be set up
+  // without a visit to the tracker. A repo-wide write: `createLabel` is in no
+  // restricted stamp's allowance and not in TICKET_BOUND_OPS (lib/stage-writes.js),
+  // so only an unrestricted or dispatched `work` token reaches this handler.
+  router.post('/api/proxy/labels', ...writeAuth('createLabel'), guarded(SPEC.createLabel, async (ctx) => {
+    const { req, res, endpoint, token, provider } = ctx;
+    const input = validateLabelCreate(req.body);
+    if (input.error) return refuse(ctx, 400, input.error);
+    const label = await provider.createLabel(token, input.label);
+    workspaceChanged({ urlKey: req.proxyUrlKey, accountId: req.proxyCreatedBy ?? null });
+    logEvent(req, endpoint, 201);
+    res.status(201).json({ success: true, label });
+  }));
 
   return router;
 }

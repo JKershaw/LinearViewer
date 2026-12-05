@@ -69,6 +69,7 @@ describe('ProviderInterface', () => {
       ...PROVIDER_SURFACE.readsHeadroom,
       ...PROVIDER_SURFACE.apiReads,
       ...PROVIDER_SURFACE.writes,
+      ...PROVIDER_SURFACE.catalog, // LIN-3092
     ];
     for (const method of allMethods) {
       assert.throws(
@@ -437,11 +438,11 @@ describe('provider.ui surface (LIN-332)', () => {
       }
     });
 
-    test('GitHub and GitHub Projects implement neither — ui reports false', () => {
-      for (const p of [githubProvider, githubProjectsProvider]) {
-        assert.strictEqual(p.ui.issueDetail, false, `${p.name}.ui.issueDetail`);
-        assert.strictEqual(p.ui.relations, false, `${p.name}.ui.relations`);
-      }
+    test('GitHub implements issueDetail but not relations (LIN-3092); GitHub Projects implements neither', () => {
+      assert.strictEqual(githubProvider.ui.issueDetail, true, 'github.ui.issueDetail');
+      assert.strictEqual(githubProvider.ui.relations, false, 'github.ui.relations');
+      assert.strictEqual(githubProjectsProvider.ui.issueDetail, false, 'github-projects.ui.issueDetail');
+      assert.strictEqual(githubProjectsProvider.ui.relations, false, 'github-projects.ui.relations');
     });
 
     test('mutation check: flags derive from real supports(), not a hardcoded true', () => {

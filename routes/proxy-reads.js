@@ -30,6 +30,12 @@
  * - A LOCAL catch (rather than the global error handler) is what gives a
  *   failure its mapped status, its `detail`, and a logged event. The global
  *   handler sends a bare 500 and logs nothing.
+ * - Two typed provider errors are mapped BY CLASS in that catch, before any
+ *   status mapping (LIN-3092): ProviderInputError (the caller's input, e.g. a
+ *   cursor the provider did not mint) is 400 with its message, and
+ *   ProviderConfigError (server configuration missing) is 500 with its own code
+ *   and a message naming the setting, never the generic failure. Not 503:
+ *   logEvent reads a 503 as a credential failure and marks the credential suspect.
  */
 import { Router } from 'express';
 import { buildHeartbeatView } from '../lib/consumer-heartbeat.js';
@@ -50,6 +56,7 @@ import { createProxyFetch } from '../lib/proxy-fetch.js';
 import { withUntrustedText, UNTRUSTED_TEXT, UNTRUSTED_TEXT_HEADER } from '../lib/records/words.js';
 import { UUID_REGEX, isValidIssueId, requireTeamMembership, TeamNotFoundError } from '../lib/workspace.js';
 import { graphqlErrorExtra, graphqlErrorDetail } from '../lib/proxy-graphql-errors.js';
+import { ProviderInputError, ProviderConfigError } from '../lib/providers/interface.js';
 
 const MAX_SEARCH_LENGTH = 500;
 const MAX_PAGE_SIZE = 250;
@@ -119,6 +126,18 @@ export function createReadRoutes({ proxyLimiter, authenticateProxyToken, resolve
         if (capability && denyIfUnsupported(provider, capability, req, res, endpoint)) return;
         await work({ req, res, provider, token, reply });
       } catch (err) {
+        if (err instanceof ProviderInputError) {
+          logEvent(req, endpoint, 400);
+          return jsonError(res, 400, err.message, { code: err.code });
+        }
+        if (err instanceof ProviderConfigError) {
+          // 500, never 503: logEvent reads a 503 as evidence against the
+          // workspace credential and marks it suspect, and this says nothing
+          // about the credential.
+          logEvent(req, endpoint, 500);
+          console.error(`Proxy ${endpoint} configuration error:`, err.message);
+          return jsonError(res, 500, err.message, { code: err.code, retryable: false });
+        }
         if (teamScoped && err instanceof TeamNotFoundError) {
           logEvent(req, endpoint, 404);
           return jsonError(res, 404, `Team not found: ${err.teamId}`, { code: 'TEAM_NOT_FOUND', truncated: err.truncated });
@@ -193,16 +212,30 @@ export function createReadRoutes({ proxyLimiter, authenticateProxyToken, resolve
 
   router.get('/api/proxy/issues', proxyLimiter, authenticateProxyToken, providerRead(
     { endpoint: '/api/proxy/issues', capability: 'issues', failure: 'Failed to fetch issues', teamScoped: true },
-    async ({ req, res, provider, token }) => {
+    async ({ req, res, provider, token, reply }) => {
       // A junk or zero `limit` falls back to the default; the rest is clamped.
       const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || DEFAULT_PAGE_SIZE, 1), MAX_PAGE_SIZE);
       // The page cursor is opaque and passed verbatim — its format belongs to
       // the provider (Linear: base64, Local: an offset). `cursor` is an alias
       // of `after`; absent means the first page (LIN-1511).
       const after = req.query.after ?? req.query.cursor ?? null;
+      // LIN-3092: `state` filters by open/closed where the provider can
+      // (`issueListStates`, GitHub). Elsewhere it is refused, never dropped: a
+      // caller cannot detect a dropped filter (the LIN-2025 rule).
+      const state = req.query.state;
+      if (state !== undefined) {
+        const states = provider.issueListStates;
+        if (!Array.isArray(states)) {
+          const name = provider.ui?.displayName || provider.name;
+          return reply.refuse(req, res, 400, `The state filter is not supported on ${name} workspaces: omit state`);
+        }
+        if (typeof state !== 'string' || !states.includes(state)) {
+          return reply.refuse(req, res, 400, `state must be one of ${states.join(', ')}`);
+        }
+      }
       const teamId = await scopeToTeam(provider, token, req);
 
-      const { nodes, pageInfo } = await provider.issues(token, { teamId, first: limit, after });
+      const { nodes, pageInfo } = await provider.issues(token, { teamId, first: limit, after, ...(state !== undefined ? { state } : {}) });
       logEvent(req, '/api/proxy/issues', 200);
       res.json(withUntrustedText({
         issues: nodes.map(flattenIssue),
