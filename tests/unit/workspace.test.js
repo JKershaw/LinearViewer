@@ -1324,7 +1324,7 @@ describe('removeWorkspace', () => {
       activeWorkspaceId: 'ws-1'
     };
 
-    const remaining = removeWorkspace(session, 'ws-2');
+    const remaining = removeWorkspace(session, 'ws-2', 'removed');
 
     assert.strictEqual(remaining, 1);
     assert.strictEqual(session.workspaces.length, 1);
@@ -1340,7 +1340,7 @@ describe('removeWorkspace', () => {
       activeWorkspaceId: 'ws-1'
     };
 
-    const remaining = removeWorkspace(session, 'ws-1');
+    const remaining = removeWorkspace(session, 'ws-1', 'removed');
 
     assert.strictEqual(remaining, 1);
     assert.strictEqual(session.activeWorkspaceId, 'ws-2');
@@ -1352,7 +1352,7 @@ describe('removeWorkspace', () => {
       activeWorkspaceId: 'ws-1'
     };
 
-    const remaining = removeWorkspace(session, 'ws-1');
+    const remaining = removeWorkspace(session, 'ws-1', 'removed');
 
     assert.strictEqual(remaining, 0);
     assert.strictEqual(session.activeWorkspaceId, null);
@@ -1361,7 +1361,7 @@ describe('removeWorkspace', () => {
   test('returns 0 for undefined workspaces', () => {
     const session = { activeWorkspaceId: 'ws-1' };
 
-    const remaining = removeWorkspace(session, 'ws-1');
+    const remaining = removeWorkspace(session, 'ws-1', 'removed');
 
     assert.strictEqual(remaining, 0);
   });

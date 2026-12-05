@@ -84,8 +84,8 @@ function refuseCreate(res, reason) {
  * Create workspace management routes.
  * @param {Object} [deps]
  * @param {import('../lib/local-store.js').LocalStore} [deps.localStore] - Local provider store, used to seed starter content for new local workspaces.
- * @param {import('../lib/account-store.js').AccountStore} [deps.accountStore] - LIN-1329: find-or-create the durable account for a new local workspace.
- * @param {import('../lib/account-workspace-store.js').AccountWorkspaceStore} [deps.accountWorkspaceStore] - LIN-1329: bind the account to the workspace.
+ * @param {import('../lib/account-store.js').AccountStore} [deps.accountStore] - LIN-1329: find-or-create the durable account for a new local workspace. LIN-4700: resolves the remover's merge group for the removal mark.
+ * @param {import('../lib/account-workspace-store.js').AccountWorkspaceStore} [deps.accountWorkspaceStore] - LIN-1329: bind the account to the workspace. LIN-4700: mark its edge removed on `/workspace/:urlKey/remove`; absent = no mark.
  * @param {(key: string) => void} [deps.evictWorkspaceToken] - LIN-1507: evicts a resolved-token cache entry by its pre-computed key (see `workspaceTokenCacheKey`).
  * @param {import('../lib/owner-credential-store.js').OwnerCredentialStore} [deps.ownerCredentialStore] - LIN-1523: durable owner-credential store. Deleted alongside the LIN-1507 cache eviction on disconnect — a cache is not a grant, but a disconnected workspace's durable credential must not outlive the disconnect either.
  * @param {import('../lib/workspace-store.js').WorkspaceStore} [deps.workspaceStore] - LIN-3700: the urlKey registry (best-effort write). No default: absent is a logged skip.
@@ -203,6 +203,30 @@ export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspa
   })
 
   /**
+   * LIN-4700 (D2 of plan-38a81de8): record the person's removal on the account-workspace edge, for every account in
+   * their merge group (`markRemovedForGroup`, lib/account-workspace-store.js), so the account knows what was removed
+   * and the restore (LIN-4701) does not bring it back. Runs before any teardown on both arms: a failed mark answers a
+   * retry page with nothing torn down, rather than a half-removed workspace whose edge still reads live (for GitHub,
+   * whose Connection is never released, that edge would restore it). A session with no account (legacy, PAT) has no
+   * edge to mark.
+   * @returns {Promise<boolean>} false when the mark failed and the 500 page was sent
+   */
+  async function markRemovedOrRespond(req, res, workspaces) {
+    const accountId = req.session.accountId
+    if (!accountWorkspaceStore || !accountId) return true
+    try {
+      for (const held of workspaces) {
+        await accountWorkspaceStore.markRemovedForGroup({ accountStore, accountId, workspaceId: held.id })
+      }
+      return true
+    } catch (err) {
+      console.error(`[workspace-remove] could not record the removal on the account-workspace edge: ${err.message}`)
+      res.status(500).send(renderErrorPage('Server Error', 'Could not remove the workspace. Nothing was changed; please try again.'))
+      return false
+    }
+  }
+
+  /**
    * Remove a workspace.
    * POST for safety. If only one workspace, logs out entirely.
    */
@@ -227,6 +251,7 @@ export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspa
       // BEFORE destroy() destroys the session data.
       const accountId = req.session.accountId
       const workspaces = req.session.workspaces || []
+      if (!await markRemovedOrRespond(req, res, workspaces)) return
       for (const held of workspaces) {
         evictWorkspaceTokenPair(evictWorkspaceToken, held.urlKey, accountId)
         // LIN-1523: this IS a disconnect (unlike /logout) — the durable
@@ -241,9 +266,14 @@ export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspa
         // LIN-3124 PR2 (D4, whole-workspace removal): last-referent per
         // connection-backed binding. Inert for a legacy workspace.
         await releaseConnectionCredential({ connectionStore, ownerCredentialStore, workspace: held, mode: 'remove', evict: (urlKey) => evictWorkspaceTokenPair(evictWorkspaceToken, urlKey, accountId) })
+        // LIN-4700: this arm drops through removeWorkspace too, with its cause, like every drop (the census in
+        // tests/unit/lin-4700-remove-workspace-cause-census.test.js), even though destroy() follows.
+        removeWorkspace(req.session, held.id, 'removed')
       }
       return req.session.destroy(() => res.redirect('/'))
     }
+
+    if (!await markRemovedOrRespond(req, res, [workspace])) return
 
     // LIN-1507: the session survives this removal (unlike the branch above),
     // so evict just this one workspace's cache entries rather than treating
@@ -257,7 +287,7 @@ export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspa
     // LIN-3124 PR2 (D4, whole-workspace removal).
     await releaseConnectionCredential({ connectionStore, ownerCredentialStore, workspace, mode: 'remove', evict: (urlKey) => evictWorkspaceTokenPair(evictWorkspaceToken, urlKey, req.session.accountId) })
 
-    removeWorkspace(req.session, workspace.id)
+    removeWorkspace(req.session, workspace.id, 'removed')
     await saveSession(req.session)
 
     // Redirect to the remaining active workspace's URL

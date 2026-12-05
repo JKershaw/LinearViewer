@@ -46,3 +46,8 @@ Area notes for `wiring` in the registry. Format and rules: README.md.
   `viewer` on a provider turns Me on there unless the provider says its viewer is not the signed-in person. Jira's is the
   credential holder, so Me is the stored sign-in name only (LIN-4644). GitHub's is the App's bot, which declares
   `viewerIsSignedInPerson: false`, so it offers no Me (LIN-3092; only an E2E caught the bot as Me).
+- A workspace leaves a session only through `removeWorkspace(session, id, cause)` (`lib/workspace.js`), and the cause is
+  a literal at the call: `'lost'` for a credential failure in `server.js` (the account-workspace edge stays live, so a
+  later restore may bring it back), `'removed'` only where the person removed it, after `markRemovedForGroup` has marked
+  the edge. Never infer a removal from a Connection being gone: GitHub's is never released. The census
+  `tests/unit/lin-4700-remove-workspace-cause-census.test.js` fails a drop that names neither (LIN-4700).

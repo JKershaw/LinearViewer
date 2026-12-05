@@ -142,7 +142,7 @@ describe('LIN-3619 — every owner-credential delete site is classified revoke /
     // A column-0 close between the marker and the site means the site is not inside that function.
     if (/\n}\n|\n}\);\n/.test(source.slice(at, idx))) return null;
     if (name === 'ensureValidToken') {
-      const removed = source.lastIndexOf('const remaining = removeWorkspace(req.session, workspace.id)', idx) > at;
+      const removed = source.lastIndexOf("const remaining = removeWorkspace(req.session, workspace.id, 'lost')", idx) > at;
       return removed ? 'ensureValidToken:removal' : 'ensureValidToken:non-destructive';
     }
     return name;
