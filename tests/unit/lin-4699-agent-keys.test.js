@@ -291,6 +291,20 @@ describe('LIN-4699 — the lifetime words equal the real lifetimes', () => {
   });
 });
 
+describe('LIN-4699 — the by-hand note is true for a key made before keys expired', () => {
+  test('a legacy by-hand key with no expiry sits under a note that does not claim it lasts 90 days', async () => {
+    const ctx = newCtx();
+    const token = await mintByRoute(ctx, { label: 'old laptop', scope: 'read' });
+    await ctx.tokens.updateOne({ tokenHash: hashHarbourToken(token) }, { $set: { expiresAt: null }, $unset: { origin: '' } });
+    const html = await pageOf(ctx);
+    const hand = sectionOf(html, 'settings-section-keys');
+    assert.ok(hand.includes('old laptop'), 'the no-expiry key is listed in the by-hand group');
+    assert.doesNotMatch(hand, /Each lasts \d+ days/);
+    assert.match(hand, /A new key lasts \d+ days/);
+    assert.match(hand, /each row shows its own expiry/);
+  });
+});
+
 describe('LIN-4699 — every label a mint site uses has words', () => {
   const MINT_CALL = /\b(createToken|mintGrantBootstrap|provisionBootstrapToken|provisionResumeCredential|attachProxyContext)\(/;
   // The store's own fallbacks for a key a person made with no name, and for an exchange with no label:

@@ -9,7 +9,7 @@
  * Loaded only on the /dispatch page, as a native ES module (LIN-4560). A module
  * runs after every classic script on the page, wherever it is listed, once the
  * document is parsed and before DOMContentLoaded, so common.js (escapeHtml(),
- * api(), updateQueueBadge(), dispatchPrompt(), showModal(), toast()) and
+ * api(), updateQueueBadge(), dispatchPrompt(), toast()) and
  * decision-panel.js have run. It now runs after app.js (the other module, listed
  * before it), so app.js's DOMContentLoaded init registers first: app.js's
  * inits read nothing this file sets up (no `.prompt-container` or disclosure

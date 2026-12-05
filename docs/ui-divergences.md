@@ -1,7 +1,7 @@
 # UI Divergences
 
 The client UI converges on shared primitives wherever it can — one `escapeHtml`,
-one `relativeTime`, one `showModal`, one `toast`, one `api()` (see `public/common.js`).
+one `relativeTime`, one `toast`, one `api()` (see `public/common.js`).
 This document records the **deliberate** exceptions: places where a divergence
 from "one shared primitive" is the considered, ratified choice rather than drift.
 Each entry exists so a future reader (or a convergence sweep) does not "fix" a
