@@ -1,8 +1,8 @@
 /**
  * LIN-4690 (LIN-4675 piece C), the sign-out wording: the three sign-out controls (Settings ›
  * Account, Account home, the public band) carry one label and one note saying that signing out
- * ends only this browser's session, and that keys and copied prompts keep working until they
- * expire or are revoked in Agent access. Sign-out behaviour does not change (decision-6866a0c7):
+ * ends only this browser's session, and that it does not revoke keys or copied prompts (they are
+ * revoked in Agent access). Sign-out behaviour does not change (decision-6866a0c7):
  * each control still POSTs to /logout (LIN-4682).
  *
  * The switch-account exits (the email-flow and error-page "Log out") are not these controls and
@@ -17,7 +17,7 @@ import { renderPublicFrame } from '../../lib/components/frame.js';
 import { renderEmailSignedInPage, renderEmailConfirmSignedInRefusedPage } from '../../lib/render-email-auth.js';
 import { escapeHtml } from '../../lib/utils/html.js';
 
-const NOTE = "Ends this browser's session. Keys and copied prompts keep working until they expire or you revoke them in Agent access.";
+const NOTE = "Ends this browser's session. It does not revoke keys or copied prompts; revoke them in Agent access.";
 
 /** The one `<form ...>...</form>` holding the control with this test id. */
 function controlForm(html, testid) {
@@ -34,7 +34,7 @@ const CONTROLS = {
   'public band': () => controlForm(renderPublicFrame({ title: 'Library', viewer: { signedIn: true, homeHref: '/workspace/acme/' } }), 'frame-sign-out')
 };
 
-describe('LIN-4690 — every sign-out control says keys keep working', () => {
+describe('LIN-4690 — every sign-out control says it revokes no keys', () => {
   test('the note is the plan\'s wording, written once', () => {
     assert.equal(SIGN_OUT_NOTE, NOTE);
     assert.equal(SIGN_OUT_LABEL, 'Sign out');

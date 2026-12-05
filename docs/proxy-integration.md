@@ -210,8 +210,8 @@ up yet", its last use across the lineage, a "tried again" flag when a refused ex
 and Revoke, which ends the lineage. The address goes only to the copy's creator, the workspace
 owner included: `GET /workspace/:urlKey/api/proxy/tokens` returns `exchangedAt` on a row to every
 member and `exchangedFrom` only on rows the signed-in account created (the field is absent, not
-blanked, for anyone else; `ProxyTokenStore.listTokens`). Signing out revokes none of this: keys and
-copied prompts keep working until they expire or are revoked here.
+blanked, for anyone else; `ProxyTokenStore.listTokens`). Signing out revokes none of this: revoke keys
+and copied prompts here.
 
 The durable prompt is persisted in the dispatch queue/history, and a bootstrap that has not been
 exchanged yet (for example on a cancelled or expired row) is still live, so session-readable
