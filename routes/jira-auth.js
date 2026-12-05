@@ -806,9 +806,11 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
       // LIN-2642 widened the drop to the whole pick, which always holds a
       // credential — the short-lived access token, and on a multi-site pick the
       // rotating refresh token too. This drop is what keeps a refused pick from
-      // leaving either in the session.
+      // leaving either in the session's pick. A join offer (LIN-4704) carries
+      // them on in `pendingMerge` instead, which confirm or decline consumes and
+      // the hourly cleanup unsets (`PENDING_CARRIERS`, lib/session-codec.js).
       //
-      // Unconditional, and above the identity clear. Token residue is a
+      // Unconditional, and above the identity clear (in the responder). Token residue is a
       // different class from the stale-accountId one LIN-2300 closed on this
       // same exit — that clear is correctly gated on `!established.conflict`,
       // since a MERGEABLE conflict needs `session.accountId` to survive as the
@@ -951,12 +953,7 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
    */
   async function completeJiraNewLogin(req, res, site, myself, refreshToken) {
     const pending = req.session.jiraPending
-    const credentials = {
-      token: pending.accessToken,
-      authType: 'oauth',
-      cloudId: site.cloudId,
-      tokenExpiresAt: calculateExpiresAt(pending.expiresIn),
-    }
+    const credentials = jiraOAuthCredentials(pending, site)
     const workspaceId = `jira:${myself.accountId}`
 
     // The durable rotating-credential write, shared by both arms below. Deferred
