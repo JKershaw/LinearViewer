@@ -2,7 +2,7 @@
  * Unit tests for routes/jira-auth.js (LIN-1885, Phase 1 of LIN-275).
  *
  * The Jira link flow is synchronous validate-then-link (no OAuth round-trip),
- * so unlike GitHub/GitHub Projects there is no callback/state-guard surface to
+ * so unlike GitHub there is no callback/state-guard surface to
  * test — just GET (render the form for a workspace) and POST (probe via the
  * fake client, then write the binding). Never live Jira: the router is driven
  * against a JiraProvider whose clientFactory returns lib/providers/jira/

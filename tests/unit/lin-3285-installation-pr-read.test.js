@@ -50,7 +50,7 @@ describe('readsPrViaOwnerInstallation / resolvePrReadToken', () => {
   test('keyed on provider kind: linear and jira only', () => {
     assert.equal(readsPrViaOwnerInstallation('linear'), true);
     assert.equal(readsPrViaOwnerInstallation('jira'), true);
-    for (const k of ['github', 'github-projects', 'local', undefined, null, '']) {
+    for (const k of ['github', 'retired-provider', 'local', undefined, null, '']) {
       assert.equal(readsPrViaOwnerInstallation(k), false, String(k));
     }
   });
@@ -62,7 +62,7 @@ describe('readsPrViaOwnerInstallation / resolvePrReadToken', () => {
       const expected = p.name === 'linear' || p.name === 'jira' ? 1 : 0;
       assert.equal(asked, expected, `${p.name} must${expected ? '' : ' not'} ask for the owner installation`);
     }
-    assert.deepEqual(getAllProviders().map(p => p.name).sort(), ['github', 'github-projects', 'jira', 'linear', 'local']);
+    assert.deepEqual(getAllProviders().map(p => p.name).sort(), ['github', 'jira', 'linear', 'local']);
   });
 
   test('a GitHub-bound scope on its own repo uses its own token; the seam is never called', async () => {
@@ -120,16 +120,6 @@ describe('createInstallationTokenResolver', () => {
     });
     assert.equal(await installationTokenFor({ workspaceId: WS, repo: REPO }), null);
     assert.equal(github.calls.filter(c => c.method === 'POST').length, 0, 'never minted for an installation that is not the owner\'s');
-  });
-
-  test('an installation held on the owner\'s github-projects connection covers the repo', async () => {
-    const { installationTokenFor } = makeSeam({ rows: [connection(OWNER, 'github-projects', 'inst-1')] });
-    assert.equal(await installationTokenFor({ workspaceId: WS, repo: REPO }), MINTED);
-  });
-
-  test('the same installation held on another account\'s github-projects connection → null', async () => {
-    const { installationTokenFor } = makeSeam({ rows: [connection(OTHER, 'github-projects', 'inst-1')] });
-    assert.equal(await installationTokenFor({ workspaceId: WS, repo: REPO }), null);
   });
 
   test('a legacy put-born row (no referents array) is not the owner\'s installation', async () => {

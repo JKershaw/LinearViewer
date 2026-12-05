@@ -28,7 +28,6 @@ import { purgePlaintextCredentials } from '../../lib/credential-purge.js';
 import { writeSessionRow, readSessionRow } from '../../lib/session-codec.js';
 import { createAuthRoutes } from '../../routes/auth.js';
 import { createGitHubAuthRoutes } from '../../routes/github-auth.js';
-import { createGitHubProjectsAuthRoutes } from '../../routes/github-projects-auth.js';
 import { createOpenRouterAuthRoutes } from '../../routes/openrouter-auth.js';
 import { withResolver } from './lin-3382-resolver-harness.js';
 import { stampSeededOAuthState } from './helpers/oauth-state-seed.js';
@@ -342,12 +341,11 @@ describe('the purge matches only non-envelopes (W5, D8)', () => {
 // every document of the three stores raw.
 // ---------------------------------------------------------------------------
 
-describe('after linking Linear, GitHub, GitHub Projects and OpenRouter, no durable store holds a secret in clear', () => {
+describe('after linking Linear, GitHub and OpenRouter, no durable store holds a secret in clear', () => {
   const S = {
     linAccess: 'SENTINEL-4661-linear-access',
     linRefresh: 'SENTINEL-4661-linear-refresh',
     gh: 'SENTINEL-4661-github-installation',
-    ghp: 'SENTINEL-4661-github-projects-installation',
     or: 'SENTINEL-4661-openrouter-key',
   };
 
@@ -367,7 +365,6 @@ describe('after linking Linear, GitHub, GitHub Projects and OpenRouter, no durab
     beginInstall: ({ state }) => `https://github.com/apps/x/installations/new?state=${state}`,
     completeInstallation: async (installationId) => ({ token, login: 'octocat', userId: '42', installationId: String(installationId), tokenExpiresAt: '2026-06-25T20:00:00Z' }),
     listRepos: async () => [],
-    listBoards: async () => [],
     completeAuth: async () => ({ access_token: 'gho_user' }),
     listUserInstallations: async () => ([{ id: '99', account: { login: 'octocat' } }]),
     fetchViewer: async () => ({ id: 'human-42', login: 'octocat', name: 'The Octocat' }),
@@ -398,15 +395,11 @@ describe('after linking Linear, GitHub, GitHub Projects and OpenRouter, no durab
       await getHandler(createAuthRoutes({ ...withResolver(), provider: linearProvider({ id: 'org-a', name: 'Org A', urlKey: 'org-a' }), ...stores }), 'get', '/auth/callback')({ query: { code: 'c', state: 'st' }, session: linSession }, linRes);
       assert.ok(linSession.accountId, `Linear linked: ${linRes.redirectedTo} ${linRes.statusCode} ${linRes.body}`);
 
-      // GitHub and GitHub Projects (the link routes, new container).
+      // GitHub (the link route, new container).
       const gh = makeSession({ githubHumanId: 'human-42', githubPending: { token: S.gh, mode: 'new', login: 'octocat', userId: '42', installationId: '99', tokenExpiresAt: '2026-06-25T20:00:00Z' }, workspaces: [] });
       const ghRes = makeRes();
       await getHandler(createGitHubAuthRoutes({ ...withResolver(), provider: githubFamily('github', S.gh), accountStore, accountWorkspaceStore, connectionStore: w.conn }), 'post', '/auth/github/link')({ body: { repo: 'octocat/repo-a' }, session: gh }, ghRes);
       assert.equal(ghRes.redirectedTo, '/workspace/gh-42/', ghRes.body);
-      const ghp = makeSession({ githubHumanId: 'human-43', githubProjectsPending: { token: S.ghp, mode: 'new', login: 'octocat', userId: '43', installationId: '98', tokenExpiresAt: '2026-06-25T20:00:00Z' }, workspaces: [] });
-      const ghpRes = makeRes();
-      await getHandler(createGitHubProjectsAuthRoutes({ ...withResolver(), provider: githubFamily('github-projects', S.ghp), accountStore, accountWorkspaceStore, connectionStore: w.conn }), 'post', '/auth/github-projects/link')({ body: { board: 'octocat/5' }, session: ghp }, ghpRes);
-      assert.ok(ghpRes.redirectedTo?.startsWith('/workspace/'), ghpRes.body);
 
       // OpenRouter (the PKCE callback; its key exchange is the one network call, faked here).
       const realFetch = globalThis.fetch;
@@ -432,7 +425,7 @@ describe('after linking Linear, GitHub, GitHub Projects and OpenRouter, no durab
       // Every stored secret is an envelope, and the sweep is not vacuous: each sentinel was stored.
       const owner = await w.ownerRaw.find({}).toArray();
       const conns = await w.connRaw.find({}).toArray();
-      assert.ok(owner.length >= 1 && conns.length >= 3, `owner ${owner.length}, connections ${conns.length}`);
+      assert.ok(owner.length >= 1 && conns.length >= 2, `owner ${owner.length}, connections ${conns.length}`);
       for (const r of owner) for (const f of ['token', 'refreshToken']) if (r[f] != null) assert.ok(isCredentialEnvelope(r[f]), `${r._id}.${f}`);
       for (const r of conns) if (r.credentials?.token != null) assert.ok(isCredentialEnvelope(r.credentials.token), `${r._id}.credentials.token`);
       const opened = [];

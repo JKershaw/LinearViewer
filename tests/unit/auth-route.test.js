@@ -179,8 +179,7 @@ describe('routes/auth.js — Linear OAuth callback', () => {
   // ever REUSE an already-owned identity (the returning-user case above),
   // never conflict against one. The conflict signal itself, and the route's
   // handling of it, are covered at the seam level in account-session.test.js
-  // and github-auth.test.js/github-projects-auth.test.js (whose add-source
-  // mode can reach it).
+  // and github-auth.test.js (whose add-source mode can reach it).
 
   test('rejects a mismatched OAuth state (CSRF guard) before any account work', async () => {
     const router = createAuthRoutes({ ...withResolver(), provider: fakeProvider(), ...freshAccountStores() });

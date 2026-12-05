@@ -19,12 +19,12 @@ import { testMockPeriodicalsTree } from '../fixtures/periodicals-tree.js';
 import '../../lib/providers/linear/index.js';
 import { linearProvider } from '../../lib/providers/linear/index.js';
 import { registerProvider } from '../../lib/providers/registry.js';
-// Side-effect imports (LIN-1973 F2): self-register Local/GitHub/github-projects/
+// Side-effect imports (LIN-1973 F2): self-register Local/GitHub/
 // Jira so the "+ Add task across real providers" describe block below can
 // resolve them by name through getProviderForWorkspace, same as Linear above.
 import '../../lib/providers/local/index.js';
 import '../../lib/providers/github/index.js';
-import '../../lib/providers/github-projects/index.js';
+import { ProviderInterface } from '../../lib/providers/interface.js';
 import '../../lib/providers/jira/index.js';
 import { holdClock } from '../fixtures/form-nonce-normalise.js';
 
@@ -495,8 +495,11 @@ describe('"+ Add task" across real providers (LIN-1973 F2)', () => {
     assert.ok(/href="\/workspace\/ws\/task\/new\?projectId=real-project"/.test(result));
   });
 
-  test('github-projects (no createIssue, no getCreateTaskUrl) — no "+ Add task" affordance at all', () => {
-    const result = renderForProvider('github-projects');
+  test('a read-only provider (no createIssue, no getCreateTaskUrl) — no "+ Add task" affordance at all', () => {
+    const readOnly = new ProviderInterface();
+    readOnly.name = 'read-only-tracker';
+    registerProvider(readOnly);
+    const result = renderForProvider('read-only-tracker');
     assert.ok(!result.includes('data-testid="create-task"'), 'no in-app create');
     assert.ok(!result.includes('data-action="create-task"'), 'no external deep-link either');
   });
@@ -898,7 +901,7 @@ describe('capability-aware rendering (LIN-177 S3)', () => {
     assert.ok(!escaped.includes('<img src=x'), 'scope is escaped');
     assert.ok(escaped.includes('&lt;img src=x'));
 
-    const two = renderBacklogPage([], [], [], 'Test', { ...opts, degradedSources: [{ provider: 'github', scope: 'a/b' }, { provider: 'github-projects', scope: 'c/d' }] });
+    const two = renderBacklogPage([], [], [], 'Test', { ...opts, degradedSources: [{ provider: 'github', scope: 'a/b' }, { provider: 'jira', scope: 'https://c.atlassian.net' }] });
     assert.equal(two.split('data-testid="dashboard-source-notice"').length - 1, 2, 'one notice per degraded source');
 
     assert.equal(renderBacklogPage([], [], [], 'Test', { ...opts, degradedSources: [] }), baseline, 'empty list: byte-identical');

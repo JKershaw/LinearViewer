@@ -10,7 +10,7 @@ GET /auth/callback   → Exchange code for access token, store in session
 POST /logout         → Destroy session, redirect to login
 ```
 
-- Sign-out and every sign-in start (`/logout`, `/auth/linear`, `/auth/github`, `/auth/github-projects`,
+- Sign-out and every sign-in start (`/logout`, `/auth/linear`, `/auth/github`,
   `/auth/jira/oauth`) change the session on POST only (LIN-4682). The cookie is `sameSite: 'lax'`, so a cross-site
   link would carry it on a GET. A cross-site POST carries no cookie, but a start would then mint a new session and
   its `Set-Cookie` would replace the person's (a browser stores Lax cookies from a cross-site top-level navigation),
@@ -250,7 +250,7 @@ empty) is today's behaviour byte for byte, so a locally hosted Harbour is unchan
   the session.
 - **The starts.** Each `PUBLIC_ROUTES` row says what it is under the policy (`emailOnly`: `redirect`, `seam`, `email`,
   `needs-account`, `not-sign-in`). `signedOutGate` sends a session with no account from every `redirect` row (the
-  Linear, GitHub, GitHub Projects and Jira starts, the Jira API-token form, the held-connection entries and
+  Linear, GitHub and Jira starts, the Jira API-token form, the held-connection entries and
   `POST /workspace/new`) to `/auth/email` with a 303, before an OAuth round trip that could only end in the seam's
   refusal. Callbacks and picks (`seam`) are left to `establishAccount`.
 - **The doors.** `signInDoors` (`lib/components/landing-hero.js`) returns email alone, and the landing hero, the

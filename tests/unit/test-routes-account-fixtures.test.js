@@ -1,7 +1,7 @@
 /**
- * LIN-1329 fixture regression: proves the four E2E test fixtures in
+ * LIN-1329 fixture regression: proves the E2E test fixtures in
  * routes/test.js (`/test/set-session`, `/test/set-local-session`,
- * `/test/set-github-session`, `/test/set-github-projects-session`) establish
+ * `/test/set-github-session`) establish
  * a real `session.accountId` through the production `establishAccount` seam,
  * rather than fabricating one — the exact gap the ticket's Q4 ruling closes
  * (stop bypassing `linkIdentity`). `linearUserId` is no longer written to the
@@ -109,28 +109,5 @@ describe('routes/test.js — LIN-1329 fixture re-point', () => {
 
     assert.strictEqual(req.session.linearUserId, undefined);
     assert.ok(req.session.accountId, 'session.accountId set through the real seam');
-  });
-
-  test('/test/set-github-projects-session establishes a real account under the shared `github` identity provider, with no fake linearUserId (LIN-1353 S10)', async () => {
-    const router = createTestRoutes(freshDeps());
-    const handler = getHandler(router, 'get', '/test/set-github-projects-session');
-    const { req, res } = makeReqRes();
-
-    await handler(req, res);
-
-    assert.strictEqual(req.session.linearUserId, undefined);
-    assert.ok(req.session.accountId, 'session.accountId set through the real seam');
-  });
-
-  test('the github and github-projects fixtures land on DISTINCT accounts (distinct simulated humans)', async () => {
-    const deps = freshDeps();
-    const ghRouter = createTestRoutes(deps);
-    const gh = makeReqRes();
-    await getHandler(ghRouter, 'get', '/test/set-github-session')(gh.req, gh.res);
-
-    const gp = makeReqRes();
-    await getHandler(ghRouter, 'get', '/test/set-github-projects-session')(gp.req, gp.res);
-
-    assert.notStrictEqual(gh.req.session.accountId, gp.req.session.accountId);
   });
 });

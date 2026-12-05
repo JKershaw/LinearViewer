@@ -1,6 +1,6 @@
 # Harbour
 
-A minimal, CLI-aesthetic web app that displays your projects and issues as a collapsible tree — backed by Linear, GitHub, GitHub Projects, Jira, or a local store — plus a growing set of focused views and an API surface for AI agents.
+A minimal, CLI-aesthetic web app that displays your projects and issues as a collapsible tree — backed by Linear, GitHub, Jira, or a local store — plus a growing set of focused views and an API surface for AI agents.
 
 ```
 Platform Projects
@@ -56,14 +56,14 @@ Several ways to sign in or connect a workspace source:
 
 - **Linear OAuth 2.0** - Sign in with your Linear account, choose your workspace. Sessions last 24 hours with automatic refresh.
 - **Personal Access Token (PAT)** - Set `LINEAR_ACCESS_TOKEN` for zero-config local development; you're logged in automatically.
-- **GitHub App** - Sign in with GitHub, or add a GitHub repository (Issues or Projects v2) as a workspace source. Optional — disabled until configured. See [GitHub App (optional)](#github-app-optional) below.
+- **GitHub App** - Sign in with GitHub, or add a GitHub repository's issues as a workspace source. Optional — disabled until configured. See [GitHub App (optional)](#github-app-optional) below.
 - **Jira Cloud** - Sign in with Jira via OAuth 2.0, or link a Jira site as a workspace source via an API token or OAuth 2.0. Reads, plus writes (creating issues, title/description/status edits, comments, labels). See [Jira Cloud (optional)](#jira-cloud-optional) below.
 - **Email (magic link)** - Sign in with just an email address: Harbour emails a one-time link (15 minutes, single use) and the confirm page signs you in on the device where you open it. No password. Off by default on every server. See [Email sign-in (optional)](#email-sign-in-optional) below.
 - **OpenRouter OAuth (PKCE)** - Optionally connect an OpenRouter account for AI features; returns a permanent API key stored alongside your session.
 
 ### GitHub App (optional)
 
-GitHub login ("Continue with GitHub") and adding a GitHub repository (Issues or Projects v2) as a workspace source run through a **GitHub App installation**, not a plain OAuth App. They stay **disabled until the GitHub environment variables are set** — the settings page shows GitHub as unavailable, and `/auth/github` returns a clear "not available" message.
+GitHub login ("Continue with GitHub") and adding a GitHub repository's issues as a workspace source run through a **GitHub App installation**, not a plain OAuth App. They stay **disabled until the GitHub environment variables are set** — the settings page shows GitHub as unavailable, and `/auth/github` returns a clear "not available" message.
 
 To enable them:
 
@@ -127,7 +127,7 @@ Set up only the backend you want. Every backend's variables are optional, so lea
 |---------|---------------|---------------|
 | Local workspace | Nothing: no keys, no OAuth app | Start the server (step 3), open `/swipe` and press **+ Local workspace** |
 | Linear | A Linear OAuth application, or a personal access token | [Linear: create an OAuth application](#linear-create-an-oauth-application) below |
-| GitHub Issues or GitHub Projects | A GitHub App | [GitHub App (optional)](#github-app-optional) |
+| GitHub Issues | A GitHub App | [GitHub App (optional)](#github-app-optional) |
 | Jira Cloud | An API token (no server setup), or a Jira OAuth 2.0 app | [Jira Cloud (optional)](#jira-cloud-optional) |
 
 #### Linear: create an OAuth application
@@ -221,7 +221,7 @@ CREDENTIAL_ENCRYPTION_KEY=<output of: openssl rand -base64 32>
 ## Tech Stack
 
 - **Server**: Express.js (Node.js, ES modules)
-- **API**: Provider-backed (`lib/providers/`) — Linear GraphQL, GitHub/GitHub Projects GraphQL, Jira REST v3, or a local store
+- **API**: Provider-backed (`lib/providers/`) — Linear GraphQL, GitHub REST, Jira REST v3, or a local store
 - **Auth**: Linear OAuth 2.0 + PAT, GitHub App, Jira (API token or OAuth 2.0), and OpenRouter OAuth (PKCE)
 - **AI**: OpenRouter API client for recommendations and prompt generation
 - **Sessions**: MongoDB (production) or MangoDB file-based storage (development)

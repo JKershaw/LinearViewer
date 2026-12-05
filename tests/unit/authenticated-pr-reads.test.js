@@ -132,7 +132,7 @@ describe('prReadToken: the one rule for who may use the workspace token', () => 
   test('another repo → null', () => {
     assert.equal(prReadToken(GH_SCOPE, 'acme/other'), null);
   });
-  test('Linear (string), Jira, Projects v2 and missing scopes → null', () => {
+  test('Linear (string), Jira, a scope-only object and missing scopes → null', () => {
     assert.equal(prReadToken('lin_tok', REPO), null);
     assert.equal(prReadToken({ apiToken: 'x', baseUrl: 'y' }, REPO), null);
     assert.equal(prReadToken({ scope: 'proj', token: TOKEN }, REPO), null);

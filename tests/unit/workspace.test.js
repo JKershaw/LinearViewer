@@ -628,26 +628,6 @@ describe('remintActiveCredential', () => {
     );
   });
 
-  // LIN-1499 Phase 1 D2: ensureValidToken (server.js) now routes github-projects
-  // through this same seam instead of Linear's refreshAccessToken. This proves the
-  // seam itself behaves identically for github-projects as it already does for
-  // github — the primitive server.js's widened branch now depends on.
-  test('LIN-1499: re-mints a github-projects binding the same way as github (D2 fix)', async () => {
-    const ws = linkProvider({ id: 'ghp-1' }, 'github-projects', 'octocat/board', {
-      installationId: '555', token: 'ghp_old', tokenExpiresAt: 1000,
-    });
-    const seen = [];
-    const provider = fakeMintProvider({ token: 'ghp_new', tokenExpiresAt: 6000, installationId: '555' }, seen);
-
-    await remintActiveCredential(ws, provider);
-
-    assert.strictEqual(seen[0].credentials.installationId, '555');
-    assert.strictEqual(ws.accessToken, 'ghp_new');
-    assert.strictEqual(ws.tokenExpiresAt, 6000);
-    // No Linear contamination — a github-projects binding never gains a refreshToken.
-    assert.strictEqual(ws.refreshToken, undefined);
-  });
-
   test('LIN-1499: opts ({fetchImpl, now}) are forwarded to provider.refreshCredential, not dropped, and now arrives as a number', async () => {
     // Pins the beat-1 passthrough as load-bearing: a fake provider that asserts on
     // its SECOND argument fails if remintActiveCredential stops forwarding opts.
@@ -772,11 +752,9 @@ describe('getBindingCallScope', () => {
     assert.deepStrictEqual(getBindingCallScope(binding), { email: 'ada@acme.com', apiToken: 'tok-123', site: 'https://acme.atlassian.net' });
   });
 
-  test('the github/github-projects branches are unchanged by the Jira branch (LIN-1885 research finding 2: no widened slice)', () => {
+  test('the github branch is unchanged by the Jira branch (LIN-1885 research finding 2: no widened slice)', () => {
     const gh = { provider: 'github', scope: 'octocat/hello', credentials: { token: 'ghs_install', installationId: '42' } };
     assert.deepStrictEqual(getBindingCallScope(gh), { token: 'ghs_install', repo: 'octocat/hello' });
-    const proj = { provider: 'github-projects', scope: 'octocat/5', credentials: { token: 'ghs_install' } };
-    assert.deepStrictEqual(getBindingCallScope(proj), { token: 'ghs_install', scope: 'octocat/5' });
     const lin = { provider: 'linear', scope: 'org-1', credentials: { token: 'lin-tok' } };
     assert.strictEqual(getBindingCallScope(lin), 'lin-tok');
   });
@@ -842,13 +820,10 @@ describe('getWorkspaceCallScope', () => {
     assert.deepStrictEqual(getWorkspaceCallScope(ws), { email: 'a@one.com', apiToken: 'tok-one', site: 'https://one.atlassian.net' });
   });
 
-  test('the github/github-projects/linear/local branches are unchanged by the Jira branch (LIN-1885 research finding 2: no widened slice)', () => {
+  test('the github/linear/local branches are unchanged by the Jira branch (LIN-1885 research finding 2: no widened slice)', () => {
     let gh = linkProvider({ id: 'gh:1' }, 'github', 'octocat/one', { token: 'tok-one', installationId: '1' });
     gh = appendSameKindBinding(gh, 'github', 'octocat/two', { token: 'tok-two', installationId: '2' });
     assert.deepStrictEqual(getWorkspaceCallScope(gh), { token: 'tok-two', repo: 'octocat/two' });
-
-    const proj = linkProvider({ id: 'proj:1' }, 'github-projects', 'octocat/5', { token: 'tok-proj' });
-    assert.deepStrictEqual(getWorkspaceCallScope(proj), { token: 'tok-proj', scope: 'octocat/5' });
 
     const lin = { id: 'org-1', provider: 'linear', accessToken: 'lin-tok' };
     assert.strictEqual(getWorkspaceCallScope(lin), 'lin-tok');

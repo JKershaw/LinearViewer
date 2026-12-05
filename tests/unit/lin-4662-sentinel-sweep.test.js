@@ -1,7 +1,7 @@
 /**
  * LIN-4662 (LIN-1522 piece 4), witness W3, first version: the all-collection sentinel sweep.
  *
- * Drives the real link route handlers for Linear, GitHub, GitHub Projects, Jira OAuth and OpenRouter with sentinel
+ * Drives the real link route handlers for Linear, GitHub, Jira OAuth and OpenRouter with sentinel
  * secrets, plus an account-merge offer (`pendingMerge`) and a multi-site Jira pick left unfinished (`jiraPending`),
  * then reads EVERY collection of a fresh MangoDB and fails if any sentinel appears in clear. Each request's session
  * is loaded and saved through the real `MongoSessionStore` (what express-session calls), so session rows are written
@@ -28,7 +28,6 @@ import { AccountWorkspaceStore } from '../../lib/account-workspace-store.js';
 import { _resetInflightForTests } from '../../lib/workspace-token-refresh.js';
 import { createAuthRoutes } from '../../routes/auth.js';
 import { createGitHubAuthRoutes } from '../../routes/github-auth.js';
-import { createGitHubProjectsAuthRoutes } from '../../routes/github-projects-auth.js';
 import { createOpenRouterAuthRoutes } from '../../routes/openrouter-auth.js';
 import { createJiraAuthRoutes } from '../../routes/jira-auth.js';
 import { withResolver } from './lin-3382-resolver-harness.js';
@@ -42,7 +41,6 @@ const S = {
   mergeAccess: 'SENTINEL-4662-merge-offer-access',
   mergeRefresh: 'SENTINEL-4662-merge-offer-refresh',
   gh: 'SENTINEL-4662-github-installation',
-  ghp: 'SENTINEL-4662-github-projects-installation',
   jiraAccess: 'SENTINEL-4662-jira-access',
   jiraRefresh: 'SENTINEL-4662-jira-refresh',
   pickAccess: 'SENTINEL-4662-jira-pick-access',
@@ -144,7 +142,6 @@ const githubFamily = (name, token) => ({
   beginInstall: ({ state }) => `https://github.com/apps/x/installations/new?state=${state}`,
   completeInstallation: async (installationId) => ({ token, login: 'octocat', userId: '42', installationId: String(installationId), tokenExpiresAt: '2099-06-25T20:00:00Z' }),
   listRepos: async () => [],
-  listBoards: async () => [],
   completeAuth: async () => ({ access_token: 'gho_user' }),
   listUserInstallations: async () => ([{ id: '99', account: { login: 'octocat' } }]),
   fetchViewer: async () => ({ id: 'human-42', login: 'octocat', name: 'The Octocat' }),
@@ -224,15 +221,11 @@ async function linkEverything(flag) {
     assert.equal(r.res.statusCode, 409, 'the merge confirm page');
     assert.ok(r.session.pendingMerge?.createdAt, 'browser A holds a pending merge offer');
 
-    // GitHub and GitHub Projects (the link routes, new container); the install callback's pending pick is seeded.
+    // GitHub (the link route, new container); the install callback's pending pick is seeded.
     const gh = out.browsers.gh = browser(sessionStore);
     await gh.seed({ githubHumanId: 'human-42', githubPending: { token: S.gh, mode: 'new', login: 'octocat', userId: '42', installationId: '99', tokenExpiresAt: '2099-06-25T20:00:00Z' }, workspaces: [] });
     r = await gh.request(getHandler(createGitHubAuthRoutes({ ...withResolver(), provider: githubFamily('github', S.gh), ...stores }), 'post', '/auth/github/link'), { body: { repo: 'octocat/repo-a' } });
     assert.equal(r.res.redirectedTo, '/workspace/gh-42/', r.res.body);
-    const ghp = out.browsers.ghp = browser(sessionStore);
-    await ghp.seed({ githubHumanId: 'human-43', githubProjectsPending: { token: S.ghp, mode: 'new', login: 'octocat', userId: '43', installationId: '98', tokenExpiresAt: '2099-06-25T20:00:00Z' }, workspaces: [] });
-    r = await ghp.request(getHandler(createGitHubProjectsAuthRoutes({ ...withResolver(), provider: githubFamily('github-projects', S.ghp), ...stores }), 'post', '/auth/github-projects/link'), { body: { board: 'octocat/5' } });
-    assert.ok(r.res.redirectedTo?.startsWith('/workspace/'), r.res.body);
 
     // Jira OAuth, a new login on one site: begin, callback, linked (routes/jira-auth.js).
     const jira = createJiraAuthRoutes({ ...withResolver(), provider: { validateCredential: async () => ({ accountId: 'atl-1', emailAddress: 'a@x', displayName: 'A' }) }, ...stores });
@@ -270,7 +263,7 @@ for (const [label, flag] of [['connection-backed writes on', undefined], ['conne
     test('no collection holds any sentinel in clear; every session secret is an envelope; every session row is live', async () => {
       const w = await linkEverything(flag);
       const docs = await dumpAll(w.db);
-      assert.ok(docs[SESSIONS_COLLECTION]?.length >= 6, 'the sessions were written');
+      assert.ok(docs[SESSIONS_COLLECTION]?.length >= 5, 'the sessions were written');
       for (const [collection, rows] of Object.entries(docs)) {
         const text = JSON.stringify(rows);
         for (const [name, sentinel] of Object.entries(S)) assert.ok(!text.includes(sentinel), `${name} is in clear in ${collection}`);
@@ -287,7 +280,7 @@ for (const [label, flag] of [['connection-backed writes on', undefined], ['conne
         ? new OwnerCredentialStore({ collection: w.db.collection('owner-credentials') }).getByConnection(r._id)
         : new OwnerCredentialStore({ collection: w.db.collection('owner-credentials') }).get(r.accountId, r.urlKey, r.provider)))));
       const connOpened = JSON.stringify(await Promise.all((docs.connections || []).map((r) => new ConnectionStore({ collection: w.db.collection('connections') }).readConnectionById(r._id))));
-      for (const name of ['linAccess', 'linRefresh', 'mergerRefresh', 'jiraRefresh', 'pickRefresh', 'gh', 'ghp', 'jiraAccess']) {
+      for (const name of ['linAccess', 'linRefresh', 'mergerRefresh', 'jiraRefresh', 'pickRefresh', 'gh', 'jiraAccess']) {
         assert.ok((opened + ownerOpened + connOpened).includes(S[name]), `${name} was stored and opens`);
       }
       // LIN-4663: the Jira Basic token is in no session and no owner record; with writes on it is in exactly one

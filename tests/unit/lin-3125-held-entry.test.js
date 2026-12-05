@@ -2,7 +2,7 @@
  * LIN-3125 Phase 3 — the held-connection ENTRY slice.
  *
  * Covers the approved plan's §D-F1/F2/F9 entry obligations:
- *   - the four approved emitters call `withHeldMarker` (pin + source scan);
+ *   - the three approved emitters call `withHeldMarker` (pin + source scan);
  *   - `POST /auth/github` captures a MARKED request (D11 on, authorized held
  *     connection) into the server-side `heldEntry` + picker redirect, and falls
  *     through BYTE-IDENTICALLY to today's authorize redirect for every other
@@ -18,10 +18,9 @@ import { test, describe, before, after, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { createGitHubAuthRoutes } from '../../routes/github-auth.js';
-import { createGitHubProjectsAuthRoutes } from '../../routes/github-projects-auth.js';
 import { createHeldConnectionRoutes } from '../../routes/held-connection.js';
 import { reproofUrlForAccount, EMAIL_REPROOF_URL } from '../../lib/account-conflict.js';
-import { renderGitHubRepoSelectPage, renderGitHubProjectSelectPage, renderLoginPage } from '../../lib/render-pages.js';
+import { renderGitHubRepoSelectPage, renderLoginPage } from '../../lib/render-pages.js';
 import { renderAccountHomePage, accountHomeSourceCtas } from '../../lib/render-account-home.js';
 import { getProvider } from '../../lib/providers/registry.js';
 import { loadStrippedSources } from '../fixtures/connection-access-guards.js';
@@ -69,17 +68,6 @@ function flowProvider(over = {}) {
 
 function buildFlow({ listAuthorizedAccountConnections, connectionBackedWritesEnabled, provider = flowProvider() } = {}) {
   return createGitHubAuthRoutes({ ...withResolver(),
-    provider,
-    accountStore: { resolveCanonicalAccountId: async (id) => id },
-    accountWorkspaceStore: {},
-    listAuthorizedAccountConnections,
-    connectionBackedWritesEnabled,
-  });
-}
-
-/** The github-projects consumer of the SAME shared flow (D2 cross-surface check). */
-function buildProjectsFlow({ listAuthorizedAccountConnections, connectionBackedWritesEnabled, provider = flowProvider({ name: 'github-projects' }) } = {}) {
-  return createGitHubProjectsAuthRoutes({ ...withResolver(),
     provider,
     accountStore: { resolveCanonicalAccountId: async (id) => id },
     accountWorkspaceStore: {},
@@ -321,37 +309,39 @@ describe('LIN-3125 Phase 3 — held-connection entry', () => {
   // L2 (D2) — the held fallback is provider-matched to the receiving surface
   // -------------------------------------------------------------------------
   describe('L2 (D2) — held fallback respects the receiving surface provider', () => {
-    const githubHeldEntry = {
-      provider: 'github', mode: 'add-source', workspaceUrlKey: 'acme',
-      beginUrl: '/auth/github?mode=add-source&workspace=acme', at: 1,
+    // The receiving surface is GitHub; the held entry belongs to another provider
+    // (a GitHub board surface did, until LIN-4696 removed it).
+    const otherHeldEntry = {
+      provider: 'jira', mode: 'add-source', workspaceUrlKey: 'acme',
+      beginUrl: '/auth/jira?mode=add-source&workspace=acme', at: 1,
     };
 
-    test('a GitHub held entry does NOT steer a GitHub Projects stateless return', async () => {
+    test("another provider's held entry does NOT steer the GitHub stateless return", async () => {
       const deps = { listAuthorizedAccountConnections: async () => [], connectionBackedWritesEnabled: () => true };
-      const session = makeSession({ heldEntry: { ...githubHeldEntry } });
+      const session = makeSession({ heldEntry: { ...otherHeldEntry } });
       const res = makeRes();
-      await getHandler(buildProjectsFlow(deps), 'get', '/auth/github-projects/callback')({ query: { installation_id: '88', setup_action: 'update' }, session }, res);
-      assert.equal(res.redirectedTo, '/auth/github-projects', 'restarts on its OWN surface, not github');
+      await getHandler(buildFlow(deps), 'get', '/auth/github/callback')({ query: { installation_id: '88', setup_action: 'update' }, session }, res);
+      assert.equal(res.redirectedTo, '/auth/github', 'restarts on its OWN surface');
     });
 
-    test('a GitHub held entry does NOT steer the GitHub Projects error-page Try again href', async () => {
+    test("another provider's held entry does NOT steer the GitHub error-page Try again href", async () => {
       const deps = { listAuthorizedAccountConnections: async () => [], connectionBackedWritesEnabled: () => true };
-      const session = makeSession({ heldEntry: { ...githubHeldEntry } });
+      const session = makeSession({ heldEntry: { ...otherHeldEntry } });
       const res = makeRes();
-      await getHandler(buildProjectsFlow(deps), 'get', '/auth/github-projects/callback')({ query: { error: 'access_denied' }, session }, res);
+      await getHandler(buildFlow(deps), 'get', '/auth/github/callback')({ query: { error: 'access_denied' }, session }, res);
       assert.equal(res.statusCode, 400);
-      assert.ok(res.body.includes('/auth/github-projects'), 'Try again points at its own surface');
-      assert.ok(!res.body.includes('/auth/github?mode=add-source'), 'never the other surface\'s add-source target');
+      assert.ok(res.body.includes('/auth/github'), 'Try again points at its own surface');
+      assert.ok(!res.body.includes('/auth/jira'), 'never the other surface\'s add-source target');
     });
 
-    test('a matching GitHub Projects held entry still steers its own surface', async () => {
+    test('a matching GitHub held entry still steers its own surface', async () => {
       const deps = { listAuthorizedAccountConnections: async () => [], connectionBackedWritesEnabled: () => true };
       const session = makeSession({
-        heldEntry: { provider: 'github-projects', mode: 'add-source', workspaceUrlKey: 'acme', beginUrl: '/auth/github-projects?mode=add-source&workspace=acme', at: 1 },
+        heldEntry: { provider: 'github', mode: 'add-source', workspaceUrlKey: 'acme', beginUrl: '/auth/github?mode=add-source&workspace=acme', at: 1 },
       });
       const res = makeRes();
-      await getHandler(buildProjectsFlow(deps), 'get', '/auth/github-projects/callback')({ query: { installation_id: '88', setup_action: 'update' }, session }, res);
-      assert.equal(res.redirectedTo, '/auth/github-projects?mode=add-source&workspace=acme');
+      await getHandler(buildFlow(deps), 'get', '/auth/github/callback')({ query: { installation_id: '88', setup_action: 'update' }, session }, res);
+      assert.equal(res.redirectedTo, '/auth/github?mode=add-source&workspace=acme');
     });
   });
 
@@ -385,9 +375,8 @@ describe('LIN-3125 Phase 3 — held-connection entry', () => {
       assert.ok(!r3.body.includes('heldConnection'));
     });
 
-    test('repo-picker fallback + Projects retry hrefs are unmarked (renderer x2)', () => {
+    test('repo-picker fallback href is unmarked', () => {
       assert.ok(!renderGitHubRepoSelectPage([], { mode: 'new' }).includes('heldConnection'), 'repo picker empty-state fallback');
-      assert.ok(!renderGitHubProjectSelectPage([], { mode: 'new' }).includes('heldConnection'), 'projects retry');
     });
 
     test('account-home github CTA is unmarked', () => {
@@ -411,9 +400,8 @@ describe('LIN-3125 Phase 3 — held-connection entry', () => {
       assert.equal(EMAIL_REPROOF_URL, '/auth/email/reproof');
     });
 
-    test('entryCta.href is the unmarked literal; github-projects has no entryCta', () => {
+    test('entryCta.href is the unmarked literal', () => {
       assert.equal(getProvider('github').entryCta.href, '/auth/github');
-      assert.ok(!getProvider('github-projects').entryCta);
     });
   });
 
@@ -421,7 +409,7 @@ describe('LIN-3125 Phase 3 — held-connection entry', () => {
   // Source scan: exactly four helper call sites, literal only in the helper
   // -------------------------------------------------------------------------
   describe('source scan', () => {
-    test('withHeldMarker( call sites are exactly the approved emitters (four: the rail menu replaced the bar\'s, LIN-4568)', () => {
+    test('withHeldMarker( call sites are exactly the approved emitters (three: the rail menu replaced the bar\'s, LIN-4568; LIN-4696 removed the board add-source)', () => {
       const sources = loadStrippedSources();
       const sites = [];
       for (const [rel, src] of sources) {
@@ -431,10 +419,11 @@ describe('LIN-3125 Phase 3 — held-connection entry', () => {
         });
       }
       // LIN-4562 added the frame's workspace menu (lib/components/frame.js) beside the old bar's; LIN-4568 deleted the bar's
-      // (lib/components/navbar.js), so the rail's menu is the one switcher add row.
-      assert.equal(sites.length, 4, `expected 4 emitters, got:\n${sites.join('\n')}`);
+      // (lib/components/navbar.js), so the rail's menu is the one switcher add row. LIN-4696 removed the second server.js
+      // add-source hand-off (the GitHub board provider's).
+      assert.equal(sites.length, 3, `expected 3 emitters, got:\n${sites.join('\n')}`);
       const files = sites.map(s => s.split(':')[0]).sort();
-      assert.deepEqual(files, ['lib/components/frame.js', 'lib/render-settings.js', 'server.js', 'server.js']);
+      assert.deepEqual(files, ['lib/components/frame.js', 'lib/render-settings.js', 'server.js']);
     });
 
     test('no production file hardcodes the marker literal outside the helper', () => {

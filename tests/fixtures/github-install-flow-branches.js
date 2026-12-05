@@ -1,7 +1,7 @@
 /**
  * LIN-2397 stage A — the branch matrix + driver for the byte-parity golden
- * harness over the two GitHub App install-flow routers
- * (routes/github-auth.js, routes/github-projects-auth.js).
+ * harness over the GitHub App install-flow router (routes/github-auth.js;
+ * a second, board-picking router was removed by LIN-4696).
  *
  * Shared by:
  *   - a one-off (uncommitted) generator that captures

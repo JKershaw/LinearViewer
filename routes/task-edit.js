@@ -39,7 +39,7 @@ import { taskFromReferer } from '../lib/places.js';
  *   1. `supports('states')` — a REAL declared capability (`readsHeadroom` on
  *      `PROVIDER_SURFACE`), unlike `issueWriteGuard`, which is deliberately off
  *      the declared surface and reports `false` for every provider including
- *      Linear. github-projects declares no `states`, so it takes this branch.
+ *      Linear. A provider that declares no `states` takes this branch.
  *   2. `try/catch → []` — Linear's `STATES_QUERY` needs a NON-null team id; an
  *      issue read that yields no team, or a states read that fails upstream,
  *      must not take the page down with it.

@@ -47,7 +47,7 @@ test('LIN-3510: the self-host prompt names no single backend as the setup path',
   const { prompt, providers } = await selfHostCopy();
   assert.doesNotMatch(prompt, /Create a Linear OAuth app/i);
   assert.doesNotMatch(prompt, /linear\.app\/settings/i, 'no Linear-only settings URL');
-  assert.ok(providers.length >= 5, 'every backend is registered');
+  assert.ok(providers.length >= 4, 'every backend is registered');
   for (const p of providers) {
     const word = p.ui.displayName.split(/\s+/)[0];
     assert.match(prompt, new RegExp(`\\b${word}\\b`, 'i'), `prompt names the ${p.name} backend (${word})`);

@@ -459,15 +459,14 @@ describe('LIN-1887 F3.3 — the selectors refuse to guess, in BOTH copies', () =
     assert.deepEqual(getWorkspaceCallScope(workspace), { email: 'a@x.io', apiToken: 'rotated-not-in-the-binding', site: 'https://a.atlassian.net' });
   });
 
-  test('github and github-projects get the SAME refusal — and their own explicit throw', async () => {
+  test('github gets the SAME refusal — and its own explicit throw', async () => {
     // The github half is NOT the same three lines as Jira's: `_clientFor`
-    // accepts `repo ?? null` / `board ?? null` by design, so merely dropping the
+    // accepts `repo ?? null` by design, so merely dropping the
     // scope would be swallowed into a silent scope-LESS call rather than a
     // wrong-repo one. Hence an explicit failure on each.
     const { GitHubProvider } = await import('../../lib/providers/github/index.js');
-    const { GitHubProjectsProvider } = await import('../../lib/providers/github-projects/index.js');
 
-    for (const [provider, expected] of [['github', /refusing to guess which repo/], ['github-projects', /refusing to guess which board/]]) {
+    for (const [provider, expected] of [['github', /refusing to guess which repo/]]) {
       const workspace = {
         urlKey: 'acme', provider, accessToken: 'rotated-not-in-any-binding',
         bindings: [
@@ -476,7 +475,7 @@ describe('LIN-1887 F3.3 — the selectors refuse to guess, in BOTH copies', () =
         ],
       };
       assert.equal(getWorkspaceCallScope(workspace), AMBIGUOUS_CALL_SCOPE, `${provider} must refuse too`);
-      const instance = provider === 'github' ? new GitHubProvider() : new GitHubProjectsProvider();
+      const instance = new GitHubProvider();
       assert.throws(() => instance._clientFor(AMBIGUOUS_CALL_SCOPE), expected);
     }
   });

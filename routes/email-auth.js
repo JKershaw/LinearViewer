@@ -292,8 +292,7 @@ export function createEmailAuthRoutes({
   // mergedInto chain (`mergeAccounts` never moves `identities[]`, so a provider
   // identity on an account merged into P is invisible to a canonical-only read;
   // G1 is D2's canonical-versus-chain class applied to the provider read), any
-  // provider identity (github-projects included via the `github` identity
-  // provider). When there is no usable provider sign-in, offer the email
+  // provider identity. When there is no usable provider sign-in, offer the email
   // re-proof page ONLY when a chain-aware email identity actually exists
   // (S3-4), which emails a sign-in link to an address already on P. A genuinely
   // local-only P has neither, so it gets NO url and no dead-end link. Never

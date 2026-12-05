@@ -14,7 +14,7 @@ process.env.NODE_ENV = 'test';
 import { test, describe, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { GraphQLClient } from 'graphql-request';
-import '../../lib/providers/index.js'; // registers linear, github, github-projects, jira, local
+import '../../lib/providers/index.js'; // registers linear, github, jira, local
 import { getAllProviders } from '../../lib/providers/registry.js';
 import { GitHubProvider } from '../../lib/providers/github/index.js';
 import { createFakeGitHubClient } from '../../lib/providers/github/fake-client.js';
@@ -24,7 +24,8 @@ import { createLocalProvider } from '../fixtures/local-harness.js';
 
 // Providers with no `issueWriteGuard` on purpose. Giving one a guard also switches on the write
 // routes' guard (routes/proxy-writes.js guardTarget) for that provider, so it is its own change.
-const KNOWN_NO_GUARD = new Set(['github-projects']);
+// Empty since LIN-4696 removed the one provider listed here.
+const KNOWN_NO_GUARD = new Set([]);
 
 const TITLE = 'The issue title';
 const REPO = 'octocat/hello-world';

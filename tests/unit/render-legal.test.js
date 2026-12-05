@@ -189,11 +189,11 @@ describe('terms page', () => {
     const terms = renderTermsOfService().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
     assert.doesNotMatch(terms, /such as Linear/);
     assert.doesNotMatch(terms, /your Linear account/);
-    for (const n of ['Linear', 'GitHub', 'GitHub Projects', 'Jira', 'local', 'email sign-in link']) {
+    for (const n of ['Linear', 'GitHub', 'Jira', 'local', 'email sign-in link']) {
       assert.ok(terms.includes(n), `${n} missing from Terms`);
     }
-    // Review F1: GitHub Projects and local workspaces have no sign-in entry point
-    // (no entryCta in their providers; lib/components/landing-hero.js offers only
+    // Review F1: local workspaces have no sign-in entry point
+    // (no entryCta in their provider; lib/components/landing-hero.js offers only
     // Linear, GitHub, Jira and email, the last three config-gated).
     assert.doesNotMatch(terms, /sign in with one of those/);
     assert.match(terms, /you can sign in with Linear, GitHub or Jira, or with an email sign-in link, where this server offers them/);

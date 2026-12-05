@@ -35,7 +35,7 @@
  */
 import crypto from 'node:crypto'
 import { Router } from 'express'
-import { renderErrorPage, renderWorkspaceLimitPage, renderGitHubRepoSelectPage, renderGitHubProjectSelectPage } from '../lib/render-pages.js'
+import { renderErrorPage, renderWorkspaceLimitPage, renderGitHubRepoSelectPage } from '../lib/render-pages.js'
 import { getProvider } from '../lib/providers/registry.js'
 import { recordWorkspace } from '../lib/workspace-registry.js'
 import { getWorkspaceByUrlKey, upsertWorkspace, sameKindSourceBound, oneSourcePerKindMessage } from '../lib/workspace.js'
@@ -56,15 +56,6 @@ const SURFACES = {
     field: 'repo',
     providerOkKey: 'github',
     row: (view) => ({ slug: view.scope, name: view.label, private: view.detail === 'private', installationId: view.installationId }),
-  },
-  'github-projects': {
-    render: renderGitHubProjectSelectPage,
-    field: 'board',
-    providerOkKey: 'github-projects',
-    row: (view) => {
-      const [login, number] = String(view.scope).split('/')
-      return { login, number, title: view.label, shortDescription: view.detail ?? null, installationId: view.installationId }
-    },
   },
 }
 
@@ -288,9 +279,9 @@ export function createHeldConnectionRoutes({
     }
 
     // Held NEW workspace (§D-F3/F8). Only `github` reaches here: the shared
-    // `intent.fresh` predicate requires `supportsFreshContainer`, which
-    // github-projects does not declare, so `resolveHeldEntry` never returns a
-    // `mode=new` target for it.
+    // `intent.fresh` predicate requires `supportsFreshContainer`, so
+    // `resolveHeldEntry` returns a `mode=new` target only for a provider that
+    // declares it.
     const connectionId = await authorizedOfferedConnection({ req, accountId, provider, heldEntry, scope, pickerUrl, res })
     if (typeof connectionId !== 'string') return // response already sent
 

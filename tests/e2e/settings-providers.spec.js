@@ -42,7 +42,6 @@ test.describe('Settings — Providers section (LIN-634)', () => {
   // gate, stays listed.
   test('lists no GitHub add source when GitHub is unconfigured (LIN-761, LIN-3890)', async ({ page }) => {
     await expect(page.locator('[data-testid="settings-provider-add-github"]')).toHaveCount(0)
-    await expect(page.locator('[data-testid="settings-provider-add-github-projects"]')).toHaveCount(0)
     await expect(page.locator('[data-testid="settings-section-providers-add"]')).not.toContainText('not configured on this server')
     await expect(page.locator('[data-testid="settings-provider-add-linear"]')).toBeVisible()
   })
@@ -158,18 +157,25 @@ test.describe('Settings — Providers section (LIN-634)', () => {
     expect(await res.text()).toContain('already has a Jira source')
   })
 
-  // R2 (review): the `github-projects` early-refusal arm had no direct test —
-  // dropping it from the `server.js` condition left every other test green.
-  // A workspace already holding a GitHub Projects board can add no second one.
-  test('refuses a second GitHub Projects source with the plain message (LIN-3334)', async ({ page, seedLocal }) => {
-    ;({ urlKey } = await seedLocal(null, {
-      extraBindings: [{ provider: 'github-projects', scope: 'octocat/5', credentials: { token: 'gh-install-tok', installationId: '99', tokenExpiresAt: Number.MAX_SAFE_INTEGER } }],
-    }))
-    const res = await page.request.post(`/workspace/${urlKey}/settings/providers/add`, { form: { provider: 'github-projects' }, maxRedirects: 0 })
-    expect(res.status()).toBe(409)
-    const body = await res.text()
-    expect(body).toContain('already has a GitHub Projects source (octocat/5)')
-    expect(body).toContain('one ticket source of each kind')
+  // LIN-4696: Harbour offers one way to connect GitHub. An add for a source kind Harbour does not register (the removed
+  // board provider's, or any other) is refused with `unsupported-add` and starts no sign-in.
+  test('an add for a source kind Harbour does not offer starts no sign-in (LIN-4696)', async ({ page, seedLocal }) => {
+    ;({ urlKey } = await seedLocal())
+    const res = await page.request.post(`/workspace/${urlKey}/settings/providers/add`, { form: { provider: 'retired-provider' }, maxRedirects: 0 })
+    expect(res.status()).toBe(302)
+    expect(res.headers().location).toContain('provider_error=unsupported-add')
+    expect(res.headers().location).not.toContain('/auth/')
+  })
+
+  // LIN-4696: the removed board provider's sign-in, callback and pick routes are gone, not hidden. This is the one
+  // deliberate mention of its path left in tests: it is what proves the routes no longer answer.
+  test('the removed GitHub board sign-in routes answer 404 (LIN-4696)', async ({ page }) => {
+    for (const path of ['/auth/github-projects', '/auth/github-projects/callback', '/auth/github-projects/link']) {
+      const get = await page.request.get(path, { maxRedirects: 0 })
+      expect(get.status(), `GET ${path}`).toBe(404)
+      const post = await page.request.post(path, { maxRedirects: 0 })
+      expect(post.status(), `POST ${path}`).toBe(404)
+    }
   })
 
   test('the Linear add-source arm is exempt: a 2nd Linear org still redirects (LIN-3334)', async ({ page, seedLocal }) => {

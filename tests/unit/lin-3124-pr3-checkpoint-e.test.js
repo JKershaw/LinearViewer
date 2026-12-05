@@ -218,10 +218,7 @@ describe('LIN-3124 PR3 checkpoint E — convertToConnectionBacked', () => {
       assert.equal((await dump(s)).owner.length, 0, 'remint kinds write no owner record');
     });
 
-    test('github-projects and Jira OAuth convert; the connection unit is the installation / the site', async () => {
-      const s = stores();
-      const gp = phaseA({ provider: 'github-projects', scope: 'o/5', credentials: { installationId: '77', token: 'g', tokenExpiresAt: 1 } });
-      assert.equal((await convert(s, gp, { provider: 'github-projects', scope: 'o/5', refreshToken: undefined })).connectionId, 'acct-1::github-projects::77');
+    test('Jira OAuth converts; the connection unit is the site', async () => {
       const s2 = stores();
       const jira = phaseA({ provider: 'jira', scope: 'https://a.atlassian.net', credentials: { token: 'j', authType: 'oauth', cloudId: 'c', tokenExpiresAt: 1 } });
       const out = await convert(s2, jira, { provider: 'jira', scope: 'https://a.atlassian.net', refreshToken: 'RJ' });
@@ -729,14 +726,14 @@ describe('LIN-3124 PR3 checkpoint E — convertToConnectionBacked', () => {
         assert.ok(guard.includes(`'${rel}'`), rel);
         assert.match(read(rel), /from '\.\.?\/(lib\/)?connection-credential\.js'/, rel);
       }
-      // Checkpoint F (T27): the 4 routes/test.js fixture writers default to the
+      // Checkpoint F (T27): the routes/test.js fixture writers default to the
       // legacy shape; they convert ONLY behind the explicit opt-in. LIN-4663:
       // except Jira Basic, which is always connection-backed (a legacy Basic
       // session is not live), through `convertJiraBasicFixture`.
       const fixtures = read('routes/test.js');
       assert.ok(guard.includes("'routes/test.js'"));
       for (const call of fixtures.match(/await convertFixtureBinding\(/g) || []) assert.ok(call);
-      assert.equal((fixtures.match(/^\s*if \(connectionBacked\) \{/gm) || []).length, 2, 'github, github-projects: opt-in only');
+      assert.equal((fixtures.match(/^\s*if \(connectionBacked\) \{/gm) || []).length, 1, 'github: opt-in only');
       assert.equal((fixtures.match(/\} else if \(connectionBacked\) \{/g) || []).length, 1, 'jira OAuth: opt-in only');
       assert.equal((fixtures.match(/await convertJiraBasicFixture\(/g) || []).length, 2, 'jira Basic (the jira seed and a local extra): always');
       assert.match(fixtures, /if \(!b \|\| \(b\.connectionBacked !== true && !basic\)\) return b;/, 'local extras: opt-in per binding, Basic always');

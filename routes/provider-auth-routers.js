@@ -11,7 +11,6 @@
  */
 import { createAuthRoutes } from './auth.js'
 import { createGitHubAuthRoutes } from './github-auth.js'
-import { createGitHubProjectsAuthRoutes } from './github-projects-auth.js'
 import { createJiraAuthRoutes } from './jira-auth.js'
 
 /**
@@ -21,7 +20,6 @@ import { createJiraAuthRoutes } from './jira-auth.js'
 const AUTH_ROUTER_FACTORIES = Object.freeze({
   linear: createAuthRoutes,
   github: createGitHubAuthRoutes,
-  'github-projects': createGitHubProjectsAuthRoutes,
   jira: createJiraAuthRoutes,
   local: null,
 })

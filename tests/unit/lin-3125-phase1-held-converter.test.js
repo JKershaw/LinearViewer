@@ -254,10 +254,10 @@ describe('LIN-3125 Phase 1 — referent-only store write + held converter (C1/C3
 
     test('L2: a provider mismatch is retryable, makes zero writes and leaves the binding unchanged', async () => {
       const real = freshStore();
-      // A github-projects row, connection-managed, offered for a github add.
-      const id = real._id(ACCT, 'github-projects', '77');
-      const prior = { urlKey: 'prior', provider: 'github-projects', scope: 'acme/board' };
-      await real.link(ACCT, 'github-projects', '77', CREDS, prior);
+      // A jira row, connection-managed, offered for a github add.
+      const id = real._id(ACCT, 'jira', '77');
+      const prior = { urlKey: 'prior', provider: 'jira', scope: 'https://acme.atlassian.net' };
+      await real.link(ACCT, 'jira', '77', CREDS, prior);
       const before = await real.readConnectionById(id);
       const workspace = { id: 'ws-1', urlKey: 'acme', bindings: [] };
       const session = { accountId: ACCT, workspaces: [workspace] };

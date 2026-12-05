@@ -1,9 +1,8 @@
 import { test, expect } from '../fixtures/test-base.js';
 import { defaultGitHubSeed, GITHUB_REPO, githubDashboardUrl } from '../fixtures/github-harness.js';
-import { GITHUB_PROJECTS_BOARD, githubProjectsDashboardUrl } from '../fixtures/github-projects-harness.js';
 import { defaultJiraSeed, JIRA_SITE, jiraDashboardUrl } from '../fixtures/jira-harness.js';
 
-// LIN-3124 PR3 checkpoint F (T27): the connection-backed variants of the four
+// LIN-3124 PR3 checkpoint F (T27): the connection-backed variants of the three
 // `routes/test.js` fixture writers, driven through the stubbed providers.
 //
 // Each variant runs the REAL phase-B converter, so the binding is
@@ -48,22 +47,6 @@ test.describe('Connection-backed fixture variants (LIN-3124 T27)', () => {
     await page.goto(githubDashboardUrl());
     await page.waitForLoadState('networkidle');
     await expect(page.locator('.line:has-text("GitHub open task")').first()).toBeAttached();
-  });
-
-  test('github-projects: a connection-backed board renders through hydration', async ({ page }) => {
-    const resp = await page.request.post('/test/set-github-projects-session', { data: { connectionBacked: true } });
-    expect(resp.ok()).toBeTruthy();
-    const [ws] = await bindingsOf(page);
-    expectConnectionBacked(ws.bindings[0], 'github-projects', GITHUB_PROJECTS_BOARD);
-    expect(ws.hasScalarMirror).toBe(false);
-
-    await page.goto(`${githubProjectsDashboardUrl()}backlog`);
-    await page.waitForLoadState('networkidle');
-    await expect(page.locator('.project-header:has-text("Roadmap")')).toBeVisible();
-    // The In Progress item is the top task (LIN-4117), so it is In Progress on Home.
-    await page.goto(githubProjectsDashboardUrl());
-    await page.waitForLoadState('networkidle');
-    await expect(page.locator('.line:has-text("Board task in progress")').first()).toBeAttached();
   });
 
   test('jira (OAuth): the Connection credential is projected into the asserted OAuth call scope', async ({ page }) => {

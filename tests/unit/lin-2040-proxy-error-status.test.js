@@ -2,7 +2,7 @@
  * LIN-2040 — every proxy error reports the status the provider said.
  *
  * Two defects, one mapper (`graphqlErrorStatus`, routes/proxy.js):
- *  - Jira, GitHub and GitHub Projects throw `err.status`, which the mapper never read,
+ *  - Jira and GitHub throw `err.status`, which the mapper never read,
  *    so their 401/403/404/429 all reached the agent as a bare 500.
  *  - Linear answers "Entity not found" in an HTTP 200 envelope; the mapper saw the 200,
  *    and the `userError` branch made it a 400, where docs/proxy-integration.md promises 404.
@@ -28,7 +28,6 @@ import { isEntityNotFoundError, isRateLimited } from '../../lib/errors.js';
 
 const JIRA = 'lin2040-jira-stub';
 const GITHUB = 'lin2040-github-stub';
-const GITHUB_PROJECTS = 'lin2040-github-projects-stub';
 const LINEAR = 'lin2040-linear-stub';
 const FINGERPRINT = 'fp-lin2040';
 
@@ -205,7 +204,6 @@ describe('isEntityNotFoundError and isRateLimited — the shared predicates (LIN
 const PROVIDERS = [
   { name: JIRA, displayName: 'Jira' },
   { name: GITHUB, displayName: 'GitHub Issues' },
-  { name: GITHUB_PROJECTS, displayName: 'GitHub Projects' },
 ];
 const STATUSES = [401, 403, 404, 429];
 

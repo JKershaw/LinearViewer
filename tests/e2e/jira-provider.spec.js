@@ -12,7 +12,7 @@ import {
 const SWITCH_ROWS = `${SELECTORS.nav.workspaceMenu} ul[aria-label="Switch workspace"] li`;
 
 // LIN-1885 (Phase 1 of LIN-275): end-to-end proof of the Jira Cloud provider —
-// a genuinely hostile third-party schema, sibling to GitHub Issues/Projects.
+// a genuinely hostile third-party schema, sibling to GitHub Issues.
 //
 // Like the GitHub specs, this rides NO `test-token` mock short-circuit.
 // seedJiraWorkspace() configures the registered `jira` singleton with an

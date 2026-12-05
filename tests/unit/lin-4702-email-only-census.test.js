@@ -29,7 +29,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MangoClient } from '@jkershaw/mangodb';
 import { createGitHubAuthRoutes } from '../../routes/github-auth.js';
-import { createGitHubProjectsAuthRoutes } from '../../routes/github-projects-auth.js';
 import { createJiraAuthRoutes } from '../../routes/jira-auth.js';
 import { createAuthRoutes } from '../../routes/auth.js';
 import { createWorkspaceRoutes } from '../../routes/workspace.js';
@@ -103,7 +102,7 @@ const policyOff = () => { delete process.env.HARBOUR_SIGN_IN; };
  *   unreachable: cannot run under the policy, with the reason
  */
 const CALLERS = {
-  'lib/github-install-flow.js': { calls: 3, how: 'seam: the add-source, live-container and new-container arms of the pick (POST /auth/github/link, /auth/github-projects/link)' },
+  'lib/github-install-flow.js': { calls: 3, how: 'seam: the add-source, live-container and new-container arms of the pick (POST /auth/github/link)' },
   'routes/auth.js': { calls: 2, how: 'seam: the Linear callback (GET /auth/callback), add-source and new arms' },
   'routes/jira-auth.js': { calls: 3, how: 'seam: the Jira OAuth callback and pick (completeJiraOAuthLink, completeJiraNewLogin)' },
   'routes/workspace.js': { calls: 1, how: 'seam backing the gate up: POST /workspace/new on a session with no account is already redirected by the gate, with or without workspaces' },
@@ -201,7 +200,7 @@ describe('every signed-out row says what it is under the policy (LIN-4702)', () 
   test('the named starts are all redirect rows (the plan\'s list, as a floor, not the proof)', () => {
     const redirects = new Set(rows.filter(r => r.emailOnly === 'redirect').map(r => `${r.method} ${r.path}`));
     for (const start of [
-      'POST /auth/linear', 'POST /auth/github', 'POST /auth/github-projects', 'GET /auth/jira', 'POST /auth/jira/oauth',
+      'POST /auth/linear', 'POST /auth/github', 'GET /auth/jira', 'POST /auth/jira/oauth',
       'POST /auth/jira/link', 'GET /connect/:provider/held', 'POST /connect/:provider/held/bind', 'POST /workspace/new'
     ]) assert.ok(redirects.has(start), `${start} is a redirect row`);
   });
@@ -292,13 +291,12 @@ const fakeGithub = name => ({
 const LEGACY = { id: 'w-legacy', name: 'Legacy', urlKey: 'legacy', provider: 'linear', bindings: [{ provider: 'linear', scope: 'org' }] };
 
 async function githubLink(world, session, mount = 'github') {
-  const factory = mount === 'github' ? createGitHubAuthRoutes : createGitHubProjectsAuthRoutes;
-  const router = factory({
+  const router = createGitHubAuthRoutes({
     provider: fakeGithub(mount), accountStore: world.accountStore, accountWorkspaceStore: world.accountWorkspaceStore,
     connectionStore: world.connectionStore, resolveWorkspaceUrlKey: world.resolve, workspaceStore: world.workspaceStore
   });
   const res = makeRes();
-  const body = mount === 'github' ? { repo: 'octocat/hello-world' } : { board: 'octocat/7' };
+  const body = { repo: 'octocat/hello-world' };
   await getHandler(router, 'post', `/auth/${mount}/link`)({ body, session }, res);
   return res;
 }
@@ -394,11 +392,6 @@ const SEAM_SITES = [
     run: (world, session) => githubLink(world, session, 'github'),
   },
   {
-    site: 'lib/github-install-flow.js: GitHub Projects pick, new container', label: 'GitHub',
-    session: () => makeSession({ githubHumanId: 'human-42', githubProjectsPending: pending(), workspaces: [] }),
-    run: (world, session) => githubLink(world, session, 'github-projects'),
-  },
-  {
     site: 'lib/github-install-flow.js: GitHub pick, live account container with no account', label: 'GitHub',
     session: () => makeSession({ githubHumanId: 'human-42', githubPending: pending(), workspaces: [{ id: 'github:42', name: 'octocat', urlKey: 'gh-42', provider: 'github', bindings: [] }] }),
     run: (world, session) => githubLink(world, session, 'github'),
@@ -425,7 +418,7 @@ const SEAM_SITES = [
   },
 ];
 
-const PENDING_KEYS = ['githubPending', 'githubProjectsPending', 'jiraPending'];
+const PENDING_KEYS = ['githubPending', 'jiraPending'];
 
 describe('every seam site, signed out with a valid state, mints nothing under the policy (LIN-4702)', () => {
   beforeEach(policyOn);

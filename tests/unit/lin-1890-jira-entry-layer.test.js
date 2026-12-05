@@ -452,7 +452,7 @@ describe('LIN-1890 E2 — a Jira-only sign-in lands in a working workspace', () 
 // BRAND-NEW Jira identity always took the mint branch instead of linking
 // onto the live account, forking a second one. Mirrors
 // tests/unit/account-identity.test.js's "L6 test 1 — fork-prevention" and
-// the sibling GitHub/GitHub Projects coverage added by this same class fix.
+// the sibling GitHub coverage added by this same class fix.
 // ---------------------------------------------------------------------------
 
 /**

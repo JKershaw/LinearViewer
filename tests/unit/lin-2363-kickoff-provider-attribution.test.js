@@ -10,7 +10,7 @@
  *
  * WHY THIS IS TESTED. Before LIN-2040 `graphqlErrorStatus` read only the
  * graphql-request shape (`err.response`), so a real GitHub or Jira 401, thrown as
- * `err.status` by lib/providers/{github,jira,github-projects}/client.js, never
+ * `err.status` by lib/providers/{github,jira}/client.js, never
  * entered this branch. LIN-2040 made the mapper read `err.status` too, so that
  * path is live now: without the attribution below, GitHub and Jira operators
  * would be told that *Linear* rejected their credentials, in the exact field
@@ -243,7 +243,7 @@ describe('LIN-2363 — classifyUpstreamError: attribution without a resolved pro
   });
 });
 
-// LIN-2040 — the err.status shape (Jira/GitHub/GitHub Projects) through the kickoff route.
+// LIN-2040 — the err.status shape (Jira/GitHub) through the kickoff route.
 describe('LIN-2040 — kickoff relays a provider 401/403/404/429 thrown as err.status', () => {
   test('a GitHub 401 (err.status) is named GitHub, not Linear, and stays the terminal 401', async () => {
     const { status, body } = await kickoff(buildApp({ providerName: 'github', displayName: 'GitHub Issues', shape: 'status', live: false }));

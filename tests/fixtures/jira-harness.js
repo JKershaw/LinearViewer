@@ -1,14 +1,14 @@
 /**
  * Reusable Jira Cloud provider E2E harness (LIN-1885, Phase 1 of LIN-275).
  *
- * Mirrors the GitHub Projects harness (github-projects-harness.js): it seeds
+ * Mirrors the GitHub harness (github-harness.js): it seeds
  * an in-memory fake Jira backend and establishes a `provider: 'jira'` session,
  * so the dashboard renders a GENUINE second-backend proof through the real
  * getProviderForWorkspace + getWorkspaceCallScope read seam — no `test-token`
  * mock short-circuit, no network, no live Jira credential.
  *
  * The binding credential is `{email, apiToken}` and the SITE is the binding
- * SCOPE (mirrors GitHub Projects' `{token, scope}` shape, substituting Jira's
+ * SCOPE (mirrors GitHub's `{token, repo}` shape, substituting Jira's
  * three-field Basic-auth credential — see JiraProvider._clientFor). The test
  * route wires a `clientFactory` so the provider's per-request client resolves
  * to the same fake backend (offline).

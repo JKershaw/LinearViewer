@@ -45,7 +45,7 @@ test('the helper says the sign-in is not set up and gives a way back, with no va
 
 // LIN-3995 outcome 2: the door carries the landing's look, and the title drops the "Projects" suffix. LIN-4567: in the
 // public frame, the wordmark links home from the band and the door's sentence is the page's one h1.
-for (const name of ['Linear', 'Jira', 'GitHub', 'GitHub Projects']) {
+for (const name of ['Linear', 'Jira', 'GitHub']) {
   test(`the ${name} sign-in page carries the Harbour wordmark linking to / and its title has no "Projects"`, () => {
     const html = renderSignInUnavailablePage(name, [], captureWarn());
     assert.match(html, /<a href="\/" class="wordmark wordmark-rail"/);

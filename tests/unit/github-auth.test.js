@@ -1914,13 +1914,13 @@ describe('GitHub auth routes', () => {
   });
 
   // LIN-2397 stage A, review finding (ledger item 1): `respondToAccountConflict`'s
-  // `reauthUrl` is surface-specific ('/auth/github' here, '/auth/github-projects' in
-  // the sibling router) but was pinned by NOTHING — cross-wiring it left all 9058
+  // `reauthUrl` is surface-specific ('/auth/github' here; a sibling board router,
+  // removed by LIN-4696, had its own) but was pinned by NOTHING — cross-wiring it left all 9058
   // unit tests green, the byte-parity golden harness included, because that harness
   // excludes the account-conflict branches and the two existing merge-offer tests
   // assert only `/This GitHub account/`, copy that is IDENTICAL on both surfaces.
   // `lib/account-conflict.js:42` already names the trap ("never derived from
-  // `provider.entryCta.href`, which is `null` for GitHub Projects") — precisely the
+  // `provider.entryCta.href`, which can be `null`") — precisely the
   // derivation a descriptor-shaped stage-B extraction invites. This closes the one
   // reachable site where "a cross-wired refactor goes red" was still false.
   test('POST link (new) reauth-required page links back to THIS surface\'s own reauthUrl, never the sibling router\'s [LIN-2397 gap: reauthUrl]', async () => {
@@ -1946,11 +1946,11 @@ describe('GitHub auth routes', () => {
     assert.equal(res.statusCode, 409);
     assert.match(res.body, /Sign in again to confirm/, 'the reauth-required arm was reached');
     // The exact anchor the surface emits. The closing quote matters: without it
-    // this pattern would also match '/auth/github-projects'.
+    // this pattern would also match a longer sibling path such as '/auth/github-x'.
     assert.match(res.body, /<form method="post" action="\/auth\/github" class="post-only-form"><button type="submit" class="post-only-button login-button">Sign in again<\/button><\/form>/,
       'the Issues surface sends the user back to its OWN base path');
-    assert.doesNotMatch(res.body, /action="\/auth\/github-projects"/,
-      'never the GitHub Projects sibling\'s base path');
+    assert.doesNotMatch(res.body, /action="\/auth\/github-[a-z]/,
+      'never a sibling surface\'s base path');
   });
 
   // === LIN-2499: the CSRF nonce's post-success lifetime ===
@@ -1958,8 +1958,8 @@ describe('GitHub auth routes', () => {
   // validated but never cleared, leaving the nonce replayable for the life of
   // the session. Nothing asserted its lifetime in any of the four routers, so
   // these are characterization tests first and a regression guard second. The
-  // clear lives in lib/github-install-flow.js (shared with the GitHub Projects
-  // router since LIN-2397 stage B), at the callback's TERMINAL exits only.
+  // clear lives in lib/github-install-flow.js (since LIN-2397 stage B), at the
+  // callback's TERMINAL exits only.
 
   test('GET callback (install path) consumes oauthState/oauthIntent once the picker renders (LIN-2499)', async () => {
     const router = createGitHubAuthRoutes({ ...withResolver(), provider: fakeProvider(), ...freshAccountStores() });

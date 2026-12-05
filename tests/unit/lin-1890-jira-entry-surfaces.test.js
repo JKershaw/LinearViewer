@@ -300,11 +300,10 @@ describe('LIN-2010 step 9 — Settings add-row gate (F1, unit-level proof ahead 
     assert.ok(!settingsHtml(true).includes('data-testid="settings-provider-add-local"'));
   });
 
-  test('an unconfigured server lists NEITHER github nor github-projects (LIN-3890: only what this server can add)', () => {
+  test('an unconfigured server does not list github (LIN-3890: only what this server can add)', () => {
     unconfigureGithub();
     const html = settingsHtml(isGitHubConfigured());
     assert.doesNotMatch(html, /data-testid="settings-provider-add-github"/);
-    assert.doesNotMatch(html, /data-testid="settings-provider-add-github-projects"/);
     assert.doesNotMatch(html, /not configured on this server/);
   });
 });

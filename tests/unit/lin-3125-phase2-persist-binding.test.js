@@ -295,7 +295,7 @@ describe('LIN-3125 Phase 2 — persistBinding', () => {
       ['missing row', {}, { connectionId: 'acct-1::github::does-not-exist' }],
       ['foreign row', {}, { foreign: true }],
       ['put-born row', {}, { putBorn: true }],
-      ['provider mismatch', {}, { seedProvider: 'github-projects' }],
+      ['provider mismatch', {}, { seedProvider: 'jira' }],
     ];
 
     for (const [label, over, shape] of FAILURES) {

@@ -1,6 +1,6 @@
 // LIN-4696: a stored workspace that names a provider Harbour no longer registers fails closed.
 //
-// Removing GitHub Projects leaves its name on whatever was stored before the removal: a session entry, a registry row
+// Removing the GitHub board provider leaves its name on whatever was stored before the removal: a session entry, a registry row
 // and Connection referent the account restore reads, a secondary binding. The invariant: such a workspace never opens,
 // and its stored credential is never handed to another provider. Before this change `getProviderForWorkspace` read
 // any unknown name as Linear, so the leftover's token went to api.linear.app. The seeded name is a neutral
@@ -8,7 +8,8 @@
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import '../../lib/providers/index.js';
-import { getProviderForWorkspace, isRegisteredProvider } from '../../lib/providers/registry.js';
+import { getProviderForWorkspace, isRegisteredProvider, getAllProviders } from '../../lib/providers/registry.js';
+import { REGISTRY_PROVIDERS } from '../../lib/workspace-store.js';
 import { setLinearFetchImpl, getLinearFetchImpl } from '../../lib/linear-fetch.js';
 import {
   dropUnregisteredProviderEntries,
@@ -155,5 +156,13 @@ describe('LIN-4696: the account restore never rebuilds a workspace of an unregis
     assert.deepEqual(result.added, ['linear-ok']);
     assert.ok(session.workspaces.every(w => w.provider !== RETIRED));
     assert.ok(session.workspaces.every(w => (w.bindings || []).every(b => b.provider !== RETIRED)));
+  });
+});
+
+describe('LIN-4696: the registry list of stored provider kinds is the registered providers', () => {
+  // REGISTRY_PROVIDERS decides which urlKey registry rows may be written; no other test pinned it, so a removed
+  // provider could stay valid there unnoticed. This makes the next removal fail here until the list follows.
+  test('REGISTRY_PROVIDERS equals the registered provider names', () => {
+    assert.deepEqual([...REGISTRY_PROVIDERS].sort(), getAllProviders().map(p => p.name).sort());
   });
 });

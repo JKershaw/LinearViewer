@@ -16,7 +16,6 @@ import { test } from 'node:test';
 import assert from 'node:assert';
 import {
   renderGitHubRepoSelectPage,
-  renderGitHubProjectSelectPage,
   renderJiraLinkForm,
   renderJiraSiteSelectPage,
   renderMergeConfirmPage,
@@ -39,11 +38,6 @@ function assertExposedAsHeading(html, label, subject) {
 test('renderGitHubRepoSelectPage — subject exposed as a heading', () => {
   const html = renderGitHubRepoSelectPage([{ slug: 'a/b', name: 'a/b' }], { mode: 'new' });
   assertExposedAsHeading(html, 'renderGitHubRepoSelectPage', 'Choose a GitHub repository');
-});
-
-test('renderGitHubProjectSelectPage — subject exposed as a heading', () => {
-  const html = renderGitHubProjectSelectPage([{ login: 'a', number: 1, title: 't' }], { mode: 'new' });
-  assertExposedAsHeading(html, 'renderGitHubProjectSelectPage', 'Choose a GitHub project board');
 });
 
 test('renderJiraLinkForm — subject exposed as a heading', () => {

@@ -158,7 +158,7 @@ describe('LIN-4688 fallback: only linear and jira are honoured; anything else re
     ['no registry row (null)', async () => null],
     ['undefined', async () => undefined],
     ['a github row', async () => 'github'],
-    ['a github-projects row', async () => 'github-projects'],
+    ['a retired-provider row', async () => 'retired-provider'],
     ['a local row', async () => 'local'],
     ['a garbage value', async () => 'JIRA'],
     ['a non-string value', async () => ({ provider: 'jira' })],

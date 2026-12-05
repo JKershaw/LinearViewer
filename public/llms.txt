@@ -1,6 +1,6 @@
 # Harbour
 
-> A minimal web app that displays your task tracker's projects and issues as a collapsible tree with a CLI aesthetic. Backed by Linear, GitHub, GitHub Projects, Jira, or a local store.
+> A minimal web app that displays your task tracker's projects and issues as a collapsible tree with a CLI aesthetic. Backed by Linear, GitHub, Jira, or a local store.
 
 ## Getting started (onboarding a person)
 
@@ -20,7 +20,7 @@ The papers and essays behind Harbour are published unauthenticated at `/library`
 
 ## Overview
 
-- Syncs with your workspace's provider (Linear, GitHub, GitHub Projects, Jira, or a local store) via OAuth or token auth
+- Syncs with your workspace's provider (Linear, GitHub, Jira, or a local store) via OAuth or token auth
 - Supports multiple workspaces
 - Displays projects and issues in a tree structure with box-drawing characters
 

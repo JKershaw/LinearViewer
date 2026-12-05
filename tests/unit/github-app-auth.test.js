@@ -491,8 +491,8 @@ describe('GitHub App auth primitives (LIN-707)', () => {
       })
     })
 
-    // The five pre-existing assertions pinning the exact LIN-2057 '%' message
-    // (this file + github-auth.test.js + github-projects-auth.test.js) must
+    // The pre-existing assertions pinning the exact LIN-2057 '%' message
+    // (this file + github-auth.test.js) must
     // stay byte-identical — the fix only widens the LONG-suffix path.
     test('the short LIN-2057 stray-% message is untouched (byte-identical)', () => {
       process.env.GITHUB_APP_PRIVATE_KEY = PEM.replace(/\n$/, '') + '%'
