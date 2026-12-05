@@ -94,9 +94,10 @@ function countWorkspaceEdgeWriters(sources) {
 /**
  * LIN-3125 Phase 3 (F1): the EXPLICIT held-entry marker emitters — every
  * `withHeldMarker(` CALL (never the definition in lib/held-connection-entry.js).
- * Byte-stable at exactly 3: the switcher add row, Settings "as a new
- * workspace", and the server.js GitHub add-source redirect (LIN-4696 removed
- * the second, board-provider redirect). A fourth call site means an entry the plan did not approve is
+ * Byte-stable at exactly 2: Add a workspace (lib/components/add-workspace.js,
+ * which replaced the switcher add row and Settings "as a new workspace" in
+ * LIN-4705) and the server.js GitHub add-source redirect (LIN-4696 removed
+ * the second, board-provider redirect). A third call site means an entry the plan did not approve is
  * being captured (or a bare emitter was marked) — the exact F1 class the marker
  * exists to bound.
  */

@@ -56,8 +56,8 @@ export function createGitHubAuthRoutes({ provider, accountStore, accountWorkspac
     providerOkKey: 'github',
     pendingKey: 'githubPending',
     displayName: 'GitHub',
-    // LIN-2802: this descriptor has a switcher entry point (entryCta), so a
-    // signed-in "+ GitHub Issues" click must mint a fresh container per
+    // LIN-2802: this descriptor has a new-workspace entry point (entryCta, drawn
+    // by Add a workspace since LIN-4705), so a signed-in GitHub choice must mint a fresh container per
     // invocation rather than reusing the per-account `github:<userId>` one.
     supportsFreshContainer: true,
     // LIN-2820: the repo picker's subtitle now names the signed-in identity on
