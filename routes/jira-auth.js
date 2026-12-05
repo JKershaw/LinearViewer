@@ -172,7 +172,7 @@ export function normalizeJiraSite(site) {
  * @param {import('../lib/account-store.js').AccountStore} [options.accountStore] - LIN-1329: find-or-create the durable account for the signing-in Jira identity.
  * @param {import('../lib/account-workspace-store.js').AccountWorkspaceStore} [options.accountWorkspaceStore] - LIN-1329: bind the account to the workspace.
  * @param {Object} [options.userPreferencesStore] - LIN-1890 N1: rehydrates durable preferences onto the regenerated session of a `mode: 'new'` Jira login, mirroring routes/github-auth.js. `server.js`'s auth-mount loop has always passed this and the router wiring has always spread it through — this router simply dropped it on the floor until the bootstrap needed it.
- * @param {import('../lib/workspace-store.js').WorkspaceStore} [options.workspaceStore] - LIN-3700: write-only urlKey registry. No default: absent is a logged skip.
+ * @param {import('../lib/workspace-store.js').WorkspaceStore} [options.workspaceStore] - LIN-3700: the urlKey registry (best-effort write). No default: absent is a logged skip.
  * @param {function(Object): Promise<Object>} [options.resolveWorkspaceUrlKey] - LIN-3382: the one urlKey resolver (lib/workspace-urlkey.js). NO default: the fresh-container arm fails closed (503 retry page, nothing written, carried refresh token dropped) without it.
  * @param {import('express').RequestHandler} [options.linkLimiter] - LIN-4692: the per-address limiter on `POST /auth/jira/link`. Defaults to a fresh `createJiraLinkLimiter()` per router, so two routers (two tests) never share a budget.
  * @returns {import('express').Router}
@@ -793,7 +793,7 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
       }))
     }
 
-    // LIN-3700: record {urlKey -> id, provider} in the registry, best-effort and write-only, straight after the refusal blocks and before the bind is persisted (see lib/workspace-registry.js).
+    // LIN-3700: record {urlKey -> id, provider} in the registry, best-effort, straight after the refusal blocks and before the bind is persisted (see lib/workspace-registry.js).
     await recordWorkspace(workspaceStore, workspace)
 
     // One expiry for the staged record and the binding, as the `mode: 'new'`
@@ -1011,7 +1011,7 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
           action: 'Go to homepage', actionUrl: '/'
         }))
       }
-      // LIN-3700: record {urlKey -> id, provider} in the registry, best-effort and write-only, straight after the refusal blocks and before the bind is persisted (see lib/workspace-registry.js).
+      // LIN-3700: record {urlKey -> id, provider} in the registry, best-effort, straight after the refusal blocks and before the bind is persisted (see lib/workspace-registry.js).
       await recordWorkspace(workspaceStore, existing)
 
       const priorBinding = bindingShapeAt(existing, 'jira', site.url)
@@ -1116,7 +1116,7 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
                 })
               }
 
-              // LIN-3700: record {urlKey -> id, provider} in the registry, best-effort and write-only, straight after the refusal blocks and before the bind is persisted (see lib/workspace-registry.js).
+              // LIN-3700: record {urlKey -> id, provider} in the registry, best-effort, straight after the refusal blocks and before the bind is persisted (see lib/workspace-registry.js).
               await recordWorkspace(workspaceStore, workspace)
 
               // Strictly after established.accountId is populated (LIN-1353 S9).

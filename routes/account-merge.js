@@ -43,7 +43,7 @@ const MERGE_FAILURE_COPY = {
  * @param {import('../lib/owner-credential-store.js').OwnerCredentialStore} [options.ownerCredentialStore]
  * @param {import('../lib/account-merge-log.js').AccountMergeLogStore} [options.accountMergeLogStore]
  * @param {Object} [options.userPreferencesStore] - LIN-2304: the confirm-completion step is now uniform across every provider (including Linear), so it needs the same preferences rehydration every non-conflict success path already performs.
- * @param {import('../lib/workspace-store.js').WorkspaceStore} [options.workspaceStore] - LIN-3700: write-only urlKey registry. `pending.workspace` carries tokens: it reaches nothing but `recordWorkspace`, which hands the store only `{id, urlKey, provider}`.
+ * @param {import('../lib/workspace-store.js').WorkspaceStore} [options.workspaceStore] - LIN-3700: the urlKey registry (best-effort write). `pending.workspace` carries tokens: it reaches nothing but `recordWorkspace`, which hands the store only `{id, urlKey, provider}`.
  * @returns {Router}
  */
 export function createAccountMergeRoutes({ accountStore, accountWorkspaceStore, ownerCredentialStore, accountMergeLogStore, userPreferencesStore, connectionStore, workspaceStore }) {
@@ -151,7 +151,7 @@ export function createAccountMergeRoutes({ accountStore, accountWorkspaceStore, 
         return res.status(400).send(html)
       }
       await accountWorkspaceStore.bindAccountToWorkspace(canonicalAccountId, pending.workspace.id)
-      // LIN-3700: registry write (best-effort, write-only; lib/workspace-registry.js).
+      // LIN-3700: registry write (best-effort; lib/workspace-registry.js).
       // Only inside `hasWorkspace` (a null-workspace merge binds nothing).
       await recordWorkspace(workspaceStore, pending.workspace)
 

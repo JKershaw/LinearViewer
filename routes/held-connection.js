@@ -102,7 +102,7 @@ function renderHeldState(res, { provider, heldEntry, title, message, status = 20
  * @param {(name: string) => Object|undefined} [deps.resolveProvider] - registry lookup (injectable for tests)
  * @param {Object} [deps.connectionStore] - injected store instance (held-mode `persistBinding` passthrough + C2 referent compensation)
  * @param {Object} [deps.accountWorkspaceStore] - injected edge writer (F8 owner edge; no import)
- * @param {import('../lib/workspace-store.js').WorkspaceStore} [deps.workspaceStore] - LIN-3700: write-only urlKey registry.
+ * @param {import('../lib/workspace-store.js').WorkspaceStore} [deps.workspaceStore] - LIN-3700: the urlKey registry (best-effort write).
  * @param {Function} [deps.listAuthorizedAccountConnections] - injected C1 reader (connectionStore bound in server.js)
  * @param {Function} [deps.heldConnectionCredentials] - injected seam reader for a held row's credentials (button: `lib/connection-credential.js`)
  * @param {Function} [deps.connectionBackedWritesEnabled] - D11 predicate (read per request)
@@ -118,7 +118,7 @@ export function createHeldConnectionRoutes({
   resolveProvider = getProvider,
   connectionStore,
   accountWorkspaceStore,
-  // LIN-3700: write-only urlKey registry store. No default: absent is a logged skip.
+  // LIN-3700: the urlKey registry store (best-effort write). No default: absent is a logged skip.
   workspaceStore,
   listAuthorizedAccountConnections,
   heldConnectionCredentials,
@@ -379,7 +379,7 @@ export function createHeldConnectionRoutes({
       return retryPage(res)
     }
 
-    // LIN-3700: registry write (best-effort, write-only; lib/workspace-registry.js).
+    // LIN-3700: registry write (best-effort; lib/workspace-registry.js).
     // After the owner check above (that path undoes the bind, so it must leave
     // no row), before the success marker.
     await recordWorkspace(workspaceStore, container)

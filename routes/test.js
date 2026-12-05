@@ -2370,6 +2370,12 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
         throw new Error('credentialUnreadable needs connectionBacked: the unreadable jira fixture is the connection-backed OAuth one');
       }
 
+      // LIN-4688: `registry: true` writes the urlKey registry row the real Jira link seams write (routes/jira-auth.js,
+      // through lib/workspace-registry.js), so a signed-out Copy token can find the workspace's provider. Written straight
+      // to the store, as /test/seed-task-page-records does: this file stays off the bind-site helper (LIN-3700 census).
+      // Opt-in: every other caller's fixture stays as it was.
+      if (body.registry === true && workspaceStore) await workspaceStore.registerWorkspace({ id: wsId, urlKey, provider: 'jira' });
+
       await resetSessionKeys(req);
       req.session.save(() => res.json({ ok: true, urlKey, site: JIRA_SITE, ...(connectionBacked ? { connectionBacked } : {}) }));
     } catch (err) {
