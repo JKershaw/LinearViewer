@@ -32,7 +32,11 @@ const ACCOUNT = 'account-adopt';
 const ORG_ID = 'org-abc-123';
 
 function recordingLifecycleStore() {
-  return { events: [], async recordEvent(e) { this.events.push(e); } };
+  return {
+    events: [],
+    async recordEvent(e) { this.events.push(e); },
+    async recordCollapsedEvent(e) { this.events.push(e); }
+  };
 }
 
 /** Counts calls without changing behaviour. */

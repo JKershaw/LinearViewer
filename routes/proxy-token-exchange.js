@@ -97,9 +97,7 @@ export function createTokenExchangeRoutes({ proxyTokenStore, proxyEventStore, pr
       note: refusal
     };
     try {
-      await (typeof proxyEventStore.recordCollapsedEvent === 'function'
-        ? proxyEventStore.recordCollapsedEvent(event)
-        : proxyEventStore.recordEvent(event));
+      await proxyEventStore.recordCollapsedEvent(event);
     } catch (err) {
       console.error('Failed to log refused exchange:', err);
     }

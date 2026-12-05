@@ -606,7 +606,10 @@ function buildApp(tokenStore, events) {
   app.use(express.json());
   app.use(createProxyRoutes({
     proxyTokenStore: tokenStore,
-    proxyEventStore: { recordEvent: async (e) => { events.push(e); } },
+    proxyEventStore: {
+      recordEvent: async (e) => { events.push(e); },
+      recordCollapsedEvent: async (e) => { events.push(e); }
+    },
     resolveWorkspaceAccess: async () => ({ token: 'test-token', reason: 'ok' }),
     getWorkspaceAccessToken: async () => 'test-token',
     getWorkspaceOpenRouterKey: async () => null,
