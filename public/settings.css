@@ -918,6 +918,11 @@
   font-size: 0.85em;
 }
 
+/* LIN-4690: a copied token's first pick-up address is a machine fact, so it is mono (the typographic split). */
+.settings-run-key-address {
+  font-family: var(--font-structural);
+}
+
 @media (max-width: 640px) {
   .models-form details.settings-row-open[open] {
     position: fixed;

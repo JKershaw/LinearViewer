@@ -385,12 +385,14 @@ export function createTokensAdminRoutes({ proxyTokenStore, proxyEventStore, work
   /**
    * GET /workspace/:urlKey/api/proxy/tokens
    * List all proxy tokens for this workspace.
+   * LIN-4690: any member may read this list; a copy's first pick-up address rides
+   * only the rows the signed-in account created (`listTokens` enforces it).
    */
   router.get('/workspace/:urlKey/api/proxy/tokens', workspaceFromUrl, async (req, res) => {
     const { workspace } = req;
 
     try {
-      const tokens = await proxyTokenStore.listTokens(workspace.urlKey);
+      const tokens = await proxyTokenStore.listTokens(workspace.urlKey, { viewerAccountId: req.session?.accountId || null });
       res.json({ tokens });
     } catch (err) {
       console.error('List proxy tokens error:', err.message);

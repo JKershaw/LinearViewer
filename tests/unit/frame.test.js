@@ -23,6 +23,10 @@ import { railFor } from '../../lib/places.js';
 import { isSignedIn } from '../../lib/public-routes.js';
 import { renderProxyPage } from '../../lib/render-proxy.js';
 import { renderSearchPage } from '../../lib/render-search.js';
+import { SIGN_OUT_NOTE } from '../../lib/components/sign-out.js';
+import { escapeHtml } from '../../lib/utils/html.js';
+
+const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const WS = [{ urlKey: 'acme', name: 'Acme' }, { urlKey: 'beta', name: 'Beta' }];
 const OWNER = { runControls: true, liveConsole: true, feedbackWidget: true };
@@ -193,7 +197,8 @@ describe('the public frame', () => {
     const signedOut = renderPublicFrame({ title: 'Oops', viewer: frameViewer(null) });
     for (const html of [inWorkspace, accountOnly]) {
       // LIN-4682: signing out is a POST; the band draws a one-button form where the link was.
-      assert.match(html, /<form method="post" action="\/logout" class="post-only-form"><button type="submit" class="post-only-button frame-public__action frame-public__button" data-testid="frame-sign-out">Sign out<\/button><\/form>/);
+      // LIN-4690: its title says keys keep working (lib/components/sign-out.js); sign-out itself is unchanged.
+      assert.match(html, new RegExp(`<form method="post" action="/logout" class="post-only-form"><button type="submit" class="post-only-button frame-public__action frame-public__button" title="${escapeRe(escapeHtml(SIGN_OUT_NOTE))}" data-testid="frame-sign-out">Sign out</button></form>`));
       assert.equal(all(html, /data-testid="frame-sign-out"/g).length, 1, 'once');
       assert.ok(html.indexOf('data-testid="frame-sign-out"') > html.indexOf('data-testid="frame-public-band"'), 'it is in the band');
     }
