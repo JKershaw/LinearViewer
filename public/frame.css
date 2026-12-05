@@ -128,7 +128,8 @@ body.frame-body {
   gap: var(--space-1);
 }
 
-.frame-rail__item {
+.frame-rail__item,
+.frame-rail__setup-item {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -142,8 +143,18 @@ body.frame-body {
   text-decoration: none;
 }
 
-.frame-rail__item:hover {
+.frame-rail__item:hover,
+.frame-rail__setup-item:hover {
   background: var(--card-h);
+}
+
+/* A Set up link (LIN-4697) is an item whose word on what it is for sits under its label: beside it, at the rail's 15rem,
+   the label wrapped ("Taking / work"). */
+.frame-rail__setup-item {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
 }
 
 /* Where you are, marked once: the page itself, or the place it was reached from. */
@@ -184,8 +195,10 @@ body.frame-body {
   color: var(--brand-dim);
 }
 
-/* A count: what is waiting on you beside Home (and in the band), what is queued on Dispatch. */
-.frame-count {
+/* A count: what is waiting on you beside Home (and in the band), what is queued on Dispatch. A Set up link's word on what
+   it is for (LIN-4697) is drawn by the same rule. */
+.frame-count,
+.frame-rail__hint {
   flex: none;
   font-size: var(--font-size-sm);
   color: var(--muted);
@@ -534,7 +547,8 @@ header.frame-band {
     background: rgba(0, 0, 0, 0.35);
   }
 
-  .frame-rail__item {
+  .frame-rail__item,
+  .frame-rail__setup-item {
     min-height: 2.75rem;
   }
 
