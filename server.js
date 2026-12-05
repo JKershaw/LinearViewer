@@ -1751,7 +1751,8 @@ async function ensureValidToken(req, res, next) {
     const accountId = req.session.accountId
 
     // Remove failed workspace
-    const remaining = removeWorkspace(req.session, workspace.id)
+    // LIN-4700: 'lost', not 'removed': the credential failed, the person did not remove it, so the edge stays live.
+    const remaining = removeWorkspace(req.session, workspace.id, 'lost')
 
     // LIN-1524 close-out Finding #1: this failed workspace's durable credential
     // must not outlive its session-side removal — `workspace` is gone from
@@ -2245,7 +2246,8 @@ async function handleWorkspaceRemoval(session, workspaceId, res, deleteDurable =
   // LIN-1507: capture the workspace's urlKey BEFORE removeWorkspace() drops it
   // from session.workspaces — by the time `remaining === 0` below, it's gone.
   const removedWorkspace = session.workspaces?.find(w => w.id === workspaceId);
-  const remaining = removeWorkspace(session, workspaceId);
+  // LIN-4700: 'lost': an auth failure dropped it, the person did not remove it, so the edge stays live.
+  const remaining = removeWorkspace(session, workspaceId, 'lost');
   const deployInfo = getDeployInfo()
 
   // LIN-1524 close-out Finding #1: the removed workspace's durable credential

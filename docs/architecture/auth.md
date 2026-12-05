@@ -305,6 +305,28 @@ When `OPENROUTER_FREE_TIER_KEY` is set, users without an OpenRouter connection g
   two can diverge (e.g. a cheaper free tier than the paid default).
 
 
+### A removed workspace's edge (LIN-4700)
+
+When a person removes a workspace (`POST /workspace/:urlKey/remove`, `routes/workspace.js`, on
+both arms, the last-workspace one included), its edge in `account-workspaces` is **marked**
+`removedAt`, never deleted, for every account in their merge group (`markRemovedForGroup`,
+`lib/account-workspace-store.js`, over `resolveAccountGroup`). The mark is written before any
+teardown, and a failed write answers a retry page with nothing torn down. It is the only
+record of a removal: a GitHub Connection is never released, so a Connection still being there
+says nothing. `bindAccountToWorkspace` clears the mark, so re-adding the workspace by any path
+makes it live again. `mergeAccounts` copies edges with their marks (`copyEdgesToAccount`)
+and never changes an edge the survivor already has. The edge's other readers (the owner
+below, `lib/workspace-people.js`, `lib/openrouter-key-resolver.js`, `hasForeignHolder` in
+`lib/workspace-urlkey.js`, the owner checks in `lib/connection-credential.js`, rule 3 of
+`lib/abandoned-local-accounts.js`) do not read `removedAt`, so a marked edge counts for them
+exactly as a live one (`tests/unit/lin-4700-removed-edge-readers.test.js`). Restoring an
+account's workspaces on a new device (LIN-4701) reads the mark.
+
+Every drop of a session workspace names why: `removeWorkspace(session, workspaceId, cause)`
+(`lib/workspace.js`) takes `'removed'` (the person removed it; the edge is marked) or `'lost'`
+(its credential failed, in `server.js`; the edge stays live), and throws on anything else.
+`tests/unit/lin-4700-remove-workspace-cause-census.test.js` fails a call that names neither.
+
 ### Workspace ownership (LIN-1892)
 
 A workspace's **owner** is its `role: 'owner'` edge in `account-workspaces`. It is

@@ -143,10 +143,11 @@ function countWorkspaceRemovals(source) {
   return (source.match(/\bremoveWorkspace\((?!\))/g) || []).length;
 }
 
-const KNOWN_WORKSPACE_REMOVAL_COUNT = 3;
+// LIN-4700: 4, since the remove route's last-workspace arm drops through removeWorkspace too (with its cause).
+const KNOWN_WORKSPACE_REMOVAL_COUNT = 4;
 
 describe('LIN-1518 — removeWorkspace( census (the "session survives" half of the class)', () => {
-  test('the total count of removeWorkspace( call sites across server.js + routes/workspace.js is exactly 3', () => {
+  test('the total count of removeWorkspace( call sites across server.js + routes/workspace.js is exactly 4', () => {
     const counts = {
       'server.js': countWorkspaceRemovals(read('server.js')),
       'routes/workspace.js': countWorkspaceRemovals(read('routes/workspace.js')),
@@ -163,7 +164,7 @@ describe('LIN-1518 — removeWorkspace( census (the "session survives" half of t
       'when the session SURVIVES the removal (the remaining>0 arms), which the session.destroy( census above ' +
       'cannot see. Capture urlKey/accountId into locals BEFORE removeWorkspace(, which drops the workspace. ' +
       'Existing sites: server.js (ensureValidToken catch, handleWorkspaceRemoval) and routes/workspace.js ' +
-      '(/workspace/:urlKey/remove, remove-one-of-many).'
+      '(/workspace/:urlKey/remove, both arms: remove-one-of-many and the last-workspace arm, LIN-4700).'
     );
   });
 

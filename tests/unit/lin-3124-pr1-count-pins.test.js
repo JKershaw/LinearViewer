@@ -83,7 +83,9 @@ function countWorkspaceEdgeWriters(sources) {
   let n = 0;
   for (const src of sources.values()) {
     for (const line of src.split('\n')) {
-      if (!/function\s+bindAccountToWorkspace/.test(line) && !/async\s+bindAccountToWorkspace/.test(line) && /(^|[^a-zA-Z])bindAccountToWorkspace\(/.test(line)) n++;
+      // LIN-4700: the merge writes its edges through `copyEdgesToAccount` (it carries the removal mark, which
+      // `bindAccountToWorkspace` would clear), so that call counts as the edge writer it replaced.
+      if (!/(function|async)\s+(bindAccountToWorkspace|copyEdgesToAccount)/.test(line) && /(^|[^a-zA-Z])(bindAccountToWorkspace|copyEdgesToAccount)\(/.test(line)) n++;
     }
   }
   return n;
@@ -144,9 +146,11 @@ const PINS = [
     // LIN-3125 Phase 3 (F8): the account↔workspace edge writers. 3 -> 4 (the
     // held new-workspace owner edge). Deliberate new pin; reason in
     // `countWorkspaceEdgeWriters` and at the call site. 4 -> 5 (LIN-4678): the
-    // Jira Basic link's direct edge, replacing its `establishAccount`.
+    // Jira Basic link's direct edge, replacing its `establishAccount`. Still 5
+    // (LIN-4700): the merge's write moved from `bindAccountToWorkspace` to
+    // `copyEdgesToAccount`, which the counter counts too.
     id: 'workspace-edge-writers',
-    label: 'account<->workspace edge writers (bindAccountToWorkspace)',
+    label: 'account<->workspace edge writers (bindAccountToWorkspace, copyEdgesToAccount)',
     expected: 5,
     sources: REAL,
     count: countWorkspaceEdgeWriters,
