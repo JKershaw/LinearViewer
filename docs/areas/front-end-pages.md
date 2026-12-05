@@ -4,9 +4,9 @@ Area notes for `front-end-pages` in the registry. Format and rules: README.md.
 
 ## Lessons
 
-- A control a page renders per row (a select or input in each Settings row) needs its own accessible name: a `<label>`, `aria-label` or `aria-labelledby`. A placeholder or a visible word beside it is not enough: Settings › Models drew 86 unnamed (`lib/render-settings.js`, `docs/reviews/design-interface-review-2026-11-08.md`).
+- A control a page renders per row needs its own accessible name: a `<label>`, `aria-label` or `aria-labelledby`. A placeholder or a visible word beside it is not enough: Settings › Models drew 86 unnamed (`lib/render-settings.js`, `docs/reviews/design-interface-review-2026-11-08.md`).
 - The task page carries money (LIN-4405). A guest sees none: the guest route strips the timeline with `withoutSpend`
-  (`lib/task-timeline.js`, a copy, since the page result is cached), and `lib/render-task-timeline.js` never puts a cost
+  (`lib/task-timeline.js`, a copy: the page result is cached), and `lib/render-task-timeline.js` never puts a cost
   in an attribute. Any new figure on the page goes through the same strip, and the three-response guest test
   (`tests/unit/task-timeline-page.test.js`) is the gate.
 - The task page's desktop grid (`public/task-page.css`, ≥1024px) places every child by `grid-area`. A new section needs
@@ -48,11 +48,11 @@ Area notes for `front-end-pages` in the registry. Format and rules: README.md.
 - Moving a page onto the frame or retiring its widget leaves edges. The frame owns the page's name: client code that
   hid the body misses the h1 and tab: the revoked-link notice (`goneHandlerFor`, `public/task-page.js`) left the title
   showing (LIN-4563). What existed only for a retired feature goes too, server side included (the `search` home-rows
-  kind, rows' `data-search-text`, a constant named for it). Grep the client's `innerHTML =`, `kind=`, `data-*`,
+  kind, `data-search-text`). Grep the client's `innerHTML =`, `kind=`, `data-*`,
   `document.title` and old chrome classes: Swipe's script retitled the tab, Ship measured the bar (LIN-4564). A 15rem rail
   breaks fixed widths at 1024 (LIN-4565).
-- Deleting chrome leaves `toHaveCount(0)` checks on its classes that can never fail again, and labels naming it
-  (`lib/feature-defaults.js`, `lib/render-settings-you.js`): grep `tests/e2e/` and the labels for its class and its
-  words (LIN-4568).
+- Tests find rail chrome by class: deleting it leaves `toHaveCount(0)` checks that cannot fail and labels naming it
+  (`lib/feature-defaults.js`, `lib/render-settings-you.js`); grep `tests/e2e/` and labels (LIN-4568).
+  `.frame-rail__item` is a place (`railItems`): a non-place rail link gets its own class (LIN-4697).
 - The rail's field is the one search field: Home's filter (`public/home-filter.js`, LIN-4650) binds to it, hides by
   `data-filtered-out` (not `.hidden`) and draws no row twice (LIN-4563: a panel hid the desk).
