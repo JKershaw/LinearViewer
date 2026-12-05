@@ -1,8 +1,9 @@
 /**
  * LIN-4687 (finding-b883452c): the census of `rateLimit(` sites.
  *
- * Production runs several replicas, so a limiter that keeps the library's
- * default `MemoryStore` really allows its budget times the replica count. Every
+ * A limiter that keeps the library's default `MemoryStore` counts in one
+ * process's memory: the budget restarts with every restart or deploy overlap
+ * and is multiplied by the instance count if production scales out. Every
  * `rateLimit(` call in `routes/`, `lib/` and `server.js` must either pass a
  * `store` (the shared one, `lib/rate-limit-store.js`) or be named on the
  * allowlist below with its reason. A new limiter therefore has to choose. The

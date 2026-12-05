@@ -88,8 +88,8 @@ export function accountHomeRedirect(req, res) {
 // Per-IP send limit, the same shape as createWorkspaceCreationLimiter and
 // createJiraLinkLimiter (the sibling sharedRateLimit doors). The count lives in
 // `store`, a SharedRateLimitStore
-// every replica reads (lib/rate-limit-store.js, LIN-4687): a per-process count
-// is the budget x the replica count. A missing or per-process store is refused
+// (lib/rate-limit-store.js, LIN-4687): a per-process count restarts with the
+// process and multiplies the budget by the instance count if production scales out. A missing or per-process store is refused
 // at build time; an unreachable one fails closed with a 503.
 export function createEmailSendLimiter({ store, skip = () => isTestMode() } = {}) {
   return sharedRateLimit({
