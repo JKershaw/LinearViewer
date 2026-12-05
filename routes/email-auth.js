@@ -47,7 +47,7 @@ import {
 import { establishAccount } from '../lib/account-session.js';
 import { respondToAccountConflict, EMAIL_REPROOF_URL } from '../lib/account-conflict.js';
 import { saveSession, clearLostWorkspace, lostWorkspaces, lostWorkspacesToCarry, carryLostWorkspaces } from '../lib/workspace.js';
-import { ACCOUNT_EMAIL_FIELD } from '../lib/account-workspace-restore.js';
+import { ACCOUNT_EMAIL_FIELD, accountPageViewOf } from '../lib/account-workspace-restore.js';
 import { isCrossSiteRequest } from '../lib/post-only-routes.js';
 import { applyUserPreferencesToSession, setThemeCookie } from '../lib/user-preferences.js';
 import {
@@ -156,7 +156,7 @@ function sha256Hex(value) {
  * @param {number} [options.minFormMs] - least ms between the form's GET and its send POST (LIN-3771); 0 under NODE_ENV=test
  * @param {number} [options.alarmPerHour] - sends in the rolling hour, across all addresses, at which one warning is logged; nothing is refused (LIN-3789)
  * @param {() => number} [options.now] - clock for nonce ages (tests)
- * @param {ReturnType<import('../lib/account-workspace-restore.js').createWorkspaceRestore>} [options.workspaceRestore] - LIN-4701: rebuilds the session's workspace list from the account at the confirm, and reads the account page's Reconnect lines. Absent = the bare copy-over and no Reconnect lines (as before)
+ * @param {ReturnType<import('../lib/account-workspace-restore.js').createWorkspaceRestore>} [options.workspaceRestore] - LIN-4701: rebuilds the session's workspace list from the account at the confirm, and reads the account page's Reconnect lines. Absent = the bare copy-over, and the account page's Reconnect lines come from the session's lost list only (`accountPageViewOf`)
  * @returns {Router}
  */
 export function createEmailAuthRoutes({
@@ -412,9 +412,7 @@ export function createEmailAuthRoutes({
   router.get('/account', async (req, res) => {
     if (!req.session.accountId) return res.redirect('/');
     const emails = await accountStore.listEmailIdentities(req.session.accountId);
-    const view = workspaceRestore
-      ? await workspaceRestore.accountPageView(req.session)
-      : { workspaces: (req.session.workspaces || []).filter(w => w?.urlKey), activeWorkspaceId: req.session.activeWorkspaceId || null, reconnect: [] };
+    const view = workspaceRestore ? await workspaceRestore.accountPageView(req.session) : accountPageViewOf(req.session);
     res.set('Cache-Control', 'no-store');
     res.send(renderAccountHomePage({ emails, ...view }));
   });

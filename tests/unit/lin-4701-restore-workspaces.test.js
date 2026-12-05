@@ -26,6 +26,7 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { startEmailAuthHarness, tokenFromOutbox } from '../fixtures/email-auth-harness.js';
 import { createWorkspaceRoutes } from '../../routes/workspace.js';
+import { createWorkspaceRestore, accountPageViewOf } from '../../lib/account-workspace-restore.js';
 import { createAuthRoutes } from '../../routes/auth.js';
 import { onAccountMerged } from '../../lib/connection-lifecycle.js';
 import { hydrateSession } from '../../lib/connection-credential.js';
@@ -538,6 +539,25 @@ describe('LIN-4701: countsAgainstCap, the lost list, removingEndsSession', () =>
 });
 
 describe('LIN-4701: the band names who and where', () => {
+  test('the reconcile keeps the address the session signed in with while the account has it; else the first', async () => {
+    let emails = ['first@x.io', 'second@x.io'];
+    const restore = createWorkspaceRestore({
+      accountStore: { resolveCanonicalAccountId: async (id) => id, listMergedAccounts: async () => [], listEmailIdentities: async () => emails },
+      accountWorkspaceStore: { listEdgesForAccounts: async () => [] },
+      workspaceStore: { getRegistryEntriesByIds: async () => new Map() },
+      readAccountReferents: async () => [],
+    });
+    const session = { accountId: 'A', workspaces: [], accountEmail: 'second@x.io' };
+    await restore.reconcile(session);
+    assert.equal(session.accountEmail, 'second@x.io', 'the sign-in address stays: the band does not flip a minute later');
+    emails = ['first@x.io'];
+    await restore.reconcile(session);
+    assert.equal(session.accountEmail, 'first@x.io', 'an address the account no longer has is replaced');
+    emails = [];
+    await restore.reconcile(session);
+    assert.equal(session.accountEmail, undefined);
+  });
+
   test('frameViewer carries the session\'s email; a session without one is unchanged', () => {
     assert.deepEqual(frameViewer({ accountId: 'A', accountEmail: 'p@x.io', workspaces: [{ id: 'w', urlKey: 'acme', name: 'Acme' }], activeWorkspaceId: 'w' }),
       { signedIn: true, homeHref: '/workspace/acme/', workspaceName: 'Acme', email: 'p@x.io' });
@@ -553,5 +573,17 @@ describe('LIN-4701: the band names who and where', () => {
     assert.match(frame, /data-testid="rail-account-email">p@x\.io</);
     assert.match(frame, /data-testid="frame-band-workspace">Acme</);
     assert.doesNotMatch(renderFrame({ place: 'home', urlKey: 'acme', viewer: { signedIn: false } }), /rail-account/, 'no email, no line');
+  });
+});
+
+describe('LIN-4701: the account page view has one home', () => {
+  test('with no account read (a router built without the restore), the lost list still shows, held ones never', () => {
+    const session = { accountId: 'A', activeWorkspaceId: 'gone', workspaces: [{ id: 'h', urlKey: 'held' }],
+      lostWorkspaces: [{ id: 'l', urlKey: 'lost', provider: 'linear', name: 'Lost' }, { id: 'h', urlKey: 'held', provider: 'linear', name: 'Held' }] };
+    assert.deepEqual(accountPageViewOf(session), {
+      workspaces: [{ id: 'h', urlKey: 'held' }],
+      activeWorkspaceId: 'h',
+      reconnect: [{ workspaceId: 'l', urlKey: 'lost', provider: 'linear', name: 'Lost' }],
+    });
   });
 });

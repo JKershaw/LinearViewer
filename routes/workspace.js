@@ -230,7 +230,8 @@ export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspa
 
   /**
    * Remove a workspace.
-   * POST for safety. If only one workspace, logs out entirely.
+   * POST for safety. If only one workspace, logs out entirely, unless the account has an email identity (LIN-4701,
+   * D10): then the session stays, with no workspace, and lands on /account.
    */
   router.post('/workspace/:urlKey/remove', async (req, res) => {
     if (!validateWorkspaceUrlKey(req.params.urlKey)) {

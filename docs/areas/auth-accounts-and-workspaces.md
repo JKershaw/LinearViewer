@@ -30,10 +30,9 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
   `tests/fixtures/mango-tmpdir.js` behind the sealed collection (`tests/unit/lin-4659-revision-stamp-cas.test.js`); a
   byte-identity comparison ignores `stamp` like a timestamp (LIN-4659).
 - A pending pick (`jiraPending`, `routes/jira-auth.js`) is dropped whole on every exit not finishing it
-  (`abandonPendingPick`): a half-dropped one resumes on re-POST with no refresh token (LIN-2642). A carrier sets
-  `createdAt` and joins `PENDING_CARRIERS` (`lib/session-codec.js`) or lives 30 days (LIN-4662). Its refresh
-  token is stored only at the accepted pick, keyed `stagingAccountId`: sooner, a refusal leaves an unread one
-  (LIN-4692, `tests/unit/lin-4692-jira-refresh-after-pick.test.js`).
+  (`abandonPendingPick`): half-dropped, a re-POST resumes with no refresh token (LIN-2642). A carrier sets
+  `createdAt` and joins `PENDING_CARRIERS` (`lib/session-codec.js`) or lives 30 days (LIN-4662). Its refresh token is
+  stored only at the accepted pick, keyed `stagingAccountId`: sooner, a refusal leaves an unread one (LIN-4692).
 - A `sessions` row is read or written only via `lib/session-codec.js` (census
   `tests/unit/lin-4660-session-codec-census.test.js`). Keep each reader's expiry rule: a sweep passes its tick as `now`,
   `resolveWorkspaceAccess` passes `includeExpired`. Tests running server.js bodies in `node:vm`
@@ -57,5 +56,6 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
 - A form posting to `POST /workspace/new` uses the one spec, `lib/components/local-workspace-form.js` (a census
   fails a sixth form). Its nonce never enters the session: a signed-out page view saves no row. A signed-out
   limiter uses `sharedRateLimit` (`lib/rate-limit-store.js`): it survives a deploy; a census fails a stray `rateLimit(` (LIN-4687).
-- Session workspaces are rebuilt from the account (`lib/account-workspace-restore.js`) from edge, registry row and
-  referent; a removal must `markRemovedForGroup` or it returns on every device (LIN-4701).
+- Session workspaces are rebuilt from the account (`lib/account-workspace-restore.js`) from edge, registry row,
+  referent: a removal must `markRemovedForGroup` or it returns everywhere; an emptied session survives by
+  `emailsKeepSession`, not `emails.length` (LIN-4701).
