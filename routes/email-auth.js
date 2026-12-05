@@ -85,8 +85,9 @@ export function accountHomeRedirect(req, res) {
   return false;
 }
 
-// Per-IP send limit, the same shape as routes/proxy.js's
-// proxyTokenCreationLimiter. The count lives in `store`, a SharedRateLimitStore
+// Per-IP send limit, the same shape as createWorkspaceCreationLimiter and
+// createJiraLinkLimiter (the sibling sharedRateLimit doors). The count lives in
+// `store`, a SharedRateLimitStore
 // every replica reads (lib/rate-limit-store.js, LIN-4687): a per-process count
 // is the budget x the replica count. A missing or per-process store is refused
 // at build time; an unreachable one fails closed with a 503.
@@ -114,10 +115,10 @@ function sendUnavailable(req, res) {
 // The default when server.js injects none: never a per-process count.
 const unwiredSendLimiter = unwiredLimiter('email-send', { skip: () => isTestMode(), onUnwired: sendUnavailable });
 
-// The minimum form-to-POST time is skipped under NODE_ENV=test, so e2e sends that
-// fill the form instantly pass. (The per-IP limiter above skips through
-// `isTestMode`, LIN-4679; this read predates it.)
-const defaultMinFormMs = () => (process.env.NODE_ENV === 'test' ? 0 : EMAIL_SEND_MIN_FORM_MS);
+// The minimum form-to-POST time is skipped in test mode, so e2e sends that
+// fill the form instantly pass. It reads the same `isTestMode` (LIN-4679) as
+// the per-IP limiter above, so the two cannot disagree.
+const defaultMinFormMs = () => (isTestMode() ? 0 : EMAIL_SEND_MIN_FORM_MS);
 
 // The confirm page must not be framed (a framed page could be clicked
 // through), cached, or leak its `?t=` URL in a Referer.
