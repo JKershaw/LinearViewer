@@ -54,8 +54,6 @@ const CENSUS = {
   'routes/dashboard-summaries.js': 1,
   // Rate-limiter skips.
   'routes/dispatch.js': 4,
-  // The minimum form time. (The send limiter skips through isTestMode since LIN-4687, like the /workspace/new and Jira-link ones.)
-  'routes/email-auth.js': 1,
   'routes/proxy-flight-companion.js': 2,
   // Three limiter skips and the test local urlKey.
   'routes/proxy.js': 4,
