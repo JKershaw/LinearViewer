@@ -106,7 +106,7 @@ const CALLERS = {
   'lib/github-install-flow.js': { calls: 3, how: 'seam: the add-source, live-container and new-container arms of the pick (POST /auth/github/link, /auth/github-projects/link)' },
   'routes/auth.js': { calls: 2, how: 'seam: the Linear callback (GET /auth/callback), add-source and new arms' },
   'routes/jira-auth.js': { calls: 3, how: 'seam: the Jira OAuth callback and pick (completeJiraOAuthLink, completeJiraNewLogin)' },
-  'routes/workspace.js': { calls: 1, how: 'seam: POST /workspace/new for a session with workspaces and no account (the gate redirects one with neither)' },
+  'routes/workspace.js': { calls: 1, how: 'seam backing the gate up: POST /workspace/new on a session with no account is already redirected by the gate, with or without workspaces' },
   'routes/email-auth.js': { calls: 2, how: 'email: POST /auth/email/confirm, provider \'email\'' },
   'lib/pat-session.js': { calls: 1, how: 'unreachable: server.js refuses to boot with HARBOUR_SIGN_IN=email and PAT mode on (signInPolicyBootRefusal)' },
 };

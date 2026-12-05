@@ -190,9 +190,10 @@ export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspa
     const established = await establishAccount(req.session, accountStore, accountWorkspaceStore, 'local', urlKey, {}, workspace.id)
     if (!established.ok) {
       // LIN-4702: under the email-only policy a session with no account cannot make one here (a local identity is
-      // a way in that is not email). The signed-out gate (lib/public-routes.js) redirects before this handler; this
-      // is the seam behind it, for a session that holds workspaces but no account. Nothing durable was written yet,
-      // and the new entry leaves the session, or it would open the workspace with no account behind it.
+      // a way in that is not email). The signed-out gate (lib/public-routes.js) already sends such a session,
+      // including one that holds workspaces but no account, to /auth/email before this handler runs. This branch only
+      // backs the gate up, should it be bypassed. Nothing durable was written yet, and the new entry leaves the
+      // session, or it would open the workspace with no account behind it.
       if (isEmailFirstRefusal(established)) {
         if (workspacesBeforeAdd === undefined) delete req.session.workspaces
         else req.session.workspaces = workspacesBeforeAdd
