@@ -194,8 +194,8 @@ const MINT_POSTS = [
   { file: 'public/common.js', body: "body: JSON.stringify({ label: 'prompt-proxy', scope: 'readWrite', bootstrap: true, ...binding }),", class: 'toggle', reason: 'grant-less prompt-proxy (unforced copies); LIN-4673: `binding` is only the ticket and kind (copyBindingBody), from which the server derives the stamp' },
   { file: 'public/common.js', body: 'body: JSON.stringify({ runner: true }),', class: 'runner', reason: 'owner-checked runner copy (LIN-3131)' },
   { file: 'public/common.js', body: "body: JSON.stringify({ purpose: 'driver' }),", class: 'driver', reason: 'owner-checked driver copy (forced copies, M5)' },
-  { file: 'public/proxy.js', body: 'body: JSON.stringify(mintBody),', class: 'agent', reason: 'Proxy page "Generate agent prompt": grant-less agent-prompt for read/readWrite, or the owner-checked { purpose: \'agent\' } for "read-write + dispatch" (LIN-3491)' },
-  { file: 'public/proxy.js', body: 'body: JSON.stringify({ label, scope }),', class: 'settings-out', reason: 'Settings manual token create (grant-less)' }
+  { file: 'public/proxy.js', body: 'body: JSON.stringify(mintBody),', class: 'agent', reason: 'Proxy page "Generate agent prompt": grant-less agent-prompt for read/readWrite, or the owner-checked { purpose: \'agent\' } for "read-write + dispatch" (LIN-3491)' }
+  // LIN-4699 retired the Proxy page's manual token create ({ label, scope }): Settings' New key is the one place.
 ];
 
 function scanMintPosts(files, table = MINT_POSTS) {

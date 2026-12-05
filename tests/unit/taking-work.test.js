@@ -16,7 +16,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { takingWorkOf, canTakeWork, takingWorkStateText, wayStatus } from '../../lib/taking-work.js';
 import { NOBODY_LISTENING_MS } from '../../lib/consumer-poll-warning.js';
-import { buildKeyList, hasTakeGrant } from '../../lib/settings-keys.js';
+import { isHandAgentKey, buildKeyList, hasTakeGrant } from '../../lib/settings-keys.js';
 import { takingWorkBody, agentAccessBody, runningBody } from '../../lib/render-settings-workspace.js';
 import { renderSettingsPage } from '../../lib/render-settings.js';
 import { AREAS, getArea, STATE_MAX_LENGTH } from '../../lib/settings-areas.js';
@@ -170,7 +170,8 @@ describe('the key list splits between Taking work and Agent access, each key exa
     runnerWorking({ label: 'my laptop' }),
     proxyRow({ tokenId: 'agent-rw', scope: 'readWrite', label: 'ci agent' }),
     proxyRow({ tokenId: 'agent-ro', label: 'reader' }),
-    proxyRow({ tokenId: 'agent-dispatch', scope: 'readWrite', grants: ['dispatch'], label: 'agent-prompt-dispatch' })
+    // A real read-write + dispatch copy is always a bootstrap or the key exchanged from one (LIN-4699: a copy).
+    proxyRow({ tokenId: 'agent-dispatch', scope: 'readWrite', grants: ['dispatch'], label: 'agent-prompt-dispatch', parentTokenId: 'agent-boot' })
   ];
   const dispatchRows = [dispatchRow(), dispatchRow({ tokenId: 'd2', label: 'default' })];
   const keys = buildKeyList({ proxyRows, dispatchRows, isOwner: true, urlKey: 'acme', now: NOW });
@@ -186,12 +187,13 @@ describe('the key list splits between Taking work and Agent access, each key exa
     assert.deepEqual(taking.sort(), ['d1', 'd2', 'rw']);
   });
 
-  test('the Agent access count plus Taking work\'s keys is every live person-made key', () => {
-    const personMade = keys.filter(k => !k.run);
-    const agentCount = keys.filter(k => !k.run && !k.way).length;
+  test('the Agent access count is its by-hand keys; with its copies and Taking work\'s keys that is every live key (LIN-4699)', () => {
+    const agentCount = keys.filter(isHandAgentKey).length;
+    const copies = keys.filter(k => !k.way && k.madeBy === 'copy').length;
     const takingCount = tw.dispatcher.liveCount + tw.runner.liveCount;
-    assert.equal(agentCount + takingCount, personMade.length);
-    assert.equal(agentCount, 3);
+    assert.equal(agentCount + copies + takingCount, keys.length);
+    assert.equal(agentCount, 2);
+    assert.equal(copies, 1);
   });
 
   test('no page says "queue token" or "legacy"', () => {

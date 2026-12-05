@@ -3,7 +3,7 @@
 // checks the list, the person/run split, and that the count agrees with run-controls.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildKeyList, isLiveKey, isRunKey } from '../../lib/settings-keys.js';
+import { buildKeyList, isLiveKey, madeByOf, isHandAgentKey } from '../../lib/settings-keys.js';
 import { takingWorkOf } from '../../lib/taking-work.js';
 import { getArea } from '../../lib/settings-areas.js';
 
@@ -22,7 +22,7 @@ const seeded = () => ({
     row({ tokenId: 'expired', label: 'old', expiresAt: past }),
     row({ tokenId: 'spent-bootstrap', kind: 'bootstrap', consumed: true, grants: ['dispatch'], expiresAt: future }),
     row({ tokenId: 'person', label: 'laptop', scope: 'readWrite', expiresAt: future, lastUsedAt: '2026-10-25T11:00:00.000Z' }),
-    row({ tokenId: 'run', label: 'dispatch run', parentTokenId: 'bootstrap-1', expiresAt: future }),
+    row({ tokenId: 'run', label: 'dispatch-bootstrap', parentTokenId: 'bootstrap-1', origin: 'dispatch', expiresAt: future }),
     row({ tokenId: 'copied', label: 'copied prompt', parentTokenId: 'bootstrap-2', expiresAt: future })
   ],
   dispatchRows: [
@@ -37,19 +37,19 @@ test('the list keeps only keys that can still be used', () => {
   assert.deepEqual(ids, ['copied', 'person', 'queue-live', 'run']);
 });
 
-test('the person-made count excludes per-run keys, which are split out', () => {
+test('who made each key is split out: by hand, a copy, a run (LIN-4699)', () => {
   const keys = buildKeyList({ ...seeded(), isOwner: true, urlKey: 'w', now: NOW });
-  const person = keys.filter(k => !k.run);
-  const runs = keys.filter(k => k.run);
-  assert.deepEqual(person.map(k => k.id).sort(), ['person', 'queue-live']);
-  assert.deepEqual(runs.map(k => k.id).sort(), ['copied', 'run']);
+  const by = (m) => keys.filter(k => k.madeBy === m).map(k => k.id).sort();
+  assert.deepEqual(by('hand'), ['person', 'queue-live']);
+  assert.deepEqual(by('copy'), ['copied']);
+  assert.deepEqual(by('run'), ['run']);
 });
 
-test('the sidebar label says live keys and counts person-made keys only', () => {
+test('the sidebar label says live keys and counts agent keys a person made by hand only', () => {
   const keys = buildKeyList({ ...seeded(), isOwner: true, urlKey: 'w', now: NOW });
-  const keyCount = keys.filter(k => !k.run).length;
-  assert.equal(keyCount, 2);
-  assert.equal(getArea('agent-access').state({ keyCount }).text, '2 live keys');
+  const keyCount = keys.filter(isHandAgentKey).length;
+  assert.equal(keyCount, 1, 'the Simple Dispatcher key is counted under Taking work (LIN-4698)');
+  assert.equal(getArea('agent-access').state({ keyCount }).text, '1 live key');
 });
 
 test('isLiveKey agrees with takingWorkOf (run controls) on unparseable, null, past and future expiry', () => {
@@ -65,11 +65,12 @@ test('isLiveKey agrees with takingWorkOf (run controls) on unparseable, null, pa
   }
 });
 
-test('a spent bootstrap is not live, and a run key is grant-less lineage', () => {
+test('a spent bootstrap is not live; an exchanged key is a copy unless Harbour minted it for a run', () => {
   assert.equal(isLiveKey({ consumed: true, expiresAt: future }, NOW), false);
-  assert.equal(isRunKey({ parentTokenId: 'b', grants: [] }), true);
-  assert.equal(isRunKey({ parentTokenId: 'b', grants: ['take'] }), false, 'a runner key is person-made');
-  assert.equal(isRunKey({ parentTokenId: null, grants: [] }), false);
+  assert.equal(madeByOf({ parentTokenId: 'b', grants: [] }), 'copy');
+  assert.equal(madeByOf({ parentTokenId: 'b', grants: ['dispatch'] }), 'copy');
+  assert.equal(madeByOf({ parentTokenId: 'b', grants: [], origin: 'dispatch' }), 'run');
+  assert.equal(madeByOf({ parentTokenId: null, grants: [] }), 'hand');
 });
 
 // LIN-4698: the merged "runner poll" became one fact per way (lib/taking-work.js); each reads the same predicate.

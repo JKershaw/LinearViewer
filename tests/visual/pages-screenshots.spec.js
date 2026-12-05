@@ -151,53 +151,22 @@ test.describe('Swipe page', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Overlays — shared modal + toast primitives (LIN-506, Wave F).
+// Overlays — the shared toast primitive (LIN-506, Wave F).
 //
-// The convergence work (LIN-495) made `window.showModal`/`window.toast` in
-// common.js the SINGLE implementations of these primitives. The page-level
-// `goto()+fullPage` capture above structurally cannot represent them: they are
-// position:fixed overlays that only exist after an interaction. So, like ship
-// test 03 (a click then a viewport screenshot), these specs drive the page into
-// the overlay state first, then capture the viewport (NOT fullPage — a fixed
-// overlay does not belong in a full-page scroll capture).
-//
-// We invoke the canonical helpers directly rather than chasing a real click
-// path: the only in-app trigger for the styled modal is a successful token mint
-// (network-dependent, not deterministic here), whereas calling the shared
-// helper renders the exact converged primitive every time. The modal uses the
-// real `token-modal` className (the only styled variant — bare `modal` has no
-// CSS) with the same body markup dispatch.js/proxy.js show on token creation.
+// `window.toast` in common.js is the single implementation. The page-level
+// `goto()+fullPage` capture above structurally cannot represent it: it is a
+// position:fixed overlay that only exists after an interaction. So, like ship
+// test 03, this spec drives the page into the overlay state first, then
+// captures the viewport (NOT fullPage — a fixed overlay does not belong in a
+// full-page scroll capture). LIN-4699 retired the shared modal (its last
+// caller was the Proxy page's mint form), so only the toast is captured.
 // ---------------------------------------------------------------------------
-test.describe('Overlays (modal / toast)', () => {
+test.describe('Overlays (toast)', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto(`/test/set-session?features=${FEATURES}`);
-    // The dispatch page loads common.js (showModal/toast) + escapeHtml.
+    // The dispatch page loads common.js (toast).
     await page.goto(`/workspace/${URL_KEY}/dispatch`);
     await page.waitForLoadState('networkidle');
-  });
-
-  test('modal', async ({ page }) => {
-    await page.evaluate(() => {
-      const token = 'lin_proxy_EXAMPLE0TOKEN0FOR0SCREENSHOT0ONLY';
-      const bodyHtml = `
-        <p>Copy this token now - it won't be shown again:</p>
-        <div class="token-display">
-          <span class="token-value">${window.escapeHtml(token)}</span>
-          <button class="token-copy-btn">copy</button>
-        </div>
-        <div class="token-usage-hint">
-          Use in Authorization header:<br>
-          <code>Authorization: Bearer &lt;token&gt;</code>
-        </div>`;
-      window.showModal({ className: 'token-modal', title: 'Token Created', bodyHtml });
-    });
-    await page.waitForSelector('.token-modal');
-
-    await page.setViewportSize(DESKTOP);
-    await page.screenshot({ path: `${DIR}/overlay-modal-desktop.png` });
-
-    await page.setViewportSize(MOBILE);
-    await page.screenshot({ path: `${DIR}/overlay-modal-mobile.png` });
   });
 
   test('toast', async ({ page }) => {

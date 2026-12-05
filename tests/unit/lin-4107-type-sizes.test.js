@@ -245,8 +245,6 @@ export const MONO_ALLOWED = Object.freeze([
   '.obs-act-chip',
   '.repo-picker-slug',
   '.project[data-project-type="periodicals"] .periodical-mode',
-  '.token-value',
-  '.token-usage-hint code',
   '.decision-panel-figures',
   '.decision-panel-costs',
 ]);

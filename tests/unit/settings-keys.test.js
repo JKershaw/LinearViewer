@@ -21,8 +21,8 @@ describe('kinds describe what a key can do, never where it came from', () => {
   const rows = buildKeyList({
     proxyRows: [
       proxy({ tokenId: 'r', scope: 'readWrite', grants: ['take', 'dispatch'] }),
-      proxy({ tokenId: 'a', scope: 'readWrite', grants: ['dispatch'], label: 'agent-prompt-dispatch' }),
-      proxy({ tokenId: 'd2', scope: 'readWrite', grants: ['dispatch'], label: 'prompt-driver' }),
+      proxy({ tokenId: 'a', scope: 'readWrite', grants: ['dispatch'], label: 'agent-prompt-dispatch', parentTokenId: 'a-copy' }),
+      proxy({ tokenId: 'd2', scope: 'readWrite', grants: ['dispatch'], label: 'prompt-driver', kind: 'bootstrap' }),
       proxy({ tokenId: 'rw', scope: 'readWrite' }),
       proxy({ tokenId: 'ro', scope: 'read' })
     ],
@@ -32,7 +32,7 @@ describe('kinds describe what a key can do, never where it came from', () => {
 
   // LIN-4698: the two keys that take work are named by the way they belong to, never "legacy".
   test('Claude Code runner key, can start runs, read and update, read, Simple Dispatcher key', () => {
-    assert.deepEqual(['r', 'a', 'd2', 'rw', 'ro', 'q'].map(kind), ['Claude Code runner key', 'Can start runs', 'Can start runs', 'Read and update', 'Read', 'Simple Dispatcher key']);
+    assert.deepEqual(['r', 'a', 'd2', 'rw', 'ro', 'q'].map(kind), ['Claude Code runner key', 'Read, update and start runs', 'Read, update and start runs', 'Read and update', 'Read', 'Simple Dispatcher key']);
     assert.ok(!rows.some(r => /legacy|queue token/i.test(`${r.kind} ${r.can} ${r.revoke.ownerOnlyNote}`)));
   });
 
@@ -41,9 +41,13 @@ describe('kinds describe what a key can do, never where it came from', () => {
     assert.deepEqual(['r', 'a', 'd2', 'rw', 'ro', 'q'].map(way), ['runner', null, null, null, null, 'dispatcher']);
   });
 
-  test('an agent prompt and a driver copy read the same: no field says which, so none is claimed', () => {
+  test('an agent prompt and a driver copy can do the same: the kind says what, the name says which (LIN-4699)', () => {
     assert.equal(kind('a'), kind('d2'));
-    assert.ok(!rows.some(r => /agent prompt|driver|launch/i.test(r.kind)));
+    assert.ok(!rows.some(r => /agent prompt|driver|launch/i.test(r.kind)), 'the kind never says where a key came from');
+    // Who made it and which copy it is come from the stored row: its group and its plain name.
+    const row = (id) => rows.find(r => r.id === id);
+    assert.deepEqual([row('a').madeBy, row('d2').madeBy], ['copy', 'copy']);
+    assert.deepEqual([row('a').name, row('d2').name], ['Connect an agent prompt', 'Autopilot, Flight Companion or Passage Planner prompt']);
   });
 });
 
@@ -93,12 +97,15 @@ describe('the list shows what a person needs', () => {
     assert.match(html, /no owner · re-issue/);
   });
 
-  test('New key is read, or read and update; 90 days; shown once; run keys come from the owner', () => {
+  test('New key is read, or read and update; 90 days; shown once; the one place to make a key by hand (LIN-4699)', () => {
     const html = agentAccessBody({ urlKey: 'acme', keys: [], now: NOW });
     assert.match(html, /name="scope" value="read" checked/);
     assert.match(html, /name="scope" value="readWrite"/);
     assert.match(html, /90 days and is shown once/);
-    assert.match(html, /minted by the workspace owner only/);
+    assert.match(html, /the one place to make a key by hand/);
+    assert.match(html, /A key that can start runs is only made by the workspace owner copying a prompt/);
+    // The New key form's inputs keep their accessible names (a wrapping label each).
+    assert.match(html, /<label class="settings-ask-label">Name <input type="text" name="label"/);
     assert.match(html, /data-newkey-route="\/workspace\/acme\/api\/proxy\/tokens"/);
     assert.match(html, /settings-keys-empty/);
   });

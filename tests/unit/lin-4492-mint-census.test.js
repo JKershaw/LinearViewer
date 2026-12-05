@@ -16,6 +16,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, relative } from 'node:path';
 import * as acorn from 'acorn';
+import { madeByOf } from '../../lib/settings-keys.js';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -26,35 +27,38 @@ const PERSON_MARKER = 'personMint';
 /**
  * Every mint call site, keyed `file | enclosing function | callee`, with its count, its origin and its run source.
  * Origin: `dispatch` (a credential Harbour mints for a dispatched session) or `person` (a credential a person
- * holds). Run source: where the run the credential carries comes from.
+ * holds). Run source: where the run the credential carries comes from. `madeBy` (LIN-4699): the Settings › Agent
+ * access group the site's keys land in (`madeByOf`, lib/settings-keys.js): `run` for every dispatch site; a person
+ * site is `copy` (a bootstrap) or `hand or copy` (the tokens route: New key is by hand, a bootstrap or the
+ * `prompt-proxy` label a copy). A new site says which group it lands in.
  */
 const SITE_TABLE = [
   // The dispatch factory's finalize callbacks. The factory allocates the row's id and run before it calls them
   // and hands them both as the third argument (lib/dispatch-factory.js step 7).
-  { key: 'lib/chat-tools.js | finalizePrompt | provisionResumeCredential', count: 1, origin: 'dispatch', run: 'factory: the resumed run (a custom send_follow_up)' },
-  { key: 'lib/dispatch-entrance.js | finalizePrompt | provisionResumeCredential', count: 1, origin: 'dispatch', run: 'factory: the row\'s own run (stage follow-up) or the resumed run (custom resume)' },
-  { key: 'lib/dispatch-entrance.js | finalizePrompt | attachProxyContext', count: 1, origin: 'dispatch', run: 'factory: the launched row\'s own run, none for a kind that starts no run' },
-  { key: 'lib/follow-up-dispatch.js | finalizePrompt | provisionResumeCredential', count: 1, origin: 'dispatch', run: 'factory: the row\'s own run or the resumed run' },
-  { key: 'routes/workspace-api-feedback.js | finalizePrompt | attachProxyContext', count: 2, origin: 'dispatch', run: 'factory: triage starts a run (its own id); autopilot takes none (kind autopilot, no passId passed)' },
-  { key: 'routes/collective.js | finalizePrompt | attachProxyContext', count: 1, origin: 'dispatch', run: 'none: a collective participant is kind custom and starts no run' },
-  { key: 'routes/collective.js | finalizePrompt | provisionBootstrapToken', count: 1, origin: 'dispatch', run: 'none: as the attach above' },
+  { key: 'lib/chat-tools.js | finalizePrompt | provisionResumeCredential', count: 1, origin: 'dispatch', run: 'factory: the resumed run (a custom send_follow_up)', madeBy: 'run' },
+  { key: 'lib/dispatch-entrance.js | finalizePrompt | provisionResumeCredential', count: 1, origin: 'dispatch', run: 'factory: the row\'s own run (stage follow-up) or the resumed run (custom resume)', madeBy: 'run' },
+  { key: 'lib/dispatch-entrance.js | finalizePrompt | attachProxyContext', count: 1, origin: 'dispatch', run: 'factory: the launched row\'s own run, none for a kind that starts no run', madeBy: 'run' },
+  { key: 'lib/follow-up-dispatch.js | finalizePrompt | provisionResumeCredential', count: 1, origin: 'dispatch', run: 'factory: the row\'s own run or the resumed run', madeBy: 'run' },
+  { key: 'routes/workspace-api-feedback.js | finalizePrompt | attachProxyContext', count: 2, origin: 'dispatch', run: 'factory: triage starts a run (its own id); autopilot takes none (kind autopilot, no passId passed)', madeBy: 'run' },
+  { key: 'routes/collective.js | finalizePrompt | attachProxyContext', count: 1, origin: 'dispatch', run: 'none: a collective participant is kind custom and starts no run', madeBy: 'run' },
+  { key: 'routes/collective.js | finalizePrompt | provisionBootstrapToken', count: 1, origin: 'dispatch', run: 'none: as the attach above', madeBy: 'run' },
   // The helpers and the preamble's mints (lib/proxy-preamble.js). They take `passId` from their caller.
-  { key: 'lib/proxy-preamble.js | provisionBootstrapToken | createToken', count: 1, origin: 'dispatch', run: 'param: the passId its caller passed (none by default)' },
-  { key: 'lib/proxy-preamble.js | provisionBootstrapToken | mintGrantBootstrap', count: 1, origin: 'dispatch', run: 'param: the passId its caller passed (none by default)' },
-  { key: 'lib/proxy-preamble.js | attachProxyContext | provisionBootstrapToken', count: 1, origin: 'dispatch', run: 'internal: attachProxyContext\'s passId' },
-  { key: 'lib/proxy-preamble.js | provisionResumeCredential | attachProxyContext', count: 2, origin: 'dispatch', run: 'internal: provisionResumeCredential\'s passId' },
-  { key: 'lib/proxy-preamble.js | provisionResumeCredential | provisionBootstrapToken', count: 2, origin: 'dispatch', run: 'internal: provisionResumeCredential\'s passId' },
+  { key: 'lib/proxy-preamble.js | provisionBootstrapToken | createToken', count: 1, origin: 'dispatch', run: 'param: the passId its caller passed (none by default)', madeBy: 'run' },
+  { key: 'lib/proxy-preamble.js | provisionBootstrapToken | mintGrantBootstrap', count: 1, origin: 'dispatch', run: 'param: the passId its caller passed (none by default)', madeBy: 'run' },
+  { key: 'lib/proxy-preamble.js | attachProxyContext | provisionBootstrapToken', count: 1, origin: 'dispatch', run: 'internal: attachProxyContext\'s passId', madeBy: 'run' },
+  { key: 'lib/proxy-preamble.js | provisionResumeCredential | attachProxyContext', count: 2, origin: 'dispatch', run: 'internal: provisionResumeCredential\'s passId', madeBy: 'run' },
+  { key: 'lib/proxy-preamble.js | provisionResumeCredential | provisionBootstrapToken', count: 2, origin: 'dispatch', run: 'internal: provisionResumeCredential\'s passId', madeBy: 'run' },
   // The wake: the credential is filed under the parent session's run (stampForWakeParent), as the wake row is.
-  { key: 'lib/wake-credential.js | buildWakeCredentialProvisioner | provisionResumeCredential', count: 1, origin: 'dispatch', run: 'the resumed parent session\'s run (stampForWakeParent)' },
+  { key: 'lib/wake-credential.js | buildWakeCredentialProvisioner | provisionResumeCredential', count: 1, origin: 'dispatch', run: 'the resumed parent session\'s run (stampForWakeParent)', madeBy: 'run' },
   // The runner's refire broker (routes/dispatch.js): the refired row's run, or none for a refire with no row.
-  { key: 'routes/dispatch.js | createDispatchRoutes | provisionResumeCredential', count: 1, origin: 'dispatch', run: 'the refired row\'s run (stampFromRow)' },
-  { key: 'routes/dispatch.js | createDispatchRoutes | createToken', count: 1, origin: 'dispatch', run: 'the named row\'s run (stampForItem); none without an itemId' },
+  { key: 'routes/dispatch.js | createDispatchRoutes | provisionResumeCredential', count: 1, origin: 'dispatch', run: 'the refired row\'s run (stampFromRow)', madeBy: 'run' },
+  { key: 'routes/dispatch.js | createDispatchRoutes | createToken', count: 1, origin: 'dispatch', run: 'the named row\'s run (stampForItem); none without an itemId', madeBy: 'run' },
   // The person's own mints: the owner's runner and agent copies, the tokens page, and the test seams. They act as the
   // person (lib/stage-writes.js personMint), so no run is carried.
-  { key: 'routes/proxy-tokens-admin.js | createTokensAdminRoutes | mintGrantBootstrap', count: 1, origin: 'person', run: 'none: a person\'s credential' },
-  { key: 'routes/proxy-tokens-admin.js | createTokensAdminRoutes | createToken', count: 1, origin: 'person', run: 'none: a person\'s credential' },
-  { key: 'routes/test.js | seedRunnerKey | mintGrantBootstrap', count: 1, origin: 'person', run: 'none: a test seam acting as the owner' },
-  { key: 'routes/test.js | createTestRoutes | createToken', count: 1, origin: 'person', run: 'none: a test seam acting as the session account' }
+  { key: 'routes/proxy-tokens-admin.js | createTokensAdminRoutes | mintGrantBootstrap', count: 1, origin: 'person', run: 'none: a person\'s credential', madeBy: 'copy' },
+  { key: 'routes/proxy-tokens-admin.js | createTokensAdminRoutes | createToken', count: 1, origin: 'person', run: 'none: a person\'s credential', madeBy: 'hand or copy' },
+  { key: 'routes/test.js | seedRunnerKey | mintGrantBootstrap', count: 1, origin: 'person', run: 'none: a test seam acting as the owner', madeBy: 'copy' },
+  { key: 'routes/test.js | createTestRoutes | createToken', count: 1, origin: 'person', run: 'none: a test seam acting as the session account', madeBy: 'hand or copy' }
 ];
 
 /**
@@ -172,6 +176,19 @@ describe('LIN-4492: every credential mint call is classified by origin and run',
     for (const row of SITE_TABLE) {
       assert.ok(['dispatch', 'person'].includes(row.origin), row.key);
       assert.ok(typeof row.run === 'string' && row.run.length > 0, row.key);
+    }
+  });
+
+  test('LIN-4699: every row names its Agent access group, and it agrees with madeByOf for its origin', () => {
+    for (const row of SITE_TABLE) {
+      assert.ok(['run', 'copy', 'hand or copy'].includes(row.madeBy), `${row.key}: madeBy`);
+      assert.equal(row.madeBy === 'run', row.origin === 'dispatch', `${row.key}: a run key is exactly a dispatch mint`);
+      const shapes = row.madeBy === 'run' ? [{ origin: 'dispatch' }, { origin: 'dispatch', kind: 'bootstrap' }]
+        : row.madeBy === 'copy' ? [{ origin: 'person', kind: 'bootstrap', grants: ['dispatch'] }]
+          : [{ origin: 'person', kind: 'standard' }, { origin: 'person', kind: 'bootstrap' }];
+      for (const shape of shapes) {
+        assert.ok(row.madeBy.split(' or ').includes(madeByOf(shape)), `${row.key}: ${JSON.stringify(shape)} -> ${madeByOf(shape)}`);
+      }
     }
   });
 

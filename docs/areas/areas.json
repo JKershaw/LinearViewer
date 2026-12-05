@@ -44,6 +44,7 @@
         "^lib/dispatch-tokens\\.js$",
         "^lib/harbour-feedback-tokens\\.js$",
         "^lib/harbour-token-format\\.js$",
+        "^lib/key-words\\.js$",
         "^lib/proxy-(?!fetch\\.js$)[^/]*\\.js$",
         "^lib/require-grant\\.js$",
         "^lib/settings-keys\\.js$",

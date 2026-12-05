@@ -20,7 +20,7 @@
 //
 // Vacuous, because with the FAB deleted there is no visible fixed element left
 // on these pages — `.feedback-popup` is `hidden`, `.queue-panel` /
-// `.nav-dropdown-overlay` / `.token-modal` are `display: none`, and
+// `.nav-dropdown-overlay` are `display: none`, and
 // `.toast-container` is created lazily on first toast. The candidate set was
 // EMPTY, so every sweep would have passed identically if this function's body
 // were `return []`. That is precisely the LIN-2252 no-op shape this whole

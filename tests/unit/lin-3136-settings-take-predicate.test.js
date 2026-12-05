@@ -9,7 +9,8 @@
  * tests/unit/lin-3131-runner-settings-render.test.js) with `['dispatch']`
  * fixtures:
  *  - a `['dispatch']` working token and an unconsumed `['dispatch']` bootstrap
- *    stay in the ordinary list (and its count), marked `+dispatch`;
+ *    stay in the ordinary list, marked as able to start runs (LIN-4699 groups
+ *    them by who made them, and the sidebar count leaves them out);
  *  - a CONSUMED `['dispatch']` bootstrap is hidden from the ordinary list:
  *    revoking it would revoke its whole lineage, including a running
  *    autopilot's live working token (the runner group hides spent bootstraps
@@ -57,14 +58,14 @@ describe('LIN-3136 S7 (moved by LIN-3846) — runner rows are the take holders o
   test('[dispatch] tokens are not runner keys; [take, dispatch] still are', () => {
     const rows = list(fixtures());
     assert.equal(kindOf(rows, 'runner-work'), 'Claude Code runner key');
-    for (const id of ['decl-work', 'driver-waiting']) assert.equal(kindOf(rows, id), 'Can start runs');
+    for (const id of ['decl-work', 'driver-waiting']) assert.equal(kindOf(rows, id), 'Read, update and start runs');
   });
 
   test('a dispatch-only working token and an unconsumed driver bootstrap are listed, marked as able to start runs', () => {
     const rows = list(fixtures());
     assert.equal(kindOf(rows, 'plain-1'), 'Read');
-    assert.equal(kindOf(rows, 'decl-work'), 'Can start runs');
-    assert.equal(kindOf(rows, 'driver-waiting'), 'Can start runs');
+    assert.equal(kindOf(rows, 'decl-work'), 'Read, update and start runs');
+    assert.equal(kindOf(rows, 'driver-waiting'), 'Read, update and start runs');
   });
 
   test('LIN-3491: an agent-prompt-dispatch token lists as a key that can start runs', () => {
@@ -74,7 +75,7 @@ describe('LIN-3136 S7 (moved by LIN-3846) — runner rows are the take holders o
       consumed: false, hasOwner: true, grants: ['dispatch'], parentTokenId: 'agent-boot', createdAt: iso(now - 1000),
       lastUsedAt: null, expiresAt: iso(now + 47 * 3600e3)
     }]);
-    assert.equal(kindOf(rows, 'agent-work'), 'Can start runs');
+    assert.equal(kindOf(rows, 'agent-work'), 'Read, update and start runs');
   });
 
   test('a consumed grant-bearing bootstrap is hidden (its revoke would kill the live lineage)', () => {

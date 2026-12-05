@@ -24,12 +24,12 @@ clearing one is owner-only (LIN-3409). There is still no deep-health endpoint (L
 3. **Request a workspace halt (LIN-2994).** `POST /api/proxy/dispatch/halt` with body
    `{"mode":"pause"}` (or `"stop"`) records a halt that the next poll carries and the
    runner honors (`pause` takes no fresh items; `stop` also sweeps). It needs a
-   read-write proxy token **the workspace owner minted on the Proxy page** — **mint one before
+   read-write proxy token **the workspace owner made in Settings › Agent access › New key** — **make one before
    an incident**, not during it (see *Halt caveats* below). Halt and resume are
    owner-only (LIN-3409): a member's token gets `403 RUNNER_OWNER_ONLY`, and any other
-   grant-less token (a Proxy-page token minted before the workspace id was stamped on it,
+   grant-less token (a hand-made token minted before the workspace id was stamped on it,
    a dispatched-session token, a refire-broker token) gets `409 PROXY_TOKEN_UNBOUND`;
-   mint a new token on the Proxy page, or use the Dispatch page. An owner-check failure answers
+   make a new key in Settings › Agent access › New key, or use the Dispatch page. An owner-check failure answers
    `500`, never `503`. `DELETE /api/proxy/dispatch/halt` **clears the halt** (resume),
    under the same owner-only rule. Mechanism: `routes/proxy-halt.js` (GET, POST,
    DELETE). Full contract:

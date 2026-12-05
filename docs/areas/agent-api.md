@@ -8,8 +8,8 @@ Area notes for `agent-api` in the registry. Format and rules: README.md.
   or the boot seed proved it (`provenCredentials`), or junk bearers get fresh buckets and
   floods reach the token store (LIN-4378). Its numbers are in `lib/proxy-rate-limits.js`, which
   agent text imports; token validity is `rejectionOf` in `lib/proxy-tokens.js` (LIN-4656).
-  Limiters skip under `NODE_ENV=test`; tests flip it off
-  (`tests/unit/lin-4378-proxy-limiter-per-credential.test.js`).
+  Limiters skip under `NODE_ENV=test`;
+  `tests/unit/lin-4378-proxy-limiter-per-credential.test.js` flips it off.
 - `revokeToken` (`lib/proxy-tokens.js`) deletes any token's whole lineage: no cleanup may drop a root while
   a child lives. A refused exchange has one 401 body; the workspace log never holds an address (LIN-4689).
 - A recommend surface must not offer what the verb refuses: a rule for recommend-and-dispatch
@@ -19,22 +19,19 @@ Area notes for `agent-api` in the registry. Format and rules: README.md.
   never the recommendation context (LIN-4392).
 - `/cost/:identifier` (`routes/proxy-compute.js`) is pinned by frozen baselines. A change to its window or shape
   moves `tests/fixtures/cost-replay/expected-changes.json` (W9 checks paths, not values, so pin moved values in
-  `tests/unit/cost-read.test.js`), `tests/fixtures/cost-replay/goldens-lin4197.json` (amend its header with the
-  reason; record with `tests/fixtures/cost-replay/record-lin4197.mjs`) and the `docs/passage-runner-prompt.md` drift
+  `tests/unit/cost-read.test.js`), `tests/fixtures/cost-replay/goldens-lin4197.json` (its header says why; recorder `tests/fixtures/cost-replay/record-lin4197.mjs`) and the `docs/passage-runner-prompt.md` drift
   guard. `tests/fixtures/cost-replay/goldens.json` stays the baseline: re-recording it erases the change list (LIN-4404).
 - A format check on an optional create or PATCH field refuses (400), never gates `present`: as a
-  gate it skipped the value and the write succeeded without it (a Jira key in `parentId` vanished).
+  gate the write succeeded without the value (a Jira key in `parentId` vanished).
   Check presence, then the writable contract, then the format (`routes/proxy-writes.js`, LIN-4451 create, LIN-4452 PATCH).
 - A typed error reaches a caller only if every route catching it maps it, by class before any message
-  test: `refs`/`partial` in the proxy write `SPEC`, each session or feedback catch by hand (LIN-4452: create
-  lanes answered 500), `openRouterFailureOf` in `lib/openrouter-error.js`
-  (OpenRouter's 401 read as `404 Issue not found`, LIN-4615). Pin it at the route boundary
+  test: `refs`/`partial` in the proxy write `SPEC`, each session or feedback catch by hand (LIN-4452: 500s), `openRouterFailureOf` in `lib/openrouter-error.js` (a 401 read as `404 Issue not found`, LIN-4615). Pin it at the route boundary
   (`routes/proxy-writes.js`; `tests/unit/lin-4452-create-lane-envelope.test.js`, `tests/unit/lin-4615-openrouter-error-class.test.js`).
 - Every proxy write mount names its operation: `requireWriteScope('<op>')` for a readWrite route,
   `requireStageWrite('<op>')` for a grant-gated one, with `<op>` in `STAGE_WRITE_OPS`
   (`lib/stage-writes.js`; the gate is `lib/stage-write-gate.js`). A stamped token is refused any
-  operation its allowance does not list, so a route nobody named is refused to a reading
-  stage silently, and an unnamed name throws at mount. A new write route adds its operation
+  operation its allowance does not list: an unnamed route is silently refused to a reading
+  stage, an unknown name throws at mount. A new write route adds its operation
   to that list and a row to `CENSUS` in `tests/unit/lin-4468-stage-write-allowance.test.js`
   (LIN-4468); a ticket write also gives its `tie`. Agent text names an allowance and never
   lists its operations: a prose list beside `TICKET_BOUND_OPS` was a second spelling (LIN-4673).
@@ -48,10 +45,11 @@ Area notes for `agent-api` in the registry. Format and rules: README.md.
 - A proxy token records its `origin` and, for a dispatch token, its `passId`, set at mint and copied once by the
   exchange (LIN-4492). A person's mint goes through `personMint()` (`lib/stage-writes.js`), which the census pins to the tokens
   page and the test seams; a bare `origin: 'person'` is ignored. Find every mint by its call (`tests/unit/lin-4492-mint-census.test.js`):
-  a helper-name search misses a bare `createToken` (LIN-4468).
-  An owner's runner or agent grant copy is a `person` credential acting as the owner: its records are filed
-  `person:<owner>` and its comments are the owner's findings (LIN-4548). `lib/run-lineage.js` `writerOf` is the pure refusal check; the records routes (`routes/proxy-records.js`,
-  LIN-4493) call it, reading the runs from the records store, and a refusal names its reason (403).
+  a helper-name search misses a bare `createToken` (LIN-4468). Who made a key is `madeByOf` (`lib/settings-keys.js`):
+  origin and shape, not grants (LIN-4699). Key-making text names `NEW_KEY_PLACE` (`lib/key-words.js`). An owner's runner or agent grant copy is a `person`
+  credential acting as the owner: filed `person:<owner>`, comments the owner's findings (LIN-4548). `writerOf`
+  (`lib/run-lineage.js`) is the pure refusal check the records routes (`routes/proxy-records.js`, LIN-4493) call; a refusal
+  names its reason (403).
 - The dispatch factory allocates a row's id before finalizing its prompt (LIN-4492, `lib/dispatch-factory.js`); the prompt and
   every credential for the row name it. `addItem` takes that id only as its trusted third argument, never from a body.
 - A new proxy route file adds a row per registration to `tests/unit/proxy-endpoint-inventory-witness.test.js` (LIN-4493).

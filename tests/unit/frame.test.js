@@ -337,7 +337,8 @@ describe('the first pages on the frame', () => {
   test('Connect an agent keeps its body, sheets and scripts, in the frame', () => {
     const html = renderProxyPage('Acme', { urlKey: 'acme', workspaces: WS, featureFlags: OWNER });
     assert.match(html, /<title>Connect an agent · Acme<\/title>/);
-    assert.ok(html.includes('id="proxy-create-token-form"'));
+    assert.ok(html.includes('id="proxy-generate-btn"'), 'the Agent Prompt stays');
+    assert.ok(!html.includes('id="proxy-create-token-form"'), 'LIN-4699: a key is made by hand only in Settings › Agent access');
     for (const sheet of ['/style.css', '/common-actions.css', '/proxy.css', '/frame.css']) assert.ok(html.includes(`href="${sheet}"`), sheet);
     assert.ok(html.indexOf('href="/style.css"') < html.indexOf('href="/proxy.css"') && html.indexOf('href="/proxy.css"') < html.indexOf('href="/frame.css"'));
     assert.match(html, /<script src="\/common.js"><\/script>[\s\S]*<script type="module" src="\/app.js"><\/script>[\s\S]*<script src="\/proxy.js"><\/script>[\s\S]*<script type="module" src="\/frame.js"><\/script>/);

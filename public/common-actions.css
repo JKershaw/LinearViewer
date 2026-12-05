@@ -2,20 +2,15 @@
  * Shared Action Button & Token Styles
  *
  * Reusable components shared across pages: dispatch, proxy, settings, audit.
- * Provides unified button variants and token management UI.
+ * Provides the token label input's placeholder and the ownerless-token flag
+ * (LIN-4699 retired the Proxy page's mint form, and the token modal that only it opened).
  */
 
 /* Action buttons (.action-btn and its tones) live in style.css with the Button (LIN-3889, decision 6). */
 
 /* =============================================================================
-   Token Form
+   Token label input (the text control; LIN-4699 retired the Proxy page's mint form)
    ============================================================================= */
-.token-form {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
 /* `.token-label-input` body and focus: style.css (LIN-3889). */
 
 .token-label-input::placeholder {
@@ -34,122 +29,13 @@
 }
 
 /* =============================================================================
-   Token Created Modal
-   ============================================================================= */
-.token-modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.4);
-  z-index: 999;
-}
-
-.token-modal {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: min(450px, 90vw);
-  background: var(--bg);
-  border: 1px solid var(--faint);
-  border-radius: 4px;
-  box-shadow: var(--shadow-lg);
-  z-index: var(--z-overlay);
-  padding: var(--space-3);
-  font-family: var(--font-content);
-}
-
-.token-modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: var(--space-2h);
-}
-
-.token-modal-header strong {
-  font-size: var(--font-size-base);
-}
-
-.token-modal-close {
-  background: none;
-  border: none;
-  font-size: var(--font-size-lg);
-  color: var(--muted);
-  cursor: pointer;
-  padding: 0 var(--space-1);
-  line-height: 1;
-}
-
-.token-modal-close:hover {
-  color: var(--text);
-}
-
-.token-modal p {
-  font-size: var(--font-size-base);
-  color: var(--muted);
-  margin: 0 0 var(--space-2) 0;
-}
-
-.token-display {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2);
-  background: var(--inset);
-  border: 1px solid var(--faint);
-  border-radius: var(--radius-sm);
-}
-
-.token-value {
-  flex: 1;
-  font-family: var(--font-structural);
-  font-size: var(--font-size-sm);
-  word-break: break-all;
-  color: var(--text);
-}
-
-.token-copy-btn {
-  flex-shrink: 0;
-  padding: var(--space-1) var(--space-2);
-  background: none;
-  border: 1px solid var(--faint);
-  border-radius: var(--radius-sm);
-  font-family: var(--font-content);
-  font-size: var(--font-size-sm);
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.token-copy-btn:hover {
-  border-color: var(--muted);
-  color: var(--text);
-}
-
-.token-usage-hint {
-  margin-top: var(--space-3);
-  padding: var(--space-2);
-  background: var(--inset);
-  border-radius: var(--radius-sm);
-  font-size: var(--font-size-sm);
-  color: var(--muted);
-}
-
-.token-usage-hint code {
-  font-family: var(--font-structural);
-  color: var(--text);
-}
-
-.token-usage-hint-code {
-  margin-top: var(--space-2);
-}
-
-/* =============================================================================
    Toast Notifications
    ============================================================================= */
 .toast-container {
   position: fixed;
   bottom: var(--space-3);
   right: var(--space-3);
-  z-index: 1100; /* above the token modal (1000) */
+  z-index: 1100;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -191,10 +77,6 @@
    Token Responsive
    ============================================================================= */
 @media (max-width: 640px) {
-  .token-form {
-    flex-wrap: wrap;
-  }
-
   .token-label-input {
     min-width: 100%;
   }

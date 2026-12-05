@@ -1,6 +1,6 @@
 /**
  * LIN-4690 (LIN-4675 piece C), the page witness: Settings › Agent access lists each copied
- * token under "Run keys · N", one row per lineage, and its Revoke ends the lineage.
+ * token under "Copied prompts · N" (LIN-4699; it was "Run keys · N"), one row per lineage, and its Revoke ends the lineage.
  *
  * Driven end to end on a REAL MangoDB engine (tests/fixtures/mango-tmpdir.js): copies are
  * minted by the real Copy route, picked up and replayed through the real exchange, the
@@ -10,7 +10,7 @@
  * member.
  *
  * Witnesses (the plan's page test):
- *  1. The row: label, copied at, picked up at, last used, Revoke, under "Run keys · N"
+ *  1. The row: its plain name, copied at, picked up at, last used, Revoke, under "Copied prompts · N"
  *     (the summary row stays, LIN-3890).
  *  2. The address: on the creator's page, absent from another member's page.
  *  3. Not picked up yet: a copy nobody exchanged says so.
@@ -160,23 +160,25 @@ function runKeyRow(html, keyId) {
   return html.slice(open);
 }
 
-describe('LIN-4690 — Settings › Agent access lists each copied token under "Run keys · N"', () => {
+describe('LIN-4690 — Settings › Agent access lists each copied token under "Copied prompts · N"', () => {
   let ctx;
   beforeEach(() => { ctx = newCtx(); });
 
-  test('the row: label, copied, picked up, last used and a Revoke, inside the Run keys summary row', async () => {
+  test('the row: name, copied, picked up, last used and a Revoke, inside the Copied prompts summary row', async () => {
     const c = await copy(ctx);
     const w = await pickUp(ctx, c.token);
     const html = await page(ctx);
-    assert.match(html, /Run keys · 1/, 'the summary row stays (LIN-3890)');
-    const runList = html.slice(html.indexOf('data-testid="settings-keys-run"'));
-    assert.ok(runList.includes(`data-key-id="${w.tokenId}"`), 'the row sits inside the Run keys row');
+    assert.match(html, /Copied prompts · 1/, 'the summary row stays (LIN-3890), named for who made the key (LIN-4699)');
+    const copyList = html.slice(html.indexOf('data-testid="settings-keys-copies"'), html.indexOf('data-testid="settings-keys-runs"'));
+    assert.ok(copyList.includes(`data-key-id="${w.tokenId}"`), 'the row sits inside the Copied prompts row');
     assert.equal(html.split('data-testid="settings-run-key"').length - 1, 1, 'one row for the lineage');
     assert.equal(html.includes(c.tokenId), false, 'the spent copy is not listed');
     const row = runKeyRow(html, w.tokenId);
     assert.ok(row, 'one row for the lineage');
     assert.match(row, /data-testid="settings-run-key"/);
-    assert.match(row, new RegExp(PROMPT_PROXY_LABEL), 'the label');
+    assert.match(row, /Prompt copied from a task/, 'the plain name (LIN-4699)');
+    assert.doesNotMatch(row, new RegExp(PROMPT_PROXY_LABEL), 'never the raw label');
+    assert.match(row, /data-testid="settings-run-key-can"[^>]*>Reads and updates tasks</, 'what it can do');
     assert.match(row, /data-testid="settings-run-key-copied"[^>]*>copied (?:just now|[^<]* ago)/);
     assert.match(row, /data-testid="settings-run-key-pickup"[^>]*>picked up (?:just now|[^<]* ago)/);
     assert.match(row, /data-testid="settings-run-key-used"[^>]*>last used (?:just now|[^<]* ago)/);
@@ -234,6 +236,6 @@ describe('LIN-4690 — Settings › Agent access lists each copied token under "
     assert.equal(await ctx.proxyTokenStore.validateToken(w.token), null, 'the working token no longer validates');
     const after = await page(ctx);
     assert.equal(runKeyRow(after, w.tokenId), null, 'the row is gone');
-    assert.match(after, /Run keys · 0/);
+    assert.match(after, /Copied prompts · 0/);
   });
 });

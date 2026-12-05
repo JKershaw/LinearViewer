@@ -26,7 +26,7 @@ import { renderSettingsPage } from '../lib/render-settings.js';
 import { renderErrorPage } from '../lib/render.js';
 import { AREAS, getArea, settingsAreaUrl, STATE_MAX_LENGTH } from '../lib/settings-areas.js';
 import { FEATURE_DEFAULTS, isValidWorkspaceFeatureKey } from '../lib/feature-defaults.js';
-import { buildKeyList, copyLineageQuery } from '../lib/settings-keys.js';
+import { buildKeyList, copyLineageQuery, isHandAgentKey } from '../lib/settings-keys.js';
 import { takingWorkOf, canTakeWork as canTakeWorkOf } from '../lib/taking-work.js';
 import { readOwnerSeamStatus } from '../lib/workspace-owner.js';
 import { resolveRunnerOwnerRefusal, sendRunnerRefusal } from '../lib/runner-owner-gate.js';
@@ -309,9 +309,10 @@ export function createSettingsRouter(deps) {
       providerBindings,
       modelsSummary,
       haltMode, takingWork,
-      // Person-made live agent keys only: per-run keys are a separate row (LIN-3890), and Simple Dispatcher and
-      // Claude Code runner keys are counted under Taking work, not here (LIN-4698).
-      keyCount: keys.filter(k => !k.run && !k.way).length,
+      // Live agent keys a person made by hand only (LIN-3890's ruling): copies and run keys are their own groups,
+      // read from who made each key (LIN-4699, `madeBy`), and Simple Dispatcher and Claude Code runner keys are
+      // counted under Taking work (LIN-4698). The same predicate the first Agent access group renders.
+      keyCount: keys.filter(isHandAgentKey).length,
       healthProblems: problems.length,
       changeLogCount: changeRows.length,
       featuresOn: Object.keys(FEATURE_DEFAULTS).filter(k => featureFlags[k] ?? FEATURE_DEFAULTS[k]).length + (proxyDefault ? 1 : 0),

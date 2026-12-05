@@ -237,8 +237,9 @@ sudo -u OTHERUSER curl --unix-socket \
 - **Idle re-arm.** Leave the runner idle
   25 minutes. Expect a `wait` exit with
   reason `cap`, and the runner re-arming.
-- **A plain read-write token.** On the
-  Proxy page, make a read-write token.
+- **A plain read-write token.** In
+  Settings › Agent access › New key,
+  make a read-write key.
   Then, on the laptop:
 
 ```sh

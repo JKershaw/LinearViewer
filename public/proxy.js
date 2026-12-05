@@ -1,11 +1,12 @@
 /**
  * Proxy Page Client-Side Logic
  *
- * Handles: token generation, agent prompt creation, event log display. The token
- * lists (ordinary and runner keys) moved to Settings › Agent access (LIN-3846).
+ * Handles: agent prompt creation (each copy mints its own key), event log display. The token
+ * lists (ordinary and runner keys) moved to Settings › Agent access (LIN-3846), and so did
+ * making a key by hand: its New key is the one place (LIN-4699 retired this page's form).
  */
 
-/* global escapeHtml, showModal, toast, api */
+/* global escapeHtml, api */
 
 (function () {
   'use strict';
@@ -15,7 +16,6 @@
   const scopeSelect = document.getElementById('proxy-scope-select');
   const promptOutput = document.getElementById('proxy-prompt-output');
   const generateFeedback = document.getElementById('proxy-generate-feedback');
-  const createTokenForm = document.getElementById('proxy-create-token-form');
   const eventsList = document.querySelector('.proxy-events-list');
   const eventsCollapsible = document.getElementById('proxy-events-collapsible');
   const eventsCount = document.getElementById('proxy-events-count');
@@ -26,7 +26,7 @@
   const eventsNextBtn = eventsPager?.querySelector('.proxy-events-next');
   const refreshBtn = document.querySelector('.proxy-events-refresh');
 
-  const urlKey = createTokenForm?.dataset?.urlKey || generateBtn?.closest('[data-url-key]')?.dataset?.urlKey;
+  const urlKey = generateBtn?.closest('[data-url-key]')?.dataset?.urlKey;
   if (!urlKey) return;
 
   const apiBase = `/workspace/${encodeURIComponent(urlKey)}/api/proxy`;
@@ -164,35 +164,6 @@ curl -H "Authorization: Bearer <WORKING_TOKEN>" ${instructionsUrl}
 This will return all available endpoints with examples. Your token scope is: ${scope}.${enqueueNote}`;
   }
 
-  // =========================================================================
-  // Token Management
-  // =========================================================================
-
-  if (createTokenForm) {
-    createTokenForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const formData = new FormData(createTokenForm);
-      const label = formData.get('label') || 'default';
-      const scope = formData.get('scope') || 'read';
-
-      try {
-        // on401:false — failure is reported by the catch's toast; keep that path
-        // rather than redirecting.
-        const data = await window.api(`${apiBase}/tokens`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ label, scope }),
-          on401: false
-        });
-        showTokenModal(data.token, data.label, data.scope);
-        createTokenForm.reset();
-
-      } catch (err) {
-        toast('Failed to create token: ' + err.message, { type: 'error' });
-      }
-    });
-  }
-
   // Hand-emits the shipped `.status-pill` dot markup (public/style.css) — the
   // client can't import the server `renderStatusPill` primitive, so it mirrors
   // its class contract per the Phase-B seam (swipe.js/swim.js precedent).
@@ -200,35 +171,6 @@ This will return all available endpoints with examples. Your token scope is: ${s
     return `<span class="status-pill status-pill--dot status-pill--${state}">` +
       '<span class="status-pill__dot" aria-hidden="true"></span>' +
       `<span class="status-pill__label">${escapeHtml(String(label))}</span></span>`;
-  }
-
-  function showTokenModal(token, label, scope) {
-    const bodyHtml = `
-      <p>Save this token now — it cannot be retrieved later.</p>
-      <div class="token-display">
-        <span class="token-value">${escapeHtml(token)}</span>
-        <button class="token-copy-btn">copy</button>
-      </div>
-      <div class="token-usage-hint">
-        <div>Label: ${escapeHtml(label)} · Scope: ${escapeHtml(scope)}</div>
-        <div class="token-usage-hint-code">
-          <code>curl -H "Authorization: Bearer ${escapeHtml(token)}" ${escapeHtml(baseUrl)}/api/proxy/me</code>
-        </div>
-      </div>`;
-
-    const { modal } = showModal({ className: 'token-modal', title: 'Token Created', bodyHtml });
-
-    // Standardised on the dispatch copy-revert behaviour (was: stuck on "copied!").
-    const copyBtn = modal.querySelector('.token-copy-btn');
-    copyBtn.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(token);
-        copyBtn.textContent = 'copied!';
-      } catch {
-        copyBtn.textContent = 'failed';
-      }
-      setTimeout(() => { copyBtn.textContent = 'copy'; }, 1500);
-    });
   }
 
   // =========================================================================
