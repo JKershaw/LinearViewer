@@ -203,6 +203,16 @@ or non-bootstrap one) leaves a `401` event in that workspace's event log naming 
 reason, at most one per token per hour, and never the address. An unknown token leaves only a
 rate-limited server log line with the address and a short hash prefix, never the token.
 
+**What the person sees per copy (LIN-4690).** Settings › Agent access lists each copied token
+under "Run keys · N", one row per lineage (the copy until it is picked up, then the working token
+it became): when it was copied, when it was first picked up and from which address, or "not picked
+up yet", its last use across the lineage, a "tried again" flag when a refused exchange named it,
+and Revoke, which ends the lineage. The address goes only to the copy's creator, the workspace
+owner included: `GET /workspace/:urlKey/api/proxy/tokens` returns `exchangedAt` on a row to every
+member and `exchangedFrom` only on rows the signed-in account created (the field is absent, not
+blanked, for anyone else; `ProxyTokenStore.listTokens`). Signing out revokes none of this: keys and
+copied prompts keep working until they expire or are revoked here.
+
 The durable prompt is persisted in the dispatch queue/history, and a bootstrap that has not been
 exchanged yet (for example on a cancelled or expired row) is still live, so session-readable
 responses mask it: `GET /api/proxy/dispatch/{id}/prompt`, the /dispatch list, history, and trim
