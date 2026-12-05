@@ -275,10 +275,6 @@
     "disposition": "registered",
     "holder": "task-done:dashboard"
   },
-  "routes/email-auth.js::emailSendLimiter": {
-    "disposition": "global-only",
-    "exception": "rate-limiters"
-  },
   "routes/provider-auth-routers.js::github": {
     "disposition": "not-state",
     "why": "An auth-route factory in the provider table, not a container; it holds no per-key state of its own (routes/provider-auth-routers.js)."
@@ -330,10 +326,6 @@
   "routes/test.js::yapBuffers": {
     "disposition": "global-only",
     "exception": "yap-buffers"
-  },
-  "routes/workspace.js::workspaceCreationLimiter": {
-    "disposition": "global-only",
-    "exception": "rate-limiters"
   },
   "server.js::_workspaceTitleResolver": {
     "disposition": "not-state",
@@ -510,5 +502,17 @@
   "lib/places.js::byKey": {
     "disposition": "not-state",
     "why": "The place registry's lookup by key and alias (LIN-4562), built once at load from the frozen PLACES and DRILLED lists: the same for every workspace and never written after."
+  },
+  "server.js::workspaceCreationLimiter": {
+    "disposition": "database-backed",
+    "why": "A per-address limiter whose count lives in the shared rate-limit-hits collection (lib/rate-limit-store.js SharedRateLimitStore, LIN-4687), not in process memory; skipped in test mode, so no seed seam needs to reset it."
+  },
+  "server.js::emailSendLimiter": {
+    "disposition": "database-backed",
+    "why": "A per-address limiter whose count lives in the shared rate-limit-hits collection (lib/rate-limit-store.js SharedRateLimitStore, LIN-4687), not in process memory; skipped in test mode, so no seed seam needs to reset it."
+  },
+  "server.js::jiraLinkLimiter": {
+    "disposition": "database-backed",
+    "why": "A per-address limiter whose count lives in the shared rate-limit-hits collection (lib/rate-limit-store.js SharedRateLimitStore, LIN-4687), not in process memory; skipped in test mode, so no seed seam needs to reset it."
   }
 }

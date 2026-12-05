@@ -42,10 +42,13 @@ async function capturingWarn(fn) {
 let harness;
 afterEach(async () => { await harness?.close(); harness = null; });
 
-/** A harness whose limiter never skips and whose nonce clock is `clock.ms`. */
-async function start({ clock = { ms: Date.now() }, limiter = createWorkspaceCreationLimiter({ skip: () => false }) } = {}) {
+/** A harness whose limiter (on the shared store) never skips and whose nonce clock is `clock.ms`. */
+async function start({ clock = { ms: Date.now() }, limiterOptions = { skip: () => false }, replicas = 1, makeStore } = {}) {
   harness = await startWorkspaceNewHarness({
-    routeOptions: { creationLimiter: limiter, nonceSecret: SECRET, now: () => clock.ms },
+    routeOptions: { nonceSecret: SECRET, now: () => clock.ms },
+    limiterOptions,
+    replicas,
+    makeStore,
   });
   return { harness, clock };
 }
@@ -272,11 +275,11 @@ describe('POST /workspace/new: five creations per address per hour, then 429 wri
     const saved = process.env.NODE_ENV;
     try {
       process.env.NODE_ENV = 'test';
-      const { harness: h, clock } = await start({ limiter: createWorkspaceCreationLimiter() });
+      const { harness: h, clock } = await start({ limiterOptions: {} });
       for (let i = 0; i < 6; i++) assertCreated(await create(h, { nonce: nonceAt(clock.ms - 5000) }));
       await harness.close(); harness = null;
       process.env.NODE_ENV = 'development';
-      const { harness: h2, clock: c2 } = await start({ limiter: createWorkspaceCreationLimiter() });
+      const { harness: h2, clock: c2 } = await start({ limiterOptions: {} });
       for (let i = 0; i < 5; i++) assertCreated(await create(h2, { nonce: nonceAt(c2.ms - 5000) }));
       const { result } = await capturingWarn(() => create(h2, { nonce: nonceAt(c2.ms - 5000) }));
       assert.strictEqual(result.status, 429);

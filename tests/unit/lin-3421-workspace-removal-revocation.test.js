@@ -17,6 +17,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MangoClient } from '@jkershaw/mangodb';
 import { createWorkspaceRoutes } from '../../routes/workspace.js';
+import { handlerOnlyLimiter } from '../fixtures/handler-only-limiter.js';
 import { createWorkspaceRemovalRevoker } from '../../lib/workspace-removal-revocation.js';
 import { ProxyTokenStore } from '../../lib/proxy-tokens.js';
 import { DispatchTokenStore } from '../../lib/dispatch-tokens.js';
@@ -76,7 +77,7 @@ describe('workspace removal revokes the removing account\'s artifacts (LIN-3421)
   });
 
   function route() {
-    return getHandler(createWorkspaceRoutes({
+    return getHandler(createWorkspaceRoutes({ creationLimiter: handlerOnlyLimiter,
       ...withResolver(),
       revokeWorkspaceArtifacts: (args) => revoker.revoke(args)
     }));
@@ -237,7 +238,7 @@ describe('workspace removal revokes the removing account\'s artifacts (LIN-3421)
 
   test('without the dependency the route removes as before (nothing extra revoked)', async () => {
     const a = await seed('acct-a');
-    const handler = getHandler(createWorkspaceRoutes({ ...withResolver() }));
+    const handler = getHandler(createWorkspaceRoutes({ creationLimiter: handlerOnlyLimiter, ...withResolver() }));
     await handler({ params: { urlKey: KEY }, session: oneWorkspace('acct-a') }, makeRes());
     assert.ok(await dispatch.validateToken(a.dispatch));
   });

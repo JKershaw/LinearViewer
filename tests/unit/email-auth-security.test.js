@@ -15,7 +15,6 @@ import assert from 'node:assert';
 import { startEmailAuthHarness, tokenFromOutbox, sha256 } from '../fixtures/email-auth-harness.js';
 import { createCaptureTransport, createEmailTransport } from '../../lib/email-transport.js';
 import { EMAIL_SEND_THROTTLE_MAX, MAGIC_LINK_TTL_MS } from '../../lib/email-auth.js';
-import { createEmailSendLimiter } from '../../routes/email-auth.js';
 
 // A capture transport that can be switched to fail, as Resend would on a 5xx.
 function switchableTransport() {
@@ -125,7 +124,7 @@ describe('throttle, expiry, storage', () => {
 describe('per-IP rate limit on send', () => {
   let harness;
   before(async () => {
-    harness = await startEmailAuthHarness({ sendLimiter: createEmailSendLimiter({ skip: () => false }) });
+    harness = await startEmailAuthHarness({ sharedSendLimiter: { skip: () => false } });
   });
   after(async () => { await harness?.close(); });
 
@@ -143,7 +142,7 @@ describe('per-IP rate limit on send', () => {
   test('the default limiter is skipped under NODE_ENV=test (the routes/proxy.js shape), so e2e sends are not capped', async () => {
     const saved = process.env.NODE_ENV;
     process.env.NODE_ENV = 'test';
-    const skipped = await startEmailAuthHarness({ sendLimiter: createEmailSendLimiter() });
+    const skipped = await startEmailAuthHarness({ sharedSendLimiter: {} });
     try {
       for (let i = 0; i < 11; i++) {
         assert.strictEqual((await skipped.browser().requestLink(`skip${i}@x.io`)).status, 200, `send ${i + 1}`);

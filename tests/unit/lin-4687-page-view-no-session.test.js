@@ -21,7 +21,6 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startWorkspaceNewHarness, fromAddress } from '../fixtures/workspace-new-harness.js';
 import { freePort, waitFor } from './helpers/server-boot.js';
-import { createWorkspaceCreationLimiter } from '../../routes/workspace.js';
 import { verifyFormNonce, WORKSPACE_NEW_NONCE_PURPOSE } from '../../lib/form-nonce.js';
 import { renderLoginPage, renderWorkspaceNotFoundPage } from '../../lib/render-pages.js';
 import { renderSwimPage } from '../../lib/render-swim.js';
@@ -55,7 +54,7 @@ describe('a signed-out view of a page carrying the nonce writes no session row',
   test('each GET renders a nonce, makes no session row and sets no cookie; its nonce then creates', async () => {
     harness = await startWorkspaceNewHarness({
       // No nonceSecret: the route resolves the session secret exactly as the renderers do.
-      routeOptions: { creationLimiter: createWorkspaceCreationLimiter({ skip: () => false }) },
+      limiterOptions: { skip: () => false },
       mount: (app) => {
         for (const [path, render] of Object.entries(PAGES)) app.get(path, (req, res) => res.send(render()));
       },

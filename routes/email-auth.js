@@ -27,6 +27,8 @@
  */
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
+import { requireSharedStore, failClosedOnStoreError, unwiredLimiter } from '../lib/rate-limit-store.js';
+import { isTestMode } from '../lib/deployment-mode.js';
 import { createHash, randomBytes } from 'node:crypto';
 import {
   normalizeEmail,
@@ -85,10 +87,13 @@ export function accountHomeRedirect(req, res) {
 }
 
 // Per-IP send limit, the same shape as routes/proxy.js's
-// proxyTokenCreationLimiter. Module scope, so its budget is process-global
-// across router instances.
-export function createEmailSendLimiter({ skip = () => process.env.NODE_ENV === 'test' } = {}) {
-  return rateLimit({
+// proxyTokenCreationLimiter. The count lives in `store`, a SharedRateLimitStore
+// every replica reads (lib/rate-limit-store.js, LIN-4687): a per-process count
+// is the budget x the replica count. A missing or per-process store is refused
+// at build time; an unreachable one fails closed with a 503.
+export function createEmailSendLimiter({ store, skip = () => process.env.NODE_ENV === 'test' } = {}) {
+  requireSharedStore(store, 'createEmailSendLimiter');
+  const limiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 10,
     standardHeaders: true,
@@ -100,9 +105,17 @@ export function createEmailSendLimiter({ skip = () => process.env.NODE_ENV === '
       res.status(options.statusCode).send(options.message);
     },
     skip,
+    store,
   });
+  return failClosedOnStoreError(limiter, 'email-send', sendUnavailable);
 }
-export const emailSendLimiter = createEmailSendLimiter();
+
+function sendUnavailable(req, res) {
+  res.status(503).send('Sign-in emails cannot be sent right now, please try again in a moment');
+}
+
+// The default when server.js injects none: never a per-process count.
+const unwiredSendLimiter = unwiredLimiter('email-send', { skip: () => isTestMode(), onUnwired: sendUnavailable });
 
 // The minimum form-to-POST time is skipped under NODE_ENV=test, the same shape
 // as the per-IP limiter above, so e2e sends that fill the form instantly pass.
@@ -137,7 +150,7 @@ function sha256Hex(value) {
  * @param {Object|null} options.transport - from createEmailTransport; null = email sign-in off
  * @param {string|null} [options.linkOrigin] - canonical origin for links in emails (required for a Resend transport); null = the request's own (console/capture only)
  * @param {'on'|'off'|'opt-in'} [options.promptStep='off'] - the S3 provider-user prompt gate (lib/email-availability.js resolvePromptStepMode); the middleware is installed only when transport exists and this isn't 'off'
- * @param {Function} [options.sendLimiter] - defaults to the module-scope per-IP limiter
+ * @param {Function} [options.sendLimiter] - the per-IP limiter, {@link createEmailSendLimiter} over the shared store; `server.js` injects it. Absent, sends pass in test mode and are refused (503) otherwise, never counted per process (LIN-4687)
  * @param {number} [options.minFormMs] - least ms between the form's GET and its send POST (LIN-3771); 0 under NODE_ENV=test
  * @param {number} [options.alarmPerHour] - sends in the rolling hour, across all addresses, at which one warning is logged; nothing is refused (LIN-3789)
  * @param {() => number} [options.now] - clock for nonce ages (tests)
@@ -151,7 +164,7 @@ export function createEmailAuthRoutes({
   transport,
   linkOrigin = null,
   promptStep = 'off',
-  sendLimiter = emailSendLimiter,
+  sendLimiter = unwiredSendLimiter,
   minFormMs = defaultMinFormMs(),
   alarmPerHour = EMAIL_SEND_ALARM_PER_HOUR,
   now = Date.now,

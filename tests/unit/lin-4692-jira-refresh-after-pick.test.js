@@ -33,6 +33,8 @@ import { TokenRefreshError } from '../../lib/token-refresh.js';
 import { withResolver } from './lin-3382-resolver-harness.js';
 import { openedOwnerRows } from './helpers/stored-credentials.js';
 import { seedOAuthState } from '../../lib/oauth-state.js';
+import { SharedRateLimitStore, RATE_LIMIT_HITS_COLLECTION } from '../../lib/rate-limit-store.js';
+import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
 
 const ENV_KEYS = ['JIRA_CLIENT_ID', 'JIRA_CLIENT_SECRET', 'JIRA_REDIRECT_URI', 'CONNECTION_BACKED_WRITES'];
 const SITE_A = { id: 'cid-a', url: 'https://a.atlassian.net', name: 'A' };
@@ -314,8 +316,15 @@ describe('LIN-4692 — per-address limiter on POST /auth/jira/link', () => {
   let baseUrl;
   let currentApp = null;
   const realFetch = globalThis.fetch;
+  // LIN-4687: the limiter counts in the shared store; each limiter gets a fresh database, so a fresh budget.
+  const mango = createMangoTmpdir('lin-4692-link-limiter-');
+  const sharedLinkLimiter = (options = {}) => createJiraLinkLimiter({
+    ...options,
+    store: new SharedRateLimitStore({ collection: mango.freshDb().collection(RATE_LIMIT_HITS_COLLECTION), secret: 'lin-4692-secret', prefix: 'jira-link' }),
+  });
 
   before(async () => {
+    await mango.connect();
     const root = express();
     root.use((req, res, next) => (currentApp ? currentApp(req, res, next) : next()));
     await new Promise(resolve => { server = root.listen(0, '127.0.0.1', resolve); });
@@ -324,6 +333,7 @@ describe('LIN-4692 — per-address limiter on POST /auth/jira/link', () => {
   after(async () => {
     server.closeAllConnections?.();
     await new Promise(resolve => server.close(resolve));
+    await mango.close();
   });
 
   /** A signed-in session on workspace `acme`, so every POST reaches the probe. */
@@ -375,7 +385,7 @@ describe('LIN-4692 — per-address limiter on POST /auth/jira/link', () => {
   })
 
   test(`the ${JIRA_LINK_LIMIT + 1}th POST from one address in the window is 429 and never reaches validateCredential`, async () => {
-    const { app, probes } = makeApp({ linkLimiter: createJiraLinkLimiter({ skip: () => false }) });
+    const { app, probes } = makeApp({ linkLimiter: sharedLinkLimiter({ skip: () => false }) });
     const first = await post(app, '203.0.113.7', JIRA_LINK_LIMIT);
     assert.deepEqual(first, Array(JIRA_LINK_LIMIT).fill(400), 'the first ten reach the probe (and fail it)');
     assert.equal(probes.length, JIRA_LINK_LIMIT);
@@ -385,25 +395,32 @@ describe('LIN-4692 — per-address limiter on POST /auth/jira/link', () => {
   });
 
   test('a different address keeps its own budget', async () => {
-    const { app, probes } = makeApp({ linkLimiter: createJiraLinkLimiter({ skip: () => false }) });
+    const { app, probes } = makeApp({ linkLimiter: sharedLinkLimiter({ skip: () => false }) });
     await post(app, '203.0.113.7', JIRA_LINK_LIMIT + 1);
     const [other] = await post(app, '198.51.100.9');
     assert.equal(other, 400, 'not 429: another address is not limited');
     assert.equal(probes.length, JIRA_LINK_LIMIT + 1);
   });
 
-  test('the DEFAULT limiter is per router instance: a second router does not share the first one\'s budget', async () => {
+  test('with no limiter injected, outside test mode the link is refused (503) before the probe: never a per-process count (LIN-4687)', async () => {
     const saved = process.env.NODE_ENV;
+    const errors = [];
+    const originalError = console.error;
     process.env.NODE_ENV = 'development';
+    console.error = (...args) => errors.push(args.join(' '));
     try {
-      const one = makeApp();
-      const statuses = await post(one.app, '203.0.113.7', JIRA_LINK_LIMIT + 1);
-      assert.equal(statuses.at(-1), 429, 'premise: the default limiter is on outside NODE_ENV=test');
-      const two = makeApp();
-      assert.deepEqual(await post(two.app, '203.0.113.7'), [400], 'a fresh router starts with a fresh budget');
+      const { app, probes } = makeApp();
+      assert.deepEqual(await post(app, '203.0.113.7', 2), [503, 503]);
+      assert.equal(probes.length, 0, 'the refusal never reached provider.validateCredential');
+      assert.ok(errors.some(l => l.includes('[rate-limit] jira-link: no shared limiter injected')), errors.join('\n'));
     } finally {
+      console.error = originalError;
       if (saved === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = saved;
     }
+  });
+
+  test('the factory refuses to build without a shared store', () => {
+    assert.throws(() => createJiraLinkLimiter({ skip: () => false }), /needs a shared store/);
   });
 
   test('the default limiter is skipped in test mode (e2e links Jira from one address)', async () => {

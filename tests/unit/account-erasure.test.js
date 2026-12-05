@@ -133,9 +133,10 @@ describe('INVENTORY completeness (Done-when 5)', () => {
   // universe reads every `*_COLLECTION` constant under lib/, and it was the one INVENTORY name the old guard
   // could not see. Bump only when a collection is added, with its ticket here, never to make a drift pass.
   // LIN-4661 moves the bound 62 -> 63: credential-key-check (lib/credential-key-canary.js, a `leave` row).
-  test('the universe is the 63 names the derived rule gives (funnel-events retired by LIN-3632 is not in it)', () => {
+  // LIN-4687 moves the bound 63 -> 64: rate-limit-hits (lib/rate-limit-store.js, a `leave` row).
+  test('the universe is the 64 names the derived rule gives (funnel-events retired by LIN-3632 is not in it)', () => {
     const universe = collectionUniverse();
-    assert.strictEqual(universe.size, 63);
+    assert.strictEqual(universe.size, 64);
     assert.ok(!universe.has('funnel-events'));
     assert.ok(!INVENTORY.some((r) => r.collection === 'funnel-events'), 'LIN-3632: no lib module may name the retired collection');
   });

@@ -185,7 +185,9 @@ const COLLECTION_CLASSES = {
   'account-merge-events': 'N', 'account-workspaces': 'N', 'accounts': 'N', 'free-tier-usage': 'N',
   'harbour-feedback-tokens': 'N', 'scheduler-locks': 'N', 'email-magic-links': 'N', 'shares': 'N',
   // LIN-4661: the credential key canary, one key-check document.
-  'credential-key-check': 'N'
+  'credential-key-check': 'N',
+  // LIN-4687: the shared rate-limit count, keyed by an HMAC of an address (lib/rate-limit-store.js).
+  'rate-limit-hits': 'N'
 };
 
 describe('class guard: every collection is classified', () => {

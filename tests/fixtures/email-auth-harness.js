@@ -39,7 +39,8 @@ import { ConnectionStore } from '../../lib/connection-store.js';
 import { establishAccount } from '../../lib/account-session.js';
 import { MagicLinkStore, MAGIC_LINK_COLLECTION } from '../../lib/email-auth.js';
 import { createCaptureTransport } from '../../lib/email-transport.js';
-import { createEmailAuthRoutes } from '../../routes/email-auth.js';
+import { createEmailAuthRoutes, createEmailSendLimiter } from '../../routes/email-auth.js';
+import { SharedRateLimitStore, RATE_LIMIT_HITS_COLLECTION } from '../../lib/rate-limit-store.js';
 import { createAccountMergeRoutes } from '../../routes/account-merge.js';
 
 export const sha256 = value => createHash('sha256').update(value).digest('hex');
@@ -48,6 +49,8 @@ export const sha256 = value => createHash('sha256').update(value).digest('hex');
  * @param {Object} [options]
  * @param {Object|null} [options.transport] - defaults to a capture transport; `null` = email off
  * @param {Function} [options.sendLimiter] - defaults to a pass-through (the rate-limit test injects a real one)
+ * @param {Object} [options.sharedSendLimiter] - `createEmailSendLimiter` options (e.g. `{ skip }`): builds the real
+ *   limiter over the shared store on this harness's database, as `server.js` does (LIN-4687); replaces `sendLimiter`
  * @param {{ms: number}} [options.storeClock] - drives MagicLinkStore expiry
  * @param {{ms: number}} [options.nonceClock] - drives the routes' nonce ages
  * @param {string|null} [options.linkOrigin] - the configured origin for emailed links
@@ -58,7 +61,7 @@ export const sha256 = value => createHash('sha256').update(value).digest('hex');
  *   email router so a test can compose another REAL router (e.g. the Linear OAuth
  *   callback for the S3-4 end-to-end re-proof witness) over the same real session.
  */
-export async function startEmailAuthHarness({ transport = createCaptureTransport(), sendLimiter = (req, res, next) => next(), storeClock, nonceClock, linkOrigin = null, promptStep = 'off', minFormMs = 0, alarmPerHour = Infinity, mount } = {}) {
+export async function startEmailAuthHarness({ transport = createCaptureTransport(), sendLimiter = (req, res, next) => next(), sharedSendLimiter = null, storeClock, nonceClock, linkOrigin = null, promptStep = 'off', minFormMs = 0, alarmPerHour = Infinity, mount } = {}) {
   const dbDir = mkdtempSync(join(tmpdir(), 'email-auth-harness-'));
   const client = new MangoClient(dbDir);
   await client.connect();
@@ -76,6 +79,13 @@ export async function startEmailAuthHarness({ transport = createCaptureTransport
       ...(storeClock ? { now: () => new Date(storeClock.ms) } : {}),
     }),
   };
+
+  if (sharedSendLimiter) {
+    sendLimiter = createEmailSendLimiter({
+      ...sharedSendLimiter,
+      store: new SharedRateLimitStore({ collection: db.collection(RATE_LIMIT_HITS_COLLECTION), secret: 'email-auth-harness-secret', prefix: 'email-send' }),
+    });
+  }
 
   const app = express();
   app.use(express.urlencoded({ extended: false }));

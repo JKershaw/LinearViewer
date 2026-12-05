@@ -54,6 +54,8 @@ describe('code-shape area map placement (LIN-3729)', () => {
     assert.strictEqual(areaOf('lib/guest-task-path.js'), 'Auth, accounts & workspaces');
     // LIN-4683: the public list and the signed-out gate sit beside the exemption predicate, not in the ^lib/ catch-all.
     assert.strictEqual(areaOf('lib/public-routes.js'), 'Auth, accounts & workspaces');
+    // LIN-4687: the shared rate-limit store sits with the signed-out doors it guards, not in the ^lib/ catch-all.
+    assert.strictEqual(areaOf('lib/rate-limit-store.js'), 'Auth, accounts & workspaces');
     assert.strictEqual(areaOf('lib/vendor-assets.js'), 'Platform & plumbing'); // LIN-3787
   });
 
