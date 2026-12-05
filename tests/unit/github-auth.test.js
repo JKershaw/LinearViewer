@@ -1209,11 +1209,51 @@ describe('GitHub auth routes', () => {
     await handler({ body: { repo: 'octocat/hello-world' }, session }, res);
 
     assert.equal(res.statusCode, 409);
-    assert.match(res.body, /Account Conflict/);
+    // LIN-4704: the join, not the dead end; this session is not freshly proven, so it is the join's re-auth step.
+    assert.doesNotMatch(res.body, /Account Conflict/);
+    assert.match(res.body, /Sign in again to confirm/);
+    assert.equal(session.pendingMerge, undefined, 'no offer while the live account is stale');
     assert.equal(existing.bindings.length, 1, 'no new binding written');
     // LIN-2300: a MERGEABLE conflict must NOT clear session.accountId — it is
-    // needed by the merge-confirm flow this 409 dead-ends into today (LIN-2304).
+    // needed by the merge-confirm flow this 409 leads to (LIN-2304, LIN-4704).
     assert.equal(session.accountId, myAccount._id, 'session.accountId preserved on a mergeable conflict');
+  });
+
+  // LIN-4704: the returning account-container arm offers the join to a freshly signed-in live account, and writes
+  // nothing first: the offer carries a copy of the container with the binding linked, the live one is untouched.
+  test('POST link (new, existing container) offers the join to a FRESH live account and writes nothing before confirm (LIN-4704)', async () => {
+    const { accountStore, accountWorkspaceStore } = freshAccountStores();
+    const otherAccount = await accountStore.createAccount();
+    await accountStore.linkIdentity(otherAccount._id, 'github', 'human-42', {});
+    const myAccount = await accountStore.createAccount();
+    const router = createGitHubAuthRoutes({ ...withResolver(), provider: fakeProvider(), accountStore, accountWorkspaceStore });
+    const handler = getHandler(router, 'post', '/auth/github/link');
+    const res = makeRes();
+    const existing = { id: 'github:42', name: 'octocat', urlKey: 'gh-42', provider: 'github', bindings: [{ provider: 'github', scope: 'octocat/hello-world', credentials: { token: 'gho_token' } }] };
+    const before = JSON.stringify(existing);
+    const session = makeSession({
+      accountId: myAccount._id,
+      identityAuthenticatedAt: Date.now(),
+      githubHumanId: 'human-42',
+      githubPending: { token: 'ghs_inst', mode: 'new', login: 'octocat', userId: '42', installationId: '99', tokenExpiresAt: '2026-06-25T20:00:00Z' },
+      workspaces: [existing],
+    });
+    await handler({ body: { repo: 'octocat/hello-world' }, session }, res);
+
+    assert.equal(res.statusCode, 409);
+    assert.match(res.body, /data-testid="merge-confirm-page"/, 'the join, not the dead end');
+    assert.match(res.body, /This GitHub account/);
+    const pending = session.pendingMerge;
+    assert.equal(pending.canonicalAccountId, myAccount._id);
+    assert.equal(pending.mergedAccountId, otherAccount._id);
+    assert.equal(pending.provider, 'github');
+    assert.equal(pending.mode, 'new');
+    assert.equal(pending.returnUrlKey, 'gh-42');
+    assert.equal(pending.refreshToken, null, 'GitHub-family carry no refresh token');
+    assert.equal(pending.workspace.bindings.find(b => b.provider === 'github' && b.scope === 'octocat/hello-world').credentials.token, 'ghs_inst', 'the offer carries the arriving binding');
+    assert.equal(JSON.stringify(existing), before, 'the live container is untouched before confirm');
+    assert.strictEqual((await accountStore.getAccount(otherAccount._id)).mergedInto, undefined, 'no merge before confirm');
+    assert.strictEqual((await accountStore.getAccount(myAccount._id)).identities.length, 0, 'no identity linked before confirm');
   });
 
   // LIN-2300 close-out — same-session self-heal: an unknown-account 409 on
@@ -1589,7 +1629,10 @@ describe('GitHub auth routes', () => {
     await handler({ body: { repo: 'octocat/hello-world' }, session }, res);
 
     assert.equal(res.statusCode, 409);
-    assert.match(res.body, /Account Conflict/);
+    // LIN-4704: the join, not the dead end; this session is not freshly proven, so it is the join's re-auth step.
+    assert.doesNotMatch(res.body, /Account Conflict/);
+    assert.match(res.body, /Sign in again to confirm/);
+    assert.equal(session.pendingMerge, undefined, 'no offer while the live account is stale');
     // No binding written, no pending cleared — the sign-in did not complete.
     assert.equal(linearWs.bindings, undefined);
     assert.ok(session.githubPending, 'pending NOT cleared on conflict');
@@ -1597,7 +1640,7 @@ describe('GitHub auth routes', () => {
     assert.strictEqual((await accountStore.getAccount(otherAccount._id)).identities.length, 1);
     assert.strictEqual((await accountStore.getAccount(myAccount._id)).identities.length, 0);
     // LIN-2300: a MERGEABLE conflict must NOT clear session.accountId — it is
-    // needed by the merge-confirm flow this 409 dead-ends into today (LIN-2304).
+    // needed by the merge-confirm flow this 409 leads to (LIN-2304, LIN-4704).
     assert.equal(session.accountId, myAccount._id, 'session.accountId preserved on a mergeable conflict');
   });
 

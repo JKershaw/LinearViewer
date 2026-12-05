@@ -70,11 +70,11 @@ import {
   oneSourcePerKindMessage,
   lostWorkspacesToCarry,
   carryLostWorkspaces,
+  linkedCopyForMergeOffer,
 } from '../lib/workspace.js'
-import { establishAccount, clearUnresolvableAccountSession, resolveSessionAccount } from '../lib/account-session.js'
+import { establishAccount, resolveSessionAccount } from '../lib/account-session.js'
 import { recordWorkspace } from '../lib/workspace-registry.js'
-import { respondToAccountConflict, reproofUrlForAccount, respondEmailFirst } from '../lib/account-conflict.js'
-import { isEmailFirstRefusal } from '../lib/sign-in-policy.js'
+import { respondToAccountConflict, reproofUrlForAccount } from '../lib/account-conflict.js'
 import { writeConnection } from '../lib/connection-store.js'
 import { isConnectionBacked } from '../lib/connection-binding.js'
 import { convertToConnectionBacked, bindingShapeAt, jiraConnectionHeldByOAuth, CONNECTION_RETRY_TITLE, CONNECTION_RETRY_MESSAGE } from '../lib/connection-credential.js'
@@ -89,6 +89,17 @@ import {
   exchangeJiraCode,
   fetchJiraAccessibleResources,
 } from '../lib/providers/jira/oauth.js'
+
+/**
+ * The OAuth binding credentials a Jira pick links (LIN-1887 Step 5 says why each field is there). One builder, so the
+ * merge offer's copy (LIN-4704) links exactly what the non-conflict add-source path links.
+ * @param {{accessToken: string, expiresIn: number}} pending - `session.jiraPending`
+ * @param {{cloudId: string}} site
+ * @param {number} [tokenExpiresAt] - defaults to the expiry `expires_in` gives
+ */
+function jiraOAuthCredentials(pending, site, tokenExpiresAt = calculateExpiresAt(pending.expiresIn)) {
+  return { token: pending.accessToken, authType: 'oauth', cloudId: site.cloudId, tokenExpiresAt }
+}
 
 const NO_WORKSPACE_MESSAGE = 'Jira can only be added as an additional source on an existing workspace — open Settings on the workspace you want to add it to, then try again.'
 const SIGNED_OUT_MESSAGE = 'Adding Jira with an API token needs a signed-in Harbour account. Sign in, then add Jira from Settings on the workspace you want it on.'
@@ -804,12 +815,18 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
       // canonical id. The pending pick has no such reason to survive either
       // branch.
       abandonPendingPick(req)
-      // LIN-4702: email-only policy, no account in the session (lib/sign-in-policy.js).
-      if (isEmailFirstRefusal(established)) return respondEmailFirst(res, 'Jira')
-      if (!established.conflict) clearUnresolvableAccountSession(req.session)
-      return res.status(409).send(renderErrorPage('Account Conflict', 'This Jira account is already linked to a different Harbour account. Please sign in with that account, or contact support.', {
-        action: 'Go to homepage', actionUrl: '/'
-      }))
+      // LIN-4704: the shared responder, as the `new` arm below and Linear's add-source arm use it. It answers the
+      // email-only refusal first (LIN-4702), keeps the dead-end page and the stale-id clear for a non-mergeable
+      // conflict (LIN-2300), and for a mergeable one offers the join. Nothing is linked onto the live container:
+      // the offer carries a detached copy with the Jira binding linked as below (`linkedCopyForMergeOffer`), so
+      // the access token reaches the session only on confirm, and the refresh token goes to `pendingMerge`, never
+      // staged before the accepted pick (LIN-4692).
+      return respondToAccountConflict({
+        req, res, established, refreshToken, mode: 'add-source', returnUrlKey: workspace.urlKey,
+        workspace: linkedCopyForMergeOffer(workspace, 'jira', site.url, jiraOAuthCredentials(pending, site)),
+        identityLabel: 'Jira', provider: 'jira',
+        reauthUrl: await reproofUrlForAccount(accountStore, req.session.accountId, `/auth/jira/oauth?mode=add-source&workspace=${encodeURIComponent(workspace.urlKey)}`),
+      })
     }
 
     // LIN-3700: record {urlKey -> id, provider} in the registry, best-effort, straight after the refusal blocks and before the bind is persisted (see lib/workspace-registry.js).
@@ -864,12 +881,7 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
     // shapes cannot coexist on one site — `authType` is what stops the merged
     // result from being read as Basic and sending the OAuth access token to the
     // tenant in a Basic header.
-    const oauthCredentials = {
-      token: pending.accessToken,
-      authType: 'oauth',
-      cloudId: site.cloudId,
-      tokenExpiresAt,
-    }
+    const oauthCredentials = jiraOAuthCredentials(pending, site, tokenExpiresAt)
     const priorBinding = bindingShapeAt(workspace, 'jira', site.url)
     linkProvider(workspace, 'jira', site.url, oauthCredentials)
 
@@ -1025,12 +1037,14 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
         // The one 409 that runs no regenerate — the session, and the pending
         // pick in it, both survive this exit unless dropped here.
         abandonPendingPick(req)
-        // LIN-4702: email-only policy, no account in the session (lib/sign-in-policy.js).
-        if (isEmailFirstRefusal(established)) return respondEmailFirst(res, 'Jira')
-        if (!established.conflict) clearUnresolvableAccountSession(req.session)
-        return res.status(409).send(renderErrorPage('Account Conflict', 'This Jira account is already linked to a different Harbour account. Please sign in with that account, or contact support.', {
-          action: 'Go to homepage', actionUrl: '/'
-        }))
+        // LIN-4704: the shared responder, as on the add-source arm above; the offer carries a detached copy of
+        // the live container with this binding linked, so nothing reaches the session before confirm.
+        return respondToAccountConflict({
+          req, res, established, refreshToken, mode: 'new', returnUrlKey: existing.urlKey,
+          workspace: linkedCopyForMergeOffer(existing, 'jira', site.url, credentials),
+          identityLabel: 'Jira', provider: 'jira',
+          reauthUrl: await reproofUrlForAccount(accountStore, req.session.accountId, '/auth/jira/oauth?mode=new'),
+        })
       }
       // LIN-3700: record {urlKey -> id, provider} in the registry, best-effort, straight after the refusal blocks and before the bind is persisted (see lib/workspace-registry.js).
       await recordWorkspace(workspaceStore, existing)

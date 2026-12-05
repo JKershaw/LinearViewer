@@ -161,10 +161,12 @@ export function createAccountMergeRoutes({ accountStore, accountWorkspaceStore, 
       // gate is for the owner-credential write only), so a GitHub/GitHub-Projects
       // merge (which offers no refreshToken) still writes. Runs after both
       // refusal returns above. `pendingMerge` carries no `scope`, so derive it
-      // from the container's SINGLE binding for `pending.provider` (all four
-      // respondToAccountConflict callers pass a freshly-built container with
-      // exactly one binding); if it is not exactly one, skip and log — never
-      // guess (N2).
+      // from the container's SINGLE binding for `pending.provider` (the
+      // `new`-mode callers pass a freshly-built container with exactly one
+      // binding; LIN-4704's add-source and returning-container callers pass a
+      // copy of an existing container, whose one-source-per-kind rule, LIN-3334,
+      // still leaves one binding of that provider); if it is not exactly one,
+      // skip and log — never guess (N2).
       const matches = (pending.workspace.bindings || []).filter(b => b.provider === pending.provider)
       // LIN-3124 PR3 (D2a phase B): the arriving binding becomes connection-backed
       // on the canonical account (after both refusal returns above). The legacy
@@ -194,7 +196,10 @@ export function createAccountMergeRoutes({ accountStore, accountWorkspaceStore, 
         // refreshToken into the offer) from gaining an owner-credential write
         // they never had on their normal sign-in path.
         if (pending.refreshToken) {
-          await persistOwnerCredential(canonicalAccountId, pending.workspace, ownerCredentialStore, pending.refreshToken)
+          // LIN-4704: name the provider. An add-source offer carries an existing container whose active provider
+          // is another kind (Jira added onto a Linear workspace), and the default (`workspace.provider`) would
+          // store Jira's refresh token under Linear's provider and token.
+          await persistOwnerCredential(canonicalAccountId, pending.workspace, ownerCredentialStore, pending.refreshToken, pending.provider)
         }
       }
 

@@ -26,6 +26,7 @@ describe('reproofUrlForAccount (S3-4)', () => {
       if (id === 'email-only') return { _id: id, identities: [{ provider: 'email', scope: 'p@x.io', credentials: {} }] };
       if (id === 'provider') return { _id: id, identities: [{ provider: 'linear', scope: 'v', credentials: {} }] };
       if (id === 'local-only') return { _id: id, identities: [{ provider: 'local', scope: 'w', credentials: {} }] };
+      if (id === 'email-and-provider') return { _id: id, identities: [{ provider: 'email', scope: 'j@x.io', credentials: {} }, { provider: 'linear', scope: 'v', credentials: {} }, { provider: 'github', scope: 'g', credentials: {} }] };
       return null;
     },
     listEmailIdentities: async (id) => {
@@ -46,6 +47,19 @@ describe('reproofUrlForAccount (S3-4)', () => {
     assert.strictEqual(await reproofUrlForAccount(store, 'local-only', '/auth/jira/oauth?mode=new'), '/auth/jira/oauth?mode=new');
     assert.strictEqual(await reproofUrlForAccount(store, null, '/auth/github'), '/auth/github');
     assert.strictEqual(await reproofUrlForAccount(store, 'nope', '/auth/github'), '/auth/github');
+  });
+
+  // LIN-4704: the account email-only sign-in produces once a provider is added (John's: email, Linear, GitHub). The
+  // arriving provider's login proves only the arriving identity, so the default looped; the email re-proof works.
+  test('an account with an email AND provider identities gets the email re-proof route when this server sends sign-in email', async () => {
+    assert.strictEqual(await reproofUrlForAccount(store, 'email-and-provider', '/auth/jira/oauth?mode=new', { emailSignInAvailable: () => true }), EMAIL_REPROOF_URL);
+  });
+
+  test('without an email transport that account keeps the arm\'s URL, and an email-only account keeps the re-proof (unchanged)', async () => {
+    const off = { emailSignInAvailable: () => false };
+    assert.strictEqual(await reproofUrlForAccount(store, 'email-and-provider', '/auth/github', off), '/auth/github');
+    assert.strictEqual(await reproofUrlForAccount(store, 'email-only', '/auth/linear', off), EMAIL_REPROOF_URL);
+    assert.strictEqual(await reproofUrlForAccount(store, 'provider', '/auth/linear', { emailSignInAvailable: () => true }), '/auth/linear', 'no email identity: unchanged (finding-e54e4259)');
   });
 
   test('a store that throws degrades to the default (fails closed to the arm URL)', async () => {
