@@ -44,8 +44,8 @@ import { TOKEN_REFRESH_BUFFER_MS } from '../lib/workspace-token-resolver.js'
 import { resolveKeyOrRespond } from '../lib/workspace-urlkey.js'
 
 /**
- * The two held-capable surfaces (the only providers declaring
- * `listConnectionScopes`). A local map, not a provider import: it selects the
+ * The held-capable surface (GitHub, the only provider declaring
+ * `listConnectionScopes` since LIN-4696 removed the board provider). A local map, not a provider import: it selects the
  * LIN-2820 renderer, the picker form field, the `provider_ok` value, and the
  * heldScopeView -> renderer-row adapter. Copy (display names, scope nouns)
  * always comes from the provider, never from here.
