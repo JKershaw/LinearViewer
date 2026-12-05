@@ -1,7 +1,7 @@
 /**
- * LIN-1892 S2 items 6, 11, 13: the account home (`GET /account`) for a
- * signed-in account with zero workspaces, and the N1 redirect that sends such
- * a session there from `/` and the unauthenticated previews.
+ * LIN-1892 S2 items 6, 11, 13: the account home (`GET /account`), the account
+ * page for every signed-in session since LIN-4701, and the N1 redirect that
+ * sends a session with no workspaces there from `/` and the unauthenticated previews.
  *
  * `/account` runs through the real-express-session harness
  * (tests/fixtures/email-auth-harness.js). The `/`/preview handlers live inline
@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { startEmailAuthHarness, tokenFromOutbox } from '../fixtures/email-auth-harness.js';
 import { accountHomeRedirect } from '../../routes/email-auth.js';
-import { ACCOUNT_HOME_C6_LINE, accountHomeSourceCtas, renderAccountHomePage } from '../../lib/render-account-home.js';
+import { accountHomeSourceCtas, renderAccountHomePage } from '../../lib/render-account-home.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -45,7 +45,8 @@ describe('GET /account', () => {
     assert.strictEqual(res.location, '/');
   });
 
-  test('an email-only account: its email, the source CTAs, the local form, logout, and the C6 line', async () => {
+  // LIN-4701: the C6 line ("Workspaces don't follow you to a new device yet") is gone with the restore that makes them follow.
+  test('an email-only account: its email, its (empty) workspaces, the add CTAs, the local form and logout; no C6 line', async () => {
     const browser = await signInByEmail(harness, 'home@x.io');
     const res = await browser.get('/account');
 
@@ -58,7 +59,8 @@ describe('GET /account', () => {
     assert.match(res.text, /<form action="\/workspace\/new" method="POST" class="plain-form">/);
     assert.match(res.text, /<input name="name" type="text" class="token-label-input" aria-label="Workspace name" value="" placeholder="Local Workspace" maxlength="50">/);
     assert.match(res.text, /action="\/logout"[^]*?data-testid="account-home-logout"/);
-    assert.match(res.text, /data-testid="account-home-c6">Workspaces don&#039;t follow you to a new device yet: reconnect a source here\.</);
+    assert.match(res.text, /data-testid="account-home-workspaces-none"/);
+    assert.doesNotMatch(res.text, /account-home-c6|don&#039;t follow you/);
   });
 
   // LIN-3956: Account home is a Plain page with rows and a form; it links settings.css (its rows need it) and the phone
@@ -76,18 +78,23 @@ describe('GET /account', () => {
     assert.match(res.text, /<title>Your account · Harbour<\/title>/);
     assert.doesNotMatch(res.text, /<h3/);
     assert.match(res.text, /<section class="section" data-testid="account-home-sources">/);
-    assert.match(res.text, /<h2 class="section-header">Add a source<\/h2>/);
+    assert.match(res.text, /<h2 class="section-header">Your workspaces<\/h2>/);
+    assert.match(res.text, /<h2 class="section-header">Add a workspace<\/h2>/);
     assert.match(res.text, /<h2 class="section-header">Create a local workspace<\/h2>/);
     assert.match(res.text, /<h2 class="section-header">Session<\/h2>/);
     assert.match(res.text, /data-testid="account-home-add-linear"/);
   });
 
-  test('a session that holds a workspace goes to / (which takes it to that workspace): no loop with the / branch', async () => {
+  // LIN-4701 (D8): /account is the account page for every signed-in session. It used to send a session with workspaces
+  // to `/`; now it shows them, with where you are. `/` still sends a session with none here, and this never redirects
+  // back, so there is no loop.
+  test('a session that holds a workspace gets the account page: its workspaces and where you are', async () => {
     const browser = harness.browser();
     await browser.post('/__test/sign-in', { provider: 'linear', scope: 'viewer-ws', workspaceId: 'ws-1', urlKey: 'acme' });
     const res = await browser.get('/account');
-    assert.strictEqual(res.status, 302);
-    assert.strictEqual(res.location, '/');
+    assert.strictEqual(res.status, 200);
+    assert.match(res.text, /data-testid="account-home-workspace-acme"[^>]*>acme/);
+    assert.match(res.text, /data-testid="account-home-where">You are in acme\.</);
   });
 
   test('available even when email sign-in is off (it belongs to the account, not the email door)', async () => {
@@ -157,13 +164,6 @@ describe('GET /account F15: email identities across the mergedInto chain', () =>
     assert.strictEqual(res.status, 200);
     assert.match(res.text, new RegExp(xEmail), 'the stale session still sees the address it signed in with');
     assert.match(res.text, new RegExp(pEmail), 'and the canonical account\'s address');
-  });
-});
-
-describe('the C6 line claims no cross-device restore', () => {
-  test('it says workspaces do NOT follow to a new device yet, and promises no sync or restore', () => {
-    assert.strictEqual(ACCOUNT_HOME_C6_LINE, "Workspaces don't follow you to a new device yet: reconnect a source here.");
-    assert.doesNotMatch(ACCOUNT_HOME_C6_LINE, /\b(sync|synced|restore|restored|all your workspaces)\b/i);
   });
 });
 

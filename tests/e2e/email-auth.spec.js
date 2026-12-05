@@ -50,11 +50,11 @@ test.describe('W2: a new person can sign in by email (LIN-1892)', () => {
     await expect(page.getByTestId('email-confirm-page')).toContainText(email);
     await page.getByTestId('email-confirm-submit').click();
 
-    // The account home, with the address and the C6 line.
+    // The account home, with the address and (a new account) no workspaces yet. LIN-4701: the C6 line is gone.
     await expect(page).toHaveURL(/\/account$/);
     await expect(page.getByTestId('account-home')).toBeVisible();
     await expect(page.getByTestId('account-home-email')).toContainText(email);
-    await expect(page.getByTestId('account-home-c6')).toBeVisible();
+    await expect(page.getByTestId('account-home-workspaces-none')).toBeVisible();
     // The account home sits in the public frame (LIN-4567): the band, no rail, one h1 naming the page, an email-only
     // account's home is /account, and there is no way to sign in because the person already is.
     await expect(page.getByTestId('frame-public-band')).toBeVisible();

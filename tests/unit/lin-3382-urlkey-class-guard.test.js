@@ -144,6 +144,8 @@ export function scanBindWriters({ file, text }) {
  *   middleware-arm - a creation path with no response page (PAT): must call the injected resolver itself
  *   definition     - the writer itself (`upsertWorkspace`'s definition and its in-file helper use)
  *   merge-confirm  - lands a workspace an arm already resolved: the arm refuses BEFORE `pendingMerge` exists
+ *   restore        - LIN-4701: rebuilds a workspace an arm already bound, under the key that arm resolved (the urlKey
+ *                    registry row it wrote); it derives and resolves no key of its own
  *   allow-listed   - by name, see ALLOW_LISTED
  */
 const K1_VERDICTS = Object.freeze({
@@ -153,6 +155,7 @@ const K1_VERDICTS = Object.freeze({
   'routes/auth.js': 'arm',
   'routes/workspace.js': 'arm',
   'routes/account-merge.js': 'merge-confirm',
+  'lib/account-workspace-restore.js': 'restore',
   'lib/workspace.js': 'definition',
   'lib/pat-session.js': 'middleware-arm',
   'routes/test.js': 'allow-listed'
@@ -186,6 +189,15 @@ describe('C2 class guard over the real tree', () => {
       const code = stripComments(read(file));
       assert.match(code, /\bresolveKeyOrRespond\s*\(/, `${file} must resolve its key through the one resolver`);
       assert.match(code, /\bresolveWorkspaceUrlKey\b/, `${file} must take the injected resolver`);
+    }
+  });
+
+  test('K1: a restore takes every key from the urlKey registry (the key an arm resolved), never from elsewhere', () => {
+    for (const [file, verdict] of Object.entries(K1_VERDICTS)) {
+      if (verdict !== 'restore') continue;
+      const code = stripComments(read(file));
+      assert.match(code, /\bgetRegistryEntriesByIds\s*\(/, `${file} must read the registry`);
+      assert.doesNotMatch(code, /\bresolveWorkspaceUrlKey\b|\bresolveKeyOrRespond\b|\bderiveUrlKey\b/, `${file} must not mint or resolve a key`);
     }
   });
 

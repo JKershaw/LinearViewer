@@ -12,7 +12,7 @@ import { AuthExchangeError } from '../lib/providers/interface.js'
 import { renderErrorPage } from '../lib/render.js'
 import { renderSignInUnavailablePage } from '../lib/render-pages.js'
 import { resolveKeyOrRespond } from '../lib/workspace-urlkey.js'
-import { upsertWorkspace, saveSession, linkProvider, getActiveWorkspace, validateWorkspaceUrlKey, persistOwnerCredential } from '../lib/workspace.js'
+import { upsertWorkspace, saveSession, linkProvider, getActiveWorkspace, validateWorkspaceUrlKey, persistOwnerCredential, lostWorkspacesToCarry, carryLostWorkspaces } from '../lib/workspace.js'
 import { writeConnection } from '../lib/connection-store.js'
 import { convertToConnectionBacked, bindingShapeAt, CONNECTION_RETRY_TITLE, CONNECTION_RETRY_MESSAGE } from '../lib/connection-credential.js'
 import { calculateExpiresAt } from '../lib/token-refresh.js'
@@ -384,6 +384,9 @@ export function createAuthRoutes({ userPreferencesStore, provider, accountStore,
       const existingAccountId = req.session.accountId
       const existingIdentityAuthenticatedAt = req.session.identityAuthenticatedAt
 
+      // LIN-4701: the session's lost list carries only across a regenerate that keeps the account (lib/workspace.js).
+      const existingLost = lostWorkspacesToCarry(req.session)
+
       // Regenerate session ID to prevent session fixation attacks. Awaited
       // (LIN-1329): the callback now does real async I/O (establishAccount,
       // preferences) before responding, and regenerate() itself doesn't await
@@ -409,6 +412,7 @@ export function createAuthRoutes({ userPreferencesStore, provider, accountStore,
             // account that was actually live pre-regenerate, not against nothing.
             req.session.accountId = existingAccountId
             req.session.identityAuthenticatedAt = existingIdentityAuthenticatedAt
+            carryLostWorkspaces(req.session, existingLost)
 
             // LIN-1329 (Phase C): establish the durable account for this identity —
             // the single seam every sign-in path converges on. Identity scope is

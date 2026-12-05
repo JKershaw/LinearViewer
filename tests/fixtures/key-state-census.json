@@ -479,6 +479,10 @@
     "disposition": "not-state",
     "why": "Its factory keeps no empty Map, Set or WeakMap of its own (census scan, factory-level)."
   },
+  "server.js::workspaceRestore": {
+    "disposition": "not-state",
+    "why": "Its factory (createWorkspaceRestore, lib/account-workspace-restore.js) keeps no Map, Set or WeakMap: each reconcile reads the account's edges, registry rows and Connections fresh, and its throttle stamp lives on the session (LIN-4701)."
+  },
   "server.js::workspaceTokenCache": {
     "disposition": "registered",
     "holder": "workspace-token"

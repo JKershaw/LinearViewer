@@ -188,15 +188,19 @@ describe('POST /workspace/new (local bootstrap)', () => {
     assert.ok(res.redirectedTo.startsWith('/workspace/no-store-'));
   });
 
-  test('rejects with 400 when MAX_WORKSPACES is exceeded', async () => {
+  // LIN-4701 (D4 of plan-38a81de8): a local workspace is the account's (it carries no secret in the session; its
+  // urlKey is its own store partition), so it never counts against MAX_WORKSPACES. With ten session-only legacy
+  // entries, the cap's whole count, a local create still goes through. Before LIN-4701 this answered 400.
+  test('a local create is not stopped by MAX_WORKSPACES: a local entry does not count against it (LIN-4701)', async () => {
     const handler = getHandler(createWorkspaceRoutes({ creationLimiter: handlerOnlyLimiter, ...withResolver(), ...freshAccountStores() }));
-    const workspaces = Array.from({ length: 10 }, (_, i) => ({ id: `w${i}`, urlKey: `w${i}` }));
+    const workspaces = Array.from({ length: 10 }, (_, i) => ({ id: `w${i}`, urlKey: `w${i}`, provider: 'linear', accessToken: `t${i}` }));
     const { req, res } = makeReqRes({ body: { name: 'Overflow' }, session: { workspaces } });
 
     await handler(req, res);
 
-    assert.strictEqual(res.statusCode, 400);
-    assert.strictEqual(req.session.workspaces.length, 10, 'no workspace added on overflow');
+    assert.notStrictEqual(res.statusCode, 400);
+    assert.strictEqual(req.session.workspaces.length, 11, 'the local workspace is added');
+    assert.ok(res.redirectedTo.startsWith('/workspace/overflow-'));
   });
 
   // LIN-2300 (8th sibling of LIN-2266/LIN-2267): the local identity `scope`

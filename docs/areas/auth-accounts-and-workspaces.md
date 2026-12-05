@@ -18,19 +18,17 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
   (`assertNoPATInProduction`, LIN-4073) and `server.js`, so production refuses exactly what would sign a visitor in as
   the token's owner; call it, never LINEAR_ACCESS_TOKEN (`tests/unit/lin-4073-pat-production-guard.test.js`). A test booting `server.js` uses
   `tests/unit/helpers/server-boot.js` and a missing `DOTENV_CONFIG_PATH`: no `.env` leaks in.
-- A per-workspace map in `lib/user-preferences.js` two requests may write (the team and assignee filters) goes
-  through `setWorkspaceMapEntry`, one key per write: overlapping whole-document read-merge-writes lose one (LIN-4643).
-  The urlKey becomes a dotted path, so it must pass `validateWorkspaceUrlKey`. A map holding a person's data under a
-  workspace key joins `PREFS_MAPS` in `lib/account-erasure.js` and the maps in `scripts/dry-run-urlkey-duplicates.mjs`;
-  their tests catch a missing map only when the seed carries it. Test on `tests/fixtures/mango-tmpdir.js`: an
-  inline double doing `Object.assign(doc, update.$set)` stores a dotted key literally.
+- A per-workspace map in `lib/user-preferences.js` (team, assignee filters) is written via `setWorkspaceMapEntry`, one
+  key per write: whole-document read-merge-writes overlap and lose one (LIN-4643). The urlKey is a dotted path, so it
+  passes `validateWorkspaceUrlKey`. A map of a person's data joins `PREFS_MAPS` (`lib/account-erasure.js`) and
+  `scripts/dry-run-urlkey-duplicates.mjs`, whose tests miss it unless the seed carries it. Test on
+  `tests/fixtures/mango-tmpdir.js`: an `Object.assign(doc, update.$set)` double stores a dotted key literally.
 - A conditional write or delete on a stored credential (`lib/owner-credential-store.js`, `lib/connection-store.js`)
-  filters on the read record's stamp, from that store's expectation helper (`ownerCredentialExpectation`,
-  `connectionExpectation`), never on a secret value: encryption re-forms a secret on every write, so a value filter
-  misses and the rotated token is lost. A write replacing a credential mints a stamp (`mintCredentialStamp`); a
-  marker or referent write must not, or a refresher loses its own CAS. Test it on `tests/fixtures/mango-tmpdir.js` behind the sealed collection in
-  `tests/unit/lin-4659-revision-stamp-cas.test.js`, where a value filter cannot match; a byte-identity comparison
-  ignores `stamp` like a timestamp (LIN-4659).
+  filters on the read record's stamp (`ownerCredentialExpectation`, `connectionExpectation`), never a secret: encryption
+  re-forms a secret on every write, so a value filter misses and the rotated token is lost. Replacing a credential mints
+  a stamp (`mintCredentialStamp`); a marker or referent write must not, or a refresher loses its CAS. Test on
+  `tests/fixtures/mango-tmpdir.js` behind the sealed collection (`tests/unit/lin-4659-revision-stamp-cas.test.js`); a
+  byte-identity comparison ignores `stamp` like a timestamp (LIN-4659).
 - A pending pick (`jiraPending`, `routes/jira-auth.js`) is dropped whole on every exit not finishing it
   (`abandonPendingPick`): a half-dropped one resumes on re-POST with no refresh token (LIN-2642). A carrier sets
   `createdAt` and joins `PENDING_CARRIERS` (`lib/session-codec.js`) or lives 30 days (LIN-4662). Its refresh
@@ -59,3 +57,5 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
 - A form posting to `POST /workspace/new` uses the one spec, `lib/components/local-workspace-form.js` (a census
   fails a sixth form). Its nonce never enters the session: a signed-out page view saves no row. A signed-out
   limiter uses `sharedRateLimit` (`lib/rate-limit-store.js`): it survives a deploy; a census fails a stray `rateLimit(` (LIN-4687).
+- Session workspaces are rebuilt from the account (`lib/account-workspace-restore.js`) from edge, registry row and
+  referent; a removal must `markRemovedForGroup` or it returns on every device (LIN-4701).

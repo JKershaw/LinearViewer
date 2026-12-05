@@ -175,6 +175,8 @@ async function runGitHubFamilyBranch({
       delete: async (accountId, urlKey) => { calls.durableDeletes.push([accountId, urlKey]); }
     },
     evictWorkspaceTokenPair: (_evict, urlKey, accountId) => { calls.evictions.push([urlKey, accountId]); },
+    // LIN-4701 (D10): an account without an email identity ends its session as before.
+    keepsSignedInWithoutWorkspaces: async () => false,
     evictWorkspaceToken: () => {},
     // LIN-3124 PR2: the sliced source references these free identifiers.
     connectionStore: {},

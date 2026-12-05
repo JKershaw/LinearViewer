@@ -87,6 +87,8 @@ function makeContext({ workspace, durableRecord, calls, refreshOnResolveGate }) 
     evictAllWorkspaceTokens: () => {},
     evictWorkspaceToken: () => {},
     evictWorkspaceTokenPair: () => {},
+    // LIN-4701 (D10): an account without an email identity ends its session as before.
+    keepsSignedInWithoutWorkspaces: async () => false,
     // LIN-3124 PR2: the sliced `ensureValidToken` references these free identifiers.
     connectionStore: {},
     releaseConnectionCredential: async () => ({ released: 0, referents: [] }),

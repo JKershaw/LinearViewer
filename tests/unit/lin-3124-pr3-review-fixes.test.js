@@ -157,6 +157,8 @@ describe('LIN-3124 PR3 review fixes (verdict 71b71694)', () => {
       connectionStore: s.connectionStore, ownerCredentialStore: s.ownerCredentialStore, releaseConnectionCredential,
       workspaceRemovalRevoker: { revoke: async () => ({}) }, // LIN-3619
       evictReferentFor: () => () => {}, evictWorkspaceTokenPair: () => {}, evictWorkspaceToken: () => {}, evictAllWorkspaceTokens: () => {},
+      // LIN-4701 (D10): an account without an email identity ends its session as before.
+      keepsSignedInWithoutWorkspaces: async () => false,
       refreshOnResolveGate: { shouldAttempt: () => true },
       credentialLifecycleEventStore: { recordEvent: async () => {} },
       refreshExchangeFor: () => async () => ({}),

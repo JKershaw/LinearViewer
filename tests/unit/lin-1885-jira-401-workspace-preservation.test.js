@@ -192,6 +192,8 @@ async function runHandleUnauthorizedError({
     evictAllWorkspaceTokens: (_evict, workspaces, accountId) => { calls.evictAllWorkspaceTokensCalls++; calls.evictions.push(['ALL', accountId, workspaces.map(w => w.id)]); },
     evictWorkspaceToken: () => {},
     evictWorkspaceTokenPair: (_evict, urlKey, accountId) => { calls.evictions.push([urlKey, accountId]); },
+    // LIN-4701 (D10): an account without an email identity ends its session as before.
+    keepsSignedInWithoutWorkspaces: async () => false,
     remintActiveCredential: async (...args) => { calls.remint++; return remint(...args); },
     getProviderForWorkspace: () => ({ name: workspace.provider }),
     saveSession: async (...args) => { calls.save++; return save(...args); },

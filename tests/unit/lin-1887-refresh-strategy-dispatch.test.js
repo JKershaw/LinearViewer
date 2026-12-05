@@ -103,6 +103,8 @@ function makeContext({ workspace, extraWorkspaces = [], durableRecord = null, ca
     evictAllWorkspaceTokens: () => { calls.evictAll++; },
     evictWorkspaceToken: () => {},
     evictWorkspaceTokenPair: (_e, urlKey) => { calls.evictions.push(urlKey); },
+    // LIN-4701 (D10): an account without an email identity ends its session as before.
+    keepsSignedInWithoutWorkspaces: async () => false,
     // LIN-3124 PR2: the sliced ensureValidToken/handleUnauthorizedError
     // reference these free identifiers.
     connectionStore: {},

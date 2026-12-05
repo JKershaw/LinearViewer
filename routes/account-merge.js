@@ -44,9 +44,10 @@ const MERGE_FAILURE_COPY = {
  * @param {import('../lib/account-merge-log.js').AccountMergeLogStore} [options.accountMergeLogStore]
  * @param {Object} [options.userPreferencesStore] - LIN-2304: the confirm-completion step is now uniform across every provider (including Linear), so it needs the same preferences rehydration every non-conflict success path already performs.
  * @param {import('../lib/workspace-store.js').WorkspaceStore} [options.workspaceStore] - LIN-3700: the urlKey registry (best-effort write). `pending.workspace` carries tokens: it reaches nothing but `recordWorkspace`, which hands the store only `{id, urlKey, provider}`.
+ * @param {ReturnType<import('../lib/account-workspace-restore.js').createWorkspaceRestore>} [options.workspaceRestore] - LIN-4701 (D3, D9): after the merge, the session's list is reconciled with the joined account, so the merged account's workspaces appear. Absent = no reconcile (as before)
  * @returns {Router}
  */
-export function createAccountMergeRoutes({ accountStore, accountWorkspaceStore, ownerCredentialStore, accountMergeLogStore, userPreferencesStore, connectionStore, workspaceStore }) {
+export function createAccountMergeRoutes({ accountStore, accountWorkspaceStore, ownerCredentialStore, accountMergeLogStore, userPreferencesStore, connectionStore, workspaceStore, workspaceRestore = null }) {
   const router = Router()
 
   /**
@@ -218,6 +219,10 @@ export function createAccountMergeRoutes({ accountStore, accountWorkspaceStore, 
     // (≤24h); the canonicalization chokepoint at resolveWorkspaceAccess is
     // what actually closes that gap, not this route.
     req.session.accountId = canonicalAccountId
+
+    // LIN-4701 (D3/D9): the joined account's workspaces (the merged account's live edges and the Connections still
+    // under its prefix) come into this session now, not a minute later.
+    if (workspaceRestore) await workspaceRestore.reconcile(req.session)
 
     delete req.session.pendingMerge
     await saveSession(req.session)

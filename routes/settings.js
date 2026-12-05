@@ -394,8 +394,9 @@ export function createSettingsRouter(deps) {
       dispatchDefaults = prefillDefaults(resolveAgentFromTable(effective, null));
     }
 
-    // The account's own email identity, read fresh (canonicalised) — never from req.session.
-    const accountEmails = bodyAreaId === 'account' && req.session.accountId
+    // The account's own email identity, read fresh (canonicalised) — never from req.session. LIN-4701: Sources reads it
+    // too, for the remove ask (an account with an email stays signed in when its last workspace goes, D10).
+    const accountEmails = (bodyAreaId === 'account' || bodyAreaId === 'sources') && req.session.accountId
       ? await accountStore.listEmailIdentities(req.session.accountId)
       : [];
 

@@ -311,6 +311,10 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
   //   ?maxWorkspaces=true       - Set up 10 workspaces (at limit)
   //   ?openRouterConnected=true - Set up OpenRouter API key in session
   //   ?freeTierEnabled=true     - Simulate free tier mode (no OAuth, no env key)
+  //   ?linearUser=<id>          - (LIN-4701) the Linear identity to sign in as, instead of the shared
+  //                               'test-linear-user-id', so a spec can bind its workspace to its own account
+  //   ?registry=true            - (LIN-4701) write the first workspace's urlKey registry row, as the real Linear link
+  //                               seams do, so the account restore can rebuild it on another device
   //   ?urlKey=<workspace>       - Per-worker urlKey for the FIRST workspace
   //                               (LIN-625 S1). Defaults to 'test-workspace' for
   //                               back-compat. The multiWorkspace / maxWorkspaces
@@ -420,7 +424,11 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
     // fixture goes through the real seam. Skipped for `noLinearUser` (mirrors
     // having no identity to link).
     if (!noLinearUser) {
-      await establishAccount(req.session, accountStore, accountWorkspaceStore, 'linear', 'test-linear-user-id', {}, workspaces[0].id)
+      const linearUser = typeof req.query.linearUser === 'string' && req.query.linearUser ? req.query.linearUser : 'test-linear-user-id'
+      await establishAccount(req.session, accountStore, accountWorkspaceStore, 'linear', linearUser, {}, workspaces[0].id)
+      if (req.query.registry === 'true' && workspaceStore) {
+        await workspaceStore.registerWorkspace({ id: workspaces[0].id, urlKey: workspaces[0].urlKey, provider: 'linear' })
+      }
       // LIN-3849: `?runnerKey=1` mints a live runner key for the first workspace
       // (the owner is the session account); `?runnerKey=0` clears every key.
       // Omitted leaves the stores alone.

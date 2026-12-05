@@ -39,6 +39,9 @@ import { fingerprintCredential } from '../../lib/credential-diagnostics.js';
 import { CREDENTIAL_LIFECYCLE_EVENT_KINDS } from '../../lib/credential-lifecycle-events.js';
 import { createRefreshOnResolveGate } from '../../lib/refresh-on-resolve-gate.js';
 import { withCredentialReadability } from './helpers/credential-readability-world.js';
+import { AccountWorkspaceStore } from '../../lib/account-workspace-store.js';
+import { WorkspaceStore } from '../../lib/workspace-store.js';
+import { createWorkspaceRestore } from '../../lib/account-workspace-restore.js';
 
 const SERVER_SRC = readFileSync(new URL('../../server.js', import.meta.url), 'utf8');
 const ACCT = 'acct-4672';
@@ -153,6 +156,8 @@ describe('LIN-4672: no readable stored credential at the point of use', () => {
       workspaceRemovalRevoker: { revoke: async () => ({}) },
       evictReferentFor: () => () => {},
       evictWorkspaceTokenPair: (_e, urlKey) => { (calls.evictions ||= []).push(urlKey); },
+      // LIN-4701 (D10): an account without an email identity ends its session as before.
+      keepsSignedInWithoutWorkspaces: async () => false,
       evictWorkspaceToken: () => {}, evictAllWorkspaceTokens: () => {},
       refreshOnResolveGate: { shouldAttempt: () => true },
       credentialLifecycleEventStore: { recordEvent: async () => {} },
@@ -509,6 +514,85 @@ describe('LIN-4672: no readable stored credential at the point of use', () => {
       const { res } = await ladder(s, session.workspaces[0], session, calls, { handleTokenRefreshAndRetry: async () => { throw new TokenRefreshError('upstream 503', 'NETWORK'); } });
       assert.equal(res.statusCode, 503);
       assert.equal(calls.removal, undefined);
+    });
+  });
+  // ---------------------------------------------------------------------------
+  // LIN-4701 (D2 outcome 3, D10; plan witness 8): the same 1754 arm on an account with an email identity.
+  // ---------------------------------------------------------------------------
+  describe('LIN-4701: a lost Linear credential whose Connection is kept does not loop or sign an email account out', () => {
+    /** The restore over the same real stores, for an account (ACCT) with an email identity, its edge and registry row. */
+    async function restoreFor(s) {
+      const accountWorkspaceStore = new AccountWorkspaceStore({ collection: db.collection('account-workspaces') });
+      const workspaceStore = new WorkspaceStore({ collection: db.collection('workspaces') });
+      await accountWorkspaceStore.bindAccountToWorkspace(ACCT, 'ws-1');
+      await workspaceStore.registerWorkspace({ id: 'ws-1', urlKey: 'acme', provider: 'linear' });
+      const accountStore = { resolveCanonicalAccountId: async (id) => id, listMergedAccounts: async () => [], listEmailIdentities: async () => ['person@x.io'] };
+      return createWorkspaceRestore({
+        accountStore, accountWorkspaceStore, workspaceStore,
+        readAccountReferents: seam.createAccountReferentReader({ connectionStore: s.connectionStore }),
+      });
+    }
+
+    /** One page load that fails its refresh non-definitively (a null refresh with a readable record: the 1754 arm). */
+    async function failingLoad(s, session, keeps) {
+      const calls = {};
+      const { res } = await request(s, session, calls, {
+        connectionAccess: connectionAccessFor(s, async () => null),
+        keepsSignedInWithoutWorkspaces: async () => keeps,
+      });
+      return { res, calls };
+    }
+
+    test('the drop keeps the session, lands on /account, and the reconcile does not put it back (no loop)', async () => {
+      const s = stores();
+      const { session } = await connectionBackedSession(s, { provider: 'linear', expiresAt: Date.now() - 60_000 });
+      const restore = await restoreFor(s);
+      const page1 = await hydrated(s, session);
+
+      const { res } = await failingLoad(s, page1, true);
+      assert.equal(page1.workspaces.length, 0, 'the failed workspace leaves the session (as before)');
+      assert.equal(page1.__destroyed, undefined, 'the session is kept: the account has an email identity');
+      assert.equal(res.redirectedTo, '/account');
+      assert.deepEqual(ws.lostWorkspaces(page1).map(e => e.urlKey), ['acme'], 'it is on the lost list');
+
+      // The next page after the stamp lapses: the Connection is still there, so without the lost list this re-adds it.
+      const reconciled = await restore.reconcile(page1);
+      assert.ok(reconciled.ok);
+      assert.deepEqual(reconciled.added, [], 'not re-added: no second failure follows');
+      assert.equal(page1.workspaces.length, 0);
+      const view = await restore.accountPageView(page1);
+      assert.deepEqual(view.reconnect.map(r => r.urlKey), ['acme'], 'shown as Reconnect on the account page');
+    });
+
+    test('the bound: a fresh sign-in restores it once, one more failure drops it once; re-adding clears the Reconnect', async () => {
+      const s = stores();
+      await connectionBackedSession(s, { provider: 'linear', expiresAt: Date.now() - 60_000 });
+      const restore = await restoreFor(s);
+
+      // A fresh sign-in: a new session, no lost list.
+      const fresh = { accountId: ACCT, workspaces: [] };
+      fresh.destroy = (cb) => { fresh.__destroyed = true; cb?.(); };
+      const first = await restore.reconcile(fresh);
+      assert.deepEqual(first.added, ['acme'], 'tried once more on a fresh sign-in (today\'s self-heal-on-re-login)');
+      await seam.hydrateSession(fresh, { connectionStore: s.connectionStore });
+      await failingLoad(s, fresh, true);
+      assert.equal(fresh.workspaces.length, 0, 'it still fails, so it drops once more');
+      assert.deepEqual((await restore.reconcile(fresh)).added, [], 'and stays dropped for this sign-in');
+
+      // Re-adding it (any add path goes through upsertWorkspace) takes it off the lost list.
+      ws.upsertWorkspace(fresh, { id: 'ws-1', urlKey: 'acme', name: 'Acme', provider: 'linear', bindings: [{ provider: 'linear', scope: 'org-1', connectionId: `${ACCT}::linear::org-1` }], activeBinding: { provider: 'linear', scope: 'org-1' } });
+      assert.deepEqual(ws.lostWorkspaces(fresh), []);
+      assert.deepEqual((await restore.accountPageView(fresh)).reconnect, []);
+    });
+
+    test('an account without an email identity: the session ends exactly as before', async () => {
+      const s = stores();
+      const { session } = await connectionBackedSession(s, { provider: 'linear', expiresAt: Date.now() - 60_000 });
+      const page1 = await hydrated(s, session);
+      const { res } = await failingLoad(s, page1, false);
+      assert.equal(page1.workspaces.length, 0);
+      assert.equal(page1.__destroyed, true, 'destroyed, as today');
+      assert.equal(res.redirectedTo, '/');
     });
   });
 });

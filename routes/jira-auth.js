@@ -68,6 +68,8 @@ import {
   upsertWorkspace,
   sameKindSourceBound,
   oneSourcePerKindMessage,
+  lostWorkspacesToCarry,
+  carryLostWorkspaces,
 } from '../lib/workspace.js'
 import { establishAccount, clearUnresolvableAccountSession, resolveSessionAccount } from '../lib/account-session.js'
 import { recordWorkspace } from '../lib/workspace-registry.js'
@@ -1063,6 +1065,8 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
     // routes/auth.js's Linear callback.
     const existingAccountId = req.session.accountId
     const existingIdentityAuthenticatedAt = req.session.identityAuthenticatedAt
+    // LIN-4701: the session's lost list carries only across a regenerate that keeps the account (lib/workspace.js).
+    const existingLost = lostWorkspacesToCarry(req.session)
     // Awaited for the same reason github-auth.js awaits it: regenerate() does
     // not await its own callback, so without this the handler could resolve
     // before the async account/preference work inside it finished.
@@ -1085,6 +1089,7 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
                 }))
               }
               req.session.workspaces = existingWorkspaces
+              carryLostWorkspaces(req.session, existingLost)
               // LIN-2267: restore the carried accountId/freshness stamp BEFORE
               // establishAccount runs below, so a returning identity (or a
               // brand-new one arriving while this account is live) resolves
