@@ -324,8 +324,7 @@
       "name": "Web routes (pages & workspace API)",
       "slug": "web-routes",
       "match": [
-        "^routes/",
-        "^routes/notes-page\\.js$"
+        "^routes/"
       ]
     },
     {
