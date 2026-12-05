@@ -3,7 +3,7 @@
  *
  * A ruling raised after Home loaded gets its card on the next refresh; a card answered elsewhere leaves; a half-typed
  * answer on a card that is still open survives the refresh (the same node, its text intact); the section and count line
- * are hidden, not removed, when the set is empty. The refresh is `window.refreshWaitingOnYou()`, the same function the
+ * stay on the page when the set is empty (LIN-4709: the section minimised and black, never hidden). The refresh is `window.refreshWaitingOnYou()`, the same function the
  * rulings tick runs, so the tests need no timed waits: each step waits on the page's own state.
  *
  * LIN-4538 (P7a): what waits is an open question record a run asked the person, which is what Home reads now. It is seeded
@@ -99,8 +99,10 @@ async function answerElsewhere(context, identifier, option) {
 test('a question asked after load gets its card on refresh; the count line and badge agree; answering it takes it out of both', async ({ page }) => {
   await seedTree(page);
   await page.goto(`/workspace/${URL_KEY}/`);
-  // Nothing waiting: the owner's section is on the page, hidden, and the count line has no waiting part.
-  await expect(page.locator(SECTION)).toBeHidden();
+  // Nothing waiting: the owner's section is on the page, minimised and black (LIN-4709; it was hidden before), and the count
+  // line has no waiting part.
+  await expect(page.locator(SECTION)).toHaveAttribute('data-state', 'clear');
+  await expect(page.locator(`${SECTION} [data-testid="waiting-body"]`)).toBeHidden();
   await expect(page.locator(CARD)).toHaveCount(0);
 
   await seedWaiting(page, 'LOCAL-S', THREE_OPTIONS);

@@ -120,8 +120,7 @@ const openQuestionFolds = (page) => clickEach(page, SELECTORS.questionCard.askSu
 
 /**
  * The six surfaces a person meets a question or a note on, as `role` ('owner' or 'member') sees them, each with what to wait for
- * and what to open: everything a person can open that holds an agent's words or a time (the full question, the notes past the
- * fold and each note's whole text, a run's detail on Runs, a step's transcript on the run page, Flight Companion's fold). A spec
+ * and what to open: everything a person can open that holds an agent's words or a time (the full question, a run's detail on Runs, a step's transcript on the run page, Flight Companion's fold). A spec
  * reads the page after `open` has run, and runs a surface's `before` (when it has one) before loading it. Flight Companion needs
  * mockPendingDecisions and `page.clock.install()` before it loads.
  * @returns {Array<{name: string, path: string, before?: (page) => Promise<void>, open: (page) => Promise<void>}>}
@@ -137,8 +136,7 @@ export function walkSurfaces({ urlKey, runId, role }) {
         if (!owner) return; // a member gets no Waiting section (LIN-4114)
         await expect(page.locator(W.section)).toBeVisible();
         await openQuestionFolds(page);
-        await page.locator(W.notesMore).click();
-        await clickEach(page, W.noteFoldSummary);
+        // LIN-4709: notes left Home for the Notes page (its own raw-text and 390px witnesses: tests/e2e/lin-4708-notes-page.spec.js).
       },
     },
     {
