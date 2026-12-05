@@ -65,7 +65,8 @@ test.describe('Held connection picker (LIN-3125 Phase 3)', () => {
 
     // ---- 1. a second GitHub source on the SAME workspace is refused (LIN-3334) ----
     await page.goto(settingsUrl);
-    const addButton = page.locator('[data-testid="settings-provider-add-github"] button[type="submit"]');
+    // LIN-4682: the row also holds the "as a new workspace" POST button, so name the add button.
+    const addButton = page.locator('[data-testid="settings-provider-add-github"] [data-testid="settings-provider-add-btn"]');
     await expect(addButton).toBeVisible();
     await addButton.click();
     await page.waitForLoadState('networkidle');

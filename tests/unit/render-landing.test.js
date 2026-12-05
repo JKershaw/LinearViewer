@@ -41,7 +41,7 @@ test('drops the shared top bar on the homepage — the hero is the sole sign-in 
   assert.ok(!html.includes('nav-action login'), 'no top-bar sign-in action on the homepage');
   // The hero still carries a directly-reachable Linear sign-in CTA.
   assert.match(html, /data-testid="landing-cta-linear"/);
-  assert.match(html, /href="\/auth\/linear"/);
+  assert.match(html, /action="\/auth\/linear"/);
 });
 
 // LIN-4487: the Harbour OS band is replaced by a Lighthouse band. These pin the

@@ -2673,7 +2673,9 @@ app.get('/', (req, res) => {
   const setupNotice = (isLocalhost && hasNoAuth) ? 'setup' : null
 
   // Unauthenticated users see the landing (LIN-980, trimmed in LIN-4649).
-  const html = renderLandingPage({ origin: requestOriginOrNull(req), agentOrigin: publicOrigin(req, { safeHost: true }), deployInfo, setupNotice, githubEnabled: getProvider('github').entryCta.isConfigured(), jiraEnabled: getProvider('jira').entryCta.isConfigured(), emailEnabled: isEmailSignInAvailable() })
+  // LIN-4682: the canonical and social tags take the public-page origin rule (in production with no PUBLIC_ORIGIN, never
+  // the Host header); still null when there is no origin at all, so the tags are left out rather than guessed.
+  const html = renderLandingPage({ origin: requestOriginOrNull(req) && publicOrigin(req, { safeHost: true }), agentOrigin: publicOrigin(req, { safeHost: true }), deployInfo, setupNotice, githubEnabled: getProvider('github').entryCta.isConfigured(), jiraEnabled: getProvider('jira').entryCta.isConfigured(), emailEnabled: isEmailSignInAvailable() })
   res.send(html)
 })
 
@@ -5047,19 +5049,22 @@ app.post('/workspace/:urlKey/settings/providers/add', workspaceFromUrl, async (r
     }
   }
 
+  // LIN-4682: every start below is POST only, so each hand-off is a 307, which the browser follows with a POST to the
+  // start (a 302 would turn it into a GET and land on the Continue page instead).
+  //
   // GitHub OAuth begin in add-source mode. Carry the VIEWED workspace's urlKey
   // (this :urlKey route context) so the callback binds onto THIS workspace, not
   // the session's active one — a multi-workspace user viewing A while B is active
   // must bind onto A (LIN-541).
   if (provider === 'github') {
-    return res.redirect(withHeldMarker(`/auth/github?mode=add-source&workspace=${encodeURIComponent(workspace.urlKey)}`, getProvider('github')));
+    return res.redirect(307, withHeldMarker(`/auth/github?mode=add-source&workspace=${encodeURIComponent(workspace.urlKey)}`, getProvider('github')));
   }
 
   // GitHub Projects add-source (LIN-560 Session 2) — the board-picker sibling of
   // the Issues flow, on the same shared GitHub App. Carries the same add-source
   // mode + viewed-workspace urlKey so the callback binds onto THIS workspace.
   if (provider === 'github-projects') {
-    return res.redirect(withHeldMarker(`/auth/github-projects?mode=add-source&workspace=${encodeURIComponent(workspace.urlKey)}`, getProvider('github-projects')));
+    return res.redirect(307, withHeldMarker(`/auth/github-projects?mode=add-source&workspace=${encodeURIComponent(workspace.urlKey)}`, getProvider('github-projects')));
   }
 
   // Linear add-source (LIN-1351): connect an ADDITIONAL Linear org for the
@@ -5068,7 +5073,7 @@ app.post('/workspace/:urlKey/settings/providers/add', workspaceFromUrl, async (r
   // identity onto the CURRENT account without regenerating. Carry the VIEWED
   // workspace's urlKey so the post-link redirect returns to its settings page.
   if (provider === 'linear') {
-    return res.redirect(`/auth/linear?mode=add-source&workspace=${encodeURIComponent(workspace.urlKey)}`);
+    return res.redirect(307, `/auth/linear?mode=add-source&workspace=${encodeURIComponent(workspace.urlKey)}`);
   }
 
   // Jira add-source. Two auth shapes now exist, so this fork is a real product
@@ -5095,7 +5100,7 @@ app.post('/workspace/:urlKey/settings/providers/add', workspaceFromUrl, async (r
       // made `new` the default, so an add-source caller must say so or it would
       // silently mint a second workspace instead of binding onto this one.
       // Mirrors the GitHub add-source link above, verbatim.
-      return res.redirect(`/auth/jira/oauth?mode=add-source&workspace=${encodeURIComponent(workspace.urlKey)}`);
+      return res.redirect(307, `/auth/jira/oauth?mode=add-source&workspace=${encodeURIComponent(workspace.urlKey)}`);
     }
     return res.redirect(`/auth/jira?workspace=${encodeURIComponent(workspace.urlKey)}`);
   }

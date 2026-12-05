@@ -14,7 +14,9 @@
  *   4. a second account's cookie on the first account's workspace key answers anything other than
  *      what a key nobody holds answers;
  *   5. a path `isAuthExemptPath` exempts from sign-in has no row;
- *   6. a page the hourly public-page scanner scans has no public row.
+ *   6. a page the hourly public-page scanner scans has no public row;
+ *   7. a public row that answers a signed-out visitor with an HTML page is neither scanned nor marked
+ *      `unscanned` with its reason (LIN-4682, the other side of 6).
  * Plus: a new path-scoped middleware, a file in `public/` that is not code or an asset, and any
  * socket the booted server opens off the machine. And, since LIN-4683: a route under a `credential`
  * prefix row that answers a request with no credential; a path no row names that is not refused by
@@ -40,7 +42,7 @@ import { freePort, waitFor } from './helpers/server-boot.js';
 import { walkStack } from './helpers/route-census-hook.mjs';
 import {
   STATIC_EXTENSIONS, STATIC_FILES, STATIC_PROBE, PRE_GATE_LAYERS, GATE_LAYER,
-  keyOf, censusUrl, refusalOf, compareCensus, crossAccountLeaks, exemptWithoutRow, scannedWithoutRow
+  keyOf, censusUrl, refusalOf, compareCensus, crossAccountLeaks, exemptWithoutRow, scannedWithoutRow, htmlPagesUnscanned
 } from './lib/signed-out-routes.js';
 import { PUBLIC_ROUTES } from '../../lib/public-routes.js';
 import { isAuthExemptPath } from '../../lib/guest-task-path.js';
@@ -411,6 +413,25 @@ describe('the signed-out route census, live (LIN-4640)', () => {
     const pages = await discoverPublicPages(base, { maxArchive: 0 });
     assert.ok(pages.length >= 3, 'the scanner\'s own page list');
     assert.deepStrictEqual(scannedWithoutRow(pages), []);
+  });
+
+  test('every public HTML page is scanned hourly or says why not (check 7, LIN-4682)', async () => {
+    assert.ok(owner, 'needs the accounts');
+    // The scanner probes the archive too; the production server redirects plain http, so say the hop was https.
+    const viaHttps = (url, init = {}) => fetch(url, { ...init, headers: { ...init.headers, 'x-forwarded-proto': 'https' } });
+    const pages = await discoverPublicPages(base, { fetchImpl: viaHttps });
+    assert.ok(pages.some(p => p.startsWith('/archive/')), `the scanner reached the archive: ${pages.join(', ')}`);
+    const rows = PUBLIC_ROUTES.filter(r => r.method === 'GET' && !r.refuses);
+    const html = [];
+    for (const r of rows) {
+      const res = await fetch(base + censusUrl(r.path, values()), {
+        headers: { accept: 'text/html', 'x-forwarded-proto': 'https' }, redirect: 'manual'
+      });
+      await res.arrayBuffer();
+      if (res.status === 200 && /^text\/html/.test(res.headers.get('content-type') || '')) html.push(keyOf(r));
+    }
+    assert.ok(html.includes('GET /getting-started') && html.includes('GET /swim') && html.includes('GET /ship'), `the census reads the pages row 23 named: ${html.join(', ')}`);
+    assert.deepStrictEqual(htmlPagesUnscanned(html, pages), []);
   });
 
   test('a signed-out request to a path no row names is refused by the gate, not left to a 404 (LIN-4683)', async () => {

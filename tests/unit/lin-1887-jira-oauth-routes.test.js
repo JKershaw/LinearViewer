@@ -5,8 +5,10 @@
  * The security properties this file exists to pin, in order of how badly they
  * fail if they regress:
  *
- *  1. the rotating refresh token reaches the DURABLE STORE and never the session
- *     (LIN-1524) — and lands in the JIRA partition, never Linear's (F1);
+ *  1. the rotating refresh token reaches the DURABLE STORE, and only once the
+ *     pick is accepted (LIN-4692); it never enters the session on a single-site
+ *     grant (LIN-1524), rides the sealed pending pick on a multi-site one, and
+ *     lands in the JIRA partition, never Linear's (F1);
  *  2. `state` is an opaque CSRF nonce, validated, and carries no intent;
  *  3. the site is resolved against the server's OWN accessible-resources list,
  *     so a client cannot assert a site the grant does not reach;
@@ -167,11 +169,11 @@ const stubs = (sites = ONE_SITE, bag = TOKEN_BAG) => ({
   '/oauth/token': async () => ({ ok: true, status: 200, json: async () => bag }),
 });
 
-describe('LIN-1887 Step 4 — GET /auth/jira/oauth (begin)', () => {
+describe('LIN-1887 Step 4 — POST /auth/jira/oauth (begin)', () => {
   test('redirects to Atlassian consent, minting an opaque state that carries no intent', async () => {
     const session = makeSession();
     const app = makeApp({ session, store: makeStore(), provider: fakeProvider() });
-    const res = await request(app, { path: '/auth/jira/oauth?mode=add-source&workspace=acme' });
+    const res = await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=add-source&workspace=acme' });
 
     assert.equal(res.status, 302);
     const url = new URL(res.location);
@@ -184,7 +186,7 @@ describe('LIN-1887 Step 4 — GET /auth/jira/oauth (begin)', () => {
   test('an unconfigured server refuses to begin a flow it cannot finish', async () => {
     delete process.env.JIRA_CLIENT_SECRET;
     const app = makeApp({ session: makeSession(), store: makeStore(), provider: fakeProvider() });
-    const res = await request(app, { path: '/auth/jira/oauth?mode=add-source&workspace=acme' });
+    const res = await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=add-source&workspace=acme' });
     assert.equal(res.status, 503);
     // LIN-3980: the page says the sign-in is not set up and names no variable; the name goes to the log.
     assert.match(res.text, /Jira sign-in is not set up/);
@@ -193,7 +195,7 @@ describe('LIN-1887 Step 4 — GET /auth/jira/oauth (begin)', () => {
 
   test('add-source only: an unknown workspace is refused before any redirect', async () => {
     const app = makeApp({ session: makeSession(), store: makeStore(), provider: fakeProvider() });
-    const res = await request(app, { path: '/auth/jira/oauth?mode=add-source&workspace=not-mine' });
+    const res = await request(app, { method: 'POST', path: '/auth/jira/oauth?mode=add-source&workspace=not-mine' });
     assert.equal(res.status, 400);
   });
 });
@@ -251,7 +253,7 @@ describe('LIN-1887 Step 4/5 — the callback', () => {
     });
   });
 
-  test('several sites: the picker renders and the pending state carries NO rotating credential', async () => {
+  test('several sites: the picker renders, the refresh token waits in the pending pick, and NOTHING is durable yet (LIN-4692)', async () => {
     const session = makeSession({ oauthState: 'nonce', oauthIntent: { mode: 'add-source', provider: 'jira', workspaceUrlKey: 'acme' } });
     const store = makeStore();
     const app = makeApp({ session, store, provider: fakeProvider(), fetches: stubs(TWO_SITES) });
@@ -261,23 +263,27 @@ describe('LIN-1887 Step 4/5 — the callback', () => {
     assert.match(res.text, /data-testid="jira-site-select-page"/);
     assert.match(res.text, /value="cid-2"/);
     assert.deepEqual(session.jiraPending.sites.map(s => s.cloudId), ['cid-1', 'cid-2']);
-    assert.equal(session.jiraPending.refreshToken, undefined, 'jiraPending carries the pick’s inputs and the SHORT-LIVED access token only');
-    assert.ok(!JSON.stringify(session.jiraPending).includes('atlassian-refresh-ROTATING'));
-    // Durable-first: the credential is already safe before the user picks.
-    assert.equal((await store.get('acct-1', 'acme', 'jira')).refreshToken, 'atlassian-refresh-ROTATING');
+    // LIN-4692: the pick is a separate round trip, so the rotating token
+    // waits in the pending pick (sealed by name, swept at 30 minutes, dropped
+    // on every exit) and the durable write waits for the accepted pick.
+    assert.equal(session.jiraPending.refreshToken, 'atlassian-refresh-ROTATING', 'the refresh token rides the pending pick');
+    assert.equal(store.records.size, 0, 'nothing is durable before the pick is accepted');
   });
 
-  test('an ABANDONED pick leaves an orphan durable record — inert, and asserted rather than assumed', async () => {
-    // Writing durable-first has this consequence. Nothing reads a provider
-    // partition whose binding does not exist, the next link attempt overwrites
-    // it, and whole-workspace removal deletes every partition.
+  test('an ABANDONED pick leaves NO durable record (LIN-4692)', async () => {
+    // Until LIN-4692 the add-source callback wrote durable-first, and an
+    // abandoned pick left an encrypted refresh token in the store for a
+    // workspace with no Jira binding, which nothing ever removed. Now its
+    // only residue is the pending pick in the session, which the hourly sweep
+    // unsets at 30 minutes (LIN-4662).
     const session = makeSession({ oauthState: 'nonce', oauthIntent: { mode: 'add-source', provider: 'jira', workspaceUrlKey: 'acme' } });
     const store = makeStore();
     const app = makeApp({ session, store, provider: fakeProvider(), fetches: stubs(TWO_SITES) });
     await request(app, { path: '/auth/jira/oauth/callback?code=c&state=nonce' });
 
-    assert.ok(await store.get('acct-1', 'acme', 'jira'), 'the orphan exists');
-    assert.equal(session.workspaces[0].bindings.find(b => b.provider === 'jira'), undefined, 'and has no binding to be read through');
+    assert.equal(await store.get('acct-1', 'acme', 'jira'), null, 'no orphan durable record');
+    assert.equal(store.records.size, 0, 'nothing durable at all');
+    assert.equal(session.workspaces[0].bindings.find(b => b.provider === 'jira'), undefined, 'and no binding');
   });
 
   test('a grant with no reachable Jira site is refused, not linked to nothing', async () => {

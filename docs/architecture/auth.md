@@ -5,10 +5,22 @@ Scope: authentication — Linear OAuth 2.0 and related auth flows. Moved verbati
 ### Linear OAuth 2.0
 
 ```
-GET /auth/linear     → Redirect to Linear OAuth (with state parameter)
+POST /auth/linear    → Redirect to Linear OAuth (with state parameter)
 GET /auth/callback   → Exchange code for access token, store in session
-GET /logout          → Destroy session, redirect to login
+POST /logout         → Destroy session, redirect to login
 ```
+
+- Sign-out and every sign-in start (`/logout`, `/auth/linear`, `/auth/github`, `/auth/github-projects`,
+  `/auth/jira/oauth`) change the session on POST only (LIN-4682). The cookie is `sameSite: 'lax'`, so a cross-site
+  link would carry it on a GET. A cross-site POST carries no cookie, but a start would then mint a new session and
+  its `Set-Cookie` would replace the person's (a browser stores Lax cookies from a cross-site top-level navigation),
+  so the POST runs only when `Sec-Fetch-Site` is `same-origin`, or, without it, `Origin` names this server
+  (`isCrossSiteRequest`); otherwise it answers 403 with the Continue page and writes nothing. A GET to any of them writes
+  nothing and draws a Continue page whose one button POSTs to the same URL and query (`lib/post-only-routes.js`).
+  The paths are listed once, in `lib/components/post-only.js`; every page draws its control through
+  `renderActionControl` (or `actionRow` / `renderErrorPage`), which picks a POST form for them. Settings' add-source
+  hands off with a 307 so the browser re-POSTs; a 401 in the browser signs out with `signOutAndLeave`
+  (`public/common.js`).
 
 - Sessions stored in MongoDB (production) or MangoDB file-based storage (development)
 - Tokens expire after 24 hours (with automatic refresh)
@@ -78,7 +90,7 @@ Users can log in with — or add — a GitHub source via a **GitHub App installa
 multi-step router:
 
 ```
-GET  /auth/github           → Redirect to the GitHub App install page (repo picker)
+POST /auth/github           → Redirect to the GitHub App install page (repo picker); GET asks first (LIN-4682)
 GET  /auth/github/callback  → Mint an installation token from installation_id, show repo-select page
 POST /auth/github/link      → Write the binding: linkProvider(workspace, 'github', repo, creds)
 ```
@@ -220,10 +232,10 @@ The one public route that makes an account with no credential (`routes/workspace
 checks run before anything is read or written, cheapest first, so a refusal saves no session row,
 sets no cookie and writes no account, edge, registry row or seed:
 
-1. **Same origin** (`lib/cross-site-post.js`): refused when `Sec-Fetch-Site` is present and not
-   `same-origin`/`none`, else when `Origin` is present and not `publicOrigin` (`null` included). A
-   form nonce alone is not bound to a browser, so this is what stops another site posting through a
-   visitor's browser.
+1. **Same origin** (`isCrossSiteRequest`, `lib/post-only-routes.js`, the test the session-changing
+   routes use, LIN-4682): refused when `Sec-Fetch-Site` is present and not `same-origin`, else when
+   `Origin` is present and does not name this server (`null` included). A form nonce alone is not
+   bound to a browser, so this is what stops another site posting through a visitor's browser.
 2. **Form nonce** (`lib/form-nonce.js`): stateless and signed, never stored in the session
    (`saveUninitialized:false` holds, so a signed-out page view writes no session row). It is the issue
    time, rounded down to the minute, and an HMAC-SHA256 truncated to 128 bits over it and the form's

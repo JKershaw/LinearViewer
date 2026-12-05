@@ -268,7 +268,7 @@ async function pollState() {
     // fetch so a transient poll failure degrades the status line, not the page.
     const res = await fetch(url);
     if (res.status === 401) {
-      window.location.href = '/logout';
+      window.signOutAndLeave('/');
       return;
     }
     if (res.status === 503) {

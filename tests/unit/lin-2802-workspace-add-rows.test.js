@@ -119,7 +119,7 @@ describe('LIN-2802 — row structure invariants', () => {
     assert.equal(adds[adds.length - 1], 'rail-workspace-add-local', 'Local is the last row');
     const rows = [...html.matchAll(/<(?:a|button)[^>]*data-testid="rail-workspace-add-[a-z-]+"[^>]*>/g)].map(m => m[0]);
     assert.equal(rows.length, 4);
-    assert.ok(rows.every(r => r.includes('class="frame-menu__row frame-menu__add"')), 'one class for every add row');
+    assert.ok(rows.every(r => /class="(?:post-only-button )?frame-menu__row frame-menu__add"/.test(r)), 'one class for every add row');
   });
 
   test('no add row carries role="option"', () => {

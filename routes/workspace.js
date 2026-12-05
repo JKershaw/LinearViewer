@@ -15,7 +15,7 @@ import { renderErrorPage } from '../lib/render-pages.js'
 import { starterSeed } from '../lib/starter-seed.js'
 import { isTestMode } from '../lib/deployment-mode.js'
 import { verifyFormNonce, formNonceSecret, WORKSPACE_NEW_NONCE_PURPOSE } from '../lib/form-nonce.js'
-import { crossSiteRefusalReason } from '../lib/cross-site-post.js'
+import { isCrossSiteRequest } from '../lib/post-only-routes.js'
 
 /** LIN-4687: workspaces one address may create in an hour. */
 export const WORKSPACE_CREATIONS_PER_HOUR = 5
@@ -88,8 +88,11 @@ export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspa
   // with `saveUninitialized:false` it saves no session row and sets no cookie.
   // The limiter runs last, so a cross-site or bad-nonce flood spends none of an
   // address's budget (and costs one header read or one HMAC).
+  // The cross-site test is LIN-4682's, the one the session-changing routes use
+  // (lib/post-only-routes.js): only `Sec-Fetch-Site: same-origin` passes, else
+  // an `Origin` naming this server; neither header passes.
   function refuseCrossSite(req, res, next) {
-    if (crossSiteRefusalReason(req)) return refuseCreate(res, 'cross-site')
+    if (isCrossSiteRequest(req)) return refuseCreate(res, 'cross-site')
     next()
   }
   function requireFormNonce(req, res, next) {

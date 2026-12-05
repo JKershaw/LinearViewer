@@ -206,7 +206,7 @@ describe('S3 merge paths (S3-1 stale re-proof, S3-2 null-workspace merge)', () =
     const res = await browser.confirm(t, nonce);
     assert.strictEqual(res.status, 409);
     assert.match(res.text, /data-testid="merge-reauth-required-page"/);
-    assert.match(res.text, /href="\/auth\/linear"/, 'the re-proof target is P\'s provider sign-in');
+    assert.match(res.text, /action="\/auth\/linear"/, 'the re-proof target is P\'s provider sign-in');
     assert.doesNotMatch(res.text, /href="\/auth\/email"/, 'never /auth/email');
     assert.match(res.text, /request a new link/i, 'it says the consumed link must be requested again');
 
@@ -264,7 +264,7 @@ describe('S3 merge paths (S3-1 stale re-proof, S3-2 null-workspace merge)', () =
 
     assert.strictEqual(res.status, 409);
     assert.match(res.text, /data-testid="merge-reauth-required-page"/);
-    assert.match(res.text, /href="\/auth\/linear"/, 'the provider identity on merged E is found and offered');
+    assert.match(res.text, /action="\/auth\/linear"/, 'the provider identity on merged E is found and offered');
     assert.doesNotMatch(res.text, /href="\/auth\/email\/reproof"/, 'not a dead-end email re-proof');
     const session = await browser.session();
     assert.strictEqual(session.pendingMerge, undefined, 'no merge offered while P is stale');

@@ -58,7 +58,8 @@ describe('publicOrigin (LIN-3692)', () => {
   });
 
   test('safeHost keeps the malformed-host and missing-host fallback to harbour.cat', () => {
-    const safe = { env: NONE, safeHost: true };
+    // The public-page mode reads the deployment signal (LIN-4682), which boot guarantees is set (LIN-4679).
+    const safe = { env: { NODE_ENV: 'development' }, safeHost: true };
     assert.strictEqual(publicOrigin(fakeReq('harbour.example:8080'), safe), 'https://harbour.example:8080');
     assert.strictEqual(publicOrigin(fakeReq('evil.example/<x>'), safe), 'https://harbour.cat');
     assert.strictEqual(publicOrigin(fakeReq('a b'), safe), 'https://harbour.cat');

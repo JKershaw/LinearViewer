@@ -11,10 +11,10 @@ test.describe('Landing Ship Page (/ship)', () => {
     await page.waitForLoadState('networkidle');
 
     await expect(page.locator('[data-testid="nav-login-linear"]')).toBeVisible();
-    await expect(page.locator('[data-testid="nav-login-linear"]')).toHaveAttribute('href', '/auth/linear');
+    await expect(page.locator('[data-testid="nav-login-linear"]').locator('xpath=ancestor::form[1]')).toHaveAttribute('action', '/auth/linear');
     // Jira: the webServer sets the three JIRA_* placeholders (see landing-swipe.spec.js).
     await expect(page.locator('[data-testid="nav-login-jira"]')).toBeVisible();
-    await expect(page.locator('[data-testid="nav-login-jira"]')).toHaveAttribute('href', '/auth/jira/oauth?mode=new');
+    await expect(page.locator('[data-testid="nav-login-jira"]').locator('xpath=ancestor::form[1]')).toHaveAttribute('action', '/auth/jira/oauth?mode=new');
     // Email: the webServer sets EMAIL_TRANSPORT=capture (NODE_ENV=test).
     await expect(page.locator('[data-testid="nav-login-email"]')).toBeVisible();
     await expect(page.locator('[data-testid="nav-login-email"]')).toHaveAttribute('href', '/auth/email');

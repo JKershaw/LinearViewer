@@ -204,6 +204,7 @@ describe('POST /workspace/new: a cross-site POST is refused and writes nothing',
   for (const [label, headers] of [
     ['Sec-Fetch-Site: cross-site', { 'Sec-Fetch-Site': 'cross-site' }],
     ['Sec-Fetch-Site: same-site (a sibling subdomain)', { 'Sec-Fetch-Site': 'same-site' }],
+    ['Sec-Fetch-Site: none (no page of ours posts this form from an address bar)', { 'Sec-Fetch-Site': 'none' }],
     ['no Sec-Fetch-Site and a foreign Origin', { 'Sec-Fetch-Site': '', Origin: 'https://evil.example' }],
     ['no Sec-Fetch-Site and an opaque Origin', { 'Sec-Fetch-Site': '', Origin: 'null' }],
   ]) {
@@ -219,7 +220,6 @@ describe('POST /workspace/new: a cross-site POST is refused and writes nothing',
 
   for (const [label, headersOf] of [
     ['Sec-Fetch-Site: same-origin', () => ({ 'Sec-Fetch-Site': 'same-origin' })],
-    ['Sec-Fetch-Site: none (typed or bookmarked)', () => ({ 'Sec-Fetch-Site': 'none' })],
     ['no Sec-Fetch-Site and this server\'s own Origin', (h) => ({ 'Sec-Fetch-Site': '', Origin: h.baseUrl })],
     ['neither header (a non-browser client)', () => ({ 'Sec-Fetch-Site': '' })],
   ]) {
