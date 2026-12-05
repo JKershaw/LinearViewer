@@ -128,6 +128,8 @@ describe('every link the guide gives resolves to a real route', () => {
     '/auth/openrouter': { file: 'routes/openrouter-auth.js', needle: "router.get('/auth/openrouter'" },
     '/workspace/<urlKey>/proxy': { file: 'server.js', needle: "app.get('/workspace/:urlKey/proxy'" },
     '/workspace/<urlKey>/runner': { file: 'routes/runner-setup.js', needle: "router.get('/workspace/:urlKey/runner'" },
+    // LIN-4698: the area that offers both ways of taking work (routes/settings.js serves every area by its id).
+    '/workspace/<urlKey>/settings/taking-work': { file: 'lib/settings-areas.js', needle: "id: 'taking-work'" },
     '/api/proxy/instructions': { file: 'routes/proxy.js', needle: "router.get('/api/proxy/instructions'" },
   };
   const PUBLIC = ['/getting-started', '/getting-started.md', '/library', '/llms.txt'];

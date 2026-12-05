@@ -119,7 +119,7 @@ describe('settings routes: each placed once', () => {
 });
 
 describe('sidebar states', () => {
-  const ctx = { providerBindings: [{ displayName: 'Linear', active: true }], modelsSummary: 'Sonnet 5.5', haltMode: 'none', hasRunner: true, keyCount: 3, healthProblems: 1, changeLogCount: 2, featuresOn: 4, openRouterSource: 'oauth' };
+  const ctx = { providerBindings: [{ displayName: 'Linear', active: true }], modelsSummary: 'Sonnet 5.5', haltMode: 'none', takingWork: { dispatcher: { state: 'seen' }, runner: { state: 'none' } }, keyCount: 3, healthProblems: 1, changeLogCount: 2, featuresOn: 4, openRouterSource: 'oauth' };
 
   test('every area has a short state, at most the cap, and tone', () => {
     for (const a of AREAS) {
@@ -129,15 +129,18 @@ describe('sidebar states', () => {
     }
   });
 
-  test('the words: a red dot for what needs fixing, amber for stop and pause (LIN-3890), no runner', () => {
+  test('the words: a red dot for what needs fixing, amber for stop and pause (LIN-3890), taking work (LIN-4698)', () => {
     assert.deepEqual(getArea('health').state(ctx), { text: '1 to fix', tone: 'bad' });
     assert.deepEqual(getArea('health').state({ healthProblems: 0 }), { text: 'All clear', tone: 'ok' });
     assert.equal(getArea('running').state({ ...ctx, haltMode: 'stop' }).text, 'Stopped');
     assert.equal(getArea('running').state({ ...ctx, haltMode: 'pause' }).tone, 'warn');
     assert.equal(getArea('running').state({ ...ctx, haltMode: 'stop' }).tone, 'warn');
-    assert.equal(getArea('running').state({ ...ctx, hasRunner: false }).text, 'No runner');
-    assert.equal(getArea('running').state(ctx).text, 'Runner ready');
-    assert.equal(getArea('running').state({ ...ctx, haltMode: 'pause', hasRunner: false }).text, 'Paused');
+    // LIN-4698: Running says whether runs go ahead, never who takes them ("Runner ready" with only a dispatcher key).
+    assert.equal(getArea('running').state(ctx).text, 'Running');
+    assert.equal(getArea('running').state({ ...ctx, takingWork: undefined }).text, 'Running');
+    assert.equal(getArea('running').state({ ...ctx, haltMode: 'pause', takingWork: undefined }).text, 'Paused');
+    assert.equal(getArea('taking-work').state(ctx).text, 'Dispatcher key');
+    assert.equal(getArea('taking-work').state({}).text, 'Not set up');
     assert.equal(getArea('models').state(ctx).text, 'Sonnet 5.5');
     assert.equal(getArea('agent-access').state({ keyCount: 1 }).text, '1 live key');
     assert.equal(getArea('account').state({ openRouterSource: 'free' }).text, 'Free tier');

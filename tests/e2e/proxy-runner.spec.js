@@ -36,7 +36,8 @@ test.beforeEach(async ({ page }) => {
   await seedWorkspaceOwnership(page, urlKey, 'owner');
   apiPrefix = `/workspace/${urlKey}/api/proxy`;
   proxyUrl = `/workspace/${urlKey}/proxy`;
-  keysUrl = `/workspace/${urlKey}/settings/agent-access`;
+  // LIN-4698: runner keys are listed, checked and revoked in Settings › Taking work, beside Simple Dispatcher.
+  keysUrl = `/workspace/${urlKey}/settings/taking-work`;
   await page.goto(`/test/clear-proxy-tokens?urlKey=${urlKey}`);
   await page.goto(`/test/clear-dispatch-queue?urlKey=${urlKey}`);
   await page.goto(`/test/clear-dispatch-tokens?urlKey=${urlKey}`);
@@ -84,10 +85,14 @@ test.describe('Proxy page - Runner credentials (LIN-3131 S2b.3)', () => {
     expect(pollOk.status()).toBe(200);
 
     // The Settings surface lists the active row with hour/minute expiry.
-    // LIN-3846: the runner key is a row of the one key list (Settings › Agent access).
+    // LIN-4698: the runner key is a row of the Claude Code runner section of Settings › Taking work, which says it
+    // is working (the poll above was its last call) and that Simple Dispatcher is not set up.
     await page.goto(keysUrl);
     await page.waitForLoadState('networkidle');
-    const keys = page.getByTestId('settings-key-proxy').filter({ hasText: 'Runner key' });
+    await expect(page.getByTestId('settings-runner-status')).toHaveText(/^Last used /);
+    await expect(page.getByTestId('settings-dispatcher-status')).toHaveText('No key yet');
+    await expect(page.getByTestId('settings-state-taking-work')).toHaveText('Runner key');
+    const keys = page.getByTestId('settings-runner-key').filter({ hasText: 'Claude Code runner key' });
     await expect(keys).toHaveCount(1);
     await keys.locator(':scope > summary').click();
     // The runner working token lives 24h, so its relative expiry is in hours (LIN-3890).
@@ -95,7 +100,8 @@ test.describe('Proxy page - Runner credentials (LIN-3131 S2b.3)', () => {
 
     // Revoke from the opened row (lineage revoke by the live row's own id, the owner's DELETE route).
     await revokeKeyInPlace(keys);
-    await expect(page.getByTestId('settings-key-proxy').filter({ hasText: 'Runner key' })).toHaveCount(0);
+    await expect(page.getByTestId('settings-runner-key')).toHaveCount(0);
+    await expect(page.getByTestId('settings-runner-status')).toHaveText('No key yet');
 
     // The revoked working credential is dead: the next poll is a 401.
     const pollRevoked = await request.get('/api/proxy/runner/poll', {
@@ -110,7 +116,8 @@ test.describe('Proxy page - Runner credentials (LIN-3131 S2b.3)', () => {
 
     await page.goto(keysUrl);
     await page.waitForLoadState('networkidle');
-    const row = page.getByTestId('settings-key-proxy').filter({ hasText: 'Runner key' }).first();
+    await expect(page.getByTestId('settings-runner-status')).toHaveText('Prompt copied, not picked up yet');
+    const row = page.getByTestId('settings-runner-key').first();
     await expect(row).toContainText('waiting to be used');
     await row.locator(':scope > summary').click();
     await expect(row).toContainText(/expires in \d+m/);

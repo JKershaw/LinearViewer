@@ -93,7 +93,7 @@ into session per-request and synced to MongoDB for cross-device persistence (LIN
 remaining toggles are the experimental views and the feedback widget (see Settings); the former
 `dispatch` and `proxy` rows are gone:
 
-The AI suggest button, the prompt buttons row and the "in Linear" hints are always on; the `aiRecommendations`, `promptButtons`, `linearMcp` and `codeReview*` switches were removed in LIN-3848, and the `dispatch` and `proxy` switches in LIN-3849 (stale saved values are ignored). Run controls (Run and Go, the Dispatch menus and page link, the queue and rulings badges) now show for the workspace owner when the workspace has a live runner key or queue token (`lib/run-controls.js`); key tools (the Proxy page, making keys, +proxy, Autopilot) are always on.
+The AI suggest button, the prompt buttons row and the "in Linear" hints are always on; the `aiRecommendations`, `promptButtons`, `linearMcp` and `codeReview*` switches were removed in LIN-3848, and the `dispatch` and `proxy` switches in LIN-3849 (stale saved values are ignored). Run controls (Run and Go, the Dispatch menus and page link, the queue and rulings badges) now show for the workspace owner when the workspace has a live Claude Code runner key or Simple Dispatcher key (`lib/run-controls.js`, set up in Settings › Taking work); key tools (the Proxy page, making keys, +proxy, Autopilot) are always on.
 
 ---
 

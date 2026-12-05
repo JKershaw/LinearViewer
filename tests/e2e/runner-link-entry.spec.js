@@ -7,8 +7,9 @@ import { seedLocalWorkspace, workspaceApiLocalSeed } from '../fixtures/local-har
  * John: "I don't want to be faffing with links. Either it's a feature or it's
  * not." A signed-in owner who opens a task — in the tree view or on Swipe —
  * sees the link IN THE VIEWPORT of a 390×844 phone without expanding any
- * section, whether or not the workspace has a runner key yet (/runner is where
- * the first one is made), and tapping it reaches /runner. One desktop check too.
+ * section, whether or not the workspace has a runner key yet, and tapping it reaches
+ * Settings › Taking work (LIN-4698), which offers Simple Dispatcher and the Claude Code
+ * runner and links to /runner, where the runner's key is made. One desktop check too.
  *
  * Phone screenshots land in test-results/runner-link-entry/ (not committed).
  */
@@ -40,7 +41,7 @@ async function openTreeTask(page, urlKey) {
 
 test.describe('run on my machine › wherever a task opens (LIN-3098 S4b, phone)', () => {
   for (const { name, runnerKey } of FLAG_STATES) {
-    test(`tree view (${name}): ${runnerKey ? 'no runner line for a viewer who can run (LIN-3833)' : 'visible in the viewport as the task opens, and reaches /runner'}`, async ({ page }) => {
+    test(`tree view (${name}): ${runnerKey ? 'no runner line for a viewer who can run (LIN-3833)' : 'visible in the viewport as the task opens, and reaches Settings › Taking work'}`, async ({ page }) => {
       const urlKey = await seedOwner(page, `runner-entry-tree-${name}`, runnerKey);
       const details = await openTreeTask(page, urlKey);
       // Nothing was expanded to reach the control: the state-first task shows its control with the row open.
@@ -56,29 +57,33 @@ test.describe('run on my machine › wherever a task opens (LIN-3098 S4b, phone)
       }
       await expect(link).toBeVisible();
       await expect(link).toBeInViewport();
-      await expect(link).toHaveText('Set up a runner ›');
-      await expect(link).toHaveAttribute('href', `/workspace/${urlKey}/runner`);
+      await expect(link).toHaveText('Set up Simple Dispatcher or the Claude Code runner ›');
+      await expect(link).toHaveAttribute('href', `/workspace/${urlKey}/settings/taking-work`);
       await page.screenshot({ path: `${SHOTS}/tree-${name}.png` });
       await link.tap();
-      await expect(page).toHaveURL(new RegExp(`/workspace/${urlKey}/runner$`));
-      await expect(page.getByTestId('runner-setup-page')).toBeVisible();
+      // LIN-4698: the link goes to Settings › Taking work, which offers both ways; the runner page is one tap on.
+      await expect(page).toHaveURL(new RegExp(`/workspace/${urlKey}/settings/taking-work$`));
+      await expect(page.getByTestId('settings-section-dispatcher')).toBeVisible();
+      await expect(page.getByTestId('settings-runner-setup')).toHaveAttribute('href', `/workspace/${urlKey}/runner`);
     });
 
-    test(`Swipe (${name}): visible in the viewport on the card, and reaches /runner`, async ({ page }) => {
+    test(`Swipe (${name}): visible in the viewport on the card, and reaches Settings › Taking work`, async ({ page }) => {
       const urlKey = await seedOwner(page, `runner-entry-swipe-${name}`, runnerKey);
       await page.goto(`/workspace/${urlKey}/swipe`);
       const card = page.locator('#swipe-card');
       const link = card.getByTestId('opened-task-runner-link');
       await expect(link).toBeVisible();
       await expect(link).toBeInViewport();
-      await expect(link).toHaveText('Set up a runner ›');
-      await expect(link).toHaveAttribute('href', `/workspace/${urlKey}/runner`);
+      await expect(link).toHaveText('Set up Simple Dispatcher or the Claude Code runner ›');
+      await expect(link).toHaveAttribute('href', `/workspace/${urlKey}/settings/taking-work`);
       // No accordion was opened to reach it.
       await expect(card.locator('.swipe-accordion-body[data-accordion-body="prompts"]')).toBeHidden();
       await page.screenshot({ path: `${SHOTS}/swipe-${name}.png` });
       await link.tap();
-      await expect(page).toHaveURL(new RegExp(`/workspace/${urlKey}/runner$`));
-      await expect(page.getByTestId('runner-setup-page')).toBeVisible();
+      // LIN-4698: the link goes to Settings › Taking work, which offers both ways; the runner page is one tap on.
+      await expect(page).toHaveURL(new RegExp(`/workspace/${urlKey}/settings/taking-work$`));
+      await expect(page.getByTestId('settings-section-dispatcher')).toBeVisible();
+      await expect(page.getByTestId('settings-runner-setup')).toHaveAttribute('href', `/workspace/${urlKey}/runner`);
     });
   }
 

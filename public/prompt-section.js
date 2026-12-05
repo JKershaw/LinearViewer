@@ -225,7 +225,7 @@ function runQuotaView(state) {
  *
  * Go's own states live on `state.go` (outside `phase`/`result`):
  *   - ready: pressable. Rung vocabulary stays `run-task` (data-rung, pinned by
- *     task-mode-store.test.js). Ready means the viewer has run controls (LIN-3849: the owner of a workspace with a live runner key or queue token).
+ *     task-mode-store.test.js). Ready means the viewer has run controls (LIN-3849: the owner of a workspace with a live Claude Code runner key or Simple Dispatcher key).
  *   - not set up: shown as "Go ○ set up ›" (never hidden); a press records
  *     intent and writes the notice, dispatching nothing.
  *   - run-limited: disabled with the run-limit reason, from the same quota as
@@ -364,18 +364,19 @@ function renderGo(opts, state) {
  * mode event (LIN-2942); `data-rung` / `data-setup-needs` are that record's
  * vocabulary (lib/task-mode-store.js, pinned by a unit test).
  */
-// LIN-3098 S4: the runner setup page, where an owner makes their own Claude
-// Code session this workspace's runner.
+// LIN-4698: Settings › Taking work, which offers both ways of taking work: Simple
+// Dispatcher (its key is made there) and the Claude Code runner (its key is made
+// on /runner, linked from there). The server twin is lib/components/runner-link.js.
 function runnerSetupHref(opts) {
-  return `/workspace/${encodeURIComponent(opts.urlKey || '')}/runner`;
+  return `/workspace/${encodeURIComponent(opts.urlKey || '')}/settings/taking-work`;
 }
 
 // LIN-3098 S4b: "run on my machine ›", shown wherever a task opens and
-// whatever the flags say (/runner explains what to turn on). The card that
+// whatever the flags say (Settings › Taking work explains both ways). The card that
 // hosts this component renders it (public/swipe.js), outside the collapsed
 // Prompts section; lib/components/runner-link.js is the server twin.
 function runnerLinkHtml(urlKey) {
-  return `Harbour can also run steps for you, on your own machine. <a class="opened-task-runner-link" href="${esc(runnerSetupHref({ urlKey }))}" data-testid="opened-task-runner-link">Set up a runner \u203A</a>`;
+  return `Harbour can also run steps for you, on your own machine. <a class="opened-task-runner-link" href="${esc(runnerSetupHref({ urlKey }))}" data-testid="opened-task-runner-link">Set up Simple Dispatcher or the Claude Code runner \u203A</a>`;
 }
 
 // LIN-3098 N3: has THIS browser set up a runner for this workspace?
@@ -509,8 +510,8 @@ function renderOtherPrompts(opts, state) {
   return html;
 }
 
-// LIN-3098 S4: the dispatch and proxy notices also link to the runner setup
-// page; the text itself is unchanged, and "generate a prompt first" gets no link.
+// LIN-3098 S4: the dispatch and proxy notices also link to where a way of taking
+// work is set up (Settings › Taking work, LIN-4698); the text itself is unchanged, and "generate a prompt first" gets no link.
 function setupNoticeHtml(notice, linkHref) {
   if (!notice) return '';
   const link = linkHref

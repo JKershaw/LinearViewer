@@ -15,7 +15,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderProxyPage } from '../../lib/render-proxy.js';
 import { buildKeyList } from '../../lib/settings-keys.js';
-import { agentAccessBody } from '../../lib/render-settings-workspace.js';
+import { takingWorkBody } from '../../lib/render-settings-workspace.js';
 
 describe('LIN-3846 — the Proxy page links to the key list instead of carrying its own', () => {
   const html = renderProxyPage('Acme', { urlKey: 'acme', workspaces: [], featureFlags: {} });
@@ -60,12 +60,14 @@ describe('LIN-3846 — one row per runner lineage in the key list', () => {
   });
 
   test('a runner key is labelled by what it does, and an ordinary one is not a runner key', () => {
-    assert.equal(rows.find(r => r.id === 'work-active').kind, 'Runner key');
+    assert.equal(rows.find(r => r.id === 'work-active').kind, 'Claude Code runner key');
     assert.equal(rows.find(r => r.id === 'plain-1').kind, 'Read');
   });
 
+  // LIN-4698: runner keys are listed under Settings › Taking work, in the Claude Code runner section.
   test('the page renders a row per key and no spent bootstrap', () => {
-    const html = agentAccessBody({ urlKey: 'acme', keys: rows });
+    const html = takingWorkBody({ urlKey: 'acme', keys: rows, isOwner: true });
+    assert.equal((html.match(/data-testid="settings-runner-key"/g) || []).length, 2);
     assert.match(html, /waiting to be used/);
     assert.doesNotMatch(html, /boot-spent/);
   });

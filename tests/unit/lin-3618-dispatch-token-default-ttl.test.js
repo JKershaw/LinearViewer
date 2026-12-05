@@ -135,7 +135,10 @@ describe('LIN-3618 default dispatch token lifetime', () => {
         }
       };
       walk('.');
-      assert.deepEqual(hits.sort(), ['lib/dispatch-tokens.js', 'server.js']);
+      // LIN-4698: Settings › Taking work reads the constant to say how long a new Simple Dispatcher key lasts
+      // ("lasts 90 days"); it sets no lifetime. The lifetime is still set only where server.js builds the store.
+      assert.deepEqual(hits.sort(), ['lib/dispatch-tokens.js', 'lib/render-settings-workspace.js', 'server.js']);
+      assert.doesNotMatch(read('lib/render-settings-workspace.js'), /ttlSeconds|defaultTtlSeconds|createToken/);
     });
   });
 });

@@ -30,7 +30,7 @@ function body(table, extra = {}) {
     urlKey: URL_KEY, table, effective,
     agentSpend: agentSpendByJob([], { jobs: AGENT_JOB_IDS }),
     harbourSpend: harbourSpendByJob([], { jobs: HARBOUR_JOB_IDS }),
-    presets: [], log: [], catalog: [], availableModels: AVAILABLE, hasRunner: true,
+    presets: [], log: [], catalog: [], availableModels: AVAILABLE, canTakeWork: true,
     ...extra
   });
 }

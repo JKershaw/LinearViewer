@@ -56,7 +56,7 @@ describe('LIN-3136 S7 (moved by LIN-3846) — runner rows are the take holders o
 
   test('[dispatch] tokens are not runner keys; [take, dispatch] still are', () => {
     const rows = list(fixtures());
-    assert.equal(kindOf(rows, 'runner-work'), 'Runner key');
+    assert.equal(kindOf(rows, 'runner-work'), 'Claude Code runner key');
     for (const id of ['decl-work', 'driver-waiting']) assert.equal(kindOf(rows, id), 'Can start runs');
   });
 

@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures/test-base.js';
-import { SELECTORS, revokeKeyInPlace } from '../helpers.js';
+import { SELECTORS } from '../helpers.js';
 import { seedLocalWorkspace } from '../fixtures/local-harness.js';
 import { seedWorkspaceOwnership } from '../fixtures/workspace-ownership.js';
 
@@ -93,7 +93,7 @@ test.describe('Dispatch Page', () => {
 
       await expect(page.locator(SELECTORS.dispatchSection('send-prompt')).locator('h2', { hasText: 'Send Prompt' })).toBeVisible();
       await expect(page.locator(SELECTORS.dispatchSection('queue')).locator('h2', { hasText: 'Queue' })).toBeVisible();
-      await expect(page.locator(SELECTORS.dispatchSection('tokens')).locator('h2', { hasText: 'Tokens' })).toBeVisible();
+      await expect(page.locator(SELECTORS.dispatchSection('taking-work')).locator('h2', { hasText: 'What takes the work' })).toBeVisible();
       await expect(page.locator(SELECTORS.dispatchSection('history')).locator('h2', { hasText: 'History' })).toBeVisible();
     });
   });
@@ -885,104 +885,38 @@ test.describe('Dispatch Page', () => {
     });
   });
 
-  test.describe('Token Management', () => {
+  // LIN-4698: the Dispatch page's "Tokens" box (a mint form that named neither way of taking work) became a pointer to
+  // Settings › Taking work, where the Simple Dispatcher key is made, listed and revoked (tests/e2e/settings.spec.js).
+  test.describe('What takes the work', () => {
     test.beforeEach(async ({ page }) => {
       await page.goto(`/test/clear-dispatch-tokens?urlKey=${WS}`);
       await seedLocalWorkspace(page, REPO_SEED, { runnerKey: true, proxyDefault: false, urlKey: WS });
-      await seedWorkspaceOwnership(page, WS, 'owner'); // LIN-3383: runner enqueue is owner-only
       // LIN-3137 J5: the mint is owner-only — seed the owner edge explicitly.
       await seedWorkspaceOwnership(page, WS);
       await page.goto(DISPATCH_URL);
       await page.waitForLoadState('networkidle');
     });
 
-    test('the token section links to the key list instead of listing keys (LIN-3846)', async ({ page }) => {
-      await expect(page.getByTestId('dispatch-keys-link')).toHaveAttribute('href', /\/settings\/agent-access$/);
+    test('the section names both ways and points at Settings › Taking work, with no key form or list', async ({ page }) => {
+      const section = page.locator(SELECTORS.dispatchSection('taking-work'));
+      await expect(section).toContainText('Simple Dispatcher');
+      await expect(section).toContainText('Claude Code runner');
+      await expect(page.getByTestId('dispatch-taking-work-link')).toHaveAttribute('href', `/workspace/${WS}/settings/taking-work`);
+      await expect(page.locator('#create-token-form')).toHaveCount(0);
       await expect(page.locator(SELECTORS.settings.keyRows)).toHaveCount(0);
     });
 
-    test('can create token and see modal', async ({ page }) => {
-      const labelInput = page.locator('.token-label-input');
-      await labelInput.fill('My Test Token');
-
-      const generateBtn = page.locator('#create-token-form button[type="submit"]');
-      await generateBtn.click();
-
-      // Token modal should appear
-      const modal = page.locator('.token-modal');
-      await expect(modal).toBeVisible({ timeout: 5000 });
-      await expect(modal.locator('.token-modal-header')).toContainText('Token Created');
-
-      // Token value should be displayed
-      const tokenValue = modal.locator('.token-value');
-      await expect(tokenValue).not.toBeEmpty();
-    });
-
-    test('can close token modal', async ({ page }) => {
-      const generateBtn = page.locator('#create-token-form button[type="submit"]');
-      await generateBtn.click();
-
-      const modal = page.locator('.token-modal');
-      await expect(modal).toBeVisible({ timeout: 5000 });
-
-      // Close modal
-      await modal.locator('.token-modal-close').click();
-      await expect(modal).not.toBeVisible();
-    });
-
-    test('created token appears in token list', async ({ page }) => {
-      const labelInput = page.locator('.token-label-input');
-      await labelInput.fill('List Token');
-
-      const generateBtn = page.locator('#create-token-form button[type="submit"]');
-      await generateBtn.click();
-
-      // Close modal
-      const modal = page.locator('.token-modal');
-      await expect(modal).toBeVisible({ timeout: 5000 });
-      await modal.locator('.token-modal-close').click();
-
-      // Token should appear in the key list on Settings › Agent access
-      await page.getByTestId('dispatch-keys-link').click();
-      const tokenItem = page.getByTestId('settings-key-dispatch');
-      await expect(tokenItem).toBeVisible();
-      await tokenItem.locator(':scope > summary').click();
-      await expect(tokenItem).toContainText('List Token');
-    });
-
-    test('can revoke token', async ({ page }) => {
-      // Create a token first
-      const generateBtn = page.locator('#create-token-form button[type="submit"]');
-      await generateBtn.click();
-
-      const modal = page.locator('.token-modal');
-      await expect(modal).toBeVisible({ timeout: 5000 });
-      await modal.locator('.token-modal-close').click();
-
-      // Revoke the token from the key list (the button is inside the opened row)
-      await page.getByTestId('dispatch-keys-link').click();
-      await page.getByTestId('settings-key-dispatch').locator(':scope > summary').click();
-      await revokeKeyInPlace(page.getByTestId('settings-key-dispatch'));
-
-      // Token should be removed
-      await expect(page.getByTestId('settings-key-dispatch')).toHaveCount(0);
-    });
-
-    test('LIN-3137: a non-owner mint surfaces the owner-only refusal, no modal, no token row', async ({ page }) => {
-      // The client has no owner signal, so the create form still renders; the
-      // submit is the path to the SERVER's refusal, which must be loud.
+    test('LIN-3137: a non-owner gets no mint in Taking work, and the route still refuses a direct mint', async ({ page }) => {
       await seedWorkspaceOwnership(page, WS, 'foreign');
-
-      await page.locator('.token-label-input').fill('should-refuse');
-      await page.locator('#create-token-form button[type="submit"]').click();
-
-      const toast = page.locator('.toast.toast-error');
-      await expect(toast).toBeVisible({ timeout: 5000 });
-      await expect(toast).toContainText("Only this workspace's owner can mint a dispatch token");
-
-      await expect(page.locator('.token-modal')).toHaveCount(0);
-      await page.getByTestId('dispatch-keys-link').click();
-      await expect(page.getByTestId('settings-key-dispatch')).toHaveCount(0);
+      await page.getByTestId('dispatch-taking-work-link').click();
+      await expect(page.getByTestId('settings-dispatcher-owner-only')).toBeVisible();
+      await expect(page.getByTestId('settings-dispatcher-form')).toHaveCount(0);
+      const status = await page.evaluate(async (ws) => (await fetch(`/workspace/${ws}/api/dispatch/tokens`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label: 'should-refuse' })
+      })).status, WS);
+      expect(status).toBe(403);
+      await page.reload();
+      await expect(page.locator(SELECTORS.settings.dispatcherKeys)).toHaveCount(0);
     });
   });
 

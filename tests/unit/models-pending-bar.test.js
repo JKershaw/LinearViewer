@@ -24,7 +24,7 @@ function body(extra = {}) {
     urlKey: 'acme', table, effective: effectiveTable(table, { defaultModel: DEFAULT_MODEL }),
     agentSpend: agentSpendByJob([], { jobs: AGENT_JOB_IDS }),
     harbourSpend: harbourSpendByJob([], { jobs: HARBOUR_JOB_IDS }),
-    presets: [], log: [], catalog: [], availableModels: [], hasRunner: true,
+    presets: [], log: [], catalog: [], availableModels: [], canTakeWork: true,
     ...extra
   });
 }

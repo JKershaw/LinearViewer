@@ -4,7 +4,6 @@
  * Handles all dispatch page interactions:
  * - Custom prompt dispatcher (textarea + dispatch buttons)
  * - Queue list (live list of active items with auto-refresh)
- * - Token management (create, list, revoke)
  * - Dispatch history (paginated resolved items)
  *
  * Loaded only on the /dispatch page, as a native ES module (LIN-4560). A module
@@ -904,7 +903,7 @@ function initWorkspaceHalt() {
 
   // The halt controls are `type="button"`, never `type="submit"` — this
   // `<form>` never fires a submit event, so it cannot be picked up by
-  // #create-token-form's id-scoped submit handler (or any other form's).
+  // any form's submit handler.
   // Click delegation only, matching the queue list's remove-button pattern.
   // LIN-3889: the form and its buttons are found by data attributes (`data-halt-form`,
   // `data-halt-mode`), not the button style classes, so the button look can move. A member's
@@ -925,109 +924,6 @@ function initWorkspaceHalt() {
       }
     })
   }
-}
-
-// =============================================================================
-// Token Management (minting only: the key list and revoke live in Settings › Agent access)
-// =============================================================================
-
-/**
- * LIN-3618: a token's expiry as list/modal text. Null or absent `expiresAt` is a
- * token with no expiry (every legacy row); `now` is injectable for tests.
- */
-function formatDispatchTokenExpiry(expiresAt, now = new Date()) {
-  if (!expiresAt) return 'never expires'
-  const when = new Date(expiresAt)
-  return `${when.getTime() > now.getTime() ? 'expires' : 'expired'} ${when.toLocaleDateString()}`
-}
-
-/**
- * Create a new dispatch token
- */
-async function createDispatchToken(urlKey, label) {
-  const submitBtn = document.querySelector('#create-token-form button[type="submit"]')
-  const originalText = submitBtn?.textContent
-
-  try {
-    if (submitBtn) submitBtn.textContent = 'creating...'
-
-    // on401:false — keep the existing throw→catch→toast path (no redirect) so
-    // the button-text reset in `finally` still runs.
-    const { token, expiresAt } = await api(`/workspace/${encodeURIComponent(urlKey)}/api/dispatch/tokens`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ label }),
-      on401: false
-    })
-
-    // Show token in modal (one-time display)
-    showDispatchTokenModal(token, expiresAt)
-  } catch (e) {
-    console.error('Failed to create token:', e)
-    toast('Failed to create token: ' + e.message, { type: 'error' })
-  } finally {
-    if (submitBtn) submitBtn.textContent = originalText
-  }
-}
-
-/**
- * LIN-3618: the mint modal's body, pure so it can run under test. Shows the
- * token's expiry ("expires <date>" / "never expires") beside the one-time token.
- * `now` is injectable for tests, as in formatDispatchTokenExpiry (LIN-3949).
- */
-function dispatchTokenModalBody(token, expiresAt, now = new Date()) {
-  return `
-    <p>Copy this token now - it won't be shown again:</p>
-    <div class="token-display">
-      <span class="token-value">${escapeHtml(token)}</span>
-      <button class="token-copy-btn">copy</button>
-    </div>
-    <div class="token-usage-hint">
-      This token ${formatDispatchTokenExpiry(expiresAt, now)}.<br>
-      Use in Authorization header:<br>
-      <code>Authorization: Bearer &lt;token&gt;</code>
-    </div>
-  `
-}
-
-/**
- * Show modal with newly created token (one-time display)
- */
-function showDispatchTokenModal(token, expiresAt) {
-  const bodyHtml = dispatchTokenModalBody(token, expiresAt)
-
-  const { modal } = showModal({ className: 'token-modal', title: 'Token Created', bodyHtml })
-
-  const copyBtn = modal.querySelector('.token-copy-btn')
-  copyBtn.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(token)
-      copyBtn.textContent = 'copied!'
-      setTimeout(() => { copyBtn.textContent = 'copy' }, 1500)
-    } catch (e) {
-      console.error('Failed to copy:', e)
-      copyBtn.textContent = 'failed'
-      setTimeout(() => { copyBtn.textContent = 'copy' }, 1500)
-    }
-  })
-}
-
-/**
- * Initialize token management on dispatch page
- */
-function initDispatchTokenManagement() {
-  const createForm = document.getElementById('create-token-form')
-  if (!createForm) return
-
-  const urlKey = createForm.dataset.urlKey
-
-  // Handle create form submission
-  createForm.addEventListener('submit', async (e) => {
-    e.preventDefault()
-    const label = createForm.label.value.trim() || 'default'
-    await createDispatchToken(urlKey, label)
-    createForm.reset()
-  })
 }
 
 // =============================================================================
@@ -1346,12 +1242,11 @@ document.addEventListener('DOMContentLoaded', () => {
   initDispatchToggle()
   initWorkspaceHalt()
   initQueueList()
-  initDispatchTokenManagement()
   initDispatchHistory()
 })
 
 // Test seams (LIN-4560): the functions the suites drive. Nothing in the page reads these.
 export {
-  HALT_MODE_LABELS, formatHaltStatusHtml, formatDispatchTokenExpiry, dispatchTokenModalBody,
+  HALT_MODE_LABELS, formatHaltStatusHtml,
   historyTranscriptHtml, historyOutcomePill, historyStatePill, historyRowLive, renderDispatchHistoryList, applyLiveHistoryRow, liveHistoryIds
 }

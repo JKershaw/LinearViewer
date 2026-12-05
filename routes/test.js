@@ -250,7 +250,7 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
     res.json([{ id: JIRA_OAUTH_TEST_CLOUD_ID, url: JIRA_SITE, name: 'Acme' }]);
   });
 
-  // LIN-3849: run controls need a live runner key or queue token, so e2e specs
+  // LIN-3849: run controls need a live Claude Code runner key or Simple Dispatcher key, so e2e specs
   // that exercise them seed one through the SAME mint path production uses
   // (mintGrantBootstrap, then the bootstrap's one exchange for the working token).
   // `want === false` clears both stores for the workspace, so a spec that asserts
@@ -263,7 +263,7 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
   // and, worse, hide the owner-only set-up rung from a spec that asks for it.
   async function seedRunnerKey({ urlKey, workspaceId, ownerAccountId, want, claimOwner = false, queueToken = false, keepQueueTokens = false }) {
     await proxyTokenStore.clear(urlKey);
-    // A spec that made a queue token BEFORE seeding (consumer-API specs) keeps it.
+    // A spec that made a Simple Dispatcher key BEFORE seeding (consumer-API specs) keeps it.
     if (!keepQueueTokens) await dispatchTokenStore.clear(urlKey);
     if (claimOwner && ownerAccountId) {
       const edges = accountWorkspaceStore.collection;
@@ -273,11 +273,11 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
       else await edges.insertOne({ _id: crypto.randomUUID(), accountId: ownerAccountId, workspaceId, createdAt: new Date(), role: 'owner' });
     }
     // `queueToken` gives run controls through the other half of the rule (a live
-    // queue token) WITHOUT a runner credential. A runner key counts as "someone is
+    // Simple Dispatcher key) WITHOUT a runner credential. A runner key counts as "someone is
     // listening" for 20 minutes (lib/consumer-poll-warning.js), so a spec that
     // asserts the "nothing is listening" warning uses this instead.
     if (queueToken) {
-      const { tokenId } = await dispatchTokenStore.createToken(urlKey, 'e2e queue token');
+      const { tokenId } = await dispatchTokenStore.createToken(urlKey, 'e2e Simple Dispatcher key');
       return { tokenId };
     }
     if (!want) return null;

@@ -26,8 +26,8 @@ import { renderSettingsPage } from '../lib/render-settings.js';
 import { renderErrorPage } from '../lib/render.js';
 import { AREAS, getArea, settingsAreaUrl, STATE_MAX_LENGTH } from '../lib/settings-areas.js';
 import { FEATURE_DEFAULTS, isValidWorkspaceFeatureKey } from '../lib/feature-defaults.js';
-import { buildKeyList, copyLineageQuery, latestRunnerPoll } from '../lib/settings-keys.js';
-import { hasLiveRunnerKey, hasLiveQueueToken } from '../lib/run-controls.js';
+import { buildKeyList, copyLineageQuery } from '../lib/settings-keys.js';
+import { takingWorkOf, canTakeWork as canTakeWorkOf } from '../lib/taking-work.js';
 import { readOwnerSeamStatus } from '../lib/workspace-owner.js';
 import { resolveRunnerOwnerRefusal, sendRunnerRefusal } from '../lib/runner-owner-gate.js';
 import { mergeChangeLog, ChangeLogError, UNKNOWN_VALUE } from '../lib/workspace-change-log.js';
@@ -280,7 +280,7 @@ export function createSettingsRouter(deps) {
       active: isActiveBinding(workspace, b),
     }));
 
-    // Keys, the runner's presence and the halt, for Running / Agent access / Health.
+    // Keys, each way of taking work and the halt, for Running / Taking work / Agent access / Health.
     const [proxyRows, dispatchRows, haltMode, isOwner, changeRows, credentialHealth] = await Promise.all([
       // LIN-4690: the viewer, so a copy's pick-up address reaches only its creator.
       proxyTokenStore.listTokens(workspace.urlKey, { viewerAccountId: req.session?.accountId || null }),
@@ -290,7 +290,10 @@ export function createSettingsRouter(deps) {
       readChangeRows(workspace.urlKey),
       proxyEventStore ? proxyEventStore.listCredentialHealth(workspace.urlKey) : { tokens: [] }
     ]);
-    const hasRunner = hasLiveRunnerKey(proxyRows) || hasLiveQueueToken(dispatchRows);
+    // LIN-4698: Simple Dispatcher and the Claude Code runner as two facts, read once. `canTakeWork` is the
+    // either-one rule (the same one run controls use), for the halt controls and Models.
+    const takingWork = takingWorkOf({ proxyRows, dispatchRows });
+    const canTakeWork = canTakeWorkOf(takingWork);
     // LIN-4690: which copies were tried again (a refused exchange naming them), read
     // only when the workspace has a copy lineage, bounded by the oldest one's mint.
     const lineages = copyLineageQuery(proxyRows);
@@ -298,7 +301,6 @@ export function createSettingsRouter(deps) {
       ? await proxyEventStore.listTriedAgainCopyIds(workspace.urlKey, lineages)
       : [];
     const keys = buildKeyList({ proxyRows, dispatchRows, isOwner, urlKey: workspace.urlKey, triedAgainIds });
-    const lastPoll = latestRunnerPoll({ proxyRows, dispatchRows });
     const problems = (credentialHealth?.tokens || []).filter(t => t.verdict === CREDENTIAL_DEAD_VERDICT);
     const proxyDefault = req.session.proxyDefault !== false;
 
@@ -306,9 +308,10 @@ export function createSettingsRouter(deps) {
     const stateCtx = {
       providerBindings,
       modelsSummary,
-      haltMode, hasRunner,
-      // Person-made live keys only: per-run keys are a separate row (LIN-3890).
-      keyCount: keys.filter(k => !k.run).length,
+      haltMode, takingWork,
+      // Person-made live agent keys only: per-run keys are a separate row (LIN-3890), and Simple Dispatcher and
+      // Claude Code runner keys are counted under Taking work, not here (LIN-4698).
+      keyCount: keys.filter(k => !k.run && !k.way).length,
       healthProblems: problems.length,
       changeLogCount: changeRows.length,
       featuresOn: Object.keys(FEATURE_DEFAULTS).filter(k => featureFlags[k] ?? FEATURE_DEFAULTS[k]).length + (proxyDefault ? 1 : 0),
@@ -365,7 +368,7 @@ export function createSettingsRouter(deps) {
       modelsData = {
         urlKey: workspace.urlKey,
         viewerAccountId: req.session?.accountId || null,
-        hasRunner,
+        canTakeWork,
         // On the free tier every Harbour call runs this model whatever is stored (LIN-3952 item 6).
         freeTierModel: openRouterSource === 'free' ? resolveFreeTierModel() : null,
         table,
@@ -427,9 +430,10 @@ export function createSettingsRouter(deps) {
       proxyDefault,
       flash,
       isOwner,
-      running: { runSetup: isOwner && !hasRunner, hasRunner, lastPoll, haltMode },
+      running: { canTakeWork, haltMode },
+      takingWork,
       keys,
-      health: { problems, lastPoll, traceRetentionDays },
+      health: { problems, takingWork, traceRetentionDays },
       changeLogRows: changeRows,
       viewerAccountId: req.session?.accountId || null,
       // Gate the GitHub add affordance on the SAME shared predicate the

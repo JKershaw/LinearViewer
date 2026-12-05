@@ -192,13 +192,22 @@ async function prepare(page, context, entry, viewport, theme, side, baseURL) {
     }
   }
   if (entry.state === 'paused') {
-    // A queue token is a runner (run-controls.js), so Pause is offered. Minted on the Dispatch page as an owner does.
+    // A Simple Dispatcher key is a way to take work (run-controls.js), so Pause is offered. Minted as an owner does.
     await page.goto(url);
     if (!(await page.getByTestId('settings-halt-pause').count())) {
+      // LIN-4698 moved the mint to Settings › Taking work; base still mints on the Dispatch page.
       await page.goto(`/workspace/${entry.urlKey}/dispatch`);
-      await page.locator('.token-label-input').fill('judge-runner');
-      await page.locator('#create-token-form button[type="submit"]').click();
-      await page.locator('.token-modal-close').click();
+      if (await page.locator('#create-token-form').count()) {
+        await page.locator('.token-label-input').fill('judge-runner');
+        await page.locator('#create-token-form button[type="submit"]').click();
+        await page.locator('.token-modal-close').click();
+      } else {
+        await page.goto(`/workspace/${entry.urlKey}/settings/taking-work`);
+        await page.getByTestId('settings-dispatcher-new').locator(':scope > summary').click();
+        await page.getByTestId('settings-dispatcher-label').fill('judge-runner');
+        await page.getByTestId('settings-dispatcher-submit').click();
+        await page.getByTestId('settings-dispatcher-token').waitFor({ state: 'visible' });
+      }
       await page.goto(url);
     }
     // The Runs row opens in place (head); base has no such row, so this step is conditional.

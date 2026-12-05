@@ -23,22 +23,22 @@ test('a runner owner with no stored flag sees "on", and pressing it posts an opt
   assert.match(row, /name="enabled" value="false"/);
 });
 
-test('the on row says it is on because the workspace has a runner', () => {
-  assert.match(rowOf(body(undefined, true)), /On because this workspace has a runner; turn it off to opt out/);
+test('the on row says it is on because the workspace can take work', () => {
+  assert.match(rowOf(body(undefined, true)), /On because this workspace can take work \(Simple Dispatcher or the Claude Code runner\); turn it off to opt out/);
 });
 
 test('a stored false opts out even with a runner: the row reads off, with the plain subtitle', () => {
   const row = rowOf(body(false, true));
   assert.match(row, /aria-checked="false"/);
   assert.match(row, /name="enabled" value="true"/);
-  assert.doesNotMatch(row, /On because this workspace has a runner/);
+  assert.doesNotMatch(row, /On because this workspace can take work/);
   assert.match(row, /Watch your agents work, live/);
 });
 
 test('without a runner and nothing stored the row reads off, with no runner note', () => {
   const row = rowOf(body(undefined, false));
   assert.match(row, /aria-checked="false"/);
-  assert.doesNotMatch(row, /On because this workspace has a runner/);
+  assert.doesNotMatch(row, /On because this workspace can take work/);
 });
 
 test('the user-visible Live Console copy has no "swarm"', () => {

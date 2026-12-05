@@ -59,3 +59,6 @@ Area notes for `web-routes` in the registry. Format and rules: README.md.
   302; `tests/unit/lin-4682-post-only-paths.test.js` fails on either (LIN-4682). `servePostOnly` throws at boot
   on a path the list lacks. Its control is a submit button, so a spec naming "the row's submit button" now matches two:
   select by testid.
+- Who can take work is `takingWorkOf` (`lib/taking-work.js`): one state per way (Simple Dispatcher, Claude Code
+  runner), and `canTakeWork` is the either-one rule run controls call. A route reads them, never an either-one
+  test of its own: Settings once said "Runner ready" with only a dispatcher key (LIN-4698).

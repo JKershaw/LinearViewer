@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { askInPlace } from '../../lib/components/settings-ask.js';
-import { undoRowFor, runningBody, agentAccessBody, changeLogBody } from '../../lib/render-settings-workspace.js';
+import { undoRowFor, runningBody, takingWorkBody, agentAccessBody, changeLogBody } from '../../lib/render-settings-workspace.js';
 import { featuresBody } from '../../lib/render-settings-you.js';
 import { buildKeyList } from '../../lib/settings-keys.js';
 
@@ -47,7 +47,7 @@ test('an undo row names the setting it puts back, not "the last change"', () => 
 
 test('a saved change shows no "Saved." bar: the changed row carries its own Undo', () => {
   const changeRows = [{ source: 'workspace', setting: 'periodicals', id: 'p1', undoable: true, summary: 'Periodic reviews on', at: '2026-10-25T11:00:00.000Z', actorName: 'Ann' }];
-  const html = runningBody({ urlKey: 'w', isOwner: true, hasRunner: true, periodicals: true, changeRows, now: Date.parse('2026-10-25T12:00:00.000Z') });
+  const html = runningBody({ urlKey: 'w', isOwner: true, canTakeWork: true, periodicals: true, changeRows, now: Date.parse('2026-10-25T12:00:00.000Z') });
   assert.doesNotMatch(html, /Saved\./);
   assert.doesNotMatch(html, /settings-flash/);
   assert.match(html, /Undo: Periodic reviews/);
@@ -65,7 +65,9 @@ test('the non-owner key row has no Confirm and no script route', () => {
     proxyRows: [{ tokenId: 't', label: 'runner', kind: 'standard', scope: 'readWrite', grants: ['take'], expiresAt: '2026-11-20T00:00:00.000Z', lastUsedAt: null, consumed: false, parentTokenId: null, hasOwner: true }],
     dispatchRows: [], isOwner: false, urlKey: 'w', now: Date.parse('2026-10-25T12:00:00.000Z')
   });
-  const html = agentAccessBody({ urlKey: 'w', keys, now: Date.parse('2026-10-25T12:00:00.000Z') });
+  // LIN-4698: a runner key is listed, with its Revoke, under Taking work, not Agent access.
+  assert.doesNotMatch(agentAccessBody({ urlKey: 'w', keys, now: Date.parse('2026-10-25T12:00:00.000Z') }), /settings-key-/);
+  const html = takingWorkBody({ urlKey: 'w', keys, now: Date.parse('2026-10-25T12:00:00.000Z') });
   assert.match(html, /settings-key-owner-only/);
   assert.doesNotMatch(html, /settings-key-revoke-confirm/);
   assert.doesNotMatch(html, /data-settings-ask-route/);

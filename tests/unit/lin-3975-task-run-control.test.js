@@ -260,7 +260,7 @@ describe('LIN-3975 — the run control is the owner\'s; everyone else reads the 
     const html = page(model(), 'owner', buildPromptOpts({ openRouterSource: 'env', featureFlags: {}, isLocalhost: false }));
     assert.equal(runOptsOf(html).dispatchEnabled, false);
     assert.match(html, /data-testid="task-page-runner-line"/);
-    assert.match(html, /href="\/workspace\/acme\/runner"/);
+    assert.match(html, /href="\/workspace\/acme\/settings\/taking-work"/);
   });
 
   test('a member reads the page with no run control, no owner control, and the next step in the slot', () => {

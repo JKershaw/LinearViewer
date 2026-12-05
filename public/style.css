@@ -4121,8 +4121,11 @@ a.context-node:hover { border-color: var(--text); background: var(--bg); }
 
 .opened-task-runner-link {
   display: inline-block;
+  max-width: 100%;
   margin-top: 2px;
   font-size: var(--font-size-sm);
+  /* LIN-4698: its words name both ways of taking work, too long to keep on one line on a phone. */
+  white-space: normal;
 }
 
 /* LIN-3968: Home's runner line is one run of prose and link, so it is a block, not the flex detail line (flex

@@ -112,8 +112,17 @@ describe('the page\'s states', () => {
     assert.ok(hostile.includes('&lt;script&gt;'));
   });
 
-  test('links to Settings › Agent access, where the credential is revoked', () => {
-    assert.match(render('owner'), /href="\/workspace\/acme\/settings\/agent-access"/);
+  // LIN-4698: the runner key is listed and revoked under Settings › Taking work, beside Simple Dispatcher's.
+  test('links to Settings › Taking work, where the credential is checked and revoked', () => {
+    const html = render('owner');
+    assert.match(html, /<a href="\/workspace\/acme\/settings\/taking-work" data-testid="runner-setup-revoke-link">/);
+    assert.doesNotMatch(html, /settings\/agent-access/);
+  });
+
+  test('names itself the Claude Code runner, not Simple Dispatcher, and says where that key is made', () => {
+    const html = render('owner');
+    assert.match(html, /This is the Claude Code runner, not Simple Dispatcher\./);
+    assert.match(html, /data-testid="runner-setup-taking-work-link"/);
   });
 
   test('the page loads the shared common.js (getRunnerBootstrap) and its own script', () => {
@@ -218,7 +227,7 @@ describe('the route', () => {
   test('the tab names the page and the workspace (the frame\'s `<Page> · <Workspace>`)', async () => {
     const { app: a } = app({ ownerCheck: () => ({ status: 'owner' }) });
     const r = await get(a);
-    assert.match(r.body, /<title>Run on my machine · Acme Works<\/title>/);
+    assert.match(r.body, /<title>Claude Code runner · Acme Works<\/title>/);
   });
 
   test('LIN-3648: an unrecognised answer is "unavailable", with one fixed-tail warn and no raw answer in it', async () => {
@@ -301,11 +310,13 @@ describe('the route', () => {
   });
 });
 
-describe('the Dispatch page links to the setup page (B2 entry point)', () => {
-  test('one line in the Tokens section', () => {
+describe('the Dispatch page links to where each way is set up (B2 entry point)', () => {
+  // LIN-4698: one pointer to Settings › Taking work, which offers both ways and links here for the runner.
+  test('one line in its What takes the work section, and no link straight to the runner page', () => {
     const html = renderDispatchPage('Acme', { urlKey: 'acme' });
-    const tokens = html.slice(html.indexOf('>Tokens<'));
-    assert.match(tokens, /Run on your own machine instead: <a [^>]*href="\/workspace\/acme\/runner"[^>]*data-testid="dispatch-runner-setup-link"[^>]*>set up a runner \u203A<\/a>/);
+    const section = html.slice(html.indexOf('>What takes the work<'));
+    assert.match(section, /<a href="\/workspace\/acme\/settings\/taking-work" data-testid="dispatch-taking-work-link">Settings › Taking work \u203A<\/a>/);
+    assert.doesNotMatch(html, /href="\/workspace\/acme\/runner"/);
   });
 });
 

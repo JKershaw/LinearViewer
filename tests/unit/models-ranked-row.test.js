@@ -31,7 +31,7 @@ function body(table, rows = [], extra = {}) {
     urlKey: 'acme', table, effective,
     agentSpend: agentSpendByJob(rows, { jobs: AGENT_JOB_IDS }),
     harbourSpend: harbourSpendByJob([], { jobs: HARBOUR_JOB_IDS }),
-    presets: [], log: [], catalog: [], availableModels: [], hasRunner: true,
+    presets: [], log: [], catalog: [], availableModels: [], canTakeWork: true,
     ...extra
   });
 }

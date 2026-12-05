@@ -205,6 +205,9 @@ export const SELECTORS = {
     removeWorkspace: '[data-testid="settings-workspace-remove"]',
     /** A key row in Settings › Agent access (LIN-3888): its test id is `settings-key-{source}`. Absent from the Proxy and Dispatch pages. */
     keyRows: '[data-testid^="settings-key-"]',
+    /** LIN-4698: Settings › Taking work lists the keys that take work by way, apart from agent keys. */
+    dispatcherKeys: '[data-testid="settings-dispatcher-key"]',
+    runnerKeys: '[data-testid="settings-runner-key"]',
     /** The new Proxy key's name input (LIN-3888). */
     newKeyLabel: '[data-testid="settings-newkey-label"]',
   },
@@ -537,6 +540,21 @@ export async function revokeKeyInPlace(row) {
   if (!(await row.evaluate((el) => el.open))) await row.locator(':scope > summary').click()
   await row.getByTestId('settings-key-revoke').locator(':scope > summary').click()
   await row.getByTestId('settings-key-revoke-confirm').click()
+}
+
+/**
+ * LIN-4698: make a Simple Dispatcher key the way an owner does, in Settings › Taking work (open "New Simple
+ * Dispatcher key", name it, "Make the key"), and return the key it shows once. `label` undefined keeps the
+ * form's default name ("Simple Dispatcher"). Leaves the page on the area with the key shown.
+ */
+export async function makeDispatcherKey(page, urlKey, label) {
+  await page.goto(`/workspace/${urlKey}/settings/taking-work`)
+  await page.getByTestId('settings-dispatcher-new').locator(':scope > summary').click()
+  if (label !== undefined) await page.getByTestId('settings-dispatcher-label').fill(label)
+  await page.getByTestId('settings-dispatcher-submit').click()
+  const token = page.getByTestId('settings-dispatcher-token')
+  await token.waitFor({ state: 'visible' })
+  return (await token.textContent()).trim()
 }
 
 export function dashboard(page) {
