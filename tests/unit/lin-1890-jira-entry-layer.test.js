@@ -1329,3 +1329,38 @@ describe('LIN-3127 — Jira OAuth Connection dual-write', () => {
     assert.equal(connectionStore.calls.length, 0, 'no Connection residue while a merge is only OFFERED');
   });
 });
+
+// ---------------------------------------------------------------------------
+// LIN-4705 (witness 5): the Jira choice on Add a workspace says what its start does. Its line (`entryCta.makes`,
+// lib/providers/jira/index.js) says a person who already has a Jira workspace is taken back to it. Drive that start, the
+// href Add a workspace draws, for a signed-in person who is in a Linear workspace and already has a Jira one: they land
+// in the Jira workspace they had, and no workspace is added. If LIN-2819 makes the route mint a fresh one, this fails
+// and the line is fixed with it.
+// ---------------------------------------------------------------------------
+describe('LIN-4705 — the Jira line on Add a workspace is true', () => {
+  test('a signed-in person with a Jira workspace who picks Jira is rejoined to it, and no workspace is added', async () => {
+    const { getProvider } = await import('../../lib/providers/index.js');
+    const jira = getProvider('jira').entryCta;
+    assert.match(jira.makes, /If you already have a Jira workspace, this opens that one instead\./, 'the line this test holds true');
+    assert.strictEqual(jira.href, '/auth/jira/oauth?mode=new', 'the start Add a workspace draws for Jira');
+
+    const containerId = `jira:${MYSELF.accountId}`;
+    const session = makeSession({
+      accountId: 'acct-1',
+      workspaces: [
+        { id: 'org-linear', name: 'Acme Linear', urlKey: 'acme-linear', provider: 'linear' },
+        { id: containerId, name: 'Acme', urlKey: jiraKeyFor('cid-1'), provider: 'jira' },
+      ],
+      activeWorkspaceId: 'org-linear',
+    });
+    const app = makeApp({ session, store: makeStore(), provider: fakeProvider(), stores: makeAccountStores(), fetches: stubs(ONE_SITE) });
+
+    await request(app, { method: 'POST', path: jira.href });
+    const callback = await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
+
+    assert.equal(callback.status, 302);
+    assert.equal(callback.location, `/workspace/${jiraKeyFor('cid-1')}/`, 'lands in the Jira workspace they already had');
+    assert.deepEqual(session.workspaces.map(w => w.id), ['org-linear', containerId], 'no workspace was added');
+    assert.equal(session.activeWorkspaceId, containerId, 'and it is the one they are now in');
+  });
+});

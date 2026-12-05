@@ -59,18 +59,20 @@ describe('LIN-2010 provider identity registry — step 8 (beat 4)', () => {
     const rows = [...html.matchAll(/data-testid="settings-provider-add-([a-z-]+)"/g)]
       .map((m) => m[1])
       .filter((name) => !name.startsWith('hint-') && !name.startsWith('btn'));
-    assert.deepEqual(rows, ['linear', 'github', 'jira']);
+    // LIN-4705: Linear's add makes a separate workspace (`createsWorkspace`), so Sources lists no Linear row; a
+    // Linear workspace is made from Add a workspace.
+    assert.deepEqual(rows, ['github', 'jira']);
     assert.ok(!rows.includes('local'), 'local must never appear in the add-row set');
   });
 
-  // LIN-2803: the new-workspace-verb testid is `settings-provider-new-workspace-*`
-  // — a different prefix from `settings-provider-add-*` on purpose, made explicit
-  // here rather than accidentally true, so a future rename can't silently start
-  // scraping it into the row-sequence pin above.
-  test('the new-workspace-verb testid is not captured by the add-row scrape regex (LIN-2803)', () => {
+  // LIN-4705 retired the new-workspace verb (`settings-provider-new-workspace-*`). Its replacement, the one pointer to
+  // Add a workspace, is `settings-new-workspace-link`: still outside the `settings-provider-add-*` scrape prefix, so the
+  // row-sequence pin above never counts it as a provider row.
+  test('the Add a workspace pointer is not captured by the add-row scrape regex (LIN-2803, LIN-4705)', () => {
     const html = renderSettingsPage('Acme', { urlKey: 'acme', workspaces: [], currentModel: 'x', availableModels: [], githubEnabled: true });
-    assert.match(html, /data-testid="settings-provider-new-workspace-github"/, 'sanity: the verb must actually render for this fixture');
+    assert.match(html, /data-testid="settings-new-workspace-link"/, 'sanity: the pointer must actually render for this fixture');
+    assert.doesNotMatch(html, /settings-provider-new-workspace-/, 'the retired verb is gone');
     const rows = [...html.matchAll(/data-testid="settings-provider-add-([a-z-]+)"/g)].map((m) => m[1]);
-    assert.ok(!rows.some((name) => name.includes('new-workspace')), 'the new-workspace testid must never match the -add- scrape prefix');
+    assert.ok(!rows.some((name) => name.includes('new-workspace')), 'the pointer must never match the -add- scrape prefix');
   });
 });

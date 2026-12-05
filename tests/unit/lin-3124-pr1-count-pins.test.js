@@ -94,9 +94,10 @@ function countWorkspaceEdgeWriters(sources) {
 /**
  * LIN-3125 Phase 3 (F1): the EXPLICIT held-entry marker emitters — every
  * `withHeldMarker(` CALL (never the definition in lib/held-connection-entry.js).
- * Byte-stable at exactly 3: the switcher add row, Settings "as a new
- * workspace", and the server.js GitHub add-source redirect (LIN-4696 removed
- * the second, board-provider redirect). A fourth call site means an entry the plan did not approve is
+ * Byte-stable at exactly 2: Add a workspace (lib/components/add-workspace.js,
+ * which replaced the switcher add row and Settings "as a new workspace" in
+ * LIN-4705) and the server.js GitHub add-source redirect (LIN-4696 removed
+ * the second, board-provider redirect). A third call site means an entry the plan did not approve is
  * being captured (or a bare emitter was marked) — the exact F1 class the marker
  * exists to bound.
  */
@@ -174,9 +175,11 @@ const PINS = [
     // LIN-4562 made the frame's workspace menu (lib/components/frame.js) a fifth; LIN-4568 deleted the old bar's
     // menu (lib/components/navbar.js), so the rail's is the switcher's add row and the count is back to 4.
     // LIN-4696 removed the board provider's server.js add-source redirect: 3.
+    // LIN-4705 replaced the rail's add rows and render-settings' "as a new workspace" verb with the one Add a workspace
+    // section (lib/components/add-workspace.js): 2.
     id: 'held-marker-emitters',
     label: 'explicit held-entry marker emitters (LIN-3125 F1)',
-    expected: 3,
+    expected: 2,
     sources: REAL,
     count: countHeldMarkerEmitters,
     plus: (s) => countHeldMarkerEmitters(withLine(s, 'lib/workspace.js', "const u = withHeldMarker('/auth/github', p);")),

@@ -20,7 +20,8 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { startEmailAuthHarness, tokenFromOutbox } from '../fixtures/email-auth-harness.js';
 import { accountHomeRedirect } from '../../routes/email-auth.js';
-import { accountHomeSourceCtas, renderAccountHomePage } from '../../lib/render-account-home.js';
+import { renderAccountHomePage } from '../../lib/render-account-home.js';
+import { addWorkspaceChoices } from '../../lib/components/add-workspace.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -54,7 +55,7 @@ describe('GET /account', () => {
     assert.strictEqual(res.headers['cache-control'], 'no-store');
     assert.match(res.text, /data-testid="account-home"/);
     assert.match(res.text, /data-testid="account-home-email">Signed in as home@x\.io</);
-    assert.match(res.text, /data-testid="account-home-add-linear"[^>]*>Connect Linear</);
+    assert.match(res.text, /data-testid="account-home-add-linear"[^>]*>Linear workspace</);
     assert.match(res.text, /action="\/auth\/linear"/);
     assert.match(res.text, /<form action="\/workspace\/new" method="POST" class="plain-form">/);
     assert.match(res.text, /<input name="name" type="text" class="token-label-input" aria-label="Workspace name" value="" placeholder="Local Workspace" maxlength="50">/);
@@ -77,10 +78,10 @@ describe('GET /account', () => {
     assert.match(res.text, /<h1>Your account<\/h1>/);
     assert.match(res.text, /<title>Your account · Harbour<\/title>/);
     assert.doesNotMatch(res.text, /<h3/);
-    assert.match(res.text, /<section class="section" data-testid="account-home-sources">/);
     assert.match(res.text, /<h2 class="section-header">Your workspaces<\/h2>/);
     assert.match(res.text, /<h2 class="section-header">Add a workspace<\/h2>/);
-    assert.match(res.text, /<h2 class="section-header">Create a local workspace<\/h2>/);
+    assert.match(res.text, /<h2 class="section-header">Or start a blank workspace<\/h2>/);
+    assert.match(res.text, /<section class="section" id="add-workspace" data-testid="account-home-sources">/, 'the rail\'s Add workspace lands here (LIN-4705)');
     assert.match(res.text, /<h2 class="section-header">Session<\/h2>/);
     assert.match(res.text, /data-testid="account-home-add-linear"/);
   });
@@ -95,6 +96,32 @@ describe('GET /account', () => {
     assert.strictEqual(res.status, 200);
     assert.match(res.text, /data-testid="account-home-workspace-acme"[^>]*>acme/);
     assert.match(res.text, /data-testid="account-home-where">You are in acme\.</);
+  });
+
+  // LIN-4705 (witness 4): every "Add workspace" control links here, so a session that holds workspaces but has no
+  // account (a PAT session, dev only) gets the page, built from its own list: no email line, no sign-out row. The
+  // signed-out redirect above is the other half: a session with neither still goes to `/`.
+  test('a session with workspaces and no account: 200, its workspaces and the add choices, no email line, no sign-out', async () => {
+    const browser = harness.browser();
+    await browser.post('/__test/plant-workspaces', { workspaceId: 'pat-ws', urlKey: 'pat-acme', isPAT: true });
+    assert.strictEqual((await browser.session()).accountId, undefined, 'the session has no account');
+    const res = await browser.get('/account');
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.headers['cache-control'], 'no-store');
+    assert.match(res.text, /data-testid="account-home-workspace-pat-acme"/);
+    assert.match(res.text, /id="add-workspace"/);
+    assert.match(res.text, /action="\/workspace\/new"/, 'a blank workspace can be made');
+    assert.doesNotMatch(res.text, /account-home-add-linear/, 'PAT mode hides Linear, as the rail did');
+    assert.doesNotMatch(res.text, /data-testid="account-home-email"/);
+    assert.doesNotMatch(res.text, /data-testid="account-home-logout"/);
+  });
+
+  test('a session with an empty workspace list and no account is still signed out: → /', async () => {
+    const browser = harness.browser();
+    await browser.post('/__test/prompt-opt-in', {});
+    const res = await browser.get('/account');
+    assert.strictEqual(res.status, 302);
+    assert.strictEqual(res.location, '/');
   });
 
   test('available even when email sign-in is off (it belongs to the account, not the email door)', async () => {
@@ -175,7 +202,7 @@ describe('source CTAs follow the registry and each provider\'s own isConfigured(
 
   test('unconfigured: Linear only (never a dead link)', () => {
     for (const k of ENV) delete process.env[k];
-    assert.deepStrictEqual(accountHomeSourceCtas().map(c => c.name), ['linear']);
+    assert.deepStrictEqual(addWorkspaceChoices().map(c => c.name), ['linear']);
     assert.doesNotMatch(renderAccountHomePage(), /account-home-add-(github|jira)/);
   });
 
@@ -186,7 +213,7 @@ describe('source CTAs follow the registry and each provider\'s own isConfigured(
       GITHUB_APP_PRIVATE_KEY: privateKey.export({ type: 'pkcs1', format: 'pem' }),
       JIRA_CLIENT_ID: 'jid', JIRA_CLIENT_SECRET: 'jsecret', JIRA_REDIRECT_URI: 'https://harbour.example/auth/jira/callback',
     });
-    const ctas = accountHomeSourceCtas();
+    const ctas = addWorkspaceChoices();
     assert.deepStrictEqual(ctas.map(c => c.name), ['linear', 'github', 'jira']);
     assert.strictEqual(ctas.find(c => c.name === 'github').href, '/auth/github');
     assert.strictEqual(ctas.find(c => c.name === 'jira').href, '/auth/jira/oauth?mode=new');

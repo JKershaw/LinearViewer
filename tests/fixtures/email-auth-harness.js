@@ -139,6 +139,13 @@ export async function startEmailAuthHarness({ transport = createCaptureTransport
     if (noAuthStamp) delete req.session.identityAuthenticatedAt;
     res.json(established);
   });
+  // LIN-4705: a session that holds workspaces but has no account (a PAT session, dev only): no `establishAccount`.
+  app.post('/__test/plant-workspaces', (req, res) => {
+    const { workspaceId, urlKey, isPAT } = req.body;
+    req.session.workspaces = [{ id: workspaceId, urlKey: urlKey || workspaceId, provider: 'linear', ...(isPAT ? { isPAT: true } : {}) }];
+    req.session.activeWorkspaceId = workspaceId;
+    req.session.save(() => res.json({ ok: true }));
+  });
   // Mirrors routes/test.js's /test/email-prompt-opt-in for the unit harness.
   app.post('/__test/prompt-opt-in', (req, res) => {
     req.session.emailPromptOptIn = true;

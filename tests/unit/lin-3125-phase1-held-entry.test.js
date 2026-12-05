@@ -60,7 +60,7 @@ describe('LIN-3125 Phase 1 — held-entry helper', () => {
     test('the bare entries (restart / re-proof / reauth / fallback / update-return) never satisfy it', () => {
       // Each of those flows reaches the flow handler as a bare mode=new
       // (signed-out or zero-workspace) or an add-source restart — none is the
-      // explicit switcher/"as a new workspace" click.
+      // explicit new-workspace click (the GitHub choice on Add a workspace, LIN-4705).
       const bare = [
         { mode: 'new', accountId: null, workspaces: [{ id: 'w' }], supportsFreshContainer: true },
         { mode: 'new', accountId: 'a', workspaces: [], supportsFreshContainer: true },

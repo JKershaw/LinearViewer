@@ -102,8 +102,9 @@ POST /auth/github/link      → Write the binding: linkProvider(workspace, 'gith
 ```
 
 - **Three-step flow**: install (repo picker) → callback mints an installation token → link writes the provider binding.
-- **Two entry points share the routes**: the landing "Continue with GitHub" (`mode: 'new'`) and the
-  settings "Add a source" (`mode: 'add-source'`). Intent is carried in the **session `mode`**, not the
+- **Two entry points share the routes**: a new workspace (`mode: 'new'`: the landing "Continue with GitHub",
+  and the GitHub choice on Add a workspace, LIN-4705) and Settings › Sources' "Add a tracker to <workspace>"
+  (`mode: 'add-source'`). Intent is carried in the **session `mode`**, not the
   OAuth `state` — both drive the same three routes.
 - App-JWT internals (installation-token mint, user-to-server OAuth exchange) live in
   `lib/providers/github/app-auth.js`. `getMissingGitHubConfig()` there is the **single config
@@ -405,6 +406,14 @@ the middleware runs right after the session, never blocks the request, and logs 
 - **The account page** (`lib/render-account-home.js`) shows who is signed in, where they are, their
   workspaces, Reconnect lines, adding a workspace and signing out; the band names the email
   (`session[ACCOUNT_EMAIL_FIELD]`, lib/session-codec.js, refreshed by each reconcile) and the active workspace.
+- **Add a workspace** (LIN-4705) is the account page's `#add-workspace` section, drawn by
+  `lib/components/add-workspace.js`, the one reader of a provider's `entryCta` for adding: each tracker's start with
+  the line it declares (`entryCta.makes`), the blank (local) form, and a line pointing to Settings › Sources for adding
+  a tracker to a workspace you have. The rail's one "Add workspace" and workspace-not-found (for a viewer with
+  workspaces) link to it; Settings › Sources only adds to the workspace you are in (no Linear row, no "as a new
+  workspace"). So `GET /account` also answers a session holding workspaces but no account (a PAT session, dev only),
+  from that session's own list, with no email line and no sign-out; a session with neither still goes to `/`
+  (`tests/unit/account-home.test.js`; census `tests/unit/lin-4705-add-workspace-census.test.js`).
 
 ### Workspace ownership (LIN-1892)
 

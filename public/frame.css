@@ -286,10 +286,6 @@ body.frame-body {
   border-top: 1px solid var(--line);
 }
 
-.frame-menu__form {
-  margin: 0;
-}
-
 .frame-menu__row {
   display: flex;
   align-items: center;

@@ -20,7 +20,7 @@ import { createGitHubAuthRoutes } from '../../routes/github-auth.js';
 import { AccountStore } from '../../lib/account-store.js';
 import { AccountWorkspaceStore } from '../../lib/account-workspace-store.js';
 import { establishAccount } from '../../lib/account-session.js';
-import { accountHomeSourceCtas } from '../../lib/render-account-home.js';
+import { addWorkspaceChoices } from '../../lib/components/add-workspace.js';
 import { getHandler, makeRes, makeSession } from '../fixtures/github-install-flow-branches.js';
 import { withResolver } from './lin-3382-resolver-harness.js';
 
@@ -66,8 +66,9 @@ describe('LIN-1892 S2-1: connecting GitHub from /account (zero workspaces) reuse
     };
   }
 
-  test('the account home\'s GitHub CTA is the registry entryCta (/auth/github, mode=new) when GitHub is configured', () => {
-    const github = accountHomeSourceCtas().find(c => c.name === 'github');
+  test('the account home\'s GitHub choice is the registry entryCta (/auth/github, mode=new) when GitHub is configured', () => {
+    // With no workspace (the zero-workspace account home) the held marker is inert, so the href is bare (LIN-4705).
+    const github = addWorkspaceChoices().find(c => c.name === 'github');
     assert.ok(github, 'GitHub is offered when configured');
     assert.strictEqual(github.href, '/auth/github');
   });

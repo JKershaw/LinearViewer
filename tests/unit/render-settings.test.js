@@ -312,10 +312,10 @@ describe('renderSettingsPage — Providers section (LIN-634)', () => {
   test('lists no GitHub add row when githubEnabled is false, and says nothing about it (LIN-761, LIN-3890 outcome 1)', () => {
     const html = renderSettingsPage('Acme', { ...BASE, githubEnabled: false });
     // Sources lists only what this server can add (LIN-3890): an unconfigured GitHub row is absent,
-    // not a blocked row. Linear is NOT gated by the GitHub config flag (LIN-1351), so it stays listed.
+    // not a blocked row. Jira's Basic row is not gated by the GitHub config flag, so it stays listed.
     assert.doesNotMatch(html, /data-testid="settings-provider-add-github[^"]*"/);
     assert.doesNotMatch(html, /GitHub is not configured on this server/);
-    assert.match(html, /data-testid="settings-provider-add-linear"/);
+    assert.match(html, /data-testid="settings-provider-add-jira"/);
     assert.match(html, /settings-provider-add-btn/);
     assert.doesNotMatch(html, /blocked on LIN-541/);
   });
@@ -327,62 +327,44 @@ describe('renderSettingsPage — Providers section (LIN-634)', () => {
     assert.doesNotMatch(html, /GitHub is not configured on this server/);
   });
 
-  test('renders a LIVE Linear add-source affordance with honest copy (LIN-1351)', () => {
-    const html = renderSettingsPage('Acme', BASE);
-    // Linear add-source is live: the row renders a real "add" form (POSTing to the
-    // providers/add action → /auth/linear?mode=add-source), NOT the LIN-544 stopgap.
-    assert.match(html, /data-testid="settings-provider-add-linear"/);
-    assert.match(html, /settings-provider-add-btn/);
-    assert.doesNotMatch(html, /blocked on LIN-544/);
-    // Honest copy: "+ Linear" connects another organization as its own workspace,
-    // not a source onto THIS workspace (unlike GitHub).
-    assert.match(html, /connects another Linear organization as its own workspace/);
-    assert.match(html, /data-testid="settings-provider-add-hint-linear"/);
+  // LIN-4705 (witness 3): Sources only adds a tracker to the workspace you are in. Linear's add makes a separate
+  // workspace (`createsWorkspace`), so it has no row here; no row offers "as a new workspace"; one row points to Add a
+  // workspace for that. The GitHub and Jira rows still bind onto this workspace.
+  test('lists no Linear row: its add makes a separate workspace, which is Add a workspace\'s job (LIN-4705)', () => {
+    const html = renderSettingsPage('Acme', { ...BASE, githubEnabled: true, jiraOAuthEnabled: true });
+    assert.doesNotMatch(html, /settings-provider-add-linear/);
+    assert.doesNotMatch(html, /connects another Linear organization/);
   });
 
-  // LIN-2803: every unblocked provider that declares an addProvider row gets
-  // an honest hint — a SWEEP over the class, not a per-provider pin alone, so
-  // a future provider that forgets to declare (or default) one fails this.
-  test('every unblocked add-source row renders a non-empty add-hint (LIN-2803 sweep)', () => {
+  test('no row offers a new workspace: no new-workspace verb, no tracker sign-in start (LIN-4705)', () => {
+    const html = renderSettingsPage('Acme', { ...BASE, githubEnabled: true, jiraOAuthEnabled: true });
+    assert.doesNotMatch(html, /settings-provider-new-workspace-/);
+    assert.doesNotMatch(html, /as a new workspace/);
+    assert.doesNotMatch(html, /\/auth\/(linear|github|jira)/);
+    assert.doesNotMatch(html, /heldConnection/);
+  });
+
+  test('the add group says what it adds to, and points to Add a workspace for the other act (LIN-4705)', () => {
     const html = renderSettingsPage('Acme', { ...BASE, githubEnabled: true });
-    for (const name of ['linear', 'github', 'jira']) {
-      const re = new RegExp(`data-testid="settings-provider-add-hint-${name}">([^<]+)<`);
-      const match = html.match(re);
-      assert.ok(match, `expected a non-empty add-hint for ${name}`);
-      assert.ok(match[1].trim().length > 0, `expected non-empty hint text for ${name}`);
-    }
+    assert.match(html, /data-testid="settings-section-providers-add-title">Add a tracker to Acme</);
+    assert.match(html, /<a class="settings-row settings-row-drill" href="\/account#add-workspace" data-testid="settings-new-workspace-link">\s*<span class="settings-row-label">To make a new workspace instead<\/span>\s*<span class="settings-row-value">Add workspace<\/span>/);
   });
 
-  test('GitHub/Jira default to the shared bind-onto-this-workspace hint (LIN-2803)', () => {
-    const html = renderSettingsPage('Acme', { ...BASE, githubEnabled: true });
-    const defaultHintCount = (html.match(/adds a source onto this workspace/g) || []).length;
-    // github, jira — two rows sharing the one default; Linear
-    // keeps its own override text and must not pick up the default too.
-    assert.strictEqual(defaultHintCount, 2);
-    assert.match(html, /data-testid="settings-provider-add-hint-github">adds a source onto this workspace</);
-    assert.match(html, /data-testid="settings-provider-add-hint-jira">adds a source onto this workspace</);
+  test('the GitHub and Jira rows still bind onto this workspace, each with the one hint (LIN-2803, LIN-4705)', () => {
+    const html = renderSettingsPage('Acme', { ...BASE, githubEnabled: true, jiraOAuthEnabled: true });
+    assert.match(html, /data-testid="settings-provider-add-github"/);
+    assert.match(html, /data-testid="settings-provider-add-jira"/);
+    assert.match(html, /data-testid="settings-provider-add-btn-jira-basic"/);
+    assert.match(html, /data-testid="settings-provider-add-btn-jira-oauth"/);
+    assert.match(html, /data-testid="settings-provider-add-hint-github">adds its issues to this workspace</);
+    assert.match(html, /data-testid="settings-provider-add-hint-jira">adds its issues to this workspace</);
+    const posts = [...html.matchAll(/<form action="([^"]*)" method="POST" class="settings-form settings-row-form"><input type="hidden" name="provider" value="(github|jira)"/g)];
+    assert.ok(posts.length >= 3 && posts.every(m => m[1] === '/workspace/acme/settings/providers/add'), 'every add posts to this workspace\'s add');
   });
 
-  test('a blocked GitHub row still renders no hint at all (early return, unaffected by the new default)', () => {
+  test('a blocked GitHub row still renders no hint at all (early return)', () => {
     const html = renderSettingsPage('Acme', { ...BASE, githubEnabled: false });
-    // configBlocked rows return before addHintHtml is computed — no hint span,
-    // default or otherwise, ever reaches a blocked row.
     assert.doesNotMatch(html, /data-testid="settings-provider-add-hint-github"/);
-  });
-
-  test('the GitHub row offers the "as a new workspace" verb as a plain link, gated honest (LIN-2803)', () => {
-    const html = renderSettingsPage('Acme', { ...BASE, githubEnabled: true });
-    assert.match(html, /data-testid="settings-provider-new-workspace-github"/);
-    // LIN-3125 Phase 3 (F1): the explicit "as a new workspace" verb carries the opt-in held-entry marker. LIN-4682:
-    // the start is POST only, so the verb is a one-button form posting to that URL, drawn as the same quiet link.
-    const formMatch = html.match(/<form method="post" action="\/auth\/github\?heldConnection=1" class="post-only-form"><button type="submit" class="post-only-button settings-link" data-testid="settings-provider-new-workspace-github">as a new workspace<\/button><\/form>/);
-    assert.ok(formMatch, 'expected the new-workspace verb form to carry the held-entry marker (LIN-3125 F1)');
-  });
-
-  test('Jira and Linear never render a new-workspace verb (LIN-2803 — Jira withheld pending LIN-2819, Linear already creates one)', () => {
-    const html = renderSettingsPage('Acme', { ...BASE, githubEnabled: true });
-    assert.doesNotMatch(html, /settings-provider-new-workspace-jira/);
-    assert.doesNotMatch(html, /settings-provider-new-workspace-linear/);
   });
 
   test('shows an empty state when there are no bindings', () => {

@@ -151,11 +151,10 @@ describe('LIN-1890 E4 — the preview sign-in path', () => {
 
   test('CHARACTERIZATION: the signed-out login CTAs never leak onto authenticated pages', () => {
     // The `nav-login-*` CTAs are specific to the unauthenticated previews' band
-    // (renderPreviewSignIn, LIN-4564). LIN-2802 deliberately adds a SEPARATE, authenticated surface (the
-    // workspace switcher's registry-driven add rows, now the rail menu's `rail-workspace-add-*`)
-    // that DOES render an `entryCta.href` — see
-    // tests/unit/lin-2802-workspace-add-rows.test.js for that surface's own
-    // coverage. This test narrows to what it can still honestly claim: the
+    // (renderPreviewSignIn, LIN-4564). The authenticated way to add a workspace is a SEPARATE surface: since LIN-4705
+    // the rail has one "Add workspace" link to the account page, the only page that renders an `entryCta.href` for
+    // adding (lib/components/add-workspace.js) — see tests/unit/lin-2802-workspace-add-rows.test.js and
+    // tests/unit/lin-4705-add-workspace-census.test.js for that surface's own coverage. This test narrows to what it can still honestly claim: the
     // signed-out CTAs themselves stay signed-out-only.
     configureJira();
     // LIN-4568: a signed-in page is the frame (the old bar went).

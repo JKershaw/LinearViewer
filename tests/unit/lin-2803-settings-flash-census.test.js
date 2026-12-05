@@ -57,7 +57,7 @@ describe('server.js: post-bind session flash wiring (LIN-2803)', () => {
     const body = settingsRouteBody();
     assert.match(
       body,
-      /providerNoticeFromQuery\(req\.query,\s*providerAddedFlash(?:,\s*getProvider)?\)/,
+      /providerNoticeFromQuery\(req\.query,\s*providerAddedFlash(?:,\s*getProvider(?:,\s*[^)]+)?)?\)/,
       'must pass the read flash as providerNoticeFromQuery\'s second argument'
     );
   });
