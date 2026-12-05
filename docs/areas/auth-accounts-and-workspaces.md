@@ -58,6 +58,6 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
 - Session workspaces are rebuilt from the account (`lib/account-workspace-restore.js`) from edge, registry row,
   referent: a removal must `markRemovedForGroup` or it returns everywhere; an emptied session survives by
   `emailsKeepSession`, not `emails.length` (LIN-4701).
-- Under `HARBOUR_SIGN_IN=email` only email signs in a session with no account (`establishAccount` refuses the rest,
-  answered by `respondEmailFirst`). A new caller or public row fails `tests/unit/lin-4702-email-only-census.test.js`
+- Under `HARBOUR_SIGN_IN=email` only email signs in a session with no account (`signInClosedFor`; `establishAccount`
+  refuses the rest, answered by `respondEmailFirst`). A new caller or public row fails `tests/unit/lin-4702-email-only-census.test.js`
   until classified (LIN-4702).

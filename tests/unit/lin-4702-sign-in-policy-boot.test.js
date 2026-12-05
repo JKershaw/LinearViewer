@@ -25,7 +25,7 @@ import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { MangoClient } from '@jkershaw/mangodb';
 import { freePort, waitFor } from './helpers/server-boot.js';
-import { emailOnlySignIn, signInPolicyBootRefusal, isEmailFirstRefusal, EMAIL_FIRST_REASON } from '../../lib/sign-in-policy.js';
+import { emailOnlySignIn, signInClosedFor, signInPolicyBootRefusal, isEmailFirstRefusal, EMAIL_FIRST_REASON } from '../../lib/sign-in-policy.js';
 import { signInDoors, renderLandingHero } from '../../lib/components/landing-hero.js';
 import { renderPreviewSignIn } from '../../lib/components/navbar.js';
 import { renderLandingPage } from '../../lib/render-landing.js';
@@ -40,6 +40,15 @@ describe('the policy predicate and the boot refusal (lib/sign-in-policy.js)', ()
       assert.equal(emailOnlySignIn({ HARBOUR_SIGN_IN: value }), false, String(value));
     }
     assert.equal(emailOnlySignIn({}), false);
+  });
+
+  test('signInClosedFor: the policy on and no account in the session (the seam and the gate both ask it)', () => {
+    const on = { HARBOUR_SIGN_IN: 'email' };
+    assert.equal(signInClosedFor(undefined, on), true);
+    assert.equal(signInClosedFor({}, on), true);
+    assert.equal(signInClosedFor({ workspaces: [{ id: 'legacy' }] }, on), true, 'a legacy session with workspaces and no account is closed');
+    assert.equal(signInClosedFor({ accountId: 'a1' }, on), false);
+    assert.equal(signInClosedFor({}, {}), false, 'unset: never closed');
   });
 
   test('the refusal reason is recognised only on a failed result', () => {
