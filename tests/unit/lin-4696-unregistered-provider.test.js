@@ -157,6 +157,20 @@ describe('LIN-4696: the account restore never rebuilds a workspace of an unregis
     assert.ok(session.workspaces.every(w => w.provider !== RETIRED));
     assert.ok(session.workspaces.every(w => (w.bindings || []).every(b => b.provider !== RETIRED)));
   });
+
+  // The row guard's own witness: the referent guard cannot catch this row, because its referent names a REGISTERED
+  // provider. Without the row guard connectionEntry would restore it as a github workspace (it takes provider from
+  // the binding), so a retired row would reopen under another provider.
+  test('a registry row naming it is a Reconnect line even when its urlKey has a referent of a registered provider', async () => {
+    const restore = restoreWith({
+      rows: [{ id: 'ws-mixed', urlKey: 'mixed', provider: RETIRED }],
+      referents: [{ urlKey: 'mixed', provider: 'github', scope: 'o/r' }],
+    });
+    const read = await restore.readAccountWorkspaces('acct-1');
+    assert.equal(read.ok, true);
+    assert.deepEqual(read.restorable.map(w => w.urlKey), []);
+    assert.deepEqual(read.reconnect.map(r => r.urlKey), ['mixed']);
+  });
 });
 
 describe('LIN-4696: the registry list of stored provider kinds is the registered providers', () => {

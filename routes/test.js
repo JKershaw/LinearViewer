@@ -185,6 +185,19 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
     });
   });
 
+  // LIN-4696: append a leftover entry naming a provider Harbour no longer registers to the CURRENT session, with a
+  // credential of its own, so a spec can drive a real request through server.js's refuseUnregisteredProviders mount
+  // (nothing else can forge one: every seeding seam names a registered provider). Adds no account and no edge.
+  router.get('/test/add-retired-provider-entry', (req, res) => {
+    const urlKey = String(req.query.urlKey || 'retired-board');
+    req.session.workspaces = [...(req.session.workspaces || []), {
+      id: crypto.randomUUID(), name: 'Retired board', urlKey, provider: 'retired-provider',
+      accessToken: 'retired-provider-token', addedAt: Date.now(),
+      bindings: [{ provider: 'retired-provider', scope: 'org/1', credentials: { token: 'retired-provider-token' } }],
+    }];
+    req.session.save(() => res.json({ ok: true, urlKey }));
+  });
+
   // ── Mock Yap server (LIN-450) ─────────────────────────────────────────────
   // A tiny in-memory stand-in for the Yap chat server so the Collective live
   // view can be exercised deterministically in e2e without real network egress.

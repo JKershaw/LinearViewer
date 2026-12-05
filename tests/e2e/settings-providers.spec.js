@@ -304,3 +304,27 @@ test.describe('Settings — Providers section (LIN-634)', () => {
     await expect(page.locator('[data-testid="settings-provider-binding"][data-provider="local"]')).toHaveCount(0)
   })
 })
+
+// LIN-4696: a session entry naming a provider Harbour no longer registers (a removed provider's leftover) leaves the
+// session on the next real request, by server.js's refuseUnregisteredProviders mount, before any route or hydration.
+// The unit tests pin the drop itself (lib/workspace.js); this is the witness that the mount runs it.
+test.describe('A leftover entry of a removed provider (LIN-4696)', () => {
+  test('is dropped by the real server and shown as a Reconnect line, never as a workspace', async ({ page, seedLocal }) => {
+    const { urlKey } = await seedLocal()
+    const leftover = 'retired-board-w0'
+    expect((await page.request.get(`/test/add-retired-provider-entry?urlKey=${leftover}`)).ok()).toBe(true)
+
+    await page.goto('/account')
+    await page.waitForLoadState('networkidle')
+    await expect(page.getByTestId(`account-home-reconnect-${leftover}`)).toBeVisible()
+    await expect(page.getByTestId(`account-home-reconnect-go-${leftover}`)).toHaveCount(0)
+
+    const bindings = await (await page.request.get('/test/session-bindings')).json()
+    expect(bindings.workspaces.map(w => w.urlKey)).toEqual([urlKey])
+    expect(JSON.stringify(bindings)).not.toContain('retired-provider')
+
+    // The workspace is gone, not merely hidden: its own URL no longer resolves to a session workspace.
+    const direct = await page.request.get(`/workspace/${leftover}/`, { maxRedirects: 0 })
+    expect(direct.status()).not.toBe(200)
+  })
+})
