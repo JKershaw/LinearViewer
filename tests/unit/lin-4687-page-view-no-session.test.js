@@ -86,7 +86,14 @@ describe('the real server: pages carrying the nonce are never shared-cacheable, 
     const port = await freePort();
     child = spawn(process.execPath, ['server.js'], {
       cwd: ROOT,
-      env: { PATH: process.env.PATH, HARBOUR_DATA_DIR: dataDir, DOTENV_CONFIG_PATH: join(dataDir, 'no-such.env'), NODE_ENV: 'test', PORT: String(port), SESSION_SECRET: SECRET },
+      // NODE_OPTIONS and CLOCK_SHIFT_DAYS pass through, so the server mints on the clock this test verifies on (CI's
+      // clock-shifted arm loads tests/fixtures/clock-shift.js through NODE_OPTIONS; without it the server's nonce
+      // reads as 400 days old here).
+      env: {
+        PATH: process.env.PATH, HARBOUR_DATA_DIR: dataDir, DOTENV_CONFIG_PATH: join(dataDir, 'no-such.env'), NODE_ENV: 'test', PORT: String(port), SESSION_SECRET: SECRET,
+        ...(process.env.NODE_OPTIONS ? { NODE_OPTIONS: process.env.NODE_OPTIONS } : {}),
+        ...(process.env.CLOCK_SHIFT_DAYS ? { CLOCK_SHIFT_DAYS: process.env.CLOCK_SHIFT_DAYS } : {}),
+      },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     child.stdout.on('data', (d) => { output += d; });
