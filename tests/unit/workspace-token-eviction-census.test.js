@@ -121,8 +121,9 @@ describe('LIN-1507 witness D(ii) — source assertions for the 3 non-injectable 
  * live-credential-leak guard; that would misdescribe what they protect.
  *
  * `removeWorkspace(` is the right anchor because it is the one shared mechanism
- * by which a workspace leaves a session — all three instances of the class call
- * it, so a fourth teardown path added later cannot dodge this census.
+ * by which a workspace leaves a session — every instance of the class calls it
+ * (four sites since LIN-4700 routed the remove route's last-workspace arm
+ * through it), so a teardown path added later cannot dodge this census.
  *
  * Same honesty caveat as the destroy census above: these are SOURCE-TEXT
  * assertions, not behavioural ones. `ensureValidToken` and
