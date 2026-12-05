@@ -4,14 +4,14 @@
 // LIN-4567 (LIN-4342 piece 6): a Plain page sits in the public frame, which owns its one h1, its way back, its footer and
 // its tab title. The document entries that drew a "Harbour" brand h1 over a Plain-title h2 (`renderPlainPage`,
 // `renderPlainDocument`) are gone; what is left is the sections (`renderPlainSections`), the column a page hands the frame
-// (`renderPlainColumn`, sections at h2 under the frame's h1) and the form (`plainFormHtml`).
+// (`renderPlainColumn`, sections at h2 under the frame's h1) the form (`plainFormHtml`) and its hidden fields (`hiddenInputsHtml`, LIN-4687).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as plain from '../../lib/components/plain-page.js';
 import { renderPlainSections, renderPlainColumn } from '../../lib/components/plain-page.js';
 
 test('the document entries are gone: the frame draws the page, the helper draws its sections', () => {
-  assert.deepEqual(Object.keys(plain).sort(), ['plainFormHtml', 'renderPlainColumn', 'renderPlainSections']);
+  assert.deepEqual(Object.keys(plain).sort(), ['hiddenInputsHtml', 'plainFormHtml', 'renderPlainColumn', 'renderPlainSections']);
 });
 
 test('the column: the sections at h2 in the 40em Plain column, with no h1 and no title of its own', () => {
