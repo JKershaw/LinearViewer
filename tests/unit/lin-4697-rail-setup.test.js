@@ -18,7 +18,7 @@ import assert from 'node:assert/strict';
 import { renderFrame, renderPublicFrame, renderRail, SETUP_LINKS } from '../../lib/components/frame.js';
 import { AREAS, getArea } from '../../lib/settings-areas.js';
 import { railFor } from '../../lib/places.js';
-import { createRunControlsResolver } from '../../lib/run-controls.js';
+import { runControlsFor } from './helpers/run-flags.js';
 import { renderSettingsPage } from '../../lib/render-settings.js';
 
 const WS = [{ urlKey: 'acme', name: 'Acme', id: 'w1' }];
@@ -36,16 +36,6 @@ const setupLinks = (html) => [...(setupGroup(html) || '').matchAll(/<a href="([^
 /** Rail items lit (the workspace menu marks the active workspace too; that is not a rail item). */
 const marked = (html) => [...html.matchAll(/<a [^>]*class="frame-rail__(?:item|setup-item)[^"]*"[^>]*>/g)].map(m => m[0]).filter(t => t.includes('aria-current'));
 
-/** Flags as the real resolver builds them, with one Claude Code runner key that is live or has lapsed. */
-async function flagsFor({ owner, key }) {
-  const expiresAt = new Date(Date.now() + (key === 'live' ? 3600_000 : -3600_000)).toISOString();
-  const resolve = createRunControlsResolver({
-    ownerCheck: async () => ({ status: owner ? 'owner' : 'not-owner' }),
-    proxyTokenStore: { listTokens: async () => (key ? [{ grants: ['take', 'dispatch'], expiresAt, consumed: false }] : []) },
-    dispatchTokenStore: { listTokens: async () => [] },
-  });
-  return resolve({ workspace: { id: 'w1', urlKey: 'acme' }, accountId: 'a1' });
-}
 
 describe('the Set up group for the owner with no way to run', () => {
   test('a keyless owner sees Set up, with Taking work and Agent access, before Your desk', () => {
@@ -123,24 +113,24 @@ describe('who does not see it', () => {
 
 describe('the flags from the real resolver (Done when 2: after a runner’s key has lapsed)', () => {
   test('a brand-new workspace (no key at all): the owner sees Set up', async () => {
-    const flags = await flagsFor({ owner: true, key: null });
+    const flags = await runControlsFor({ owner: true, key: null });
     assert.equal(flags.runSetup, true);
     assert.ok(setupGroup(rail(flags)));
   });
 
   test('a live runner key: no group; the same key lapsed: the group is back', async () => {
-    const live = await flagsFor({ owner: true, key: 'live' });
-    const lapsed = await flagsFor({ owner: true, key: 'lapsed' });
+    const live = await runControlsFor({ owner: true, key: 'live' });
+    const lapsed = await runControlsFor({ owner: true, key: 'lapsed' });
     assert.equal(setupGroup(rail(live)), null, 'a live key: the rail shows only what is in use');
     assert.ok(setupGroup(rail(lapsed)), 'a lapsed key: the way in is shown again');
   });
 
   test('a member never sees it, key or not', async () => {
-    for (const key of [null, 'live', 'lapsed']) assert.equal(setupGroup(rail(await flagsFor({ owner: false, key }))), null);
+    for (const key of [null, 'live', 'lapsed']) assert.equal(setupGroup(rail(await runControlsFor({ owner: false, key }))), null);
   });
 
   test('more than one framed page carries it for the keyless owner', async () => {
-    const flags = await flagsFor({ owner: true, key: null });
+    const flags = await runControlsFor({ owner: true, key: null });
     for (const place of ['home', 'backlog', 'swim', 'connect']) {
       const html = renderFrame({ place, urlKey: 'acme', workspaces: WS, featureFlags: flags, content: '<p>body</p>' });
       assert.ok(setupGroup(html), `${place}: the group is drawn`);
