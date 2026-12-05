@@ -220,11 +220,14 @@ describe('LIN-4692 — the add-source refresh token is written only after the pi
         const w = await world();
         const other = await w.accountStore.createAccount();
         await w.accountStore.linkIdentity(other._id, 'jira', 'atl-human', {});
-        const s = w.session();
+        // LIN-4704: a freshly signed-in live account is offered the join; the refresh token waits in the offer
+        // (`pendingMerge`, sealed by field name), and the durable store stays empty until confirm.
+        const s = w.session([], { identityAuthenticatedAt: Date.now() });
         const first = await w.callback(s, sites);
         const res = sites.length === 1 ? first : await w.pick(s, SITE_B.id);
         assert.equal(res.statusCode, 409);
-        assert.match(res.body, /Account Conflict/);
+        assert.match(res.body, /data-testid="merge-confirm-page"/);
+        assert.equal(s.pendingMerge.refreshToken, REFRESH);
         assert.deepEqual(await w.ownerRows(), [], 'no refresh token in the durable store');
         assert.ok(!w.log.includes('put'), 'the staging write never ran');
       });

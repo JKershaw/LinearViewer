@@ -12,7 +12,7 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
   fails this one in CI: regenerate with `UPDATE_GITHUB_INSTALL_FLOW_GOLDEN=1`; check the diff is only yours (LIN-3192).
 - A fresh-workspace POST (`routes/held-connection.js` held `mode=new`, `routes/github-auth.js` link) can arrive twice
   per pick: `data-submit-once` (`public/form-behaviours.js`) stops a double click only, and each run makes its own
-  container, owner edge and referent (LIN-3192, left open by decision). Never assume one POST per pick.
+  container, owner edge and referent (LIN-3192).
 - "PAT mode is on" is one test, `patToken` (`lib/pat-session.js`), asked by the middleware, the boot refusals
   (`assertNoPATInProduction`, LIN-4073) and `server.js`; call it, never LINEAR_ACCESS_TOKEN
   (`tests/unit/lin-4073-pat-production-guard.test.js`). A test booting `server.js` uses
@@ -35,12 +35,12 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
   `tests/unit/lin-4660-session-codec-census.test.js`). Keep each reader's expiry rule: a sweep passes its tick as `now`,
   `resolveWorkspaceAccess` passes `includeExpired`. Tests running server.js bodies in `node:vm`
   (`tests/unit/lin-3126-proxy-harness.js` and four more) need a new name injected (LIN-4660). A helper moved into the
-  codec takes its importers along: no re-export.
+  codec takes its importers, no re-export.
 - Advice for a failed source names a control Settings › Sources has, by the provider's `addProvider` facts, never by
   name (`sourceNoticeRemedy`, `lib/render.js`): no "reconnect"; a re-link stays legacy, so only Remove then Add converts
   (Linear: Make active) (LIN-3826; `tests/unit/lin-3826-legacy-secondary-remedy.test.js`).
-- Sources adds only to the workspace you are in. A new workspace starts only on Add a workspace
-  (`lib/components/add-workspace.js`, the one `entryCta` reader for adding); others link to it (LIN-4705, census).
+- Sources adds only to the workspace you are in; a new workspace starts only on Add a workspace
+  (`lib/components/add-workspace.js`, the one `entryCta` reader for adding) (LIN-4705).
 - A stored provider credential (`owner-credentials` token/refreshToken, `connections` credentials.token,
   `user-preferences` openRouterApiKey, a `sessions` row's secret-named fields) is an envelope bound to its collection,
   `_id` and field (`lib/credential-envelope.js`): copied to another row it never opens. Tests seed and read raw rows via
@@ -49,7 +49,7 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
 - An add-source lane never calls `establishAccount`: it links a sign-in identity, so another's API token claims their
   login (LIN-4678). Take the account from `resolveSessionAccount` (`lib/account-session.js`), refuse first, and
   write the edge and registry row after the credential lands.
-- OAuth state (nonce, stamp, intent) goes only via `lib/oauth-state.js` (census
+- OAuth state goes only via `lib/oauth-state.js` (census
   `tests/unit/lin-4691-oauth-state-census.test.js`). A callback runs `takeOAuthState` before any provider `?error=`
   text; it consumes, pass or fail, and refuses 30 minutes after begin, so no exit clears it, and a later request (the
   Jira pick) must not: that drops a newer round trip from another tab. Only GitHub first-time connect re-arms (LIN-4691).
@@ -60,5 +60,7 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
   referent: a removal must `markRemovedForGroup` or it returns everywhere; an emptied session survives by
   `emailsKeepSession`, not `emails.length` (LIN-4701).
 - Under `HARBOUR_SIGN_IN=email` only email signs in a session with no account (`signInClosedFor`; `establishAccount`
-  refuses the rest, answered by `respondEmailFirst`). A new caller or public row fails `tests/unit/lin-4702-email-only-census.test.js`
+  refuses the rest, via `respondEmailFirst`). A new caller or public row fails `tests/unit/lin-4702-email-only-census.test.js`
   until classified (LIN-4702).
+- A stale P re-proves by email if it has an address (`reproofUrlForAccount`): a provider login proves only its own
+  identity, so the join looped (LIN-4704).
