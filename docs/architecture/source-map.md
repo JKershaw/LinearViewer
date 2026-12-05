@@ -357,6 +357,7 @@ lib/
   parse-landing.js     Parses markdown content for landing page
   deploy-info.js       Footer deploy info (LIN-1385): neutral DEPLOY_* env vars first, RAILWAY_GIT_COMMIT_SHA fallback for commit; version/createdAt have no Railway analog and stay null unless DEPLOY_VERSION/DEPLOY_CREATED_AT are set
   deployment-mode.js   The one deployment signal (LIN-4679): `resolveDeploymentMode` (NODE_ENV exactly production/development/test, a hosted Railway process must be production; throws otherwise), `isProduction`, `isTestMode`, `testRoutesEnabled`. Every production-only check reads it; tests/unit/deployment-mode-guard.test.js fails on a new direct NODE_ENV read
+  client-address.js    How production finds the visitor's address (LIN-4687, plan-78a85f6d): `PROXY_HOPS` (2: Railway's socket peer and edge hop, so `trust proxy` 1 made `req.ip` the rotating edge hop), set by `server.js` and imported by the tests' harnesses; `createClientAddressCheck`, a once-per-process log of whether `req.ip` matches Railway's `X-Real-IP`, never the address
   utils/html.js        HTML utility functions
   utils/time.js        Shared timestamp parse: `toEpochMs(value)` returns epoch ms or `null`, never `NaN` (LIN-3453)
   utils/stable-stringify.js  `stableStringify`: a stable JSON string (keys sorted at every depth), the one copy every canonical-form hash imports (LIN-4537 moved it out of the retired recap cache and lib/run-summary-cache.js)

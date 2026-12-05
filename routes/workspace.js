@@ -27,12 +27,12 @@ const CREATE_RETRY = { action: 'Try again', actionUrl: '/' }
 /**
  * LIN-4687: the per-address limiter on `POST /workspace/new`, the same shape as
  * `createEmailSendLimiter` (routes/email-auth.js). Keyed by the address as
- * `trust proxy` 1 reports it (`server.js`); an IPv6 address counts by its /64,
- * through the library's v8 key helper, so one host's addresses are one key.
- * The count lives in `store`, a {@link SharedRateLimitStore} every replica
- * reads (lib/rate-limit-store.js): production runs several replicas, and a
- * per-process count let ten creates in a row through on harbour.cat
- * (finding-b883452c). A missing or per-process store is refused at build time.
+ * `trust proxy` reports it (`PROXY_HOPS` in lib/client-address.js, set by
+ * `server.js`); an IPv6 address counts by its /64, through the library's v8 key
+ * helper, so one host's addresses are one key. The count lives in `store`, a
+ * {@link SharedRateLimitStore} (lib/rate-limit-store.js), so it survives a
+ * restart and holds across instances. A missing or per-process store is
+ * refused at build time.
  * If the store cannot be reached the route fails closed with the 503 retry
  * page, writing nothing. `skip` defaults to the one test-relaxation predicate
  * (`isTestMode`, lib/deployment-mode.js, LIN-4679), read per request.
@@ -63,21 +63,6 @@ export function createWorkspaceCreationLimiter({ store, skip = () => isTestMode(
   })
 }
 
-// LIN-4687: once per process, on the first `POST /workspace/new`, whether the
-// address the limiter keys on (`req.ip`, `trust proxy` 1) is the socket's peer
-// or came from a forwarded header. Never the address itself. Behind the
-// platform proxy it should say "forwarded"; "socket peer" there would mean
-// every visitor shares one key (the hop count is wrong).
-let loggedAddressSource = false
-function logAddressSourceOnce(req, res, next) {
-  if (!loggedAddressSource) {
-    loggedAddressSource = true
-    const source = req.ip === req.socket?.remoteAddress ? 'socket peer' : 'forwarded header'
-    console.warn(`[workspace-new] client address source: ${source}`)
-  }
-  next()
-}
-
 // LIN-4687: no least-form-age ("too fast") check, unlike the email send. The
 // rail and band forms are one button, so a person can submit within a second
 // of the render, and instances' clocks can differ by more than that; either
@@ -105,7 +90,7 @@ function refuseCreate(res, reason) {
  * @param {import('../lib/owner-credential-store.js').OwnerCredentialStore} [deps.ownerCredentialStore] - LIN-1523: durable owner-credential store. Deleted alongside the LIN-1507 cache eviction on disconnect — a cache is not a grant, but a disconnected workspace's durable credential must not outlive the disconnect either.
  * @param {import('../lib/workspace-store.js').WorkspaceStore} [deps.workspaceStore] - LIN-3700: the urlKey registry (best-effort write). No default: absent is a logged skip.
  * @param {function(Object): Promise<Object>} [deps.resolveWorkspaceUrlKey] - LIN-3382: the one urlKey resolver (lib/workspace-urlkey.js). NO default: `POST /workspace/new` fails closed (503 retry page, nothing written) without it.
- * @param {Function} deps.creationLimiter - LIN-4687: the per-address limiter, {@link createWorkspaceCreationLimiter} over the shared store. Required, with no default: an in-memory default is what hid that production's replicas each kept their own count (finding-b883452c).
+ * @param {Function} deps.creationLimiter - LIN-4687: the per-address limiter, {@link createWorkspaceCreationLimiter} over the shared store. Required, with no default: an in-memory default would count per process.
  * @param {string} [deps.nonceSecret] - LIN-4687: the form-nonce secret; defaults to the session secret `server.js` installs at boot (lib/form-nonce.js `formNonceSecret`), read per request.
  * @param {() => number} [deps.now] - LIN-4687: clock for nonce ages (tests).
  * @param {function({urlKey: string, workspaceId: string, accountId: string}): Promise<Object>} [deps.revokeWorkspaceArtifacts] - LIN-3421: `createWorkspaceRemovalRevoker(...).revoke`. Revokes the removing account's own proxy tokens, dispatch tokens and `/t/` links for the key, beside each `deleteAll`. Absent = nothing extra revoked (like `ownerCredentialStore`).
@@ -150,7 +135,7 @@ export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspa
    * LIN-4687: only a same-origin POST carrying a valid form nonce reaches the
    * per-address limiter, and only within its budget the handler.
    */
-  router.post('/workspace/new', logAddressSourceOnce, refuseCrossSite, requireFormNonce, creationLimiter, async (req, res) => {
+  router.post('/workspace/new', refuseCrossSite, requireFormNonce, creationLimiter, async (req, res) => {
     const rawName = typeof req.body?.name === 'string' ? req.body.name.trim() : ''
     const name = rawName || 'Local Workspace'
 

@@ -28,6 +28,7 @@ import { createSessionOptions, resolveSessionSecret, SESSION_TTL_SECONDS } from 
 import { resolveCredentialKey, installCredentialKey, warnIfDefaultCredentialKey } from './lib/credential-envelope.js'
 import { installFormNonceSecret } from './lib/form-nonce.js'
 import { resolveDeploymentMode, isProduction, testRoutesEnabled } from './lib/deployment-mode.js'
+import { PROXY_HOPS, createClientAddressCheck } from './lib/client-address.js'
 import { ensureCredentialKeyCanary } from './lib/credential-key-canary.js'
 import { UserPreferencesStore, VALID_THEMES, setThemeCookie } from './lib/user-preferences.js'
 import { getWorkspaceOpenRouterKey as resolveOpenRouterKey, getUnattendedOpenRouterKey } from './lib/openrouter-key-resolver.js'
@@ -599,9 +600,10 @@ agentStatusStore.onWrite = ({ urlKey, issueIdentifier }) =>
   observationMaterializer.rebuildForWrite(urlKey, { issueIdentifier })
 
 // LIN-4687: the shared per-address rate-limit count (lib/rate-limit-store.js).
-// Production runs several replicas, so the signed-out limiters below count here,
-// never in a process's memory (finding-b883452c). One store per limiter, each
-// with its own prefix; the hourly cleanup sweeps the collection.
+// The signed-out limiters below count here, never in a process's memory, so a
+// budget survives a restart or a deploy overlap and holds if production is
+// scaled past one instance. One store per limiter, each with its own prefix;
+// the hourly cleanup sweeps the collection.
 const rateLimitHitsCollection = db.collection(RATE_LIMIT_HITS_COLLECTION)
 const sharedLimitStore = (prefix) => new SharedRateLimitStore({ collection: rateLimitHitsCollection, secret: sessionSecret.secret, prefix })
 const workspaceCreationLimiter = createWorkspaceCreationLimiter({ store: sharedLimitStore('workspace-new') })
@@ -1299,9 +1301,14 @@ app.get('/health', (req, res) => {
   res.status(200).json({ status: 'ok' })
 })
 
-// Trust the reverse proxy for X-Forwarded-* headers (required for secure cookies)
+// Trust the reverse proxies for X-Forwarded-* headers (secure cookies, and
+// req.ip for every per-address limiter). Railway is two hops: the socket peer
+// and an edge hop, with X-Forwarded-For `<client>, <edge hop>`, so 1 made
+// req.ip the rotating edge hop (LIN-4687, lib/client-address.js). The check
+// logs once per process whether req.ip matches Railway's X-Real-IP.
 if (isProduction(process.env)) {
-  app.set('trust proxy', 1)
+  app.set('trust proxy', PROXY_HOPS)
+  app.use(createClientAddressCheck())
 }
 
 // Force HTTPS in production by checking the X-Forwarded-Proto header

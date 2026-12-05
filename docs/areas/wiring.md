@@ -36,3 +36,9 @@ Area notes for `wiring` in the registry. Format and rules: README.md.
   list with what it answers. "Signed in" is one test, `isSignedIn` in `lib/public-routes.js`: the gate and PAT
   auto-login just above it (`lib/pat-session.js`) both ask it, since a session PAT leaves alone must be one the gate
   passes. A new reader asks it too; the LIN-4683 build first spelled it twice.
+- `trust proxy` is `PROXY_HOPS` (`lib/client-address.js`): Railway is two hops (socket peer, then an edge hop that changes
+  per request), so 1 made `req.ip` the edge hop and every per-address limiter keyed on nothing. The 5-an-hour cap on
+  `POST /workspace/new` failed live twice and was blamed on replicas production does not run (LIN-4687). Its startup line
+  "address from a forwarded header" was true and proved nothing: a count one short still reads one. Prove a key against
+  Railway's HTTP-log `srcIp` or the once-a-process `X-Real-IP` line, never from code; a test app sets `PROXY_HOPS` and
+  sends `viaRailway` (`tests/fixtures/railway-edge.js`).

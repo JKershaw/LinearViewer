@@ -252,16 +252,17 @@ sets no cookie and writes no account, edge, registry row or seed:
    than 48 hours, more than 5 minutes in the future. There is no least form age: a one-button form can
    be submitted within a second of the render, and instances' clocks can differ.
 3. **Per-address limiter** (`createWorkspaceCreationLimiter`): five an hour per address as
-   `trust proxy` 1 reports it, an IPv6 address by its /64, a plain 429; skipped in test mode
+   `trust proxy` reports it (`PROXY_HOPS`, 2: Railway's socket peer and edge hop, `lib/client-address.js`), an IPv6 address by its /64, a plain 429; skipped in test mode
    (`isTestMode`). It runs last, so a cross-site or bad-nonce flood spends none of an address's
    budget; a request that passes the checks and then fails still spends one. The count is shared by
-   every replica (`lib/rate-limit-store.js`, `rate-limit-hits`): the first build kept it per process,
-   and production's replicas let ten creates in a row through from one address (finding-b883452c). It
+   every instance (`lib/rate-limit-store.js`, `rate-limit-hits`), so it survives a restart or deploy. It
    is a rolling hour, one row per accepted create, the address stored only as an HMAC under a key
    derived from the session secret. If the store cannot be reached the route answers the 503 retry
-   page and writes nothing. `createWorkspaceRoutes` will not build without the limiter. The first
-   `POST` in each process logs once whether `req.ip` came from a forwarded header or the socket peer,
-   never the address, so a wrong proxy hop count shows in the log.
+   page and writes nothing. `createWorkspaceRoutes` will not build without the limiter. Two live checks let
+   ten creates through: `trust proxy` was 1, so `req.ip` was Railway's rotating edge hop, not the
+   visitor (finding-b883452c blamed replicas; production runs one instance). In production each
+   process logs once whether `req.ip` matches Railway's `X-Real-IP` (`createClientAddressCheck`),
+   never the address.
 
 The email-send per-IP limiter and the `POST /auth/jira/link` limiter (LIN-4692) count in the same
 store under their own prefixes. Built without one, those routers pass in test mode and refuse
