@@ -5,6 +5,7 @@ import { parseTicketMarkers } from '../../lib/session-telemetry.js';
 import { NO_REQUEST_RECORDS, withDefaults } from '../fixtures/request-usage-loader.js';
 import { renderSessionPageOf } from '../fixtures/cost-read-cores.js';
 import { sessionWithSteps } from '../fixtures/legacy-loop-step.js';
+import { holdClock } from '../fixtures/form-nonce-normalise.js';
 // LIN-4201: these tests read snapshot-only lineages, so they pass "no request records" explicitly (plumbing only).
 // LIN-4623: the fixtures are written in the legacy per-row words; each loop is read as a run read gives it (its step
 // view, tests/fixtures/legacy-loop-step.js), since the page reads only the step.
@@ -306,7 +307,8 @@ describe('render-run: telemetry + model omission', () => {
     assert.ok(!html.includes('data-testid="session-model"'), 'no session-level model row (tier only)');
   });
 
-  test('LIN-1425: telemetry.usage is inert — output is byte-identical whether present or absent', () => {
+  test('LIN-1425: telemetry.usage is inert — output is byte-identical whether present or absent', (t) => {
+    holdClock(t); // LIN-4687: both renders mint the same form nonce
     const withoutUsage = renderRunPage({ run: fixtureSession(), urlKey: 'ws-a' });
 
     const session = fixtureSession();
@@ -327,7 +329,8 @@ describe('render-run: telemetry + model omission', () => {
     assert.equal(chips.length, 1);
   });
 
-  test('LIN-1789: the other nine resources fields are inert — output is byte-identical whether present or absent', () => {
+  test('LIN-1789: the other nine resources fields are inert — output is byte-identical whether present or absent', (t) => {
+    holdClock(t); // LIN-4687: both renders mint the same form nonce
     const withoutResources = renderRunPage({ run: fixtureSession(), urlKey: 'ws-a' });
 
     // Host/session-wide fields present at BOTH session- and loop-level telemetry,
@@ -1178,7 +1181,8 @@ describe('render-run: credential state (LIN-1588)', () => {
     assert.equal(chips.length, 1, 'the tokenless second run gets no chip');
   });
 
-  test('omitting credentialByToken entirely leaves every pre-existing surface untouched', () => {
+  test('omitting credentialByToken entirely leaves every pre-existing surface untouched', (t) => {
+    holdClock(t); // LIN-4687: both renders mint the same form nonce
     // Back-compat pin: the only difference a caller that never passes the index
     // sees is the added Overview row.
     const withIndex = renderRunPage({ run: fixtureSession(), urlKey: 'ws-a', credentialByToken: {} });

@@ -269,7 +269,11 @@ describe('the real server: 404s for the paths the allow-list does not serve', ()
     assert.deepEqual(Buffer.from(await ok.arrayBuffer()), readFileSync(join(ROOT, 'lib/cost-format.js')));
     // Signed in, so the request reaches the app's own 404: signed out, the signed-out gate (LIN-4683)
     // refuses a path no public row names before any route could, which would hide a catch-all.
-    const signIn = await fetch(`http://127.0.0.1:${port}/workspace/new`, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'name=Shared' });
+    // LIN-4687: the create route takes the nonce a page's form rendered, so post the signed-out preview's own form.
+    const preview = await (await fetch(`http://127.0.0.1:${port}/swim`, { headers: { accept: 'text/html' } })).text();
+    const nonce = (/<form\b[^>]*\baction="\/workspace\/new"[^>]*>[\s\S]*?<input type="hidden" name="nonce" value="([^"]*)">/.exec(preview) || [])[1];
+    assert.ok(nonce, 'the signed-out preview renders the create form with a nonce');
+    const signIn = await fetch(`http://127.0.0.1:${port}/workspace/new`, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ name: 'Shared', nonce }).toString() });
     const cookie = (signIn.headers.getSetCookie().find((c) => c.startsWith('connect.sid=')) || '').split(';')[0];
     assert.ok(cookie, `POST /workspace/new signs in (got ${signIn.status})`);
     for (const path of [...NOT_SERVED, RETIRED_SHARED_URL]) {

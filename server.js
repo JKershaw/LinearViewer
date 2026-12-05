@@ -26,6 +26,7 @@ import { MongoSessionStore } from './lib/session-store.js'
 import { readSessionRows, writeSessionContent } from './lib/session-codec.js'
 import { createSessionOptions, resolveSessionSecret, SESSION_TTL_SECONDS } from './lib/session-options.js'
 import { resolveCredentialKey, installCredentialKey, warnIfDefaultCredentialKey } from './lib/credential-envelope.js'
+import { installFormNonceSecret } from './lib/form-nonce.js'
 import { resolveDeploymentMode, isProduction, testRoutesEnabled } from './lib/deployment-mode.js'
 import { ensureCredentialKeyCanary } from './lib/credential-key-canary.js'
 import { UserPreferencesStore, VALID_THEMES, setThemeCookie } from './lib/user-preferences.js'
@@ -282,6 +283,9 @@ if (sessionSecret.usedDefault) {
 installCredentialKey(credentialKey);
 warnIfDefaultCredentialKey(credentialKey);
 process.env.SESSION_SECRET = sessionSecret.secret;
+// LIN-4687: the local-workspace form's nonce is keyed from the session secret
+// (lib/form-nonce.js), so every instance verifies what any instance rendered.
+installFormNonceSecret(sessionSecret.secret);
 
 // OAuth vars: warn at startup but don't exit — show errors in web UI instead
 if (process.env.NODE_ENV !== 'test') {

@@ -27,6 +27,7 @@ import { renderDashboardAfterRefresh } from '../../lib/dashboard-refresh.js';
 import { renderPage } from '../../lib/render.js';
 import { WorkspaceHaltStore } from '../../lib/workspace-halt.js';
 import { createMockCollection } from '../fixtures/mock-collection.js';
+import { holdClock } from '../fixtures/form-nonce-normalise.js';
 
 const URL_KEY = 'acme';
 const DISPATCH_HREF = `/workspace/${URL_KEY}/dispatch`;
@@ -160,7 +161,8 @@ describe('LIN-4115 — Home re-render after a token refresh: no store, no change
     assert.equal(bannerText(html), null);
   });
 
-  test('a null store renders byte-identical HTML to omitting the store (no-halt output unchanged)', async () => {
+  test('a null store renders byte-identical HTML to omitting the store (no-halt output unchanged)', async (t) => {
+    holdClock(t); // LIN-4687: both renders mint the same form nonce
     const omitted = await refresh({});
     const withNull = await refresh({ workspaceHaltStore: null });
     assert.equal(withNull.html, omitted.html);
