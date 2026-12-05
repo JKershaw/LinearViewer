@@ -128,7 +128,7 @@ describe('GitHubProvider capability profile (LIN-178)', () => {
     }
   });
 
-  test('leaves createRelation declined (GitHub has no native typed relations)', () => {
+  test('leaves createRelation declined (the App\'s access to sub-issues/dependencies is unverified, LIN-3092)', () => {
     assert.equal(provider.supports('createRelation'), false);
     assert.throws(() => provider.createRelation(), NotImplementedError);
   });

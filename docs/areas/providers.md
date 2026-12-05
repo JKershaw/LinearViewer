@@ -41,9 +41,8 @@
 - The dispatch seat reads the ticket's comments through the provider (lib/dispatch-factory.js). A test that dispatches
   with a Linear token other than the hermetic one must install the transport (`setLinearFetchImpl`, lib/linear-fetch.js),
   or the read reaches api.linear.app and the hermetic watcher fails CI. (LIN-4535.)
-- The real Jira client throws `status: 404` for a missing issue; the fake returns null. A provider read whose
-  route answers `404 Issue not found` on null catches that 404 and returns null (`_getIssueOrNull` in
-  `lib/providers/jira/index.js`), and its test drives a throwing stub, since the fake alone passes either way. (LIN-4645.)
+- The real Jira and GitHub clients throw `status: 404` for a missing issue; the fakes return null. Each provider's
+  reads of one issue go through its `_getIssueOrNull`; test them with a throwing stub. (LIN-4645, LIN-3092.)
 - A relation's `type` reads source to target in both lists (Linear's model): "B blocks A" is an inverse `blocks` on A
   with `issue: B`. So a Jira link takes its type's OUTWARD phrase on either side, never the inward one, which would
   reverse it on an inverse relation (the LIN-4645 plan's own example did). `jiraIssueLinks` in
@@ -55,11 +54,12 @@
 - A test stub that routes Jira passes by JQL substring must test `assignee = currentUser()` first: the `mine` JQL
   carries `statusCategory != "Done"`, which misses `statusCategory = "Done"` only by its `!`, and a looser match would
   answer it as the done pass (`tests/unit/lin-4657-jira-own-tasks.test.js` `routingStub`). (LIN-4657.)
-- Jira "Me" is the stored sign-in name, offered only when it exists, never `viewer()` (the credential holder's):
-  `canFilterByMeFor`, `server.js`. (LIN-4644.)
 - A Jira status maps in one place, `jiraStatusToType` (`lib/providers/jira/index.js`): category first, refined only
   within it by the status name and the resolution. The issue read, completedAt and `states()` all call it. Backlog and
   canceled words live once, in `lib/providers/status-words.js`. (LIN-4642.)
 - A context field a prompt prints comes from the provider's own read. A hard-coded `[]` or `null` in
   `fetchIssueContext` is a missing read: Jira's parent title, epic, siblings and attachments were absent
   from every Jira prompt (`lib/providers/jira/index.js`). (LIN-4667.)
+- GitHub's issue list includes pull requests: judge `hasNextPage` by the raw page, before the PR filter. Bad
+  input throws `ProviderInputError` (400), missing config `ProviderConfigError` (500), never a 503, which marks the
+  credential suspect. (LIN-3092.)

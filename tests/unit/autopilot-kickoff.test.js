@@ -479,7 +479,7 @@ describe('buildAutopilotKickoff (providerUi capability gate, LIN-2804)', () => {
       }
     });
 
-    test('search: true, issueDetail: false (e.g. GitHub) — GET /search mention still present', () => {
+    test('search: true, issueDetail: false (no shipped provider since LIN-3092; the gate\'s contrast case) — GET /search mention still present', () => {
       const text = buildAutopilotKickoff({ baseUrl: BASE_URL, issue, providerUi: { issueDetail: false, search: true } });
       assert.ok(text.includes('verify via `GET /brief/{id}` (records: verdicts, changes, findings), `GET /search`,'), '/search retained when actually supported');
     });
