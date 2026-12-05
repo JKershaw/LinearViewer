@@ -23,8 +23,8 @@ POST /logout         → Destroy session, redirect to login
   (`public/common.js`).
 - Signing out ends this browser's session only: it revokes no proxy key and no copied prompt, for any provider
   (decision-6866a0c7). The three sign-out controls (Settings › Account, Account home, the public band) read
-  "Sign out" and say so: "Ends this browser's session. Keys and copied prompts keep working until they expire or you
-  revoke them in Agent access." (`lib/components/sign-out.js`, LIN-4690; the band carries it as the button's title).
+  "Sign out" and say so: "Ends this browser's session. It does not revoke keys or copied prompts; revoke them in Agent
+  access." (`lib/components/sign-out.js`, LIN-4690; the band carries it as the button's title).
   PAT mode keeps "refresh session" on Settings, since sign-out does not stick there. The email-flow and error-page
   "Log out" controls are switch-account exits and keep their wording. Revoking is Agent access's whole-lineage Revoke.
 
