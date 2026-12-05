@@ -24,4 +24,3 @@
 .note-decline-reason { min-width: 0; max-width: 100%; flex: 1 1 10rem; }
 .note-feedback:empty { display: none; }
 .note-feedback { display: block; margin-top: var(--space-1); color: var(--amber-dim); font-size: var(--font-size-sm); }
-.notes-refused { color: var(--amber-dim); }

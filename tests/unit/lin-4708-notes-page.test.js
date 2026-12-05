@@ -282,6 +282,18 @@ describe('the page: every note, newest first, with its check, in fixed reads', (
     assert.ok(!html.includes('data-testid="note-state"'), 'an unknown state shows nothing');
   });
 
+  test('the route gives the bounded lookup the page\'s larger allowance, not the 5 s readers\' default (finding-44ca9a42)', async () => {
+    const tickets = Array.from({ length: NOTES_LOOKUP_ALLOWANCE + 6 }, (_, i) => `LIN-${100 + i}`);
+    const t = await tasksFor(tickets);
+    for (const ticket of tickets) await addNote({ says: `On ${ticket}.`, inTask: t[ticket] });
+    const reads = [];
+    const questionTaskTitles = createQuestionTaskTitles({ fetchTitle: async (_w, ticket) => { reads.push(ticket); return { title: `T ${ticket}`, state: 'Done' }; } });
+    const base = await serve({ questionTaskTitles });
+    const html = await (await getPage(base)).text();
+    assert.equal(recordIdsIn(html).length, tickets.length, 'every note renders');
+    assert.equal(reads.length, NOTES_LOOKUP_ALLOWANCE, 'one load starts the page\'s allowance of lookups: more than the factory default of 8, no more than the allowance');
+  });
+
   test('a lookup that answers shows the tracker\'s state word; a held set wins and is not looked up', async () => {
     const t = await tasksFor(['LIN-7', 'LIN-8']);
     await addNote({ says: 'On LIN-7.', inTask: t['LIN-7'] });
@@ -359,13 +371,13 @@ describe('a note is its addressee\'s own', () => {
     assert.equal((await db.collection(RECORDS_COLLECTION).distinct('id', { kind: 'task', to: 'project' })).length, 1);
   });
 
-  test('a plain form post (no script) 303s back to the page, with the refusal named', async () => {
+  test('a refusal is answered in JSON whatever the post\'s content type (the page has no form-post path)', async () => {
     const t = await tasksFor(['LIN-7']);
     const theirs = await addNote({ says: 'For the other.', to: `person:${OTHER}`, inTask: t['LIN-7'] });
     const base = await serve();
     const res = await fetch(`${base}/workspace/${URL_KEY}/notes/${theirs}/make-task`, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: '' });
-    assert.equal(res.status, 303);
-    assert.match(res.headers.get('location'), /\/notes\?refused=That%20is%20not%20an%20open%20note%20addressed%20to%20you$/);
+    assert.equal(res.status, 422);
+    assert.deepEqual(await res.json(), { error: 'That is not an open note addressed to you' });
   });
 
   test('the backlog\'s make-a-task, now the same body, still takes only a finding to the project', async () => {

@@ -58,9 +58,6 @@ export function createNotesPageRoutes({
   const router = Router();
   const writes = backlogRecordWrites({ recordsStore, listPeople });
 
-  const backTo = (urlKey, query = '') => `/workspace/${encodeURIComponent(urlKey)}/notes${query}`;
-  const refusedTo = (urlKey, message) => backTo(urlKey, `?refused=${encodeURIComponent(String(message).slice(0, 300))}`);
-
   /** The owner's flags, or null after a 403 (no note text for anyone else). */
   async function ownerFlagsOrRefuse(req, res) {
     const featureFlags = await featureFlagsOf(req);
@@ -94,7 +91,6 @@ export function createNotesPageRoutes({
         urlKey,
         notes,
         now: at,
-        refused: typeof req.query.refused === 'string' ? req.query.refused.slice(0, 300) : null,
       }, {
         deployInfo: getDeployInfo(),
         workspaces: req.session?.workspaces,
@@ -111,9 +107,8 @@ export function createNotesPageRoutes({
 
   router.post('/workspace/:urlKey/notes/:id/make-task', workspaceFromUrl, async (req, res) => {
     const { urlKey } = req.workspace;
-    // A script's post (public/notes-page.js) is answered in JSON; a plain form post 303s back to the page.
-    const json = req.is('application/json') === 'application/json';
-    const refuse = (status, message) => (json ? res.status(status).json({ error: message }) : res.redirect(303, refusedTo(urlKey, message)));
+    // Only the page's script (public/notes-page.js) posts here, and it is answered in JSON.
+    const refuse = (status, message) => res.status(status).json({ error: message });
     try {
       const featureFlags = await ownerFlagsOrRefuse(req, res);
       if (!featureFlags) return undefined;
@@ -127,8 +122,7 @@ export function createNotesPageRoutes({
         reason: 'made a task from Notes',
       });
       if (out.refused) return refuse(422, out.refused);
-      if (json) return res.json({ ok: true, id: req.params.id, taskId: out.taskId });
-      return res.redirect(303, backTo(urlKey));
+      return res.json({ ok: true, id: req.params.id, taskId: out.taskId });
     } catch (err) {
       console.error('Notes make-task error:', err?.message || err);
       return refuse(503, 'The records store is unavailable; try again');
