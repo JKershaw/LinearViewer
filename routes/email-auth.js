@@ -6,7 +6,7 @@
  *   POST /auth/email/send     → one "check your inbox" page for every address
  *   GET  /auth/email/confirm  → the confirm page (confirm nonce minted); NEVER consumes
  *   POST /auth/email/confirm  → login-CSRF checks, N2 guard, consume, sign in
- *   GET  /account             → the account page for every signed-in session (LIN-4701)
+ *   GET  /account             → the account page for every signed-in session (LIN-4701), and Add a workspace (LIN-4705)
  *   POST /account/workspaces/dismiss → a Reconnect line's Dismiss: marks the edge removed (LIN-4701)
  *
  * Every /auth/email* route answers 503 when email sign-in is off
@@ -415,12 +415,20 @@ export function createEmailAuthRoutes({
 
   // LIN-4701 (D8): the account page for every signed-in session. It no longer sends a session with workspaces to `/`;
   // `/` still sends a session with none here, and nothing here redirects back, so there is no loop.
+  //
+  // LIN-4705: it is also where every "Add workspace" control leads (lib/components/add-workspace.js), so a session that
+  // holds workspaces but has no account (a PAT session, dev only, refused in production by `assertNoPATInProduction`)
+  // gets the page too, or the rail's one add control would be a dead link. It reads only that session's own list (no
+  // account read, so no email line and no sign-out row). A session with neither an account nor a workspace is signed out
+  // and still goes to `/`.
   router.get('/account', async (req, res) => {
-    if (!req.session.accountId) return res.redirect('/');
-    const emails = await accountStore.listEmailIdentities(req.session.accountId);
+    const hasAccount = Boolean(req.session.accountId);
+    const holdsWorkspace = Array.isArray(req.session.workspaces) && req.session.workspaces.length > 0;
+    if (!hasAccount && !holdsWorkspace) return res.redirect('/');
+    const emails = hasAccount ? await accountStore.listEmailIdentities(req.session.accountId) : [];
     const view = workspaceRestore ? await workspaceRestore.accountPageView(req.session) : accountPageViewOf(req.session);
     res.set('Cache-Control', 'no-store');
-    res.send(renderAccountHomePage({ emails, ...view }));
+    res.send(renderAccountHomePage({ emails, ...view, hasAccount }));
   });
 
   // LIN-4701 (D2): Dismiss on a Reconnect line. The person says they do not hold this workspace: the edge is marked

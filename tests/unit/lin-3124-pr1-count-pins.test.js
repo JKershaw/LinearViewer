@@ -171,9 +171,11 @@ const PINS = [
     // LIN-4562 made the frame's workspace menu (lib/components/frame.js) a fifth; LIN-4568 deleted the old bar's
     // menu (lib/components/navbar.js), so the rail's is the switcher's add row and the count is back to 4.
     // LIN-4696 removed the board provider's server.js add-source redirect: 3.
+    // LIN-4705 replaced the rail's add rows and render-settings' "as a new workspace" verb with the one Add a workspace
+    // section (lib/components/add-workspace.js): 2.
     id: 'held-marker-emitters',
     label: 'explicit held-entry marker emitters (LIN-3125 F1)',
-    expected: 3,
+    expected: 2,
     sources: REAL,
     count: countHeldMarkerEmitters,
     plus: (s) => countHeldMarkerEmitters(withLine(s, 'lib/workspace.js', "const u = withHeldMarker('/auth/github', p);")),

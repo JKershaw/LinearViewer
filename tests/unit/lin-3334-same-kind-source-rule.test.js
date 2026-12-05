@@ -66,7 +66,7 @@ describe('LIN-3334 — sameKindSourceBound predicate', () => {
   test('the refusal copy names the provider and the existing scope', () => {
     assert.equal(
       oneSourcePerKindMessage('GitHub Issues', 'octo/a'),
-      'This workspace already has a GitHub Issues source (octo/a). A workspace has one ticket source of each kind. Remove it in Settings to use a different one, or add the repo as a new workspace.'
+      'This workspace already has a GitHub Issues source (octo/a). A workspace has one ticket source of each kind. Remove it in Settings to use a different one, or use Add workspace to make a new workspace for it.'
     );
   });
 });

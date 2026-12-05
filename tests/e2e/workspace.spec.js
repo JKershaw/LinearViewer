@@ -41,21 +41,13 @@ test.describe('Workspace Selector', () => {
     await workspaceToggle.click();
     await expect(page.locator(SELECTORS.nav.workspaceMenu)).toBeVisible();
 
-    // Should show workspace rows (1 workspace + Linear +add + Jira +add + local
-    // +add row). Jira renders here because the shared Playwright webServer sets
-    // JIRA_CLIENT_ID/SECRET/REDIRECT_URI for the whole run (LIN-2802).
-    // The local-create row is always present (LIN-377), independent of OAuth/PAT.
-    await expect(railRows(page)).toHaveCount(4);
-
-    // Row order (LIN-2802 acceptance bullet 3): the workspace row, then the
-    // registry-driven provider add rows in registry order (linear before
-    // jira; github would sort between them if configured here), with Local
-    // always the true last row.
+    // Should show the workspace row, then the one Add workspace row (LIN-4705: not a row per tracker, whatever the
+    // server configures; Jira is configured for the whole Playwright run and still has no row of its own here).
+    await expect(railRows(page)).toHaveCount(2);
     const rows = railRows(page);
     await expect(rows.nth(0)).toContainText('Local Workspace');
-    await expect(rows.nth(1).locator('[data-testid="rail-workspace-add-linear"]')).toContainText('+ Linear');
-    await expect(rows.nth(2).locator('[data-testid="rail-workspace-add-jira"]')).toContainText('+ Jira');
-    await expect(rows.nth(3).locator('[data-testid="rail-workspace-add-local"]')).toContainText('+ Local workspace');
+    await expect(rows.nth(1).locator('[data-testid="rail-workspace-add"]')).toHaveText('Add workspace');
+    await expect(rows.nth(1).locator('[data-testid="rail-workspace-add"]')).toHaveAttribute('href', '/account#add-workspace');
   });
 
   test('multiple workspaces show in selector', async ({ page, workerUrlKey }) => {
@@ -65,8 +57,8 @@ test.describe('Workspace Selector', () => {
     await page.locator(SELECTORS.nav.workspaceToggle).click();
     await expect(page.locator(SELECTORS.nav.workspaceMenu)).toBeVisible();
 
-    // Should show 2 workspaces + Linear +add + Jira +add + local +add option
-    await expect(railRows(page)).toHaveCount(5);
+    // Should show 2 workspaces + the one Add workspace row (LIN-4705)
+    await expect(railRows(page)).toHaveCount(3);
 
     // First workspace should be the current one (has ● marker)
     await expect(page.locator(`${SELECTORS.nav.workspaceMenu} [aria-current="true"]`)).toContainText('Test Workspace');
@@ -204,7 +196,7 @@ test.describe('Workspace Limit', () => {
     await page.locator(SELECTORS.nav.workspaceToggle).click();
     await expect(page.locator(SELECTORS.nav.workspaceMenu)).toBeVisible();
 
-    // Should show 10 workspaces + Linear +add + Jira +add + local +add = 13 rows
-    await expect(railRows(page)).toHaveCount(13);
+    // Should show 10 workspaces + the one Add workspace row (LIN-4705) = 11 rows
+    await expect(railRows(page)).toHaveCount(11);
   });
 });

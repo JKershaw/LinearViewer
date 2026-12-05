@@ -1,17 +1,11 @@
 /**
- * LIN-2802 — the workspace switcher's add rows, built from the provider
- * registry rather than hand-written literals.
+ * The rail workspace menu's add control (LIN-2802, rewritten by LIN-4705).
  *
- * LIN-4568: the old bar's menu (`renderWorkspaceOptions`, lib/components/navbar.js) went with the bar; these cases now
- * read the rail's workspace menu (`renderRail`, lib/components/frame.js), which draws its add rows from the same
- * `workspaceAddProviders` list.
- *
- * The menu must render one "+ <displayName>" row per provider
- * that declares an `entryCta` AND whose `entryCta.isConfigured()` is true,
- * in registry (barrel-import) order, with Linear's PAT-mode hide staying an
- * orthogonal filter (Linear's own `entryCta.isConfigured()` is unconditionally
- * `true` by design and does not encode the PAT gate). Local has no `entryCta`
- * and keeps its bespoke, always-last row.
+ * LIN-2802 drew one "+ <displayName>" row per configured provider plus "+ Local workspace". LIN-4705 replaced them with
+ * ONE "Add workspace" link to the account page's Add a workspace section (`/account#add-workspace`,
+ * lib/components/add-workspace.js): a row per tracker blurred making a new workspace with adding a tracker to this one.
+ * So, for every provider-config combination (GitHub and Jira on and off, PAT mode), the menu has exactly one add
+ * control, linking there, no `rail-workspace-add-<provider>` row and no local form. The switch list stays.
  *
  * Reuses the env-toggle pattern from tests/unit/lin-1890-jira-entry-surfaces.test.js
  * (the house convention for proving the configured path without mutating the
@@ -56,80 +50,48 @@ beforeEach(() => {
 });
 afterEach(() => { for (const k of ENV_KEYS) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; } });
 
-const WORKSPACES = [{ urlKey: 'acme', name: 'Acme' }];
+const WORKSPACES = [{ urlKey: 'acme', name: 'Acme' }, { urlKey: 'beta', name: 'Beta' }];
+const PAT_WORKSPACES = [{ urlKey: 'acme', name: 'Acme', isPAT: true }];
 
-// Extracts the ordered list of add-row testids from the rendered HTML.
-const addRowTestids = (html) => [...html.matchAll(/data-testid="(rail-workspace-add-(?!local)[a-z-]+)"/g)].map(m => m[1]);
+const CONFIGS = [
+  ['none configured', () => {}],
+  ['GitHub configured', configureGithub],
+  ['Jira configured', configureJira],
+  ['GitHub and Jira configured', () => { configureGithub(); configureJira(); }],
+];
 
-describe('LIN-2802 — the rail workspace menu\'s add rows, per provider-config combination', () => {
-  test('none configured: Linear + Local only', () => {
-    const html = renderWorkspaceOptions(WORKSPACES, 'acme');
-    assert.deepEqual(addRowTestids(html), ['rail-workspace-add-linear']);
-    assert.match(html, /\+ Linear/);
-    assert.ok(!html.includes('rail-workspace-add-github'));
-    assert.ok(!html.includes('rail-workspace-add-jira'));
-    assert.match(html, /\+ Local workspace/);
-  });
+/** The add list of the menu: everything inside `<ul … aria-label="Add a workspace">`. */
+const addList = (html) => {
+  const m = html.match(/<ul class="frame-menu__list" aria-label="Add a workspace">([\s\S]*?)<\/ul>/);
+  assert.ok(m, 'the menu has its add list');
+  return m[1];
+};
 
-  test('GitHub only configured', () => {
-    configureGithub();
-    const html = renderWorkspaceOptions(WORKSPACES, 'acme');
-    assert.deepEqual(addRowTestids(html), ['rail-workspace-add-linear', 'rail-workspace-add-github']);
-    assert.match(html, /\+ GitHub Issues/);
-  });
-
-  test('Jira only configured', () => {
-    configureJira();
-    const html = renderWorkspaceOptions(WORKSPACES, 'acme');
-    assert.deepEqual(addRowTestids(html), ['rail-workspace-add-linear', 'rail-workspace-add-jira']);
-    assert.match(html, /\+ Jira/);
-  });
-
-  test('both configured — registry order is github before jira', () => {
-    configureGithub();
-    configureJira();
-    const html = renderWorkspaceOptions(WORKSPACES, 'acme');
-    assert.deepEqual(addRowTestids(html), ['rail-workspace-add-linear', 'rail-workspace-add-github', 'rail-workspace-add-jira']);
-  });
-});
-
-describe('LIN-2802 — Linear PAT hide stays orthogonal to provider config', () => {
-  const PAT_WORKSPACES = [{ urlKey: 'acme', name: 'Acme', isPAT: true }];
-
-  test('Linear row disappears under PAT, none else configured', () => {
-    const html = renderWorkspaceOptions(PAT_WORKSPACES, 'acme');
-    assert.deepEqual(addRowTestids(html), []);
-    assert.match(html, /\+ Local workspace/);
-  });
-
-  test('Linear row disappears under PAT even with GitHub + Jira configured', () => {
-    configureGithub();
-    configureJira();
-    const html = renderWorkspaceOptions(PAT_WORKSPACES, 'acme');
-    assert.deepEqual(addRowTestids(html), ['rail-workspace-add-github', 'rail-workspace-add-jira']);
-  });
-});
-
-describe('LIN-2802 — row structure invariants', () => {
-  test('Local row always renders last; every add row shares one class (the old menu spaced them differently)', () => {
-    configureGithub();
-    configureJira();
-    const html = renderWorkspaceOptions(WORKSPACES, 'acme');
-    const adds = [...html.matchAll(/data-testid="(rail-workspace-add-[a-z-]+)"/g)].map(m => m[1]);
-    assert.equal(adds[adds.length - 1], 'rail-workspace-add-local', 'Local is the last row');
-    const rows = [...html.matchAll(/<(?:a|button)[^>]*data-testid="rail-workspace-add-[a-z-]+"[^>]*>/g)].map(m => m[0]);
-    assert.equal(rows.length, 4);
-    assert.ok(rows.every(r => /class="(?:post-only-button )?frame-menu__row frame-menu__add"/.test(r)), 'one class for every add row');
-  });
-
-  test('no add row carries role="option"', () => {
-    configureGithub();
-    configureJira();
-    const html = renderWorkspaceOptions(WORKSPACES, 'acme');
-    for (const testid of ['rail-workspace-add-linear', 'rail-workspace-add-github', 'rail-workspace-add-jira', 'rail-workspace-add-local']) {
-      const rowMatch = html.match(new RegExp(`<(?:a|button)[^>]*data-testid="${testid}"[^>]*>`));
-      assert.ok(rowMatch, `${testid} row should exist`);
-      assert.ok(!rowMatch[0].includes('role="option"'), `${testid} must not carry role="option"`);
+describe('LIN-4705 — the rail menu has one Add workspace control, for every config', () => {
+  for (const [name, configure] of CONFIGS) {
+    for (const [kind, workspaces] of [['OAuth workspaces', WORKSPACES], ['a PAT workspace', PAT_WORKSPACES]]) {
+      test(`${name}, ${kind}: exactly one add control, to /account#add-workspace`, () => {
+        configure();
+        const html = renderWorkspaceOptions(workspaces, 'acme');
+        const list = addList(html);
+        const controls = list.match(/<(?:a|button|form)\b[^>]*>/g) || [];
+        assert.equal(controls.length, 1, `one control, got:\n${controls.join('\n')}`);
+        assert.match(list, /^<li><a href="\/account#add-workspace" class="frame-menu__row frame-menu__add" data-testid="rail-workspace-add">Add workspace<\/a><\/li>$/);
+        assert.doesNotMatch(html, /rail-workspace-add-[a-z]/, 'no per-tracker row and no local row');
+        assert.doesNotMatch(html, /action="\/workspace\/new"/, 'no local form in the rail');
+        assert.doesNotMatch(html, /\/auth\/(linear|github|jira)/, 'no tracker sign-in in the rail');
+      });
     }
+  }
+
+  test('the switch list stays: one row per workspace, the active one marked', () => {
+    const html = renderWorkspaceOptions(WORKSPACES, 'acme');
+    assert.match(html, /data-testid="rail-workspace-acme" aria-current="true"/);
+    assert.match(html, /data-testid="rail-workspace-beta"/);
+  });
+
+  test('the add control is not a place: no frame-rail__item class, no data-place (front-end-pages Lesson, LIN-4697)', () => {
+    const control = renderWorkspaceOptions(WORKSPACES, 'acme').match(/<a [^>]*data-testid="rail-workspace-add"[^>]*>/)[0];
+    assert.doesNotMatch(control, /frame-rail__item|data-place|role="option"/);
   });
 });

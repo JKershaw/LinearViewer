@@ -53,12 +53,17 @@ import { readTraceRetentionDays, parseTraceRetentionChoice } from '../lib/prompt
  * unrelated notice) and that provider's add genuinely binds onto this workspace
  * rather than creating a separate one (`createsWorkspace !== true`: Linear's add
  * still writes a flash but never earns `activate`).
+ *
+ * LIN-4705: that same just-added case says which act it was, "Added GitHub Issues to Acme.", so the person can tell
+ * adding a tracker to this workspace from making a new one (which lands in the new workspace, named in the rail, and
+ * shows no notice here). Any other `provider_ok` (a reload, a Test connection) keeps the old words.
  * @param {Object} query - req.query
  * @param {{provider: string, scope: string}|null} [flash] - the just-read-and-cleared session flash
  * @param {(name: string) => any} getProvider
+ * @param {string|null} [workspaceName] - the workspace the source was added to
  * @returns {{type: 'ok'|'fail'|'blocked', text: string, activate?: {provider: string, scope: string}}|null}
  */
-export function providerNoticeFromQuery(query = {}, flash = null, getProvider = () => null) {
+export function providerNoticeFromQuery(query = {}, flash = null, getProvider = () => null, workspaceName = null) {
   if (query.provider_blocked) {
     return { type: 'blocked', text: `Adding ${query.provider_blocked} is not available yet.` };
   }
@@ -72,6 +77,8 @@ export function providerNoticeFromQuery(query = {}, flash = null, getProvider = 
     const notice = { type: 'ok', text: `${query.provider_ok} credentials are valid.` };
     if (flash && flash.provider === query.provider_ok && getProvider(flash.provider)?.addProvider?.createsWorkspace !== true) {
       notice.activate = { provider: flash.provider, scope: flash.scope };
+      const label = getProvider(flash.provider)?.ui?.displayName || flash.provider;
+      notice.text = `Added ${label} to ${workspaceName || 'this workspace'}.`;
     }
     return notice;
   }
@@ -246,7 +253,7 @@ export function createSettingsRouter(deps) {
     // unrelated settings load. `resave: false` still persists the deletion.
     const providerAddedFlash = req.session.providerAdded || null;
     delete req.session.providerAdded;
-    const providerNotice = providerNoticeFromQuery(req.query, providerAddedFlash, getProvider);
+    const providerNotice = providerNoticeFromQuery(req.query, providerAddedFlash, getProvider, workspace.name || workspace.urlKey);
 
     // Determine OpenRouter connection status
     const openRouterSource = getOpenRouterSource(req);

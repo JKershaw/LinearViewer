@@ -124,7 +124,7 @@ describe('the real server: pages carrying the nonce are never shared-cacheable, 
     assert.doesNotMatch(page.cacheControl || '', /\bpublic\b|s-maxage/, `${where}: never shared-cacheable`);
   }
 
-  test('signed-out previews: private, no-store, no cookie, a valid nonce; the nonce creates; the rail and not-found pages are private, no-store too', async () => {
+  test('signed-out previews: private, no-store, no cookie, a valid nonce; the nonce creates; the rail, not-found and account pages are never shared-cacheable', async () => {
     for (const path of ['/swim', '/swipe', '/ship']) {
       const page = await get(path);
       assert.strictEqual(page.status, 200, `${path}: ${page.status}`);
@@ -147,16 +147,24 @@ describe('the real server: pages carrying the nonce are never shared-cacheable, 
     const bare = await fetch(`${base}/workspace/new`, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'name=Bare' });
     assert.strictEqual(bare.status, 403);
 
-    // Signed in: a workspace page carries the rail's form; another key is workspace-not-found with the full form.
+    // Signed in: a workspace page is private, no-store. Since LIN-4705 its rail links to Add a workspace (the account
+    // page) instead of drawing the form, and workspace-not-found for a viewer with workspaces links there too; the
+    // account page carries the form and its nonce.
     let home = await get(`/workspace/${encodeURIComponent(urlKey)}/`, cookie);
     if (home.status === 302 && home.location?.startsWith('/auth/email/register')) home = await get(`/workspace/${encodeURIComponent(urlKey)}/`, cookie);
     assert.strictEqual(home.status, 200, `the workspace page: ${home.status} ${home.location}`);
     assertPrivateNoStore(home, 'a workspace page (rail)');
-    assert.strictEqual(verifyFormNonce(WORKSPACE_NEW_NONCE_PURPOSE, nonceOf(home.text), { secret: SECRET }).ok, true, 'the rail nonce');
+    assert.match(home.text, /href="\/account#add-workspace"/, 'the rail links to Add a workspace');
+
+    const account = await get('/account', cookie);
+    assert.strictEqual(account.status, 200, `the account page: ${account.status} ${account.location}`);
+    assert.match(account.cacheControl || '', /\bno-store\b/, `the account page: Cache-Control ${account.cacheControl}`);
+    assert.doesNotMatch(account.cacheControl || '', /\bpublic\b|s-maxage/, 'the account page: never shared-cacheable');
+    assert.strictEqual(verifyFormNonce(WORKSPACE_NEW_NONCE_PURPOSE, nonceOf(account.text), { secret: SECRET }).ok, true, 'the account page nonce');
 
     const missing = await get('/workspace/nobody-holds-this-1234/', cookie);
     assert.strictEqual(missing.status, 404);
     assertPrivateNoStore(missing, 'workspace-not-found');
-    assert.strictEqual(verifyFormNonce(WORKSPACE_NEW_NONCE_PURPOSE, nonceOf(missing.text), { secret: SECRET }).ok, true, 'the not-found nonce');
+    assert.match(missing.text, /href="\/account#add-workspace"/, 'workspace-not-found links to Add a workspace');
   });
 });

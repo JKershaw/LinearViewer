@@ -1,15 +1,17 @@
 /**
  * LIN-4687 (for LIN-4677): the places census for the local-workspace form.
  *
- * Five places render a form that POSTs to the create route: the login page, workspace-not-found, account home, the
- * signed-out previews' band (Swipe, Swim, Ship) and the signed-in rail. The route refuses a POST without a valid
+ * Four places render a form that POSTs to the create route: the login page, workspace-not-found (with no workspaces),
+ * account home (its Add a workspace section) and the signed-out previews' band (Swipe, Swim, Ship). The signed-in rail
+ * drew a fifth until LIN-4705, which replaced it with one "Add workspace" link to account home (pinned by
+ * tests/unit/lin-2802-workspace-add-rows.test.js and tests/unit/lin-4705-add-workspace-census.test.js). The route refuses a POST without a valid
  * form nonce (lib/form-nonce.js), so every one of them must render from the one spec
  * (lib/components/local-workspace-form.js), which mints a fresh nonce per render.
  *
  * Two halves:
  *   1. Render each place; exactly one such form, carrying a nonce the route's verifier accepts, minted at render time.
  *   2. Scan lib/, public/ and server.js for the route's literal path. Every hit is in the spec module, or on a comment
- *      line of a named file, or the one named non-form use (the signed-out gate's row). So a hand-written sixth form
+ *      line of a named file, or the one named non-form use (the signed-out gate's row). So a hand-written fifth form
  *      fails here. Repeatable by hand: `grep -rn "workspace/new" lib public server.js`. routes/ is out of scope on
  *      purpose: it holds the route itself and the test seams (routes/test.js), and posts nothing.
  *
@@ -26,7 +28,6 @@ import { renderAccountHomePage } from '../../lib/render-account-home.js';
 import { renderSwimPage } from '../../lib/render-swim.js';
 import { renderSwipePage } from '../../lib/render-swipe.js';
 import { renderShipPage } from '../../lib/render-ship.js';
-import { renderRail } from '../../lib/components/frame.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const ROUTE = '/workspace/new';
@@ -55,7 +56,7 @@ const PLACES = {
   'preview band (Swim)': () => renderSwimPage(EMPTY, { isLanding: true }),
   'preview band (Swipe)': () => renderSwipePage(EMPTY, { isLanding: true }),
   'preview band (Ship)': () => renderShipPage(EMPTY, { isLanding: true }),
-  'signed-in rail': () => renderRail({ urlKey: WS.urlKey, workspaces: [WS] }),
+  'account home, with a workspace': () => renderAccountHomePage({ emails: ['someone@example.com'], workspaces: [WS], activeWorkspaceId: WS.id }),
 };
 
 /** Every form posting to the route in `html`, with its nonce field's value (or null). */
@@ -147,7 +148,7 @@ describe('no form posts to the route except from the one spec', () => {
     }
   });
 
-  test('the tripwire: a hand-written sixth form, or code in a comment-only file, is reported', () => {
+  test('the tripwire: a hand-written fifth form, or code in a comment-only file, is reported', () => {
     const sixth = { file: 'lib/components/new-band.js', text: 'const f = `<form action="/workspace/new" method="POST"><button>+</button></form>`;' };
     const codeInCommentFile = { file: 'lib/form-nonce.js', text: "export const ACTION = '/workspace/new';" };
     const comment = { file: 'lib/form-nonce.js', text: '/** The purpose of the form posting to `POST /workspace/new`. */' };

@@ -38,23 +38,24 @@ test.describe('Settings — Providers section (LIN-634)', () => {
   // /auth/github can deliver). The live-when-configured path is covered by the
   // render-settings unit tests (githubEnabled: true).
   // LIN-3890 outcome 1: Sources lists only the sources this server can add, so an unconfigured
-  // GitHub source is absent (it was a blocked row before). Linear, which GitHub's flag does not
+  // GitHub source is absent (it was a blocked row before). Jira, which GitHub's flag does not
   // gate, stays listed.
   test('lists no GitHub add source when GitHub is unconfigured (LIN-761, LIN-3890)', async ({ page }) => {
     await expect(page.locator('[data-testid="settings-provider-add-github"]')).toHaveCount(0)
     await expect(page.locator('[data-testid="settings-section-providers-add"]')).not.toContainText('not configured on this server')
-    await expect(page.locator('[data-testid="settings-provider-add-linear"]')).toBeVisible()
+    await expect(page.locator('[data-testid="settings-provider-add-jira"]')).toBeVisible()
   })
 
-  test('offers a LIVE Linear add-source affordance with honest copy (LIN-1351)', async ({ page }) => {
-    const linearAdd = page.locator('[data-testid="settings-provider-add-linear"]')
-    await expect(linearAdd).toBeVisible()
-    // Live add-source (not the old LIN-544 stopgap): a real add button that begins
-    // mode:'add-source', plus honest copy that a 2nd Linear org is its own workspace.
-    await expect(linearAdd).not.toHaveClass(/provider-add-blocked/)
-    await expect(linearAdd).not.toContainText('blocked on LIN-544')
-    await expect(linearAdd).toContainText('connects another Linear organization')
-    await expect(linearAdd.locator('button')).toHaveCount(1)
+  // LIN-4705: Sources only adds a tracker to the workspace you are in. Linear's add makes a separate workspace, so it
+  // has no row; the group points to Add a workspace for that.
+  test('lists no Linear row, and points to Add a workspace for a new one (LIN-4705)', async ({ page }) => {
+    await expect(page.locator('[data-testid="settings-provider-add-linear"]')).toHaveCount(0)
+    await expect(page.locator('[data-testid="settings-section-providers-add-title"]')).toHaveText(/^Add a tracker to /)
+    const pointer = page.locator('[data-testid="settings-new-workspace-link"]')
+    await expect(pointer).toHaveAttribute('href', '/account#add-workspace')
+    await pointer.click()
+    await page.waitForURL('**/account#add-workspace')
+    await expect(page.locator('#add-workspace')).toBeVisible()
   })
 
   // LIN-1885 Phase 1: Jira's add flow needs no GITHUB_* config (it is its own
@@ -262,7 +263,8 @@ test.describe('Settings — Providers section (LIN-634)', () => {
 
     const notice = page.locator('[data-testid="settings-provider-notice"]')
     await expect(notice).toBeVisible()
-    await expect(notice).toContainText('github credentials are valid')
+    // LIN-4705: the just-added case says which act it was.
+    await expect(notice).toContainText('Added GitHub Issues to ')
     const noticeActivate = notice.locator('[data-testid="settings-provider-notice-activate"]')
     await expect(noticeActivate).toBeVisible()
 

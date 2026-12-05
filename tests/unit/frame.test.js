@@ -7,7 +7,7 @@
  *    the "← <parent>" way back;
  *  - the footer is byte-identical across pages, viewers and the public frame;
  *  - the rail's items are what lib/places.js admits for the person;
- *  - the workspace menu switches and adds, and never removes;
+ *  - the workspace menu switches and adds (one Add workspace link, LIN-4705), and never removes;
  *  - the counts carry the hooks public/common.js updates (every copy), and only with run controls;
  *  - the search field and ☰ are named; the filter slot draws the bar's selectors.
  *
@@ -105,12 +105,12 @@ describe('the rail top and foot', () => {
     const html = page();
     const menu = html.match(/<div class="frame-menu"[\s\S]*?<\/div>\s*<\/div>/)[0];
     assert.match(menu, /href="\/workspace\/beta\/"/, 'switching from a gated place lands on Home');
-    assert.match(menu, /data-testid="rail-workspace-add-local"/);
+    // LIN-4705: one "Add workspace" link to the account page's Add a workspace section, not a row per tracker.
+    assert.match(menu, /<a href="\/account#add-workspace" class="frame-menu__row frame-menu__add" data-testid="rail-workspace-add">Add workspace<\/a>/);
+    assert.equal(all(menu, /frame-menu__add/g).length, 1, 'one add control');
     assert.ok(!/remove/i.test(menu), 'removing a workspace lives in Settings');
     const fromSwim = page({ place: 'swim' }).match(/<div class="frame-menu"[\s\S]*?<\/div>\s*<\/div>/)[0];
     assert.match(fromSwim, /href="\/workspace\/beta\/swim"/, 'a place everyone reaches keeps its path on switch');
-    const adds = all(menu, /class="(?:post-only-button )?frame-menu__row frame-menu__add"/g).length;
-    assert.equal(adds, all(menu, /frame-menu__add/g).length, 'every add row shares one class');
   });
 
   test('the search field and ☰ have names; search goes to the search page', () => {

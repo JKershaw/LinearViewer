@@ -21,7 +21,8 @@ import { createGitHubAuthRoutes } from '../../routes/github-auth.js';
 import { createHeldConnectionRoutes } from '../../routes/held-connection.js';
 import { reproofUrlForAccount, EMAIL_REPROOF_URL } from '../../lib/account-conflict.js';
 import { renderGitHubRepoSelectPage, renderLoginPage } from '../../lib/render-pages.js';
-import { renderAccountHomePage, accountHomeSourceCtas } from '../../lib/render-account-home.js';
+import { renderAccountHomePage } from '../../lib/render-account-home.js';
+import { addWorkspaceChoices } from '../../lib/components/add-workspace.js';
 import { getProvider } from '../../lib/providers/registry.js';
 import { loadStrippedSources } from '../fixtures/connection-access-guards.js';
 import { withResolver } from './lin-3382-resolver-harness.js';
@@ -379,9 +380,21 @@ describe('LIN-3125 Phase 3 — held-connection entry', () => {
       assert.ok(!renderGitHubRepoSelectPage([], { mode: 'new' }).includes('heldConnection'), 'repo picker empty-state fallback');
     });
 
-    test('account-home github CTA is unmarked', () => {
-      for (const cta of accountHomeSourceCtas()) assert.ok(!cta.href.includes('heldConnection'), cta.name);
+    // LIN-4705: the account page's Add a workspace section is now the door the rail links to, so it carries the marker
+    // the rail's add rows carried, but only where it can act: `isFreshNewWorkspaceIntent` needs at least one workspace,
+    // so with none the marker would be inert and the hrefs stay bare. A Reconnect line always uses the bare sign-in.
+    test('account-home choices are unmarked with no workspace (where the marker is inert)', () => {
+      for (const cta of addWorkspaceChoices()) assert.ok(!cta.href.includes('heldConnection'), cta.name);
       assert.ok(!renderAccountHomePage({ emails: ['a@b.c'] }).includes('heldConnection'));
+    });
+
+    test('account-home choices carry the marker for a viewer with a workspace, only on a provider that lists held connections', () => {
+      const workspaces = [{ id: 'w', urlKey: 'acme' }];
+      for (const cta of addWorkspaceChoices({ workspaces })) {
+        const lists = getProvider(cta.name).supports('listConnectionScopes');
+        assert.strictEqual(cta.href.includes('heldConnection=1'), lists, cta.name);
+        assert.ok(!cta.signInHref.includes('heldConnection'), `${cta.name}: the Reconnect sign-in stays bare`);
+      }
     });
 
     test('signed-out sign-in surfaces are unmarked', () => {
@@ -420,10 +433,11 @@ describe('LIN-3125 Phase 3 — held-connection entry', () => {
       }
       // LIN-4562 added the frame's workspace menu (lib/components/frame.js) beside the old bar's; LIN-4568 deleted the bar's
       // (lib/components/navbar.js), so the rail's menu is the one switcher add row. LIN-4696 removed the second server.js
-      // add-source hand-off (the GitHub board provider's).
-      assert.equal(sites.length, 3, `expected 3 emitters, got:\n${sites.join('\n')}`);
+      // add-source hand-off (the GitHub board provider's). LIN-4705 replaced the rail's add rows and Sources' "as a new
+      // workspace" verb with the one Add a workspace section (lib/components/add-workspace.js): 2.
+      assert.equal(sites.length, 2, `expected 2 emitters, got:\n${sites.join('\n')}`);
       const files = sites.map(s => s.split(':')[0]).sort();
-      assert.deepEqual(files, ['lib/components/frame.js', 'lib/render-settings.js', 'server.js']);
+      assert.deepEqual(files, ['lib/components/add-workspace.js', 'server.js']);
     });
 
     test('no production file hardcodes the marker literal outside the helper', () => {
