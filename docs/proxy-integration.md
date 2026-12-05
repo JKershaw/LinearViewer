@@ -45,7 +45,7 @@ curl -X POST -H "Authorization: Bearer YOUR_TOKEN" \
 > (`{ "runner": true }`) is an owner-only bootstrap too; see
 > [Runner credentials](#runner-credentials-lin-3131). The **legacy dispatch token**
 > (`POST /workspace/:urlKey/api/dispatch/tokens`) is also owner-only as of LIN-3137: a
-> non-owner is refused `403 GRANT_OWNER_ONLY`. As of LIN-3409 revocation of a runner credential is owner-only too: revoking a grant-bearing lineage (or an absent root that still has a grant-bearing child) through `DELETE /workspace/:urlKey/api/proxy/tokens/:tokenId` is checked inside `ProxyTokenStore.revokeToken` and a non-owner gets `403 RUNNER_OWNER_ONLY`; a member can still revoke their own grant-less token.
+> non-owner is refused `403 GRANT_OWNER_ONLY`. As of LIN-3409 revocation of a runner credential is owner-only too: revoking a grant-bearing lineage (or an absent root that still has a grant-bearing child) through `DELETE /workspace/:urlKey/api/proxy/tokens/:tokenId` is checked inside `ProxyTokenStore.revokeToken` and a non-owner gets `403 RUNNER_OWNER_ONLY`; a member can still revoke their own grant-less token. Since LIN-4689 every revoke takes the whole lineage, grant-less included (see [Bootstrap Tokens](#bootstrap-tokens-single-use-exchange-only)).
 
 ## Authentication
 
@@ -191,8 +191,19 @@ Response:
 ```
 
 Use `<WORKING_TOKEN>` as the Bearer on every subsequent call. The bootstrap is spent by the
-exchange (a second exchange returns `401`) and can never call a data endpoint itself. The
-durable prompt is persisted in the dispatch queue/history, and a bootstrap that has not been
+exchange (a second exchange returns `401`) and can never call a data endpoint itself.
+
+**Lineage and refused exchanges (LIN-4689).** Revoking a token revokes its whole lineage: the
+bootstrap and every working token exchanged from it, whichever id is revoked, for every token
+(grant-less copies included). The spent bootstrap's row is kept until its working token expires,
+so revoking by the bootstrap's id works for the working token's whole life. Each exchange stores
+its time and the caller's address on both rows (`exchangedAt`, `exchangedFrom`). A refused
+exchange answers the same `401` body whatever the reason. A token Harbour knows (a spent, expired
+or non-bootstrap one) leaves a `401` event in that workspace's event log naming the token and the
+reason, at most one per token per hour, and never the address. An unknown token leaves only a
+rate-limited server log line with the address and a short hash prefix, never the token.
+
+The durable prompt is persisted in the dispatch queue/history, and a bootstrap that has not been
 exchanged yet (for example on a cancelled or expired row) is still live, so session-readable
 responses mask it: `GET /api/proxy/dispatch/{id}/prompt`, the /dispatch list, history, and trim
 replace the token with `[REDACTED-BOOTSTRAP-TOKEN]` unless the caller is the row's own dispatcher.

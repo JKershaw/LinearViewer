@@ -292,20 +292,25 @@ describe('Half B: reach probes through the real composer', () => {
     assert.deepEqual(calls, [ACME], 'handler did not reach the injected proxyTokenStore.listTokens');
   });
 
-  test('C/token-exchange: POST /api/proxy/token must land in createTokenExchangeRoutes and dereference proxyTokenStore.exchangeBootstrapToken (routes/proxy-token-exchange.js:48)', async () => {
+  test('C/token-exchange: POST /api/proxy/token must land in createTokenExchangeRoutes and dereference proxyTokenStore.exchangeBootstrapTokenWithReason (routes/proxy-token-exchange.js, LIN-4689)', async () => {
     const calls = [];
     const app = buildApp({
       proxyTokenStore: {
         ...BASE_DEPS().proxyTokenStore,
-        exchangeBootstrapToken: async (bootstrap, opts) => {
+        exchangeBootstrapTokenWithReason: async (bootstrap, opts) => {
           calls.push([bootstrap, opts]);
           return {
-            token: 'working-token-1',
-            scope: 'readWrite',
-            expiresAt: 1893456000,
-            urlKey: ACME,
-            tokenId: 't2',
-            label: 'exchanged',
+            working: {
+              token: 'working-token-1',
+              scope: 'readWrite',
+              expiresAt: 1893456000,
+              urlKey: ACME,
+              tokenId: 't2',
+              label: 'exchanged',
+            },
+            refusal: null,
+            copy: { tokenId: 't1', urlKey: ACME, label: 'exchanged' },
+            tokenHashPrefix: 'abcd1234',
           };
         },
       },
@@ -320,7 +325,7 @@ describe('Half B: reach probes through the real composer', () => {
     assert.equal(status, 200);
     assert.equal(body.token, 'working-token-1');
     assert.equal(body.scope, 'readWrite');
-    assert.equal(calls.length, 1, 'handler did not reach the injected proxyTokenStore.exchangeBootstrapToken');
+    assert.equal(calls.length, 1, 'handler did not reach the injected proxyTokenStore.exchangeBootstrapTokenWithReason');
     assert.equal(calls[0][0], 'bootstrap-abc');
   });
 

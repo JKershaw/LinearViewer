@@ -278,8 +278,9 @@ profile (1h bootstrap / 24h working, `lib/proxy-scopes.js`). The owner seam is
 corrupt `mergedInto` chain fails closed as `503 OWNER_CHECK_UNAVAILABLE`. Ownership refusals are
 `409 WORKSPACE_OWNER_UNSET` (no owner edge) and `403 GRANT_OWNER_ONLY` (a different account owns
 it); `503 GRANT_OWNERLESS` is a session with no account. Any signed-in member may list keys and
-revoke a grant-less one. Only the owner may revoke a runner (grant-bearing) credential, and revoking
-it revokes its whole lineage (`403 RUNNER_OWNER_ONLY` otherwise). Keys are revoked at Settings ›
+revoke a grant-less one. Only the owner may revoke a runner (grant-bearing) credential
+(`403 RUNNER_OWNER_ONLY` otherwise). Revoking any key revokes its whole lineage, the bootstrap and
+the working token exchanged from it, grant-less or not (LIN-4689, `ProxyTokenStore.revokeToken`). Keys are revoked at Settings ›
 Agent access, not the Proxy page ([proxy-integration.md](../proxy-integration.md)). `dispatch` is
 **enforced** on the four enqueue routes (LIN-4313 adds the periodical mint) (`requireGrant('dispatch')`, LIN-2884 T3 / LIN-3136): the
 runner copy carries it, as do the owner's driver copies (`{ "purpose": "driver" }`, `['dispatch']`

@@ -15,6 +15,11 @@
  * for the grant-copy/lineage semantics. Any other method referencing `#mint`
  * fails the pin. A companion assertion ensures the exchange no longer routes
  * through the public `createToken` (which would bypass the grant copy).
+ *
+ * LIN-4689: the exchange body moved, unchanged in its mint, into
+ * `exchangeBootstrapTokenWithReason` (the same exchange, saying why it refused);
+ * `exchangeBootstrapToken` now only delegates to it, so the allow-listed exchange
+ * caller of `#mint` is that method. Still three callers, not a loosening.
  */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -61,8 +66,8 @@ describe('LIN-3129 — #mint is a true private method with an allow-listed calle
     assert.match(storeSource, /async\s+createToken\s*\(/, 'createToken must stay public');
   });
 
-  test('only createToken, mintGrantBootstrap and exchangeBootstrapToken reference this.#mint', () => {
-    const expected = ['createToken', 'exchangeBootstrapToken', 'mintGrantBootstrap'];
+  test('only createToken, mintGrantBootstrap and the exchange (exchangeBootstrapTokenWithReason, LIN-4689) reference this.#mint', () => {
+    const expected = ['createToken', 'exchangeBootstrapTokenWithReason', 'mintGrantBootstrap'];
     const refs = [...new Set(methodsReferencing(storeSource, 'this.#mint('))].sort();
     assert.deepEqual(refs, expected, 'the #mint caller set must be exactly the allow-listed three');
   });
