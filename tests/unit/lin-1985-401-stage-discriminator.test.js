@@ -40,7 +40,8 @@ function buildApp({ resolveWorkspaceAccess, issueDetail, validateToken, describe
   app.use(createProxyRoutes({
     proxyTokenStore: {
       validateToken: validateToken ?? (async () => ({ tokenId: 'tok-1', urlKey: 'acme', label: 'autopilot', scope: 'readWrite', createdBy: 'acct-owner' })),
-      exchangeBootstrapToken: async () => null,
+      // LIN-4689: the route calls the reason-bearing exchange; an unknown token is refused.
+      exchangeBootstrapTokenWithReason: async () => ({ working: null, refusal: 'unknown', copy: null, tokenHashPrefix: null }),
       // LIN-1938 S2/S3: the default mirrors these tests' existing bogus/missing
       // bearers — a token nothing recognizes has no descriptor to return.
       describeRejectionCause: describeRejectionCause ?? (async () => null),

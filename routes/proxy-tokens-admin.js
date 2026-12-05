@@ -411,9 +411,11 @@ export function createTokensAdminRoutes({ proxyTokenStore, proxyEventStore, work
     }
 
     try {
-      // LIN-3409: the store owner-checks the revoke of a grant-bearing lineage
-      // (it owns the seam and the branch logic); a grant-less self-revoke stays
-      // member-reachable. The refusal arrives as a tagged throw.
+      // LIN-4689: the store revokes the token's whole lineage (the copy and every
+      // working token exchanged from it), whichever id is named. LIN-3409: it
+      // owner-checks the revoke when a row of that lineage carries grants (it owns
+      // the seam); a lineage with none stays revocable by any member. The refusal
+      // arrives as a tagged throw.
       const revoked = await proxyTokenStore.revokeToken(workspace.urlKey, tokenId, {
         workspaceId: workspace.id,
         accountId: req.session?.accountId

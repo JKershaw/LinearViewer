@@ -330,10 +330,10 @@ describe('LIN-3129 — interleaved revoke race after insert', () => {
     assert.equal(collection._docs().length, 0, 'neither the revoked bootstrap nor the orphaned working token remains');
   });
 
-  test('a GRANT-LESS exchange whose bootstrap is deleted between insert and re-read still succeeds', async () => {
-    // Scoping invariant: the post-insert re-read is a grant-bearing concern only.
-    // An ordinary worker bootstrap exchange must not gain the near-expiry window
-    // (nor the race failure) that the grant path deliberately carries.
+  test('LIN-4689: a GRANT-LESS exchange whose bootstrap is revoked between insert and re-read fails closed too', async () => {
+    // LIN-4689 made the lineage revoke uniform, so the revoke race is every
+    // lineage's concern: a Copy revoked mid-exchange must not leave its working
+    // token behind. (Before LIN-4689 this grant-less exchange kept the token.)
     const { store, collection } = newStore(); // unwired seam: grant-less path
     const plain = 'boot-' + crypto.randomUUID();
     const boot = await seedDoc(collection, { plain, grants: [] });
@@ -345,9 +345,11 @@ describe('LIN-3129 — interleaved revoke race after insert', () => {
       return r;
     };
 
-    const working = await store.exchangeBootstrapToken(plain);
-    assert.ok(working?.token, 'a grant-less exchange is unaffected by the revoke race');
-    assert.ok(docById(collection, working.tokenId), 'the working token is kept');
+    const quiet = console.warn; console.warn = () => {};
+    try {
+      assert.equal(await store.exchangeBootstrapToken(plain), null, 'the race fails closed');
+    } finally { console.warn = quiet; }
+    assert.equal(collection._docs().length, 0, 'neither the revoked copy nor the orphaned working token remains');
   });
 });
 
@@ -531,33 +533,34 @@ describe('LIN-3409 — revokeToken owner gate on grant-bearing lineage', () => {
     assert.ok(docById(collection, kept._id));
   });
 
-  test('(c) absent root with only grant-less children stays a member-reachable no-op', async () => {
+  test('(c) LIN-4689: absent root with only grant-less children: a member revokes them, the seam is never consulted', async () => {
     let calls = 0;
     const { store, collection } = newStore(async () => { calls += 1; return { status: 'not-owner' }; });
     const missingRoot = crypto.randomUUID();
     const child = await seedDoc(collection, {
       plain: 'std-' + crypto.randomUUID(), kind: 'standard', grants: [], parentTokenId: missingRoot
     });
-    assert.equal(await store.revokeToken('acme', missingRoot, REQUESTER), false);
-    assert.equal(calls, 0);
-    assert.ok(docById(collection, child._id));
+    assert.equal(await store.revokeToken('acme', missingRoot, REQUESTER), true);
+    assert.equal(calls, 0, 'no grant-bearing row: member-open, as before');
+    assert.equal(docById(collection, child._id), undefined, 'the grant-less child goes with its (absent) root');
   });
 
   test('a store error is still false with nothing deleted (no allow path, not a refusal)', async () => {
     const { store, collection } = newStore(OWNER);
     const { boot } = await lineage(store, collection);
-    const real = collection.deleteMany;
-    collection.deleteMany = async () => { throw new Error('boom'); };
+    // LIN-4689: the lineage is deleted row by row (`deleteOne` by id).
+    const real = collection.deleteOne;
+    collection.deleteOne = async () => { throw new Error('boom'); };
     const quiet = console.error; console.error = () => {};
     try {
       assert.equal(await store.revokeToken('acme', boot._id, REQUESTER), false);
-    } finally { console.error = quiet; collection.deleteMany = real; }
+    } finally { console.error = quiet; collection.deleteOne = real; }
     assert.equal(collection._docs().length, 2);
   });
 });
 
-describe('LIN-3129 — revoke stays single-row for grant-less tokens (no behaviour change)', () => {
-  test('revoking a grant-less bootstrap after exchange leaves its working token intact and validating', async () => {
+describe('LIN-4689 — a grant-less (Copy) lineage revokes whole, like a grant-bearing one', () => {
+  test('revoking a grant-less bootstrap after exchange removes its working token, which no longer validates', async () => {
     const { store, collection } = newStore(); // grant-less, unwired seam
     const plain = 'boot-' + crypto.randomUUID();
     const boot = await seedDoc(collection, { plain, grants: [] });
@@ -566,11 +569,11 @@ describe('LIN-3129 — revoke stays single-row for grant-less tokens (no behavio
 
     assert.equal(await store.revokeToken('acme', boot._id), true);
     assert.equal(docById(collection, boot._id), undefined);
-    assert.ok(docById(collection, working.tokenId), 'a grant-less working token is NOT swept up by lineage');
-    assert.ok(await store.validateToken(working.token), 'and it still authenticates');
+    assert.equal(docById(collection, working.tokenId), undefined, 'the working token goes with its copy');
+    assert.equal(await store.validateToken(working.token), null, 'and it no longer authenticates');
   });
 
-  test('revoking a grant-less working token leaves its (consumed) bootstrap row in place', async () => {
+  test('revoking a grant-less working token removes its (consumed) bootstrap row too', async () => {
     const { store, collection } = newStore();
     const plain = 'boot-' + crypto.randomUUID();
     const boot = await seedDoc(collection, { plain, grants: [] });
@@ -578,10 +581,10 @@ describe('LIN-3129 — revoke stays single-row for grant-less tokens (no behavio
 
     assert.equal(await store.revokeToken('acme', working.tokenId), true);
     assert.equal(docById(collection, working.tokenId), undefined);
-    assert.ok(docById(collection, boot._id), 'the grant-less bootstrap row survives a single-row revoke');
+    assert.equal(docById(collection, boot._id), undefined, 'the copy goes with its working token');
   });
 
-  test('revoking a missing id whose grant-less child names it returns false and leaves the child intact', async () => {
+  test('revoking a missing id whose grant-less child names it removes the child (finding-fce8bc38)', async () => {
     const { store, collection } = newStore();
     const missingRoot = crypto.randomUUID();
     const plain = 'std-' + crypto.randomUUID();
@@ -589,8 +592,8 @@ describe('LIN-3129 — revoke stays single-row for grant-less tokens (no behavio
       plain, kind: 'standard', grants: [], parentTokenId: missingRoot
     });
 
-    assert.equal(await store.revokeToken('acme', missingRoot), false, 'a missing id with only grant-less children is a no-op');
-    assert.ok(docById(collection, child._id), 'the grant-less child is left alone');
+    assert.equal(await store.revokeToken('acme', missingRoot), true, 'the absent root still names its lineage');
+    assert.equal(docById(collection, child._id), undefined, 'the grant-less child is revoked');
   });
 });
 
@@ -603,7 +606,10 @@ function buildApp(tokenStore, events) {
   app.use(express.json());
   app.use(createProxyRoutes({
     proxyTokenStore: tokenStore,
-    proxyEventStore: { recordEvent: async (e) => { events.push(e); } },
+    proxyEventStore: {
+      recordEvent: async (e) => { events.push(e); },
+      recordCollapsedEvent: async (e) => { events.push(e); }
+    },
     resolveWorkspaceAccess: async () => ({ token: 'test-token', reason: 'ok' }),
     getWorkspaceAccessToken: async () => 'test-token',
     getWorkspaceOpenRouterKey: async () => null,
