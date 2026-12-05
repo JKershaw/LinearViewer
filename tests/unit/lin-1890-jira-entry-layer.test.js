@@ -811,7 +811,9 @@ describe('LIN-2300 close-out F1 — OAuth add-source preserves session.accountId
     const callback = await request(app, { path: `/auth/jira/oauth/callback?code=c&state=${encodeURIComponent(session.oauthState)}` });
 
     assert.equal(callback.status, 409);
-    assert.match(callback.text, /Account Conflict/);
+    // LIN-4704: the join, not the dead end. This live session is not freshly proven, so it is the join's re-auth step.
+    assert.doesNotMatch(callback.text, /Account Conflict/);
+    assert.match(callback.text, /Sign in again to confirm/);
     assert.equal(session.accountId, 'acct-1', 'session.accountId preserved on a mergeable conflict');
   });
 });
@@ -1105,7 +1107,7 @@ describe('LIN-2642 — every exit that does not finish the pick drops jiraPendin
     const app = await pendingPick({ session, mode: 'add-source', workspace: 'acme-linear', stores });
     const res = await request(app, { method: 'POST', path: '/auth/jira/oauth/link', body: { cloudId: 'cid-2' } });
     assert.equal(res.status, 409);
-    assert.match(res.text, /Account Conflict/);
+    assert.match(res.text, /Sign in again to confirm/, 'LIN-4704: the join\'s re-auth step (a stale session), not the dead end');
     assertNothingPending(session);
     assert.equal(session.accountId, 'acct-1', 'a mergeable conflict still keeps session.accountId (LIN-2300 F1)');
   });
@@ -1133,9 +1135,36 @@ describe('LIN-2642 — every exit that does not finish the pick drops jiraPendin
     const app = await pendingPick({ session, stores });
     const res = await request(app, { method: 'POST', path: '/auth/jira/oauth/link', body: { cloudId: 'cid-2' } });
     assert.equal(res.status, 409);
-    assert.match(res.text, /Account Conflict/);
+    assert.match(res.text, /Sign in again to confirm/, 'LIN-4704: the join\'s re-auth step (a stale session), not the dead end');
     assertNothingPending(session);
     assert.equal(session.accountId, 'acct-A', 'a mergeable conflict still keeps session.accountId (LIN-2300)');
+  });
+
+  // LIN-4704: the returning-container arm offers the join to a freshly signed-in live account, and writes nothing first.
+  test('the new-login returning-container conflict, fresh: the join is offered and nothing is written before confirm', async () => {
+    const live = { id: `jira:${MYSELF.accountId}`, urlKey: jiraKeyFor('cid-2'), provider: 'jira', bindings: [] };
+    const session = makeSession({ accountId: 'acct-A', identityAuthenticatedAt: Date.now(), workspaces: [live] });
+    const stores = makeAccountStores();
+    stores.accountStore.findAccountByIdentity = async () => ({ _id: 'acct-B' });
+    const store = makeStore();
+    const app = await pendingPick({ session, stores, store });
+    const res = await request(app, { method: 'POST', path: '/auth/jira/oauth/link', body: { cloudId: 'cid-2' } });
+
+    assert.equal(res.status, 409);
+    assert.match(res.text, /data-testid="merge-confirm-page"/, 'the join, not the dead end');
+    const pending = session.pendingMerge;
+    assert.equal(pending.canonicalAccountId, 'acct-A');
+    assert.equal(pending.mergedAccountId, 'acct-B');
+    assert.equal(pending.provider, 'jira');
+    assert.equal(pending.mode, 'new');
+    assert.equal(pending.returnUrlKey, live.urlKey);
+    assert.equal(pending.refreshToken, 'atlassian-refresh-ROTATING', 'the refresh token waits in the offer');
+    assert.deepEqual(pending.workspace.bindings.map(b => [b.provider, b.scope, b.credentials.authType, b.credentials.cloudId]),
+      [['jira', 'https://other.atlassian.net', 'oauth', 'cid-2']], 'the offer carries the container with the binding linked as the non-conflict path links it');
+    assert.deepEqual(live.bindings, [], 'the live container is untouched before confirm');
+    assert.equal(session.jiraPending, undefined, 'the pending pick is dropped, as on every exit');
+    assert.equal(store.records.size, 0, 'nothing durable before confirm');
+    assert.deepEqual(stores.bound, [], 'no account-workspace edge before confirm');
   });
 
   test('a retried pick after a refused one starts over — it cannot finish a login with the refresh token already dropped', async () => {

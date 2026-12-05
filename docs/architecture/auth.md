@@ -204,6 +204,17 @@ already-live `session.accountId` (B3) — `POST /workspace/new`, a provider add-
 arriving identity, not P, so a stale session cannot refresh itself and still gets
 re-auth-required (not a merge offer) on a later conflict (LIN-3140).
 
+**The join on every add (LIN-4704).** Every arm that adds a workspace or a source answers a refused
+`establishAccount` through `respondToAccountConflict` (`lib/account-conflict.js`): Linear's, Jira's and GitHub's
+add-source, returning-container and new-container arms alike, so an identity that belongs to
+another of your accounts offers the join (a census in `tests/unit/lin-4704-join-offer-on-every-add.test.js` fails a
+hand-made "Account Conflict" page). An arm that binds onto an existing container offers a detached copy of it with
+the arriving binding linked (`linkedCopyForMergeOffer`, `lib/workspace.js`); the live container is untouched until
+confirm, which upserts the copy and stores any refresh token under `pending.provider`. When the live account P is
+stale, "Sign in again" (`reproofUrlForAccount`) is the email re-proof whenever P has an email identity and this
+server sends sign-in email: the arriving provider's own login proves only the arriving identity, never P, so it
+looped. A P with no email identity keeps the arm's URL.
+
 **Zero-workspace accounts (N1)** — a session with `accountId` and no workspaces is signed
 in, not signed out: `/`, `/swipe`, `/swim` and `/ship` redirect it to `/account`, and PAT
 auto-login (`lib/pat-session.js`) skips it. Connecting GitHub from `/account` reuses the

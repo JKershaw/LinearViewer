@@ -130,7 +130,7 @@ const PINS = [
   },
   {
     id: 'binding-writers',
-    label: 'binding writers (linkProvider 13 + upsertWorkspace 8)',
+    label: 'binding writers (linkProvider 14 + upsertWorkspace 8)',
     // LIN-3125 Phase 3 (F3): upsertWorkspace 6 -> 7. The held `mode=new` picker
     // arm (`routes/held-connection.js`) builds a fresh container and upserts it
     // before persisting the held binding — the plan's deliberate +1. linkProvider
@@ -142,7 +142,10 @@ const PINS = [
     // and adds each restored entry through upsertWorkspace, so the cap rule and
     // the lost-list clear apply to it as to every other add. A restored
     // connection-backed entry carries no credential, so it writes none.
-    expected: { link: 13, upsert: 8, total: 21 },
+    // LIN-4704: linkProvider 13 -> 14, `linkedCopyForMergeOffer` (lib/workspace.js). A conflict on an arm that binds
+    // onto an existing container offers a detached copy of it with the arriving binding linked, so the live session
+    // object is untouched until `POST /auth/merge/confirm` upserts the copy (one of the existing 8 upserts).
+    expected: { link: 14, upsert: 8, total: 22 },
     sources: REAL,
     count: countBindingWriters,
     plus: (s) => countBindingWriters(withLine(withLine(s, 'lib/workspace.js', "linkProvider(ws, 'x', 'y', {});"), 'lib/workspace.js', 'upsertWorkspace(sess, w);')),
