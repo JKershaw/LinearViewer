@@ -35,12 +35,18 @@ curl -X POST -H "Authorization: Bearer YOUR_TOKEN" \
 
 ### Getting a Token
 
-Tokens are created by authenticated users in the Linear Viewer settings page:
+A dispatch token is what Harbour's pages call a **Simple Dispatcher key** (LIN-4698). The workspace owner makes it in
+Settings › Taking work (`/workspace/:urlKey/settings/taking-work`), in its Simple Dispatcher section:
 
-1. Log into Linear Viewer
-2. Navigate to Settings
-3. In the "Dispatch Tokens" section, create a new token with a descriptive label
-4. **Save the token immediately** - it's only shown once
+1. Sign in to Harbour as the workspace owner
+2. Open Settings › Taking work
+3. Under Simple Dispatcher, open "New Simple Dispatcher key", keep or change its name, and press "Make the key"
+4. **Copy the key immediately** - it's only shown once. It starts `hbd_` (`lib/harbour-token-format.js`)
+5. Once your consumer has polled with it, reload the page (or press "Check again"): the section's "Working?" row reads
+   "Last used …". It reads "not seen lately" when the key's last call is older than 20 minutes
+
+The same section lists every live Simple Dispatcher key with its expiry and last use, and revokes one. It is separate
+from the Claude Code runner (its own section on the same page) and from agent keys (Settings › Agent access).
 
 Minting is **owner-only** as of LIN-3137 (LIN-2884 J5): a dispatch token (it expires after 90 days, LIN-3618) is a
 take path, so only the workspace's owner can create one. A non-owner member is refused `403

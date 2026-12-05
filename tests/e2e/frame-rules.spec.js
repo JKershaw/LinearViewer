@@ -33,7 +33,7 @@ import { AREAS } from '../../lib/settings-areas.js';
  * LIN-4565 (piece 4) adds Tools: Dispatch, KPIs, Escalation and Effort (drilled in under KPIs), Prompts, Custom prompts
  * (under Prompts) and Operator audit (under Settings). Every viewer walks them: their pages answer by URL for anyone in
  * the workspace, and for a new user, whose rail draws no Tools group, each lights Settings (lib/places.js reachedFrom).
- * LIN-4566 (piece 5) adds Settings, its index and every area, and Run on my machine (under Settings).
+ * LIN-4566 (piece 5) adds Settings, its index and every area, and the Claude Code runner page (under Settings).
  * LIN-4568 (piece 7) adds the Project backlog (drilled in under Backlog), the old bar's last page: with it the walk covers
  * every place and drilled-in page in lib/places.js (the places census holds the registry to the app's routes).
  */
@@ -62,7 +62,7 @@ const FRAMED = [
   { key: 'custom-prompts' },
   { key: 'audit' },
   // LIN-4566 (piece 5): Settings, the index and every area (one place: its h1 is "Settings" on each, lib/settings-areas.js
-  // the list), and Run on my machine, drilled in under Settings.
+  // the list), and the Claude Code runner page, drilled in under Settings.
   { key: 'settings' },
   ...AREAS.map(area => ({ key: 'settings', path: `/settings/${area.id}` })),
   { key: 'runner' },

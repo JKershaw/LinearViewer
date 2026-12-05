@@ -103,15 +103,8 @@ describe('key tools render with no flag set', () => {
 
 describe('the Dispatch page is read-only for a member', () => {
   const page = (featureFlags) => renderDispatchPage('Acme', { urlKey: 'acme', featureFlags });
-  // LIN-3889 (B3): the token form's submit button, found inside its own form and not by its class,
-  // so a change to the button's classes (the Button decision) does not move the gate's pin.
-  const tokenSubmit = (html) => {
-    const form = html.match(/<form\b[^>]*id="create-token-form"[\s\S]*?<\/form>/);
-    assert.ok(form, 'the token form is on the page');
-    return form[0].match(/<button\b[^>]*type="submit"[^>]*>/)?.[0] ?? '';
-  };
 
-  test('a member gets no halt buttons but keeps the halt status, and the token form is disabled', () => {
+  test('a member gets no halt buttons but keeps the halt status', () => {
     const html = page({});
     assert.ok(!html.includes('dispatch-halt-pause'));
     assert.ok(!html.includes('dispatch-halt-stop'));
@@ -121,24 +114,28 @@ describe('the Dispatch page is read-only for a member', () => {
     // halt form and no halt hooks for public/dispatch.js to bind (its `if (form)` early-out).
     assert.ok(!html.includes('data-halt-mode'), 'no halt control carries a mode');
     assert.ok(!html.includes('data-halt-form'), 'no halt form');
-    // The form element stays: public/dispatch.js returns early without it and the token list would not load.
-    assert.match(html, /id="create-token-form"/);
-    assert.match(tokenSubmit(html), /<button\b[^>]*\bdisabled\b/, 'the member\'s token submit is disabled');
-    assert.ok(html.includes('only the workspace owner can make a queue token'));
-    // LIN-3846: the queue-token list moved to Settings › Agent access, which owns the owner-only revoke.
-    assert.ok(html.includes('data-testid="dispatch-keys-link"'));
-    assert.ok(!html.includes('data-testid="settings-key-'));
   });
 
   for (const [name, flags] of [['an owner with a way to run', { runControls: true }], ['a keyless owner (runSetup)', { runSetup: true }]]) {
-    test(`${name} gets the halt buttons and an enabled token form`, () => {
+    test(`${name} gets the halt buttons`, () => {
       const html = page(flags);
       assert.ok(html.includes('data-testid="dispatch-halt-pause"'));
       assert.ok(html.includes('data-testid="dispatch-halt-resume"'));
-      assert.match(tokenSubmit(html), /<button\b[^>]*type="submit"/);
-      assert.doesNotMatch(tokenSubmit(html), /\bdisabled\b/, 'the owner\'s token submit is enabled');
-      assert.ok(!html.includes('only the workspace owner can make a queue token'));
-      assert.ok(html.includes('data-testid="dispatch-keys-link"'));
+    });
+  }
+
+  // LIN-4698: the Simple Dispatcher key is made, listed and revoked in Settings › Taking work (owner-only there and
+  // at the route). The Dispatch page carries no mint form for anyone, only the pointer, which names both ways.
+  for (const [name, flags] of [['a member', {}], ['an owner', { runControls: true }], ['a keyless owner', { runSetup: true }]]) {
+    test(`${name}: no key form on Dispatch, one pointer to Settings › Taking work`, () => {
+      const html = page(flags);
+      assert.doesNotMatch(html, /id="create-token-form"/);
+      assert.doesNotMatch(html, /queue token|legacy/i);
+      assert.match(html, /<a href="\/workspace\/acme\/settings\/taking-work" data-testid="dispatch-taking-work-link">/);
+      assert.match(html, /Simple Dispatcher/);
+      assert.match(html, /Claude Code runner/);
+      assert.ok(!html.includes('data-testid="settings-key-'));
     });
   }
 });
+

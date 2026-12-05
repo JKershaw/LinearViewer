@@ -19,15 +19,16 @@ export const NORMALISE = [
   { pattern: '127\\.0\\.0\\.1:\\d+', replacement: '127.0.0.1:00000', reason: "each side's own origin (port) appears in the Proxy page's curl examples" },
 ];
 
-export const AREAS = ['sources', 'models', 'running', 'agent-access', 'health', 'change-log', 'features', 'account'];
+export const AREAS = ['sources', 'models', 'running', 'taking-work', 'agent-access', 'health', 'change-log', 'features', 'account'];
 
 // A server-rendered time ("Last poll", key expiry / last used, the change-log meta) does not follow
 // the browser clock, and `formatWhen` prints proportional digits, so a one-minute tick can move the
 // row's width. The CONTAINING ROW is masked, never the inline span.
 const TIME_MASKS = {
-  key: { selector: '[data-testid="settings-key-proxy"], [data-testid="settings-key-dispatch"]', reason: 'key expiry and last used are server-rendered times' },
+  key: { selector: '[data-testid="settings-key-proxy"], [data-testid="settings-key-dispatch"], [data-testid="settings-dispatcher-key"], [data-testid="settings-runner-key"]', reason: 'key expiry and last used are server-rendered times' },
   change: { selector: '[data-change-id]', reason: 'the change-log meta line carries a server-rendered time (WorkspaceChangeLogStore.record stamps new Date())' },
-  poll: { selector: '[data-testid="settings-runner-last-poll"]', reason: 'Last poll is a server-rendered time' },
+  // LIN-4698: each way's "Working?" row and Health's per-way rows carry a server-rendered "Last used" time.
+  poll: { selector: '[data-testid="settings-dispatcher-status-row"], [data-testid="settings-runner-status-row"], [data-testid="settings-health-dispatcher"], [data-testid="settings-health-runner"]', optional: true, reason: 'each way\'s last use is a server-rendered time' },
   // Optional: base is shot unsaved and its Models page may emit no log row.
   modelsLog: { selector: '[data-testid^="models-log-"] > .settings-row-label', optional: true, reason: 'the Models log label carries a server-rendered relative time (formatRelativeTime in logBody)' },
 };
@@ -196,7 +197,7 @@ export const PAGES = [
 
 // Stated, not assumed: what the seed cannot reach.
 export const NOT_COVERED = [
-  'Running with a runner (Last poll row, Pause and Stop): needs a runner key, whose time is server-rendered; the judge runs the no-runner state and the paused state (a queue token is the runner)',
+  'Running with a way to take work (Pause and Stop): needs a runner key, whose time is server-rendered; the judge runs the no-runner state and the paused state (a Simple Dispatcher key is a way)',
   'A change-log entry with a fixed time: the time is server-rendered and so masked, not seeded',
   'Home\'s run panel (See prompt, Another step, Change, Stop, the run-control repeats): LIN-3962 replaces it, so the stage states judge the opened task above it only',
   'Session with a run (the populated session page and its run view): needs a session record the local seed does not write; the not-found branch is judged instead, and renders the same back link',

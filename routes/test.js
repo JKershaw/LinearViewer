@@ -277,7 +277,7 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
     // listening" for 20 minutes (lib/consumer-poll-warning.js), so a spec that
     // asserts the "nothing is listening" warning uses this instead.
     if (queueToken) {
-      const { tokenId } = await dispatchTokenStore.createToken(urlKey, 'e2e queue token');
+      const { tokenId } = await dispatchTokenStore.createToken(urlKey, 'e2e Simple Dispatcher key');
       return { tokenId };
     }
     if (!want) return null;

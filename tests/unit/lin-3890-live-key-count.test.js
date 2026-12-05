@@ -3,7 +3,8 @@
 // checks the list, the person/run split, and that the count agrees with run-controls.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildKeyList, isLiveKey, isRunKey, latestRunnerPoll } from '../../lib/settings-keys.js';
+import { buildKeyList, isLiveKey, isRunKey } from '../../lib/settings-keys.js';
+import { takingWorkOf } from '../../lib/taking-work.js';
 import { hasLiveRunnerKey, hasLiveQueueToken } from '../../lib/run-controls.js';
 import { getArea } from '../../lib/settings-areas.js';
 
@@ -70,13 +71,16 @@ test('a spent bootstrap is not live, and a run key is grant-less lineage', () =>
   assert.equal(isRunKey({ parentTokenId: null, grants: [] }), false);
 });
 
-test('the runner poll ignores an expired key', () => {
-  const poll = latestRunnerPoll({
+// LIN-4698: the merged "runner poll" became one fact per way (lib/taking-work.js); each reads the same predicate.
+test('each way of taking work ignores an expired key', () => {
+  const tw = takingWorkOf({
     proxyRows: [
       { tokenId: 'r', grants: ['take'], consumed: false, expiresAt: past, lastUsedAt: '2026-10-25T11:59:00.000Z' }
     ],
-    dispatchRows: [],
+    dispatchRows: [{ tokenId: 'q', expiresAt: past, lastUsedAt: '2026-10-25T11:59:00.000Z' }],
     now: NOW
   });
-  assert.equal(poll, null);
+  assert.equal(tw.runner.state, 'none');
+  assert.equal(tw.runner.lastUsedAt, null);
+  assert.equal(tw.dispatcher.state, 'none');
 });

@@ -121,18 +121,18 @@ async function fresh(t, { localStorage, dispatchEnabled = true } = {}) {
 // per card, never a duplicate when Prompts is opened. The surface tests are in
 // runner-link-surfaces.test.js.
 describe('"run on my machine ›": the shared markup, and no longer beside the ladder', () => {
-  test('runnerLinkHtml links to /runner with the shared class and testid', async (t) => {
+  test('runnerLinkHtml links to Settings › Taking work with the shared class and testid (LIN-4698)', async (t) => {
     const { PromptSection } = await loadPromptSection(t);
     assert.equal(
       PromptSection.runnerLinkHtml('ws'),
-      'Harbour can also run steps for you, on your own machine. <a class="opened-task-runner-link" href="/workspace/ws/runner" data-testid="opened-task-runner-link">Set up a runner \u203A</a>',
+      'Harbour can also run steps for you, on your own machine. <a class="opened-task-runner-link" href="/workspace/ws/settings/taking-work" data-testid="opened-task-runner-link">Set up Simple Dispatcher or the Claude Code runner \u203A</a>',
     );
   });
 
   test('the urlKey is encoded into the href', async (t) => {
     const { PromptSection } = await loadPromptSection(t);
     const html = PromptSection.runnerLinkHtml('a"b c');
-    assert.ok(html.includes('href="/workspace/a%22b%20c/runner"'));
+    assert.ok(html.includes('href="/workspace/a%22b%20c/settings/taking-work"'));
   });
 
   for (const dispatchEnabled of [true, false]) {
@@ -151,13 +151,13 @@ describe('"run on my machine ›": the shared markup, and no longer beside the l
 });
 
 describe('the ○ set up › notices', () => {
-  test('dispatch: the old text, plus the link to /runner', async (t) => {
+  test('dispatch: the old text, plus the link to Settings › Taking work', async (t) => {
     const { PromptSection } = await loadPromptSection(t);
     const container = makeContainer();
     PromptSection.init(container, baseOpts({ id: 'issue-1', identifier: 'LIN-1' }, { dispatchEnabled: false }));
     // Named by its rung: a press on the bare action would land on Go's set-up control first, which says something else.
     await container.click({ rung: 'run-step', action: 'setup', setupNeeds: 'dispatch' });
-    assert.match(container.innerHTML, /<div class="opened-task-setup-notice">running this step needs the dispatch runner set up <a [^>]*href="\/workspace\/ws\/runner"[^>]*data-testid="opened-task-setup-runner-link"/);
+    assert.match(container.innerHTML, /<div class="opened-task-setup-notice">running this step needs the dispatch runner set up <a [^>]*href="\/workspace\/ws\/settings\/taking-work"[^>]*data-testid="opened-task-setup-runner-link"/);
   });
 
   test('"generate a prompt first" stays byte-identical, with no link', async (t) => {

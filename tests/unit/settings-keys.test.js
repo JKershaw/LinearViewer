@@ -5,8 +5,9 @@
  */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildKeyList, latestRunnerPoll, isLiveKey } from '../../lib/settings-keys.js';
-import { agentAccessBody } from '../../lib/render-settings-workspace.js';
+import { buildKeyList, isLiveKey } from '../../lib/settings-keys.js';
+import { agentAccessBody, takingWorkBody } from '../../lib/render-settings-workspace.js';
+import { takingWorkOf } from '../../lib/taking-work.js';
 import { hasLiveRunnerKey, hasLiveQueueToken } from '../../lib/run-controls.js';
 
 const iso = (ms) => new Date(ms).toISOString();
@@ -30,8 +31,15 @@ describe('kinds describe what a key can do, never where it came from', () => {
   });
   const kind = (id) => rows.find(r => r.id === id).kind;
 
-  test('runner key, can start runs, read and update, read, queue token', () => {
-    assert.deepEqual(['r', 'a', 'd2', 'rw', 'ro', 'q'].map(kind), ['Runner key', 'Can start runs', 'Can start runs', 'Read and update', 'Read', 'Queue token (legacy)']);
+  // LIN-4698: the two keys that take work are named by the way they belong to, never "legacy".
+  test('Claude Code runner key, can start runs, read and update, read, Simple Dispatcher key', () => {
+    assert.deepEqual(['r', 'a', 'd2', 'rw', 'ro', 'q'].map(kind), ['Claude Code runner key', 'Can start runs', 'Can start runs', 'Read and update', 'Read', 'Simple Dispatcher key']);
+    assert.ok(!rows.some(r => /legacy|queue token/i.test(`${r.kind} ${r.can} ${r.revoke.ownerOnlyNote}`)));
+  });
+
+  test('each row says which way of taking work it belongs to, if any (LIN-4698)', () => {
+    const way = (id) => rows.find(r => r.id === id).way;
+    assert.deepEqual(['r', 'a', 'd2', 'rw', 'ro', 'q'].map(way), ['runner', null, null, null, null, 'dispatcher']);
   });
 
   test('an agent prompt and a driver copy read the same: no field says which, so none is claimed', () => {
@@ -62,8 +70,13 @@ describe('revoke uses today\'s DELETE routes and their owner rules', () => {
   });
 
   test('a member sees "owner only" in place of the button, an owner the button', () => {
-    const member = agentAccessBody({ urlKey: 'acme', keys: buildKeyList({ proxyRows, dispatchRows, isOwner: false, urlKey: 'acme', now: NOW }), now: NOW });
-    const owner = agentAccessBody({ urlKey: 'acme', keys: buildKeyList({ proxyRows, dispatchRows, isOwner: true, urlKey: 'acme', now: NOW }), now: NOW });
+    // LIN-4698: the Simple Dispatcher key is listed, with its Revoke, under Taking work; the agent keys under Agent access.
+    const pages = (isOwner) => {
+      const keys = buildKeyList({ proxyRows, dispatchRows, isOwner, urlKey: 'acme', now: NOW });
+      return agentAccessBody({ urlKey: 'acme', keys, now: NOW }) + takingWorkBody({ urlKey: 'acme', keys, isOwner, now: NOW });
+    };
+    const member = pages(false);
+    const owner = pages(true);
     assert.equal((member.match(/settings-key-owner-only/g) || []).length, 2);
     assert.equal((member.match(/data-settings-ask-route/g) || []).length, 1);
     assert.equal((owner.match(/data-settings-ask-route/g) || []).length, 3);
@@ -98,20 +111,22 @@ describe('the list shows what a person needs', () => {
   });
 });
 
-describe('"has a runner" is the house predicate, so Settings and Dispatch cannot disagree', () => {
-  test('a workspace with only a live queue token has a runner, with the last poll from it', () => {
+describe('Settings and run controls read the same liveness predicate', () => {
+  // LIN-4698 replaced the merged "last poll" (latestRunnerPoll) with one fact per way (lib/taking-work.js,
+  // tests/unit/taking-work.test.js). Run controls keep the either-one rule; each way's state reads the same isLiveKey.
+  test('a workspace with only a live Simple Dispatcher key can take work, and only the dispatcher is set up', () => {
     const q = [queue({ lastUsedAt: iso(NOW - 6e4) })];
     assert.equal(hasLiveRunnerKey([]) || hasLiveQueueToken(q, NOW), true);
-    assert.deepEqual(latestRunnerPoll({ proxyRows: [], dispatchRows: q, now: NOW }), { at: iso(NOW - 6e4), kind: 'queue token' });
+    const tw = takingWorkOf({ proxyRows: [], dispatchRows: q, now: NOW });
+    assert.equal(tw.dispatcher.state, 'seen');
+    assert.equal(tw.dispatcher.lastUsedAt, iso(NOW - 6e4));
+    assert.equal(tw.runner.state, 'none');
   });
 
-  test('the last poll is the latest across both kinds, and an expired key is ignored', () => {
-    const poll = latestRunnerPoll({
-      proxyRows: [proxy({ grants: ['take'], lastUsedAt: iso(NOW - 3e5) }), proxy({ tokenId: 'old', grants: ['take'], lastUsedAt: iso(NOW - 1e3), expiresAt: iso(NOW - 5) })],
-      dispatchRows: [queue({ lastUsedAt: iso(NOW - 6e4) })], now: NOW
-    });
-    assert.deepEqual(poll, { at: iso(NOW - 6e4), kind: 'queue token' });
-    assert.equal(latestRunnerPoll({ proxyRows: [proxy({ grants: ['take'] })], dispatchRows: [], now: NOW }), null, 'never used: no poll, and no liveness claim');
+  test('an expired key is ignored by both, and the one liveness predicate holds', () => {
+    const proxyRows = [proxy({ tokenId: 'old', grants: ['take'], lastUsedAt: iso(NOW - 1e3), expiresAt: iso(NOW - 5) })];
+    assert.equal(hasLiveRunnerKey(proxyRows, NOW), false);
+    assert.equal(takingWorkOf({ proxyRows, dispatchRows: [], now: NOW }).runner.state, 'none');
     // The one liveness predicate (LIN-3890) replaces the old isExpired: a past expiry is not live, a null one is.
     assert.equal(isLiveKey({ expiresAt: iso(NOW - 1) }, NOW), false);
     assert.equal(isLiveKey({ expiresAt: null }, NOW), true);

@@ -27,8 +27,8 @@ describe('Sources: remove asks in place', () => {
   test('it says what will happen; the last source also names the revocations', () => {
     const only = panel(sources([binding()]));
     assert.match(only, /last source/);
-    assert.match(only, /keys, queue tokens and share links you made/);
-    assert.match(only, /runner key if you are the workspace owner/);
+    assert.match(only, /keys, Simple Dispatcher keys and share links you made/);
+    assert.match(only, /Claude Code runner key if you are the workspace owner/);
     const two = panel(sources([binding(), binding({ provider: 'github', scope: 'o/r', displayName: 'GitHub Issues', active: false })]));
     assert.match(two, /Your other sources are not affected/);
     assert.doesNotMatch(two, /last source|runner key/);

@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures/test-base.js'
 import { seedWorkspaceOwnership } from '../fixtures/workspace-ownership.js'
-import { SELECTORS, settings, revokeKeyInPlace } from '../helpers.js'
+import { SELECTORS, settings, revokeKeyInPlace, makeDispatcherKey } from '../helpers.js'
 
 // Proof-of-pattern spec for LIN-215: brittle `:has-text()` / class / href
 // selectors here are migrated to the stable `data-testid` selectors and page
@@ -121,153 +121,78 @@ test.describe('Settings account email threading (LIN-1892 S3-3, G3)', () => {
   });
 })
 
-test.describe('Token Management', () => {
+// LIN-4698: the Simple Dispatcher key is made, listed and revoked in Settings › Taking work, beside the Claude Code
+// runner and apart from agent keys. The Dispatch page only points there.
+test.describe('Simple Dispatcher key (Settings › Taking work)', () => {
   test.beforeEach(async ({ page, seedLocal, localWorkerUrlKey }) => {
     await page.goto(`/test/clear-dispatch-tokens?urlKey=${localWorkerUrlKey}`)
     await seedLocal(undefined, { runnerKey: true })
     // LIN-3137 J5: the mint is owner-only — seed the owner edge explicitly.
     await seedWorkspaceOwnership(page, localWorkerUrlKey)
-    await page.goto(`/workspace/${localWorkerUrlKey}/dispatch`)
-    await page.waitForLoadState('networkidle')
   })
 
-  test('shows Tokens section on dispatch page', async ({ page }) => {
-    await expect(page.locator(SELECTORS.dispatchSection('tokens')).locator('h2', { hasText: 'Tokens' })).toBeVisible()
-  })
-
-  test('shows token create form', async ({ page }) => {
-    await expect(page.locator('#create-token-form')).toBeVisible()
-    await expect(page.locator('.token-label-input')).toBeVisible()
-    await expect(page.locator('#create-token-form button[type="submit"]')).toBeVisible()
-  })
-
-  // LIN-3846: the list of keys is Settings › Agent access; this page links to it.
-  const keyRows = (page) => page.getByTestId('settings-key-dispatch')
-  const openKeys = async (page, localWorkerUrlKey) => {
-    await page.goto(`/workspace/${localWorkerUrlKey}/settings/agent-access`)
+  const keyRows = (page) => page.locator(SELECTORS.settings.dispatcherKeys)
+  const openArea = async (page, localWorkerUrlKey) => {
+    await page.goto(`/workspace/${localWorkerUrlKey}/settings/taking-work`)
     await page.waitForLoadState('networkidle')
   }
 
-  test('links to the key list instead of listing keys itself', async ({ page, localWorkerUrlKey }) => {
-    await expect(page.getByTestId('dispatch-keys-link')).toBeVisible()
+  test('the Dispatch page points at Taking work and carries no key form', async ({ page, localWorkerUrlKey }) => {
+    await page.goto(`/workspace/${localWorkerUrlKey}/dispatch`)
+    await expect(page.locator(SELECTORS.dispatchSection('taking-work'))).toBeVisible()
+    await expect(page.locator('#create-token-form')).toHaveCount(0)
     await expect(page.locator(SELECTORS.settings.keyRows)).toHaveCount(0)
-    await openKeys(page, localWorkerUrlKey)
+    await page.getByTestId('dispatch-taking-work-link').click()
+    await expect(page).toHaveURL(new RegExp(`/workspace/${localWorkerUrlKey}/settings/taking-work$`))
     await expect(keyRows(page)).toHaveCount(0)
   })
 
-  test('can create a token with label', async ({ page }) => {
-    // Fill label and submit
-    await page.fill('.token-label-input', 'my-test-token')
-    await page.click('#create-token-form button[type="submit"]')
-
-    // Modal should appear with token
-    await expect(page.locator('.token-modal')).toBeVisible()
-    await expect(page.locator('.token-value')).not.toBeEmpty()
+  test('the form names the key "Simple Dispatcher" and says where it goes', async ({ page, localWorkerUrlKey }) => {
+    await openArea(page, localWorkerUrlKey)
+    await page.getByTestId('settings-dispatcher-new').locator(':scope > summary').click()
+    await expect(page.getByTestId('settings-dispatcher-label')).toHaveValue('Simple Dispatcher')
+    await expect(page.getByTestId('settings-dispatcher-form')).toContainText('workspaces.json')
+    await expect(page.getByTestId('settings-dispatcher-submit')).toBeVisible()
   })
 
-  test('can create a token without label', async ({ page }) => {
-    // Submit without label (uses default)
-    await page.click('#create-token-form button[type="submit"]')
-
-    // Modal should appear
-    await expect(page.locator('.token-modal')).toBeVisible()
+  test('the key is shown once, with a copy button and its dated expiry', async ({ page, localWorkerUrlKey }) => {
+    const token = await makeDispatcherKey(page, localWorkerUrlKey, 'my-test-token')
+    expect(token).toMatch(/^hbd_/)
+    await expect(page.getByTestId('settings-dispatcher-copy')).toHaveText('copy')
+    // LIN-3618 kept: the one-time display shows the expiry from the 201 body ('never expires' also contains 'expires').
+    await expect(page.getByTestId('settings-dispatcher-expiry')).toContainText('It expires')
+    await expect(page.getByTestId('settings-dispatcher-expiry')).not.toContainText('never expires')
+    await expect(page.getByTestId('settings-dispatcher-submit')).toBeHidden()
   })
 
-  test('token modal has copy button', async ({ page }) => {
-    await page.click('#create-token-form button[type="submit"]')
-
-    const copyBtn = page.locator('.token-copy-btn')
-    await expect(copyBtn).toBeVisible()
-    await expect(copyBtn).toHaveText('copy')
-  })
-
-  test('token modal shows usage hint', async ({ page }) => {
-    await page.click('#create-token-form button[type="submit"]')
-
-    await expect(page.locator('.token-usage-hint')).toContainText('Authorization')
-    await expect(page.locator('.token-usage-hint code')).toContainText('Bearer')
-  })
-
-  test('can close token modal with X button', async ({ page }) => {
-    await page.click('#create-token-form button[type="submit"]')
-    await expect(page.locator('.token-modal')).toBeVisible()
-
-    await page.click('.token-modal-close')
-    await expect(page.locator('.token-modal')).not.toBeVisible()
-  })
-
-  test('can close token modal by clicking overlay', async ({ page }) => {
-    await page.click('#create-token-form button[type="submit"]')
-    await expect(page.locator('.token-modal')).toBeVisible()
-
-    // Click on corner of overlay (not covered by centered modal)
-    await page.locator('.token-modal-overlay').click({ position: { x: 10, y: 10 } })
-    await expect(page.locator('.token-modal')).not.toBeVisible()
-  })
-
-  test('created token appears in list', async ({ page, localWorkerUrlKey }) => {
-    await page.fill('.token-label-input', 'listed-token')
-    await page.click('#create-token-form button[type="submit"]')
-
-    // LIN-3618: the mint modal shows the expiry from the 201 body
-    // ('never expires' also contains 'expires', so pin the dated form)
-    await expect(page.locator('.token-modal')).toContainText('This token expires')
-    await expect(page.locator('.token-modal')).not.toContainText('never expires')
-
-    // Close modal
-    await page.click('.token-modal-close')
-
-    // Token should be in the key list on Settings › Agent access
-    await openKeys(page, localWorkerUrlKey)
+  test('a made key is listed with its name, a 90-day expiry and "never used"; not under Agent access', async ({ page, localWorkerUrlKey }) => {
+    await makeDispatcherKey(page, localWorkerUrlKey, 'listed-token')
+    await openArea(page, localWorkerUrlKey)
     await expect(keyRows(page)).toHaveCount(1)
+    await expect(page.getByTestId('settings-dispatcher-status')).toHaveText('Key made, not used yet')
     await keyRows(page).locator(':scope > summary').click()
     await expect(keyRows(page)).toContainText('listed-token')
-    // LIN-3618: a new token carries a 90-day expiry and the list shows it
+    await expect(keyRows(page)).toContainText('Simple Dispatcher key')
     await expect(keyRows(page)).toContainText(/expires in \d+d/)
-  })
-
-  test('can revoke a token', async ({ page, localWorkerUrlKey }) => {
-    // Create a token first
-    await page.fill('.token-label-input', 'to-revoke')
-    await page.click('#create-token-form button[type="submit"]')
-    await page.click('.token-modal-close')
-
-    // Verify token is in the list
-    await openKeys(page, localWorkerUrlKey)
-    await expect(keyRows(page)).toHaveCount(1)
-
-    // Revoke it: the button lives inside the opened row (the in-place confirmation, no dialog)
-    await keyRows(page).locator(':scope > summary').click()
-    await revokeKeyInPlace(keyRows(page))
-
-    // The list no longer has it
-    await expect(keyRows(page)).toHaveCount(0)
-  })
-
-  test('shows multiple tokens in list', async ({ page, localWorkerUrlKey }) => {
-    // Create first token
-    await page.fill('.token-label-input', 'token-one')
-    await page.click('#create-token-form button[type="submit"]')
-    await page.click('.token-modal-close')
-
-    // Create second token
-    await page.fill('.token-label-input', 'token-two')
-    await page.click('#create-token-form button[type="submit"]')
-    await page.click('.token-modal-close')
-
-    // Both should appear
-    await openKeys(page, localWorkerUrlKey)
-    await expect(keyRows(page)).toHaveCount(2)
-  })
-
-  test('token list shows "never used" for new tokens', async ({ page, localWorkerUrlKey }) => {
-    await page.fill('.token-label-input', 'unused-token')
-    await page.click('#create-token-form button[type="submit"]')
-    await page.click('.token-modal-close')
-
-    await openKeys(page, localWorkerUrlKey)
-    await expect(keyRows(page)).toBeVisible()
     await expect(keyRows(page)).toContainText('never used')
+    await page.goto(`/workspace/${localWorkerUrlKey}/settings/agent-access`)
+    await expect(page.getByTestId('settings-key-dispatch')).toHaveCount(0)
+  })
+
+  test('can revoke a key', async ({ page, localWorkerUrlKey }) => {
+    await makeDispatcherKey(page, localWorkerUrlKey, 'to-revoke')
+    await openArea(page, localWorkerUrlKey)
+    await expect(keyRows(page)).toHaveCount(1)
+    await revokeKeyInPlace(keyRows(page))
+    await expect(keyRows(page)).toHaveCount(0)
+    await expect(page.getByTestId('settings-dispatcher-status')).toHaveText('No key yet')
+  })
+
+  test('shows multiple keys', async ({ page, localWorkerUrlKey }) => {
+    await makeDispatcherKey(page, localWorkerUrlKey, 'token-one')
+    await makeDispatcherKey(page, localWorkerUrlKey, 'token-two')
+    await openArea(page, localWorkerUrlKey)
+    await expect(keyRows(page)).toHaveCount(2)
   })
 })
 
@@ -278,16 +203,8 @@ test.describe('Token API Integration', () => {
   })
 
   test('created token works with consumer API', async ({ page, request, localWorkerUrlKey }) => {
-    await page.goto(`/workspace/${localWorkerUrlKey}/dispatch`)
-    await page.waitForLoadState('networkidle')
-
-    // Create token via UI
-    await page.fill('.token-label-input', 'api-test')
-    await page.click('#create-token-form button[type="submit"]')
-
-    // Get token from modal
-    const tokenValue = await page.locator('.token-value').textContent()
-    await page.click('.token-modal-close')
+    await seedWorkspaceOwnership(page, localWorkerUrlKey)
+    const tokenValue = await makeDispatcherKey(page, localWorkerUrlKey, 'api-test')
 
     // Use token with consumer API
     const response = await request.get('/api/dispatch/poll', {
@@ -297,18 +214,14 @@ test.describe('Token API Integration', () => {
   })
 
   test('revoked token stops working', async ({ page, request, localWorkerUrlKey }) => {
-    await page.goto(`/workspace/${localWorkerUrlKey}/dispatch`)
-    await page.waitForLoadState('networkidle')
+    await seedWorkspaceOwnership(page, localWorkerUrlKey)
+    const tokenValue = await makeDispatcherKey(page, localWorkerUrlKey)
 
-    // Create and capture token
-    await page.click('#create-token-form button[type="submit"]')
-    const tokenValue = await page.locator('.token-value').textContent()
-    await page.click('.token-modal-close')
-
-    // The token is in the key list on Settings › Agent access
-    await page.goto(`/workspace/${localWorkerUrlKey}/settings/agent-access`)
+    // The key is listed in Settings › Taking work (LIN-4698)
+    await page.goto(`/workspace/${localWorkerUrlKey}/settings/taking-work`)
     await page.waitForLoadState('networkidle')
-    await expect(page.getByTestId('settings-key-dispatch')).toBeVisible()
+    const row = page.locator(SELECTORS.settings.dispatcherKeys)
+    await expect(row).toBeVisible()
 
     // Verify it works
     let response = await request.get('/api/dispatch/poll', {
@@ -316,14 +229,11 @@ test.describe('Token API Integration', () => {
     })
     expect(response.status()).toBe(200)
 
-    // Revoke via UI (the button is inside the opened row; the owner may revoke a queue token)
-    await seedWorkspaceOwnership(page, localWorkerUrlKey)
-    await page.goto(`/workspace/${localWorkerUrlKey}/settings/agent-access`)
-    await page.getByTestId('settings-key-dispatch').locator(':scope > summary').click()
-    await revokeKeyInPlace(page.getByTestId('settings-key-dispatch'))
+    // Revoke via UI (the button is inside the opened row; the owner may revoke a Simple Dispatcher key)
+    await revokeKeyInPlace(row)
 
     // Wait for revoke to complete
-    await expect(page.getByTestId('settings-key-dispatch')).toHaveCount(0)
+    await expect(row).toHaveCount(0)
 
     // Verify it no longer works
     response = await request.get('/api/dispatch/poll', {

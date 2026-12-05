@@ -576,7 +576,8 @@
 }
 
 .settings-ask-reason,
-.settings-newkey-label {
+.settings-newkey-label,
+.settings-dispatcher-label {
   display: block;
   width: 100%;
   box-sizing: border-box;
@@ -661,6 +662,33 @@
 .settings-newkey-secret {
   overflow-wrap: anywhere;
   font-family: var(--font-structural);
+}
+
+/* Settings › Taking work (LIN-4698): what each way is (a line at the head of its rows, padded as a row is), the
+   Simple Dispatcher key shown once, and each way's status. */
+.settings-way-about {
+  margin: 0;
+  padding: 0.7rem 0.8rem;
+}
+
+.settings-dispatcher-token {
+  display: block;
+  overflow-wrap: anywhere;
+  font-family: var(--font-structural);
+  margin: var(--space-1) 0;
+}
+
+.settings-check-again {
+  margin-left: var(--space-2);
+  font-size: 0.9em;
+}
+
+.settings-way-status[data-tone="ok"] {
+  color: var(--brand-dim);
+}
+
+.settings-way-status[data-tone="warn"] {
+  color: var(--amber-dim);
 }
 
 /* Phone: the list, or the page with "‹ Settings". No sideways scroll. */

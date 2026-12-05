@@ -46,7 +46,7 @@ for (const [label, viewport] of [['1280px', DESKTOP], ['390px', PHONE]]) {
       const line = block.locator('.opened-task-runner-line');
       const link = line.getByTestId('opened-task-runner-link');
 
-      await expect(line).toContainText('on your own machine. Set up a runner');
+      await expect(line).toContainText('on your own machine. Set up Simple Dispatcher or the Claude Code runner');
       expect(await line.evaluate((el) => getComputedStyle(el).fontSize), 'prose and link share one size')
         .toBe(await link.evaluate((el) => getComputedStyle(el).fontSize));
       // The space before the link is measured from the full stop: a range over the whole text node includes its

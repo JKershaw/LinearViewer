@@ -29,7 +29,8 @@ import { swipeWorld } from './helpers/swipe-world.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-const LINK = 'Harbour can also run steps for you, on your own machine. <a class="opened-task-runner-link" href="/workspace/ws/runner" data-testid="opened-task-runner-link">Set up a runner ›</a>';
+// LIN-4698: the link goes to Settings › Taking work, which offers both ways, and its words name both.
+const LINK = 'Harbour can also run steps for you, on your own machine. <a class="opened-task-runner-link" href="/workspace/ws/settings/taking-work" data-testid="opened-task-runner-link">Set up Simple Dispatcher or the Claude Code runner ›</a>';
 const TESTID = 'data-testid="opened-task-runner-link"';
 
 const FLAG_STATES = [
@@ -74,12 +75,12 @@ const ISSUE = {
 
 describe('the shared markup', () => {
   test('server twin: href and markup', () => {
-    assert.equal(runnerSetupHref('ws'), '/workspace/ws/runner');
+    assert.equal(runnerSetupHref('ws'), '/workspace/ws/settings/taking-work');
     assert.equal(renderRunnerLink('ws'), LINK);
   });
 
   test('server twin encodes the urlKey', () => {
-    assert.ok(renderRunnerLink('a"b c').includes('href="/workspace/a%22b%20c/runner"'));
+    assert.ok(renderRunnerLink('a"b c').includes('href="/workspace/a%22b%20c/settings/taking-work"'));
   });
 
   test('client twin (PromptSection.runnerLinkHtml) emits the same markup', async (t) => {

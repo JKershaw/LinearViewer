@@ -3,7 +3,7 @@
  *
  * Dispatch presets CRUD (LIN-1391 S7), plus the area controls added in
  * LIN-3846 (theme choice, the +proxy JSON switch, key revoke and New key, old
- * fragments). Every other Settings control is a plain server-rendered
+ * fragments), and the Simple Dispatcher key's mint (LIN-4698). Every other Settings control is a plain server-rendered
  * `<form method="POST">` and needs no client JS. Presets are a growable list, so create/edit/delete go through
  * JSON endpoints (routes/dispatch.js, following the routes/collective.js
  * preset-CRUD convention) instead. On success this reloads the page rather
@@ -344,6 +344,61 @@ function initNewKey() {
   })
 }
 
+/**
+ * LIN-4698 (LIN-3618's expiry kept): the line under a Simple Dispatcher key shown once. Null or absent
+ * `expiresAt` is a key with no expiry. `now` is injectable for tests.
+ */
+function dispatcherKeyExpiryText(expiresAt, now = new Date()) {
+  if (!expiresAt) return 'It never expires.'
+  const when = new Date(expiresAt)
+  return `It ${when.getTime() > now.getTime() ? 'expires' : 'expired'} ${when.toLocaleDateString()}.`
+}
+
+// Settings › Taking work (LIN-4698): make a Simple Dispatcher key, through the existing owner-only
+// session route (POST /workspace/:urlKey/api/dispatch/tokens; it refuses a member 403, whatever this
+// page shows). The key is shown once, in place, with a copy button and its expiry.
+function initDispatcherMint() {
+  const form = document.querySelector('[data-testid="settings-dispatcher-form"]')
+  if (!form) return
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault()
+    const submit = form.querySelector('.settings-dispatcher-submit')
+    const out = form.querySelector('.settings-dispatcher-secret')
+    const tokenEl = form.querySelector('.settings-dispatcher-token')
+    const copy = form.querySelector('.settings-dispatcher-copy')
+    submit.disabled = true
+    try {
+      const data = await window.api(form.dataset.dispatcherMintRoute, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ label: form.querySelector('.settings-dispatcher-label').value.trim() || 'Simple Dispatcher' }),
+        on401: false
+      })
+      const token = data.token || ''
+      tokenEl.textContent = token
+      const expiry = document.createElement('p')
+      expiry.className = 'settings-ask-text'
+      expiry.setAttribute('data-testid', 'settings-dispatcher-expiry')
+      expiry.textContent = `${dispatcherKeyExpiryText(data.expiresAt)} Reload this page once Simple Dispatcher has started, to see it working.`
+      out.appendChild(expiry)
+      out.hidden = false
+      submit.hidden = true
+      copy.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(token)
+          copy.textContent = 'copied'
+        } catch (err) {
+          copy.textContent = 'select it and copy'
+        }
+        setTimeout(() => { copy.textContent = 'copy' }, 1500)
+      })
+    } catch (err) {
+      submit.disabled = false
+      toast('Failed to make the key: ' + (err.message || 'refused'), { type: 'error' })
+    }
+  })
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   redirectOldFragments()
   initDispatchPresets()
@@ -352,4 +407,5 @@ document.addEventListener('DOMContentLoaded', () => {
   initAskCancel()
   initAskConfirm()
   initNewKey()
+  initDispatcherMint()
 })

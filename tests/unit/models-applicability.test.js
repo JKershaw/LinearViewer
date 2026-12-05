@@ -25,7 +25,7 @@ function body(table = emptyTable(), extra = {}) {
     urlKey: 'acme', table, effective: effectiveTable(table, { defaultModel: DEFAULT_MODEL }),
     agentSpend: agentSpendByJob([], { jobs: AGENT_JOB_IDS }),
     harbourSpend: harbourSpendByJob([], { jobs: HARBOUR_JOB_IDS }),
-    presets: [], log: [], catalog: [], availableModels: [], hasRunner: false,
+    presets: [], log: [], catalog: [], availableModels: [], canTakeWork: false,
     ...extra
   });
 }
@@ -42,7 +42,7 @@ describe('agent rows apply only when the workspace has agent work (LIN-3952 item
   });
 
   test('a live runner shows the agent rows', () => {
-    assert.match(body(emptyTable(), { hasRunner: true }), /data-testid="models-job-review"/);
+    assert.match(body(emptyTable(), { canTakeWork: true }), /data-testid="models-job-review"/);
   });
 
   test('a stored agent setting shows the agent rows, even with no runner: it is not hidden', () => {
@@ -64,7 +64,7 @@ describe('agent rows apply only when the workspace has agent work (LIN-3952 item
 
 describe('groups with no job are not listed (LIN-3952 item 6)', () => {
   test('agent tell and Harbour judge, plan and make are not listed; the groups with jobs are', () => {
-    const html = body(emptyTable(), { hasRunner: true });
+    const html = body(emptyTable(), { canTakeWork: true });
     assert.doesNotMatch(html, /data-testid="models-group-agent-session-tell"/);
     for (const g of ['judge', 'plan', 'make']) assert.doesNotMatch(html, new RegExp(`data-testid="models-group-harbour-call-${g}"`));
     assert.match(html, /data-testid="models-group-harbour-call-steer"/);
@@ -81,7 +81,7 @@ describe('a Harbour call with nothing stored says where it runs (LIN-3952 item 6
   });
 
   test('an agent row with nothing stored still reads "not set"', () => {
-    const html = body(emptyTable(), { hasRunner: true });
+    const html = body(emptyTable(), { canTakeWork: true });
     const value = html.match(/data-testid="models-job-review"[\s\S]*?settings-row-value">([^<]*)</)[1];
     assert.match(value, /not set/);
   });
@@ -95,6 +95,6 @@ describe('a Harbour call with nothing stored says where it runs (LIN-3952 item 6
 
 describe('group descriptions read as sentences (LIN-3952 item 9)', () => {
   test('a group note starts with a capital letter', () => {
-    assert.match(body(emptyTable(), { hasRunner: true }), /<p class="settings-note">Produces the change<\/p>/);
+    assert.match(body(emptyTable(), { canTakeWork: true }), /<p class="settings-note">Produces the change<\/p>/);
   });
 });

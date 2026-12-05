@@ -626,7 +626,7 @@ describe('LIN-4010 — the client: one run box, the state once, a new user\'s li
     const c = makeContainer();
     PromptSection.init(c, { ...HOME, dispatchEnabled: false });
     await flush(); await flush();
-    assert.match(c.innerHTML, /data-testid="opened-task-runner-line"[^>]*>[\s\S]*Set up a runner/);
+    assert.match(c.innerHTML, /data-testid="opened-task-runner-line"[^>]*>[\s\S]*Set up Simple Dispatcher or the Claude Code runner/);
   });
   // LIN-4010 close-out (review: the opened-task surfaces class). Only Home changes layout: the task page's Change panel
   // keeps the Preset row and the decision panel open, with no cards and no "Choose for this run".

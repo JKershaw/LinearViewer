@@ -82,10 +82,9 @@ Sign-in doors on this deployment:
 
 ### (c) Run work on their own machine
 
-The person can turn their machine into a runner from
-`{{BASE_URL}}/workspace/<urlKey>/runner`. Only the workspace owner can mint a
-runner key. Ask the person to open that page and follow it. Do not mint keys
-yourself.
+Set up at `{{BASE_URL}}/workspace/<urlKey>/settings/taking-work`:
+Simple Dispatcher or the Claude Code runner, each with its own key. Only
+the owner can mint one: ask the person to open that page. Never mint one.
 
 ## What only the person can do
 

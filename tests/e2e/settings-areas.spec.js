@@ -12,9 +12,9 @@
  */
 import { test, expect } from '../fixtures/test-base.js';
 import { seedWorkspaceOwnership } from '../fixtures/workspace-ownership.js';
-import { SELECTORS, settings, expectNoClippedOverflow, revokeKeyInPlace } from '../helpers.js';
+import { SELECTORS, settings, expectNoClippedOverflow, revokeKeyInPlace, makeDispatcherKey } from '../helpers.js';
 
-const AREAS = ['sources', 'models', 'running', 'agent-access', 'health', 'change-log', 'features', 'account'];
+const AREAS = ['sources', 'models', 'running', 'taking-work', 'agent-access', 'health', 'change-log', 'features', 'account'];
 const VIEWPORTS = { desktop: { width: 1280, height: 900 }, phone: { width: 375, height: 812 } };
 
 test.describe('Settings areas: layout', () => {
@@ -70,15 +70,10 @@ test.describe('Settings areas: layout', () => {
   });
 });
 
-// LIN-3890 outcome 6: Pause, Stop and Resume are offered only when a runner can apply them, and a
-// queue token counts as one. Mint one on the Dispatch page the way an owner does.
+// LIN-3890 outcome 6: Pause, Stop and Resume are offered only when something can apply them, and a Simple
+// Dispatcher key counts. Make one in Settings › Taking work the way an owner does (LIN-4698).
 async function mintQueueToken(page, urlKey) {
-  await page.goto(`/workspace/${urlKey}/dispatch`);
-  await page.waitForLoadState('networkidle');
-  await page.fill('.token-label-input', 'runner');
-  await page.click('#create-token-form button[type="submit"]');
-  await expect(page.locator('.token-modal')).toBeVisible();
-  await page.locator('.token-modal-close').click();
+  await makeDispatcherKey(page, urlKey, 'runner');
 }
 
 test.describe('Settings areas: everyone-changes ask why, are logged, and can be undone', () => {

@@ -114,7 +114,8 @@ test.describe('runner setup page (LIN-3098 S4, phone)', () => {
     await page.screenshot({ path: `${SHOTS}/b-not-owner.png`, fullPage: true });
   });
 
-  test('(d) no runner key: the ○ set up › run-step notice reaches /runner', async ({ page }) => {
+  // LIN-4698: every set-up link goes to Settings › Taking work (both ways), and its runner section links to /runner.
+  test('(d) no runner key: the ○ set up › run-step notice reaches Settings › Taking work, and on to /runner', async ({ page }) => {
     const urlKey = await seedOwner(page, 'runner-setup-d', false);
     await page.goto(`/workspace/${urlKey}/swipe`);
     await page.waitForLoadState('networkidle');
@@ -125,11 +126,13 @@ test.describe('runner setup page (LIN-3098 S4, phone)', () => {
     await expect(link).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/d-set-up-notice.png`, fullPage: true });
     await link.tap();
+    await expect(page).toHaveURL(new RegExp(`/workspace/${urlKey}/settings/taking-work$`));
+    await page.getByTestId('settings-runner-setup').tap();
     await expect(page).toHaveURL(new RegExp(`/workspace/${urlKey}/runner$`));
     await expect(page.getByTestId('runner-setup-page')).toBeVisible();
   });
 
-  test('(e) runner key: "run on my machine ›" is visible on the Swipe card and reaches /runner', async ({ page }) => {
+  test('(e) runner key: the set-up link is visible on the Swipe card and reaches Settings › Taking work', async ({ page }) => {
     const urlKey = await seedOwner(page, 'runner-setup-e', true);
     await page.goto(`/workspace/${urlKey}/swipe`);
     await page.waitForLoadState('networkidle');
@@ -137,12 +140,16 @@ test.describe('runner setup page (LIN-3098 S4, phone)', () => {
     // longer carries a second copy.
     const link = page.locator('#swipe-card').getByTestId('opened-task-runner-link');
     await expect(link).toBeVisible();
-    await expect(link).toHaveText('Set up a runner ›');
+    await expect(link).toHaveText('Set up Simple Dispatcher or the Claude Code runner ›');
     await openPrompts(page);
     await expect(page.locator('.prompt-section').first().getByTestId('opened-task-runner-link')).toHaveCount(0);
     await page.screenshot({ path: `${SHOTS}/e-card-link.png`, fullPage: true });
     await link.tap();
-    await expect(page).toHaveURL(new RegExp(`/workspace/${urlKey}/runner$`));
+    await expect(page).toHaveURL(new RegExp(`/workspace/${urlKey}/settings/taking-work$`));
+    // The seeded runner key is listed under the Claude Code runner, not Simple Dispatcher.
+    await expect(page.getByTestId('settings-runner-key')).toHaveCount(1);
+    await expect(page.getByTestId('settings-dispatcher-status')).toHaveText('No key yet');
+    await page.getByTestId('settings-runner-setup').tap();
     await expect(page.getByTestId('runner-setup-page')).toHaveAttribute('data-state', 'owner');
   });
 
@@ -156,13 +163,17 @@ test.describe('runner setup page (LIN-3098 S4, phone)', () => {
     await page.screenshot({ path: `${SHOTS}/f-no-key-minted.png`, fullPage: true });
   });
 
-  test('the Dispatch page links to the setup page', async ({ page }) => {
+  test('the Dispatch page links to Settings › Taking work, which links to the setup page', async ({ page }) => {
     const urlKey = await seedOwner(page, 'runner-setup-g', true);
     await page.goto(`/workspace/${urlKey}/dispatch`);
-    const link = page.getByTestId('dispatch-runner-setup-link');
+    const link = page.getByTestId('dispatch-taking-work-link');
     await expect(link).toBeVisible();
     await link.tap();
+    await expect(page).toHaveURL(new RegExp(`/workspace/${urlKey}/settings/taking-work$`));
+    await page.getByTestId('settings-runner-setup').tap();
     await expect(page).toHaveURL(new RegExp(`/workspace/${urlKey}/runner$`));
+    // The runner page names itself and points back for Simple Dispatcher.
+    await expect(page.getByTestId('runner-setup-which')).toContainText('not Simple Dispatcher');
   });
 
   test('no horizontal scroll at phone width', async ({ page }) => {

@@ -379,7 +379,7 @@ describe('the index and the areas', () => {
     const index = await fetch(`${base}/workspace/alpha/settings`);
     assert.equal(index.status, 200);
     assert.match(await index.text(), /data-view="index"/);
-    for (const id of ['sources', 'models', 'running', 'agent-access', 'health', 'change-log', 'features', 'account']) {
+    for (const id of ['sources', 'models', 'running', 'taking-work', 'agent-access', 'health', 'change-log', 'features', 'account']) {
       const res = await fetch(`${base}/workspace/alpha/settings/${id}`);
       assert.equal(res.status, 200, id);
       assert.match(await res.text(), new RegExp(`data-view="area" data-area="${id}"`));
@@ -388,20 +388,49 @@ describe('the index and the areas', () => {
     assert.equal(unknown.status, 404);
   });
 
-  test('a workspace with only a live queue token reads "Runner ready" and shows the queue token as the last poll', async () => {
-    // plan-review B4: Settings and the Dispatch run controls must agree on "has a runner".
-    // The route wires hasLiveRunnerKey || hasLiveQueueToken itself, so this goes through the route.
+  // LIN-4698: Simple Dispatcher and the Claude Code runner are two facts. Run controls still open for either
+  // (tests/unit/run-controls.test.js); Settings says which one is set up, through the route's own wiring.
+  const state1m = () => new Date(Date.now() - 6e4).toISOString();
+  const liveDispatchRow = () => ({ tokenId: 'q', label: 'Simple Dispatcher', hasOwner: true, createdAt: new Date(Date.now() - 864e5).toISOString(), lastUsedAt: state1m(), expiresAt: new Date(Date.now() + 864e5).toISOString() });
+  const liveRunnerRow = () => ({ tokenId: 'r', label: 'default', scope: 'readWrite', kind: 'standard', consumed: false, hasOwner: true, grants: ['take', 'dispatch'], parentTokenId: null, createdAt: new Date(Date.now() - 864e5).toISOString(), lastUsedAt: null, expiresAt: new Date(Date.now() + 864e5).toISOString() });
+  const stateOf = (html, id) => (html.match(new RegExp(`data-testid="settings-state-${id}"[^>]*>\\s*([^<]*)<`)) || [])[1]?.trim();
+
+  test('only a live Simple Dispatcher key: Taking work says the dispatcher works and the runner is not set up; Running never says "Runner ready"', async () => {
     state.proxyRows = [];
-    state.dispatchRows = [{ tokenId: 'q', label: 'legacy', hasOwner: true, createdAt: new Date(Date.now() - 864e5).toISOString(), lastUsedAt: new Date(Date.now() - 6e4).toISOString(), expiresAt: new Date(Date.now() + 864e5).toISOString() }];
+    state.dispatchRows = [liveDispatchRow()];
     const index = await (await fetch(`${base}/workspace/alpha/settings`)).text();
-    assert.match(index, /data-testid="settings-state-running"[^>]*>\s*Runner ready</);
+    assert.equal(stateOf(index, 'running'), 'Running');
+    assert.equal(stateOf(index, 'taking-work'), 'Dispatcher key');
+    assert.equal(stateOf(index, 'agent-access'), '0 live keys', 'the Simple Dispatcher key is not an agent key');
+    const taking = await (await fetch(`${base}/workspace/alpha/settings/taking-work`)).text();
+    assert.match(taking, /data-testid="settings-dispatcher-status" data-tone="ok">Last used 1m ago</);
+    assert.match(taking, /data-testid="settings-runner-status">No key yet</);
+    assert.match(taking, /data-testid="settings-dispatcher-key"/);
+    const agent = await (await fetch(`${base}/workspace/alpha/settings/agent-access`)).text();
+    assert.doesNotMatch(agent, /data-testid="settings-key-dispatch"/);
     const running = await (await fetch(`${base}/workspace/alpha/settings/running`)).text();
-    assert.match(running, /data-testid="settings-runner-last-poll"[\s\S]*?queue token/);
+    assert.doesNotMatch(running, /Runner ready|settings-runner-last-poll|queue token/);
+    for (const html of [index, taking, agent, running]) assert.doesNotMatch(html, /queue token|Queue token|\(legacy\)/);
   });
 
-  test('with no keys at all the Running state reads "No runner"', async () => {
+  test('only a live runner key: the runner is set up and the dispatcher is not', async () => {
+    state.proxyRows = [liveRunnerRow()];
+    state.dispatchRows = [];
     const index = await (await fetch(`${base}/workspace/alpha/settings`)).text();
-    assert.match(index, /data-testid="settings-state-running"[^>]*>\s*No runner</);
+    assert.equal(stateOf(index, 'taking-work'), 'Runner key');
+    assert.equal(stateOf(index, 'running'), 'Running');
+    const taking = await (await fetch(`${base}/workspace/alpha/settings/taking-work`)).text();
+    assert.match(taking, /data-testid="settings-runner-status">Key made, not used yet</);
+    assert.match(taking, /data-testid="settings-dispatcher-status">No key yet</);
+    assert.match(taking, /data-testid="settings-runner-key"/);
+  });
+
+  test('with no keys at all Taking work reads "Not set up", and Running reads "Running"', async () => {
+    state.proxyRows = [];
+    state.dispatchRows = [];
+    const index = await (await fetch(`${base}/workspace/alpha/settings`)).text();
+    assert.equal(stateOf(index, 'taking-work'), 'Not set up');
+    assert.equal(stateOf(index, 'running'), 'Running');
   });
 
   test('a provider return on the bare index goes to Sources with its query intact', async () => {
@@ -426,7 +455,7 @@ describe('the retired size-of-the-move setting', () => {
     });
   };
 
-  test('Running no longer offers it: no row, no "set" row, and the state is the runner\'s alone', async () => {
+  test('Running no longer offers it: no row, no "set" row, and the state is whether runs go ahead alone', async () => {
     await seedJohnsRow();
     const running = await (await fetch(`${base}/workspace/alpha/settings/running`)).text();
     for (const id of ['settings-toggle-sizePolicy', 'settings-size-policy-state', 'settings-size-policy-set']) {
@@ -434,7 +463,7 @@ describe('the retired size-of-the-move setting', () => {
     }
     assert.doesNotMatch(running, /Size of the move/);
     const index = await (await fetch(`${base}/workspace/alpha/settings`)).text();
-    assert.match(index, /data-testid="settings-state-running"[^>]*>\s*No runner</);
+    assert.match(index, /data-testid="settings-state-running"[^>]*>\s*Running</);
   });
 
   test('its route is gone: a POST is a 404 and the stored preference is unchanged', async () => {

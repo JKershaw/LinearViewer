@@ -347,7 +347,7 @@ describe('LIN-3341 — Go is one press', () => {
     await m.container.click({ action: 'go', rung: 'run-task' });
     await m.flush();
     assert.match(m.container.innerHTML, /Nothing is listening for this run yet\./);
-    assert.match(m.container.innerHTML, /href="\/workspace\/ws\/runner"/);
+    assert.match(m.container.innerHTML, /href="\/workspace\/ws\/settings\/taking-work"/);
   });
 
   test('refusals branch on err.body.code', async (t) => {
@@ -372,7 +372,7 @@ describe('LIN-3341 — Go is one press', () => {
       await m.flush();
       return m.container.innerHTML;
     };
-    const LINK = /href="\/workspace\/ws\/runner">run on my machine ›<\/a>/;
+    const LINK = /href="\/workspace\/ws\/settings\/taking-work">run on my machine ›<\/a>/;
 
     const limitReason = 'Daily run limit reached (10 of 10 today). Resets at midnight UTC.';
     const limited = await refuse(429, { code: 'RUN_LIMIT_REACHED', error: limitReason });

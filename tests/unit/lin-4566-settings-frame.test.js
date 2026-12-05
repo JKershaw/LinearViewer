@@ -63,8 +63,8 @@ describe('Run on my machine in the frame', () => {
         { workspaces: ONE, workspaceName: 'Acme', featureFlags: viewer.flags },
       );
       assert.equal((html.match(/<h1[\s>]/g) || []).length, 1, 'one h1');
-      assert.match(html, /<h1>Run on my machine<\/h1>/);
-      assert.match(html, /<title>Run on my machine · Acme<\/title>/);
+      assert.match(html, /<h1>Claude Code runner<\/h1>/);
+      assert.match(html, /<title>Claude Code runner · Acme<\/title>/);
       assert.equal(litPlaceFor('runner', { flags: viewer.flags }).key, 'settings');
       assert.deepEqual(marked(html), [{ place: 'settings', current: 'true' }]);
       assert.deepEqual(backs(html), ['Settings']);

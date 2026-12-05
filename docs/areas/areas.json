@@ -49,6 +49,7 @@
         "^lib/settings-keys\\.js$",
         "^lib/settings-proxy-default\\.js$",
         "^lib/stage-write-gate\\.js$",
+        "^lib/taking-work\\.js$",
         "^routes/proxy[^/]*\\.js$"
       ]
     },
