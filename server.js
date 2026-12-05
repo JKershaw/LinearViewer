@@ -1382,7 +1382,7 @@ app.use(workspaceRestore.reconcileMiddleware())
 // LIN-4696: a session entry naming a provider Harbour no longer registers (a removed provider's leftover) leaves the
 // session as lost, before hydration and before any route, so its stored credential is never handed to another
 // provider. lib/workspace.js dropUnregisteredProviderEntries.
-app.use((req, _res, next) => {
+app.use(function refuseUnregisteredProviders(req, _res, next) {
   try {
     if (req.session) dropUnregisteredProviderEntries(req.session)
   } catch (err) {

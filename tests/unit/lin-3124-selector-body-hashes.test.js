@@ -18,6 +18,11 @@
  * -> `findWorkspaceByUrlKey(data?.workspaces, urlKey)` (and findIndex likewise).
  * No ranking, filter, or loop line changed.
  *
+ * LIN-4696: selectExpiredOwnerRow re-baselined for one line: its GitHub-family test
+ * `ws.provider === 'github' || ws.provider === 'github-projects'` became
+ * `ws.provider === 'github'` when the board provider was removed. No ranking,
+ * filter or loop line changed, and no provider filter was added (LIN-2640).
+ *
  * SHA-256 of the exact extracted body text. Run with:
  *   node --test tests/unit/lin-3124-selector-body-hashes.test.js
  */
@@ -32,7 +37,7 @@ const EXPECTED = {
   isSentinelExpiry: '23f844f9e9e0ea4be01e4da766dc45b7ad84bc4c86c57186f2bce274c2ddfad1',
   isBetterCandidate: 'd706cebe6982379914d4bc7c67e43c9323c95c4b6fe7a7b9ecee8adbcc1acf32',
   selectOwnerWorkspaceToken: 'b018341ce504d02d3258124fc0c96618b22e7b4af50dff8555e5305e5012a056',
-  selectExpiredOwnerRow: '2d4f9ef4d148c1bba3e5bd743ea06424fa0b1ccd64806132d60798a514649dab',
+  selectExpiredOwnerRow: 'ba694d6cb7d10e8fafd24cd950045e609fd976c0dbb498403049bc23c9ebff61',
   selectOwnerSessionRow: '6a627e7bf7c651a00fc940f0ecf9a3adb362243bd24e8ffa9892b1ac1073d189',
   selectAllOwnerSessionRows: 'f74645969e00277b6ccfb4fc4e97a91f59b3e979971e36c89198a13f12c0f54e',
   selectOwnerWorkspaceRow: '47107bcf38358d0530cd6a7ed3d5f25e0fa12904be95cbcd14e3569b293bb6df',
