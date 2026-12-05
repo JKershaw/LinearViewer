@@ -21,6 +21,12 @@ move the code-shape census and co-change counts (the LIN-3829 caution in
 about a doc, a test or an unnamed script cites the code that owns it first. For prompt
 text, that is usually `lib/prompts/stage-kinds.js` or `lib/prompt-template-defs.js`.
 
+Each `match` entry names one module (or one wildcard family, such as `^lib/run-[^/]*\\.js$`).
+Add a new module as its own pattern line, in sorted position within its area, never as
+another `|` on an existing line: two module PRs then touch different lines and merge
+cleanly (LIN-4693). Within an area the order of lines cannot change what matches; the
+order of areas can.
+
 A new production file with no pattern falls through to the `^lib/` catch-all in
 Other features. Give it a home in the same change. A placement that was once wrong is
 pinned in `tests/unit/area-map-placement.test.js`.
@@ -60,6 +66,10 @@ of `docs/plans/survey/` stays as frozen research.
    before every change: prune lessons that no longer bind;
 5. this README does not state that 6144-byte Lessons cap (the guard reads its own
    constant, so the two cannot drift).
+
+`tests/unit/area-registry-shape.test.js` fails CI when an area's pattern lines are out of
+sorted order or repeated, when a pattern is not a valid regex, or when one pattern joins
+more than four names with `|`.
 
 The Survey notebook's tally (`docs/plans/survey/broad-options.md`) moved here; the rest
 of `docs/plans/survey/` stays as frozen research.
