@@ -21,6 +21,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderPage } from '../../lib/render.js';
 import { HALT_MODES } from '../../lib/workspace-halt.js';
+import { holdClock } from '../fixtures/form-nonce-normalise.js';
 
 const URL_KEY = 'acme';
 const DISPATCH_HREF = `/workspace/${URL_KEY}/dispatch`;
@@ -120,7 +121,8 @@ describe('LIN-4115 — Home halt banner: no halt means no banner, and no change'
     assert.equal(bannerInner(render({ halt: haltOf('drain') })), null);
   });
 
-  test('halt: null renders byte-identical HTML to omitting the option (no-halt output unchanged)', () => {
+  test('halt: null renders byte-identical HTML to omitting the option (no-halt output unchanged)', (t) => {
+    holdClock(t); // LIN-4687: both renders mint the same form nonce
     const omitted = render();
     const withNull = render({ halt: null });
     assert.equal(withNull, omitted);

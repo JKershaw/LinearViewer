@@ -42,6 +42,7 @@ import { prStateCopy } from '../../lib/pr-state-copy.js';
 import { NO_REQUEST_RECORDS, withDefaults } from '../fixtures/request-usage-loader.js';
 import { renderSessionPageOf } from '../fixtures/cost-read-cores.js';
 import { sessionWithSteps } from '../fixtures/legacy-loop-step.js';
+import { normaliseFormNonces } from '../fixtures/form-nonce-normalise.js';
 // LIN-4201: these tests read snapshot-only lineages, so they pass "no request records" explicitly (plumbing only).
 const renderRunPage = renderSessionPageOf;
 
@@ -284,7 +285,8 @@ const CASES = {
 function renderCase(name) {
   const input = CASES[name]();
   const session = sessionWithSteps(input.run);
-  return renderRunPage({ ...input, run: session }, OPTIONS);
+  // LIN-4687: the rail's local-workspace form carries a nonce minted at render time; every other byte is pinned.
+  return normaliseFormNonces(renderRunPage({ ...input, run: session }, OPTIONS));
 }
 
 if (UPDATE) {

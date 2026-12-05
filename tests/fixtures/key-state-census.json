@@ -331,6 +331,10 @@
     "disposition": "global-only",
     "exception": "yap-buffers"
   },
+  "routes/workspace.js::workspaceCreationLimiter": {
+    "disposition": "global-only",
+    "exception": "rate-limiters"
+  },
   "server.js::_workspaceTitleResolver": {
     "disposition": "not-state",
     "why": "Its factory keeps no empty Map, Set or WeakMap of its own (census scan, factory-level)."

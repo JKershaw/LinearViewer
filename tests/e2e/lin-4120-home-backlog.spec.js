@@ -67,10 +67,16 @@ function upNextIdsOf(html) {
 }
 
 // A genuine fresh local workspace: POST /workspace/new seeds the starter tasks (LOCAL-1, LOCAL-2) and redirects to Home.
+// LIN-4687: made through a page's own form (the signed-out preview band's "+ Local workspace"), which carries the nonce
+// the route requires; a bare POST is refused.
 async function freshLocalWorkspace(page) {
-  const resp = await page.request.post('/workspace/new', { form: { name: 'LIN-4120 Fresh' } });
-  const m = new URL(resp.url()).pathname.match(/^\/workspace\/([^/]+)\//);
-  expect(m, `new workspace redirect carries a urlKey: ${resp.url()}`).not.toBeNull();
+  await page.goto('/swim');
+  await Promise.all([
+    page.waitForURL(/\/workspace\/[^/]+\//),
+    page.locator('[data-testid="preview-add-local"]').click(),
+  ]);
+  const m = new URL(page.url()).pathname.match(/^\/workspace\/([^/]+)\//);
+  expect(m, `new workspace redirect carries a urlKey: ${page.url()}`).not.toBeNull();
   return decodeURIComponent(m[1]);
 }
 

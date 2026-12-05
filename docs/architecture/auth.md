@@ -226,6 +226,35 @@ which workspace it may act on is still each handler's check (`workspaceFromUrl` 
 - `isAuthExemptPath` (`lib/guest-task-path.js`) answers a different question (skip session mint and
   token refresh); every path it exempts has a row.
 
+### Creating a local workspace: `POST /workspace/new` (LIN-4687)
+
+The one public route that makes an account with no credential (`routes/workspace.js`). Three
+checks run before anything is read or written, cheapest first, so a refusal saves no session row,
+sets no cookie and writes no account, edge, registry row or seed:
+
+1. **Same origin** (`isCrossSiteRequest`, `lib/post-only-routes.js`, the test the session-changing
+   routes use, LIN-4682): refused when `Sec-Fetch-Site` is present and not `same-origin`, else when
+   `Origin` is present and does not name this server (`null` included). A form nonce alone is not
+   bound to a browser, so this is what stops another site posting through a visitor's browser.
+2. **Form nonce** (`lib/form-nonce.js`): stateless and signed, never stored in the session
+   (`saveUninitialized:false` holds, so a signed-out page view writes no session row). It is the issue
+   time, rounded down to the minute, and an HMAC-SHA256 truncated to 128 bits over it and the form's
+   purpose, under a key derived from the session secret with its own label; `server.js` installs the
+   secret at boot (`installFormNonceSecret`), and a process without one uses a random key of its own.
+   Refused: missing, malformed, wrong MAC (another purpose's or another secret's included), older
+   than 48 hours, more than 5 minutes in the future. There is no least form age: a one-button form can
+   be submitted within a second of the render, and instances' clocks can differ.
+3. **Per-address limiter** (`createWorkspaceCreationLimiter`): five an hour per address as
+   `trust proxy` 1 reports it, an IPv6 address by its /64, a plain 429. Per process, like email sends;
+   skipped in test mode (`isTestMode`). It runs last, so a cross-site or bad-nonce flood spends none of
+   an address's budget; a request that passes the checks and then fails still spends one.
+
+Every form posting here renders the one spec, `lib/components/local-workspace-form.js`, which mints a
+fresh nonce per render: the login page, workspace-not-found, account home, the signed-out previews'
+band and the signed-in rail. Pages carrying it answer `Cache-Control: private, no-store`
+(`defaultCacheControl`). `tests/unit/lin-4687-local-workspace-form-census.test.js` renders each place,
+verifies its nonce, and fails on a hand-written form posting to the route.
+
 ### Free Tier (Run-Limited)
 
 When `OPENROUTER_FREE_TIER_KEY` is set, users without an OpenRouter connection get a free allowance of fresh **runs per account per UTC day**. Prompts themselves are unlimited.
