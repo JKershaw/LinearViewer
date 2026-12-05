@@ -7,7 +7,8 @@
  * Clear and Decline need no route of their own: they end the note through the records end route (routes/task-records.js,
  * `POST /workspace/:urlKey/records/:id/end`, JSON), as Home's clear does.
  *
- * Owner only, by the predicate Home's Waiting on you is shown by (`featureFlags.runControls === true`): anyone else gets a 403 on
+ * Owner only, by the Notes place's own predicate (lib/places.js `notes`, `who`: run controls, the people Home's Waiting on you is
+ * shown to), so the rail and the route cannot disagree about who has the page: anyone else gets a 403 on
  * both routes and no note text. A note is the signed-in person's own: the reader is scoped to `person:<canonical account>`
  * (lib/open-questions.js openFindingsFor), and make-a-task admits only an open finding addressed to that same account, so a note
  * addressed to someone else is refused and nothing is written.
@@ -20,6 +21,7 @@
 import { Router } from 'express';
 import { jsonError } from '../lib/errors.js';
 import { requestFeatureFlags } from '../lib/run-controls.js';
+import { placeFor } from '../lib/places.js';
 import { openFindingsFor, titlesFromIssues, statesFromIssues } from '../lib/open-questions.js';
 import { makeTaskOfFinding } from '../lib/records/make-task.js';
 import { renderNotesPage } from '../lib/render-notes-page.js';
@@ -33,6 +35,7 @@ import { backlogRecordWrites } from './project-page.js';
 export const NOTES_LOOKUP_ALLOWANCE = 24;
 
 const OWNER_ONLY = 'Notes are for the workspace owner';
+const NOTES = placeFor('notes');
 
 /**
  * @param {Object} deps
@@ -61,7 +64,7 @@ export function createNotesPageRoutes({
   /** The owner's flags, or null after a 403 (no note text for anyone else). */
   async function ownerFlagsOrRefuse(req, res) {
     const featureFlags = await featureFlagsOf(req);
-    if (featureFlags?.runControls !== true) { jsonError(res, 403, OWNER_ONLY); return null; }
+    if (!NOTES.who(featureFlags || {})) { jsonError(res, 403, OWNER_ONLY); return null; }
     return featureFlags;
   }
 

@@ -55,7 +55,8 @@ routes/task-records.js, routes/project-page.js, routes/dispatch.js, server.js).
   the one derived-id rule) from the second, as make-a-task and supersede do, so a retry after a failed end finds the
   record it made (imported ids too). Never hash an id by hand.
 - Open questions have one reader, `openQuestionsFor` (lib/open-questions.js, LIN-4532), and a person's open findings
-  one, `openFindingsFor` (LIN-4552: Home's notes, read every live tick in fixed reads, never counted).
+  one, `openFindingsFor` (Home, the Notes page: fixed reads, never counted). Its filer and time are the first version's,
+  not `find`'s current (LIN-4708).
 - A page GET never makes a task. The task page reads its task record by the ticket's claim (`taskForTicket`) and offers
   its add and child-task forms before one exists; the first write through the checked pipeline makes the task
   (routes/task-records.js sends `in: <ticket>`). The project page's actions and the proxy make tasks the same way.

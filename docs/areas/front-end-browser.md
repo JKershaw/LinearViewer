@@ -29,8 +29,9 @@ Area notes for `front-end-browser` in the registry. Format and rules: README.md.
 - A module's place in a renderer's script list means nothing: it runs after every classic script, so a classic page
   script listed after it registers its DOMContentLoaded listener first. Check each such page reads nothing the module
   sets up, and witness it in a browser (`tests/e2e/lin-4463-app-module-pages.spec.js`).
-- A 390px witness compares each element's `scrollWidth` with its `clientWidth`, not only box edges: an ancestor's
-  `overflow-x: hidden` clips overflowing text while every box stays in view. Skip inside a `pre`, which scrolls by design (`tests/e2e/lin-4560-transcript-390.spec.js`, LIN-4560).
+- A 390px witness compares each element's `scrollWidth` with its `clientWidth`: an ancestor's `overflow-x: hidden` clips
+  text while boxes stay in view. Skip a `pre` (`tests/e2e/lin-4560-transcript-390.spec.js`). Its long text has no break
+  point: LIN-4708's had hyphens and passed unwrapped.
 - A converted page is tested by plain `import` over the fake DOM (`tests/unit/helpers/import-world.js`), not
   `loadWorld`: each import is a fresh instance, and restoring the world puts every global back. The classic-loader
   census (`tests/unit/classic-loader-census.test.js`) is a ratchet on the suites that still load classic scripts: it may

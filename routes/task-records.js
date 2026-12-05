@@ -9,7 +9,8 @@
  * Every write goes through the one checked pipeline (lib/records/writes.js) with `by` = `person:<canonical account>`,
  * read from the session, never from the body. Forms post plainly (no script needed): a written or refused write
  * answers 303 back to the task page's Records section, and a refusal carries its first problem in `records_refused`.
- * LIN-4552: the end route also answers a JSON post in JSON (Home's note "clear"), with no page to go back to.
+ * LIN-4552: the end route also answers a JSON post in JSON (Home's note "clear"; LIN-4708: the Notes page's Clear and Decline),
+ * with no page to go back to.
  * A guest has no session account and gets no route (the guest route is /t/:token, which never reaches here).
  *
  * The first write on a ticket with no task record makes that task here, through the pipeline's `ensureTickets` (a page
@@ -164,7 +165,8 @@ export function createTaskRecordsRoutes({ workspaceFromUrl, recordsStore, accoun
 
   router.post('/workspace/:urlKey/records/:id/end', workspaceFromUrl, async (req, res) => {
     const { urlKey } = req.workspace;
-    // LIN-4552: a script's end (Home's "clear" on a note, public/waiting-notes.js) posts JSON and is answered in JSON: 200 with the
+    // LIN-4552: a script's end (Home's "clear" on a note, public/waiting-notes.js; LIN-4708: Clear and Decline on the Notes page,
+    // public/notes-page.js) posts JSON and is answered in JSON: 200 with the
     // record's id and end, or the refusal's status with its first problem as `error`. It needs no `identifier`, which only names
     // the page a form post goes back to. A form post is answered as before: a 303 back to the task page's Records section.
     const json = req.is('application/json') === 'application/json';
