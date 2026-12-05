@@ -9,7 +9,8 @@
  * tests/unit/lin-3131-runner-settings-render.test.js) with `['dispatch']`
  * fixtures:
  *  - a `['dispatch']` working token and an unconsumed `['dispatch']` bootstrap
- *    stay in the ordinary list (and its count), marked `+dispatch`;
+ *    stay in the ordinary list, marked as able to start runs (LIN-4699 groups
+ *    them by who made them, and the sidebar count leaves them out);
  *  - a CONSUMED `['dispatch']` bootstrap is hidden from the ordinary list:
  *    revoking it would revoke its whole lineage, including a running
  *    autopilot's live working token (the runner group hides spent bootstraps

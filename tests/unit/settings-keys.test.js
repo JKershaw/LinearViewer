@@ -21,8 +21,8 @@ describe('kinds describe what a key can do, never where it came from', () => {
   const rows = buildKeyList({
     proxyRows: [
       proxy({ tokenId: 'r', scope: 'readWrite', grants: ['take', 'dispatch'] }),
-      proxy({ tokenId: 'a', scope: 'readWrite', grants: ['dispatch'], label: 'agent-prompt-dispatch' }),
-      proxy({ tokenId: 'd2', scope: 'readWrite', grants: ['dispatch'], label: 'prompt-driver' }),
+      proxy({ tokenId: 'a', scope: 'readWrite', grants: ['dispatch'], label: 'agent-prompt-dispatch', parentTokenId: 'a-copy' }),
+      proxy({ tokenId: 'd2', scope: 'readWrite', grants: ['dispatch'], label: 'prompt-driver', kind: 'bootstrap' }),
       proxy({ tokenId: 'rw', scope: 'readWrite' }),
       proxy({ tokenId: 'ro', scope: 'read' })
     ],
@@ -41,9 +41,13 @@ describe('kinds describe what a key can do, never where it came from', () => {
     assert.deepEqual(['r', 'a', 'd2', 'rw', 'ro', 'q'].map(way), ['runner', null, null, null, null, 'dispatcher']);
   });
 
-  test('an agent prompt and a driver copy read the same: no field says which, so none is claimed', () => {
+  test('an agent prompt and a driver copy can do the same: the kind says what, the name says which (LIN-4699)', () => {
     assert.equal(kind('a'), kind('d2'));
-    assert.ok(!rows.some(r => /agent prompt|driver|launch/i.test(r.kind)));
+    assert.ok(!rows.some(r => /agent prompt|driver|launch/i.test(r.kind)), 'the kind never says where a key came from');
+    // Who made it and which copy it is come from the stored row: its group and its plain name.
+    const row = (id) => rows.find(r => r.id === id);
+    assert.deepEqual([row('a').madeBy, row('d2').madeBy], ['copy', 'copy']);
+    assert.deepEqual([row('a').name, row('d2').name], ['Connect an agent prompt', 'Autopilot, Flight Companion or Passage Planner prompt']);
   });
 });
 

@@ -150,7 +150,7 @@ Consumer endpoints are Bearer-token authenticated and fall into three groups: **
 
 `GET/POST/DELETE /api/proxy/dispatch/halt` is the operator trio (LIN-2994 Decision 4) — the
 degraded-mode path for a workspace halt. The runner honors a set halt on its next poll. POST and DELETE are
-owner-only (LIN-3409): they need a token the owner minted on the Proxy page after LIN-3409 (other
+owner-only (LIN-3409): they need a key the owner made in Settings › Agent access › New key after LIN-3409 (other
 grant-less tokens get `409 PROXY_TOKEN_UNBOUND`); the Dispatch page is the other route. The full contract lives in the [Operator Halt section of the integration
 guide](../proxy-integration.md#operator-halt-lin-2994-decision-4), not here. For incident use,
 see the [degraded-mode runbook](../runbooks/harbour-degraded.md).

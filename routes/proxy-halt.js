@@ -28,14 +28,16 @@ import { Router } from 'express';
 import { badRequest, jsonError } from '../lib/errors.js';
 import { HALT_MODES, HALT_MODE_ERROR } from '../lib/workspace-halt.js';
 import { resolveRunnerOwnerRefusal, sendRunnerRefusal } from '../lib/runner-owner-gate.js';
+import { NEW_KEY_PLACE } from '../lib/key-words.js';
 
 const HALT_ROUTE = '/api/proxy/dispatch/halt';
 
-// One message, true for every unbound population (pre-stamp Proxy-page tokens,
-// dispatched-session tokens, refire-broker tokens).
+// One message, true for every unbound population (pre-stamp hand-made tokens,
+// dispatched-session tokens, refire-broker tokens). A new key is made in the one
+// place keys are made by hand (LIN-4699 retired the Proxy page's form).
 export const PROXY_TOKEN_UNBOUND_MESSAGE =
   'This token is not bound to a workspace, so it cannot halt the runner. ' +
-  'Mint a new token on the Proxy page, or use the Dispatch page.';
+  `Make a new key in ${NEW_KEY_PLACE}, or use the Dispatch page.`;
 
 /**
  * @param {Object} deps

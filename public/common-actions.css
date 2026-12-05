@@ -2,7 +2,8 @@
  * Shared Action Button & Token Styles
  *
  * Reusable components shared across pages: dispatch, proxy, settings, audit.
- * Provides unified button variants and token management UI.
+ * Provides the token label input's placeholder, the ownerless-token flag and the token modal
+ * (LIN-4699 retired the Proxy page's mint form, the modal's last caller).
  */
 
 /* Action buttons (.action-btn and its tones) live in style.css with the Button (LIN-3889, decision 6). */

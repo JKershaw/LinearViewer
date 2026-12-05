@@ -51,12 +51,15 @@ curl -X POST -H "Authorization: Bearer YOUR_TOKEN" \
 
 ### Getting a Token
 
-Tokens are created by authenticated users in the Linear Viewer proxy page:
+Tokens are created by authenticated users in Harbour, in one place (LIN-4699):
 
-1. Log into Linear Viewer
-2. Navigate to the Proxy page (`/workspace/:urlKey/proxy`)
-3. Choose a scope (`read` or `readWrite`) and create a token
+1. Sign in to Harbour
+2. Open Settings › Agent access (`/workspace/:urlKey/settings/agent-access`) and open **New key**
+3. Choose a scope (`read` or `readWrite`), name it, and create the key (it lasts 90 days)
 4. **Save the token immediately** — it's only shown once
+
+Connect an agent (`/workspace/:urlKey/proxy`) makes no standalone key: its Agent Prompt mints a
+short-lived copy each time it is copied, and its Keys section links to New key.
 
 Alternatively, tokens can be created via API (requires session authentication):
 
@@ -2667,7 +2670,7 @@ GET /api/proxy/wake-shadow?days=30
 
 #### Operator Halt (LIN-2994 Decision 4)
 
-The **degraded-mode operator path** — proxy-token auth only, no Linear, no heavy render path in front of it. It stores an operator's pause/stop **request**, which the runner honors on its next poll (`pause` takes no fresh items; `stop` also sweeps). Treat a successful `POST`/read-back `{ halt: {...} }` as "a halt/stop has been requested", never as "the runner is actually paused or stopped." **`POST` and `DELETE` are owner-only (LIN-3409):** the token must be one the workspace owner minted on the Proxy page, which stamps the workspace id on it. A member's token gets `403 RUNNER_OWNER_ONLY`; any other grant-less token (an older Proxy-page token, a dispatched-session or refire-broker token) is not bound to a workspace and gets `409 PROXY_TOKEN_UNBOUND`, so re-mint on the Proxy page or use the Dispatch page. An owner-check failure answers `500`, never `503` (a 503 here would trip the credential-rejection trail). `GET` stays read-only for any token.
+The **degraded-mode operator path** — proxy-token auth only, no Linear, no heavy render path in front of it. It stores an operator's pause/stop **request**, which the runner honors on its next poll (`pause` takes no fresh items; `stop` also sweeps). Treat a successful `POST`/read-back `{ halt: {...} }` as "a halt/stop has been requested", never as "the runner is actually paused or stopped." **`POST` and `DELETE` are owner-only (LIN-3409):** the token must be one the workspace owner made in Settings › Agent access › New key, which stamps the workspace id on it. A member's token gets `403 RUNNER_OWNER_ONLY`; any other grant-less token (an older hand-made token, a dispatched-session or refire-broker token) is not bound to a workspace and gets `409 PROXY_TOKEN_UNBOUND`, so make a new key in Settings › Agent access › New key or use the Dispatch page. An owner-check failure answers `500`, never `503` (a 503 here would trip the credential-rejection trail). `GET` stays read-only for any token.
 
 ```
 GET /api/proxy/dispatch/halt
