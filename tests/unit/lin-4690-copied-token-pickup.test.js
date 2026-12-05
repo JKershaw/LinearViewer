@@ -30,6 +30,7 @@ import { ProxyTokenStore, PROMPT_PROXY_LABEL } from '../../lib/proxy-tokens.js';
 import { ProxyEventStore } from '../../lib/proxy-events.js';
 import { hashHarbourToken } from '../../lib/harbour-token-format.js';
 import { buildKeyList, copyLineageQuery } from '../../lib/settings-keys.js';
+import { runKeyRow } from '../../lib/components/settings-key-row.js';
 import { createTokensAdminRoutes } from '../../routes/proxy-tokens-admin.js';
 import { createTokenExchangeRoutes } from '../../routes/proxy-token-exchange.js';
 import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
@@ -266,5 +267,33 @@ describe('LIN-4690 — tried again: any refused (401) exchange naming the copy',
     await ctx.events.insertOne({ _id: 'x2', urlKey: WS.urlKey, copyTokenId: c.tokenId, status: 401, endpoint: '/api/proxy/token', timestamp: new Date(copiedAt.getTime() - 1000) });
     const entry = (await keyListFor(ctx, OWNER_ID)).find(k => k.copy?.lineageId === c.tokenId);
     assert.equal(entry.copy.triedAgain, false);
+  });
+});
+
+describe('LIN-4690 — a lineage picked up before the exchange stamp existed (LIN-4689) is never "not picked up yet"', () => {
+  const now = Date.parse('2026-12-05T12:00:00.000Z');
+  const copiedAt = '2026-12-05T10:00:00.000Z';
+  const rows = (extra = {}) => ([
+    { tokenId: 'copy-1', kind: 'bootstrap', label: PROMPT_PROXY_LABEL, consumed: true, createdAt: copiedAt, expiresAt: '2026-12-06T10:00:00.000Z', hasOwner: true, ...extra.root },
+    { tokenId: 'work-1', kind: 'access', label: PROMPT_PROXY_LABEL, parentTokenId: 'copy-1', createdAt: '2026-12-05T10:30:00.000Z', expiresAt: '2026-12-07T10:00:00.000Z', hasOwner: true, ...extra.working }
+  ]);
+
+  test('consumed copy and its working token, neither stamped: picked up, with no pick-up time', () => {
+    const keys = buildKeyList({ proxyRows: rows(), isOwner: true, urlKey: WS.urlKey, now });
+    const entry = keys.find(k => k.id === 'work-1');
+    assert.ok(entry, 'the working token is the lineage\'s entry');
+    assert.equal(entry.copy.pickedUp, true);
+    assert.equal(entry.copy.pickedUpAt, null);
+    assert.equal('pickedUpFrom' in entry.copy, false);
+    const html = runKeyRow(entry, { now, cancelHref: '#' });
+    assert.match(html, /picked up/);
+    assert.doesNotMatch(html, /not picked up yet/);
+  });
+
+  test('working token only (the copy row gone), unstamped: still picked up', () => {
+    const keys = buildKeyList({ proxyRows: [rows()[1]], isOwner: true, urlKey: WS.urlKey, now });
+    const entry = keys.find(k => k.id === 'work-1');
+    assert.equal(entry.copy.pickedUp, true);
+    assert.equal(entry.copy.pickedUpAt, null);
   });
 });
