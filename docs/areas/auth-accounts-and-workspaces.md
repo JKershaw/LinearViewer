@@ -8,11 +8,11 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
   `summarizeWorkspaceEntry` (old rows read; `undo` refuses them first). Removing only the undo sink lets the route write
   a feature flag. Leave the stored preference unread, unmigrated (LIN-4393).
 - The GitHub install-flow routers (`lib/github-install-flow.js`) are pinned byte for byte, pages included
-  (`tests/unit/github-install-flow-golden.test.js`, `tests/fixtures/github-install-flow-golden.json`). A picker change
-  in `lib/render-pages.js` passes the render tests, fails this one in CI: regenerate with `UPDATE_GITHUB_INSTALL_FLOW_GOLDEN=1` and check the diff is only yours (LIN-3192).
+  (`tests/unit/github-install-flow-golden.test.js`). A picker change
+  in `lib/render-pages.js` fails it in CI: regenerate with `UPDATE_GITHUB_INSTALL_FLOW_GOLDEN=1` and check the diff is only yours (LIN-3192).
 - A fresh-workspace POST (`routes/held-connection.js` held `mode=new`, `routes/github-auth.js` link) can arrive twice
   per pick: `data-submit-once` (`public/form-behaviours.js`) stops a double click only, and each run makes its own
-  container, owner edge and referent (LIN-3192, left open by decision). Never assume one POST per pick.
+  container, owner edge and referent (LIN-3192, left open).
 - "PAT mode is on" is one test, `patToken` (`lib/pat-session.js`), asked by the middleware, the boot refusals
   (`assertNoPATInProduction`, LIN-4073) and `server.js`; call it, never LINEAR_ACCESS_TOKEN
   (`tests/unit/lin-4073-pat-production-guard.test.js`). A test booting `server.js` uses
@@ -48,7 +48,7 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
 - An add-source lane never calls `establishAccount`: it links a sign-in identity, so another's API token claims their
   login (LIN-4678). Take the account from `resolveSessionAccount` (`lib/account-session.js`), refuse first, and
   write the edge and registry row after the credential lands.
-- OAuth state (nonce, stamp, intent) goes only via `lib/oauth-state.js` (census
+- OAuth state goes only via `lib/oauth-state.js` (census
   `tests/unit/lin-4691-oauth-state-census.test.js`). A callback runs `takeOAuthState` before any provider `?error=`
   text; it consumes, pass or fail, and refuses 30 minutes after begin, so no exit clears it, and a later request (the
   Jira pick) must not: that drops a newer round trip from another tab. Only GitHub first-time connect re-arms (LIN-4691).
@@ -61,3 +61,5 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
 - Under `HARBOUR_SIGN_IN=email` only email signs in a session with no account (`signInClosedFor`; `establishAccount`
   refuses the rest, answered by `respondEmailFirst`). A new caller or public row fails `tests/unit/lin-4702-email-only-census.test.js`
   until classified (LIN-4702).
+- A stale P re-proves by email if it has an address (`reproofUrlForAccount`): a provider login proves only its own
+  identity, so the join looped (LIN-4704).
