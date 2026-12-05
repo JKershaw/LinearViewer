@@ -8,14 +8,14 @@
  * Reads touch only the store; the page never makes a task or a ticket. The actions go through the one checked
  * pipeline (lib/records/writes.js) with `by` = the signed-in person. Make-a-task is two writes (the task, then the
  * finding's end into it); the task's id derives from the finding's, so a retry after a failed end finds the task it
- * made and does not make a second one.
+ * made and does not make a second one. LIN-4708: that body is lib/records/make-task.js, shared with the Notes page.
  */
 import { Router } from 'express';
 import { jsonError } from '../lib/errors.js';
 import { requestFeatureFlags } from '../lib/run-controls.js';
 import { createRecordWrites } from '../lib/records/writes.js';
 import { askedOf } from '../lib/asked-of.js';
-import { fixedIdOf } from '../lib/records/refs.js';
+import { makeTaskOfFinding } from '../lib/records/make-task.js';
 import { renderProjectPage } from '../lib/render-project-page.js';
 import { personWriterOf } from './task-records.js';
 import { isTerminalState } from '../lib/providers/state-map.js';
@@ -23,6 +23,14 @@ import { STAGE_KINDS } from '../lib/prompts/stage-kinds.js';
 import { KINDS } from '../lib/records/check.js';
 
 const PROJECT = KINDS.addressees.project;
+
+/**
+ * The record writer the backlog's actions use, and (LIN-4708) the Notes page's make-a-task: one configuration, so the two
+ * "Make a task" buttons write alike. No tracker port: a task made here names no ticket.
+ */
+export function backlogRecordWrites({ recordsStore, listPeople = async () => [] }) {
+  return createRecordWrites({ recordsStore, isTerminalState, askedText: askedOf, stageKinds: Object.keys(STAGE_KINDS), listPeople });
+}
 
 /** How many open records the backlog lists. A bound, never a silent drop: the page says when it is cut. */
 export const BACKLOG_LIMIT = 500;
@@ -39,7 +47,7 @@ export const BACKLOG_LIMIT = 500;
 export function createProjectPageRoutes({ workspaceFromUrl, getDeployInfo, getOpenRouterSource, recordsStore, accountStore = null, listPeople = async () => [] }) {
   if (!recordsStore) throw new Error('project page routes: recordsStore is required');
   const router = Router();
-  const writes = createRecordWrites({ recordsStore, isTerminalState, askedText: askedOf, stageKinds: Object.keys(STAGE_KINDS), listPeople });
+  const writes = backlogRecordWrites({ recordsStore, listPeople });
 
   const backTo = (urlKey, query = '') => `/workspace/${encodeURIComponent(urlKey)}/project${query}`;
   const refusedTo = (urlKey, message) => backTo(urlKey, `?refused=${encodeURIComponent(String(message).slice(0, 300))}`);
@@ -78,16 +86,14 @@ export function createProjectPageRoutes({ workspaceFromUrl, getDeployInfo, getOp
     const writer = await personWriterOf(req, accountStore);
     if (!writer) return jsonError(res, 403, 'Sign in to act on the backlog');
     try {
-      const finding = await recordsStore.current(urlKey, req.params.id);
-      if (!finding || finding.kind !== 'finding' || finding.state !== 'open' || finding.to !== PROJECT) {
-        return res.redirect(303, refusedTo(urlKey, 'That is not an open finding on the backlog'));
-      }
-      const taskId = fixedIdOf('task', finding.id, 'make-task');
-      const words = finding.fields?.says || finding.fields?.how || finding.id;
-      const made = await writes.add({ urlKey, kind: 'task', input: { 'done-when': words, to: PROJECT }, by: writer.by, fixedId: taskId });
-      if (made.problems) return res.redirect(303, refusedTo(urlKey, made.problems[0]?.message || 'refused'));
-      const ended = await writes.end({ urlKey, id: finding.id, input: { state: 'handed-on', reason: 'made a task from the backlog', into: taskId }, by: writer.by });
-      if (ended.problems) return res.redirect(303, refusedTo(urlKey, ended.problems[0]?.message || 'refused'));
+      // LIN-4708: the body is shared with the Notes page's make-a-task (lib/records/make-task.js); only the precondition is the backlog's.
+      const out = await makeTaskOfFinding({
+        recordsStore, writes, urlKey, id: req.params.id, by: writer.by,
+        admits: (finding) => finding.to === PROJECT,
+        refusal: 'That is not an open finding on the backlog',
+        reason: 'made a task from the backlog',
+      });
+      if (out.refused) return res.redirect(303, refusedTo(urlKey, out.refused));
       return res.redirect(303, backTo(urlKey));
     } catch (err) {
       console.error('Project make-task error:', err?.message || err);

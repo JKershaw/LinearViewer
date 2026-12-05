@@ -1,0 +1,27 @@
+/* LIN-4708: the Notes page (lib/render-notes-page.js, public/notes-page.js). One note per line: its task (identifier mono, a
+   machine fact; title and the tracker's state word sans), the check in full, the context it came with, who filed it and when,
+   then Clear, Make a task and Decline with its reason. Sizes are the --font-size-* tokens. Long words wrap (overflow-wrap) so a
+   long check never scrolls the page sideways at 390px. */
+.notes-list { list-style: none; margin: 0; padding: 0; }
+.note { padding: var(--space-3) 0; border-top: 1px solid var(--line); min-width: 0; }
+.note:first-child { border-top: 0; padding-top: 0; }
+.note-task { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-2); font-size: var(--font-size-sm); min-width: 0; }
+.note-task--none { color: var(--muted); }
+.note-task-link { color: var(--text); text-decoration: none; overflow-wrap: anywhere; min-width: 0; }
+.note-task-link:hover .note-title { text-decoration: underline; }
+.note-id { font-family: var(--font-structural); }
+.note-state { color: var(--muted); }
+.note-check { margin: var(--space-1) 0 0; font-size: var(--font-size-base); overflow-wrap: anywhere; min-width: 0; }
+.note-check p, .note-check ul, .note-check ol,
+.note-context p, .note-context ul, .note-context ol { margin: var(--space-1) 0; }
+.note-check > :first-child, .note-context > :nth-child(2) { margin-top: 0; }
+.note-context { margin: var(--space-1) 0 0; color: var(--muted); font-size: var(--font-size-sm); overflow-wrap: anywhere; min-width: 0; }
+.note-context-label { display: block; font-weight: 600; }
+.note-meta { margin: var(--space-1) 0 0; color: var(--muted); font-size: var(--font-size-sm); }
+.note-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-2); }
+.note-decline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-width: 0; }
+.note-decline-label { font-size: var(--font-size-sm); color: var(--muted); }
+.note-decline-reason { min-width: 0; max-width: 100%; flex: 1 1 10rem; }
+.note-feedback:empty { display: none; }
+.note-feedback { display: block; margin-top: var(--space-1); color: var(--amber-dim); font-size: var(--font-size-sm); }
+.notes-refused { color: var(--amber-dim); }
