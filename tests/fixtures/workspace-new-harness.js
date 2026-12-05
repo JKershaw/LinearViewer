@@ -9,8 +9,9 @@
  * (`saveUninitialized:false` → no row and no Set-Cookie), so tests speak HTTP
  * with a cookie jar per browser (`Browser`, tests/fixtures/email-auth-harness.js).
  *
- * `trust proxy` is 1, as in production (`server.js`), so a test picks the
- * client address with `X-Forwarded-For` (see {@link fromAddress}).
+ * `trust proxy` is `PROXY_HOPS`, as in production (`server.js`), so a test picks the
+ * client address with Railway's two-entry `X-Forwarded-For`, a new edge hop on
+ * every request (see {@link fromAddress}, tests/fixtures/railway-edge.js).
  *
  * The limiter counts in the shared store (`lib/rate-limit-store.js`) on the
  * same database, as `server.js` wires it. `replicas: 2` starts two apps over
@@ -32,12 +33,13 @@ import { LocalStore } from '../../lib/local-store.js';
 import { createWorkspaceRoutes, createWorkspaceCreationLimiter } from '../../routes/workspace.js';
 import { SharedRateLimitStore, RATE_LIMIT_HITS_COLLECTION } from '../../lib/rate-limit-store.js';
 import { withResolver } from '../unit/lin-3382-resolver-harness.js';
+import { PROXY_HOPS, viaRailway } from './railway-edge.js';
 
 export const HARNESS_SESSION_SECRET = 'workspace-new-harness-secret';
 
-/** Headers that make a request come from `address` (trust proxy 1) and a same-origin form. */
+/** Headers that make a request come from `address` (behind a new Railway edge hop) and a same-origin form. */
 export function fromAddress(address, extra = {}) {
-  return { 'X-Forwarded-For': address, 'Sec-Fetch-Site': 'same-origin', ...extra };
+  return { 'X-Forwarded-For': viaRailway(address), 'Sec-Fetch-Site': 'same-origin', ...extra };
 }
 
 /**
@@ -77,7 +79,7 @@ export async function startWorkspaceNewHarness({ routeOptions = {}, limiterOptio
   const servers = [];
   for (let replica = 0; replica < replicas; replica++) {
     const app = express();
-    app.set('trust proxy', 1);
+    app.set('trust proxy', PROXY_HOPS);
     app.use(express.urlencoded({ extended: false }));
     app.use(session(createSessionOptions({
       store: new MongoSessionStore({ collection: collections.sessions }),

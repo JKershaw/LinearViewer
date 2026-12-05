@@ -3,8 +3,10 @@
  * signed-out doors count in one shared store, so they hold across replicas.
  *
  * On harbour.cat ten `POST /workspace/new` creates in a row from one address
- * all answered 302: production runs several replicas and each kept its own
- * in-memory count. Here two apps over one MangoDB database
+ * all answered 302. That was blamed on replicas each keeping their own count;
+ * the real cause was the trust proxy hop count (lib/client-address.js,
+ * tests/unit/lin-4687-trust-proxy-hops.test.js), but a shared count still
+ * survives restarts and holds if production scales out. Here two apps over one MangoDB database
  * (`tests/fixtures/workspace-new-harness.js` with `replicas: 2`) stand in for
  * two replicas, each with its own limiter and store instance, as `server.js`
  * builds them.
@@ -17,6 +19,7 @@ import express from 'express';
 import rateLimit, { MemoryStore } from 'express-rate-limit';
 import { startWorkspaceNewHarness, fromAddress, HARNESS_SESSION_SECRET } from '../fixtures/workspace-new-harness.js';
 import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
+import { PROXY_HOPS, viaRailway } from '../fixtures/railway-edge.js';
 import { mintFormNonce, WORKSPACE_NEW_NONCE_PURPOSE } from '../../lib/form-nonce.js';
 import { createWorkspaceCreationLimiter, createWorkspaceRoutes, WORKSPACE_CREATIONS_PER_HOUR } from '../../routes/workspace.js';
 import { createEmailSendLimiter } from '../../routes/email-auth.js';
@@ -64,12 +67,10 @@ describe('POST /workspace/new: two replicas share one budget (finding-b883452c)'
   test('three creates through each replica from one address: five workspaces and a 429 that writes nothing', async () => {
     const { h, clock } = await start();
     const statuses = [];
-    // The first POST of this process also logs, once, where the keyed address came from (never the address).
     const { lines } = await quietly(async () => {
       for (const replica of [0, 1, 0, 1, 0]) statuses.push((await create(h, { replica, clock })).status);
     });
     assert.deepEqual(statuses, [302, 302, 302, 302, 302]);
-    assert.ok(lines.includes('[workspace-new] client address source: forwarded header'), lines.join('\n'));
     assert.ok(!lines.some(l => l.includes('203.0.113.7')), 'never the address');
 
     const before = await h.counts();
@@ -272,11 +273,11 @@ describe('the email-send and Jira-link limiters share their budget across replic
     const servers = [];
     for (let i = 0; i < 2; i++) {
       const app = express();
-      app.set('trust proxy', 1);
+      app.set('trust proxy', PROXY_HOPS);
       app.post('/door', factory({ skip: () => false, store: new SharedRateLimitStore({ collection, secret: SECRET, prefix }) }), (req, res) => res.send('ok'));
       servers.push(await new Promise(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); }));
     }
-    const post = async (i) => (await fetch(`http://127.0.0.1:${servers[i].address().port}/door`, { method: 'POST', headers: { 'X-Forwarded-For': '203.0.113.9' } })).status;
+    const post = async (i) => (await fetch(`http://127.0.0.1:${servers[i].address().port}/door`, { method: 'POST', headers: { 'X-Forwarded-For': viaRailway('203.0.113.9') } })).status;
     const close = async () => { for (const s of servers) { s.closeAllConnections?.(); await new Promise(r => s.close(r)); } };
     return { post, close };
   }

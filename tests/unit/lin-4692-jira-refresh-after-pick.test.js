@@ -35,6 +35,7 @@ import { openedOwnerRows } from './helpers/stored-credentials.js';
 import { seedOAuthState } from '../../lib/oauth-state.js';
 import { SharedRateLimitStore, RATE_LIMIT_HITS_COLLECTION } from '../../lib/rate-limit-store.js';
 import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
+import { PROXY_HOPS, viaRailway } from '../fixtures/railway-edge.js';
 
 const ENV_KEYS = ['JIRA_CLIENT_ID', 'JIRA_CLIENT_SECRET', 'JIRA_REDIRECT_URI', 'CONNECTION_BACKED_WRITES'];
 const SITE_A = { id: 'cid-a', url: 'https://a.atlassian.net', name: 'A' };
@@ -347,10 +348,10 @@ describe('LIN-4692 — per-address limiter on POST /auth/jira/link', () => {
     const probes = [];
     const provider = { validateCredential: async (cred) => { probes.push(cred); throw new Error('bad token'); } };
     const app = express();
-    // As server.js sets it in production, so `req.ip` is the X-Forwarded-For
-    // address each request names. Set on THIS app: it is the one handling the
-    // request (the root server only delegates to it).
-    app.set('trust proxy', 1);
+    // As server.js sets it in production, so `req.ip` is the client each
+    // request names behind Railway's edge hop. Set on THIS app: it is the one
+    // handling the request (the root server only delegates to it).
+    app.set('trust proxy', PROXY_HOPS);
     app.use(express.urlencoded({ extended: false }));
     app.use((req, _res, next) => { req.session = session; next(); });
     app.use(createJiraAuthRoutes({
@@ -370,7 +371,7 @@ describe('LIN-4692 — per-address limiter on POST /auth/jira/link', () => {
     for (let i = 0; i < n; i++) {
       const res = await realFetch(`${baseUrl}/auth/jira/link`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Forwarded-For': address },
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Forwarded-For': viaRailway(address) },
         body: new URLSearchParams({ email: 'a@b.c', apiToken: `guess-${i}`, site: 'https://acme.atlassian.net', workspace: 'acme' }).toString(),
       });
       await res.text();

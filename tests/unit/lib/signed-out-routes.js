@@ -67,6 +67,7 @@ export const PRE_GATE_LAYERS = Object.freeze([
   { label: 'query', reason: 'Express\'s own: parses the query string; never answers' },
   { label: 'expressInit', reason: 'Express\'s own: sets up req and res; never answers' },
   { label: 'route GET /health', reason: 'the deploy healthcheck, above the HTTPS redirect on purpose (LIN-1691); a public row, so the census checks it' },
+  { label: 'clientAddressCheck', reason: 'production only, beside trust proxy (lib/client-address.js, LIN-4687): logs once whether req.ip matches X-Real-IP; never answers' },
   { label: '<anonymous>', reason: 'the production HTTPS redirect (server.js): answers only with a 301 to the same URL on https' },
   { label: '<anonymous>', reason: 'hstsHeader (lib/response-headers.js): sets a header; never answers' },
   { label: 'router', reason: 'the vendor assets router (lib/vendor-assets.js): browser libraries and shared lib/ leaves at fixed paths, each an `asset` row the census checks' },

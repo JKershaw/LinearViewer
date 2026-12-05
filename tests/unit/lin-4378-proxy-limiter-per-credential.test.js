@@ -14,7 +14,8 @@
  * tests/unit/lin-2944-p3-default-copy-token-limit.test.js). The limiter skips
  * under NODE_ENV=test, so the describe block flips it to 'development'. Its
  * store and the proven-credential record are module scope, so each case uses
- * its own client address via `trust proxy` + `X-Forwarded-For`.
+ * its own client address via `trust proxy` + Railway's two-entry `X-Forwarded-For`
+ * (tests/fixtures/railway-edge.js).
  *
  * H1  two tokens on one address get their own budgets   (red before the fix)
  * H2  rotating junk bearers still hit the IP guard before auth, and a proven
@@ -46,6 +47,7 @@ import { createProxyRoutes, seedProvenCredentials, seedProvenCredentialsAtBoot }
 import { hashHarbourToken } from '../../lib/harbour-token-format.js';
 import { ProxyTokenStore } from '../../lib/proxy-tokens.js';
 import { createMockCollection } from '../fixtures/mock-collection.js';
+import { PROXY_HOPS, viaRailway } from '../fixtures/railway-edge.js';
 
 const realNodeEnv = process.env.NODE_ENV;
 const LIMIT = 60; // the address budget (PROXY_IP_RATE_LIMIT)
@@ -57,7 +59,7 @@ const proxyTokenStore = new ProxyTokenStore({ collection: createMockCollection()
 function buildApp() {
   const app = express();
   // server.js sets the same; it is what lets each case pick its own address.
-  app.set('trust proxy', 1);
+  app.set('trust proxy', PROXY_HOPS);
   app.use(express.json());
   app.use(createProxyRoutes({
     proxyTokenStore,
@@ -82,7 +84,7 @@ async function withServer(fn) {
   const { port } = server.address();
   const call = async (address, bearer) => {
     const res = await fetch(`http://127.0.0.1:${port}${PATH}`, {
-      headers: { 'X-Forwarded-For': address, Authorization: `Bearer ${bearer}` }
+      headers: { 'X-Forwarded-For': viaRailway(address), Authorization: `Bearer ${bearer}` }
     });
     await res.arrayBuffer();
     return { status: res.status, retryAfter: res.headers.get('retry-after'), limit: res.headers.get('ratelimit-limit') };

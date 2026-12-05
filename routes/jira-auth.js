@@ -111,11 +111,11 @@ export const JIRA_LINK_WINDOW_MS = 15 * 60 * 1000
  * `docs/areas/wiring.md`, enforced by `tests/unit/deployment-mode-guard.test.js`).
  * Keyed with `ipKeyGenerator` as `routes/proxy.js` does, so an IPv6 caller
  * cannot rotate through addresses in its subnet (`req.ip` honours
- * `trust proxy`, set to 1 in production by `server.js`).
+ * `trust proxy`, set to `PROXY_HOPS` (lib/client-address.js) in production by `server.js`).
  * The limiter runs before the handler, so a 429 never reaches the probe.
- * The count lives in `store`, a SharedRateLimitStore every replica reads
- * (`lib/rate-limit-store.js`, LIN-4687): a per-process count multiplies the
- * budget by the replica count. A missing or per-process store is refused at
+ * The count lives in `store`, a SharedRateLimitStore
+ * (`lib/rate-limit-store.js`, LIN-4687): a per-process count restarts with the
+ * process and multiplies the budget by the instance count if production scales out. A missing or per-process store is refused at
  * build time; an unreachable one fails closed (503), never reaching the probe.
  * @param {{ store: import('../lib/rate-limit-store.js').SharedRateLimitStore, skip?: (req: import('express').Request) => boolean }} options
  * @returns {import('express').RequestHandler}
