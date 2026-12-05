@@ -10,7 +10,6 @@
 import { test, describe, before, after, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert';
 import { startEmailAuthHarness } from '../fixtures/email-auth-harness.js';
-import { createEmailSendLimiter } from '../../routes/email-auth.js';
 import { renderEmailSignInPage, renderEmailRegisterPage, renderEmailReproofPage, renderEmailLinkConfirmPage, renderEmailConfirmPage } from '../../lib/render-email-auth.js';
 import { EMAIL_SEND_DAILY_MAX, EMAIL_SEND_MIN_FORM_MS } from '../../lib/email-auth.js';
 
@@ -150,7 +149,7 @@ describe('volume alarm fails open', () => {
 describe('per-IP limiter', () => {
   test('stays a 429 on refusal and logs the reason without any address', async () => {
     const warn = captureWarnings();
-    const harness = await startEmailAuthHarness({ sendLimiter: createEmailSendLimiter({ skip: () => false }) });
+    const harness = await startEmailAuthHarness({ sharedSendLimiter: { skip: () => false } });
     try {
       for (let i = 0; i < 10; i++) await harness.browser().requestLink(`ip${i}@x.io`);
       const res = await harness.browser().requestLink('ip-over@x.io');

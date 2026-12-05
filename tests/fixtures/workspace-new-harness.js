@@ -11,6 +11,12 @@
  *
  * `trust proxy` is 1, as in production (`server.js`), so a test picks the
  * client address with `X-Forwarded-For` (see {@link fromAddress}).
+ *
+ * The limiter counts in the shared store (`lib/rate-limit-store.js`) on the
+ * same database, as `server.js` wires it. `replicas: 2` starts two apps over
+ * that one database, each with its own limiter and store instance, which is
+ * what production's replicas are (finding-b883452c): `browser(i)` talks to
+ * replica `i`.
  */
 import express from 'express';
 import session from 'express-session';
@@ -23,7 +29,8 @@ import { AccountStore } from '../../lib/account-store.js';
 import { AccountWorkspaceStore } from '../../lib/account-workspace-store.js';
 import { WorkspaceStore } from '../../lib/workspace-store.js';
 import { LocalStore } from '../../lib/local-store.js';
-import { createWorkspaceRoutes } from '../../routes/workspace.js';
+import { createWorkspaceRoutes, createWorkspaceCreationLimiter } from '../../routes/workspace.js';
+import { SharedRateLimitStore, RATE_LIMIT_HITS_COLLECTION } from '../../lib/rate-limit-store.js';
 import { withResolver } from '../unit/lin-3382-resolver-harness.js';
 
 export const HARNESS_SESSION_SECRET = 'workspace-new-harness-secret';
@@ -35,10 +42,16 @@ export function fromAddress(address, extra = {}) {
 
 /**
  * @param {Object} [options]
- * @param {Object} [options.routeOptions] - extra `createWorkspaceRoutes` deps (the limiter, nonce clock, ...)
+ * @param {Object} [options.routeOptions] - extra `createWorkspaceRoutes` deps (nonce clock, ...). A
+ *   `creationLimiter` here replaces the harness's own.
+ * @param {Object} [options.limiterOptions] - extra `createWorkspaceCreationLimiter` options (e.g. `skip`); the
+ *   harness passes the shared store
+ * @param {(ctx: { db: Object, collection: Object, replica: number }) => Object} [options.makeStore] - build a
+ *   replica's store (default: a SharedRateLimitStore over {@link RATE_LIMIT_HITS_COLLECTION})
+ * @param {number} [options.replicas=1] - apps over the one database
  * @param {Function} [options.mount] - `(app, ctx) => void`, after the workspace router
  */
-export async function startWorkspaceNewHarness({ routeOptions = {}, mount } = {}) {
+export async function startWorkspaceNewHarness({ routeOptions = {}, limiterOptions = {}, makeStore, replicas = 1, mount } = {}) {
   const mango = createMangoTmpdir('lin-4687-workspace-new-');
   await mango.connect();
   const db = mango.freshDb();
@@ -58,21 +71,30 @@ export async function startWorkspaceNewHarness({ routeOptions = {}, mount } = {}
     localStore: new LocalStore({ collection: collections.seeds }),
   };
 
-  const app = express();
-  app.set('trust proxy', 1);
-  app.use(express.urlencoded({ extended: false }));
-  app.use(session(createSessionOptions({
-    store: new MongoSessionStore({ collection: collections.sessions }),
-    secret: HARNESS_SESSION_SECRET,
-    env: { NODE_ENV: 'test' },
-  })));
-  app.use(createWorkspaceRoutes({ ...withResolver(), ...stores, ...routeOptions }));
-  if (mount) mount(app, { stores, collections });
+  const rateLimitHits = db.collection(RATE_LIMIT_HITS_COLLECTION);
+  const buildStore = makeStore ?? (() => new SharedRateLimitStore({ collection: rateLimitHits, secret: HARNESS_SESSION_SECRET, prefix: 'workspace-new' }));
 
-  const server = await new Promise(resolve => {
-    const s = app.listen(0, '127.0.0.1', () => resolve(s));
-  });
-  const port = server.address().port;
+  const servers = [];
+  for (let replica = 0; replica < replicas; replica++) {
+    const app = express();
+    app.set('trust proxy', 1);
+    app.use(express.urlencoded({ extended: false }));
+    app.use(session(createSessionOptions({
+      store: new MongoSessionStore({ collection: collections.sessions }),
+      secret: HARNESS_SESSION_SECRET,
+      env: { NODE_ENV: 'test' },
+    })));
+    const creationLimiter = routeOptions.creationLimiter
+      ?? createWorkspaceCreationLimiter({ ...limiterOptions, store: buildStore({ db, collection: rateLimitHits, replica }) });
+    app.use(createWorkspaceRoutes({ ...withResolver(), ...stores, ...routeOptions, creationLimiter }));
+    if (mount) mount(app, { stores, collections, replica });
+
+    servers.push(await new Promise(resolve => {
+      const s = app.listen(0, '127.0.0.1', () => resolve(s));
+    }));
+  }
+  const ports = servers.map(s => s.address().port);
+  const port = ports[0];
 
   return {
     port,
@@ -80,7 +102,10 @@ export async function startWorkspaceNewHarness({ routeOptions = {}, mount } = {}
     db,
     stores,
     collections,
-    browser: () => new Browser(port),
+    rateLimitHits,
+    ports,
+    /** A cookie jar talking to replica `replica` (default the first). */
+    browser: (replica = 0) => new Browser(ports[replica]),
     /** Rows in every collection a create writes to. */
     async counts() {
       const out = {};
@@ -88,8 +113,10 @@ export async function startWorkspaceNewHarness({ routeOptions = {}, mount } = {}
       return out;
     },
     async close() {
-      server.closeAllConnections?.();
-      await new Promise(resolve => server.close(resolve));
+      for (const server of servers) {
+        server.closeAllConnections?.();
+        await new Promise(resolve => server.close(resolve));
+      }
       await mango.close();
     },
   };

@@ -125,6 +125,8 @@ import { PromptTraceStore } from './lib/prompt-trace-store.js'
 import { sweepTraceRetention } from './lib/prompt-trace-retention.js'
 import { getProvider, getProviderForWorkspace, getAllProviders, localProvider } from './lib/providers/index.js' // barrel: owns the five self-registering provider imports (LIN-2010)
 import { createProviderAuthRouter } from './routes/provider-auth-routers.js'
+import { createJiraLinkLimiter } from './routes/jira-auth.js'
+import { SharedRateLimitStore, RATE_LIMIT_HITS_COLLECTION, sweepRateLimitHits } from './lib/rate-limit-store.js'
 import { LocalStore } from './lib/local-store.js'
 import { buildForest, partitionCompleted, buildInProgressForest, buildRecentActivityForest, RECENT_WINDOW_DAYS, NO_PROJECT_ID, PERIODICALS_PROJECT_ID, expandToTreeContext, nodeKey } from './lib/tree.js'
 import { isHiddenState, isTerminalState } from './lib/providers/state-map.js'
@@ -140,11 +142,11 @@ import { refreshAccessToken, isDefinitiveRevocation, isTransientRefreshFailure }
 import { getActiveWorkspace, getWorkspaceByUrlKey, validateWorkspaceUrlKey, removeWorkspace, saveSession, applyAccessTokenToWorkspace, getWorkspaceToken, getWorkspaceTokenExpiry, getBindingsForWorkspace, getBindingCallScope, getBindingCredentials, getWorkspaceCallScope, linkProvider, unlinkProvider, setActiveProvider, remintActiveCredential, isActiveBinding, normalizeProvider, normalizeProviderName, matchTeamId, isPersistableTeamRef, sameKindSourceBound, oneSourcePerKindMessage } from './lib/workspace.js'
 import { REFRESH_STRATEGY, RELINK_CAUSE, refreshDeclarationFor, relinkNotice } from './lib/refresh-strategy.js'
 import { refreshJiraAccessToken, isJiraOAuthConfigured } from './lib/providers/jira/oauth.js'
-import { createWorkspaceRoutes } from './routes/workspace.js'
+import { createWorkspaceRoutes, createWorkspaceCreationLimiter } from './routes/workspace.js'
 import { createHeldConnectionRoutes } from './routes/held-connection.js'
 import { createAccountMergeRoutes } from './routes/account-merge.js'
 import { createEnsurePATSession, assertNoPATInProduction, patToken } from './lib/pat-session.js'
-import { createEmailAuthRoutes, accountHomeRedirect } from './routes/email-auth.js'
+import { createEmailAuthRoutes, accountHomeRedirect, createEmailSendLimiter } from './routes/email-auth.js'
 import { createEmailTransport } from './lib/email-transport.js'
 import { MagicLinkStore, MAGIC_LINK_COLLECTION } from './lib/email-auth.js'
 import { resolveEmailTransportKind, resolveEmailTransportRefusal, resolveEmailLinkOrigin, resolveEmailLinkOriginWarning, isEmailSignInAvailable, resolvePromptStepMode } from './lib/email-availability.js'
@@ -595,6 +597,16 @@ dispatchQueueStore.onWrite = ({ urlKey, runId, issueIdentifier }) =>
   observationMaterializer.rebuildForWrite(urlKey, { runId, issueIdentifier })
 agentStatusStore.onWrite = ({ urlKey, issueIdentifier }) =>
   observationMaterializer.rebuildForWrite(urlKey, { issueIdentifier })
+
+// LIN-4687: the shared per-address rate-limit count (lib/rate-limit-store.js).
+// Production runs several replicas, so the signed-out limiters below count here,
+// never in a process's memory (finding-b883452c). One store per limiter, each
+// with its own prefix; the hourly cleanup sweeps the collection.
+const rateLimitHitsCollection = db.collection(RATE_LIMIT_HITS_COLLECTION)
+const sharedLimitStore = (prefix) => new SharedRateLimitStore({ collection: rateLimitHitsCollection, secret: sessionSecret.secret, prefix })
+const workspaceCreationLimiter = createWorkspaceCreationLimiter({ store: sharedLimitStore('workspace-new') })
+const emailSendLimiter = createEmailSendLimiter({ store: sharedLimitStore('email-send') })
+const jiraLinkLimiter = createJiraLinkLimiter({ store: sharedLimitStore('jira-link') })
 
 // Free tier usage tracking
 const freeTierCollection = db.collection('free-tier-usage')
@@ -1840,7 +1852,7 @@ app.use('/workspace/:urlKey', async (req, res, next) => {
 const listAuthorizedAccountConnectionsFor = createAuthorizedAccountConnectionReader({ connectionStore })
 
 for (const provider of getAllProviders()) {
-  const authRouter = createProviderAuthRouter(provider, { userPreferencesStore, accountStore, accountWorkspaceStore, evictWorkspaceToken, ownerCredentialStore, accountMergeLogStore, connectionStore, listAuthorizedAccountConnections: listAuthorizedAccountConnectionsFor, connectionBackedWritesEnabled, resolveWorkspaceUrlKey, workspaceStore })
+  const authRouter = createProviderAuthRouter(provider, { userPreferencesStore, accountStore, accountWorkspaceStore, evictWorkspaceToken, ownerCredentialStore, accountMergeLogStore, connectionStore, listAuthorizedAccountConnections: listAuthorizedAccountConnectionsFor, connectionBackedWritesEnabled, resolveWorkspaceUrlKey, workspaceStore, linkLimiter: jiraLinkLimiter })
   if (authRouter) app.use(authRouter)
 }
 // LIN-2304: the merge confirm/decline routes are shared across every
@@ -1850,8 +1862,8 @@ for (const provider of getAllProviders()) {
 // mounts first).
 app.use(createAccountMergeRoutes({ accountStore, accountWorkspaceStore, ownerCredentialStore, accountMergeLogStore, userPreferencesStore, connectionStore, workspaceStore }))
 // LIN-1892 S2: the email magic-link door. Every route 503s when emailTransport is null.
-app.use(createEmailAuthRoutes({ accountStore, accountWorkspaceStore, userPreferencesStore, magicLinkStore, transport: emailTransport, linkOrigin: emailLinkOrigin, promptStep: resolvePromptStepMode(process.env) }))
-app.use(createWorkspaceRoutes({ localStore, accountStore, accountWorkspaceStore, evictWorkspaceToken, ownerCredentialStore, connectionStore, resolveWorkspaceUrlKey, workspaceStore, revokeWorkspaceArtifacts: (args) => workspaceRemovalRevoker.revoke(args) }))
+app.use(createEmailAuthRoutes({ accountStore, accountWorkspaceStore, userPreferencesStore, magicLinkStore, transport: emailTransport, linkOrigin: emailLinkOrigin, promptStep: resolvePromptStepMode(process.env), sendLimiter: emailSendLimiter }))
+app.use(createWorkspaceRoutes({ localStore, accountStore, accountWorkspaceStore, evictWorkspaceToken, ownerCredentialStore, connectionStore, resolveWorkspaceUrlKey, workspaceStore, creationLimiter: workspaceCreationLimiter, revokeWorkspaceArtifacts: (args) => workspaceRemovalRevoker.revoke(args) }))
 app.use(createOpenRouterAuthRoutes({ userPreferencesStore }))
 // Note: Dispatch routes mounted after workspaceFromUrl middleware is defined
 
@@ -5219,6 +5231,8 @@ const server = app.listen(PORT, () => {
     recordsStore,
     // LIN-4686: the abandoned local-only account sweep, a bounded batch per tick (lib/abandoned-local-accounts.js).
     sweepAbandonedLocalAccounts: () => sweepAbandonedLocalAccounts({ db }),
+    // LIN-4687: rate-limit hits past their window (no TTL index, lib/db-indexes.js).
+    sweepRateLimitHits: () => sweepRateLimitHits({ collection: rateLimitHitsCollection }),
     sweepTraceRetention: () => sweepTraceRetention({ workspacePreferencesStore, promptTraceStore })
   })
   cleanupTimer = setInterval(runHourlyCleanup, CLEANUP_INTERVAL_MS)

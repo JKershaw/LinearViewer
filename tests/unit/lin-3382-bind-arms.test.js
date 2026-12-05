@@ -33,6 +33,7 @@ import { createHeldConnectionRoutes } from '../../routes/held-connection.js';
 import { createJiraAuthRoutes } from '../../routes/jira-auth.js';
 import { createAuthRoutes } from '../../routes/auth.js';
 import { createWorkspaceRoutes } from '../../routes/workspace.js';
+import { handlerOnlyLimiter } from '../fixtures/handler-only-limiter.js';
 import { createAccountMergeRoutes } from '../../routes/account-merge.js';
 import { ConnectionStore } from '../../lib/connection-store.js';
 import { OwnerCredentialStore } from '../../lib/owner-credential-store.js';
@@ -738,7 +739,7 @@ describe('Linear (stable id = org id; key stays org.urlKey || org.name)', () => 
 
 describe('Local (POST /workspace/new)', () => {
   const run = async (world, { session, resolve = world.resolve, body = { name: 'My Space' } }) => {
-    const router = createWorkspaceRoutes({
+    const router = createWorkspaceRoutes({ creationLimiter: handlerOnlyLimiter,
       accountStore: world.accountStore, accountWorkspaceStore: world.accountWorkspaceStore,
       ownerCredentialStore: world.ownerCredentialStore, connectionStore: world.connectionStore,
       ...(resolve === null ? {} : { resolveWorkspaceUrlKey: resolve })

@@ -30,6 +30,7 @@ import { createHeldConnectionRoutes } from '../../routes/held-connection.js';
 import { createJiraAuthRoutes } from '../../routes/jira-auth.js';
 import { createAuthRoutes } from '../../routes/auth.js';
 import { createWorkspaceRoutes } from '../../routes/workspace.js';
+import { handlerOnlyLimiter } from '../fixtures/handler-only-limiter.js';
 import { createAccountMergeRoutes } from '../../routes/account-merge.js';
 import { createEnsurePATSession } from '../../lib/pat-session.js';
 import { registerProvider } from '../../lib/providers/registry.js';
@@ -296,7 +297,7 @@ const SITES = [
   {
     site: 'routes/workspace.js:88 (local create)', provider: 'local', conflict: null, // a fresh urlKey is the identity scope: it cannot conflict
     async run(world) {
-      const router = createWorkspaceRoutes({
+      const router = createWorkspaceRoutes({ creationLimiter: handlerOnlyLimiter,
         accountStore: world.accountStore, accountWorkspaceStore: world.accountWorkspaceStore,
         ownerCredentialStore: world.ownerCredentialStore, connectionStore: world.connectionStore,
         resolveWorkspaceUrlKey: world.resolve, workspaceStore: world.workspaceStore

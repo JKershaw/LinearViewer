@@ -3,34 +3,44 @@
  * Handles creating local workspaces and removing workspaces.
  */
 import { Router } from 'express'
-import rateLimit, { ipKeyGenerator } from 'express-rate-limit'
+import { ipKeyGenerator } from 'express-rate-limit'
 import { randomUUID } from 'node:crypto'
 import { removeWorkspace, removingEndsSession, upsertWorkspace, saveSession, getActiveWorkspace, getWorkspaceByUrlKey, validateWorkspaceUrlKey, linkProvider } from '../lib/workspace.js'
 import { establishAccount, clearUnresolvableAccountSession } from '../lib/account-session.js'
 import { recordWorkspace } from '../lib/workspace-registry.js'
 import { evictWorkspaceTokenPair } from '../lib/workspace-token-cache.js'
 import { releaseConnectionCredential } from '../lib/connection-lifecycle.js'
-import { resolveKeyOrRespond } from '../lib/workspace-urlkey.js'
+import { resolveKeyOrRespond, URLKEY_RETRY_TITLE, URLKEY_RETRY_MESSAGE } from '../lib/workspace-urlkey.js'
 import { renderErrorPage } from '../lib/render-pages.js'
 import { starterSeed } from '../lib/starter-seed.js'
 import { isTestMode } from '../lib/deployment-mode.js'
 import { verifyFormNonce, formNonceSecret, WORKSPACE_NEW_NONCE_PURPOSE } from '../lib/form-nonce.js'
 import { isCrossSiteRequest } from '../lib/post-only-routes.js'
+import { sharedRateLimit } from '../lib/rate-limit-store.js'
 
 /** LIN-4687: workspaces one address may create in an hour. */
 export const WORKSPACE_CREATIONS_PER_HOUR = 5
+
+// The retry page's way back, for both 503s before a create (the urlKey resolver and the limiter's store).
+const CREATE_RETRY = { action: 'Try again', actionUrl: '/' }
 
 /**
  * LIN-4687: the per-address limiter on `POST /workspace/new`, the same shape as
  * `createEmailSendLimiter` (routes/email-auth.js). Keyed by the address as
  * `trust proxy` 1 reports it (`server.js`); an IPv6 address counts by its /64,
- * through the library's v8 key helper, so one host's addresses are one key. The
- * budget is per process, as for email sends. `skip` defaults to the one
- * test-relaxation predicate (`isTestMode`, lib/deployment-mode.js, LIN-4679),
- * read per request.
+ * through the library's v8 key helper, so one host's addresses are one key.
+ * The count lives in `store`, a {@link SharedRateLimitStore} every replica
+ * reads (lib/rate-limit-store.js): production runs several replicas, and a
+ * per-process count let ten creates in a row through on harbour.cat
+ * (finding-b883452c). A missing or per-process store is refused at build time.
+ * If the store cannot be reached the route fails closed with the 503 retry
+ * page, writing nothing. `skip` defaults to the one test-relaxation predicate
+ * (`isTestMode`, lib/deployment-mode.js, LIN-4679), read per request.
+ * @param {{ store: import('../lib/rate-limit-store.js').SharedRateLimitStore, skip?: (req: import('express').Request) => boolean }} options
+ * @returns {import('express').RequestHandler}
  */
-export function createWorkspaceCreationLimiter({ skip = () => isTestMode() } = {}) {
-  return rateLimit({
+export function createWorkspaceCreationLimiter({ store, skip = () => isTestMode() } = {}) {
+  return sharedRateLimit({
     windowMs: 60 * 60 * 1000,
     limit: WORKSPACE_CREATIONS_PER_HOUR,
     standardHeaders: true,
@@ -43,9 +53,30 @@ export function createWorkspaceCreationLimiter({ skip = () => isTestMode() } = {
       res.status(options.statusCode).type('text/plain').send(options.message)
     },
     skip,
+    store,
+  }, {
+    name: 'workspace-new',
+    onStoreError: (req, res) => {
+      res.set('Cache-Control', 'no-store')
+      res.status(503).send(renderErrorPage(URLKEY_RETRY_TITLE, URLKEY_RETRY_MESSAGE, CREATE_RETRY))
+    },
   })
 }
-export const workspaceCreationLimiter = createWorkspaceCreationLimiter()
+
+// LIN-4687: once per process, on the first `POST /workspace/new`, whether the
+// address the limiter keys on (`req.ip`, `trust proxy` 1) is the socket's peer
+// or came from a forwarded header. Never the address itself. Behind the
+// platform proxy it should say "forwarded"; "socket peer" there would mean
+// every visitor shares one key (the hop count is wrong).
+let loggedAddressSource = false
+function logAddressSourceOnce(req, res, next) {
+  if (!loggedAddressSource) {
+    loggedAddressSource = true
+    const source = req.ip === req.socket?.remoteAddress ? 'socket peer' : 'forwarded header'
+    console.warn(`[workspace-new] client address source: ${source}`)
+  }
+  next()
+}
 
 // LIN-4687: no least-form-age ("too fast") check, unlike the email send. The
 // rail and band forms are one button, so a person can submit within a second
@@ -74,13 +105,16 @@ function refuseCreate(res, reason) {
  * @param {import('../lib/owner-credential-store.js').OwnerCredentialStore} [deps.ownerCredentialStore] - LIN-1523: durable owner-credential store. Deleted alongside the LIN-1507 cache eviction on disconnect — a cache is not a grant, but a disconnected workspace's durable credential must not outlive the disconnect either.
  * @param {import('../lib/workspace-store.js').WorkspaceStore} [deps.workspaceStore] - LIN-3700: the urlKey registry (best-effort write). No default: absent is a logged skip.
  * @param {function(Object): Promise<Object>} [deps.resolveWorkspaceUrlKey] - LIN-3382: the one urlKey resolver (lib/workspace-urlkey.js). NO default: `POST /workspace/new` fails closed (503 retry page, nothing written) without it.
- * @param {Function} [deps.creationLimiter] - LIN-4687: the per-address limiter; defaults to the module-scope {@link workspaceCreationLimiter} (one process-global budget).
+ * @param {Function} deps.creationLimiter - LIN-4687: the per-address limiter, {@link createWorkspaceCreationLimiter} over the shared store. Required, with no default: an in-memory default is what hid that production's replicas each kept their own count (finding-b883452c).
  * @param {string} [deps.nonceSecret] - LIN-4687: the form-nonce secret; defaults to the session secret `server.js` installs at boot (lib/form-nonce.js `formNonceSecret`), read per request.
  * @param {() => number} [deps.now] - LIN-4687: clock for nonce ages (tests).
  * @param {function({urlKey: string, workspaceId: string, accountId: string}): Promise<Object>} [deps.revokeWorkspaceArtifacts] - LIN-3421: `createWorkspaceRemovalRevoker(...).revoke`. Revokes the removing account's own proxy tokens, dispatch tokens and `/t/` links for the key, beside each `deleteAll`. Absent = nothing extra revoked (like `ownerCredentialStore`).
  * @returns {Router} Express router
  */
-export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspaceStore, evictWorkspaceToken, ownerCredentialStore, connectionStore, resolveWorkspaceUrlKey, revokeWorkspaceArtifacts, workspaceStore, creationLimiter = workspaceCreationLimiter, nonceSecret, now = Date.now } = {}) {
+export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspaceStore, evictWorkspaceToken, ownerCredentialStore, connectionStore, resolveWorkspaceUrlKey, revokeWorkspaceArtifacts, workspaceStore, creationLimiter, nonceSecret, now = Date.now } = {}) {
+  if (typeof creationLimiter !== 'function') {
+    throw new Error('createWorkspaceRoutes needs a creationLimiter (createWorkspaceCreationLimiter over the shared store, LIN-4687)')
+  }
   const router = Router()
 
   // LIN-4687: the checks before a create, cheapest first, each before anything
@@ -116,7 +150,7 @@ export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspa
    * LIN-4687: only a same-origin POST carrying a valid form nonce reaches the
    * per-address limiter, and only within its budget the handler.
    */
-  router.post('/workspace/new', refuseCrossSite, requireFormNonce, creationLimiter, async (req, res) => {
+  router.post('/workspace/new', logAddressSourceOnce, refuseCrossSite, requireFormNonce, creationLimiter, async (req, res) => {
     const rawName = typeof req.body?.name === 'string' ? req.body.name.trim() : ''
     const name = rawName || 'Local Workspace'
 
@@ -128,7 +162,7 @@ export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspa
     // here. It runs before the first session write.
     const resolved = await resolveKeyOrRespond({
       resolve: resolveWorkspaceUrlKey, res, renderPage: renderErrorPage, arm: 'local',
-      retry: { action: 'Try again', actionUrl: '/' },
+      retry: CREATE_RETRY,
       request: { arm: 'local', provider: 'local', ids: { name }, session: req.session }
     })
     if (!resolved) return

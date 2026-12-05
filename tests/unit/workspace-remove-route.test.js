@@ -20,6 +20,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MangoClient } from '@jkershaw/mangodb';
 import { createWorkspaceRoutes } from '../../routes/workspace.js';
+import { handlerOnlyLimiter } from '../fixtures/handler-only-limiter.js';
 import { workspaceTokenCacheKey } from '../../lib/workspace-token-cache.js';
 import { OwnerCredentialStore } from '../../lib/owner-credential-store.js';
 import { withResolver } from './lin-3382-resolver-harness.js';
@@ -51,7 +52,7 @@ function makeSession(initial = {}) {
 }
 
 function makeHandler(evictWorkspaceToken, extraDeps = {}) {
-  const router = createWorkspaceRoutes({ ...withResolver(), evictWorkspaceToken, ...extraDeps });
+  const router = createWorkspaceRoutes({ creationLimiter: handlerOnlyLimiter, ...withResolver(), evictWorkspaceToken, ...extraDeps });
   return getHandler(router);
 }
 

@@ -57,7 +57,8 @@
  */
 import { beginOAuthState, newOAuthNonce, takeOAuthState } from '../lib/oauth-state.js'
 import { Router } from 'express'
-import rateLimit, { ipKeyGenerator } from 'express-rate-limit'
+import { ipKeyGenerator } from 'express-rate-limit'
+import { sharedRateLimit, unwiredLimiter } from '../lib/rate-limit-store.js'
 import { renderErrorPage, renderJiraLinkForm, renderJiraSiteSelectPage, renderSignInUnavailablePage } from '../lib/render-pages.js'
 import {
   getWorkspaceByUrlKey,
@@ -112,11 +113,15 @@ export const JIRA_LINK_WINDOW_MS = 15 * 60 * 1000
  * cannot rotate through addresses in its subnet (`req.ip` honours
  * `trust proxy`, set to 1 in production by `server.js`).
  * The limiter runs before the handler, so a 429 never reaches the probe.
- * @param {{ skip?: (req: import('express').Request) => boolean }} [options]
+ * The count lives in `store`, a SharedRateLimitStore every replica reads
+ * (`lib/rate-limit-store.js`, LIN-4687): a per-process count multiplies the
+ * budget by the replica count. A missing or per-process store is refused at
+ * build time; an unreachable one fails closed (503), never reaching the probe.
+ * @param {{ store: import('../lib/rate-limit-store.js').SharedRateLimitStore, skip?: (req: import('express').Request) => boolean }} options
  * @returns {import('express').RequestHandler}
  */
-export function createJiraLinkLimiter({ skip = () => isTestMode() } = {}) {
-  return rateLimit({
+export function createJiraLinkLimiter({ store, skip = () => isTestMode() } = {}) {
+  return sharedRateLimit({
     windowMs: JIRA_LINK_WINDOW_MS,
     limit: JIRA_LINK_LIMIT,
     standardHeaders: true,
@@ -131,7 +136,16 @@ export function createJiraLinkLimiter({ skip = () => isTestMode() } = {}) {
       ))
     },
     skip,
-  })
+    store,
+  }, { name: 'jira-link', onStoreError: linkUnavailable })
+}
+
+function linkUnavailable(req, res) {
+  res.status(503).send(renderErrorPage(
+    'Please Try Again',
+    'Jira cannot be linked right now. Nothing was saved. Please try again in a moment.',
+    { action: 'Go to homepage', actionUrl: '/' }
+  ))
 }
 
 /**
@@ -174,10 +188,10 @@ export function normalizeJiraSite(site) {
  * @param {Object} [options.userPreferencesStore] - LIN-1890 N1: rehydrates durable preferences onto the regenerated session of a `mode: 'new'` Jira login, mirroring routes/github-auth.js. `server.js`'s auth-mount loop has always passed this and the router wiring has always spread it through — this router simply dropped it on the floor until the bootstrap needed it.
  * @param {import('../lib/workspace-store.js').WorkspaceStore} [options.workspaceStore] - LIN-3700: the urlKey registry (best-effort write). No default: absent is a logged skip.
  * @param {function(Object): Promise<Object>} [options.resolveWorkspaceUrlKey] - LIN-3382: the one urlKey resolver (lib/workspace-urlkey.js). NO default: the fresh-container arm fails closed (503 retry page, nothing written, carried refresh token dropped) without it.
- * @param {import('express').RequestHandler} [options.linkLimiter] - LIN-4692: the per-address limiter on `POST /auth/jira/link`. Defaults to a fresh `createJiraLinkLimiter()` per router, so two routers (two tests) never share a budget.
+ * @param {import('express').RequestHandler} [options.linkLimiter] - LIN-4692: the per-address limiter on `POST /auth/jira/link`. `server.js` injects it over the shared store. Absent, the link passes in test mode and is refused (503) otherwise, never counted per process (LIN-4687).
  * @returns {import('express').Router}
  */
-export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceStore, ownerCredentialStore, userPreferencesStore, connectionStore, resolveWorkspaceUrlKey, workspaceStore, linkLimiter = createJiraLinkLimiter() } = {}) {
+export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceStore, ownerCredentialStore, userPreferencesStore, connectionStore, resolveWorkspaceUrlKey, workspaceStore, linkLimiter = unwiredLimiter('jira-link', { skip: () => isTestMode(), onUnwired: linkUnavailable }) } = {}) {
   const router = Router()
 
   // LIN-3980: the names of the unset variables go to the server log, not the page.

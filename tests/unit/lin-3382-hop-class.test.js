@@ -29,6 +29,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createHeldConnectionRoutes } from '../../routes/held-connection.js';
 import { createWorkspaceRoutes } from '../../routes/workspace.js';
+import { handlerOnlyLimiter } from '../fixtures/handler-only-limiter.js';
 import { getProvider } from '../../lib/providers/index.js';
 import { createProviderAuthRouter } from '../../routes/provider-auth-routers.js';
 import { convertToConnectionBacked, createAuthorizedAccountConnectionReader, heldConnectionCredentials } from '../../lib/connection-credential.js';
@@ -224,7 +225,7 @@ describe('H1 hops: the resolver is reached through each real factory path', () =
   test('#7 createWorkspaceRoutes (mounted directly)', async () => {
     const run = async (resolver) => {
       const stores = memoryStores();
-      const router = createWorkspaceRoutes({
+      const router = createWorkspaceRoutes({ creationLimiter: handlerOnlyLimiter,
         accountStore: stores.accountStore, accountWorkspaceStore: stores.accountWorkspaceStore, ownerCredentialStore: stores.ownerCredentialStore,
         ...(resolver ? { resolveWorkspaceUrlKey: resolver } : {})
       });

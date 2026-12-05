@@ -7,30 +7,28 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
 - To retire a logged workspace setting, take it out of `SETTINGS` in `lib/workspace-change-log.js` and keep its words
   in `summarizeWorkspaceEntry`: old rows still read, and `undo` refuses them before `readCurrent` or `apply`. Removing
   only the Settings undo sink lets the route write a feature flag. Leave the stored preference unread; don't migrate it (LIN-4393).
-- The GitHub install-flow routers (`lib/github-install-flow.js`) are pinned byte for byte, rendered pages included
+- The GitHub install-flow routers (`lib/github-install-flow.js`) are pinned byte for byte, pages included
   (`tests/unit/github-install-flow-golden.test.js`, `tests/fixtures/github-install-flow-golden.json`). A picker change
-  in `lib/render-pages.js` passes the render tests and fails this one in CI: regenerate with
-  `UPDATE_GITHUB_INSTALL_FLOW_GOLDEN=1` and check the diff is only yours (LIN-3192).
+  in `lib/render-pages.js` passes the render tests, fails this one in CI: regenerate with `UPDATE_GITHUB_INSTALL_FLOW_GOLDEN=1` and check the diff is only yours (LIN-3192).
 - A fresh-workspace POST (`routes/held-connection.js` held `mode=new`, `routes/github-auth.js` link) can arrive twice
   for one pick. The pickers' `data-submit-once` (`public/form-behaviours.js`) stops a double click only; no-JS, retries
-  and two tabs still reach the server twice, and each run makes its own container, owner edge and referent (LIN-3192,
-  server side left open by decision). Code there must not assume one POST per pick.
+  and two tabs still post twice, and each run makes its own container, owner edge and referent (LIN-3192, server
+  side left open by decision). Code there must not assume one POST per pick.
 - "PAT mode is on" is one test, `patToken` (`lib/pat-session.js`), asked by the middleware, the production boot refusal
   (`assertNoPATInProduction`, LIN-4073) and `server.js`, so production refuses exactly what would sign a visitor in as
   the token's owner; call it, never LINEAR_ACCESS_TOKEN (`tests/unit/lin-4073-pat-production-guard.test.js`). A test booting `server.js` uses
   `tests/unit/helpers/server-boot.js` and a missing `DOTENV_CONFIG_PATH`: no `.env` leaks in.
-- A per-workspace map in `lib/user-preferences.js` that two requests may write (the team and assignee filters) goes
+- A per-workspace map in `lib/user-preferences.js` two requests may write (the team and assignee filters) goes
   through `setWorkspaceMapEntry`, one key per write: overlapping whole-document read-merge-writes lose one (LIN-4643).
   The urlKey becomes a dotted path, so it must pass `validateWorkspaceUrlKey`. A map holding a person's data under a
   workspace key joins `PREFS_MAPS` in `lib/account-erasure.js` and the maps in `scripts/dry-run-urlkey-duplicates.mjs`;
   their tests catch a missing map only when the seed carries it. Test on `tests/fixtures/mango-tmpdir.js`: an
   inline double doing `Object.assign(doc, update.$set)` stores a dotted key literally.
 - A conditional write or delete on a stored credential (`lib/owner-credential-store.js`, `lib/connection-store.js`)
-  filters on the stamp of the record the caller read, built by that store's expectation helper
-  (`ownerCredentialExpectation`, `connectionExpectation`), never on a secret value: encryption re-forms a secret on
-  every write, so a value filter misses and the rotated token is lost. A new write that
-  replaces a credential mints a stamp (`mintCredentialStamp`); a marker or referent write must not, or a refresher
-  loses its own CAS. Test it on `tests/fixtures/mango-tmpdir.js` behind the sealed collection in
+  filters on the read record's stamp, from that store's expectation helper (`ownerCredentialExpectation`,
+  `connectionExpectation`), never on a secret value: encryption re-forms a secret on every write, so a value filter
+  misses and the rotated token is lost. A write replacing a credential mints a stamp (`mintCredentialStamp`); a
+  marker or referent write must not, or a refresher loses its own CAS. Test it on `tests/fixtures/mango-tmpdir.js` behind the sealed collection in
   `tests/unit/lin-4659-revision-stamp-cas.test.js`, where a value filter cannot match; a byte-identity comparison
   ignores `stamp` like a timestamp (LIN-4659).
 - A pending pick (`jiraPending`, `routes/jira-auth.js`) is dropped whole on every exit not finishing it
@@ -38,11 +36,11 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
   `createdAt` and joins `PENDING_CARRIERS` (`lib/session-codec.js`) or lives 30 days (LIN-4662). Its refresh
   token is stored only at the accepted pick, keyed `stagingAccountId`: sooner, a refusal leaves an unread one
   (LIN-4692, `tests/unit/lin-4692-jira-refresh-after-pick.test.js`).
-- A `sessions` row is read or written only through `lib/session-codec.js` (census
+- A `sessions` row is read or written only via `lib/session-codec.js` (census
   `tests/unit/lin-4660-session-codec-census.test.js`). Keep each reader's expiry rule: a sweep passes its tick as `now`,
   `resolveWorkspaceAccess` passes `includeExpired`. Tests running server.js bodies in `node:vm`
   (`tests/unit/lin-3126-proxy-harness.js` and four more) need a new name injected, or fail as an unreachable store
-  (LIN-4660). A helper moved into the codec takes its importers with it, never a re-export left behind.
+  (LIN-4660). A helper moved into the codec takes its importers along, leaving no re-export.
 - Advice for a failed source names a control Settings › Sources really has, chosen by the provider's `addProvider`
   facts, never by name (`sourceNoticeRemedy`, `lib/render.js`): no "reconnect", Add refuses a second source of a kind,
   a legacy re-link stays legacy, so only Remove then Add converts (Linear: Make active) (LIN-3826; `tests/unit/lin-3826-legacy-secondary-remedy.test.js`).
@@ -58,6 +56,6 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
   `tests/unit/lin-4691-oauth-state-census.test.js`). A callback runs `takeOAuthState` before any provider `?error=`
   text; it consumes, pass or fail, and refuses 30 minutes after begin, so no exit clears it, and a later request (the
   Jira pick) must not: that drops a newer round trip from another tab. Only GitHub first-time connect re-arms (LIN-4691).
-- A form posting to `POST /workspace/new` uses the one spec, `lib/components/local-workspace-form.js`; census
-  `tests/unit/lin-4687-local-workspace-form-census.test.js` fails a sixth form. Its nonce never enters the session:
-  a signed-out page view saves no row (LIN-4687).
+- A form posting to `POST /workspace/new` uses the one spec, `lib/components/local-workspace-form.js` (a census
+  fails a sixth form). Its nonce never enters the session: a signed-out page view saves no row. A signed-out
+  limiter uses `sharedRateLimit` (`lib/rate-limit-store.js`): production has replicas; a census fails a stray `rateLimit(` (LIN-4687).
