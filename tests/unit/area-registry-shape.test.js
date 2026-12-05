@@ -93,6 +93,7 @@ describe('area registry shape (LIN-4693)', () => {
     const a = multi(areas);
     a.match.splice(1, 0, a.match[0]);
     assert.deepEqual(checksOf(checkRegistryShape(areas)), ['b']);
+    assert.ok(checkRegistryShape(areas).some((p) => /is repeated/.test(p.detail)));
   });
 
   test('a module appended to the end of an area, out of order, fails check b', () => {
