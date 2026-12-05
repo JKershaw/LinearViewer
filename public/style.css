@@ -2350,9 +2350,9 @@ a.wordmark:hover {
 
 /* Repo picker (LIN-2820) — a radio-row list inside the shared .login-container
    shell. Deliberately its OWN classes: .github-repo-form/.github-repo-select
-   are shared, unstyled hooks reused by five other renderers (GitHub Projects
-   board picker, Jira PAT, Jira site picker, merge-confirm, OpenRouter consent)
-   — styling those here would leak into all five. Left-aligned locally
+   are shared, unstyled hooks reused by four other renderers (Jira PAT, Jira
+   site picker, merge-confirm, OpenRouter consent)
+   — styling those here would leak into all four. Left-aligned locally
    (overriding .login-container's centered text) without touching the shared
    rule itself, since other login-styled pages still rely on it being centered.
    Semantic tokens only, so it is dark-safe under .theme-dark with no new

@@ -124,6 +124,9 @@ export const SELECTORS = {
     place: (key) => `[data-testid="frame-rail"] [data-testid="rail-place-${key}"]`,
     railItems: '[data-testid="frame-rail"] .frame-rail__item',
     railMarked: '[data-testid="frame-rail"] .frame-rail__item[aria-current]',
+    /** LIN-4697: the rail's Set up group (an owner with no way to run) and its links, by Settings area id. */
+    railSetup: '[data-testid="frame-rail"] [data-testid="rail-setup"]',
+    railSetupLink: (area) => `[data-testid="frame-rail"] [data-testid="rail-setup-${area}"]`,
     railSearch: '[data-testid="rail-search-input"]',
     railQuestions: '[data-testid="rail-questions"]',
     railQueued: '[data-testid="rail-queued"]',

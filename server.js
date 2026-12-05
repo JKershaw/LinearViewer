@@ -141,7 +141,7 @@ import { readCutOf } from './lib/components/read-notice.js'
 import { renderLandingPage } from './lib/render-landing.js'
 import { parseLandingPage } from './lib/parse-landing.js'
 import { refreshAccessToken, isDefinitiveRevocation, isTransientRefreshFailure } from './lib/token-refresh.js'
-import { getActiveWorkspace, getWorkspaceByUrlKey, validateWorkspaceUrlKey, removeWorkspace, saveSession, applyAccessTokenToWorkspace, getWorkspaceToken, getWorkspaceTokenExpiry, getBindingsForWorkspace, getBindingCallScope, getBindingCredentials, getWorkspaceCallScope, linkProvider, unlinkProvider, setActiveProvider, remintActiveCredential, isActiveBinding, normalizeProvider, normalizeProviderName, matchTeamId, isPersistableTeamRef, sameKindSourceBound, oneSourcePerKindMessage } from './lib/workspace.js'
+import { getActiveWorkspace, getWorkspaceByUrlKey, validateWorkspaceUrlKey, removeWorkspace, saveSession, applyAccessTokenToWorkspace, getWorkspaceToken, getWorkspaceTokenExpiry, getBindingsForWorkspace, getBindingCallScope, getBindingCredentials, getWorkspaceCallScope, linkProvider, unlinkProvider, setActiveProvider, remintActiveCredential, isActiveBinding, normalizeProvider, normalizeProviderName, matchTeamId, isPersistableTeamRef, sameKindSourceBound, oneSourcePerKindMessage, dropUnregisteredProviderEntries } from './lib/workspace.js'
 import { REFRESH_STRATEGY, RELINK_CAUSE, refreshDeclarationFor, relinkNotice } from './lib/refresh-strategy.js'
 import { refreshJiraAccessToken, isJiraOAuthConfigured } from './lib/providers/jira/oauth.js'
 import { createWorkspaceRoutes, createWorkspaceCreationLimiter } from './routes/workspace.js'
@@ -1379,6 +1379,18 @@ app.use(session(createSessionOptions({ store: sessionStore, secret: process.env.
 // minute, BEFORE hydration so a restored connection-backed entry is hydrated on this same request.
 app.use(workspaceRestore.reconcileMiddleware())
 
+// LIN-4696: a session entry naming a provider Harbour no longer registers (a removed provider's leftover) leaves the
+// session as lost, before hydration and before any route, so its stored credential is never handed to another
+// provider. lib/workspace.js dropUnregisteredProviderEntries.
+app.use(function refuseUnregisteredProviders(req, _res, next) {
+  try {
+    if (req.session) dropUnregisteredProviderEntries(req.session)
+  } catch (err) {
+    console.error('[workspace] unregistered-provider guard failed:', err?.name || 'Error')
+  }
+  next()
+})
+
 // LIN-3124 PR2 (D1): one batched hydration read of the session's
 // connection-backed Connections, AFTER the session middleware. Legacy-only
 // sessions do zero reads. The side-table is written here and read by the
@@ -1534,7 +1546,7 @@ async function ensureValidToken(req, res, next) {
   // dispatches (this one and handleUnauthorizedError's ladder). See
   // lib/refresh-strategy.js for why the two had to converge — "everything that
   // isn't github-family goes to Linear's exchange" is the shape that deleted
-  // every github-projects workspace within an hour (LIN-1499) and would have
+  // every GitHub board workspace within an hour (LIN-1499) and would have
   // deleted every Jira one (LIN-1885).
   const declaration = refreshDeclarationFor(workspace)
   const provider = normalizeProvider(workspace)
@@ -1626,13 +1638,13 @@ async function ensureValidToken(req, res, next) {
   }
 
   try {
-    // Provider-aware refresh / re-mint seam (LIN-712, widened to github-projects
-    // in LIN-1499 Phase 1/D2). GitHub App installation tokens carry NO
+    // Provider-aware refresh / re-mint seam (LIN-712, widened to the GitHub board
+    // provider in LIN-1499 Phase 1/D2, since removed by LIN-4696). GitHub App installation tokens carry NO
     // refresh_token — they are RE-MINTED from the App JWT + installationId — so
     // a GitHub-family workspace must NOT be routed through Linear's refresh
-    // endpoint. Before this widening, a github-projects workspace fell to the
+    // endpoint. Before this widening, a board workspace fell to the
     // `else` below and called refreshAccessToken(undefined), which throws into
-    // the catch and destroys the workspace/session — every github-projects
+    // the catch and destroys the workspace/session — every board
     // workspace was deleted within ~1h of creation, guaranteed. Branch on
     // provider: GitHub-family re-mints via the provider seam; everything else
     // (Linear, and the legacy undefined-provider default) keeps the
@@ -1887,7 +1899,7 @@ app.use('/workspace/:urlKey', async (req, res, next) => {
 // (`local`) yields null and is skipped; a provider missing from the helper's
 // table throws at boot.
 // LIN-2010: the barrel moved `local` from 2nd to last in registration order;
-// the relative order of `github`/`github-projects`/`jira` (mount order) is unchanged.
+// the relative order of `github`/`jira` (mount order) is unchanged.
 // LIN-3125 Phase 3 (C1): the owner-scoped held reader, bound to the store here
 // (the reader module owns the `readConnectionsByAccountPrefix` call; the flow
 // and the picker route receive only this function). The shared factory keeps
@@ -3031,7 +3043,7 @@ const prStateStore = createPrStateStore()
 // and every consumer reading `.token` is untouched by construction. The one
 // substitution point is resolveProviderAccess (routes/proxy.js), which hands
 // `scope ?? token` to provider.* — that is what lets the headless proxy/dispatch
-// lane authenticate a github/github-projects/jira workspace at all. Absent on
+// lane authenticate a github/jira workspace at all. Absent on
 // the failure returns (they carry no token either).
 //
 // `provider` is the matched workspace's provider name (e.g. 'linear'), or null
@@ -5110,11 +5122,11 @@ app.post('/workspace/:urlKey/settings/providers/add', workspaceFromUrl, async (r
   const { provider } = req.body;
 
   // LIN-3334: a workspace may have only one source of each kind. Refuse a
-  // second github / github-projects / jira source with a plain message BEFORE
+  // second github / jira source with a plain message BEFORE
   // any OAuth/install redirect. The `linear` arm is deliberately EXEMPT: a
   // second Linear org is its OWN workspace (LIN-1351), so "connect another
   // Linear org" must keep working (it is not an add-onto-this-workspace).
-  if (provider === 'github' || provider === 'github-projects' || provider === 'jira') {
+  if (provider === 'github' || provider === 'jira') {
     const conflict = sameKindSourceBound(workspace, provider);
     if (conflict) {
       const providerLabel = getProvider(provider)?.ui?.displayName || provider;
@@ -5135,13 +5147,6 @@ app.post('/workspace/:urlKey/settings/providers/add', workspaceFromUrl, async (r
   // must bind onto A (LIN-541).
   if (provider === 'github') {
     return res.redirect(307, withHeldMarker(`/auth/github?mode=add-source&workspace=${encodeURIComponent(workspace.urlKey)}`, getProvider('github')));
-  }
-
-  // GitHub Projects add-source (LIN-560 Session 2) — the board-picker sibling of
-  // the Issues flow, on the same shared GitHub App. Carries the same add-source
-  // mode + viewed-workspace urlKey so the callback binds onto THIS workspace.
-  if (provider === 'github-projects') {
-    return res.redirect(307, withHeldMarker(`/auth/github-projects?mode=add-source&workspace=${encodeURIComponent(workspace.urlKey)}`, getProvider('github-projects')));
   }
 
   // Linear add-source (LIN-1351): connect an ADDITIONAL Linear org for the

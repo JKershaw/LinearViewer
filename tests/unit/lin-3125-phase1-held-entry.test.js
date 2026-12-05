@@ -48,7 +48,7 @@ describe('LIN-3125 Phase 1 — held-entry helper', () => {
         ['empty accountId', { mode: 'new', accountId: '', workspaces: [{ id: 'w' }], supportsFreshContainer: true }],
         ['zero workspaces (email-only, LIN-1892 S2-1)', { mode: 'new', accountId: 'a', workspaces: [], supportsFreshContainer: true }],
         ['missing workspaces', { mode: 'new', accountId: 'a', supportsFreshContainer: true }],
-        ['no fresh-container surface (github-projects)', { mode: 'new', accountId: 'a', workspaces: [{ id: 'w' }], supportsFreshContainer: false }],
+        ['no fresh-container surface', { mode: 'new', accountId: 'a', workspaces: [{ id: 'w' }], supportsFreshContainer: false }],
         ['no descriptor flag', { mode: 'new', accountId: 'a', workspaces: [{ id: 'w' }] }],
         ['empty intent', {}],
       ];

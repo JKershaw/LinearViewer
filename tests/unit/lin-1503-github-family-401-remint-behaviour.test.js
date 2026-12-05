@@ -353,12 +353,6 @@ describe('LIN-1503 close-out: GitHub-family 401 branch, executed (ledger rows 3-
     assert.equal(session.workspaces.length, 1, 'the workspace survives');
   });
 
-  test('github-projects takes the same branch as github', async () => {
-    const { result, calls } = await runGitHubFamilyBranch({ provider: 'github-projects' });
-    assert.equal(calls.remint, 1, 'github-projects must re-mint too — it was the provider LIN-1499 unmasked into this path');
-    assert.equal(result, RENDERED_OK);
-  });
-
   test('a Linear workspace falls THROUGH the branch untouched, reaching the Linear durableRecord arm', async () => {
     const { result, calls, session } = await runGitHubFamilyBranch({ provider: 'linear' });
 

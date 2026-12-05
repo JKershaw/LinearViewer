@@ -18,8 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { JiraProvider, JIRA_ISSUE_FIELDS, jiraStatusToType } from '../../lib/providers/jira/index.js';
 import { createFakeJiraClient } from '../../lib/providers/jira/fake-client.js';
-import { githubProjectStatusToCanonical } from '../../lib/providers/github-projects/index.js';
-import { BACKLOG_STATUS_WORDS, CANCELED_STATUS_WORDS, normalizeStatusName } from '../../lib/providers/status-words.js';
+import { normalizeStatusName } from '../../lib/providers/status-words.js';
 import { buildForest, partitionCompleted } from '../../lib/tree.js';
 import { buildHomeView } from '../../lib/home-view.js';
 import { isTerminalState } from '../../lib/providers/state-map.js';
@@ -92,12 +91,6 @@ describe('LIN-4642: one shared list of backlog and canceled status words', () =>
     assert.equal(normalizeStatusName(null), '');
   });
 
-  test('GitHub Projects reads the same lists, its behaviour unchanged', () => {
-    for (const word of BACKLOG_STATUS_WORDS) assert.equal(githubProjectStatusToCanonical(word).type, 'backlog', word);
-    for (const word of CANCELED_STATUS_WORDS) assert.equal(githubProjectStatusToCanonical(word).type, 'canceled', word);
-    // GitHub keeps its own normalization (no apostrophe folding): byte-for-byte what it did before.
-    assert.equal(githubProjectStatusToCanonical('Won’t Do').type, 'unstarted');
-  });
 });
 
 describe('LIN-4642: every JQL search asks Jira for the resolution', () => {

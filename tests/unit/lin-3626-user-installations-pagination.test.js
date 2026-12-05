@@ -12,9 +12,7 @@ import { createGitHubClient } from '../../lib/providers/github/client.js';
 import { listUserInstallations } from '../../lib/providers/github/app-auth.js';
 import { walkInstallationPages } from '../../lib/providers/github/installation-pages.js';
 import { GitHubProvider } from '../../lib/providers/github/index.js';
-import { GitHubProjectsProvider } from '../../lib/providers/github-projects/index.js';
 import { installationIdsOf } from '../../lib/github-install-flow.js';
-import { renderGitHubProjectSelectPage } from '../../lib/render-pages.js';
 
 const insts = (from, n) => Array.from({ length: n }, (_, i) => ({ id: from + i, account: { login: `acct${from + i}` } }));
 
@@ -157,36 +155,11 @@ describe('truncation is carried through the providers', () => {
     assert.equal(out.truncated, true);
   });
 
-  test('GitHubProjectsProvider.listReboundableBoards sets .truncated from the installation list', async () => {
-    const provider = new GitHubProjectsProvider();
-    const raw = insts(1, 1); raw.truncated = true;
-    provider._listUserInstallations = async () => raw;
-    provider._clientForToken = () => ({ listBoards: async (login) => [{ login, number: 1, title: 'B', closed: false }] });
-    const out = await provider.listReboundableBoards('tok');
-    assert.equal(out.length, 1);
-    assert.equal(out.truncated, true);
-  });
-
-  test('GitHubProjectsProvider.listReboundableBoards stays a plain array when complete', async () => {
-    const provider = new GitHubProjectsProvider();
-    provider._listUserInstallations = async () => insts(1, 1);
-    provider._clientForToken = () => ({ listBoards: async (login) => [{ login, number: 1, closed: false }] });
-    assert.ok(!('truncated' in await provider.listReboundableBoards('tok')));
-  });
-
   test('installationIdsOf stringifies ids and carries .truncated', () => {
     const raw = insts(1, 2); raw.truncated = true;
     const ids = installationIdsOf(raw);
     assert.deepEqual([...ids], ['1', '2']);
     assert.equal(ids.truncated, true);
     assert.ok(!('truncated' in installationIdsOf(insts(1, 2))));
-  });
-});
-
-describe('Projects board picker truncated note', () => {
-  const boards = [{ login: 'acme', number: 1, title: 'B' }];
-  test('shown only when truncated', () => {
-    assert.match(renderGitHubProjectSelectPage(boards, { truncated: true }), /repo-picker-truncated-note/);
-    assert.doesNotMatch(renderGitHubProjectSelectPage(boards, {}), /truncated-note/);
   });
 });

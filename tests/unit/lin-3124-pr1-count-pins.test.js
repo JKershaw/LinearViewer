@@ -94,9 +94,9 @@ function countWorkspaceEdgeWriters(sources) {
 /**
  * LIN-3125 Phase 3 (F1): the EXPLICIT held-entry marker emitters — every
  * `withHeldMarker(` CALL (never the definition in lib/held-connection-entry.js).
- * Byte-stable at exactly 4: the switcher add row, Settings "as a new
- * workspace", and the two server.js add-source redirects (github,
- * github-projects). A fifth call site means an entry the plan did not approve is
+ * Byte-stable at exactly 3: the switcher add row, Settings "as a new
+ * workspace", and the server.js GitHub add-source redirect (LIN-4696 removed
+ * the second, board-provider redirect). A fourth call site means an entry the plan did not approve is
  * being captured (or a bare emitter was marked) — the exact F1 class the marker
  * exists to bound.
  */
@@ -173,9 +173,10 @@ const PINS = [
     // `held-marker-emitters`); the reason is stated here and in §D-F1.
     // LIN-4562 made the frame's workspace menu (lib/components/frame.js) a fifth; LIN-4568 deleted the old bar's
     // menu (lib/components/navbar.js), so the rail's is the switcher's add row and the count is back to 4.
+    // LIN-4696 removed the board provider's server.js add-source redirect: 3.
     id: 'held-marker-emitters',
     label: 'explicit held-entry marker emitters (LIN-3125 F1)',
-    expected: 4,
+    expected: 3,
     sources: REAL,
     count: countHeldMarkerEmitters,
     plus: (s) => countHeldMarkerEmitters(withLine(s, 'lib/workspace.js', "const u = withHeldMarker('/auth/github', p);")),

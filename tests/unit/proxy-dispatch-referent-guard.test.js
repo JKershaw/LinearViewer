@@ -122,9 +122,9 @@ describe('LIN-1948 — the pure predicate fails open on everything non-definitiv
 
   test('FAIL-OPEN: provider lacks issueWriteGuard — SKIPPED, never refused', async () => {
     // The exact inversion finding E warned about: reusing denyIfMissingRead here
-    // would 422 every dispatch on a github-projects-backed workspace.
+    // would 422 every dispatch on a workspace whose provider lacks the guard.
     assert.equal(await isDanglingReferent({
-      provider: fakeProvider({ name: 'github-projects', omitGuard: true }), token: 'T', issueIdentifier: 'TEST-1'
+      provider: fakeProvider({ name: 'guardless', omitGuard: true }), token: 'T', issueIdentifier: 'TEST-1'
     }), false);
   });
 
@@ -195,7 +195,7 @@ describe('LIN-1948 surface 2a — POST /api/proxy/dispatch', () => {
 
   test('FAIL-OPEN at the route: provider without issueWriteGuard ⇒ the dispatch still succeeds', async () => {
     const captured = {};
-    const app = buildProxyApp(captured, { provider: fakeProvider({ name: 'github-projects', omitGuard: true }) });
+    const app = buildProxyApp(captured, { provider: fakeProvider({ name: 'guardless', omitGuard: true }) });
     const res = await call(app, 'post', '/api/proxy/dispatch', { prompt: 'x', issueIdentifier: 'TEST-1' });
 
     assert.equal(res.status, 201, 'a provider lacking the capability must be SKIPPED, not refused');
@@ -296,7 +296,7 @@ describe('LIN-1948 surface 2d — POST /workspace/:urlKey/api/dispatch (session-
 
   test('FAIL-OPEN: provider without issueWriteGuard is skipped, not refused', async () => {
     const captured = {};
-    const app = buildSessionApp(captured, { provider: fakeProvider({ name: 'github-projects', omitGuard: true }) });
+    const app = buildSessionApp(captured, { provider: fakeProvider({ name: 'guardless', omitGuard: true }) });
     const res = await call(app, 'post', '/workspace/acme/api/dispatch', { prompt: 'x', issueIdentifier: 'TEST-1' });
 
     assert.equal(res.status, 201);

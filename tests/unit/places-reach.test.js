@@ -12,7 +12,8 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { railFor, PLACES, DRILLED, placeFor, litPlaceFor, taskFromReferer } from '../../lib/places.js';
 import { EXPERIMENTAL_VIEWS } from '../../lib/feature-defaults.js';
-import { createRunControlsResolver, liveConsoleOn } from '../../lib/run-controls.js';
+import { liveConsoleOn } from '../../lib/run-controls.js';
+import { runControlsFor } from './helpers/run-flags.js';
 
 const keysOf = (flags) => railFor(flags).flatMap(g => g.places.map(p => p.key));
 const groupsOf = (flags) => railFor(flags).map(g => g.key);
@@ -20,27 +21,21 @@ const groupsOf = (flags) => railFor(flags).map(g => g.key);
 const GATED = ['live', 'runs', 'dispatch', 'connect', 'kpis', 'prompts'];
 
 /** The flags requestFeatureFlags builds for a viewer, from the resolver itself rather than a hand-written bit. */
-async function flagsFor({ owner, liveKey, stored = {} }) {
-  const future = new Date(Date.now() + 3600_000).toISOString();
-  const resolve = createRunControlsResolver({
-    ownerCheck: async () => ({ status: owner ? 'owner' : 'not-owner' }),
-    proxyTokenStore: { listTokens: async () => (liveKey ? [{ grants: ['take', 'dispatch'], expiresAt: future, consumed: false }] : []) },
-    dispatchTokenStore: { listTokens: async () => [] },
-  });
-  const controls = await resolve({ workspace: { id: 'w1', urlKey: 'acme' }, accountId: 'a1' });
+async function flagsFor({ owner, key = null, stored = {} }) {
+  const controls = await runControlsFor({ owner, key });
   return { ...stored, ...controls, liveConsole: liveConsoleOn(stored.liveConsole, controls.runControls) };
 }
 
 describe('the rail for each person', () => {
   test('the owner with a runner sees every group, in order', async () => {
-    const flags = await flagsFor({ owner: true, liveKey: true });
+    const flags = await flagsFor({ owner: true, key: 'live' });
     assert.equal(flags.runControls, true);
     assert.deepEqual(groupsOf(flags), ['desk', 'watch', 'views', 'tools', 'settings']);
     assert.deepEqual(keysOf(flags), ['home', 'backlog', 'live', 'runs', 'swipe', 'swim', 'dispatch', 'connect', 'kpis', 'prompts', 'settings']);
   });
 
   test('a new user with no runner sees none of Live, Runs, Dispatch, Connect an agent, KPIs or Prompts', async () => {
-    const flags = await flagsFor({ owner: true, liveKey: false });
+    const flags = await flagsFor({ owner: true, key: null });
     assert.equal(flags.runControls, false);
     assert.equal(flags.runSetup, true, 'this is the keyless owner the gate exists for');
     const keys = keysOf(flags);
@@ -50,14 +45,14 @@ describe('the rail for each person', () => {
   });
 
   test('a member who is not the owner sees what a new user sees (the reach change the PR states)', async () => {
-    const flags = await flagsFor({ owner: false, liveKey: true });
+    const flags = await flagsFor({ owner: false, key: 'live' });
     assert.deepEqual(keysOf(flags), ['home', 'backlog', 'swipe', 'swim', 'settings']);
   });
 
   test('an owner whose runner lapsed, with run history, loses the gated places until a key is live again', async () => {
     // The plan review's case. Runs needs runControls (the parent plan's decision), and run history is not a way to run:
     // the owner gets the runner set-up rung instead, and their run pages still answer by URL, lit from Home (litPlaceFor).
-    const flags = await flagsFor({ owner: true, liveKey: false, stored: {} });
+    const flags = await flagsFor({ owner: true, key: 'lapsed', stored: {} });
     assert.equal(flags.runSetup, true);
     assert.ok(!keysOf(flags).includes('runs'));
     assert.equal(litPlaceFor('run', { flags }).key, 'home', 'a run page they open by link lights Home, a place they have');
@@ -65,8 +60,8 @@ describe('the rail for each person', () => {
   });
 
   test('a stored Live Console opt-in shows Live without run controls; a stored opt-out hides it with them', async () => {
-    assert.ok(keysOf(await flagsFor({ owner: true, liveKey: false, stored: { liveConsole: true } })).includes('live'));
-    assert.ok(!keysOf(await flagsFor({ owner: true, liveKey: true, stored: { liveConsole: false } })).includes('live'));
+    assert.ok(keysOf(await flagsFor({ owner: true, key: null, stored: { liveConsole: true } })).includes('live'));
+    assert.ok(!keysOf(await flagsFor({ owner: true, key: 'live', stored: { liveConsole: false } })).includes('live'));
   });
 });
 

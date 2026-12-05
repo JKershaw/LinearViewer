@@ -158,7 +158,7 @@ export function createAccountMergeRoutes({ accountStore, accountWorkspaceStore, 
 
       // LIN-3127: additive, write-only Connection dual-write (best-effort) for
       // EVERY provider — deliberately NOT gated on pending.refreshToken (that
-      // gate is for the owner-credential write only), so a GitHub/GitHub-Projects
+      // gate is for the owner-credential write only), so a GitHub
       // merge (which offers no refreshToken) still writes. Runs after both
       // refusal returns above. `pendingMerge` carries no `scope`, so derive it
       // from the container's SINGLE binding for `pending.provider` (the
@@ -192,7 +192,7 @@ export function createAccountMergeRoutes({ accountStore, accountWorkspaceStore, 
         }
         // LIN-2304: conditional on pending.refreshToken — persistOwnerCredential
         // itself has no internal skip-on-missing-refreshToken guard, so gating
-        // the CALL is what keeps GitHub/GitHub Projects (which pass no
+        // the CALL is what keeps GitHub (which passes no
         // refreshToken into the offer) from gaining an owner-credential write
         // they never had on their normal sign-in path.
         if (pending.refreshToken) {

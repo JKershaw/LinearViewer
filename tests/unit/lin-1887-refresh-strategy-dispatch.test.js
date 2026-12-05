@@ -263,7 +263,6 @@ describe('LIN-1887 Step 1 — the declaration normalises before the table read (
   test('each declared provider gets its own strategy', () => {
     assert.equal(refreshStrategyFor({ provider: 'linear' }), REFRESH_STRATEGY.OAUTH_REFRESH);
     assert.equal(refreshStrategyFor({ provider: 'github' }), REFRESH_STRATEGY.REMINT);
-    assert.equal(refreshStrategyFor({ provider: 'github-projects' }), REFRESH_STRATEGY.REMINT);
     assert.equal(refreshStrategyFor({ provider: 'jira' }), REFRESH_STRATEGY.OAUTH_REFRESH);
     assert.equal(refreshStrategyFor({ provider: 'local' }), REFRESH_STRATEGY.NONE);
   });
@@ -363,7 +362,7 @@ describe('LIN-1887 Step 1(a) — proactive: a jira workspace never reaches Linea
   });
 
   test('(b) github-family still re-mints and never touches the durable seam', async () => {
-    for (const provider of ['github', 'github-projects']) {
+    for (const provider of ['github']) {
       const workspace = expired({ provider });
       const { calls } = await runProactive({ workspace });
       assert.equal(calls.remint, 1, `${provider} must re-mint`);
@@ -585,7 +584,7 @@ describe('LIN-1887 close-out F2 — a definitively-revoked non-destructive crede
     assert.equal(linear.session.workspaces.length, 0, 'Linear’s removal-on-revocation semantics are byte-for-byte');
     assert.equal(linear.calls.sessionDestroyed, true);
 
-    for (const provider of ['github', 'github-projects']) {
+    for (const provider of ['github']) {
       const { calls } = await runProactive({ workspace: expired({ provider }), definitiveRevocation: true });
       assert.deepEqual(calls.durableDeletes, [], `${provider} re-mints and owns no durable record`);
       assert.deepEqual(calls.durableDeleteAlls, []);

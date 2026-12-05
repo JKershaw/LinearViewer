@@ -1,7 +1,7 @@
 /**
  * LIN-2804 — route-level threading: the proxy preamble and autopilot kickoff
  * pointed every dispatched worker at `/issues/{id}`/`/relations` reads that
- * 422 (`CAPABILITY_NOT_SUPPORTED`) on a GitHub/GitHub-Projects/Jira-backed
+ * 422 (`CAPABILITY_NOT_SUPPORTED`) on a GitHub/Jira-backed
  * workspace. `provider.ui.issueDetail`/`.relations` (lib/providers/interface.js)
  * now gate those endpoint hints, and the two threading idioms already
  * established for `providerDisplayName` (LIN-2354) carry the same `ui` object:
@@ -15,7 +15,7 @@
  *     the same call site tests/unit/lin-2353-feedback-triage-provider-ui.test.js
  *     already covers for `providerDisplayName`.
  *
- * Both idioms are asserted against a GitHub-Projects-shaped fake (issueDetail/relations
+ * Both idioms are asserted against a capability-limited fake (issueDetail/relations
  * both false; GitHub Issues implements issueDetail since LIN-3092) and a Linear-shaped fake (both true, byte-identical to the
  * default/omitted path) so a route that fails to thread `providerUi` degrades
  * to "advertise everything" (today's behavior), never a crash.
@@ -33,10 +33,10 @@ import { registerProvider } from '../../lib/providers/registry.js';
 // route more than its 5-per-window budget.
 process.env.NODE_ENV = 'test';
 
-function projectsShapedProvider(name) {
+function limitedProvider(name) {
   return {
     name,
-    ui: { issueDetail: false, relations: false, displayName: 'GitHub Projects' },
+    ui: { issueDetail: false, relations: false, displayName: 'Limited Tracker' },
     supports: (m) => m === 'fetchIssueContext',
     async fetchIssueContext() {
       return { issue: { id: 'i1', identifier: 'GH-42', title: 'Fix the thing' }, project: null, comments: [], children: [] };
@@ -108,7 +108,7 @@ async function postKickoff(app, body) {
 describe('LIN-2804 — request-scoped idiom (req.resolvedProvider.ui via POST /api/proxy/autopilot/kickoff)', () => {
   test('a GitHub-backed scoped kickoff omits /issues/{id} and /relations from the dispatched prompt', async () => {
     const dispatch = capturingDispatchStore();
-    const app = buildKickoffApp({ provider: projectsShapedProvider('lin2804-gh-kickoff'), dispatchQueueStore: dispatch });
+    const app = buildKickoffApp({ provider: limitedProvider('lin2804-gh-kickoff'), dispatchQueueStore: dispatch });
 
     const { status } = await postKickoff(app, { issueIdentifier: 'GH-42' });
 
@@ -227,7 +227,7 @@ function feedbackCapableProvider(name, ui) {
 
 describe('LIN-2804 — workspace-scoped idiom (getProvider(workspace.provider)?.ui via feedback-triage dispatch)', () => {
   test('a GitHub-backed workspace queues a triage prompt whose appended preamble omits /issues/{id} and /relations', async () => {
-    const provider = feedbackCapableProvider('lin2804-gh-triage', { issueDetail: false, relations: false, displayName: 'GitHub Projects' });
+    const provider = feedbackCapableProvider('lin2804-gh-triage', { issueDetail: false, relations: false, displayName: 'Limited Tracker' });
     const dispatch = capturingWorkspaceDispatchStore();
     const app = buildFeedbackApp({ provider, dispatchQueueStore: dispatch });
 
@@ -283,29 +283,29 @@ describe('LIN-2804 — workspace-scoped idiom (getProvider(workspace.provider)?.
 // `resolveProviderAccess` on this lane — there is no issue to look up, so
 // `req.resolvedProvider` is never stamped and `resolvedProviderUi(req)` reads
 // `null`. Per the `!== false` convention that is FULL CAPABILITY, so a
-// GitHub-Projects-backed workspace's general/goal-only dispatch (and a Jira one,
+// capability-limited workspace's general/goal-only dispatch (and a Jira one,
 // for `/search`; Jira serves `/issues/{id}` since LIN-4645) still renders the
 // unconditional `/issues/{id}`/`/search` hints — the defect class
 // this ticket exists to remove is NOT closed on this one lane. These tests pin
 // TODAY'S documented boundary (not the fix) so a future change to either
 // direction is visible rather than silently inherited.
 describe('LIN-2804 review Finding 2 — unscoped/goal-only dispatch renders full-capability hints regardless of the workspace provider (documented, deliberate boundary)', () => {
-  test('a goal-only POST /api/proxy/autopilot/kickoff on a GitHub-Projects-shaped workspace still renders the /issues/{id} verify hint (no capability resolved)', async () => {
+  test('a goal-only POST /api/proxy/autopilot/kickoff on a capability-limited workspace still renders the /issues/{id} verify hint (no capability resolved)', async () => {
     const dispatch = capturingDispatchStore();
-    const app = buildKickoffApp({ provider: projectsShapedProvider('lin2804-gh-goal-kickoff'), dispatchQueueStore: dispatch });
+    const app = buildKickoffApp({ provider: limitedProvider('lin2804-gh-goal-kickoff'), dispatchQueueStore: dispatch });
 
     const { status } = await postKickoff(app, { goal: 'walk the stack' });
 
     assert.strictEqual(status, 201);
     assert.strictEqual(dispatch.items.length, 1);
     const { prompt } = dispatch.items[0].item;
-    assert.ok(/verify `GET \/issues\/\{id\}`/.test(prompt), 'documented gap: unscoped kickoff still advertises /issues/{id} on a GitHub-Projects-shaped workspace');
+    assert.ok(/verify `GET \/issues\/\{id\}`/.test(prompt), 'documented gap: unscoped kickoff still advertises /issues/{id} on a capability-limited workspace');
     assert.ok(prompt.includes('e.g. GET') && prompt.includes('/issues/{id})'), 'documented gap: preamble generic discovery still names /issues/{id} too');
   });
 
-  test('a scoped kickoff on the same GitHub-Projects-shaped workspace DOES gate the hint — contrast case proving the gap is specific to the unscoped lane', async () => {
+  test('a scoped kickoff on the same capability-limited workspace DOES gate the hint — contrast case proving the gap is specific to the unscoped lane', async () => {
     const dispatch = capturingDispatchStore();
-    const app = buildKickoffApp({ provider: projectsShapedProvider('lin2804-gh-contrast-kickoff'), dispatchQueueStore: dispatch });
+    const app = buildKickoffApp({ provider: limitedProvider('lin2804-gh-contrast-kickoff'), dispatchQueueStore: dispatch });
 
     const { status } = await postKickoff(app, { issueIdentifier: 'GH-42' });
 

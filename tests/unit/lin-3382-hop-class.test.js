@@ -8,8 +8,8 @@
  * therefore not enough; this test walks each hop for real:
  *
  *   1 createGitHubAuthRoutes          via createProviderAuthRouter (GitHubProvider)       -> install flow
- *   2 createGitHubProjectsAuthRoutes  via createProviderAuthRouter (GitHubProjectsProvider) -> install flow
- *   3 createGitHubInstallFlowRoutes   reached only through #1 and #2
+ *   2 (retired: the board router, removed by LIN-4696)
+ *   3 createGitHubInstallFlowRoutes   reached only through #1
  *   4 createHeldConnectionRoutes      mounted directly
  *   5 createJiraAuthRoutes            via createProviderAuthRouter (JiraProvider)
  *   6 createAuthRoutes                via createProviderAuthRouter (LinearProvider)
@@ -83,7 +83,6 @@ describe('H1 hops: the resolver is reached through each real factory path', () =
   for (const hop of [
     { n: 1, name: 'createGitHubAuthRoutes via createProviderAuthRouter (GitHubProvider)', provider: 'github', base: '/auth/github', field: 'repo', slug: 'octocat/hello-world', pendingKey: 'githubPending', arm: 'github-fresh', fresh: true },
     { n: 3, name: 'createGitHubInstallFlowRoutes (container arm) via createProviderAuthRouter (GitHubProvider)', provider: 'github', base: '/auth/github', field: 'repo', slug: 'octocat/hello-world', pendingKey: 'githubPending', arm: 'github-container', fresh: false },
-    { n: 2, name: 'createGitHubProjectsAuthRoutes via createProviderAuthRouter (GitHubProjectsProvider)', provider: 'github-projects', base: '/auth/github-projects', field: 'board', slug: 'octocat/7', pendingKey: 'githubProjectsPending', arm: 'github-container', fresh: false }
   ]) {
     test(`#${hop.n} ${hop.name}`, async () => {
       const provider = getProvider(hop.provider);
@@ -266,7 +265,7 @@ describe('server.js wiring (source pin; complements the behavioural hops above)'
   });
 
   test('the resolver reaches all three bind-arm mounts', () => {
-    assert.match(server, /createProviderAuthRouter\(provider, \{[^}]*\bresolveWorkspaceUrlKey\b[^}]*\}\)/, 'the provider auth loop (GitHub, GitHub Projects, Jira, Linear)');
+    assert.match(server, /createProviderAuthRouter\(provider, \{[^}]*\bresolveWorkspaceUrlKey\b[^}]*\}\)/, 'the provider auth loop (GitHub, Jira, Linear)');
     assert.match(server, /createWorkspaceRoutes\(\{[^}]*\bresolveWorkspaceUrlKey\b[^}]*\}\)/, 'createWorkspaceRoutes');
     assert.match(server, /createHeldConnectionRoutes\(\{[\s\S]*?\bresolveWorkspaceUrlKey,[\s\S]*?\}\)\)/, 'createHeldConnectionRoutes');
   });
@@ -284,8 +283,8 @@ describe('server.js wiring (source pin; complements the behavioural hops above)'
     assert.ok(server.indexOf('new WorkspaceStore(') > 0 && server.indexOf('new WorkspaceStore(') < server.indexOf('createEnsurePATSession({'));
   });
 
-  test('the GitHub and GitHub Projects routers forward workspaceStore to the shared install flow', () => {
-    for (const file of ['routes/github-auth.js', 'routes/github-projects-auth.js']) {
+  test('the GitHub router forwards workspaceStore to the shared install flow', () => {
+    for (const file of ['routes/github-auth.js']) {
       const text = fs.readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
       assert.match(text, /createGitHub\w*AuthRoutes\(\{[^}]*\bworkspaceStore\b[^}]*\} = \{\}\)/, `${file} accepts it`);
       assert.match(text, /createGitHubInstallFlowRoutes\(\{[\s\S]*?\n\s+workspaceStore,/, `${file} forwards it`);

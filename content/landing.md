@@ -10,7 +10,7 @@ title: Harbour
   @identifier: LV-2
   @priority: 1
 - ✓ Any backend, one cockpit
-  Linear, GitHub Issues, GitHub Projects, Jira, or a local store—behind a single provider abstraction. You're no longer tied to one tracker.
+  Linear, GitHub Issues, Jira, or a local store—behind a single provider abstraction. You're no longer tied to one tracker.
   @identifier: LV-3
   @priority: 2
   @completedAt: 2026-01-15T10:00:00.000Z
@@ -63,7 +63,7 @@ title: Harbour
 - ○ AI-assisted setup
   Copy this prompt into your preferred AI assistant:
   ---
-  I want to self-host Harbour. Repo: https://github.com/JKershaw/LinearViewer — Help me: 1) Clone and install dependencies, 2) Ask me which backend I want (Linear, GitHub Issues or Projects, Jira, or a local workspace that needs no keys) and set up only that one's credentials, as the README's Setup and .env.example describe, 3) Create .env with the required variables, 4) Run it. Walk me through each step.
+  I want to self-host Harbour. Repo: https://github.com/JKershaw/LinearViewer — Help me: 1) Clone and install dependencies, 2) Ask me which backend I want (Linear, GitHub Issues, Jira, or a local workspace that needs no keys) and set up only that one's credentials, as the README's Setup and .env.example describe, 3) Create .env with the required variables, 4) Run it. Walk me through each step.
   ---
   @identifier: LV-12
   @priority: 2

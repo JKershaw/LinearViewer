@@ -19,9 +19,8 @@
  * an opaque CSRF nonce (the LIN-562 pattern).
  *
  * The shared two-step orchestration (redirect -> callback -> mint -> establish
- * -> merge) lives in lib/github-install-flow.js (LIN-2397, pure move) —
- * identical to routes/github-projects-auth.js's, parameterised by the
- * descriptor below. This file keeps only what is genuinely repo-specific: the
+ * -> merge) lives in lib/github-install-flow.js (LIN-2397, pure move),
+ * parameterised by the descriptor below. This file keeps only what is genuinely repo-specific: the
  * slug regex, the repo-picker renderer, and the descriptor's copy/knobs.
  */
 import { renderGitHubRepoSelectPage } from '../lib/render-pages.js'
@@ -63,7 +62,7 @@ export function createGitHubAuthRoutes({ provider, accountStore, accountWorkspac
     supportsFreshContainer: true,
     // LIN-2820: the repo picker's subtitle now names the signed-in identity on
     // the re-bind path too (previously install-only) — opt in here, not on the
-    // shared descriptor, since the Projects picker must stay byte-identical.
+    // shared descriptor default (LIN-2820).
     passLoginOnRebind: true,
 
     bodyField: 'repo',

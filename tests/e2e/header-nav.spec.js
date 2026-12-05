@@ -32,6 +32,7 @@ test.describe('The rail\'s places (LIN-978, LIN-3849, LIN-1247 → LIN-4342)', (
       await page.goto(`/workspace/${localWorkerUrlKey}/${path}`);
       // Live is on for an owner with a runner (its flag is an opt-out, lib/run-controls.js liveConsoleOn).
       expect(await railKeys(page), path).toEqual(['home', 'backlog', 'live', 'runs', 'swipe', 'swim', 'roadmap', 'dispatch', 'connect', 'kpis', 'prompts', 'settings']);
+      await expect(page.locator(SELECTORS.nav.railSetup), `${path}: no Set up once a key is live (LIN-4697)`).toHaveCount(0);
     }
     // The old footer's cross-view links never came back: the footer is the same everywhere and names no place.
     await expect(page.locator(SELECTORS.nav.footer).locator('[data-place]')).toHaveCount(0);
@@ -41,6 +42,14 @@ test.describe('The rail\'s places (LIN-978, LIN-3849, LIN-1247 → LIN-4342)', (
     await seedLocal(swimLocalSeed, { features: {}, runnerKey: false });
     await page.goto(`/workspace/${localWorkerUrlKey}/project`);
     expect(await railKeys(page)).toEqual(['home', 'backlog', 'swipe', 'swim', 'settings']);
+    // LIN-4697: the owner with no way to run sees where to set up, and Taking work makes the Simple Dispatcher key.
+    await expect(page.locator(SELECTORS.nav.railSetup)).toBeVisible();
+    await page.locator(SELECTORS.nav.railSetupLink('taking-work')).click();
+    await expect(page).toHaveURL(new RegExp(`/workspace/${localWorkerUrlKey}/settings/taking-work$`));
+    await expect(page.locator('[data-testid="settings-dispatcher-new"]')).toBeVisible();
+    await expect(page.locator(SELECTORS.nav.railMarked)).toHaveAttribute('data-place', 'settings');
+    await page.locator(SELECTORS.nav.railSetupLink('agent-access')).click();
+    await expect(page.locator('[data-testid="settings-newkey"]')).toBeVisible();
     // The reach change: Connect an agent leaves the rail, but its page still works by URL (Settings › Agent access links it).
     const proxy = await page.goto(`/workspace/${localWorkerUrlKey}/proxy`);
     expect(proxy.status()).toBe(200);
@@ -54,6 +63,7 @@ test.describe('The rail\'s places (LIN-978, LIN-3849, LIN-1247 → LIN-4342)', (
     const keys = await railKeys(page);
     for (const gated of ['runs', 'dispatch', 'connect', 'kpis', 'prompts']) expect(keys, gated).not.toContain(gated);
     await expect(page.locator('[data-queue-badge]')).toHaveCount(0);
+    await expect(page.locator(SELECTORS.nav.railSetup), 'Set up is the owner\'s alone (LIN-4697)').toHaveCount(0);
   });
 
   test('experimental views are places ONLY when their flag is on, each in its own slot (LIN-1247)', async ({ page, seedLocal, localWorkerUrlKey }) => {

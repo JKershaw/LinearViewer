@@ -265,11 +265,12 @@ describe('renderSettingsPage — Providers section (LIN-634)', () => {
     assert.doesNotMatch(html, /blocked on LIN-541/);
   });
 
-  test('offers a working add affordance for GitHub Projects (unblocked, LIN-560)', () => {
-    const html = renderSettingsPage('Acme', BASE);
-    assert.match(html, /data-testid="settings-provider-add-github-projects"/);
-    assert.match(html, /GitHub Projects/);
-    assert.doesNotMatch(html, /blocked on LIN-560/);
+  test('offers exactly one way to add GitHub (LIN-4696: a repository issues, no second GitHub row)', () => {
+    const html = renderSettingsPage('Acme', { ...BASE, githubEnabled: true });
+    const githubRows = [...html.matchAll(/data-testid="(settings-provider-add-github[^"]*)"/g)].map(m => m[1]);
+    assert.deepStrictEqual(githubRows, ['settings-provider-add-github']);
+    const addRows = [...html.matchAll(/data-testid="settings-provider-add-(?!hint-|btn)([a-z-]+)"/g)].map(m => m[1]);
+    assert.deepStrictEqual(addRows.filter(n => n.startsWith('github')), ['github']);
   });
 
   test('offers a working add affordance for Jira (unblocked, LIN-1885)', () => {
@@ -312,8 +313,7 @@ describe('renderSettingsPage — Providers section (LIN-634)', () => {
     const html = renderSettingsPage('Acme', { ...BASE, githubEnabled: false });
     // Sources lists only what this server can add (LIN-3890): an unconfigured GitHub row is absent,
     // not a blocked row. Linear is NOT gated by the GitHub config flag (LIN-1351), so it stays listed.
-    assert.doesNotMatch(html, /data-testid="settings-provider-add-github"/);
-    assert.doesNotMatch(html, /data-testid="settings-provider-add-github-projects"/);
+    assert.doesNotMatch(html, /data-testid="settings-provider-add-github[^"]*"/);
     assert.doesNotMatch(html, /GitHub is not configured on this server/);
     assert.match(html, /data-testid="settings-provider-add-linear"/);
     assert.match(html, /settings-provider-add-btn/);
@@ -345,7 +345,7 @@ describe('renderSettingsPage — Providers section (LIN-634)', () => {
   // a future provider that forgets to declare (or default) one fails this.
   test('every unblocked add-source row renders a non-empty add-hint (LIN-2803 sweep)', () => {
     const html = renderSettingsPage('Acme', { ...BASE, githubEnabled: true });
-    for (const name of ['linear', 'github', 'github-projects', 'jira']) {
+    for (const name of ['linear', 'github', 'jira']) {
       const re = new RegExp(`data-testid="settings-provider-add-hint-${name}">([^<]+)<`);
       const match = html.match(re);
       assert.ok(match, `expected a non-empty add-hint for ${name}`);
@@ -353,14 +353,13 @@ describe('renderSettingsPage — Providers section (LIN-634)', () => {
     }
   });
 
-  test('GitHub/GitHub Projects/Jira default to the shared bind-onto-this-workspace hint (LIN-2803)', () => {
+  test('GitHub/Jira default to the shared bind-onto-this-workspace hint (LIN-2803)', () => {
     const html = renderSettingsPage('Acme', { ...BASE, githubEnabled: true });
     const defaultHintCount = (html.match(/adds a source onto this workspace/g) || []).length;
-    // github, github-projects, jira — three rows sharing the one default; Linear
+    // github, jira — two rows sharing the one default; Linear
     // keeps its own override text and must not pick up the default too.
-    assert.strictEqual(defaultHintCount, 3);
+    assert.strictEqual(defaultHintCount, 2);
     assert.match(html, /data-testid="settings-provider-add-hint-github">adds a source onto this workspace</);
-    assert.match(html, /data-testid="settings-provider-add-hint-github-projects">adds a source onto this workspace</);
     assert.match(html, /data-testid="settings-provider-add-hint-jira">adds a source onto this workspace</);
   });
 
@@ -384,11 +383,6 @@ describe('renderSettingsPage — Providers section (LIN-634)', () => {
     const html = renderSettingsPage('Acme', { ...BASE, githubEnabled: true });
     assert.doesNotMatch(html, /settings-provider-new-workspace-jira/);
     assert.doesNotMatch(html, /settings-provider-new-workspace-linear/);
-  });
-
-  test('github-projects (no entryCta) never renders a new-workspace verb', () => {
-    const html = renderSettingsPage('Acme', { ...BASE, githubEnabled: true });
-    assert.doesNotMatch(html, /settings-provider-new-workspace-github-projects/);
   });
 
   test('shows an empty state when there are no bindings', () => {

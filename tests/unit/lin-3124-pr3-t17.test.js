@@ -47,7 +47,6 @@ describe('LIN-3124 PR3 T17 — arm-output scope invariant', () => {
   for (const c of [
     conn('linear', 'org-1', { token: 'tok-l', tokenExpiresAt: FUTURE }),
     conn('github', 'o/r', { token: 'tok-g', installationId: '4242', tokenExpiresAt: FUTURE }),
-    conn('github-projects', 'board', { token: 'tok-gp', installationId: '4243', tokenExpiresAt: FUTURE }),
     conn('jira', 'https://s', { token: 'tok-j', authType: 'oauth', cloudId: 'c1', tokenExpiresAt: FUTURE }),
   ]) {
     test(`${c.provider} arm output satisfies the invariant`, () => {

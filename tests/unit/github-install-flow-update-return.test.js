@@ -37,7 +37,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MangoClient } from '@jkershaw/mangodb';
 import { createGitHubAuthRoutes } from '../../routes/github-auth.js';
-import { createGitHubProjectsAuthRoutes } from '../../routes/github-projects-auth.js';
 import { withResolver } from './lin-3382-resolver-harness.js';
 import { AccountStore } from '../../lib/account-store.js';
 import { AccountWorkspaceStore } from '../../lib/account-workspace-store.js';
@@ -60,10 +59,6 @@ function spyProvider(name) {
     { slug: 'octocat/hello-world', name: 'octocat/hello-world', private: false, installationId: INSTALLATION_ID },
     { slug: 'octocat/new-repo', name: 'octocat/new-repo', private: false, installationId: INSTALLATION_ID },
   ];
-  const boards = [
-    { login: 'octocat', number: 5, title: 'Roadmap', url: 'u', shortDescription: null, closed: false, installationId: INSTALLATION_ID },
-    { login: 'octocat', number: 7, title: 'New Board', url: 'u', shortDescription: null, closed: false, installationId: INSTALLATION_ID },
-  ];
   return {
     calls,
     name,
@@ -79,14 +74,11 @@ function spyProvider(name) {
     },
     listRepos: async () => { calls.push('listRepos'); return repos.map(({ installationId, ...r }) => r); },
     listReboundableRepos: async () => { calls.push('listReboundableRepos'); return repos; },
-    listBoards: async () => { calls.push('listBoards'); return boards.map(({ installationId, ...b }) => b); },
-    listReboundableBoards: async () => { calls.push('listReboundableBoards'); return boards; },
   };
 }
 
 const SURFACES = [
   { basePath: '/auth/github', providerName: 'github', createRoutes: createGitHubAuthRoutes, bodyField: 'repo', newSlug: 'octocat/new-repo', pendingKey: 'githubPending', rebindMapKey: 'repoInstallations' },
-  { basePath: '/auth/github-projects', providerName: 'github-projects', createRoutes: createGitHubProjectsAuthRoutes, bodyField: 'board', newSlug: 'octocat/7', pendingKey: 'githubProjectsPending', rebindMapKey: 'boardInstallations' },
 ];
 
 // The two shapes GitHub can send after a repository-access update:
@@ -563,8 +555,8 @@ describe('LIN-2882 acceptance witness: a GitHub-initiated update return complete
     const linkPath = `${s.basePath}/link`;
     const want = `${s.basePath}?mode=add-source&workspace=acme`;
     const boom = async () => { throw new Error('boom'); };
-    const listReboundable = s.providerName === 'github' ? 'listReboundableRepos' : 'listReboundableBoards';
-    const listChoices = s.providerName === 'github' ? 'listRepos' : 'listBoards';
+    const listReboundable = 'listReboundableRepos';
+    const listChoices = 'listRepos';
     const cbSession = () => makeSession({
       oauthState: 'live',
       oauthIntent: { mode: 'add-source', provider: s.providerName, workspaceUrlKey: 'acme' },

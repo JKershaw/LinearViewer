@@ -1,13 +1,13 @@
 /**
  * Unit tests for LIN-1353 S8+S9: durable preferences (OpenRouter key, features,
  * theme, north star) survive `session.regenerate()` for NON-Linear sign-ins
- * (GitHub App install, GitHub Projects install), and — as a characterization
- * check — the pre-existing workspace-config survival still holds for all three
- * regenerate paths (Linear, GitHub, GitHub Projects) after the accountId re-key.
+ * (GitHub App install), and — as a characterization
+ * check — the pre-existing workspace-config survival still holds for both
+ * regenerate paths (Linear, GitHub) after the accountId re-key.
  *
  * Before LIN-1353, `applyUserPreferencesToSession` was only ever called from
- * routes/auth.js's Linear callback — a GitHub/GitHub Projects fresh sign-in
- * (the ONE branch of each router that calls `session.regenerate()`) silently
+ * routes/auth.js's Linear callback — a GitHub fresh sign-in
+ * (the ONE branch of the router that calls `session.regenerate()`) silently
  * dropped every durable preference. This drives the REAL routers + REAL
  * UserPreferencesStore + REAL account seam (establishAccount) end-to-end.
  *
@@ -21,7 +21,6 @@ import { join } from 'node:path';
 import { MangoClient } from '@jkershaw/mangodb';
 import { createAuthRoutes } from '../../routes/auth.js';
 import { createGitHubAuthRoutes } from '../../routes/github-auth.js';
-import { createGitHubProjectsAuthRoutes } from '../../routes/github-projects-auth.js';
 import { AccountStore } from '../../lib/account-store.js';
 import { AccountWorkspaceStore } from '../../lib/account-workspace-store.js';
 import { UserPreferencesStore } from '../../lib/user-preferences.js';
@@ -85,16 +84,6 @@ function fakeGitHubProvider() {
       token: 'ghs_inst', login: 'octocat', userId: '42', installationId: String(installationId), tokenExpiresAt: '2026-06-25T20:00:00Z',
     }),
     listRepos: async () => ([{ slug: 'octocat/hello-world', name: 'octocat/hello-world', private: false }]),
-  };
-}
-
-function fakeGitHubProjectsProvider() {
-  return {
-    name: 'github-projects',
-    completeInstallation: async (installationId) => ({
-      token: 'ghs_proj_inst', login: 'octocat', userId: '99', installationId: String(installationId), tokenExpiresAt: '2026-06-25T20:00:00Z',
-    }),
-    listBoards: async () => ([{ slug: 'octocat/1', name: 'Roadmap' }]),
   };
 }
 
@@ -164,34 +153,6 @@ describe('durable preferences survive session.regenerate() (LIN-1353 S8+S9)', ()
     assert.strictEqual(session.theme, 'dark');
   });
 
-  test('GitHub Projects install (new-container login): OpenRouter key + features rehydrate onto the fresh session', async () => {
-    const deps = freshDeps();
-    const { establishAccount } = await import('../../lib/account-session.js');
-    const preEstablish = { session: {} };
-    const established = await establishAccount(preEstablish.session, deps.accountStore, deps.accountWorkspaceStore, 'github', 'human-99', {}, 'placeholder-ws');
-    await deps.userPreferencesStore.setOpenRouterApiKey(established.accountId, 'sk-or-v1-projects-survive');
-    await deps.userPreferencesStore.saveUserPreferences(established.accountId, {
-      openRouterApiKey: 'sk-or-v1-projects-survive',
-      northStarByWorkspace: { acme: 'Ship the roadmap' },
-    });
-
-    const router = createGitHubProjectsAuthRoutes({ ...withResolver(), provider: fakeGitHubProjectsProvider(), ...deps });
-    const handler = getHandler(router, 'post', '/auth/github-projects/link');
-    const res = makeRes();
-    const session = makeSession({
-      githubHumanId: 'human-99',
-      githubProjectsPending: { token: 'ghs_proj_inst', mode: 'new', login: 'octocat', userId: '99', installationId: '77', tokenExpiresAt: '2026-06-25T20:00:00Z' },
-      workspaces: [],
-    });
-
-    await handler({ body: { board: 'octocat/1' }, session }, res);
-
-    assert.equal(res.redirectedTo, '/workspace/gh-99/');
-    assert.strictEqual(session.accountId, established.accountId);
-    assert.strictEqual(session.openRouterApiKey, 'sk-or-v1-projects-survive');
-    assert.deepStrictEqual(session.northStarByWorkspace, { acme: 'Ship the roadmap' });
-  });
-
   test('GitHub App install: no stored preferences → rehydrate is a clean no-op (no thrown error, no fabricated fields)', async () => {
     const deps = freshDeps();
     const router = createGitHubAuthRoutes({ ...withResolver(), provider: fakeGitHubProvider(), ...deps });
@@ -212,7 +173,7 @@ describe('durable preferences survive session.regenerate() (LIN-1353 S8+S9)', ()
   // ---------------------------------------------------------------------------
   // Characterization: workspace config (session.workspaces) already survived
   // regenerate via the existing session-blob preserve — must still hold after
-  // the accountId re-key. All three regenerate paths.
+  // the accountId re-key. Both regenerate paths.
   // ---------------------------------------------------------------------------
 
   test('Linear OAuth callback: workspace config survives regenerate', async () => {
@@ -243,23 +204,6 @@ describe('durable preferences survive session.regenerate() (LIN-1353 S8+S9)', ()
 
     assert.strictEqual(session.workspaces.length, 2);
     assert.ok(session.workspaces.some(w => w.id === 'prior-2'));
-  });
-
-  test('GitHub Projects install: workspace config survives regenerate', async () => {
-    const router = createGitHubProjectsAuthRoutes({ ...withResolver(), provider: fakeGitHubProjectsProvider(), ...freshDeps() });
-    const handler = getHandler(router, 'post', '/auth/github-projects/link');
-    const res = makeRes();
-    const priorWs = { id: 'prior-3', name: 'Prior', urlKey: 'prior', accessToken: 'tok' };
-    const session = makeSession({
-      githubHumanId: 'human-99',
-      githubProjectsPending: { token: 'ghs_proj_inst', mode: 'new', login: 'octocat', userId: '99', installationId: '77', tokenExpiresAt: '2026-06-25T20:00:00Z' },
-      workspaces: [priorWs],
-    });
-
-    await handler({ body: { board: 'octocat/1' }, session }, res);
-
-    assert.strictEqual(session.workspaces.length, 2);
-    assert.ok(session.workspaces.some(w => w.id === 'prior-3'));
   });
 
   // ---------------------------------------------------------------------------

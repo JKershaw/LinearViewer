@@ -2,17 +2,17 @@
  * LIN-4682: signing out and starting a sign-in change the session on POST only.
  *
  * The session cookie is `sameSite: 'lax'`, so a top-level GET from another site carries it. `GET /logout` signed a
- * person out, and each sign-in start (`/auth/linear`, `/auth/github`, `/auth/github-projects`, `/auth/jira/oauth`)
+ * person out, and each sign-in start (`/auth/linear`, `/auth/github`, `/auth/jira/oauth`)
  * overwrote `oauthState` and `oauthIntent`, so a plain cross-site link could sign someone out or break a sign-in in
  * progress. Now the work is on POST (a cross-site POST carries no Lax cookie) and the GET writes nothing.
  *
  * What this file proves:
- *   1. GET on each of the five paths, with a session holding a user and a sign-in in progress, leaves the stored
+ *   1. GET on each of the four paths, with a session holding a user and a sign-in in progress, leaves the stored
  *      session byte-identical, redirects nowhere, and answers one form that POSTs to the same path and query.
  *   2. Pressing that form's button does what the old GET did, mode and workspace included (a dropped query would
  *      turn an add-source into a second workspace).
- *   3. No page the app renders draws a link to one of the five (the fast path stays one click).
- *   4. No source file emits a raw link, `location.href =` or a non-307 redirect to one of the five.
+ *   3. No page the app renders draws a link to one of the four (the fast path stays one click).
+ *   4. No source file emits a raw link, `location.href =` or a non-307 redirect to one of the four.
  *
  * Run with: node scripts/run-unit-tests.mjs tests/unit/lin-4682-post-only-paths.test.js
  */
@@ -27,7 +27,6 @@ import session from 'express-session';
 import { createAuthRoutes } from '../../routes/auth.js';
 import { createJiraAuthRoutes } from '../../routes/jira-auth.js';
 import { createGitHubAuthRoutes } from '../../routes/github-auth.js';
-import { createGitHubProjectsAuthRoutes } from '../../routes/github-projects-auth.js';
 import { POST_ONLY_PATHS, isPostOnlyUrl, renderActionControl } from '../../lib/components/post-only.js';
 import { continueActionFor, servePostOnly } from '../../lib/post-only-routes.js';
 import { renderLandingHero } from '../../lib/components/landing-hero.js';
@@ -63,7 +62,7 @@ const fakeProvider = (name, host) => ({
   beginAuth: ({ state }) => `https://${host}/authorize?state=${state}`,
 });
 
-describe('the five session-changing paths, over HTTP (LIN-4682)', () => {
+describe('the four session-changing paths, over HTTP (LIN-4682)', () => {
   let server;
   let base;
   let store;
@@ -80,7 +79,6 @@ describe('the five session-changing paths, over HTTP (LIN-4682)', () => {
     const deps = { ...withResolver(), connectionBackedWritesEnabled: () => false };
     app.use(createAuthRoutes({ ...deps, provider: fakeProvider('linear', 'linear.example'), env: { NODE_ENV: 'test' } }));
     app.use(createGitHubAuthRoutes({ ...deps, provider: fakeProvider('github', 'github.example') }));
-    app.use(createGitHubProjectsAuthRoutes({ ...deps, provider: fakeProvider('github-projects', 'github.example') }));
     app.use(createJiraAuthRoutes({ ...deps, provider: {} }));
     server = app.listen(0, '127.0.0.1');
     await new Promise(resolve => server.once('listening', resolve));
@@ -104,7 +102,6 @@ describe('the five session-changing paths, over HTTP (LIN-4682)', () => {
     { path: '/logout', query: '' },
     { path: '/auth/linear', query: '?mode=add-source&workspace=acme' },
     { path: '/auth/github', query: '?mode=add-source&workspace=acme&heldConnection=1' },
-    { path: '/auth/github-projects', query: '?mode=add-source&workspace=acme' },
     { path: '/auth/jira/oauth', query: '?mode=add-source&workspace=acme' },
   ];
 
@@ -124,7 +121,7 @@ describe('the five session-changing paths, over HTTP (LIN-4682)', () => {
       assert.strictEqual(browser.stored(), before, 'the stored session is byte-identical');
       const forms = [...body.matchAll(/<form method="post" action="([^"]*)"/g)].map(m => m[1].replaceAll('&amp;', '&'));
       assert.deepStrictEqual(forms.filter(isPostOnlyUrl), [`${path}${query}`], 'one form, to the same path and query');
-      assert.ok(!/<a [^>]*href="(\/logout|\/auth\/(linear|github|github-projects|jira\/oauth))["?]/.test(body), 'and no link back to a start');
+      assert.ok(!/<a [^>]*href="(\/logout|\/auth\/(linear|github|jira\/oauth))["?]/.test(body), 'and no link back to a start');
     });
   }
 
@@ -148,7 +145,7 @@ describe('the five session-changing paths, over HTTP (LIN-4682)', () => {
 
   for (const [path, provider, host] of [
     ['/auth/linear', 'linear', 'linear.example'],
-    ['/auth/github-projects', 'github-projects', 'github.example'],
+    ['/auth/github', 'github', 'github.example'],
     ['/auth/jira/oauth', 'jira', 'auth.atlassian.com'],
   ]) {
     test(`the Continue button on ${path} starts the sign-in with the same mode and workspace`, async () => {
@@ -226,7 +223,7 @@ describe('the five session-changing paths, over HTTP (LIN-4682)', () => {
 
   test('a same-origin POST with the headers a browser sends still starts the sign-in and still signs out', async () => {
     const headers = { 'sec-fetch-site': 'same-origin', origin: base };
-    for (const path of ['/auth/linear', '/auth/github', '/auth/github-projects', '/auth/jira/oauth']) {
+    for (const path of ['/auth/linear', '/auth/github', '/auth/jira/oauth']) {
       const res = await fetch(`${base}${path}?mode=new`, { method: 'POST', headers, redirect: 'manual' });
       await res.arrayBuffer();
       assert.strictEqual(res.status, 302, path);
@@ -247,7 +244,7 @@ describe('the five session-changing paths, over HTTP (LIN-4682)', () => {
 });
 
 describe('isPostOnlyUrl, renderActionControl and the Continue action (LIN-4682)', () => {
-  test('names the five paths, with or without a query, and nothing else', () => {
+  test('names the four paths, with or without a query, and nothing else', () => {
     for (const p of POST_ONLY_PATHS) {
       assert.ok(isPostOnlyUrl(p), p);
       assert.ok(isPostOnlyUrl(`${p}?mode=new`), `${p}?…`);
@@ -276,7 +273,7 @@ describe('isPostOnlyUrl, renderActionControl and the Continue action (LIN-4682)'
 });
 
 describe('no rendered page links to a session-changing path (LIN-4682)', () => {
-  const LINK = /<a\b[^>]*\bhref="(\/logout|\/auth\/(?:linear|github|github-projects|jira\/oauth))(?:["?])/;
+  const LINK = /<a\b[^>]*\bhref="(\/logout|\/auth\/(?:linear|github|jira\/oauth))(?:["?])/;
   const saved = {};
   before(() => { for (const [k, v] of Object.entries(ENV)) { saved[k] = process.env[k]; process.env[k] = v; } });
   after(() => { for (const k of Object.keys(ENV)) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; } });
@@ -305,7 +302,7 @@ describe('no rendered page links to a session-changing path (LIN-4682)', () => {
 });
 
 describe('no source emits a link, a location change or a 302 to a session-changing path (LIN-4682)', () => {
-  const PATH = '(?:\\/logout|\\/auth\\/linear|\\/auth\\/github-projects|\\/auth\\/github|\\/auth\\/jira\\/oauth)(?=[\'"`?$])';
+  const PATH = '(?:\\/logout|\\/auth\\/linear|\\/auth\\/github|\\/auth\\/jira\\/oauth)(?=[\'"`?$])';
   const EMIT = [
     new RegExp(`href\\s*=\\s*\\\\?["'\`]${PATH}`),
     new RegExp(`location\\.(?:href\\s*=|assign\\(|replace\\()\\s*["'\`]${PATH}`),

@@ -25,7 +25,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MangoClient } from '@jkershaw/mangodb';
 import { createGitHubAuthRoutes } from '../../routes/github-auth.js';
-import { createGitHubProjectsAuthRoutes } from '../../routes/github-projects-auth.js';
 import { createHeldConnectionRoutes } from '../../routes/held-connection.js';
 import { createJiraAuthRoutes } from '../../routes/jira-auth.js';
 import { createAuthRoutes } from '../../routes/auth.js';
@@ -148,16 +147,6 @@ async function github(world, session, repo = 'octocat/hello-world') {
   await getHandler(router, 'post', '/auth/github/link')({ body: { repo }, session }, res);
   return res;
 }
-async function githubProjects(world, session, repo = 'octocat/7') {
-  const router = createGitHubProjectsAuthRoutes({
-    provider: fakeGithub('github-projects'), accountStore: world.accountStore, accountWorkspaceStore: world.accountWorkspaceStore,
-    connectionStore: world.connectionStore, resolveWorkspaceUrlKey: world.resolve, workspaceStore: world.workspaceStore
-  });
-  const res = makeRes();
-  await getHandler(router, 'post', '/auth/github-projects/link')({ body: { board: repo }, session }, res);
-  return res;
-}
-
 const MYSELF = { accountId: '557058:abc', emailAddress: 'j@example.com', displayName: 'J' };
 const SITE = { cloudId: 'cid-1', url: 'https://acme.atlassian.net', name: 'Acme' };
 const JIRA_W = `jira:${MYSELF.accountId}`;
@@ -218,11 +207,11 @@ const SITES = [
     }
   },
   {
-    site: 'lib/github-install-flow.js:1060 (new container, github-projects mount)', provider: 'github-projects', urlKey: 'gh-42',
+    site: 'lib/github-install-flow.js:1060 (new account container)', provider: 'github', urlKey: 'gh-42',
     async run(world, { conflict }) {
       const accountId = conflict ? await conflictAccounts(world, { provider: 'github', scope: 'human-42' }) : await newAccount(world, { provider: 'github', scope: 'human-42' });
-      const session = makeSession({ githubHumanId: 'human-42', githubProjectsPending: pending({ fresh: false }), accountId, workspaces: [] });
-      return { res: await githubProjects(world, session), session };
+      const session = makeSession({ githubHumanId: 'human-42', githubPending: pending({ fresh: false }), accountId, workspaces: [] });
+      return { res: await github(world, session), session };
     }
   },
   {

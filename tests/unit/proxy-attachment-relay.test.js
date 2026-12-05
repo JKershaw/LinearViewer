@@ -418,7 +418,7 @@ describe('GET /api/proxy/attachments/:id — provider/host-aware auth (LIN-771)'
 // A Linear-hosted asset gets the bearer token ONLY when the resolved
 // workspace's own provider is `linear` — deliberately `linear`-only, never
 // `linear` OR `local`. Every other provider relaying a Linear-hosted asset
-// (local, jira, github, github-projects) gets NO Authorization header: today
+// (local, jira, github) gets NO Authorization header: today
 // those workspaces send their OWN credential to Linear's CDN on every such
 // relay, and stopping that cross-provider credential egress is why this check
 // exists. `local` is used below (rather than jira/github) because it is the

@@ -1,5 +1,5 @@
 // LIN-1503: handleUnauthorizedError's 401/403 gate was provider-blind
-// (`durableRecord?.refreshToken`, Linear-only) — a GitHub/github-projects
+// (`durableRecord?.refreshToken`, Linear-only) — a GitHub-family
 // workspace never has a durable record, so the gate always read false and fell
 // through to unconditional handleWorkspaceRemoval, destroying a recoverable
 // workspace instead of re-minting its credential. This is a source-text pin,
@@ -7,7 +7,7 @@
 // connects to Mongo and calls app.listen() at module load), the same
 // constraint documented in workspace-token-refresh.test.js's Block E and
 // owner-credential-durable-delete-census.test.js. remintActiveCredential's own
-// success/failure behavior for both github/github-projects is already covered
+// success/failure behavior for github is already covered
 // by tests/unit/workspace.test.js (fake-provider unit tests, lines 587-721);
 // this file proves handleUnauthorizedError actually wires that primitive in,
 // with the two independently-scoped try/catches the plan-review's F1 finding

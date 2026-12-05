@@ -12,7 +12,6 @@ import { readSheets, appliedDecls } from '../helpers/css-rules.js';
 import {
   renderJiraLinkForm,
   renderJiraSiteSelectPage,
-  renderGitHubProjectSelectPage,
   renderGitHubRepoSelectPage,
   renderWorkspaceNotFoundPage
 } from '../../lib/render-pages.js';
@@ -76,7 +75,6 @@ test('renderers still emit the hooks the CSS targets', () => {
   assert.match(jira, /login-container/);
 
   assert.match(renderJiraSiteSelectPage([{ id: 'c', name: 'n', url: 'https://x.atlassian.net' }]), /<select[^>]*class="github-repo-select"/);
-  assert.match(renderGitHubProjectSelectPage([{ id: 'b', name: 'B' }]), /<select[^>]*class="github-repo-select"/);
 
   const nf = renderWorkspaceNotFoundPage('nope', [{ urlKey: 'a', name: 'A' }]);
   assert.match(nf, /error-container/);

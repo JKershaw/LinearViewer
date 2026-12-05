@@ -21,7 +21,7 @@ describe('createProviderAuthRouter', () => {
 
   test('every registered provider with a login flow resolves to a router; local to null', () => {
     const names = getAllProviders().map((p) => p.name);
-    assert.deepEqual([...names].sort(), ['github', 'github-projects', 'jira', 'linear', 'local']);
+    assert.deepEqual([...names].sort(), ['github', 'jira', 'linear', 'local']);
     for (const provider of getAllProviders()) {
       const router = createProviderAuthRouter(provider, deps());
       if (provider.name === 'local') assert.equal(router, null);

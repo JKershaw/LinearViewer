@@ -16,27 +16,25 @@ import { getAllProviders, getProvider } from '../../lib/providers/index.js';
 import { renderAllAreas as renderSettingsPage } from '../helpers/render-settings-areas.js';
 
 describe('LIN-2010 provider identity registry — barrel guard', () => {
-  test('the barrel registers exactly the five known providers', () => {
+  test('the barrel registers exactly the four known providers', () => {
     const names = getAllProviders().map((p) => p.name).sort();
-    assert.deepEqual(names, ['github', 'github-projects', 'jira', 'linear', 'local']);
-    assert.equal(getAllProviders().length, 5);
+    assert.deepEqual(names, ['github', 'jira', 'linear', 'local']);
+    assert.equal(getAllProviders().length, 4);
   });
 });
 
 describe('LIN-2010 provider identity registry — step-3 declarations (beat 2)', () => {
-  test('github and github-projects share the identical addProvider.configPredicate reference (F1)', () => {
+  test('github declares an addProvider.configPredicate function (F1)', () => {
     const github = getProvider('github');
-    const githubProjects = getProvider('github-projects');
     assert.equal(typeof github.addProvider.configPredicate, 'function');
-    assert.equal(github.addProvider.configPredicate, githubProjects.addProvider.configPredicate);
   });
 
   test('local declares no addProvider — its onboarding door is POST /workspace/new, not /providers/add', () => {
     assert.equal(getProvider('local').addProvider, null);
   });
 
-  test('github-projects declares no entryCta — a declared absence, not derived from capability', () => {
-    assert.equal(getProvider('github-projects').entryCta, null);
+  test('local declares no entryCta — a declared absence, not derived from capability', () => {
+    assert.equal(getProvider('local').entryCta, null);
   });
 });
 
@@ -50,7 +48,7 @@ describe('LIN-2010 provider identity registry — step 8 (beat 4)', () => {
       .filter((p) => p.landingCatalogue)
       .sort((a, b) => a.landingCatalogue.order - b.landingCatalogue.order)
       .map((p) => p.ui.displayName);
-    assert.deepEqual(names, ['Linear', 'GitHub Issues', 'GitHub Projects', 'Jira', 'Local']);
+    assert.deepEqual(names, ['Linear', 'GitHub Issues', 'Jira', 'Local']);
   });
 
   test('the Settings add-row sequence is pinned (carried correction N3) — derived from barrel import order, otherwise unpinned', () => {
@@ -61,7 +59,7 @@ describe('LIN-2010 provider identity registry — step 8 (beat 4)', () => {
     const rows = [...html.matchAll(/data-testid="settings-provider-add-([a-z-]+)"/g)]
       .map((m) => m[1])
       .filter((name) => !name.startsWith('hint-') && !name.startsWith('btn'));
-    assert.deepEqual(rows, ['linear', 'github', 'github-projects', 'jira']);
+    assert.deepEqual(rows, ['linear', 'github', 'jira']);
     assert.ok(!rows.includes('local'), 'local must never appear in the add-row set');
   });
 

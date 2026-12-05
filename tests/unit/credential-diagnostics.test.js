@@ -62,7 +62,8 @@ describe('describeCredentialShape', () => {
   test('names each provider call scope', () => {
     assert.equal(describeCredentialShape('tok'), 'bare-token');
     assert.equal(describeCredentialShape({ token: 't', repo: 'o/r' }), 'github');
-    assert.equal(describeCredentialShape({ token: 't', scope: 'b' }), 'github-projects');
+    // `{token, scope}` was the GitHub board provider's shape, removed by LIN-4696: no provider expects it now.
+    assert.equal(describeCredentialShape({ token: 't', scope: 'b' }), 'unrecognised-object');
     assert.equal(describeCredentialShape({ email: 'e', apiToken: 't', site: 's' }), 'jira-basic');
     assert.equal(describeCredentialShape({ authType: 'oauth', accessToken: 't', cloudId: 'c' }), 'jira-oauth');
   });
@@ -87,7 +88,6 @@ describe('detectShapeMismatch', () => {
     assert.equal(detectShapeMismatch('linear', 'tok'), false);
     assert.equal(detectShapeMismatch('local', 'tok'), false);
     assert.equal(detectShapeMismatch('github', { token: 't', repo: 'o/r' }), false);
-    assert.equal(detectShapeMismatch('github-projects', { token: 't', scope: 'b' }), false);
   });
 
   test('an absent provider defaults to linear, matching normalizeProviderName', () => {

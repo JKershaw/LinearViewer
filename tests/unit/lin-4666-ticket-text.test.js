@@ -7,7 +7,7 @@
  * strips `**Subtasks:**` lines. Before this ticket it ran over the ticket's own text too. The witnesses:
  *
  *   - canary: a ticket whose every quoted field carries those shapes renders each field unchanged, for every
- *     STAGE_KINDS kind (fresh and fix round), the router and a custom prompt, under the Jira, GitHub, GitHub Projects
+ *     STAGE_KINDS kind (fresh and fix round), the router and a custom prompt, under the Jira, GitHub
  *     and local `ui`; the skeleton is shaped exactly as it is for a ticket whose text carries none of them;
  *   - forged token: ticket text holding the seam's marker characters around a hex body comes back as itself with the
  *     markers stripped, never decoded to another string;
@@ -31,7 +31,6 @@ import { buildTaskChatMessages } from '../../lib/prompts/task-chat-template.js';
 import { buildAutopilotKickoff } from '../../lib/prompts/autopilot-kickoff.js';
 import { JiraProvider } from '../../lib/providers/jira/index.js';
 import { GitHubProvider } from '../../lib/providers/github/index.js';
-import { GitHubProjectsProvider } from '../../lib/providers/github-projects/index.js';
 import { LocalProvider } from '../../lib/providers/local/index.js';
 import { LinearProvider } from '../../lib/providers/linear/index.js';
 
@@ -46,7 +45,6 @@ const PROVIDERS = {
   Linear: new LinearProvider().ui,
   Jira: new JiraProvider().ui,
   GitHub: new GitHubProvider().ui,
-  'GitHub Projects': new GitHubProjectsProvider().ui,
   Local: new LocalProvider().ui
 };
 const NON_LINEAR = Object.keys(PROVIDERS).filter(p => p !== 'Linear');
@@ -63,7 +61,7 @@ const tag = (field, n) => `[[${field}:${n}]]`;
 // The shapes the capability pass rewrites: the tracker name, the status wording, the " in <tracker>" suffix, a
 // `**Subtasks:**` line, a `## Workflow` heading and a numbered write step.
 const CANARY_LINES = (f) => [
-  `${tag(f, 1)} Linear says status to "Done" in GitHub Issues in GitHub Projects in Jira`,
+  `${tag(f, 1)} Linear says status to "Done" in GitHub Issues in Jira`,
   `**Subtasks:** x ${tag(f, 2)}`,
   `## Workflow ${tag(f, 3)}`,
   `1. **Start**: Set it status to "In Progress" in Linear ${tag(f, 4)}`

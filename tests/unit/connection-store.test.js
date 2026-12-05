@@ -122,12 +122,12 @@ describe('connection-store', () => {
     assert.strictEqual(store._id('acct-1', undefined, 'org-1'), 'acct-1::linear::org-1');
     assert.strictEqual(store._id('acct-1', 'linear', 'org-1'), 'acct-1::linear::org-1');
 
-    // A real provider string (including github-projects) round-trips verbatim.
+    // A real provider string round-trips verbatim.
     const accountId = randomUUID();
-    await store.put(accountId, 'github-projects', 'install-1', { installationId: 'install-1', token: 'x' });
-    const fetched = await store.readConnectionByParts(accountId, 'github-projects', 'install-1');
-    assert.strictEqual(fetched._id, `${accountId}::github-projects::install-1`);
-    assert.strictEqual(fetched.provider, 'github-projects');
+    await store.put(accountId, 'github', 'install-1', { installationId: 'install-1', token: 'x' });
+    const fetched = await store.readConnectionByParts(accountId, 'github', 'install-1');
+    assert.strictEqual(fetched._id, `${accountId}::github::install-1`);
+    assert.strictEqual(fetched.provider, 'github');
   });
 
   // CS6 — explicit credential-field whitelist
@@ -200,14 +200,6 @@ describe('unitIdForBinding', () => {
     assert.strictEqual(
       unitIdForBinding({ provider: 'github', credentials: { installationId: 'install-7' } }),
       'install-7'
-    );
-  });
-
-  // UI2
-  test('github-projects uses the installation id', () => {
-    assert.strictEqual(
-      unitIdForBinding({ provider: 'github-projects', credentials: { installationId: 'install-8' } }),
-      'install-8'
     );
   });
 

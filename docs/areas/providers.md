@@ -7,14 +7,13 @@
   nothing reads it. (LIN-4450, LIN-4502.)
 - Compare renderings, never ADF. Jira stamps `localId` and similar attributes on ordinary saves,
   and `adfToMarkdown` ignores them, so a hash of the ADF reads every human save as an edit. (LIN-4450.)
-- The Jira fake proves only the provider's own logic. It stores whatever it is handed and
-  never normalises ADF, so it cannot show what live Jira keeps. A claim about live behaviour
+- The Jira fake stores what it is handed and never normalises ADF: a claim about live Jira
   needs a live check. (LIN-4450.)
 - A field `_toCanonicalIssue` reads must also be in `JIRA_ISSUE_FIELDS`: a JQL search returns only
   the fields it asks for. The Jira fake's searches now answer the same way, so a test seeding a field
   the search does not request sees it absent. (LIN-4641, `lib/providers/jira/fake-client.js` `searchResultIssue`.)
 - A provider that sets `priorityLabel` reads the names from `PRIORITY_LABELS` in
-  `lib/providers/models.js`, the same copy Home and the edit forms read. Do not add another list.
+  `lib/providers/models.js`, the one list Home and the edit forms read.
   A provider with its own priority scale maps onto the 0-4 number, and the name follows from it.
   (LIN-4641, `jiraPriorityToHarbour`.)
 - A Jira create chooses the epic field from its own project's create screen, never from the
@@ -23,10 +22,9 @@
   from this screen, and writing it there is a 400 after the issue is half-filed. (LIN-4451,
   `lib/providers/jira/index.js` `_epicCreateField`.)
 - The create metadata is read fresh on every create, with no cache. It is filtered by the
-  caller's own permissions, and a cache keyed on the site cannot tell two callers apart. Creates
-  are infrequent, so the round trips cost little. (LIN-4451, `createIssue` in the same file.)
+  caller's own permissions, and a cache keyed on the site cannot tell two callers apart. (LIN-4451, `createIssue` in the same file.)
 - A create that fails after the issue exists is a PartialWriteError telling the caller not to
-  retry. A retry would file a duplicate. A failed confirmation re-read is where this applies. Every create lane (proxy, session, feedback) maps it through
+  retry. A retry would file a duplicate. Every create lane (proxy, session, feedback) maps it through
   `lib/partial-write-error.js` `partialWriteEnvelope`: `retryable:false`, answered 500. A lane
   that does not map it answers a bare 500 that hides the landed issue. (LIN-4451, LIN-4452.)
 - A comment's author is the provider's tracker user id, mapped onto the comment as `authorId` on list and create (Linear
@@ -36,8 +34,7 @@
   person's. (LIN-4535.)
 - A provider whose comment create takes a client-chosen id declares `clientCommentIds` (Linear, checked by introspecting
   `CommentCreateInput`). Harbour then records the id in the ledger before it posts, so a lost record can never let the
-  ingest re-decide its author from the tracker (lib/harbour-comment-post.js, which settles it at the post from the
-  sending credential, LIN-4548). Check the tracker's schema before declaring it. (LIN-4535.)
+  ingest re-decide its author from the tracker (lib/harbour-comment-post.js, LIN-4548). Check the tracker's schema before declaring it. (LIN-4535.)
 - The dispatch seat reads the ticket's comments through the provider (lib/dispatch-factory.js). A test that dispatches
   with a Linear token other than the hermetic one must install the transport (`setLinearFetchImpl`, lib/linear-fetch.js),
   or the read reaches api.linear.app and the hermetic watcher fails CI. (LIN-4535.)
@@ -45,7 +42,7 @@
   reads of one issue go through its `_getIssueOrNull`; test them with a throwing stub. (LIN-4645, LIN-3092.)
 - A relation's `type` reads source to target in both lists (Linear's model): "B blocks A" is an inverse `blocks` on A
   with `issue: B`. So a Jira link takes its type's OUTWARD phrase on either side, never the inward one, which would
-  reverse it on an inverse relation (the LIN-4645 plan's own example did). `jiraIssueLinks` in
+  reverse it on an inverse relation. `jiraIssueLinks` in
   `lib/providers/jira/index.js` is the one mapper. (LIN-4645.)
 - A Jira read narrowed to one person after the fact misses their older tasks: the site-wide passes keep only the newest
   200. `_epicsForProjects` adds a `mine` pass (`assignee = currentUser()`, open only) so their own are read in full. A
@@ -63,3 +60,6 @@
 - GitHub's issue list includes pull requests: judge `hasNextPage` by the raw page, before the PR filter. Bad
   input throws `ProviderInputError` (400), missing config `ProviderConfigError` (500), never a 503, which marks the
   credential suspect. (LIN-3092.)
+- A removed provider's name stays on stored rows. `isRegisteredProvider` (`lib/providers/registry.js`) is the one
+  test, never a list of retired names: an unregistered name never opens (lost list, Reconnect line), and
+  `getProviderForWorkspace` falls back to Linear only when no provider is named. (LIN-4696.)

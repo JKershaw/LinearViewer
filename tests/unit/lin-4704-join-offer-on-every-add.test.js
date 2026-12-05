@@ -19,7 +19,7 @@
  *      skips the shared responder fails here.
  *
  * The returning-container arms (Jira and GitHub) are pinned in their own files beside the existing conflict tests:
- * tests/unit/lin-1890-jira-entry-layer.test.js, tests/unit/github-auth.test.js, tests/unit/github-projects-auth.test.js.
+ * tests/unit/lin-1890-jira-entry-layer.test.js, tests/unit/github-auth.test.js.
  *
  * Run with: node scripts/run-unit-tests.mjs tests/unit/lin-4704-join-offer-on-every-add.test.js
  */
