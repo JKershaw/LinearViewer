@@ -449,7 +449,10 @@ export function createEmailAuthRoutes({
     let kept = null;
     if (revokeUrlKey && connectionStore && workspaceRestore) {
       const read = await workspaceRestore.readAccountWorkspaces(accountId);
-      if (read.ok) kept = read.restorable.find(w => w.urlKey === revokeUrlKey) || null;
+      // An unreadable account is not "names nothing": marking the edge now would leave the Connection referent with
+      // no later read that names it. Refuse before changing anything, like the mark's own failure below.
+      if (!read.ok) return res.status(500).send('Could not dismiss it. Nothing was changed; please try again.');
+      kept = read.restorable.find(w => w.urlKey === revokeUrlKey) || null;
     }
     if (markId && accountWorkspaceStore) {
       try {

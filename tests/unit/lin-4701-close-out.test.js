@@ -34,6 +34,7 @@ import { ProxyTokenStore } from '../../lib/proxy-tokens.js';
 import { DispatchTokenStore } from '../../lib/dispatch-tokens.js';
 import { TaskShareStore } from '../../lib/task-share-store.js';
 import * as ws from '../../lib/workspace.js';
+import { workspaceTokenCacheKey } from '../../lib/workspace-token-cache.js';
 
 const SAME_ORIGIN = { headers: { 'Sec-Fetch-Site': 'same-origin' } };
 const HOUR = 3600_000;
@@ -69,13 +70,25 @@ async function signInByEmail(harness, email) {
 
 describe('LIN-4701 close-out: Dismiss ends what the person made for the workspace (finding-e87fdc3c)', () => {
   let harness, proxy, dispatch, shares;
+  const evicted = [];
+  const restoreRead = { fail: false };
   before(async () => {
     // The revoker is built over real stores on the harness's own database, as server.js builds it; the harness mounts
     // the real email routes with it.
     let revoker;
     harness = await startEmailAuthHarness({
       restore: true,
-      emailRoutes: { revokeWorkspaceArtifacts: (args) => revoker.revoke(args) },
+      emailRoutes: {
+        revokeWorkspaceArtifacts: (args) => revoker.revoke(args),
+        // The cache eviction, recorded: every key evicted, in order.
+        evictWorkspaceToken: (key) => evicted.push(key),
+        // The harness's own restore, with a switch that makes the account read fail.
+        workspaceRestore: new Proxy({}, {
+          get: (_t, prop) => (prop === 'readAccountWorkspaces' && restoreRead.fail
+            ? () => Promise.resolve({ ok: false })
+            : (...args) => harness.stores.workspaceRestore[prop](...args)),
+        }),
+      },
       mount: (app) => {
         // A harness-only stand-in for the credential failure that puts a workspace on the lost list.
         app.post('/__test/lose-workspace', async (req, res) => {
@@ -125,9 +138,12 @@ describe('LIN-4701 close-out: Dismiss ends what the person made for the workspac
       assert.ok(await s.connectionStore.readConnectionById(connectionId), 'precondition: the Connection is kept');
       assert.ok(await proxy.validateToken(token.token), 'precondition: the key still resolves');
 
+      evicted.length = 0;
       const dismissed = await browser.post('/account/workspaces/dismiss', { workspaceId, urlKey }, SAME_ORIGIN);
       assert.equal(dismissed.status, 302);
 
+      assert.ok(evicted.includes(workspaceTokenCacheKey(urlKey, A)) && evicted.includes(workspaceTokenCacheKey(urlKey)),
+        `the cached token is evicted under both keys of the pair: ${JSON.stringify(evicted)}`);
       assert.equal(await proxy.validateToken(token.token), null, 'the proxy token no longer resolves');
       assert.equal(await dispatch.validateToken(dispatchToken.token), null, 'nor does the Simple Dispatcher key');
       assert.ok(await proxy.validateToken(other.token), "another workspace's key is untouched");
@@ -142,6 +158,38 @@ describe('LIN-4701 close-out: Dismiss ends what the person made for the workspac
       assert.deepEqual(ws.lostWorkspaces(await sessionOf(browser)), [], 'and it leaves the lost list');
     });
   }
+
+  test('an unreadable account refuses before the mark: 500, the edge is not marked, nothing is revoked, the lost entry stays', async () => {
+    const s = harness.stores;
+    const email = 'co-dismiss-unreadable@x.io';
+    const A = await emailAccount(s, email);
+    const { workspaceId, connectionId } = await seedConnectionWorkspace(s, A, { provider: 'linear', urlKey: 'co-unreadable', scope: 'org-u', unitId: 'org-u' });
+    const browser = await signInByEmail(harness, email);
+    const token = await proxy.createToken('co-unreadable', { label: 'mine', createdBy: A, scope: 'readWrite' });
+    await browser.post('/__test/lose-workspace', { workspaceId });
+
+    evicted.length = 0;
+    restoreRead.fail = true;
+    let refused;
+    try {
+      refused = await browser.post('/account/workspaces/dismiss', { workspaceId, urlKey: 'co-unreadable' }, SAME_ORIGIN);
+    } finally {
+      restoreRead.fail = false;
+    }
+    assert.equal(refused.status, 500);
+    assert.match(refused.text, /Nothing was changed; please try again\./);
+    const edge = (await s.accountWorkspaceStore.listEdgesForAccounts([A])).find(e => e.workspaceId === workspaceId);
+    assert.ok(edge && !edge.removedAt, 'the edge is NOT marked removed');
+    assert.ok(await s.connectionStore.readConnectionById(connectionId), 'the Connection is untouched');
+    assert.ok(await proxy.validateToken(token.token), 'the key still resolves');
+    assert.deepEqual(evicted, [], 'nothing evicted');
+    assert.deepEqual(ws.lostWorkspaces(await sessionOf(browser)).map(e => e.urlKey), ['co-unreadable'], 'still on the lost list, so the person can try again');
+
+    // And the retry, once the account reads again, completes the Dismiss.
+    const retried = await browser.post('/account/workspaces/dismiss', { workspaceId, urlKey: 'co-unreadable' }, SAME_ORIGIN);
+    assert.equal(retried.status, 302);
+    assert.equal(await s.connectionStore.readConnectionById(connectionId), null, 'the retry releases the Connection');
+  });
 });
 
 // ---------------------------------------------------------------------------------------------------------------
