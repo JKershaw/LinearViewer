@@ -42,3 +42,7 @@ Area notes for `wiring` in the registry. Format and rules: README.md.
   "address from a forwarded header" was true and proved nothing: a count one short still reads one. Prove a key against
   Railway's HTTP-log `srcIp` or the once-a-process `X-Real-IP` line, never from code; a test app sets `PROXY_HOPS` and
   sends `viaRailway` (`tests/fixtures/railway-edge.js`).
+- "Me" on the assignee filter has one rule, `canFilterByMeFor` and `resolveAssigneeSelection` in `server.js`. Declaring
+  `viewer` on a provider turns Me on there unless the provider says its viewer is not the signed-in person. Jira's is the
+  credential holder, so Me is the stored sign-in name only (LIN-4644). GitHub's is the App's bot, which declares
+  `viewerIsSignedInPerson: false`, so it offers no Me (LIN-3092; only an E2E caught the bot as Me).

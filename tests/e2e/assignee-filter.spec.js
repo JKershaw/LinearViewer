@@ -229,13 +229,14 @@ test.describe('LIN-4643 — the assignee choice is remembered', () => {
   });
 });
 
-// LIN-2529 AC2: a second spec on a NON-viewer-capable provider, confirming the
+// LIN-2529 AC2: a second spec on a provider that offers no Me, confirming the
 // `me` row is absent — proving the absence is gated on canFilterByMe, not on
 // an empty assignees list (GitHub issue #1 carries assignee: {login:'octocat'},
 // which the provider maps to canonical assignee.name — so `availableAssignees`
-// is genuinely non-empty here; only `me` (provider.supports('viewer') === false
-// for github) is gated off).
-test.describe('LIN-2529 — `me` row absent on a non-`viewer`-capable provider (GitHub)', () => {
+// is genuinely non-empty here; only `me` is gated off). Since LIN-3092 GitHub
+// supports viewer, but its viewer is the App's bot (viewerIsSignedInPerson:
+// false), so canFilterByMeFor still offers no Me.
+test.describe('LIN-2529 — `me` row absent on a provider whose viewer is not a person (GitHub)', () => {
   test('the assignee selector renders with real data but no `me` row', async ({ page }) => {
     await seedGitHubWorkspace(page);
     await page.goto(githubDashboardUrl());

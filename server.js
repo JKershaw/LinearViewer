@@ -3951,6 +3951,9 @@ async function resolveAssigneeSelection(req, provider, scope, rawAssignee = req.
   }
 
   if (rawAssignee === 'me') {
+    if (viewerIsNotAPerson(provider)) {
+      return { selectedAssignee: 'all', resolvedAssigneeName: null };
+    }
     const storedNameOnly = meIsStoredNameOnly(provider);
     if (!storedNameOnly && !provider.supports('viewer')) {
       return { selectedAssignee: 'all', resolvedAssigneeName: null };
@@ -3991,10 +3994,18 @@ function meIsStoredNameOnly(provider) {
   return provider?.name === 'jira';
 }
 
+// LIN-3092: a provider whose viewer() answers for an app, not a person (GitHub: the App's bot account Harbour writes as,
+// declared by `viewerIsSignedInPerson: false`), never offers or resolves Me, stored name or not. GitHub had no viewer
+// before LIN-3092 and so offered no Me; declaring one for the agent API must not turn a bot into anyone's Me.
+function viewerIsNotAPerson(provider) {
+  return provider?.viewerIsSignedInPerson === false;
+}
+
 // LIN-4644: whether the assignee filter offers a Me row. Home, /backlog and the post-401 refresh all ask here, so the
 // refresh offers the same Me the page did. On Jira the row is offered exactly when it can be honoured (a stored name for
 // the signed-in account); an account with none (signed in before LIN-4493) gets no row until its next sign-in.
 async function canFilterByMeFor(req, provider) {
+  if (viewerIsNotAPerson(provider)) return false;
   if (!meIsStoredNameOnly(provider)) return provider.supports('viewer');
   return Boolean(await storedPersonNameOf(req));
 }

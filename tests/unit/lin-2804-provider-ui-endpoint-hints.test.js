@@ -15,8 +15,8 @@
  *     the same call site tests/unit/lin-2353-feedback-triage-provider-ui.test.js
  *     already covers for `providerDisplayName`.
  *
- * Both idioms are asserted against a GitHub-shaped fake (issueDetail/relations
- * both false) and a Linear-shaped fake (both true, byte-identical to the
+ * Both idioms are asserted against a GitHub-Projects-shaped fake (issueDetail/relations
+ * both false; GitHub Issues implements issueDetail since LIN-3092) and a Linear-shaped fake (both true, byte-identical to the
  * default/omitted path) so a route that fails to thread `providerUi` degrades
  * to "advertise everything" (today's behavior), never a crash.
  */
@@ -33,10 +33,10 @@ import { registerProvider } from '../../lib/providers/registry.js';
 // route more than its 5-per-window budget.
 process.env.NODE_ENV = 'test';
 
-function githubShapedProvider(name) {
+function projectsShapedProvider(name) {
   return {
     name,
-    ui: { issueDetail: false, relations: false, displayName: 'GitHub Issues' },
+    ui: { issueDetail: false, relations: false, displayName: 'GitHub Projects' },
     supports: (m) => m === 'fetchIssueContext',
     async fetchIssueContext() {
       return { issue: { id: 'i1', identifier: 'GH-42', title: 'Fix the thing' }, project: null, comments: [], children: [] };
@@ -108,7 +108,7 @@ async function postKickoff(app, body) {
 describe('LIN-2804 — request-scoped idiom (req.resolvedProvider.ui via POST /api/proxy/autopilot/kickoff)', () => {
   test('a GitHub-backed scoped kickoff omits /issues/{id} and /relations from the dispatched prompt', async () => {
     const dispatch = capturingDispatchStore();
-    const app = buildKickoffApp({ provider: githubShapedProvider('lin2804-gh-kickoff'), dispatchQueueStore: dispatch });
+    const app = buildKickoffApp({ provider: projectsShapedProvider('lin2804-gh-kickoff'), dispatchQueueStore: dispatch });
 
     const { status } = await postKickoff(app, { issueIdentifier: 'GH-42' });
 
@@ -227,7 +227,7 @@ function feedbackCapableProvider(name, ui) {
 
 describe('LIN-2804 — workspace-scoped idiom (getProvider(workspace.provider)?.ui via feedback-triage dispatch)', () => {
   test('a GitHub-backed workspace queues a triage prompt whose appended preamble omits /issues/{id} and /relations', async () => {
-    const provider = feedbackCapableProvider('lin2804-gh-triage', { issueDetail: false, relations: false, displayName: 'GitHub Issues' });
+    const provider = feedbackCapableProvider('lin2804-gh-triage', { issueDetail: false, relations: false, displayName: 'GitHub Projects' });
     const dispatch = capturingWorkspaceDispatchStore();
     const app = buildFeedbackApp({ provider, dispatchQueueStore: dispatch });
 
@@ -290,22 +290,22 @@ describe('LIN-2804 — workspace-scoped idiom (getProvider(workspace.provider)?.
 // TODAY'S documented boundary (not the fix) so a future change to either
 // direction is visible rather than silently inherited.
 describe('LIN-2804 review Finding 2 — unscoped/goal-only dispatch renders full-capability hints regardless of the workspace provider (documented, deliberate boundary)', () => {
-  test('a goal-only POST /api/proxy/autopilot/kickoff on a GitHub-shaped workspace still renders the /issues/{id} verify hint (no capability resolved)', async () => {
+  test('a goal-only POST /api/proxy/autopilot/kickoff on a GitHub-Projects-shaped workspace still renders the /issues/{id} verify hint (no capability resolved)', async () => {
     const dispatch = capturingDispatchStore();
-    const app = buildKickoffApp({ provider: githubShapedProvider('lin2804-gh-goal-kickoff'), dispatchQueueStore: dispatch });
+    const app = buildKickoffApp({ provider: projectsShapedProvider('lin2804-gh-goal-kickoff'), dispatchQueueStore: dispatch });
 
     const { status } = await postKickoff(app, { goal: 'walk the stack' });
 
     assert.strictEqual(status, 201);
     assert.strictEqual(dispatch.items.length, 1);
     const { prompt } = dispatch.items[0].item;
-    assert.ok(/verify `GET \/issues\/\{id\}`/.test(prompt), 'documented gap: unscoped kickoff still advertises /issues/{id} on a GitHub-shaped workspace');
+    assert.ok(/verify `GET \/issues\/\{id\}`/.test(prompt), 'documented gap: unscoped kickoff still advertises /issues/{id} on a GitHub-Projects-shaped workspace');
     assert.ok(prompt.includes('e.g. GET') && prompt.includes('/issues/{id})'), 'documented gap: preamble generic discovery still names /issues/{id} too');
   });
 
-  test('a scoped kickoff on the same GitHub-shaped workspace DOES gate the hint — contrast case proving the gap is specific to the unscoped lane', async () => {
+  test('a scoped kickoff on the same GitHub-Projects-shaped workspace DOES gate the hint — contrast case proving the gap is specific to the unscoped lane', async () => {
     const dispatch = capturingDispatchStore();
-    const app = buildKickoffApp({ provider: githubShapedProvider('lin2804-gh-contrast-kickoff'), dispatchQueueStore: dispatch });
+    const app = buildKickoffApp({ provider: projectsShapedProvider('lin2804-gh-contrast-kickoff'), dispatchQueueStore: dispatch });
 
     const { status } = await postKickoff(app, { issueIdentifier: 'GH-42' });
 

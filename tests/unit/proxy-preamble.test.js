@@ -303,7 +303,7 @@ describe('buildProxyContextPreamble token-delivery modes (LIN-1155)', () => {
         assert.ok(out.includes('update the workspace as you work (status, labels)'), 'the update-workspace close survives with no read-hint clause attached');
       });
 
-      test('issueDetail: false, search: true (e.g. GitHub) — /search fallback still offered', () => {
+      test('issueDetail: false, search: true (no shipped provider since LIN-3092; the gate\'s contrast case) — /search fallback still offered', () => {
         const out = buildProxyContextPreamble({ baseUrl: 'https://host', token: 'TOK123', issueIdentifier: 'LIN-42', providerUi: { issueDetail: false, relations: false, search: true } });
         assert.ok(out.includes('/api/proxy/search?q=… to find related tasks by text'), 'search alternative present when the provider actually supports it');
       });

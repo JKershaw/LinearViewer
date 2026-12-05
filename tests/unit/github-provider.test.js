@@ -105,8 +105,8 @@ describe('GitHubProvider capability profile (LIN-178)', () => {
       comments: true,     // fetchIssueComments implemented
       inlineCreate: true, // supports('createIssue') (LIN-1552)
       inlineEdit: true,   // supports('updateIssue') (LIN-1552)
-      issueDetail: false, // supports('issueDetail') false — no issueDetail() method (LIN-2804)
-      relations: false,   // supports('relations') false — no relations() method (LIN-2804)
+      issueDetail: true,  // supports('issueDetail') — GitHub implements issueDetail() (LIN-3092)
+      relations: false,   // supports('relations') false — no relations() method (LIN-2804; LIN-3092 gap list)
       search: true,       // supports('search') — GitHub implements search() (LIN-2804 review Finding 1)
       estimates: false,   // no estimate field
       subtasks: false,    // no hierarchy
@@ -128,7 +128,7 @@ describe('GitHubProvider capability profile (LIN-178)', () => {
     }
   });
 
-  test('leaves createRelation declined (GitHub has no native typed relations)', () => {
+  test('leaves createRelation declined (the App\'s access to sub-issues/dependencies is unverified, LIN-3092)', () => {
     assert.equal(provider.supports('createRelation'), false);
     assert.throws(() => provider.createRelation(), NotImplementedError);
   });

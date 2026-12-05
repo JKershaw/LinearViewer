@@ -728,7 +728,7 @@ Response:
 #### List Issues
 
 ```
-GET /api/proxy/issues?teamId={uuid}&limit={n}&after={cursor}
+GET /api/proxy/issues?teamId={uuid}&limit={n}&after={cursor}&state={state}
 ```
 
 | Parameter | Type | Required | Description |
@@ -736,6 +736,9 @@ GET /api/proxy/issues?teamId={uuid}&limit={n}&after={cursor}
 | `teamId` | UUID | No | Filter by team |
 | `limit` | int | No | Max results (1-250, default 50) |
 | `after` | string | No | Opaque page cursor — pass the previous response's `pageInfo.endCursor` to fetch the next page. Alias: `cursor`. |
+| `state` | string | No | GitHub-backed only (LIN-3092): `open` (default), `closed` or `all`, so closed issues (finished work) can be read. Another value is `400`; so is `state` on a provider that cannot filter by it, never a silently dropped filter. |
+
+**GitHub-backed workspaces (LIN-3092).** A page holds at most 100 issues, whatever `limit` says, and the page size travels in the cursor. Pull requests are left out, so a page can be short or even empty while `hasNextPage` is still `true`: page on `hasNextPage`, never on the count. `teamId` is a `400` (GitHub has no teams). A cursor the provider did not mint is a `400` with `code: INVALID_INPUT`.
 
 Response includes pagination:
 ```json
@@ -806,6 +809,10 @@ GET /api/proxy/issues/{issueId}
 `issueId` can be a UUID or identifier (e.g., `LIN-123`).
 
 Response includes full context: description, comments, children, parent, relations, cycle, and labels.
+
+**GitHub-backed workspaces (LIN-3092).** `issueId` is the issue number, sent as `12` or `%2312` (a literal `#` in a URL is a fragment and never reaches the server). Open and closed issues both read; a pull request number is `404`. Every comment is read, oldest first, each with `user: { id, name }` (the GitHub user id and login); a list cut at its 1,000 bound is named in `truncated.comments`. `parent`, `children`, `relations` and `inverseRelations` are empty: Harbour does not read GitHub sub-issues or dependencies yet, and `GET /issues/{id}/relations` answers `422 CAPABILITY_NOT_SUPPORTED`, so the empty lists do not mean "none". `GET /projects` lists the repo's open milestones (the `id` is the number `POST /issues` takes as `projectId`), and `GET /me` is the GitHub App's bot account Harbour writes as (`name` its login, `email` null), which needs `GITHUB_APP_SLUG` set on the server (unset: `500` with `code: PROVIDER_NOT_CONFIGURED`).
+
+Still not available on GitHub-backed workspaces, each answering `422 CAPABILITY_NOT_SUPPORTED`: relations (read, create, delete; whether the App's installation token can call GitHub's sub-issue and dependency APIs is unverified), comment edit and delete, cycles (GitHub has none; milestones are the projects), and attachment upload (GitHub has no public upload API).
 
 ```json
 {
@@ -2226,6 +2233,22 @@ Response:
 ```json
 { "success": true }
 ```
+
+#### Create Label
+
+```
+POST /api/proxy/labels
+Content-Type: application/json
+
+{ "name": "triage", "color": "a2eeef", "description": "Needs a first look" }
+```
+
+Creates a label in the workspace's catalog (LIN-3092), so a workspace can be set up without a visit to the tracker. GitHub-backed workspaces implement it; others answer `422 CAPABILITY_NOT_SUPPORTED`.
+
+- `name` is required, trimmed, at most 50 characters. `color` is optional, 6 hex digits, a leading `#` accepted and stripped. `description` is optional, at most 100 characters. A present field that fails its check is a `400`, never skipped.
+- `201 { "success": true, "label": { "id": "triage", "name": "triage", "color": "a2eeef" } }`, the shape `GET /labels` lists, so the `id` goes straight into Add Label below.
+- A name the catalog already has (case-insensitive on GitHub) is `409 { "error": "...", "code": "LABEL_EXISTS", "label": "triage" }`; nothing is changed.
+- The write names no ticket, so its operation `createLabel` is in no stage's restricted allowance and not in a copied prompt's ticket-bound one: those tokens get `403`. An unrestricted token or a dispatched `work` run may create labels.
 
 #### Add Label
 
