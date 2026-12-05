@@ -68,6 +68,9 @@ const FRAMED = [
   { key: 'runner' },
   // LIN-4568 (piece 7): the Project backlog, drilled in under Backlog.
   { key: 'project' },
+  // LIN-4708: Notes, in the desk after Backlog. Owner only (`runControls`): anyone else gets a 403 and no page, so only a viewer
+  // with run controls walks it.
+  { key: 'notes', owner: true },
 ];
 
 /** Every flag a place in the rail waits on, on. */
@@ -85,8 +88,8 @@ const WIDTHS = [1280, 390];
 
 const urlOf = (urlKey, { key, path, query = '' }, seeded = {}) => `/workspace/${urlKey}${path || seeded[key] || placeFor(key).path}${query}`;
 
-/** The pages this viewer walks: a page behind a flag only when the viewer has it on. */
-const framedFor = (viewer) => FRAMED.filter(entry => !entry.flag || viewer.flags[entry.flag] === true);
+/** The pages this viewer walks: a page behind a flag only when the viewer has it on; an owner-only page (LIN-4708) only for the owner. */
+const framedFor = (viewer) => FRAMED.filter(entry => (!entry.flag || viewer.flags[entry.flag] === true) && (!entry.owner || viewer.flags.runControls === true));
 
 /** A run to walk: an autopilot anchor dispatched in this workspace (its page is /observation/run/<id>). */
 async function seedWalkRun(page, urlKey) {

@@ -117,6 +117,7 @@ import { createListWorkspacePeople, storedNameOf } from './lib/workspace-people.
 import { createTaskRecordsRoutes } from './routes/task-records.js'
 import { createQuestionAnswerRoutes } from './routes/question-answers.js'
 import { createProjectPageRoutes } from './routes/project-page.js'
+import { createNotesPageRoutes } from './routes/notes-page.js'
 import { HarbourCommentsStore } from './lib/harbour-comments-store.js'
 import { SavedChatStore } from './lib/saved-chat-store.js'
 import { RunProposalsStore } from './lib/run-proposals-store.js'
@@ -3692,7 +3693,9 @@ const questionTaskTitles = createQuestionTaskTitles({
     if (typeof provider?.fetchIssueContext !== 'function') return null;
     if (provider.testTransport && isHermeticTestToken(workspace.accessToken)) return null;
     const { issue } = (await provider.fetchIssueContext(getWorkspaceCallScope(workspace), ticket)) || {};
-    return issue?.title ?? null;
+    // LIN-4708: the tracker's own state name from the same read (Linear, Jira, GitHub and local all give `state.name`), cached
+    // beside the title for the Notes page; the question surfaces still read the title alone (titlesFor).
+    return { title: issue?.title ?? null, state: typeof issue?.state?.name === 'string' ? issue.state.name : null };
   },
 });
 app.use(createDashboardRoutes({ installationTokenFor, questionTaskTitles, listPeople: (urlKey) => listWorkspacePeople(urlKey), workspaceFromUrl, dispatchQueueStore, agentStatusStore, observationSessionsStore, observationMaterializer, sessionsFeedCache, taskDoneCache: dashboardTaskDoneCache, runSummaryCacheStore, sessionSummaryCacheStore, runParagraphStore, recordsStore, proxyEventStore, freeTierStore, getWorkspaceAccessToken, fetchIssueContext, fetchWorkspaceIssues, getOpenRouterSource, getDeployInfo, workspacePreferencesStore, runProposalsStore, proxyTokenStore, readRunEvidence, prStateStore, workspaceOwnerCheck, requestUsageLoader, accountStore, readTaskFacts: (urlKey) => taskFacts.read(urlKey) }))
@@ -3809,6 +3812,9 @@ app.use(createTaskPageRoutes({
 app.use(createTaskRecordsRoutes({ workspaceFromUrl, recordsStore, accountStore, listPeople: listWorkspacePeople }))
 app.use(createQuestionAnswerRoutes({ workspaceFromUrl, recordsStore, dispatchQueueStore, workspacePreferencesStore, proxyTokenStore, workspaceOwnerCheck, accountStore, listPeople: listWorkspacePeople }))
 app.use(createProjectPageRoutes({ workspaceFromUrl, getDeployInfo, getOpenRouterSource, recordsStore, accountStore, listPeople: listWorkspacePeople }))
+// LIN-4708: the Notes page (the owner's open notes, each with the check it asks for) and its make-a-task. Below signedOutGate, so
+// default-deny refuses a signed-out request; the titles and tracker states come from the held set, then the bounded lookup.
+app.use(createNotesPageRoutes({ workspaceFromUrl, getDeployInfo, getOpenRouterSource, recordsStore, accountStore, listPeople: listWorkspacePeople, questionTaskTitles, readTaskFacts: (urlKey) => taskFacts.read(urlKey) }))
 
 // Mount the task share routes (LIN-3330) — the owner mint/list/revoke controls
 // and the PUBLIC guest page at `/t/:token` (+ its stored-data `/t/:token/state`).

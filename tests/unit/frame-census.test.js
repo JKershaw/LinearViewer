@@ -164,3 +164,9 @@ test('the pages piece 1 moved are on the frame', () => {
     assert.match(readFileSync(join(ROOT, rel), 'utf8'), /renderFrame\(/, `${rel} renders through the frame`);
   }
 });
+
+test('the Notes page is on the frame (LIN-4708: a place in the desk, after Backlog)', () => {
+  const source = readFileSync(join(ROOT, 'lib/render-notes-page.js'), 'utf8');
+  assert.match(source, /renderFrame\(\{\s*place: 'notes'/, 'renders through the frame at notes');
+  assert.doesNotMatch(source, /renderPageHeader|<h1/, 'draws no header or h1 of its own: the frame owns them');
+});

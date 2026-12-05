@@ -18,7 +18,7 @@ import { runControlsFor } from './helpers/run-flags.js';
 const keysOf = (flags) => railFor(flags).flatMap(g => g.places.map(p => p.key));
 const groupsOf = (flags) => railFor(flags).map(g => g.key);
 
-const GATED = ['live', 'runs', 'dispatch', 'connect', 'kpis', 'prompts'];
+const GATED = ['notes', 'live', 'runs', 'dispatch', 'connect', 'kpis', 'prompts'];
 
 /** The flags requestFeatureFlags builds for a viewer, from the resolver itself rather than a hand-written bit. */
 async function flagsFor({ owner, key = null, stored = {} }) {
@@ -31,10 +31,10 @@ describe('the rail for each person', () => {
     const flags = await flagsFor({ owner: true, key: 'live' });
     assert.equal(flags.runControls, true);
     assert.deepEqual(groupsOf(flags), ['desk', 'watch', 'views', 'tools', 'settings']);
-    assert.deepEqual(keysOf(flags), ['home', 'backlog', 'live', 'runs', 'swipe', 'swim', 'dispatch', 'connect', 'kpis', 'prompts', 'settings']);
+    assert.deepEqual(keysOf(flags), ['home', 'backlog', 'notes', 'live', 'runs', 'swipe', 'swim', 'dispatch', 'connect', 'kpis', 'prompts', 'settings']);
   });
 
-  test('a new user with no runner sees none of Live, Runs, Dispatch, Connect an agent, KPIs or Prompts', async () => {
+  test('a new user with no runner sees none of Notes, Live, Runs, Dispatch, Connect an agent, KPIs or Prompts', async () => {
     const flags = await flagsFor({ owner: true, key: null });
     assert.equal(flags.runControls, false);
     assert.equal(flags.runSetup, true, 'this is the keyless owner the gate exists for');

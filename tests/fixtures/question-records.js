@@ -59,8 +59,8 @@ export async function runningRun(page, urlKey, identifier, { title = identifier,
  * LIN-4549: `findings` open findings addressed to the signed-in person, spread over `tasks` ([{ticket, title}]), through the
  * test-only seed (routes/test.js POST /test/seed-owner-findings). Returns their ids.
  */
-export async function seedOwnerFindings(page, urlKey, { tasks, findings = 36 }) {
-  const res = await page.request.post('/test/seed-owner-findings', { data: { urlKey, tasks, findings } });
+export async function seedOwnerFindings(page, urlKey, { tasks, findings = 36, how = null }) {
+  const res = await page.request.post('/test/seed-owner-findings', { data: { urlKey, tasks, findings, ...(how ? { how } : {}) } });
   expect(res.status(), `findings seed failed: ${await res.text()}`).toBe(200);
   return (await res.json()).findings;
 }

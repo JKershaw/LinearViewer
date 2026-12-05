@@ -230,32 +230,8 @@ describe('Notes for you: short lines naming their task', () => {
     assert.match(html, /data-testid="waiting-notes-more" aria-expanded="false"><span data-testid="waiting-notes-more-closed">show <span data-testid="waiting-notes-hidden-count">3<\/span> more<\/span><span class="hidden" data-testid="waiting-notes-more-open">show fewer<\/span>/);
   });
 
-  test('the notes are read in a fixed number of store reads: 50 findings cost what 1 does', async () => {
-    // Fails with a per-finding ticket lookup (ticketOfTask in a loop): the reads would grow with the findings.
-    const counting = () => {
-      const counts = { reads: 0 };
-      const wrap = (coll) => new Proxy(coll, {
-        get(target, prop) {
-          const v = target[prop];
-          if (typeof v !== 'function') return v;
-          if (['find', 'findOne', 'aggregate', 'countDocuments'].includes(prop)) return (...a) => { counts.reads += 1; return v.apply(target, a); };
-          return v.bind(target);
-        },
-      });
-      const counted = new RecordsStore({ records: wrap(db.collection(RECORDS_COLLECTION)), refs: wrap(db.collection(REFS_COLLECTION)), queryLog: db.collection(QUERY_LOG_COLLECTION) });
-      return { counts, counted };
-    };
-    await seedFindings(1, ['LIN-7']);
-    const one = counting();
-    assert.equal((await openFindingsFor({ recordsStore: one.counted, urlKey: URL_KEY, accountId: OWNER, titlesOf })).length, 1);
-    await seedFindings(49, ['LIN-7', 'LIN-8', 'LIN-9']);
-    const fifty = counting();
-    const notes = await openFindingsFor({ recordsStore: fifty.counted, urlKey: URL_KEY, accountId: OWNER, titlesOf });
-    assert.equal(notes.length, 50);
-    assert.ok(notes.every((n) => /^LIN-[789]$/.test(n.ticket)), 'every note names its ticket');
-    assert.equal(fifty.counts.reads, one.counts.reads, `50 findings: ${fifty.counts.reads} reads; 1 finding: ${one.counts.reads}`);
-    assert.ok(one.counts.reads <= 3, `the candidates, their versions and one claims read (${one.counts.reads})`);
-  });
+  // LIN-4708: "the notes are read in a fixed number of store reads: 50 findings cost what 1 does" moved with the reader's new
+  // fields (how, by, state) to tests/unit/lin-4708-notes-page.test.js.
 });
 
 describe('clear: the end route answers JSON, and form posts are unchanged', () => {
