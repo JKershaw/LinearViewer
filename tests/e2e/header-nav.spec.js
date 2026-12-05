@@ -31,7 +31,7 @@ test.describe('The rail\'s places (LIN-978, LIN-3849, LIN-1247 → LIN-4342)', (
     for (const path of ['project', 'settings']) {
       await page.goto(`/workspace/${localWorkerUrlKey}/${path}`);
       // Live is on for an owner with a runner (its flag is an opt-out, lib/run-controls.js liveConsoleOn).
-      expect(await railKeys(page), path).toEqual(['home', 'backlog', 'live', 'runs', 'swipe', 'swim', 'roadmap', 'dispatch', 'connect', 'kpis', 'prompts', 'settings']);
+      expect(await railKeys(page), path).toEqual(['home', 'backlog', 'notes', 'live', 'runs', 'swipe', 'swim', 'roadmap', 'dispatch', 'connect', 'kpis', 'prompts', 'settings']);
       await expect(page.locator(SELECTORS.nav.railSetup), `${path}: no Set up once a key is live (LIN-4697)`).toHaveCount(0);
     }
     // The old footer's cross-view links never came back: the footer is the same everywhere and names no place.

@@ -785,7 +785,8 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
   // (tests/fixtures/question-records.js runningRun), not here: the queue's writers are a closed, censused set. Answers the ids.
   router.post('/test/seed-owner-findings', express.json(), async (req, res) => {
     if (!recordsStore) return res.status(503).send('no records store wired into test routes');
-    const { urlKey, tasks = [], findings = 36 } = req.body || {};
+    // LIN-4708: `how` (optional), the check every seeded note asks for, as a stage's finding carries it (the Notes page shows it).
+    const { urlKey, tasks = [], findings = 36, how = null } = req.body || {};
     const accountId = req.session?.accountId;
     if (typeof urlKey !== 'string' || !Array.isArray(tasks) || tasks.length === 0) {
       return res.status(400).send('urlKey and tasks ([{ticket, title}]) are required');
@@ -804,7 +805,7 @@ export function createTestRoutes({ dispatchQueueStore, dispatchTokenStore, freeT
     for (const [n, says] of findingNotes(count).entries()) {
       const out = await writes.add({
         urlKey, kind: 'finding', by: n % 3 === 0 ? 'review' : 'implementation',
-        input: { says, to: `person:${accountId}`, in: taskIds[n % taskIds.length] },
+        input: { says, to: `person:${accountId}`, in: taskIds[n % taskIds.length], ...(typeof how === 'string' && how ? { how } : {}) },
       });
       if (out.problems) return res.status(422).json(out.problems);
       ids.push(out.record.id);
