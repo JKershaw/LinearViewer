@@ -14,7 +14,7 @@
  *     longer validates. Neighbouring lineages and other workspaces are untouched. A
  *     lineage with grants still refuses a non-owner.
  *  2. Retention: past 24h (and cleanup), revoking by the copy's id still kills the
- *     working token; the spent copy is not a live key ("Run keys · N").
+ *     working token; the spent copy is not a live key ("Copied prompts · N", LIN-4699).
  *  3. Stamp: copy and working token both carry `exchangedAt` and `exchangedFrom`.
  *  4. Failed exchange: a spent copy, an expired copy, a working token and an unknown
  *     token each answer the same 401 body. A known row leaves one 401 event in its
@@ -269,7 +269,7 @@ describe('LIN-4689 — the spent copy lives as long as its working token', () =>
     }
   });
 
-  test('"Run keys · N": the spent copy is not a live key; the working token is', async () => {
+  test('"Copied prompts · N": the spent copy is not a live key; the working token is', async () => {
     const copy = await MINTS['Copy (+proxy toggle, prompt-proxy)'](ctx);
     const ex = await exchange(ctx, copy.token);
     const rows = await ctx.proxyTokenStore.listTokens(WS.urlKey);

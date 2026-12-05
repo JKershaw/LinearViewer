@@ -102,8 +102,11 @@ describe('the sidebar count is the live person-made keys the route reads', () =>
       row({ tokenId: 'expired', expiresAt: PAST }),
       row({ tokenId: 'spent', kind: 'bootstrap', consumed: true, grants: ['dispatch'] }),
       row({ tokenId: 'person', label: 'laptop', scope: 'readWrite' }),
-      row({ tokenId: 'run', label: 'dispatch run', parentTokenId: 'bootstrap-1' }),
-      row({ tokenId: 'copied', label: 'copied prompt', parentTokenId: 'bootstrap-2' })
+      row({ tokenId: 'run', label: 'dispatch-bootstrap', parentTokenId: 'bootstrap-1', origin: 'dispatch' }),
+      row({ tokenId: 'copied', label: 'prompt-proxy', parentTokenId: 'bootstrap-2' }),
+      // LIN-4699: copies and runs that can start runs are not keys a person made by hand either.
+      row({ tokenId: 'driver', label: 'prompt-driver', kind: 'bootstrap', grants: ['dispatch'] }),
+      row({ tokenId: 'kickoff', label: 'kickoff-bootstrap', parentTokenId: 'bootstrap-3', grants: ['dispatch'], origin: 'dispatch' })
     ];
     const res = await fetch(`${base}/workspace/alpha/settings`);
     assert.equal(res.status, 200);
@@ -111,14 +114,16 @@ describe('the sidebar count is the live person-made keys the route reads', () =>
     assert.equal(sidebarState(html, 'agent-access'), '1 live key');
   });
 
-  test('the Agent access page lists the person key and reports the run keys as one summary row', async () => {
+  test('the Agent access page lists the person key, and the copy and the run key each in its own group (LIN-4699)', async () => {
     state.proxyRows = [
       row({ tokenId: 'person', label: 'laptop', scope: 'readWrite' }),
-      row({ tokenId: 'run', parentTokenId: 'bootstrap-1' })
+      row({ tokenId: 'copied', label: 'prompt-proxy', parentTokenId: 'bootstrap-1' }),
+      row({ tokenId: 'run', label: 'dispatch-bootstrap', parentTokenId: 'bootstrap-2', origin: 'dispatch' })
     ];
     const html = await (await fetch(`${base}/workspace/alpha/settings/agent-access`)).text();
     assert.equal(sidebarState(html, 'agent-access'), '1 live key');
-    assert.match(html, /Run keys · 1/);
+    assert.match(html, /Copied prompts · 1/);
+    assert.match(html, /Made for runs · 1/);
   });
 });
 

@@ -19,7 +19,7 @@ import { UUID_REGEX, isValidIssueId } from '../lib/workspace.js';
 import { getProvider } from '../lib/providers/registry.js';
 import { UNTRUSTED_TEXT } from '../lib/records/words.js';
 import { ownerlessCompatEnabled } from '../lib/ownerless-token-policy.js';
-import { BOOTSTRAP_TOKEN_TTL_SECONDS, PROMPT_PROXY_LABEL } from '../lib/proxy-tokens.js';
+import { BOOTSTRAP_TOKEN_TTL_SECONDS, PROMPT_PROXY_LABEL, PROMPT_PROXY_TOKEN_TTL_SECONDS } from '../lib/proxy-tokens.js';
 import { SCOPES, RUNNER_GRANTS } from '../lib/proxy-scopes.js';
 import { ownerMintRefusal } from '../lib/owner-mint-refusals.js';
 import { isRunnerOwnerRefusal, sendRunnerRefusal } from '../lib/runner-owner-gate.js';
@@ -29,7 +29,7 @@ import { isRunnerOwnerRefusal, sendRunnerRefusal } from '../lib/runner-owner-gat
 // from accumulating for the 90-day default TTL, give them a short TTL so they
 // self-prune. 48h comfortably outlives the 24h dispatch-queue item lifetime
 // plus the agent run that consumes the token, while bounding the exposure window.
-const PROMPT_PROXY_TOKEN_TTL_SECONDS = 48 * 60 * 60;
+// The constant lives beside its label in lib/proxy-tokens.js (LIN-4699: Settings states it too).
 
 /**
  * The default ("prompt-proxy") copy mint, as the client sends it: the toggle

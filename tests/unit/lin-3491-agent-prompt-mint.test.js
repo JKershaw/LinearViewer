@@ -214,9 +214,9 @@ describe('LIN-3491 — renderProxyPage offers the dispatch pick on the Agent Pro
     assert.ok(promptSelect.includes(OPTION), promptSelect);
   });
 
-  test('the Create Token form scope <select> does not offer it', () => {
+  test('no other <select> on the page offers it (LIN-4699 retired the Create Token form; New key offers read or read and update only)', () => {
     const others = selects.filter((s) => s !== promptSelect);
-    assert.ok(others.length > 0, 'the Create Token scope <select> renders');
-    for (const s of others) assert.ok(!s.includes('readWriteDispatch'), s);
+    assert.deepEqual(others, [], 'the Agent Prompt picker is the page\'s only scope <select>');
+    assert.equal((html.match(/readWriteDispatch/g) || []).length, 1);
   });
 });

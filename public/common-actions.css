@@ -8,14 +8,8 @@
 /* Action buttons (.action-btn and its tones) live in style.css with the Button (LIN-3889, decision 6). */
 
 /* =============================================================================
-   Token Form
+   Token label input (the text control; LIN-4699 retired the Proxy page's mint form)
    ============================================================================= */
-.token-form {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
 /* `.token-label-input` body and focus: style.css (LIN-3889). */
 
 .token-label-input::placeholder {
@@ -191,10 +185,6 @@
    Token Responsive
    ============================================================================= */
 @media (max-width: 640px) {
-  .token-form {
-    flex-wrap: wrap;
-  }
-
   .token-label-input {
     min-width: 100%;
   }

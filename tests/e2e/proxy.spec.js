@@ -37,7 +37,7 @@ test.describe('Proxy Page', () => {
 
     // All sections present
     await expect(page.locator('text=Agent Prompt')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Tokens' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Keys' })).toBeVisible();
     await expect(page.locator('text=Examples')).toBeVisible();
     await expect(page.locator('text=Event Log')).toBeVisible();
   });
@@ -54,25 +54,22 @@ test.describe('Proxy Page', () => {
     await expect(page.getByTestId('proxy-keys-link')).toHaveAttribute('href', /\/settings\/agent-access$/);
   });
 
-  test('can create and revoke proxy tokens via UI', async ({ page }) => {
+  test('a key is made by hand on Settings › Agent access, reached from this page, and revoked there (LIN-4699)', async ({ page }) => {
     await page.goto(PROXY_PAGE_URL);
     await page.waitForLoadState('networkidle');
 
-    // Create a token (auto-expands the tokens section)
-    await page.fill('#proxy-create-token-form input[name="label"]', 'test-ui-token');
-    await page.click('#proxy-create-token-form button[type="submit"]');
+    // No second form here: the page links to the one New key (its absence is pinned in
+    // tests/unit/proxy-page-accessible-names.test.js, not by a toHaveCount(0) here: LIN-4568).
+    await page.getByTestId('proxy-newkey-link').click();
 
-    // Modal should appear with token
-    await expect(page.locator('.token-modal')).toBeVisible();
-    await expect(page.locator('.token-value')).not.toBeEmpty();
+    await page.getByTestId('settings-newkey').locator(':scope > summary').click();
+    await page.getByTestId('settings-newkey-label').fill('test-ui-token');
+    await page.getByTestId('settings-newkey-submit').click();
+    await expect(page.getByTestId('settings-newkey-secret')).toContainText('shown once');
 
-    // Close modal
-    await page.click('.token-modal-close');
-    await expect(page.locator('.token-modal')).not.toBeVisible();
-
-    // The token is in the one key list on Settings › Agent access
-    await page.getByTestId('proxy-keys-link').click();
-    const key = page.getByTestId('settings-key-proxy').filter({ hasText: 'test-ui-token' });
+    // The key is in the by-hand group of the one key list
+    await page.reload();
+    const key = page.getByTestId('settings-section-keys').getByTestId('settings-key-proxy').filter({ hasText: 'test-ui-token' });
     await expect(key).toHaveCount(1);
 
     // Revoke it from the opened row

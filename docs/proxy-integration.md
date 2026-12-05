@@ -203,8 +203,19 @@ or non-bootstrap one) leaves a `401` event in that workspace's event log naming 
 reason, at most one per token per hour, and never the address. An unknown token leaves only a
 rate-limited server log line with the address and a short hash prefix, never the token.
 
+**Who made each key (LIN-4699).** Settings › Agent access lists every agent key in three groups by
+who made it, read from what the key stores (`madeByOf`, `lib/settings-keys.js`): **Made by hand** (Settings'
+New key, the one place a key is made by hand; the sidebar's "N live keys" counts this group only),
+**Copied prompts** (a single-use copy, the working key exchanged from one, or the `prompt-proxy` key) and
+**Made for runs** (origin `dispatch`: every key Harbour mints for a dispatched session). A key's
+`dispatch` grant says what it can do, not who made it. Each copy and run key is named in plain words
+(`lib/key-words.js`, never its raw label), says what it can do and, when held to one task, which. Each
+group's note states lifetimes read from the mint constants. `GET /workspace/:urlKey/api/proxy/tokens`
+carries each row's `origin` and `writesTarget` for this. Connect an agent no longer has its own form; it
+links to New key.
+
 **What the person sees per copy (LIN-4690).** Settings › Agent access lists each copied token
-under "Run keys · N", one row per lineage (the copy until it is picked up, then the working token
+under "Copied prompts · N" (a run's key under "Made for runs · N"), one row per lineage (the copy until it is picked up, then the working token
 it became): when it was copied, when it was first picked up and from which address, or "not picked
 up yet", its last use across the lineage, a "tried again" flag when a refused exchange named it,
 and Revoke, which ends the lineage. The address goes only to the copy's creator, the workspace

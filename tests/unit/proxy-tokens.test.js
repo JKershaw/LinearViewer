@@ -646,10 +646,14 @@ describe('ProxyTokenStore', () => {
       // and `parentTokenId` (Additive fields: `[]` and `null` for an ordinary
       // mint). The expected key list gains exactly those two names; every
       // pre-existing assertion below is unchanged.
+      // LIN-4699: also `origin` (who minted it) and `writesTarget` (its one ticket), both null for a
+      // plain store mint, so Settings can say who made each key and what it is for.
       assert.deepStrictEqual(Object.keys(token).sort(), [
         'consumed', 'createdAt', 'expiresAt', 'grants', 'hasOwner', 'kind',
-        'label', 'lastUsedAt', 'parentTokenId', 'scope', 'singleUse', 'tokenId'
+        'label', 'lastUsedAt', 'origin', 'parentTokenId', 'scope', 'singleUse', 'tokenId', 'writesTarget'
       ]);
+      assert.strictEqual(token.origin, null);
+      assert.strictEqual(token.writesTarget, null);
       assert.strictEqual(token.label, 'owned');
       assert.strictEqual(token.scope, 'readWrite');
       assert.strictEqual(token.kind, 'standard');
