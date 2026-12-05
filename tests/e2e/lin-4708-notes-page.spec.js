@@ -2,7 +2,7 @@
  * LIN-4708 (LIN-4706 piece 1 of 2): the Notes page, end to end through the local harness.
  *
  * 1. The owner opens Notes from the rail: every open note addressed to them, newest first, each with its task (identifier, title
- *    and the tracker's own state word), the check in full and who filed it. Home is unchanged: its notes are still there.
+ *    and the tracker's own state word), the check in full and who filed it. LIN-4709: Home shows none of them.
  * 2. Clear, Decline (a reason required) and Make a task each take their line out, and a reload agrees.
  * 3. At 390px a note with a very long check scrolls nothing sideways (scrollWidth <= clientWidth on every element in the list).
  * 4. A member's rail has no Notes, and the page answers 403.
@@ -35,10 +35,12 @@ async function seed(page, seedLocal, urlKey, { findings = 4, runnerKey = true } 
 const notesUrl = (urlKey) => `/workspace/${urlKey}/notes`;
 const lineOf = (page, id) => page.locator(`[data-testid="note"][data-record-id="${id}"]`);
 
-test('the owner opens Notes from the rail and sees every note with its check, task state and who filed it; Home is unchanged', async ({ page, seedLocal, localWorkerUrlKey: urlKey }) => {
+test('the owner opens Notes from the rail and sees every note with its check, task state and who filed it; Home shows none', async ({ page, seedLocal, localWorkerUrlKey: urlKey }) => {
   const ids = await seed(page, seedLocal, urlKey, { findings: 4 });
   await page.goto(`/workspace/${urlKey}/`);
-  await expect(page.locator(`${SELECTORS.waitingOnYou.notes} ${SELECTORS.waitingOnYou.note}`), 'Home still shows its notes (piece 2 moves them)').toHaveCount(4);
+  // LIN-4709: notes left Home; with no question waiting, Waiting on you is black and minimised.
+  await expect(page.locator('[data-testid="waiting-note"]'), 'Home shows no notes (LIN-4709)').toHaveCount(0);
+  await expect(page.locator(SELECTORS.waitingOnYou.section)).toHaveAttribute('data-state', 'clear');
   await page.locator(SELECTORS.nav.place('notes')).click();
   await expect(page).toHaveURL(new RegExp(`/workspace/${urlKey}/notes$`));
   await expect(page.locator('h1')).toHaveText('Notes');

@@ -129,17 +129,20 @@ describe('LIN-4555 — every surface shows the reader\'s words (finding-150d1329
   let server;
   afterEach(async () => { if (server) await new Promise((r) => server.close(r)); server = null; });
 
-  test('Home: the Waiting section\'s cards and notes, page and live fragment alike (one standing)', async () => {
+  // LIN-4709: Home draws questions only; a note's words are the Notes page's (tests/unit/lin-4708-notes-page.test.js).
+  test('Home: the Waiting section\'s cards, page and live fragment alike (one standing), and never the note', async () => {
     const { own } = await quotingQuestion();
     await add('finding', { says: `person:${OWNER} asked on ${UNKNOWN_TASK} at ${STAMP}.` }, { inTask: own });
     const standing = createWaitingStanding({ getLoopsForWorkspace: async () => [], dispatchStore: dispatch, agentStatusStore: {}, enrichLoop: (l) => l, recordsStore: records, listPeople, now: () => NOW });
     const waiting = await standing({ urlKey: URL_KEY, accountId: OWNER });
     assert.equal(waiting.questions.length, 1);
-    assert.equal(waiting.records.length, 1);
+    assert.equal('records' in waiting, false, 'the standing reads no notes (LIN-4709)');
     const { html } = waitingFragmentOf(waiting, { urlKey: URL_KEY });
+    assert.doesNotMatch(html, /waiting-note/);
     const text = html.replace(/<[^>]+>/g, ' ');
     assert.doesNotMatch(text, RAW, 'no raw id or stamp in what Home draws');
-    assert.match(text, /John asked on a task 2 hours ago/);
+    assert.match(text, /John asked 2 hours ago, and a task depends on it/, 'the question\'s words, read');
+    assert.doesNotMatch(text, /John asked on a task/, 'the note\'s words are not on Home (LIN-4709)');
     assert.match(text, /Drop it and tell LIN-2/, 'the option shows in words');
     assert.match(html, /data-option-id="Drop it and tell task-[0-9a-f]{8}"/, 'and still sends the option as written');
   });
@@ -203,12 +206,14 @@ describe('LIN-4555 — Home and the task page ask the bounded title lookup too (
     assert.match(html, /data-testid="question-record-card-task-title"[^>]*>Title of LIN-31</, 'the card shows the identifier and the title');
   });
 
-  test('Home: a note on a task the held set does not name is titled the same way', async () => {
+  // LIN-4709: a note left Home, so Home no longer asks the lookup for a note's task (the Notes page titles it, lin-4708-notes-page).
+  test('Home: a note on a task the held set does not name costs Home no lookup and draws nothing', async () => {
     await add('finding', { says: 'The footer copy is stale.' }, { inTask: await taskOf('LIN-32') });
     const seen = [];
     const standing = createWaitingStanding({ getLoopsForWorkspace: async () => [], dispatchStore: dispatch, agentStatusStore: {}, enrichLoop: (l) => l, recordsStore: records, questionTaskTitles: lookup(seen) });
     const waiting = await standing({ urlKey: URL_KEY, accountId: OWNER, titlesOf: () => ({}), workspace: WORKSPACE });
-    assert.deepEqual(waiting.records.map((n) => [n.ticket, n.title]), [['LIN-32', 'Title of LIN-32']]);
+    assert.equal('records' in waiting, false);
+    assert.deepEqual(seen, [], 'no lookup for the note\'s task');
   });
 
   test('the task page: a page with no title of its own titles its question card through the lookup', async () => {

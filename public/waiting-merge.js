@@ -8,8 +8,8 @@
  * words, a chosen option, focus, a control off, an answer in flight, or settled). Questions settled on this page are remembered
  * (noteSettled), so a response requested before the answer never re-adds one.
  *
- * LIN-4552: the keyed merge itself is `mergeKeyed`, which Home's notes merge (public/waiting-notes.js) runs too, over its own lines
- * and keys (`record:<id>`); a new question card goes in above the notes group.
+ * LIN-4552: the keyed merge itself is `mergeKeyed`. LIN-4709: it serves the question cards only (notes left Home for their own
+ * page); a new question card goes in above the section's empty line, the body's last child.
  *
  * Question record cards need no binding: public/question-records.js answers them through one delegated listener.
  */
@@ -42,8 +42,7 @@ export function noteSettled(questionId) {
 }
 
 /**
- * LIN-4552: the keyed merge both of Home's live groups use, the question cards (mergeWaitingCards) and the notes
- * (public/waiting-notes.js): keep the items the page and the server agree on as the same nodes (never re-rendered or moved, so a
+ * LIN-4552: the keyed merge Home's question cards use (mergeWaitingCards; LIN-4709: the only caller since notes left Home): keep the items the page and the server agree on as the same nodes (never re-rendered or moved, so a
  * focused control keeps focus), take out an item the server no longer lists unless the one keep-a-card rule holds it
  * (public/question-records.js holdsCard), and insert a new one at its server-order position: before the next fresh item already on
  * the page, else before `tail` (an element after the group in the same parent), else at the end. A key settled on this page is
@@ -82,8 +81,8 @@ export function mergeKeyed({ container, onPage, fresh, keyOf, holds, settled, ta
 /**
  * Merge a fresh server section into the live `.waiting-body`: keeps the cards the page and the server agree on, adds new ones in
  * server order, and removes the ones the server no longer lists, except a card the one rule holds. Returns the cards now in the
- * body and the keys removed (the caller says "Answered elsewhere"). LIN-4552: a new card goes in above "Notes for you", the body's
- * last group (public/waiting-notes.js merges that group).
+ * body and the keys removed (the caller says "Answered elsewhere"). LIN-4709: a new card goes in above the empty line
+ * ("Nothing is waiting on you", lib/waiting-section.js), the body's last child.
  * @param {Element|null} body - the live `.waiting-body`
  * @param {string} freshHtml - the server's section markup (`{ html }` from /api/home-waiting)
  * @returns {{count: number, removed: string[]}}
@@ -100,7 +99,7 @@ export function mergeWaitingCards(body, freshHtml) {
     keyOf: wrapperKeyOf,
     holds: (wrapper) => holdsCard(wrapper.querySelector(CARD)),
     settled: settledKeys,
-    tail: [...(body.children || [])].find((el) => el.classList && el.classList.contains('waiting-notes')) || null,
+    tail: [...(body.children || [])].find((el) => el.classList && el.classList.contains('waiting-empty')) || null,
   });
   return { count: wrappersIn(body).length, removed };
 }

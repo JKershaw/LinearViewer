@@ -94,7 +94,7 @@ test('Landing (signed out): loads no app.js and no run control, and the page thr
   await page.goto('/');
   await page.waitForLoadState('networkidle');
   await expect(page.locator('script[src="/app.js"]')).toHaveCount(0);
-  for (const path of ['/app.js', '/prompt-section.js', '/lib/prompt-filename.js', '/lib/cost-format.js', '/waiting-merge.js', '/waiting-notes.js', '/question-records.js', '/lib/task-page-href.js']) {
+  for (const path of ['/app.js', '/prompt-section.js', '/lib/prompt-filename.js', '/lib/cost-format.js', '/waiting-merge.js', '/question-records.js', '/lib/task-page-href.js']) {
     expect(requested, path).not.toContain(path);
   }
   expect(requested).toContain('/landing-copy.js');

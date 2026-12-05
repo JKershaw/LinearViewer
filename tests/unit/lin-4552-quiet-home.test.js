@@ -1,8 +1,9 @@
 /**
  * LIN-4552 (LIN-4546 piece 4/7): a quiet Home. "Waiting on you" is said once; the count line, the nav badge and the live fragment
- * say one number, the questions; the owner's open findings are "Notes for you" below the questions, short lines naming their task,
- * clearable, folded after five and live in the fragment with a batched lookup; the source notice is one small line; Home and the
- * task page say one word per state; a member sees no section; nothing raw in Home's text.
+ * say one number, the questions; the end route answers a script in JSON; Home and the task page say one word per state; a member
+ * sees no section; nothing raw in Home's text. LIN-4709 took the owner's notes ("Notes for you") off Home for the Notes page
+ * (tests/unit/lin-4708-notes-page.test.js), so this file's notes lines, fold, live merge and clear are gone with them, and the
+ * tests here now witness that Home draws none (tests/unit/lin-4709-waiting-questions-only.test.js has the rest).
  *
  * In process, on the real records store (a MangoDB engine) and the real renderers, routes and browser modules (over the shared fake
  * DOM). Each test names the change that makes it fail.
@@ -19,7 +20,7 @@ import { createRecordWrites } from '../../lib/records/writes.js';
 import { isTerminalState } from '../../lib/providers/state-map.js';
 import { createWaitingStanding } from '../../lib/home-row-states.js';
 import { openFindingsFor } from '../../lib/open-questions.js';
-import { renderWaitingSection, waitingFragmentOf, NOTES_SHOWN } from '../../lib/waiting-section.js';
+import { renderWaitingSection, waitingFragmentOf } from '../../lib/waiting-section.js';
 import { buildInProgressCountParts, questionsWords } from '../../lib/task-board-view.js';
 import { renderPage } from '../../lib/render.js';
 import { renderRail } from '../../lib/components/frame.js';
@@ -28,7 +29,6 @@ import { STATE_WORDS } from '../../lib/task-state.js';
 import { createDashboardRulingsRoutes } from '../../routes/dashboard-rulings.js';
 import { createTaskRecordsRoutes } from '../../routes/task-records.js';
 import { createFakeDom } from './helpers/fake-dom.js';
-import { holdsCard } from '../../public/question-records.js';
 
 const URL_KEY = 'lin-4552-ws';
 const OWNER = 'acc-owner';
@@ -99,8 +99,10 @@ const standing = () => createWaitingStanding({
   recordsStore: store, canonicalAccountId: async (id) => id,
 });
 
-/** The visible text of some markup: tags dropped, entities for quotes undone, whitespace folded. */
-const textOf = (html) => html.replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' ')
+/** The visible text of some markup: tags dropped, a leaf drawn `.hidden` dropped (LIN-4709: the Waiting header's count part and empty
+ *  line are drawn for the browser to show), entities for quotes undone, whitespace folded. */
+const textOf = (html) => html.replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<style[\s\S]*?<\/style>/g, ' ')
+  .replace(/<(p|span)\b[^>]*class="[^"]*\bhidden\b[^"]*"[^>]*>[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ')
   .replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 
 /** The rulings feed's GET handler (the badge's source), the way express calls it. */
@@ -128,7 +130,7 @@ async function feedFor(urlKey) {
 }
 
 describe('one number: N questions plus M findings', () => {
-  test('the count line, the badge\'s feed and the fragment\'s count all say N; the section draws N cards and M notes', async () => {
+  test('the count line, the badge\'s feed and the fragment\'s count all say N; the section draws N cards and no note (LIN-4709)', async () => {
     // Fails before LIN-4552: the fragment counted the standing's rows plus the questions (2N), and the count line said "N waiting on you".
     const N = 3;
     const M = 7;
@@ -136,13 +138,14 @@ describe('one number: N questions plus M findings', () => {
     await seedFindings(M);
     const waiting = await standing()({ urlKey: URL_KEY, accountId: OWNER, titlesOf });
     assert.equal(waiting.questions.length, N);
-    assert.equal(waiting.records.length, M, 'the owner\'s notes, not the project\'s');
+    assert.equal('records' in waiting, false, 'the standing reads no notes (LIN-4709)');
     assert.equal(waiting.ruling.rows.length, N);
 
-    const fragment = waitingFragmentOf({ rows: waiting.ruling.rows, questions: waiting.questions, records: waiting.records }, { urlKey: URL_KEY });
+    const fragment = waitingFragmentOf({ rows: waiting.ruling.rows, questions: waiting.questions }, { urlKey: URL_KEY });
     assert.equal(fragment.count, N, 'the fragment counts the questions once, and no note');
     assert.equal((fragment.html.match(/data-testid="question-record-card"/g) || []).length, N);
-    assert.equal((fragment.html.match(/data-testid="waiting-note"/g) || []).length, M);
+    assert.doesNotMatch(fragment.html, /waiting-note/, 'the M notes are on the Notes page, not here');
+    assert.match(fragment.html, new RegExp(`data-testid="waiting-header-count">${N}<`), 'the header counts the same N');
 
     const parts = buildInProgressCountParts([], new Map(), { rulingCount: waiting.ruling.rows.length });
     assert.deepEqual(parts.map((p) => p.text), [`${N} questions`]);
@@ -169,18 +172,18 @@ describe('one number: N questions plus M findings', () => {
 });
 
 describe('Home says "Waiting on you" once, and nothing raw', () => {
-  test('the whole owner Home, with questions, notes and the badge, says it once, with no raw id, person id or ISO time in its text', async () => {
+  test('the whole owner Home, with questions, notes waiting elsewhere and the badge, says it once, with no raw id, person id or ISO time in its text', async () => {
     // Fails before LIN-4552: the count line ("N waiting on you"), the badge ("waiting on you") and the header all said it, and a
     // record line printed "in task-…" and "to person:…".
     await seedQuestions(2);
     await seedFindings(8);
     const waiting = await standing()({ urlKey: URL_KEY, accountId: OWNER, titlesOf });
-    const homeView = { inProgressTrees: [], trees: [], upNext: [], recent: { nodes: [], remaining: 0 }, waiting: { rows: waiting.ruling.rows, ids: [], contextIds: [], questions: waiting.questions, records: waiting.records } };
+    const homeView = { inProgressTrees: [], trees: [], upNext: [], recent: { nodes: [], remaining: 0 }, waiting: { rows: waiting.ruling.rows, ids: [], contextIds: [], questions: waiting.questions } };
     const html = renderPage([], [], [], 'Org', { urlKey: URL_KEY, workspaces: [], featureFlags: { runControls: true }, homeView, rowStates: new Map(), rulingCount: waiting.ruling.rows.length });
     const text = textOf(html.slice(html.indexOf('<body')));
     assert.equal((text.match(/waiting on you/gi) || []).length, 1, 'said once, by the section header');
     assert.match(text, /2 questions/, 'the count line names what it counts');
-    assert.match(text, /Notes for you/);
+    assert.doesNotMatch(text, /Notes for you/, 'LIN-4709: no notes on Home');
     assert.doesNotMatch(text, /\btask-[0-9a-f]{8}\b/, 'no task record id');
     assert.doesNotMatch(text, /\bfinding-[0-9a-f]{8}\b/, 'no finding id');
     assert.doesNotMatch(text, /person:/, 'no person id');
@@ -191,47 +194,11 @@ describe('Home says "Waiting on you" once, and nothing raw', () => {
   test('a member sees no section and no notes', async () => {
     await seedFindings(2);
     const waiting = await standing()({ urlKey: URL_KEY, accountId: OWNER, titlesOf });
-    assert.equal(renderWaitingSection({ questions: [], records: waiting.records }, { urlKey: URL_KEY, owner: false }), '');
-    const homeView = { inProgressTrees: [], trees: [], upNext: [], recent: { nodes: [], remaining: 0 }, waiting: { rows: [], ids: [], contextIds: [], questions: [], records: waiting.records } };
+    assert.equal(renderWaitingSection({ questions: waiting.questions }, { urlKey: URL_KEY, owner: false }), '');
+    const homeView = { inProgressTrees: [], trees: [], upNext: [], recent: { nodes: [], remaining: 0 }, waiting: { rows: [], ids: [], contextIds: [], questions: [] } };
     const html = renderPage([], [], [], 'Org', { urlKey: URL_KEY, workspaces: [], featureFlags: {}, homeView, rulingCount: 0 });
     assert.doesNotMatch(html, /waiting-on-you|waiting-note|Notes for you/);
   });
-});
-
-describe('Notes for you: short lines naming their task', () => {
-  test('each line links its task by identifier and title, leads with the note\'s first sentence whole, and keeps the rest behind a fold', async () => {
-    // Fails before LIN-4552: the line was "Finding in task-… · to person:…" and a cut preview, with no link.
-    await seedFindings(2);
-    const notes = await openFindingsFor({ recordsStore: store, urlKey: URL_KEY, accountId: OWNER, titlesOf });
-    const html = renderWaitingSection({ questions: [], records: notes }, { urlKey: URL_KEY, owner: true });
-    assert.match(html, /<a class="waiting-note-task" href="\/workspace\/lin-4552-ws\/task\/LIN-7" data-testid="waiting-note-task"><span class="waiting-note-id" data-testid="waiting-note-id">LIN-7<\/span> <span class="waiting-note-title" data-testid="waiting-note-title">Fix the footer<\/span><\/a>/);
-    assert.match(html, /data-testid="waiting-note-says">Note 1 says the footer is wrong\.</, 'the first sentence, whole; the newest note first');
-    assert.match(html, /data-testid="waiting-note-full"><p>Note 1 says the footer is wrong\. It uses the old token \(see lib\/x\.js\)\.<\/p>/);
-    assert.match(html, /data-key="record:finding-[0-9a-f]{8}"/, 'keyed for the live merge');
-  });
-
-  test('a note whose task claims no ticket reads without a link and never names the record', async () => {
-    const out = await writes().add({ urlKey: URL_KEY, kind: 'finding', by: 'review', pass: null, input: { says: 'A project-wide note.', to: `person:${OWNER}` } });
-    assert.ok(!out.problems);
-    const notes = await openFindingsFor({ recordsStore: store, urlKey: URL_KEY, accountId: OWNER, titlesOf });
-    assert.equal(notes[0].ticket, null);
-    const html = renderWaitingSection({ questions: [], records: notes }, { urlKey: URL_KEY, owner: true });
-    assert.doesNotMatch(html, /waiting-note-task/);
-    assert.doesNotMatch(html, /waiting-note-fold/, 'one sentence: nothing more to fold');
-    assert.match(html, /data-testid="waiting-note-says">A project-wide note\.</);
-  });
-
-  test('the first five show; the rest are folded behind "show N more"', () => {
-    const notes = Array.from({ length: 8 }, (_, i) => ({ recordId: `finding-0000000${i}`, says: `Note ${i}.`, lead: `Note ${i}.`, ticket: 'LIN-7', title: 'Fix the footer' }));
-    const html = renderWaitingSection({ questions: [], records: notes }, { urlKey: URL_KEY, owner: true });
-    assert.equal(NOTES_SHOWN, 5);
-    assert.equal((html.match(/data-testid="waiting-note"[^>]*data-folded="true"/g) || []).length, 3);
-    assert.match(html, /data-shown="5" data-expanded="false"/);
-    assert.match(html, /data-testid="waiting-notes-more" aria-expanded="false"><span data-testid="waiting-notes-more-closed">show <span data-testid="waiting-notes-hidden-count">3<\/span> more<\/span><span class="hidden" data-testid="waiting-notes-more-open">show fewer<\/span>/);
-  });
-
-  // LIN-4708: "the notes are read in a fixed number of store reads: 50 findings cost what 1 does" moved with the reader's new
-  // fields (how, by, state) to tests/unit/lin-4708-notes-page.test.js.
 });
 
 describe('clear: the end route answers JSON, and form posts are unchanged', () => {
@@ -256,7 +223,7 @@ describe('clear: the end route answers JSON, and form posts are unchanged', () =
     const after = await store.current(URL_KEY, ids[0]);
     assert.equal(after.state, 'done');
     assert.equal(after.ended.reason, 'cleared from Home');
-    assert.deepEqual(await openFindingsFor({ recordsStore: store, urlKey: URL_KEY, accountId: OWNER }), [], 'the note leaves Home');
+    assert.deepEqual(await openFindingsFor({ recordsStore: store, urlKey: URL_KEY, accountId: OWNER }), [], 'the note leaves the Notes page (LIN-4708)');
   });
 
   test('a JSON refusal answers its status and first problem; a missing record is a 404', async () => {
@@ -284,104 +251,18 @@ describe('clear: the end route answers JSON, and form posts are unchanged', () =
 // ── The browser half, over the shared fake DOM ─────────────────────────────────
 
 let instance = 0;
-const notesModule = () => import(`../../public/waiting-notes.js?world=${instance += 1}`);
-const note = (i, extra = {}) => ({ recordId: `finding-0000${String(i).padStart(4, '0')}`, says: `Note ${i}.`, lead: `Note ${i}.`, ticket: 'LIN-7', title: 'Fix the footer', ...extra });
-const sectionFor = (notes, questions = []) => renderWaitingSection({ questions, records: notes }, { urlKey: URL_KEY, owner: true });
 
-function notesWorld(notes) {
-  const dom = createFakeDom();
-  dom.parse(sectionFor(notes), dom.document.body);
-  const body = dom.document.querySelector('.waiting-body');
-  const lines = () => [...body.querySelectorAll('[data-testid="waiting-note"]')];
-  return { dom, body, lines, keys: () => lines().map((l) => l.dataset.key) };
-}
-
-describe('the notes stay current: the live merge (finding-d4767b81)', () => {
-  test('a new note appears once, in server order; a gone one leaves; a kept one is the same node', async () => {
-    // Fails before LIN-4552: the fragment carried no notes and nothing merged them, so a note waited for a reload.
-    const { mergeNotes } = await notesModule();
-    const w = notesWorld([note(1), note(2)]);
-    const kept = w.lines()[0];
-    mergeNotes(w.body, sectionFor([note(3), note(1)]));
-    assert.deepEqual(w.keys(), ['record:finding-00000003', 'record:finding-00000001']);
-    assert.equal(w.lines()[1], kept, 'kept, not redrawn');
-    mergeNotes(w.body, sectionFor([note(3), note(1)]));
-    assert.equal(w.lines().length, 2, 'appears once');
-  });
-
-  test('a line being cleared, or read with its fold open, is held across a repaint that no longer lists it', async () => {
-    // Fails if the notes merge does not ask the one keep-a-card rule (public/question-records.js holdsCard).
-    const { mergeNotes } = await notesModule();
-    const w = notesWorld([note(1, { says: 'Note 1. More words here.' }), note(2)]);
-    w.lines()[0].querySelector('[data-testid="waiting-note-fold"]').setAttribute('open', '');
-    w.lines()[1].querySelector('[data-testid="waiting-note-clear"]').disabled = true;
-    assert.equal(holdsCard(w.lines()[0]), true);
-    mergeNotes(w.body, sectionFor([]));
-    assert.equal(w.lines().length, 2);
-  });
-
-  test('the fold follows the merge: past five, the extra lines are folded and the control counts them', async () => {
-    const { mergeNotes, toggleNotesFold } = await notesModule();
-    const w = notesWorld([note(1)]);
-    const more = () => w.body.querySelector('[data-testid="waiting-notes-more"]');
-    // The label that shows: the words are the server's, the browser sets the number and picks the label.
-    const label = () => [...more().children].find((el) => !el.classList.contains('hidden'))?.textContent;
-    mergeNotes(w.body, sectionFor([1, 2, 3, 4, 5, 6, 7].map((i) => note(i))));
-    assert.equal(w.lines().filter((l) => l.dataset.folded === 'true').length, 2);
-    assert.equal(label(), 'show 2 more');
-    assert.equal(more().classList.contains('hidden'), false);
-    toggleNotesFold(w.body.querySelector('[data-testid="waiting-notes"]'));
-    assert.equal(label(), 'show fewer');
-    assert.equal(more().getAttribute('aria-expanded'), 'true');
-    mergeNotes(w.body, sectionFor([]));
-    assert.equal(w.body.querySelector('[data-testid="waiting-notes"]').classList.contains('hidden'), true, 'an empty group hides');
-  });
-
-  test('a new question card goes in above the notes', async () => {
+describe('the live merge puts a new question card above the empty line (LIN-4709)', () => {
+  test('a new question card goes in above "Nothing is waiting on you", the body\'s last child', async () => {
+    // Fails if the merge's tail still names the retired notes group: the card would land after the empty line.
     const { mergeWaitingCards } = await import(`../../public/waiting-merge.js?world=${instance += 1}`);
-    const w = notesWorld([note(1)]);
+    const dom = createFakeDom();
+    dom.parse(renderWaitingSection({ questions: [] }, { urlKey: URL_KEY, owner: true }), dom.document.body);
+    const body = dom.document.querySelector('.waiting-body');
     const q = { questionId: 'q-1', asks: 'Which?', short: 'Which?', options: ['a'], recommended: null, ticket: 'LIN-7', title: 'Fix the footer', state: 'resumable', interactive: true };
-    mergeWaitingCards(w.body, sectionFor([note(1)], [q]));
-    const order = w.body.children.map((c) => c.classList.contains('waiting-question') ? 'question' : c.classList.contains('waiting-notes') ? 'notes' : 'other');
-    assert.deepEqual(order, ['question', 'notes']);
-  });
-});
-
-describe('clear in the browser', () => {
-  test('a clear posts the end, takes the line out and is never re-added by an older response', async () => {
-    const { clearNote, mergeNotes } = await notesModule();
-    const w = notesWorld([note(1), note(2)]);
-    const calls = [];
-    const realFetch = globalThis.fetch;
-    globalThis.fetch = async (url, init) => { calls.push({ url, init }); return { ok: true, json: async () => ({ ok: true }) }; };
-    try {
-      const cleared = [];
-      assert.equal(await clearNote(w.lines()[0], { urlKey: URL_KEY, onCleared: (k) => cleared.push(k) }), true);
-      assert.equal(calls[0].url, `/workspace/${URL_KEY}/records/finding-00000001/end`);
-      assert.deepEqual(JSON.parse(calls[0].init.body), { state: 'done', reason: 'cleared from Home' });
-      assert.equal(calls[0].init.headers['content-type'], 'application/json');
-      assert.deepEqual(w.keys(), ['record:finding-00000002']);
-      assert.deepEqual(cleared, ['record:finding-00000001']);
-      mergeNotes(w.body, sectionFor([note(1), note(2)]));
-      assert.deepEqual(w.keys(), ['record:finding-00000002'], 'a response requested before the clear does not bring it back');
-    } finally {
-      globalThis.fetch = realFetch;
-    }
-  });
-
-  test('a refused clear keeps the line, says why on it and gives the control back', async () => {
-    const { clearNote } = await notesModule();
-    const w = notesWorld([note(1)]);
-    const realFetch = globalThis.fetch;
-    globalThis.fetch = async () => ({ ok: false, json: async () => ({ error: 'That record changed while you were writing; reload and try again' }) });
-    try {
-      assert.equal(await clearNote(w.lines()[0], { urlKey: URL_KEY }), false);
-      assert.equal(w.lines().length, 1);
-      assert.match(w.lines()[0].querySelector('[data-testid="waiting-note-feedback"]').textContent, /changed while you were writing/);
-      assert.equal(w.lines()[0].querySelector('[data-testid="waiting-note-clear"]').disabled, false);
-    } finally {
-      globalThis.fetch = realFetch;
-    }
+    mergeWaitingCards(body, renderWaitingSection({ questions: [q] }, { urlKey: URL_KEY, owner: true }));
+    const order = body.children.map((c) => c.classList.contains('waiting-question') ? 'question' : c.classList.contains('waiting-empty') ? 'empty' : 'other');
+    assert.deepEqual(order, ['question', 'empty']);
   });
 });
 
