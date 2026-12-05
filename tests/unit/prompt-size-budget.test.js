@@ -130,9 +130,9 @@ export const RUNNER_PROMPT_SOURCE_CEILING = 17451; // LIN-4495 (restore, review 
 export const RUNNER_PROMPT_RENDERED_CEILING = 15766; // LIN-4495 (restore, review round 2): -187 (15953 -> 15766): the measured bytes; see the change log's LIN-4495 budget section and FROZEN_TOTAL_BYTES. LIN-3669: the same §5 lines rendered
 
 /** Agent onboarding guide, source bytes (docs/agent-onboarding.md, design notes included). LIN-4085: new file; the served guide is agent-facing prose that must stay wording, not code. Its links and sign-in doors are code-checked in tests/unit/agent-onboarding.test.js. */
-export const AGENT_ONBOARDING_SOURCE_CEILING = 4669; // LIN-4085: new at 4207, raised to 4669 (+462) for the walk fixes: the no-door path, the token's handling, the OpenRouter connect route and the README link. The served guide is judgment; the links are code-checked.
+export const AGENT_ONBOARDING_SOURCE_CEILING = 4840; // LIN-4085: new at 4207, raised to 4669 (+462) for the walk fixes: the no-door path, the token's handling, the OpenRouter connect route and the README link. The served guide is judgment; the links are code-checked. LIN-4702: raised to 4840 (+171): two sentences so the guide stays true when HARBOUR_SIGN_IN=email leaves email the only door (no "+ local workspace" signed out; a tracker is added after signing in). The doors themselves are code (signInDoors); these say what a person does then, which no code can.
 /** Agent onboarding guide, rendered bytes: the largest rendering over the 16 sign-in door and free-tier combinations, at BASE_URL. LIN-4085: new. */
-export const AGENT_ONBOARDING_RENDERED_CEILING = 3691; // LIN-4085: new at 3207, raised to 3691 (+484) for the same walk fixes; the all-doors, no-free-tier rendering is the largest
+export const AGENT_ONBOARDING_RENDERED_CEILING = 3862; // LIN-4085: new at 3207, raised to 3691 (+484) for the same walk fixes; the all-doors, no-free-tier rendering is the largest. LIN-4702: raised to 3862 (+171) for the same two email-only sentences
 /** Landing agent prompt, rendered bytes at BASE_URL (renderLandingAgentPrompt). LIN-4085: new. Copied by a person into their own agent, so it is wording the agent reads, not code. */
 export const LANDING_AGENT_PROMPT_CEILING = 584; // LIN-4085: new at 584 (the copied prompt under the sign-in buttons)
 /** The leftover step's prompt, rendered bytes at the fixture ticket and PR below (leftoverPrompt, lib/dispatch-leftover.js). */
@@ -143,7 +143,7 @@ export const LEFTOVER_PROMPT_RENDERED_CEILING = 2012; // LIN-4441 (finding-f267f
  * THIS number with it, in the same change, and says why in the comment beside the
  * ceiling it raises; the raise is a visible edit, reviewed rather than assumed.
  */
-export const FROZEN_TOTAL_BYTES = 384489; // LIN-4680: +68 (384421 -> 384489), survey-task +34 and survey-place +34 for the label that names the quoted ticket as others' writing; the standing sentence itself lives in the unbudgeted access block (lib/proxy-preamble.js).
+export const FROZEN_TOTAL_BYTES = 384831; // LIN-4702: +342 (384489 -> 384831), the agent guide's source +171 and rendered +171 ceilings for the email-only sentences. LIN-4680: +68 (384421 -> 384489), survey-task +34 and survey-place +34 for the label that names the quoted ticket as others' writing; the standing sentence itself lives in the unbudgeted access block (lib/proxy-preamble.js).
 
 const BASE_URL = 'https://harbour.example';
 

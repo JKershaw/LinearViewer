@@ -273,6 +273,7 @@
         "^lib/session-options\\.js$",
         "^lib/session-row-live\\.js$",
         "^lib/session-store\\.js$",
+        "^lib/sign-in-policy\\.js$",
         "^lib/suspect-credential-refresh\\.js$",
         "^lib/task-share-access\\.js$",
         "^lib/task-share-store\\.js$",

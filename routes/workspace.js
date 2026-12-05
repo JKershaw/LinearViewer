@@ -8,6 +8,8 @@ import { randomUUID } from 'node:crypto'
 import { removeWorkspace, removingEndsSession, upsertWorkspace, saveSession, getActiveWorkspace, getWorkspaceByUrlKey, validateWorkspaceUrlKey, linkProvider } from '../lib/workspace.js'
 import { accountKeepsSessionWithoutWorkspaces } from '../lib/account-workspace-restore.js'
 import { establishAccount, clearUnresolvableAccountSession } from '../lib/account-session.js'
+import { respondEmailFirst } from '../lib/account-conflict.js'
+import { isEmailFirstRefusal } from '../lib/sign-in-policy.js'
 import { recordWorkspace } from '../lib/workspace-registry.js'
 import { evictWorkspaceTokenPair } from '../lib/workspace-token-cache.js'
 import { releaseConnectionCredential } from '../lib/connection-lifecycle.js'
@@ -174,6 +176,9 @@ export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspa
 
     // LIN-4701 (D4): a local entry never counts against the cap (countsAgainstCap, lib/workspace.js: the account can
     // rebuild it), so this add cannot hit MAX_WORKSPACES; tests/unit/workspace-new-route.test.js witnesses it at the cap.
+    // LIN-4702: what the session held before this add, put back if the email-only policy refuses below.
+    const workspacesBeforeAdd = req.session.workspaces ? [...req.session.workspaces] : undefined
+    const activeBeforeAdd = req.session.activeWorkspaceId
     upsertWorkspace(req.session, workspace)
     req.session.activeWorkspaceId = workspace.id
 
@@ -184,6 +189,18 @@ export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspa
     // across two humans the way a shared resource address would.
     const established = await establishAccount(req.session, accountStore, accountWorkspaceStore, 'local', urlKey, {}, workspace.id)
     if (!established.ok) {
+      // LIN-4702: under the email-only policy a session with no account cannot make one here (a local identity is
+      // a way in that is not email). The signed-out gate (lib/public-routes.js) already sends such a session,
+      // including one that holds workspaces but no account, to /auth/email before this handler runs. This branch only
+      // backs the gate up, should it be bypassed. Nothing durable was written yet, and the new entry leaves the
+      // session, or it would open the workspace with no account behind it.
+      if (isEmailFirstRefusal(established)) {
+        if (workspacesBeforeAdd === undefined) delete req.session.workspaces
+        else req.session.workspaces = workspacesBeforeAdd
+        if (activeBeforeAdd === undefined) delete req.session.activeWorkspaceId
+        else req.session.activeWorkspaceId = activeBeforeAdd
+        return respondEmailFirst(res, 'local')
+      }
       if (!established.conflict) clearUnresolvableAccountSession(req.session)
       return res.status(500).send(renderErrorPage('Server Error', 'Could not set up your workspace account. Please try again.'))
     }

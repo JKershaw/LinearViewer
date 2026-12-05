@@ -24,6 +24,7 @@ import { buildAgentOnboarding } from '../lib/prompts/agent-onboarding.js';
 import { escapeHtml } from '../lib/utils/html.js';
 import { publicOrigin } from '../lib/public-origin.js';
 import { isEmailSignInAvailable } from '../lib/email-availability.js';
+import { emailOnlySignIn } from '../lib/sign-in-policy.js';
 import { getProvider } from '../lib/providers/index.js';
 import { isFreeTierOffered } from '../lib/chat-request.js';
 import { LIBRARY_CSP, MARKDOWN_CSP } from './library.js';
@@ -34,6 +35,8 @@ export function deploymentFlags() {
     githubEnabled: getProvider('github').entryCta.isConfigured(),
     jiraEnabled: getProvider('jira').entryCta.isConfigured(),
     emailEnabled: isEmailSignInAvailable(),
+    // LIN-4702: the email-only policy, so the guide's doors are the hero's (email alone when it is on).
+    emailOnly: emailOnlySignIn(),
     freeTierEnabled: isFreeTierOffered(),
   };
 }

@@ -148,6 +148,7 @@ import { createWorkspaceRoutes, createWorkspaceCreationLimiter } from './routes/
 import { createHeldConnectionRoutes } from './routes/held-connection.js'
 import { createAccountMergeRoutes } from './routes/account-merge.js'
 import { createEnsurePATSession, assertNoPATInProduction, patToken } from './lib/pat-session.js'
+import { signInPolicyBootRefusal } from './lib/sign-in-policy.js'
 import { createEmailAuthRoutes, accountHomeRedirect, createEmailSendLimiter } from './routes/email-auth.js'
 import { createEmailTransport } from './lib/email-transport.js'
 import { MagicLinkStore, MAGIC_LINK_COLLECTION } from './lib/email-auth.js'
@@ -267,6 +268,7 @@ const oauthEnvVars = ['LINEAR_CLIENT_ID', 'LINEAR_CLIENT_SECRET', 'LINEAR_REDIRE
 // Other environments fall back to the public default, with a warning.
 // LINEAR_ACCESS_TOKEN (LIN-4073): production refuses to start with one set, since
 // PAT auto-login would sign every signed-out visitor in as its owner.
+// HARBOUR_SIGN_IN (LIN-4702): set to email, refuses to start unless email sign-in works.
 // CREDENTIAL_ENCRYPTION_KEY (LIN-4661): production refuses to start without a
 // valid key (missing, blank, not 32 bytes, or a published placeholder), since it
 // encrypts every stored provider credential (lib/credential-envelope.js).
@@ -276,6 +278,11 @@ try {
   resolveDeploymentMode(process.env);
   sessionSecret = resolveSessionSecret(process.env);
   assertNoPATInProduction(process.env);
+  // HARBOUR_SIGN_IN (LIN-4702, lib/sign-in-policy.js): with email the only way in, refuse to start when email
+  // sign-in is unavailable (nobody could sign in), when PAT mode is on (it signs visitors in, not by email), or
+  // on a value it does not know. Unset passes, so a locally hosted Harbour is unchanged.
+  const signInRefusal = signInPolicyBootRefusal(process.env, { emailAvailable: isEmailSignInAvailable(process.env), patOn: Boolean(patToken(process.env)) });
+  if (signInRefusal) throw new Error(signInRefusal);
   credentialKey = resolveCredentialKey(process.env);
 } catch (err) {
   console.error(err.message);

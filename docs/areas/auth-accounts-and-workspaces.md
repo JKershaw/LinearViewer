@@ -4,19 +4,18 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
 
 ## Lessons
 
-- To retire a logged workspace setting, take it out of `SETTINGS` in `lib/workspace-change-log.js` and keep its words
-  in `summarizeWorkspaceEntry`: old rows still read, and `undo` refuses them before `readCurrent` or `apply`. Removing
-  only the Settings undo sink lets the route write a feature flag. Leave the stored preference unread; don't migrate it (LIN-4393).
+- To retire a logged workspace setting, take it out of `SETTINGS` in `lib/workspace-change-log.js`, keep its words in
+  `summarizeWorkspaceEntry` (old rows read; `undo` refuses them first). Removing only the undo sink lets the route write
+  a feature flag. Leave the stored preference unread, unmigrated (LIN-4393).
 - The GitHub install-flow routers (`lib/github-install-flow.js`) are pinned byte for byte, pages included
   (`tests/unit/github-install-flow-golden.test.js`, `tests/fixtures/github-install-flow-golden.json`). A picker change
   in `lib/render-pages.js` passes the render tests, fails this one in CI: regenerate with `UPDATE_GITHUB_INSTALL_FLOW_GOLDEN=1` and check the diff is only yours (LIN-3192).
 - A fresh-workspace POST (`routes/held-connection.js` held `mode=new`, `routes/github-auth.js` link) can arrive twice
-  for one pick. The pickers' `data-submit-once` (`public/form-behaviours.js`) stops a double click only; no-JS, retries
-  and two tabs still post twice, and each run makes its own container, owner edge and referent (LIN-3192, server
-  side left open by decision). Code there must not assume one POST per pick.
-- "PAT mode is on" is one test, `patToken` (`lib/pat-session.js`), asked by the middleware, the production boot refusal
-  (`assertNoPATInProduction`, LIN-4073) and `server.js`, so production refuses exactly what would sign a visitor in as
-  the token's owner; call it, never LINEAR_ACCESS_TOKEN (`tests/unit/lin-4073-pat-production-guard.test.js`). A test booting `server.js` uses
+  per pick: `data-submit-once` (`public/form-behaviours.js`) stops a double click only, and each run makes its own
+  container, owner edge and referent (LIN-3192, left open by decision). Never assume one POST per pick.
+- "PAT mode is on" is one test, `patToken` (`lib/pat-session.js`), asked by the middleware, the boot refusals
+  (`assertNoPATInProduction`, LIN-4073) and `server.js`; call it, never LINEAR_ACCESS_TOKEN
+  (`tests/unit/lin-4073-pat-production-guard.test.js`). A test booting `server.js` uses
   `tests/unit/helpers/server-boot.js` and a missing `DOTENV_CONFIG_PATH`: no `.env` leaks in.
 - A per-workspace map in `lib/user-preferences.js` (team, assignee filters) is written via `setWorkspaceMapEntry`, one
   key per write: whole-document read-merge-writes overlap and lose one (LIN-4643). The urlKey is a dotted path, so it
@@ -38,9 +37,9 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
   `resolveWorkspaceAccess` passes `includeExpired`. Tests running server.js bodies in `node:vm`
   (`tests/unit/lin-3126-proxy-harness.js` and four more) need a new name injected, or fail as an unreachable store
   (LIN-4660). A helper moved into the codec takes its importers along, leaving no re-export.
-- Advice for a failed source names a control Settings › Sources really has, chosen by the provider's `addProvider`
-  facts, never by name (`sourceNoticeRemedy`, `lib/render.js`): no "reconnect", Add refuses a second source of a kind,
-  a legacy re-link stays legacy, so only Remove then Add converts (Linear: Make active) (LIN-3826; `tests/unit/lin-3826-legacy-secondary-remedy.test.js`).
+- Advice for a failed source names a control Settings › Sources has, by the provider's `addProvider` facts, never by
+  name (`sourceNoticeRemedy`, `lib/render.js`): no "reconnect"; a re-link stays legacy, so only Remove then Add converts
+  (Linear: Make active) (LIN-3826; `tests/unit/lin-3826-legacy-secondary-remedy.test.js`).
 - A stored provider credential (`owner-credentials` token/refreshToken, `connections` credentials.token,
   `user-preferences` openRouterApiKey, a `sessions` row's secret-named fields) is an envelope bound to its collection,
   `_id` and field (`lib/credential-envelope.js`): copied to another row it never opens. Tests seed and read raw rows via
@@ -59,3 +58,6 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
 - Session workspaces are rebuilt from the account (`lib/account-workspace-restore.js`) from edge, registry row,
   referent: a removal must `markRemovedForGroup` or it returns everywhere; an emptied session survives by
   `emailsKeepSession`, not `emails.length` (LIN-4701).
+- Under `HARBOUR_SIGN_IN=email` only email signs in a session with no account (`signInClosedFor`; `establishAccount`
+  refuses the rest, answered by `respondEmailFirst`). A new caller or public row fails `tests/unit/lin-4702-email-only-census.test.js`
+  until classified (LIN-4702).

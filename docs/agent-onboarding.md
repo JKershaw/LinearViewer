@@ -55,7 +55,9 @@ Use this when the person wants to see Harbour without signing in anywhere.
 
 The person creates the workspace in their own browser: they open
 {{BASE_URL}}/swipe, choose "+ local workspace" in the navigation bar, and the
-workspace opens for them. Do not create it for them with an HTTP request. A
+workspace opens for them. If the bar has no "+ local workspace", they sign in
+below first and add one from their account page. Do not create it for them with
+an HTTP request. A
 workspace made that way belongs to your cookie jar, and the person will not see
 it in their browser.
 
@@ -67,8 +69,9 @@ same rules as in path (b).
 ### (b) A real tracker: use this when a door below matches the person's tracker
 
 1. The person signs in through the door for their tracker. Sign-in is a browser
-   step only the person can complete. If no door below fits their tracker, use
-   path (a) and say so to the person.
+   step only the person can complete. If the only door is email, they add their
+   tracker's workspace after signing in. If no door below fits their tracker,
+   use path (a) and say so to the person.
 2. After sign-in, ask the person to open their workspace's Proxy page,
    `{{BASE_URL}}/workspace/<urlKey>/proxy` (the workspace key is in the address
    bar once they are signed in), and copy the Agent Prompt there. That prompt is
@@ -88,7 +91,7 @@ the owner can mint one: ask the person to open that page. Never mint one.
 
 ## What only the person can do
 
-- Sign in (OAuth) through any of the doors above.
+- Sign in through any of the doors above.
 - Connect an OpenRouter key where prompts need one. The person does this on the
   Settings page, through the connect link `{{BASE_URL}}/auth/openrouter`. {{FREE_TIER_SENTENCE}}
 - Mint the owner runner key on the runner setup page.

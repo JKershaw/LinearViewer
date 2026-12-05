@@ -235,6 +235,36 @@ which workspace it may act on is still each handler's check (`workspaceFromUrl` 
 - `isAuthExemptPath` (`lib/guest-task-path.js`) answers a different question (skip session mint and
   token refresh); every path it exempts has a row.
 
+### Email-only sign-in: `HARBOUR_SIGN_IN=email` (LIN-4702)
+
+One setting, off by default (`lib/sign-in-policy.js`, a zero-import leaf; predicate `emailOnlySignIn`). With
+`HARBOUR_SIGN_IN=email` email is the only way in: Linear, Jira, GitHub and local stop minting an account or signing a
+returning identity in for a session with **no account**, and stay as workspaces a signed-in account adds. Unset (or
+empty) is today's behaviour byte for byte, so a locally hosted Harbour is unchanged. It is closed in three places:
+
+- **The seam.** `establishAccount` (`lib/account-session.js`) returns `{ ok: false, reason: EMAIL_FIRST_REASON }`
+  before any read or write when the session has no `accountId` and the provider is not `email`. A session with an
+  account is not affected (add-source links onto it; a conflict still offers the merge). Every caller answers that
+  reason with `respondEmailFirst` (`lib/account-conflict.js`, 403 "Sign in with email first", a link to
+  `/auth/email`), never the conflict or merge page, after taking the arriving workspace and any pending pick out of
+  the session.
+- **The starts.** Each `PUBLIC_ROUTES` row says what it is under the policy (`emailOnly`: `redirect`, `seam`, `email`,
+  `needs-account`, `not-sign-in`). `signedOutGate` sends a session with no account from every `redirect` row (the
+  Linear, GitHub, GitHub Projects and Jira starts, the Jira API-token form, the held-connection entries and
+  `POST /workspace/new`) to `/auth/email` with a 303, before an OAuth round trip that could only end in the seam's
+  refusal. Callbacks and picks (`seam`) are left to `establishAccount`.
+- **The doors.** `signInDoors` (`lib/components/landing-hero.js`) returns email alone, and the landing hero, the
+  previews' band (`renderPreviewSignIn`, derived from it, so `/swipe`, `/swim`, `/ship`) and the agent guide all
+  draw that list; the band also drops "+ Local workspace".
+
+`server.js` refuses to boot with the policy on and `isEmailSignInAvailable()` false (nobody could sign in), with PAT
+mode on (it signs every visitor in as the token's owner, not by email; production already refuses PAT), or with any
+other value (a typo must not leave the doors open). Completeness is the census,
+`tests/unit/lin-4702-email-only-census.test.js`: it fails on an unclassified `establishAccount(` caller or signed-out
+row, and drives every `seam` site signed out with a valid state through its real handler. Before turning it on in
+production, count live accounts with no email identity (D7 of plan-38a81de8, LIN-4703): for them the policy is a
+lockout.
+
 ### Creating a local workspace: `POST /workspace/new` (LIN-4687)
 
 The one public route that makes an account with no credential (`routes/workspace.js`). Three

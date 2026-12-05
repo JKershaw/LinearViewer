@@ -73,7 +73,8 @@ import {
 } from '../lib/workspace.js'
 import { establishAccount, clearUnresolvableAccountSession, resolveSessionAccount } from '../lib/account-session.js'
 import { recordWorkspace } from '../lib/workspace-registry.js'
-import { respondToAccountConflict, reproofUrlForAccount } from '../lib/account-conflict.js'
+import { respondToAccountConflict, reproofUrlForAccount, respondEmailFirst } from '../lib/account-conflict.js'
+import { isEmailFirstRefusal } from '../lib/sign-in-policy.js'
 import { writeConnection } from '../lib/connection-store.js'
 import { isConnectionBacked } from '../lib/connection-binding.js'
 import { convertToConnectionBacked, bindingShapeAt, jiraConnectionHeldByOAuth, CONNECTION_RETRY_TITLE, CONNECTION_RETRY_MESSAGE } from '../lib/connection-credential.js'
@@ -803,6 +804,8 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
       // canonical id. The pending pick has no such reason to survive either
       // branch.
       abandonPendingPick(req)
+      // LIN-4702: email-only policy, no account in the session (lib/sign-in-policy.js).
+      if (isEmailFirstRefusal(established)) return respondEmailFirst(res, 'Jira')
       if (!established.conflict) clearUnresolvableAccountSession(req.session)
       return res.status(409).send(renderErrorPage('Account Conflict', 'This Jira account is already linked to a different Harbour account. Please sign in with that account, or contact support.', {
         action: 'Go to homepage', actionUrl: '/'
@@ -1022,6 +1025,8 @@ export function createJiraAuthRoutes({ provider, accountStore, accountWorkspaceS
         // The one 409 that runs no regenerate — the session, and the pending
         // pick in it, both survive this exit unless dropped here.
         abandonPendingPick(req)
+        // LIN-4702: email-only policy, no account in the session (lib/sign-in-policy.js).
+        if (isEmailFirstRefusal(established)) return respondEmailFirst(res, 'Jira')
         if (!established.conflict) clearUnresolvableAccountSession(req.session)
         return res.status(409).send(renderErrorPage('Account Conflict', 'This Jira account is already linked to a different Harbour account. Please sign in with that account, or contact support.', {
           action: 'Go to homepage', actionUrl: '/'
