@@ -6,7 +6,8 @@
  *   POST /auth/email/send     → one "check your inbox" page for every address
  *   GET  /auth/email/confirm  → the confirm page (confirm nonce minted); NEVER consumes
  *   POST /auth/email/confirm  → login-CSRF checks, N2 guard, consume, sign in
- *   GET  /account             → the account home for a signed-in, zero-workspace session
+ *   GET  /account             → the account page for every signed-in session (LIN-4701)
+ *   POST /account/workspaces/dismiss → a Reconnect line's Dismiss: marks the edge removed (LIN-4701)
  *
  * Every /auth/email* route answers 503 when email sign-in is off
  * (`transport === null`, i.e. `isEmailSignInAvailable()` is false).
@@ -45,7 +46,12 @@ import {
 } from '../lib/email-auth.js';
 import { establishAccount } from '../lib/account-session.js';
 import { respondToAccountConflict, EMAIL_REPROOF_URL } from '../lib/account-conflict.js';
-import { saveSession } from '../lib/workspace.js';
+import { saveSession, clearLostWorkspace, lostWorkspaces, lostWorkspacesToCarry, carryLostWorkspaces } from '../lib/workspace.js';
+import { accountPageViewOf } from '../lib/account-workspace-restore.js';
+import { ACCOUNT_EMAIL_FIELD } from '../lib/session-codec.js';
+import { releaseConnectionCredential } from '../lib/connection-lifecycle.js';
+import { evictWorkspaceTokenPair } from '../lib/workspace-token-cache.js';
+import { isCrossSiteRequest } from '../lib/post-only-routes.js';
 import { applyUserPreferencesToSession, setThemeCookie } from '../lib/user-preferences.js';
 import {
   renderEmailSignInPage,
@@ -63,7 +69,7 @@ import {
   renderEmailUnavailablePage,
   HONEYPOT_FIELD,
 } from '../lib/render-email-auth.js';
-import { renderAccountHomePage } from '../lib/render-account-home.js';
+import { renderAccountHomePage, ACCOUNT_DISMISS_PATH } from '../lib/render-account-home.js';
 import { getProvider } from '../lib/providers/index.js';
 import { APP_CSP } from '../lib/security-headers.js';
 import { publicOrigin } from '../lib/public-origin.js';
@@ -153,11 +159,17 @@ function sha256Hex(value) {
  * @param {number} [options.minFormMs] - least ms between the form's GET and its send POST (LIN-3771); 0 under NODE_ENV=test
  * @param {number} [options.alarmPerHour] - sends in the rolling hour, across all addresses, at which one warning is logged; nothing is refused (LIN-3789)
  * @param {() => number} [options.now] - clock for nonce ages (tests)
+ * @param {ReturnType<import('../lib/account-workspace-restore.js').createWorkspaceRestore>} [options.workspaceRestore] - LIN-4701: rebuilds the session's workspace list from the account at the confirm, and reads the account page's Reconnect lines. Absent = the bare copy-over, and the account page's Reconnect lines come from the session's lost list only (`accountPageViewOf`)
  * @returns {Router}
  */
 export function createEmailAuthRoutes({
   accountStore,
   accountWorkspaceStore,
+  workspaceRestore = null,
+  ownerCredentialStore = null,
+  connectionStore = null,
+  evictWorkspaceToken = null,
+  revokeWorkspaceArtifacts = null,
   userPreferencesStore,
   magicLinkStore,
   transport,
@@ -402,15 +414,66 @@ export function createEmailAuthRoutes({
     });
   }
 
+  // LIN-4701 (D8): the account page for every signed-in session. It no longer sends a session with workspaces to `/`;
+  // `/` still sends a session with none here, and nothing here redirects back, so there is no loop.
   router.get('/account', async (req, res) => {
     if (!req.session.accountId) return res.redirect('/');
-    // Only the zero-workspace state lives here; `/` takes a session with
-    // workspaces to its first one (and sends this state back here — no loop,
-    // the two conditions are exclusive).
-    if (req.session.workspaces?.length > 0) return res.redirect('/');
     const emails = await accountStore.listEmailIdentities(req.session.accountId);
+    const view = workspaceRestore ? await workspaceRestore.accountPageView(req.session) : accountPageViewOf(req.session);
     res.set('Cache-Control', 'no-store');
-    res.send(renderAccountHomePage({ emails }));
+    res.send(renderAccountHomePage({ emails, ...view }));
+  });
+
+  // LIN-4701 (D2): Dismiss on a Reconnect line. The person says they do not hold this workspace: the edge is marked
+  // removed for their merge group (`markRemovedForGroup`, the same act as the remove route's mark), so it is neither
+  // restored nor shown again on any device, and it leaves this session's lost list. A workspace the session still
+  // holds is refused: removing one is Settings › Sources. Dismiss is the same act as that removal, so it also ends what
+  // the person made for the workspace, as `POST /workspace/:urlKey/remove` does (LIN-1523, LIN-3421, LIN-3124 D4): the
+  // cached and durable owner credentials, the proxy tokens / Simple Dispatcher keys / share links made for it, and its
+  // Connection referent (last referent only). A lost entry whose Connection was kept (a non-definitive refresh failure,
+  // the GitHub re-mint failure) would otherwise stay live with the person's keys still resolving. Same-origin POST
+  // only, like the other session-changing routes (lib/post-only-routes.js).
+  router.post(ACCOUNT_DISMISS_PATH, async (req, res) => {
+    if (isCrossSiteRequest(req)) return res.status(403).send('Refused: this request did not come from this site.');
+    if (!req.session.accountId) return res.redirect('/');
+    const workspaceId = typeof req.body?.workspaceId === 'string' ? req.body.workspaceId : '';
+    const urlKey = typeof req.body?.urlKey === 'string' ? req.body.urlKey : '';
+    if (!workspaceId && !urlKey) return res.status(400).send('Nothing to dismiss.');
+    const held = (req.session.workspaces || []).some(w => w && ((workspaceId && w.id === workspaceId) || (urlKey && w.urlKey === urlKey)));
+    if (held) return res.status(409).send('This workspace is open in this session: remove it from Settings › Sources instead.');
+    const lost = lostWorkspaces(req.session).find(entry => (urlKey && entry.urlKey === urlKey) || (workspaceId && entry.id === workspaceId));
+    const markId = workspaceId || lost?.id || '';
+    const revokeUrlKey = lost?.urlKey || urlKey;
+    const accountId = req.session.accountId;
+    // The Connection that still names this workspace, read BEFORE the mark (the read leaves out a removed edge).
+    let kept = null;
+    if (revokeUrlKey && connectionStore && workspaceRestore) {
+      const read = await workspaceRestore.readAccountWorkspaces(accountId);
+      // An unreadable account is not "names nothing": marking the edge now would leave the Connection referent with
+      // no later read that names it. Refuse before changing anything, like the mark's own failure below.
+      if (!read.ok) return res.status(500).send('Could not dismiss it. Nothing was changed; please try again.');
+      kept = read.restorable.find(w => w.urlKey === revokeUrlKey) || null;
+    }
+    if (markId && accountWorkspaceStore) {
+      try {
+        await accountWorkspaceStore.markRemovedForGroup({ accountStore, accountId: req.session.accountId, workspaceId: markId });
+      } catch (err) {
+        console.error(`[account] dismiss could not mark the edge removed: ${err?.name || 'Error'}`);
+        return res.status(500).send('Could not dismiss it. Nothing was changed; please try again.');
+      }
+    }
+    if (revokeUrlKey) {
+      evictWorkspaceTokenPair(evictWorkspaceToken, revokeUrlKey, accountId);
+      if (ownerCredentialStore) await ownerCredentialStore.deleteAll(accountId, revokeUrlKey);
+      if (revokeWorkspaceArtifacts) await revokeWorkspaceArtifacts({ urlKey: revokeUrlKey, workspaceId: markId, accountId });
+      if (kept) {
+        await releaseConnectionCredential({ connectionStore, ownerCredentialStore, workspace: kept, mode: 'remove', evict: (key) => evictWorkspaceTokenPair(evictWorkspaceToken, key, accountId) });
+      }
+    }
+    if (urlKey) clearLostWorkspace(req.session, urlKey);
+    if (lost) clearLostWorkspace(req.session, lost.urlKey);
+    await saveSession(req.session);
+    res.redirect('/account');
   });
 
   router.get('/auth/email', async (req, res) => {
@@ -653,6 +716,9 @@ export function createEmailAuthRoutes({
     const existingWorkspaces = req.session.workspaces || [];
     const existingAccountId = req.session.accountId;
     const existingIdentityAuthenticatedAt = req.session.identityAuthenticatedAt;
+    // LIN-4701: the lost list carries only across a regenerate that keeps the account (N2 above admits a live account
+    // only for an address already on it, so a live account here is the same one). A fresh sign-in starts without it.
+    const existingLost = lostWorkspacesToCarry(req.session);
 
     await new Promise((resolve) => {
       req.session.regenerate(async (regenerateErr) => {
@@ -665,6 +731,7 @@ export function createEmailAuthRoutes({
           req.session.workspaces = existingWorkspaces;
           if (existingAccountId) req.session.accountId = existingAccountId;
           if (existingIdentityAuthenticatedAt !== undefined) req.session.identityAuthenticatedAt = existingIdentityAuthenticatedAt;
+          carryLostWorkspaces(req.session, existingLost);
 
           // Identity-only sign-in: a null workspace writes no edge.
           const established = await establishAccount(req.session, accountStore, accountWorkspaceStore, 'email', emailNorm, {}, null);
@@ -691,6 +758,13 @@ export function createEmailAuthRoutes({
             const savedPrefs = await userPreferencesStore.getUserPreferences(established.accountId);
             applyUserPreferencesToSession(req.session, savedPrefs);
           }
+
+          // LIN-4701 (D1/D3): the account's workspaces, rebuilt from its live edges and Connections across the merge
+          // group, so a new device shows the same list. It replaces the bare copy-over as the source of the list;
+          // the copied entries stay, and the reconcile vouches only for what the account can rebuild.
+          if (workspaceRestore) await workspaceRestore.reconcile(req.session);
+          // The band names the address this person just signed in with (the reconcile set the account's first).
+          req.session[ACCOUNT_EMAIL_FIELD] = emailNorm;
 
           const firstWorkspace = req.session.workspaces[0];
           if (firstWorkspace) req.session.activeWorkspaceId = firstWorkspace.id;

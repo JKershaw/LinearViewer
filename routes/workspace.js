@@ -6,6 +6,7 @@ import { Router } from 'express'
 import { ipKeyGenerator } from 'express-rate-limit'
 import { randomUUID } from 'node:crypto'
 import { removeWorkspace, removingEndsSession, upsertWorkspace, saveSession, getActiveWorkspace, getWorkspaceByUrlKey, validateWorkspaceUrlKey, linkProvider } from '../lib/workspace.js'
+import { accountKeepsSessionWithoutWorkspaces } from '../lib/account-workspace-restore.js'
 import { establishAccount, clearUnresolvableAccountSession } from '../lib/account-session.js'
 import { recordWorkspace } from '../lib/workspace-registry.js'
 import { evictWorkspaceTokenPair } from '../lib/workspace-token-cache.js'
@@ -171,12 +172,9 @@ export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspa
       tokenExpiresAt: Number.MAX_SAFE_INTEGER, // keeps token-refresh from firing for local
     })
 
-    try {
-      upsertWorkspace(req.session, workspace)
-    } catch (err) {
-      // MAX_WORKSPACES reached
-      return res.status(400).send(renderErrorPage('Bad Request', err.message))
-    }
+    // LIN-4701 (D4): a local entry never counts against the cap (countsAgainstCap, lib/workspace.js: the account can
+    // rebuild it), so this add cannot hit MAX_WORKSPACES; tests/unit/workspace-new-route.test.js witnesses it at the cap.
+    upsertWorkspace(req.session, workspace)
     req.session.activeWorkspaceId = workspace.id
 
     // LIN-1329 (Phase C): establish the durable account for this identity —
@@ -228,7 +226,8 @@ export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspa
 
   /**
    * Remove a workspace.
-   * POST for safety. If only one workspace, logs out entirely.
+   * POST for safety. If only one workspace, logs out entirely, unless the account has an email identity (LIN-4701,
+   * D10): then the session stays, with no workspace, and lands on /account.
    */
   router.post('/workspace/:urlKey/remove', async (req, res) => {
     if (!validateWorkspaceUrlKey(req.params.urlKey)) {
@@ -245,8 +244,10 @@ export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspa
       return res.status(404).send(renderErrorPage('Not Found', 'Workspace not found'))
     }
 
-    // If only one workspace, just logout entirely
-    if (removingEndsSession(req.session.workspaces)) {
+    // If only one workspace, just logout entirely. LIN-4701 (D10): unless the account has an email identity, which
+    // stays signed in with no workspace: then this is the ordinary arm below, and the person lands on /account.
+    const keepsAccount = await accountKeepsSessionWithoutWorkspaces(accountStore, req.session.accountId)
+    if (removingEndsSession(req.session.workspaces, { keepsAccount })) {
       // LIN-1507: same treatment as /logout — capture accountId + workspaces
       // BEFORE destroy() destroys the session data.
       const accountId = req.session.accountId
@@ -290,12 +291,13 @@ export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspa
     removeWorkspace(req.session, workspace.id, 'removed')
     await saveSession(req.session)
 
-    // Redirect to the remaining active workspace's URL
+    // Redirect to the remaining active workspace's URL, or (LIN-4701, an email account that removed its last one)
+    // to the account page.
     const activeWorkspace = getActiveWorkspace(req.session)
     if (activeWorkspace) {
       res.redirect(`/workspace/${encodeURIComponent(activeWorkspace.urlKey)}/`)
     } else {
-      res.redirect('/')
+      res.redirect(req.session.accountId ? '/account' : '/')
     }
   })
 

@@ -71,7 +71,8 @@ import { createWorkspaceOwnerCheck } from './lib/workspace-owner.js'
 import { createRunControlsResolver, setRunControlsResolver, requestFeatureFlags, resolveRunControls } from './lib/run-controls.js'
 import { OwnerCredentialStore } from './lib/owner-credential-store.js'
 import { ConnectionStore } from './lib/connection-store.js'
-import { createHydrationMiddleware, createConnectionRefresher, createConnectionAccess, createCredentialReadability, createSweepConnectionDataLoader, rehydrateAfterRefresh, rehydrateBindingAfterRefresh, createAuthorizedAccountConnectionReader, createInstallationTokenResolver, createReferentHolderReader, heldConnectionCredentials, connectionBackedWritesEnabled, convertToConnectionBacked, CONNECTION_RETRY_TITLE, CONNECTION_RETRY_MESSAGE } from './lib/connection-credential.js'
+import { createWorkspaceRestore, accountKeepsSessionWithoutWorkspaces } from './lib/account-workspace-restore.js'
+import { createHydrationMiddleware, createAccountReferentReader, createConnectionRefresher, createConnectionAccess, createCredentialReadability, createSweepConnectionDataLoader, rehydrateAfterRefresh, rehydrateBindingAfterRefresh, createAuthorizedAccountConnectionReader, createInstallationTokenResolver, createReferentHolderReader, heldConnectionCredentials, connectionBackedWritesEnabled, convertToConnectionBacked, CONNECTION_RETRY_TITLE, CONNECTION_RETRY_MESSAGE } from './lib/connection-credential.js'
 import { createUrlKeyHolderFinder } from './lib/urlkey-holders.js'
 import { createWorkspaceUrlKeyResolver } from './lib/workspace-urlkey.js'
 import { createSecondaryBindingRemint } from './lib/connection-secondary-remint.js'
@@ -905,6 +906,23 @@ const ownerCredentialStore = new OwnerCredentialStore({ collection: ownerCredent
 const connectionsCollection = db.collection('connections')
 const connectionStore = new ConnectionStore({ collection: connectionsCollection })
 
+// LIN-4701 (D1-D3, D10 of plan-38a81de8): the account owns the workspace list. The one restore instance rebuilds a
+// session's list from the account's live edges and the Connections its merge group holds, at the email sign-in
+// confirm, after a merge confirm, and on a signed-in page navigation at most once a minute (mounted below, before
+// the hydration middleware). Its Connection read comes from the reader module (createAccountReferentReader).
+const workspaceRestore = createWorkspaceRestore({
+  accountStore,
+  accountWorkspaceStore,
+  workspaceStore,
+  readAccountReferents: createAccountReferentReader({
+    connectionStore,
+    resolveCanonicalAccountId: (id) => accountStore.resolveCanonicalAccountId(id)
+  })
+})
+// D10: an account with an email identity stays signed in when its last workspace goes (server.js's two emptied-list
+// arms below, and the remove route); without one, those arms end the session as before.
+const keepsSignedInWithoutWorkspaces = (session) => accountKeepsSessionWithoutWorkspaces(accountStore, session?.accountId)
+
 // LIN-3285: the workspace OWNER's GitHub App installation token for a Linear- or
 // Jira-bound workspace's PR-state reads. Built here, after `connectionStore` and
 // before the eager `createCiWakeSweepRun` below (a later definition is a TDZ
@@ -1349,6 +1367,10 @@ app.use(express.json({ limit: '250kb' }))
 // comes from lib/session-options.js so the email login-CSRF tests run real
 // express-session with exactly these options (LIN-1892 S2-2).
 app.use(session(createSessionOptions({ store: sessionStore, secret: process.env.SESSION_SECRET })))
+
+// LIN-4701 (D3): reconcile a signed-in session's workspace list with its account on a page navigation, at most once a
+// minute, BEFORE hydration so a restored connection-backed entry is hydrated on this same request.
+app.use(workspaceRestore.reconcileMiddleware())
 
 // LIN-3124 PR2 (D1): one batched hydration read of the session's
 // connection-backed Connections, AFTER the session middleware. Legacy-only
@@ -1804,6 +1826,12 @@ async function ensureValidToken(req, res, next) {
       return res.redirect('/')
     }
 
+    // LIN-4701 (D10): an email account stays signed in, on /account.
+    if (await keepsSignedInWithoutWorkspaces(req.session)) {
+      await saveSession(req.session)
+      return res.redirect('/account')
+    }
+
     // No workspaces left, destroy session.
     req.session.destroy(() => res.redirect('/'))
   }
@@ -1868,9 +1896,9 @@ for (const provider of getAllProviders()) {
 // per-provider (every provider router mounts at root too, so a per-provider
 // registration of these same paths would be shadowed by whichever router
 // mounts first).
-app.use(createAccountMergeRoutes({ accountStore, accountWorkspaceStore, ownerCredentialStore, accountMergeLogStore, userPreferencesStore, connectionStore, workspaceStore }))
+app.use(createAccountMergeRoutes({ accountStore, accountWorkspaceStore, ownerCredentialStore, accountMergeLogStore, userPreferencesStore, connectionStore, workspaceStore, workspaceRestore }))
 // LIN-1892 S2: the email magic-link door. Every route 503s when emailTransport is null.
-app.use(createEmailAuthRoutes({ accountStore, accountWorkspaceStore, userPreferencesStore, magicLinkStore, transport: emailTransport, linkOrigin: emailLinkOrigin, promptStep: resolvePromptStepMode(process.env), sendLimiter: emailSendLimiter }))
+app.use(createEmailAuthRoutes({ accountStore, accountWorkspaceStore, workspaceRestore, ownerCredentialStore, connectionStore, evictWorkspaceToken, revokeWorkspaceArtifacts: (args) => workspaceRemovalRevoker.revoke(args), userPreferencesStore, magicLinkStore, transport: emailTransport, linkOrigin: emailLinkOrigin, promptStep: resolvePromptStepMode(process.env), sendLimiter: emailSendLimiter }))
 app.use(createWorkspaceRoutes({ localStore, accountStore, accountWorkspaceStore, evictWorkspaceToken, ownerCredentialStore, connectionStore, resolveWorkspaceUrlKey, workspaceStore, creationLimiter: workspaceCreationLimiter, revokeWorkspaceArtifacts: (args) => workspaceRemovalRevoker.revoke(args) }))
 app.use(createOpenRouterAuthRoutes({ userPreferencesStore }))
 // Note: Dispatch routes mounted after workspaceFromUrl middleware is defined
@@ -2292,6 +2320,12 @@ async function handleWorkspaceRemoval(session, workspaceId, res, deleteDurable =
   if (remaining > 0) {
     await saveSession(session);
     return res.redirect('/');
+  }
+
+  // LIN-4701 (D10): an account with an email identity keeps its session with no workspace (see ensureValidToken).
+  if (await keepsSignedInWithoutWorkspaces(session)) {
+    await saveSession(session);
+    return res.redirect('/account');
   }
 
   return new Promise((resolve) => {

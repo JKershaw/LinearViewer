@@ -42,6 +42,10 @@ import { createCaptureTransport } from '../../lib/email-transport.js';
 import { createEmailAuthRoutes, createEmailSendLimiter } from '../../routes/email-auth.js';
 import { SharedRateLimitStore, RATE_LIMIT_HITS_COLLECTION } from '../../lib/rate-limit-store.js';
 import { createAccountMergeRoutes } from '../../routes/account-merge.js';
+import { WorkspaceStore } from '../../lib/workspace-store.js';
+import { createWorkspaceRestore } from '../../lib/account-workspace-restore.js';
+import { createAccountReferentReader } from '../../lib/connection-credential.js';
+import { WORKSPACE_RECONCILE_STAMP } from '../../lib/session-codec.js';
 
 export const sha256 = value => createHash('sha256').update(value).digest('hex');
 
@@ -57,11 +61,16 @@ export const sha256 = value => createHash('sha256').update(value).digest('hex');
  * @param {'on'|'off'|'opt-in'} [options.promptStep] - the S3 provider-user prompt gate
  * @param {number|null} [options.minFormMs] - minimum GET-to-POST ms for a send (default 0 here; production 2000; null = the router's own default)
  * @param {number|null} [options.alarmPerHour] - the rolling-hour send-volume alarm threshold (default: never here; production 50; null = the router's own default)
+ * @param {Object} [options.emailRoutes] - extra dependencies for `createEmailAuthRoutes` (LIN-4701: the Dismiss revoke's
+ *   `revokeWorkspaceArtifacts` / `evictWorkspaceToken`), as server.js passes them
+ * @param {boolean} [options.restore] - LIN-4701: wire the REAL workspace restore as server.js does: the reconcile
+ *   middleware right after the session, and `workspaceRestore` into the email and merge routers (`stores.workspaceRestore`
+ *   for a `mount`). Off by default, so the older tests see the routers exactly as before.
  * @param {Function} [options.mount] - optional `(app, stores) => void`, invoked after the
  *   email router so a test can compose another REAL router (e.g. the Linear OAuth
  *   callback for the S3-4 end-to-end re-proof witness) over the same real session.
  */
-export async function startEmailAuthHarness({ transport = createCaptureTransport(), sendLimiter = (req, res, next) => next(), sharedSendLimiter = null, storeClock, nonceClock, linkOrigin = null, promptStep = 'off', minFormMs = 0, alarmPerHour = Infinity, mount } = {}) {
+export async function startEmailAuthHarness({ transport = createCaptureTransport(), sendLimiter = (req, res, next) => next(), sharedSendLimiter = null, storeClock, nonceClock, linkOrigin = null, promptStep = 'off', minFormMs = 0, alarmPerHour = Infinity, restore = false, emailRoutes = {}, mount } = {}) {
   const dbDir = mkdtempSync(join(tmpdir(), 'email-auth-harness-'));
   const client = new MangoClient(dbDir);
   await client.connect();
@@ -74,6 +83,7 @@ export async function startEmailAuthHarness({ transport = createCaptureTransport
     userPreferencesStore: new UserPreferencesStore({ collection: db.collection('user-preferences') }),
     ownerCredentialStore: new OwnerCredentialStore({ collection: db.collection('owner-credentials') }),
     connectionStore: new ConnectionStore({ collection: db.collection('connections') }),
+    workspaceStore: new WorkspaceStore({ collection: db.collection('workspaces') }),
     magicLinkStore: new MagicLinkStore({
       collection: db.collection(MAGIC_LINK_COLLECTION),
       ...(storeClock ? { now: () => new Date(storeClock.ms) } : {}),
@@ -94,6 +104,27 @@ export async function startEmailAuthHarness({ transport = createCaptureTransport
     secret: 'email-auth-harness-secret',
     env: { NODE_ENV: 'test' },
   })));
+
+  // LIN-4701: the restore, built and mounted as server.js does (after the session, before everything else).
+  const workspaceRestore = restore
+    ? createWorkspaceRestore({
+      accountStore: stores.accountStore,
+      accountWorkspaceStore: stores.accountWorkspaceStore,
+      workspaceStore: stores.workspaceStore,
+      readAccountReferents: createAccountReferentReader({
+        connectionStore: stores.connectionStore,
+        resolveCanonicalAccountId: (id) => stores.accountStore.resolveCanonicalAccountId(id),
+      }),
+    })
+    : null;
+  if (workspaceRestore) app.use(workspaceRestore.reconcileMiddleware());
+  stores.workspaceRestore = workspaceRestore;
+
+  // LIN-4701: forget this browser's reconcile stamp, so its next page reconciles (a minute passing).
+  app.post('/__test/reset-reconcile-stamp', (req, res) => {
+    delete req.session[WORKSPACE_RECONCILE_STAMP];
+    req.session.save(() => res.json({ ok: true }));
+  });
 
   app.post('/__test/sign-in', async (req, res) => {
     const { provider, scope, workspaceId, urlKey, staleAuth, isPAT, noAuthStamp } = req.body;
@@ -144,10 +175,13 @@ export async function startEmailAuthHarness({ transport = createCaptureTransport
     ownerCredentialStore: stores.ownerCredentialStore,
     userPreferencesStore: stores.userPreferencesStore,
     connectionStore: stores.connectionStore,
+    workspaceRestore,
   }));
 
   app.use(createEmailAuthRoutes({
     ...stores,
+    workspaceRestore,
+    ...emailRoutes,
     transport,
     sendLimiter,
     linkOrigin,

@@ -69,7 +69,8 @@ const CREDENTIAL_ALLOWED_IMPORTERS = [
 // LIN-3124 PR2 (S6): the release functions, called at the census sites plus the
 // account merge. LIN-3124 PR3 checkpoint E: + the converter's D18 step-1/2
 // orphan release (`releaseOrphanOwnerRecord`, arm f6). Exact at this tree.
-const LIFECYCLE_ALLOWED_IMPORTERS = ['server.js', 'routes/workspace.js', 'routes/account-merge.js', 'lib/connection-credential.js'];
+// LIN-4701: + routes/email-auth.js (Dismiss on a Reconnect line ends the workspace's last-referent Connection, as the remove route does).
+const LIFECYCLE_ALLOWED_IMPORTERS = ['server.js', 'routes/workspace.js', 'routes/account-merge.js', 'routes/email-auth.js', 'lib/connection-credential.js'];
 // LIN-3124 PR3 (C): `lib/connection-access.js` is the arm's pure selection
 // helpers. It imports none of the three connection modules and is imported only
 // by the single credential seam. Exact at this tree.

@@ -77,6 +77,7 @@ export const PRE_GATE_LAYERS = Object.freeze([
   { label: 'urlencodedParser', reason: 'body parser; answers only a malformed body (400) with no handler run' },
   { label: 'jsonParser', reason: 'body parser; answers only a malformed or oversized body (400/413) with no handler run' },
   { label: 'session', reason: 'express-session: loads the session the gate reads' },
+  { label: 'reconcileWorkspaces', reason: 'reconciles a signed-in session\'s workspace list with its account at most once a minute (lib/account-workspace-restore.js, LIN-4701); acts only on a session with an accountId, never answers' },
   { label: 'hydrateConnections', reason: 'fills the session\'s Connection side-table (lib/connection-credential.js); never answers' },
   { label: 'frameViewerContext', reason: 'binds the request\'s viewer for the public frame (lib/components/frame.js); never answers' },
   { label: 'ensurePATSession', reason: 'PAT auto-login (lib/pat-session.js): local development only, refused at production boot (LIN-4073); signs in before the gate, never answers' },

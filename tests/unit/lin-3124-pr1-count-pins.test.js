@@ -130,13 +130,19 @@ const PINS = [
   },
   {
     id: 'binding-writers',
-    label: 'binding writers (linkProvider 12 + upsertWorkspace 7)',
+    label: 'binding writers (linkProvider 13 + upsertWorkspace 8)',
     // LIN-3125 Phase 3 (F3): upsertWorkspace 6 -> 7. The held `mode=new` picker
     // arm (`routes/held-connection.js`) builds a fresh container and upserts it
     // before persisting the held binding — the plan's deliberate +1. linkProvider
     // is unchanged at 12 (held mode never calls it; the converter rewrites the
     // binding directly). Reason stated at the call site too.
-    expected: { link: 12, upsert: 7, total: 19 },
+    // LIN-4701 (D1 of plan-38a81de8): linkProvider 12 -> 13 and upsertWorkspace
+    // 7 -> 8, both in lib/account-workspace-restore.js: the restore builds a local
+    // entry through linkProvider (the same shape the local create route builds)
+    // and adds each restored entry through upsertWorkspace, so the cap rule and
+    // the lost-list clear apply to it as to every other add. A restored
+    // connection-backed entry carries no credential, so it writes none.
+    expected: { link: 13, upsert: 8, total: 21 },
     sources: REAL,
     count: countBindingWriters,
     plus: (s) => countBindingWriters(withLine(withLine(s, 'lib/workspace.js', "linkProvider(ws, 'x', 'y', {});"), 'lib/workspace.js', 'upsertWorkspace(sess, w);')),

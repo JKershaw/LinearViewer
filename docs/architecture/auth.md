@@ -126,7 +126,8 @@ GET  /auth/email          → Form (mints a send nonce), or "You're signed in" f
 POST /auth/email/send     → One "check your inbox" page for every address
 GET  /auth/email/confirm  → Confirm page (mints a confirm nonce); NEVER consumes the link
 POST /auth/email/confirm  → CSRF checks → N2 guard → consume → sign in → /account or first workspace
-GET  /account             → Account home for a signed-in account with zero workspaces
+GET  /account             → The account page for every signed-in account (LIN-4701, below)
+POST /account/workspaces/dismiss → Dismiss a Reconnect line: marks the edge removed for the group and ends what was made for it, as removal does
 ```
 
 **Availability** — `lib/email-availability.js` (zero imports) is the one predicate
@@ -207,7 +208,8 @@ re-auth-required (not a merge offer) on a later conflict (LIN-3140).
 in, not signed out: `/`, `/swipe`, `/swim` and `/ship` redirect it to `/account`, and PAT
 auto-login (`lib/pat-session.js`) skips it. Connecting GitHub from `/account` reuses the
 `github:<userId>` container (the LIN-2802 fresh-container gate requires an existing
-workspace). Workspaces don't follow a person to a new device yet (follow-up behind LIN-2149).
+workspace). Since LIN-4701 the account's workspaces follow it to a new device (below), and
+removing the last workspace keeps an account with an email identity signed in, on `/account`.
 
 ### Signed-out requests: default-deny (LIN-4683)
 
@@ -326,6 +328,42 @@ Every drop of a session workspace names why: `removeWorkspace(session, workspace
 (`lib/workspace.js`) takes `'removed'` (the person removed it; the edge is marked) or `'lost'`
 (its credential failed, in `server.js`; the edge stays live), and throws on anything else.
 `tests/unit/lin-4700-remove-workspace-cause-census.test.js` fails a call that names neither.
+
+### The workspace list follows the account (LIN-4701)
+
+A session's workspace list is rebuilt from its account (`lib/account-workspace-restore.js`,
+`createWorkspaceRestore`): at email sign-in and merge confirm, and on a page navigation (a GET
+for HTML) once the session's stamp is a minute old (`workspaceReconcileDue`, `lib/session-codec.js`;
+the middleware runs right after the session, never blocks the request, and logs a failure).
+
+- **What it reads.** The merge group's edges (`listEdgesForAccounts` over `resolveAccountGroup`):
+  a workspace is live when any group edge is unmarked, removed when every one is marked. For a live
+  one, the urlKey registry row (`getRegistryEntriesByIds`) gives urlKey and provider, and the group's
+  Connections (`createAccountReferentReader`, `lib/connection-credential.js`, injected so the
+  Connection read stays in its three modules) give its bindings. A local workspace needs only its row.
+- **What it writes.** A restorable workspace the session does not hold is added as a
+  connection-backed entry (`{provider, scope, connectionId}` bindings, no credential; hydration fills
+  the token per request) or a local one. An entry the account marks removed is dropped
+  (`removeWorkspace(..., 'removed')`), but only an entry that does not count against the cap: a
+  session-only entry carrying its own credential is never judged by the account, and an entry with
+  no edge at all is kept (edges are written best-effort). PAT sessions are not reconciled.
+- **Reconnect.** A live edge with no Connection naming it (revoked and released, or from before
+  Connections), or no registry row, is a Reconnect line on `/account`, never a session entry. It
+  offers the provider's add-source sign-in and Dismiss, which marks the edge removed for the group and, as `POST /workspace/:urlKey/remove` does, evicts and deletes the owner credentials, revokes the proxy tokens, Simple Dispatcher keys and share links made for it, and releases its Connection referent (a GitHub Connection is retained, D13).
+- **The lost list (no loop).** A drop with cause `'lost'` records the workspace on the session's
+  `lostWorkspaces` (`lib/workspace.js`), and the reconcile does not re-add it while it is there,
+  even though its Connection is kept: it shows as Reconnect instead. Any add path clears the entry
+  (`upsertWorkspace`). A fresh sign-in starts with no list, so it tries once more; a same-account
+  regenerate (provider callbacks, the GitHub install flow, email confirm) carries the list.
+- **D10.** The three places that ended a session whose list emptied (`ensureValidToken` and
+  `handleWorkspaceRemoval` in `server.js`, the last-workspace arm of the remove route) keep it when
+  the account has an email identity (`accountKeepsSessionWithoutWorkspaces`), and land on `/account`.
+  An account without one is signed out as before.
+- **The cap.** `MAX_WORKSPACES` counts only entries that carry their own credential
+  (`countsAgainstCap`); connection-backed and local entries do not count, and are never refused.
+- **The account page** (`lib/render-account-home.js`) shows who is signed in, where they are, their
+  workspaces, Reconnect lines, adding a workspace and signing out; the band names the email
+  (`session[ACCOUNT_EMAIL_FIELD]`, lib/session-codec.js, refreshed by each reconcile) and the active workspace.
 
 ### Workspace ownership (LIN-1892)
 

@@ -29,6 +29,7 @@ import { createEmailAuthRoutes } from '../../routes/email-auth.js';
 import { MagicLinkStore, MAGIC_LINK_COLLECTION } from '../../lib/email-auth.js';
 import { createCaptureTransport } from '../../lib/email-transport.js';
 import { establishAccount } from '../../lib/account-session.js';
+import { lostWorkspaces } from '../../lib/workspace.js';
 import { withResolver } from './lin-3382-resolver-harness.js';
 import { stampSeededOAuthState } from './helpers/oauth-state-seed.js';
 
@@ -260,6 +261,45 @@ describe('durable preferences survive session.regenerate() (LIN-1353 S8+S9)', ()
     assert.strictEqual(session.workspaces.length, 2);
     assert.ok(session.workspaces.some(w => w.id === 'prior-3'));
   });
+
+  // ---------------------------------------------------------------------------
+  // LIN-4701 (finding-993c6b81): a regenerate that keeps the same account carries the session's lost list, so a lost
+  // credential is not restored again (drop, restore, fail, drop). Mutating `carryLostWorkspaces` to a no-op at the
+  // site goes red here.
+  // ---------------------------------------------------------------------------
+  const LOST_X = [{ id: 'ws-x', urlKey: 'x', provider: 'linear', name: 'X' }];
+
+  test('LIN-4701: Linear OAuth callback (same account) carries the lost list across the regenerate', async () => {
+    const deps = freshDeps();
+    const session = makeSession({ oauthState: 'real', workspaces: [{ id: 'prior-l', name: 'Prior', urlKey: 'prior', accessToken: 'tok' }] });
+    await establishAccount(session, deps.accountStore, deps.accountWorkspaceStore, 'linear', 'viewer-1', {}, 'prior-l');
+    const accountId = session.accountId;
+    session.lostWorkspaces = LOST_X.map(e => ({ ...e }));
+
+    const router = createAuthRoutes({ ...withResolver(), provider: fakeLinearProvider(), ...deps });
+    await getHandler(router, 'get', '/auth/callback')({ query: { code: 'good-code', state: 'real' }, session }, makeRes());
+
+    assert.strictEqual(session.accountId, accountId, 'the same account carried through');
+    assert.deepStrictEqual(lostWorkspaces(session), LOST_X, 'the lost list is still on the regenerated session');
+  });
+
+  test('LIN-4701: GitHub App install (same account) carries the lost list across the regenerate', async () => {
+    const deps = freshDeps();
+    const session = makeSession({
+      githubHumanId: 'human-42',
+      githubPending: { token: 'ghs_inst', mode: 'new', login: 'octocat', userId: '42', installationId: '99', tokenExpiresAt: '2026-06-25T20:00:00Z' },
+      workspaces: [],
+    });
+    await establishAccount(session, deps.accountStore, deps.accountWorkspaceStore, 'github', 'human-42', {}, 'placeholder-ws');
+    const accountId = session.accountId;
+    session.lostWorkspaces = LOST_X.map(e => ({ ...e }));
+
+    const router = createGitHubAuthRoutes({ ...withResolver(), provider: fakeGitHubProvider(), ...deps });
+    await getHandler(router, 'post', '/auth/github/link')({ body: { repo: 'octocat/hello-world' }, session }, makeRes());
+
+    assert.strictEqual(session.accountId, accountId, 'the same account carried through');
+    assert.deepStrictEqual(lostWorkspaces(session), LOST_X, 'the lost list is still on the regenerated session');
+  });
 });
 
 // LIN-1892 S2 (N10): the email confirm is the fourth session.regenerate() path.
@@ -342,5 +382,28 @@ describe('email confirm (sign-in mode) survives session.regenerate() (LIN-1892 N
     assert.strictEqual(session.accountId, accountId);
     assert.deepStrictEqual(session.workspaces, [priorWs]);
     assert.strictEqual(session.activeWorkspaceId, 'prior-4');
+  });
+
+  test('LIN-4701: Email confirm (same account) carries the lost list across the regenerate', async () => {
+    const deps = freshEmailDeps();
+    const session = makeSession({});
+    await establishAccount(session, deps.accountStore, deps.accountWorkspaceStore, 'email', 'lost@x.io', {}, null);
+    const accountId = session.accountId;
+    session.lostWorkspaces = [{ id: 'ws-x', urlKey: 'x', provider: 'linear', name: 'X' }];
+
+    await confirmThroughHandlers(deps, session, 'lost@x.io');
+
+    assert.strictEqual(session.accountId, accountId);
+    assert.deepStrictEqual(lostWorkspaces(session), [{ id: 'ws-x', urlKey: 'x', provider: 'linear', name: 'X' }]);
+  });
+
+  test('LIN-4701: Email confirm with no live account starts without a lost list (a fresh sign-in tries once more)', async () => {
+    const deps = freshEmailDeps();
+    await establishAccount({}, deps.accountStore, deps.accountWorkspaceStore, 'email', 'fresh@x.io', {}, null);
+    const session = makeSession({ lostWorkspaces: [{ id: 'ws-x', urlKey: 'x', provider: 'linear', name: 'X' }] });
+
+    await confirmThroughHandlers(deps, session, 'fresh@x.io');
+
+    assert.deepStrictEqual(lostWorkspaces(session), []);
   });
 });

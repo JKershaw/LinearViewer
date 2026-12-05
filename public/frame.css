@@ -228,6 +228,22 @@ body.frame-body {
   overflow-wrap: anywhere;
 }
 
+/* LIN-4701: who is signed in, under the workspace button; it opens the account page. */
+.frame-workspace__who {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-1);
+  padding: 0 var(--space-2);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.frame-workspace__email {
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
 .frame-menu {
   position: absolute;
   left: 0;
@@ -371,6 +387,23 @@ header.frame-band {
   font-weight: 600;
 }
 
+/* LIN-4701: the public band's "who and where" (signed in): the email and the active workspace, quiet beside the actions. */
+.frame-who {
+  align-self: center;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.frame-who__email {
+  font-family: var(--font-structural);
+}
+
+/* The phone band's workspace (LIN-4701); the band is hidden on desktop, where the rail names it. */
+.frame-band__where {
+  display: none;
+}
+
 /* A preview's "+ Local workspace" (LIN-4564, navbar.js renderPreviewSignIn): a form's button that reads as the band's
    other actions. */
 .frame-public__form {
@@ -448,9 +481,22 @@ header.frame-band {
     color: var(--brand-dim);
   }
 
+  /* LIN-4701: where you are, after the page's name, cut short before it can push Search off the one row. */
+  .frame-band__where {
+    display: inline;
+    flex: 0 1 auto;
+    max-width: 35%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+    font-size: var(--font-size-sm);
+  }
+
   /* LIN-4650: Home's band field, opened by Search (public/home-filter.js). It is the rail field's control
      (`.frame-search__input`) and takes the page name's room, so the band keeps its one row at 390px. */
-  .frame-band--finding .frame-band__name {
+  .frame-band--finding .frame-band__name,
+  .frame-band--finding .frame-band__where {
     display: none;
   }
 
