@@ -141,7 +141,7 @@ import { readCutOf } from './lib/components/read-notice.js'
 import { renderLandingPage } from './lib/render-landing.js'
 import { parseLandingPage } from './lib/parse-landing.js'
 import { refreshAccessToken, isDefinitiveRevocation, isTransientRefreshFailure } from './lib/token-refresh.js'
-import { getActiveWorkspace, getWorkspaceByUrlKey, validateWorkspaceUrlKey, removeWorkspace, saveSession, applyAccessTokenToWorkspace, getWorkspaceToken, getWorkspaceTokenExpiry, getBindingsForWorkspace, getBindingCallScope, getBindingCredentials, getWorkspaceCallScope, linkProvider, unlinkProvider, setActiveProvider, remintActiveCredential, isActiveBinding, normalizeProvider, normalizeProviderName, matchTeamId, isPersistableTeamRef, sameKindSourceBound, oneSourcePerKindMessage } from './lib/workspace.js'
+import { getActiveWorkspace, getWorkspaceByUrlKey, validateWorkspaceUrlKey, removeWorkspace, saveSession, applyAccessTokenToWorkspace, getWorkspaceToken, getWorkspaceTokenExpiry, getBindingsForWorkspace, getBindingCallScope, getBindingCredentials, getWorkspaceCallScope, linkProvider, unlinkProvider, setActiveProvider, remintActiveCredential, isActiveBinding, normalizeProvider, normalizeProviderName, matchTeamId, isPersistableTeamRef, sameKindSourceBound, oneSourcePerKindMessage, dropUnregisteredProviderEntries } from './lib/workspace.js'
 import { REFRESH_STRATEGY, RELINK_CAUSE, refreshDeclarationFor, relinkNotice } from './lib/refresh-strategy.js'
 import { refreshJiraAccessToken, isJiraOAuthConfigured } from './lib/providers/jira/oauth.js'
 import { createWorkspaceRoutes, createWorkspaceCreationLimiter } from './routes/workspace.js'
@@ -1378,6 +1378,18 @@ app.use(session(createSessionOptions({ store: sessionStore, secret: process.env.
 // LIN-4701 (D3): reconcile a signed-in session's workspace list with its account on a page navigation, at most once a
 // minute, BEFORE hydration so a restored connection-backed entry is hydrated on this same request.
 app.use(workspaceRestore.reconcileMiddleware())
+
+// LIN-4696: a session entry naming a provider Harbour no longer registers (a removed provider's leftover) leaves the
+// session as lost, before hydration and before any route, so its stored credential is never handed to another
+// provider. lib/workspace.js dropUnregisteredProviderEntries.
+app.use((req, _res, next) => {
+  try {
+    if (req.session) dropUnregisteredProviderEntries(req.session)
+  } catch (err) {
+    console.error('[workspace] unregistered-provider guard failed:', err?.name || 'Error')
+  }
+  next()
+})
 
 // LIN-3124 PR2 (D1): one batched hydration read of the session's
 // connection-backed Connections, AFTER the session middleware. Legacy-only
