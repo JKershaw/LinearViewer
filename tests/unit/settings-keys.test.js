@@ -7,8 +7,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildKeyList, isLiveKey } from '../../lib/settings-keys.js';
 import { agentAccessBody, takingWorkBody } from '../../lib/render-settings-workspace.js';
-import { takingWorkOf } from '../../lib/taking-work.js';
-import { hasLiveRunnerKey, hasLiveQueueToken } from '../../lib/run-controls.js';
+import { takingWorkOf, canTakeWork } from '../../lib/taking-work.js';
 
 const iso = (ms) => new Date(ms).toISOString();
 // A pinned clock, and every call passes it: a key expires 1 day after NOW, and `buildKeyList` / `agentAccessBody`
@@ -116,8 +115,8 @@ describe('Settings and run controls read the same liveness predicate', () => {
   // tests/unit/taking-work.test.js). Run controls keep the either-one rule; each way's state reads the same isLiveKey.
   test('a workspace with only a live Simple Dispatcher key can take work, and only the dispatcher is set up', () => {
     const q = [queue({ lastUsedAt: iso(NOW - 6e4) })];
-    assert.equal(hasLiveRunnerKey([]) || hasLiveQueueToken(q, NOW), true);
     const tw = takingWorkOf({ proxyRows: [], dispatchRows: q, now: NOW });
+    assert.equal(canTakeWork(tw), true);
     assert.equal(tw.dispatcher.state, 'seen');
     assert.equal(tw.dispatcher.lastUsedAt, iso(NOW - 6e4));
     assert.equal(tw.runner.state, 'none');
@@ -125,7 +124,6 @@ describe('Settings and run controls read the same liveness predicate', () => {
 
   test('an expired key is ignored by both, and the one liveness predicate holds', () => {
     const proxyRows = [proxy({ tokenId: 'old', grants: ['take'], lastUsedAt: iso(NOW - 1e3), expiresAt: iso(NOW - 5) })];
-    assert.equal(hasLiveRunnerKey(proxyRows, NOW), false);
     assert.equal(takingWorkOf({ proxyRows, dispatchRows: [], now: NOW }).runner.state, 'none');
     // The one liveness predicate (LIN-3890) replaces the old isExpired: a past expiry is not live, a null one is.
     assert.equal(isLiveKey({ expiresAt: iso(NOW - 1) }, NOW), false);

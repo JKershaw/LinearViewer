@@ -1,8 +1,8 @@
-// LIN-3849: run controls = owner AND a live runner key / queue token. Fakes only.
+// LIN-3849: run controls = owner AND a live Claude Code runner key / Simple Dispatcher key. Fakes only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  createRunControlsResolver, hasLiveRunnerKey, hasLiveQueueToken,
+  createRunControlsResolver,
   setRunControlsResolver, requestFeatureFlags
 } from '../../lib/run-controls.js';
 import { ProxyTokenStore } from '../../lib/proxy-tokens.js';
@@ -41,10 +41,10 @@ test('expired runner key / expired queue token do not count', async () => {
 test('legacy null-expiry queue token counts', async () => {
   assert.equal((await run(make({ queue: [{ expiresAt: null }] }))).runControls, true);
 });
-test('driver/agent copies and consumed bootstraps are not runner keys', () => {
-  assert.equal(hasLiveRunnerKey([runner({ grants: ['dispatch'] })], NOW), false);
-  assert.equal(hasLiveRunnerKey([runner({ consumed: true })], NOW), false);
-  assert.equal(hasLiveQueueToken([], NOW), false);
+test('driver/agent copies and consumed bootstraps are not runner keys', async () => {
+  assert.equal((await run(make({ proxy: [runner({ grants: ['dispatch'] })] }))).runControls, false);
+  assert.equal((await run(make({ proxy: [runner({ consumed: true })] }))).runControls, false);
+  assert.equal((await run(make({ proxy: 'not rows', queue: null }))).runControls, false);
 });
 test('fails closed: owner throw, no-owner, anonymous, store throw', async () => {
   const closed = { runControls: false, runSetup: false };

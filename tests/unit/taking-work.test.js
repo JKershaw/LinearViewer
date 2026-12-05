@@ -20,7 +20,7 @@ import { buildKeyList } from '../../lib/settings-keys.js';
 import { takingWorkBody, agentAccessBody, runningBody } from '../../lib/render-settings-workspace.js';
 import { renderSettingsPage } from '../../lib/render-settings.js';
 import { AREAS, getArea, STATE_MAX_LENGTH } from '../../lib/settings-areas.js';
-import { hasLiveRunnerKey, hasLiveQueueToken } from '../../lib/run-controls.js';
+import { createRunControlsResolver } from '../../lib/run-controls.js';
 
 const NOW = Date.parse('2026-12-05T12:00:00Z');
 const iso = (ms) => new Date(ms).toISOString();
@@ -93,7 +93,7 @@ describe('takingWorkOf: each way on its own', () => {
     assert.equal(takingWorkOf({ dispatchRows: [dispatchRow({ expiresAt: null })], now: NOW }).dispatcher.state, 'unused');
   });
 
-  test('canTakeWork is the run-controls rule, for every combination', () => {
+  test('canTakeWork is the run-controls rule, for every combination, spelled once', async () => {
     const cases = [
       { proxyRows: [], dispatchRows: [] },
       { proxyRows: [], dispatchRows: [dispatchRow()] },
@@ -101,8 +101,19 @@ describe('takingWorkOf: each way on its own', () => {
       { proxyRows: [runnerBootstrap()], dispatchRows: [dispatchRow()] }
     ];
     for (const c of cases) {
-      assert.equal(canTakeWork(takingWorkOf({ ...c, now: NOW })), hasLiveRunnerKey(c.proxyRows, NOW) || hasLiveQueueToken(c.dispatchRows, NOW));
+      const resolve = createRunControlsResolver({
+        ownerCheck: async () => ({ status: 'owner' }),
+        proxyTokenStore: { listTokens: async () => c.proxyRows },
+        dispatchTokenStore: { listTokens: async () => c.dispatchRows },
+        now: () => NOW
+      });
+      const { runControls } = await resolve({ workspace: { id: 'w', urlKey: 'w' }, accountId: 'a' });
+      assert.equal(runControls, canTakeWork(takingWorkOf({ ...c, now: NOW })));
     }
+    // One spelling: run controls call canTakeWork(takingWorkOf(...)) and keep no either-one predicate of their own.
+    const src = readFileSync(new URL('../../lib/run-controls.js', import.meta.url), 'utf8');
+    assert.match(src, /canTakeWork\(takingWorkOf\(/);
+    assert.doesNotMatch(src, /hasLiveRunnerKey|hasLiveQueueToken|isLiveKey/);
   });
 });
 

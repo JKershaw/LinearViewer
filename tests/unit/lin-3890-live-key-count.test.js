@@ -5,7 +5,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildKeyList, isLiveKey, isRunKey } from '../../lib/settings-keys.js';
 import { takingWorkOf } from '../../lib/taking-work.js';
-import { hasLiveRunnerKey, hasLiveQueueToken } from '../../lib/run-controls.js';
 import { getArea } from '../../lib/settings-areas.js';
 
 const NOW = Date.parse('2026-10-25T12:00:00.000Z');
@@ -53,14 +52,16 @@ test('the sidebar label says live keys and counts person-made keys only', () => 
   assert.equal(getArea('agent-access').state({ keyCount }).text, '2 live keys');
 });
 
-test('isLiveKey agrees with run-controls on unparseable, null, past and future expiry', () => {
+test('isLiveKey agrees with takingWorkOf (run controls) on unparseable, null, past and future expiry', () => {
   const cases = [
     { expiresAt: null }, { expiresAt: undefined }, { expiresAt: past }, { expiresAt: future }, { expiresAt: 'not a date' }
   ];
   for (const c of cases) {
     const r = { tokenId: 't', grants: ['take'], consumed: false, ...c };
-    assert.equal(isLiveKey(r, NOW), hasLiveRunnerKey([r], NOW), `runner, expiresAt=${String(c.expiresAt)}`);
-    assert.equal(isLiveKey(r, NOW), hasLiveQueueToken([r], NOW), `queue, expiresAt=${String(c.expiresAt)}`);
+    // LIN-4698: run controls read each way through takingWorkOf, which reads isLiveKey.
+    const tw = takingWorkOf({ proxyRows: [r], dispatchRows: [r], now: NOW });
+    assert.equal(isLiveKey(r, NOW), tw.runner.liveCount === 1, `runner, expiresAt=${String(c.expiresAt)}`);
+    assert.equal(isLiveKey(r, NOW), tw.dispatcher.liveCount === 1, `dispatcher, expiresAt=${String(c.expiresAt)}`);
   }
 });
 

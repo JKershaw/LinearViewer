@@ -225,7 +225,7 @@ function runQuotaView(state) {
  *
  * Go's own states live on `state.go` (outside `phase`/`result`):
  *   - ready: pressable. Rung vocabulary stays `run-task` (data-rung, pinned by
- *     task-mode-store.test.js). Ready means the viewer has run controls (LIN-3849: the owner of a workspace with a live runner key or queue token).
+ *     task-mode-store.test.js). Ready means the viewer has run controls (LIN-3849: the owner of a workspace with a live Claude Code runner key or Simple Dispatcher key).
  *   - not set up: shown as "Go ○ set up ›" (never hidden); a press records
  *     intent and writes the notice, dispatching nothing.
  *   - run-limited: disabled with the run-limit reason, from the same quota as
