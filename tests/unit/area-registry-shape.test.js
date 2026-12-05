@@ -7,12 +7,16 @@
 //      edits the previous last line to add its comma, so without an order rule two appending PRs would still collide
 //      there; sorted, a new line has its own slot. Within one area order cannot change what matches (any pattern
 //      matching is enough), so sorting is semantics-neutral. Area order (first match wins) is not touched by this rule;
-//   c. no single pattern joins more than a handful of names with `|` (at most MAX_PIPES, counting `|` inside groups).
+//   c. no single pattern joins more than a handful of names with `|` (at most MAX_PIPES, counting `|` inside groups);
+//   d. docs/areas/README.md states that limit, so the README's number cannot drift from MAX_PIPES.
 // The checks are one pure function, run on the real file and once per mutation, so each is shown to fail on the defect
 // it exists to catch (the pattern tests/unit/area-notes.test.js uses).
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadAreas } from './helpers/area-registry.js';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { ROOT, loadAreas } from './helpers/area-registry.js';
+import { NOTES_DIR } from '../../lib/prompts/area-note-format.js';
 
 // The ticket's "a handful": at most 4 alternatives in one pattern. The real file sits at zero.
 export const MAX_PIPES = 3;
@@ -62,7 +66,11 @@ export function checkRegistryShape(areas, { maxPipes = MAX_PIPES } = {}) {
   return problems;
 }
 
+/** Check d: the README's sentence about the guard names the limit this file enforces. */
+export const statesLimit = (readme, maxPipes = MAX_PIPES) => readme.includes(`more than ${maxPipes + 1} names with \`|\``);
+
 const AREAS = loadAreas();
+const README = readFileSync(join(ROOT, NOTES_DIR, 'README.md'), 'utf8');
 const clone = () => structuredClone(AREAS);
 const checksOf = (problems) => [...new Set(problems.map((p) => p.check))];
 // An area with at least two lines, to mutate.
@@ -105,6 +113,11 @@ describe('area registry shape (LIN-4693)', () => {
     const areas = clone();
     areas.at(-1).match = ['^lib/(a|b|c|d)\\.js$', '^lib/x[|]y\\.js$'];
     assert.deepEqual(checkRegistryShape(areas), []);
+  });
+
+  test('the README states the limit this guard enforces (check d)', () => {
+    assert.ok(statesLimit(README), `docs/areas/README.md must say "more than ${MAX_PIPES + 1} names with \`|\`"`);
+    assert.equal(statesLimit(README, MAX_PIPES + 1), false, 'a different limit is not stated');
   });
 
   test('a non-array `match` and an invalid regex fail check a', () => {

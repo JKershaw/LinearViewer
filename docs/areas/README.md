@@ -21,8 +21,8 @@ move the code-shape census and co-change counts (the LIN-3829 caution in
 about a doc, a test or an unnamed script cites the code that owns it first. For prompt
 text, that is usually `lib/prompts/stage-kinds.js` or `lib/prompt-template-defs.js`.
 
-Each `match` entry names one module (or one wildcard family, such as `^lib/run-[^/]*\\.js$`).
-Add a new module as its own pattern line, in sorted position within its area, never as
+Each `match` entry is one pattern: one module, one wildcard family (such as
+`^lib/run-[^/]*\\.js$`) or one directory. Add a new module as its own pattern line, in sorted position within its area, never as
 another `|` on an existing line: two module PRs then touch different lines and merge
 cleanly (LIN-4693). Within an area the order of lines cannot change what matches; the
 order of areas can.
@@ -69,7 +69,5 @@ of `docs/plans/survey/` stays as frozen research.
 
 `tests/unit/area-registry-shape.test.js` fails CI when an area's pattern lines are out of
 sorted order or repeated, when a pattern is not a valid regex, or when one pattern joins
-more than four names with `|`.
-
-The Survey notebook's tally (`docs/plans/survey/broad-options.md`) moved here; the rest
-of `docs/plans/survey/` stays as frozen research.
+more than 4 names with `|`, and when this README does not state that limit (the guard
+reads its own constant, so the two cannot drift).
