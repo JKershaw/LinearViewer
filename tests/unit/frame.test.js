@@ -197,7 +197,7 @@ describe('the public frame', () => {
     const signedOut = renderPublicFrame({ title: 'Oops', viewer: frameViewer(null) });
     for (const html of [inWorkspace, accountOnly]) {
       // LIN-4682: signing out is a POST; the band draws a one-button form where the link was.
-      // LIN-4690: its title says keys keep working (lib/components/sign-out.js); sign-out itself is unchanged.
+      // LIN-4690: its title says sign-out revokes no keys or copied prompts (lib/components/sign-out.js); sign-out itself is unchanged.
       assert.match(html, new RegExp(`<form method="post" action="/logout" class="post-only-form"><button type="submit" class="post-only-button frame-public__action frame-public__button" title="${escapeRe(escapeHtml(SIGN_OUT_NOTE))}" data-testid="frame-sign-out">Sign out</button></form>`));
       assert.equal(all(html, /data-testid="frame-sign-out"/g).length, 1, 'once');
       assert.ok(html.indexOf('data-testid="frame-sign-out"') > html.indexOf('data-testid="frame-public-band"'), 'it is in the band');
