@@ -5,7 +5,9 @@
  * default `MemoryStore` really allows its budget times the replica count. Every
  * `rateLimit(` call in `routes/`, `lib/` and `server.js` must either pass a
  * `store` (the shared one, `lib/rate-limit-store.js`) or be named on the
- * allowlist below with its reason. A new limiter therefore has to choose.
+ * allowlist below with its reason. A new limiter therefore has to choose. The
+ * signed-out doors build theirs through `sharedRateLimit` (that module), so the
+ * only `rateLimit(` passing a store is the one inside it.
  *
  * The repeatable search: `grep -rn "rateLimit(" lib routes server.js`.
  *
@@ -100,9 +102,14 @@ describe('every rateLimit( site passes a shared store or is allowlisted with a r
     assert.deepEqual(problems, []);
   });
 
-  test('the three signed-out doors pass a store', () => {
-    const withStore = census().filter(s => s.hasStore).map(s => s.file).sort();
-    assert.deepEqual(withStore, ['routes/email-auth.js', 'routes/jira-auth.js', 'routes/workspace.js']);
+  test('the only rateLimit( with a store is sharedRateLimit\'s, and the three signed-out doors build through it', () => {
+    const withStore = census().filter(s => s.hasStore).map(s => `${s.file}::${s.name}`);
+    assert.deepEqual(withStore, ['lib/rate-limit-store.js::sharedRateLimit']);
+    for (const file of ['routes/email-auth.js', 'routes/jira-auth.js', 'routes/workspace.js']) {
+      const src = readFileSync(join(ROOT, file), 'utf8');
+      assert.match(src, /\bsharedRateLimit\(\{/, `${file} builds its limiter through sharedRateLimit`);
+      assert.doesNotMatch(src, /import rateLimit\b/, `${file} no longer calls rateLimit( itself`);
+    }
   });
 
   test('the allowlist is not stale: each entry still exists and still keeps its own count', () => {

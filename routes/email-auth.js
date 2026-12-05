@@ -26,8 +26,7 @@
  * mode, and S2 never offers a merge.
  */
 import { Router } from 'express';
-import rateLimit from 'express-rate-limit';
-import { requireSharedStore, failClosedOnStoreError, unwiredLimiter } from '../lib/rate-limit-store.js';
+import { sharedRateLimit, unwiredLimiter } from '../lib/rate-limit-store.js';
 import { isTestMode } from '../lib/deployment-mode.js';
 import { createHash, randomBytes } from 'node:crypto';
 import {
@@ -91,11 +90,10 @@ export function accountHomeRedirect(req, res) {
 // every replica reads (lib/rate-limit-store.js, LIN-4687): a per-process count
 // is the budget x the replica count. A missing or per-process store is refused
 // at build time; an unreachable one fails closed with a 503.
-export function createEmailSendLimiter({ store, skip = () => process.env.NODE_ENV === 'test' } = {}) {
-  requireSharedStore(store, 'createEmailSendLimiter');
-  const limiter = rateLimit({
+export function createEmailSendLimiter({ store, skip = () => isTestMode() } = {}) {
+  return sharedRateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 10,
+    limit: 10,
     standardHeaders: true,
     legacyHeaders: false,
     message: 'Too many sign-in emails requested, please try again later',
@@ -106,8 +104,7 @@ export function createEmailSendLimiter({ store, skip = () => process.env.NODE_EN
     },
     skip,
     store,
-  });
-  return failClosedOnStoreError(limiter, 'email-send', sendUnavailable);
+  }, { name: 'email-send', onStoreError: sendUnavailable });
 }
 
 function sendUnavailable(req, res) {
@@ -117,8 +114,9 @@ function sendUnavailable(req, res) {
 // The default when server.js injects none: never a per-process count.
 const unwiredSendLimiter = unwiredLimiter('email-send', { skip: () => isTestMode(), onUnwired: sendUnavailable });
 
-// The minimum form-to-POST time is skipped under NODE_ENV=test, the same shape
-// as the per-IP limiter above, so e2e sends that fill the form instantly pass.
+// The minimum form-to-POST time is skipped under NODE_ENV=test, so e2e sends that
+// fill the form instantly pass. (The per-IP limiter above skips through
+// `isTestMode`, LIN-4679; this read predates it.)
 const defaultMinFormMs = () => (process.env.NODE_ENV === 'test' ? 0 : EMAIL_SEND_MIN_FORM_MS);
 
 // The confirm page must not be framed (a framed page could be clicked

@@ -58,4 +58,4 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
   Jira pick) must not: that drops a newer round trip from another tab. Only GitHub first-time connect re-arms (LIN-4691).
 - A form posting to `POST /workspace/new` uses the one spec, `lib/components/local-workspace-form.js` (a census
   fails a sixth form). Its nonce never enters the session: a signed-out page view saves no row. A signed-out
-  limiter counts in `lib/rate-limit-store.js`, not memory: production has replicas; a census fails an unlisted `rateLimit(` (LIN-4687).
+  limiter uses `sharedRateLimit` (`lib/rate-limit-store.js`): production has replicas; a census fails a stray `rateLimit(` (LIN-4687).

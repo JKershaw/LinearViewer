@@ -3,7 +3,7 @@
  * Handles creating local workspaces and removing workspaces.
  */
 import { Router } from 'express'
-import rateLimit, { ipKeyGenerator } from 'express-rate-limit'
+import { ipKeyGenerator } from 'express-rate-limit'
 import { randomUUID } from 'node:crypto'
 import { removeWorkspace, removingEndsSession, upsertWorkspace, saveSession, getActiveWorkspace, getWorkspaceByUrlKey, validateWorkspaceUrlKey, linkProvider } from '../lib/workspace.js'
 import { establishAccount, clearUnresolvableAccountSession } from '../lib/account-session.js'
@@ -16,10 +16,13 @@ import { starterSeed } from '../lib/starter-seed.js'
 import { isTestMode } from '../lib/deployment-mode.js'
 import { verifyFormNonce, formNonceSecret, WORKSPACE_NEW_NONCE_PURPOSE } from '../lib/form-nonce.js'
 import { isCrossSiteRequest } from '../lib/post-only-routes.js'
-import { requireSharedStore, failClosedOnStoreError } from '../lib/rate-limit-store.js'
+import { sharedRateLimit } from '../lib/rate-limit-store.js'
 
 /** LIN-4687: workspaces one address may create in an hour. */
 export const WORKSPACE_CREATIONS_PER_HOUR = 5
+
+// The retry page's way back, for both 503s before a create (the urlKey resolver and the limiter's store).
+const CREATE_RETRY = { action: 'Try again', actionUrl: '/' }
 
 /**
  * LIN-4687: the per-address limiter on `POST /workspace/new`, the same shape as
@@ -37,8 +40,7 @@ export const WORKSPACE_CREATIONS_PER_HOUR = 5
  * @returns {import('express').RequestHandler}
  */
 export function createWorkspaceCreationLimiter({ store, skip = () => isTestMode() } = {}) {
-  requireSharedStore(store, 'createWorkspaceCreationLimiter')
-  const limiter = rateLimit({
+  return sharedRateLimit({
     windowMs: 60 * 60 * 1000,
     limit: WORKSPACE_CREATIONS_PER_HOUR,
     standardHeaders: true,
@@ -52,10 +54,12 @@ export function createWorkspaceCreationLimiter({ store, skip = () => isTestMode(
     },
     skip,
     store,
-  })
-  return failClosedOnStoreError(limiter, 'workspace-new', (req, res) => {
-    res.set('Cache-Control', 'no-store')
-    res.status(503).send(renderErrorPage(URLKEY_RETRY_TITLE, URLKEY_RETRY_MESSAGE, { action: 'Try again', actionUrl: '/' }))
+  }, {
+    name: 'workspace-new',
+    onStoreError: (req, res) => {
+      res.set('Cache-Control', 'no-store')
+      res.status(503).send(renderErrorPage(URLKEY_RETRY_TITLE, URLKEY_RETRY_MESSAGE, CREATE_RETRY))
+    },
   })
 }
 
@@ -158,7 +162,7 @@ export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspa
     // here. It runs before the first session write.
     const resolved = await resolveKeyOrRespond({
       resolve: resolveWorkspaceUrlKey, res, renderPage: renderErrorPage, arm: 'local',
-      retry: { action: 'Try again', actionUrl: '/' },
+      retry: CREATE_RETRY,
       request: { arm: 'local', provider: 'local', ids: { name }, session: req.session }
     })
     if (!resolved) return

@@ -57,8 +57,8 @@
  */
 import { beginOAuthState, newOAuthNonce, takeOAuthState } from '../lib/oauth-state.js'
 import { Router } from 'express'
-import rateLimit, { ipKeyGenerator } from 'express-rate-limit'
-import { requireSharedStore, failClosedOnStoreError, unwiredLimiter } from '../lib/rate-limit-store.js'
+import { ipKeyGenerator } from 'express-rate-limit'
+import { sharedRateLimit, unwiredLimiter } from '../lib/rate-limit-store.js'
 import { renderErrorPage, renderJiraLinkForm, renderJiraSiteSelectPage, renderSignInUnavailablePage } from '../lib/render-pages.js'
 import {
   getWorkspaceByUrlKey,
@@ -121,8 +121,7 @@ export const JIRA_LINK_WINDOW_MS = 15 * 60 * 1000
  * @returns {import('express').RequestHandler}
  */
 export function createJiraLinkLimiter({ store, skip = () => isTestMode() } = {}) {
-  requireSharedStore(store, 'createJiraLinkLimiter')
-  const limiter = rateLimit({
+  return sharedRateLimit({
     windowMs: JIRA_LINK_WINDOW_MS,
     limit: JIRA_LINK_LIMIT,
     standardHeaders: true,
@@ -138,8 +137,7 @@ export function createJiraLinkLimiter({ store, skip = () => isTestMode() } = {})
     },
     skip,
     store,
-  })
-  return failClosedOnStoreError(limiter, 'jira-link', linkUnavailable)
+  }, { name: 'jira-link', onStoreError: linkUnavailable })
 }
 
 function linkUnavailable(req, res) {

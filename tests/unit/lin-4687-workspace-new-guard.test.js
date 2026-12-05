@@ -21,7 +21,7 @@ import {
   installFormNonceSecret,
   formNonceSecret,
 } from '../../lib/form-nonce.js';
-import { createWorkspaceCreationLimiter, WORKSPACE_CREATIONS_PER_HOUR } from '../../routes/workspace.js';
+import { WORKSPACE_CREATIONS_PER_HOUR } from '../../routes/workspace.js';
 import { createHmac } from 'node:crypto';
 
 const SECRET = HARNESS_SESSION_SECRET;

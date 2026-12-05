@@ -139,7 +139,7 @@ describe('per-IP rate limit on send', () => {
     assert.strictEqual(await harness.db.collection('email-magic-links').countDocuments({}), before);
   });
 
-  test('the default limiter is skipped under NODE_ENV=test (the routes/proxy.js shape), so e2e sends are not capped', async () => {
+  test('the default limiter is skipped in test mode (isTestMode, as the /workspace/new and Jira-link limiters), so e2e sends are not capped', async () => {
     const saved = process.env.NODE_ENV;
     process.env.NODE_ENV = 'test';
     const skipped = await startEmailAuthHarness({ sharedSendLimiter: {} });
