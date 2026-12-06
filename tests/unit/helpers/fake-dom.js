@@ -49,6 +49,7 @@
  *   selector: `+`, `~`, `*`, `:has`, `:nth-*`, other pseudo-classes, and attribute operators other than `=`, `^=`, `$=` and `*=` (so `~=` and `|=` throw).
  *   A type selector is case-insensitive on an HTML element and case-sensitive on any other.
  * - Form state: an input's or textarea's `value` (from the `value` attribute or the text until it is set, then independent),
+ *   its `defaultValue` (always the `value` attribute, or a textarea's text: what the markup holds, never what was typed; LIN-4760),
  *   an input's `checked` (from the `checked` attribute until it is set, then independent and not serialized), `selectionStart`, `selectionEnd` and `setSelectionRange`. The caret starts and moves to the end of the value.
  * - Selects (LIN-4296): a `<select>`'s `value`, `selectedIndex` and `options` (a fresh array in tree order, optgroup children
  *   included), and an `<option>`'s `selected`, `value` (its `value` attribute, else its collapsed text) and `text`. Selectedness
@@ -455,6 +456,11 @@ class FakeElement extends FakeNode {
     this._valueDirty = true;
     this._value = String(v);
     this._sel = { start: this._value.length, end: this._value.length };
+  }
+  /** LIN-4760: an input's or textarea's markup value (the `value` attribute, or a textarea's text), whatever was typed since. */
+  get defaultValue() {
+    if (!isValueControl(this)) return undefined;
+    return this.localName === 'textarea' ? collectText(this) : (this.getAttribute('value') ?? '');
   }
   /** A select's options: a fresh array of the option elements in tree order, so each read sees the current tree. */
   get options() { return isSelectEl(this) ? optionsOf(this) : undefined; }

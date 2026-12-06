@@ -268,16 +268,16 @@ describe('close-out.js: the check', () => {
   });
 
   /**
-   * LIN-3631: the Done reload must not discard unsent text. A non-empty or
-   * focused text field defers it (and says so); a read-only or empty, unfocused
-   * one does not.
+   * LIN-3631: the Done reload must not discard unsent text. A field holding typed
+   * text, or a focused one, defers it (and says so); a read-only, empty or
+   * unchanged prefilled (LIN-4760), unfocused one does not.
    */
   describe('the Done reload leaves unsent text alone (LIN-3631)', () => {
     /**
      * A running page holding `fieldsHtml`, then a doneNow check on it. `focus` is the index of the field that has focus;
      * `readOnly` lists the indexes whose `readOnly` is set.
      */
-    async function checkWith(fieldsHtml, { focus = -1, readOnly = [] } = {}) {
+    async function checkWith(fieldsHtml, { focus = -1, readOnly = [], typed = {} } = {}) {
       let reloads = 0;
       const world = loadCloseOut({
         window: {
@@ -291,6 +291,7 @@ describe('close-out.js: the check', () => {
       // and the fake does not map the attribute (a fake gap, recorded in the PR; not widened here). The property the
       // browser derives from the attribute is set directly, so the assertion's branch is the one the page takes.
       for (const i of readOnly) fields[i].readOnly = true;
+      for (const [i, text] of Object.entries(typed)) fields[i].value = text;
       if (focus >= 0) fields[focus].focus();
       const box = mountBox(world, { ...READY, status: 'merged' });
       await world.window.CloseOut.runCheck(box, world.document);
@@ -298,7 +299,7 @@ describe('close-out.js: the check', () => {
     }
 
     test('a field holding text defers the reload and shows the note', async () => {
-      const { reloads, box } = await checkWith('<textarea>half typed</textarea>');
+      const { reloads, box } = await checkWith('<textarea></textarea>', { typed: { 0: 'half typed' } });
       assert.equal(reloads, 0);
       const notes = box.querySelectorAll('[data-testid="run-evidence-closeout-reload-note"]');
       assert.equal(notes.length, 1);
@@ -308,6 +309,17 @@ describe('close-out.js: the check', () => {
     test('an empty but focused field defers the reload', async () => {
       const { reloads } = await checkWith('<input type="text">', { focus: 0 });
       assert.equal(reloads, 0);
+    });
+
+    test('a prefilled field edited by the person defers the reload', async () => {
+      const { reloads } = await checkWith('<textarea>The request as filed.</textarea>', { typed: { 0: 'The request as filed, and more.' } });
+      assert.equal(reloads, 0);
+    });
+
+    test('LIN-4760: a prefilled field the person has not changed does not hold the reload', async () => {
+      const { reloads, box } = await checkWith('<textarea name="asked">The request as filed.</textarea><input type="text" value="kept">');
+      assert.equal(reloads, 1);
+      assert.equal(box.querySelectorAll('[data-testid="run-evidence-closeout-reload-note"]').length, 0);
     });
 
     test('read-only and empty unfocused fields do not hold the reload', async () => {
