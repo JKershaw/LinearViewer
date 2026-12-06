@@ -6,6 +6,14 @@ on:
   pull_request:
     branches: [main]
 
+# Which machine runs CI (LIN-4744): every job in every workflow says
+# `runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-latest' }}`. With the repo variable
+# CI_RUNS_ON unset, jobs run on GitHub's machines; set to `harbour-ci`, they
+# run on the self-hosted Actions runners (Linux, in a VM on John's Mac:
+# docs/runbooks/actions-runner.md). Delete the variable to go back.
+# tests/unit/ci-workflow.test.js fails on any job that names its own machine.
+# Never register a self-hosted runner while the repo is public.
+
 jobs:
   # The two unit arms run side by side (LIN-4441): one job each, so a PR's run
   # waits for the slower arm, not for the two passes one after the other. Each
@@ -14,17 +22,19 @@ jobs:
   # tests/unit/ci-workflow.test.js checks that they match.
   unit:
     name: Unit tests
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-latest' }}
     # Real-MongoDB smoke/concurrency coverage (LIN-1337, tests/unit/mongo-smoke.test.js)
     # needs a real server — MangoDB never throws on a duplicate _id and its
     # in-process mutex makes concurrent writers serialize for free, so it can't
     # prove the properties that file exists to prove. A service container keeps
     # the "PR runs need no repo secrets" property (8c405f0): no hosted cluster,
-    # no credentials, just localhost:27017.
+    # no credentials, just a localhost port the service publishes.
     services:
       mongodb:
         # LIN-3693: mongo 8.x refuses to start on kernel 6.19 to 7.0.13
-        # (SERVER-121912), and the runner fleet is mixed (6.8 / 6.17 / 7.0.0).
+        # (SERVER-121912), and the machine CI runs on may be any kernel
+        # (GitHub's fleet is mixed, 6.8 / 6.17 / 7.0.0; the self-hosted VM has
+        # its own). The `Runner kernel` step prints it.
         # Measured on 7.0.0: with glibc.pthread.rseq=1 the refused 8.x images
         # start and take load; rseq=0 doesn't help (probe run 39302841645,
         # PR #1991). Pinned to production's 8.0.32, so the pin must move with
@@ -33,8 +43,12 @@ jobs:
         image: mongo:8.0.32
         env:
           GLIBC_TUNABLES: glibc.pthread.rseq=1
+        # Container port only: Docker picks a free host port and the test
+        # step reads it from job.services (LIN-4744). Two unit jobs may share
+        # one machine (self-hosted runners in one VM), so neither may claim
+        # the host's 27017.
         ports:
-          - 27017:27017
+          - 27017
         options: >-
           --health-cmd "mongosh --eval 'db.adminCommand({ping:1})'"
           --health-interval 10s
@@ -71,7 +85,7 @@ jobs:
         run: npm run test:hermetic:keyed
         env:
           CI: true
-          MONGODB_TEST_URI: mongodb://localhost:27017
+          MONGODB_TEST_URI: mongodb://localhost:${{ job.services.mongodb.ports['27017'] }}
 
   # The proxy arm (LIN-4441: split out of `unit` so it runs beside it). It alone
   # has the OpenRouter keys absent and the proxy env set, and the clock shifted
@@ -88,7 +102,7 @@ jobs:
   # rather than reading as a local server.
   unit-proxy:
     name: Unit tests (proxy, clock +400d)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-latest' }}
     services:
       mongodb:
         # Same image and tunable as the `unit` job's service (LIN-3693): the pin
@@ -97,8 +111,12 @@ jobs:
         image: mongo:8.0.32
         env:
           GLIBC_TUNABLES: glibc.pthread.rseq=1
+        # Container port only: Docker picks a free host port and the test
+        # step reads it from job.services (LIN-4744). Two unit jobs may share
+        # one machine (self-hosted runners in one VM), so neither may claim
+        # the host's 27017.
         ports:
-          - 27017:27017
+          - 27017
         options: >-
           --health-cmd "mongosh --eval 'db.adminCommand({ping:1})'"
           --health-interval 10s
@@ -123,12 +141,12 @@ jobs:
         run: npm run test:hermetic:proxy
         env:
           CI: true
-          MONGODB_TEST_URI: mongodb://localhost:27017
+          MONGODB_TEST_URI: mongodb://localhost:${{ job.services.mongodb.ports['27017'] }}
           CLOCK_SHIFT_DAYS: 400
 
   e2e:
     name: E2E shard ${{ matrix.shard }}/${{ strategy.job-total }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-latest' }}
     # Official Playwright image ships chromium + system deps preinstalled at
     # a version matching the Playwright npm package. Keep this tag in sync
     # with the "playwright" / "@playwright/test" version in package.json.
@@ -166,17 +184,24 @@ jobs:
         env:
           SESSION_SECRET: test-secret-for-ci
 
+      # Failure only, and bounded (LIN-4744): a private repo's artifact storage
+      # is capped (500 MB on Free), so the three servers' data dirs stay out
+      # and a report lives two days. What is left is each failed test's trace
+      # (taken on its first retry) and error context.
       - name: Upload test artifacts
         uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: playwright-report-shard-${{ matrix.shard }}
-          path: test-results/
-          retention-days: 7
+          path: |
+            test-results/
+            !test-results/*-e2e-data/
+          retention-days: 2
+          if-no-files-found: ignore
 
   secret-scan:
     name: Secret scan (source)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -204,7 +229,7 @@ jobs:
     # condition and in the failure message. tests/unit/ci-workflow.test.js fails
     # when one is missing, so a new job cannot silently stop blocking merges.
     needs: [unit, unit-proxy, e2e, secret-scan]
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-latest' }}
     steps:
       - name: Verify all test jobs passed
         run: |

@@ -140,7 +140,7 @@ on:
     branches: [main]
 jobs:
   unit:
-    runs-on: ubuntu-latest
+    runs-on: \${{ vars.CI_RUNS_ON || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - name: Install dependencies
@@ -149,19 +149,19 @@ jobs:
         run: npm run test:hermetic:keyed
         env:
           CI: true
-          MONGODB_TEST_URI: mongodb://localhost:27017
+          MONGODB_TEST_URI: mongodb://localhost:\${{ job.services.mongodb.ports['27017'] }}
   unit-proxy:
-    runs-on: ubuntu-latest
+    runs-on: \${{ vars.CI_RUNS_ON || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - name: Run unit tests (proxy, clock +400d)
         run: npm run test:hermetic:proxy
         env:
           CI: true
-          MONGODB_TEST_URI: mongodb://localhost:27017
+          MONGODB_TEST_URI: mongodb://localhost:\${{ job.services.mongodb.ports['27017'] }}
           CLOCK_SHIFT_DAYS: 400
   e2e:
-    runs-on: ubuntu-latest
+    runs-on: \${{ vars.CI_RUNS_ON || 'ubuntu-latest' }}
     strategy:
       matrix:
         shard: [1, 2]

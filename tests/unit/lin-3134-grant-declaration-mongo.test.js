@@ -4,8 +4,8 @@
  * round trip (review finding L3, optional per the plan's Risks).
  *
  * Unit tests use tests/fixtures/mock-collection.js only. This file runs on the
- * CI real-`mongod` arm (`.github/workflows/test.yml`'s unit job sets
- * `MONGODB_TEST_URI: mongodb://localhost:27017` with a `mongo:8.0` service), so
+ * CI real-`mongod` arm (`.github/workflows/test.yml`'s unit jobs run a `mongodb`
+ * service and point `MONGODB_TEST_URI` at the host port it publishes), so
  * the sparse `grantDeclaration`/`grantRefusal` key presence survives a REAL
  * driver `insertOne` and the queue→history archive hop, and reads back through
  * `getGrantDeclaration`. Guard mirrors tests/unit/mongo-smoke.test.js: a CI run

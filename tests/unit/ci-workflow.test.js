@@ -4,14 +4,19 @@
  *
  * `ci-success` is the one check branch protection requires (ruleset 17491666),
  * so a job that is not wired into it can go red without blocking a merge. This
- * file reads .github/workflows/test.yml as text (the file's own two-space job
- * shape, so no YAML parser is needed) and checks three things:
+ * file reads .github/workflows/test.yml, and for the last check every workflow
+ * file, as text (the files' own two-space job shape, so no YAML parser is
+ * needed) and checks four things:
  *
  *   - every job except `ci-success` is listed in its `needs`, tested in its
  *     shell condition and named in its failure message;
  *   - the two unit arms are separate jobs with distinct environments, and both
  *     Mongo services use the same image and tunable (LIN-3693 pins production);
- *   - each job the rule set knows about is still present by name.
+ *   - each job the rule set knows about is still present by name;
+ *   - every job in every workflow under .github/workflows/ runs on the one
+ *     machine expression, `${{ vars.CI_RUNS_ON || 'ubuntu-latest' }}` (LIN-4744),
+ *     so one repo variable moves all of CI between GitHub's machines and the
+ *     self-hosted Actions runners, and no job is left behind billing GitHub.
  *
  * `unwiredJobs` is the single rule. The first test runs it on the real file;
  * the broken-input tests run it on copies with one wire cut, each of which must
@@ -21,12 +26,15 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const root = new URL('../../', import.meta.url);
 const WORKFLOW = '.github/workflows/test.yml';
 const GATE = 'ci-success';
 const UNIT_ARMS = { unit: 'Unit tests', 'unit-proxy': 'Unit tests (proxy, clock +400d)' };
+// The one place a job's machine is chosen (LIN-4744). Unset, CI runs on GitHub's machines;
+// set to the self-hosted runners' label (`harbour-ci`), every job runs on them.
+const RUNS_ON = "${{ vars.CI_RUNS_ON || 'ubuntu-latest' }}";
 
 // Job key -> its block of text, from the line after `jobs:` to the next job key.
 export function jobBlocks(text) {
@@ -69,6 +77,26 @@ export function mongoServices(text) {
   return out;
 }
 
+// Every job, in every workflow given, whose machine is not the one expression: `file: job (runs-on: …)`.
+// A literal label, a matrix value or a missing runs-on (a `uses:` job) is each named.
+export function jobsOffTheSwitch(workflows) {
+  const out = [];
+  for (const [file, text] of Object.entries(workflows)) {
+    for (const [job, body] of jobBlocks(text)) {
+      const runsOn = /^ {4}runs-on:(.*)$/m.exec(body)?.[1].trim() ?? null;
+      if (runsOn !== RUNS_ON) out.push(`${file}: ${job} (runs-on: ${runsOn ?? 'none'})`);
+    }
+  }
+  return out;
+}
+
+// Every workflow file, read at run time, so a workflow added later is covered without editing this test.
+function allWorkflows() {
+  const dir = new URL('.github/workflows/', root);
+  return Object.fromEntries(readdirSync(dir).filter((n) => /\.ya?ml$/.test(n)).sort()
+    .map((n) => [n, readFileSync(new URL(n, dir), 'utf8')]));
+}
+
 const workflow = readFileSync(new URL(WORKFLOW, root), 'utf8');
 
 test('every job except the gate is wired into ci-success: needs, shell condition and failure message', () => {
@@ -88,7 +116,7 @@ test('the gate is the only job that reads the others: a job missing from any of 
 });
 
 test('a new job added with no wiring is named, whatever its name', () => {
-  const added = workflow.replace('  e2e:\n', '  lint:\n    name: Lint\n    runs-on: ubuntu-latest\n    steps:\n      - run: npm run lint\n\n  e2e:\n');
+  const added = workflow.replace('  e2e:\n', `  lint:\n    name: Lint\n    runs-on: ${RUNS_ON}\n    steps:\n      - run: npm run lint\n\n  e2e:\n`);
   assert.deepEqual(unwiredJobs(added), ['lint']);
 });
 
@@ -119,4 +147,37 @@ test('the drift check catches a unit job whose Mongo image moves alone', () => {
   assert.notEqual(drifted, workflow, 'the drift applied');
   const images = mongoServices(drifted).map((s) => s.image);
   assert.ok(new Set(images).size > 1, 'the two services now differ');
+});
+
+test('every job in every workflow runs on the one machine expression (LIN-4744)', () => {
+  const workflows = allWorkflows();
+  assert.deepEqual(Object.keys(workflows), ['node-lts-scheduled.yml', 'secret-scan-scheduled.yml', 'test.yml'], 'the scan sees the three workflows');
+  const jobs = Object.entries(workflows).flatMap(([file, text]) => [...jobBlocks(text).keys()].map((job) => `${file}: ${job}`));
+  assert.equal(jobs.length, 7, `seven jobs today: ${jobs.join(', ')}`);
+  assert.deepEqual(jobsOffTheSwitch(workflows), []);
+});
+
+test('a job that names its own machine is named: a literal in test.yml, a literal in a scheduled file, the runner label, a matrix value', () => {
+  const workflows = allWorkflows();
+  const off = (file, from, to) => {
+    const copy = { ...workflows };
+    const n = copy[file].split(from).length - 1;
+    assert.ok(n >= 1, `${file}: "${from}" is in the file`);
+    copy[file] = copy[file].replace(from, to);
+    return jobsOffTheSwitch(copy);
+  };
+  const first = `    runs-on: ${RUNS_ON}`;
+  assert.deepEqual(off('test.yml', first, '    runs-on: ubuntu-latest'), ['test.yml: unit (runs-on: ubuntu-latest)']);
+  assert.deepEqual(off('secret-scan-scheduled.yml', first, '    runs-on: ubuntu-latest'), ['secret-scan-scheduled.yml: scan-public-pages (runs-on: ubuntu-latest)']);
+  assert.deepEqual(off('node-lts-scheduled.yml', first, '    runs-on: harbour-ci'), ['node-lts-scheduled.yml: newest-lts (runs-on: harbour-ci)']);
+  const e2eHead = '  e2e:\n    name: E2E shard ${{ matrix.shard }}/${{ strategy.job-total }}\n';
+  assert.deepEqual(off('test.yml', `${e2eHead}${first}`, `${e2eHead}    runs-on: \${{ matrix.os }}`),
+    ['test.yml: e2e (runs-on: ${{ matrix.os }})']);
+});
+
+test('a new workflow file is scanned without editing this test, and its job is named', () => {
+  const workflows = { ...allWorkflows(), 'lint.yml': 'name: Lint\n\non: [pull_request]\n\njobs:\n  lint:\n    runs-on: ubuntu-latest\n    steps:\n      - run: npm run lint\n' };
+  assert.deepEqual(jobsOffTheSwitch(workflows), ['lint.yml: lint (runs-on: ubuntu-latest)']);
+  const reusable = { ...allWorkflows(), 'call.yml': 'on: [pull_request]\n\njobs:\n  call:\n    uses: ./.github/workflows/test.yml\n' };
+  assert.deepEqual(jobsOffTheSwitch(reusable), ['call.yml: call (runs-on: none)']);
 });

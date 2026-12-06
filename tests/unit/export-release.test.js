@@ -302,8 +302,8 @@ describe('export CLI: release arguments', () => {
 // The real tests gate on a fixture workshop (LIN-4753 witnesses). The fixture's suites are tiny
 // node:test files that record, into the stage's .gate-ran/, which arm ran and with what env; npm ci
 // records itself through the root postinstall. So a test reads what the gate really ran, and with
-// what. Every real-gate test lives in this file: witness (b) binds the real port 3001, and tests in
-// one file run one at a time, so it never races another real gate run.
+// what. Every real-gate test lives in this file: witness (b) binds an OS-chosen port, and only the CI
+// job 'unit' (or a local run) runs the CLI test that probes 3001-3003, so no two real gates race.
 const GATE_ARM_SCRIPTS = {
   postinstall: "node -e \"require('fs').mkdirSync('.gate-ran',{recursive:true});require('fs').writeFileSync('.gate-ran/npm-ci','')\"",
   'test:hermetic:keyed': 'GATE_ARM=unit node --test tests/unit/*.test.mjs',
@@ -362,7 +362,13 @@ const withoutCi = env => { const e = { ...env }; delete e.CI; return e; };
 const realGate = (env = gateEnv(), overrides = {}) => ({ env, portsInUse: () => [], ...overrides });
 
 describe('export release: the real tests gate on a fixture workshop', () => {
-  test('end to end (CLI): a dry run leaves the bare repo untouched and says what it would do; --push commits and tags v<version>', () => {
+  // Only the unit arm runs this: the CLI's real probe bind()s the fixed e2e ports 3001-3003, and unit, unit-proxy and the
+  // scheduled newest-lts job may share one runner VM (LIN-4744). The gate it drives runs both fixture arms itself, so the
+  // other jobs lose no coverage. Locally GITHUB_JOB is unset, so a local run always runs it.
+  const cliSkip = (process.env.CLOCK_SHIFT_DAYS || (process.env.GITHUB_JOB && process.env.GITHUB_JOB !== 'unit'))
+    ? 'probes the fixed e2e ports 3001-3003; unit and unit-proxy may share one runner VM (LIN-4744), so only the unit arm runs it'
+    : false;
+  test('end to end (CLI): a dry run leaves the bare repo untouched and says what it would do; --push commits and tags v<version>', { skip: cliSkip }, () => {
     // The CLI runs the real port probe, so this test needs the e2e ports free; say so plainly if not.
     const held = probePorts();
     assert.deepEqual(held, [], `port(s) ${held.join(', ')} are held on this machine (another workspace's e2e servers?): the CLI's real gate refuses while they are, so this end-to-end test cannot run until they are stopped`);
@@ -432,18 +438,17 @@ describe('export release: the real tests gate on a fixture workshop', () => {
     assert.deepEqual(target.refs(), {});
   });
 
-  test('(b) a dummy server on :3001 refuses "port 3001 in use"; the gate never runs against it: no tag and no push', async () => {
+  test('(b) a dummy server on a held port refuses "port <n> in use"; the gate never runs against it: no tag and no push', async () => {
     releasable('1.2.3', { scripts: GATE_ARM_SCRIPTS, files: GATE_SUITE });
     const dummy = createServer(socket => socket.end('HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\nok'));
-    const bound = await new Promise(resolve => {
-      dummy.once('error', err => resolve(err.code === 'EADDRINUSE' ? 'already held' : Promise.reject(err)));
-      dummy.listen(3001, '127.0.0.1', () => resolve('held by the test'));
-    });
+    // An OS-chosen port, never a fixed one: unit and unit-proxy may share one runner VM (LIN-4744).
+    await new Promise((resolve, reject) => { dummy.once('error', reject); dummy.listen(0, '127.0.0.1', resolve); });
+    const port = dummy.address().port;
     try {
-      // The real probe, asked about 3001 alone: it refuses exactly that whatever else the host holds.
-      const res = release({ push: true, testsGate: realGate(gateEnv(), { portsInUse: undefined, ports: [3001] }) });
-      assert.deepEqual(refusalKeys(res), ['tests-setup port 3001'], `${bound}: ${lines(res)}`);
-      assert.match(lines(res), /port 3001 in use; e2e must start its own server on it, never test whatever is listening there/);
+      // The real probe, asked about that port alone: it refuses exactly that whatever else the host holds.
+      const res = release({ push: true, testsGate: realGate(gateEnv(), { portsInUse: undefined, ports: [port] }) });
+      assert.deepEqual(refusalKeys(res), [`tests-setup port ${port}`], lines(res));
+      assert.match(lines(res), new RegExp(`port ${port} in use; e2e must start its own server on it, never test whatever is listening there`));
       assert.deepEqual(gateRan(res.stageDir), [], 'nothing ran against the dummy server');
       assert.deepEqual(target.refs(), {});
     } finally {
