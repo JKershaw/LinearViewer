@@ -67,7 +67,7 @@
    *   apply(doc)   swap the desk from that document (the DOM half)
    *   announce(s)  the live region's text
    *   setCount(n)  the count line's waiting part for n merged cards
-   * @returns {{ check: (keys: string[]) => Promise<string> }}
+   * @returns {{ check: (keys: string[]) => Promise<string>, markPlaced: (keys: string[]) => void }}
    */
   function createHomePlacement({ initialKeys, facts, read, apply, announce, setCount }) {
     let placed = keyString(initialKeys);
@@ -115,7 +115,16 @@
       return 'swapped';
     }
 
-    return { check };
+    /**
+     * LIN-4707: the fill applied a desk placed for `keys` (the full page's Waiting set, merged), so the next check reads only on a
+     * change from these.
+     */
+    function markPlaced(keys) {
+      placed = keyString(keys);
+      announced = null;
+    }
+
+    return { check, markPlaced };
   }
 
   const api = { blockedBy, sectionFacts, createHomePlacement, DEFER_MESSAGE };

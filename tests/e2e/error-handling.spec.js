@@ -191,12 +191,14 @@ test.describe('Team persistence across all five routes (LIN-2521)', () => {
     const base = `/workspace/${workerUrlKey}`;
     await identifiersOn(page, `${base}/swim?team=${DESIGN}`);
 
-    const restored = await identifiersOn(page, `${base}/`);
+    // LIN-4707: Home's rows are on its full page (`load=full`); a bare load is the shell.
+    const restored = await identifiersOn(page, `${base}/?load=full`);
     assertDesignOnly(restored, { onHome: true });
   });
 
   test('a team set on the dashboard is honoured on swim, ship, and swipe, with no ?team= param', async ({ page, workerUrlKey }) => {
     const base = `/workspace/${workerUrlKey}`;
+    // LIN-4707: set through Home's shell, which remembers the team before any tracker read.
     await identifiersOn(page, `${base}/?team=${DESIGN}`);
 
     assertDesignOnly(await identifiersOn(page, `${base}/swim`));
@@ -210,7 +212,7 @@ test.describe('Team persistence across all five routes (LIN-2521)', () => {
     assertEngineeringOnly(await identifiersOn(page, `${base}/swipe`));
 
     await identifiersOn(page, `${base}/swipe?team=${DESIGN}`);
-    assertDesignOnly(await identifiersOn(page, `${base}/`), { onHome: true });
+    assertDesignOnly(await identifiersOn(page, `${base}/?load=full`), { onHome: true });
   });
 
   test('roadmap participates in the same persisted selection as a WRITE (its own isTestMode render is unaffected, a pre-existing/orthogonal quirk) — swim still restores what roadmap set', async ({ page, workerUrlKey }) => {

@@ -96,9 +96,9 @@ async function seedSession(page, token, identifier, { failed = false } = {}) {
   return itemId;
 }
 
-/** Home's HTML as the server renders it for this session. */
+/** Home's HTML as the server renders it for this session. LIN-4707: the full page (`load=full`); a bare load is the shell. */
 async function homeHtml(page) {
-  const resp = await page.request.get(`/workspace/${URL_KEY}/`);
+  const resp = await page.request.get(`/workspace/${URL_KEY}/?load=full`);
   expect(resp.ok()).toBeTruthy();
   return resp.text();
 }

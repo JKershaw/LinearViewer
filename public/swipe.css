@@ -837,6 +837,28 @@ body[data-proxy-active="true"] .prompt-section .prompt-proxy-toggle {
   color: var(--brand);
 }
 
+/* LIN-4707: a Home region the fill replaces whole (lib/render.js). Its wrapper takes no box, so what it holds lays out as
+   it did before the wrapper. */
+.home-region {
+  display: contents;
+}
+
+/* LIN-4707: the shell's slot for the tracker-drawn sections, until the fill lands. */
+.home-fill {
+  margin: var(--space-3) 0;
+  color: var(--muted);
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+}
+
+.home-fill p {
+  margin: 0;
+}
+
+.home-fill a {
+  color: var(--brand);
+}
+
 /* Edit slot (hidden on Swipe until P1 supplies editUrl). */
 .swipe-prompt-edit {
   margin-left: auto;

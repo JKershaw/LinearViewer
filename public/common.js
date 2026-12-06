@@ -2339,6 +2339,10 @@ window.buildFilterUrl = function buildFilterUrl(paramName, value) {
 function initFilterLine() {
   const filterLine = document.querySelector('[data-frame-filters]')
   if (!filterLine) return
+  // LIN-4707: Home's filter line can arrive after load (the shell's fill, public/app.js applyHomeFill), which calls this again.
+  // Each filter line is bound once; a new one (the fill's) is bound when it lands.
+  if (filterLine.dataset.bound === 'true') return
+  filterLine.dataset.bound = 'true'
 
   const teamToggle = document.getElementById('team-toggle')
   const assigneeToggle = document.getElementById('assignee-toggle')
@@ -2819,6 +2823,8 @@ function toggleExactTime(el) {
 if (typeof window !== 'undefined') {
   window.formatLocalTime = formatLocalTime;
   window.initLocalTimes = initLocalTimes;
+  // LIN-4707: Home's fill binds the filter line it brings (public/app.js applyHomeFill).
+  window.initFilterLine = initFilterLine;
 }
 
 // =============================================================================

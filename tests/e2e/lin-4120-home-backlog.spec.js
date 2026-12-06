@@ -80,7 +80,7 @@ async function freshLocalWorkspace(page) {
   return decodeURIComponent(m[1]);
 }
 
-/** Home's HTML as the server renders it for this session (the same request a reload makes). */
+/** A page's HTML as the server renders it for this session. LIN-4707: Home's whole page is `?load=full` (a bare load is the shell). */
 async function pageHtml(page, path) {
   const resp = await page.request.get(path);
   expect(resp.ok(), `GET ${path} is ok`).toBeTruthy();
@@ -106,11 +106,11 @@ test.describe('LIN-4120 W1 — the top task stays in In Progress on Home', () =>
 test.describe('LIN-4120 W5 — Home stays bounded as the backlog grows (CI; redefined by LIN-4113)', () => {
   test('Home draws the same five Up next rows and the same bytes across the eleven extra projects, while /backlog grows', async ({ page, seedLocal, localWorkerUrlKey }) => {
     await seedLocal(seedA(localWorkerUrlKey));
-    const homeA = await pageHtml(page, `/workspace/${localWorkerUrlKey}/`);
+    const homeA = await pageHtml(page, `/workspace/${localWorkerUrlKey}/?load=full`);
     const backlogA = await pageHtml(page, `/workspace/${localWorkerUrlKey}/backlog`);
 
     await seedLocal(seedB(localWorkerUrlKey));
-    const homeB = await pageHtml(page, `/workspace/${localWorkerUrlKey}/`);
+    const homeB = await pageHtml(page, `/workspace/${localWorkerUrlKey}/?load=full`);
     const backlogB = await pageHtml(page, `/workspace/${localWorkerUrlKey}/backlog`);
 
     // The same front card on both fixtures, so the byte comparison is not comparing two different Homes.

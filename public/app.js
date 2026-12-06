@@ -11,7 +11,7 @@
  */
 import * as PromptSection from './prompt-section.js'
 import { holdsReaderInput } from './question-records.js'
-import { mergeWaitingCards, noteSettled, questionKeyOf } from './waiting-merge.js'
+import { mergeWaitingCards, refreshWaitingCards, noteSettled, questionKeyOf } from './waiting-merge.js'
 import { buildPromptFilename } from '../lib/prompt-filename.js'
 import { sourceQuery } from '../lib/task-page-href.js'
 import { initHomeFilter } from './home-filter.js'
@@ -581,14 +581,13 @@ function initWaitingOnYou() {
   waitingViews.set(section, { seen: new Set(waitingKeysIn(body)), hadCards: Boolean(body?.querySelector('.waiting-question')) })
   syncWaitingSection(section)
   // LIN-4243: Running, Up next and the count line follow a change of the Waiting key set. Captured here, at startup.
+  // LIN-4707: the swap is the page's one desk (homeDeskOf), which the fill also applies through.
   const placement = createDeskPlacement({
-    main,
-    countLine,
+    desk: homeDeskOf(main),
     live,
-    // The desk sections are placed after Waiting on you (the section is always drawn for the owner).
-    anchor: section,
     initialKeys: waitingKeysIn(body),
   })
+  homePlacement = placement
   // LIN-4242: one request in flight at a time. A call made while one is out queues a single follow-up behind it.
   let inFlight = null
   let queued = null
@@ -703,8 +702,40 @@ function waitingKeysIn(body) {
 
 /**
  * LIN-4243: Running, Up next and the count line follow a change of the Waiting key set. The policy (when to read, when to
- * wait) is public/home-placement.js; this is the DOM half. Placement is the server's (buildHomeView: a waiting task leaves
- * Running and Up next; an answered one returns), so the page reads the Home document and takes its sections from it.
+ * wait) is public/home-placement.js; the DOM half is the page's desk (homeDeskOf). Placement is the server's (buildHomeView:
+ * a waiting task leaves Running and Up next; an answered one returns), so the page reads the full Home document
+ * (readHomeDocument, LIN-4707) and takes its sections from it.
+ */
+function createDeskPlacement({ desk, live, initialKeys }) {
+  function facts() {
+    const active = document.activeElement
+    // LIN-4549: the reader-input half of the one keep-a-card rule (public/question-records.js), handed to the classic policy.
+    const holds = holdsReaderInput
+    return {
+      dispatchesInFlight: typeof window.dispatchesInFlight === 'function' ? window.dispatchesInFlight() : 0,
+      sections: desk.sections().map(el => window.HomePlacement.sectionFacts(el, active, holds)),
+    }
+  }
+
+  return window.HomePlacement.createHomePlacement({
+    initialKeys,
+    facts,
+    // LIN-4707: only the full Home document is applied. A shell, a sign-in page or an error page reads as a failed read, so
+    // the sections are never wiped by a document that is not Home's data; the next change of the set reads again.
+    read: async () => {
+      const result = await readHomeDocument()
+      return result.kind === 'home' ? result.doc : null
+    },
+    apply: doc => desk.apply(doc),
+    announce: text => { live.textContent = text },
+    setCount: n => setWaitingCount(desk.countLine, n),
+  })
+}
+
+/**
+ * LIN-4243 / LIN-4707: the desk, Home's one swap from a fresh Home document: the two desk sections, the per-row opts and the
+ * count line. The live placement (a change of the Waiting set) and the fill (initHomeFill) both apply through it, so the
+ * sections it holds are one list: a section the fill inserts is the one a later placement replaces.
  *
  * Re-binding: nothing in a row is bound to the row. Expand, collapse and the keyboard are delegated on the document (init),
  * the opened task mounts lazily from `rowData` (mountHomePromptSections, guarded by data-mounted), and folds bind once
@@ -712,33 +743,23 @@ function waitingKeysIn(body) {
  * expanded state on the new rows only, and tears down the old rows' mounted opened tasks first. The section wrappers and
  * headers stay, so a collapsed desk section stays collapsed, and the count line's wrapper stays.
  *
- * Everything the swap touches is captured here, at startup. A tick queries nothing new.
+ * Built once per page, on first ask (the owner's Waiting init or the fill, whichever runs first).
  */
-function createDeskPlacement({ main, countLine, live, anchor, initialKeys }) {
+let homeDesk = null
+function homeDeskOf(main) {
+  if (!homeDesk) homeDesk = createHomeDesk(main)
+  return homeDesk
+}
+
+function createHomeDesk(main) {
   // The two desk sections the swap replaces, in page order. Index i is `els[i]`.
   const PLACED = DESK_SECTIONS.filter(section => section.placed)
   const els = PLACED.map(section => main.querySelector(`:scope > ${section.section}`))
-
-  function facts() {
-    const active = document.activeElement
-    // LIN-4549: the reader-input half of the one keep-a-card rule (public/question-records.js), handed to the classic policy.
-    const holds = holdsReaderInput
-    return {
-      dispatchesInFlight: typeof window.dispatchesInFlight === 'function' ? window.dispatchesInFlight() : 0,
-      sections: els.filter(Boolean).map(el => window.HomePlacement.sectionFacts(el, active, holds)),
-    }
-  }
-
-  // One read of the Home document: the same URL the page shows, as HTML.
-  async function read() {
-    try {
-      const res = await fetch(window.location.pathname + window.location.search, { headers: { Accept: 'text/html' } })
-      if (!res.ok) return null
-      return new DOMParser().parseFromString(await res.text(), 'text/html')
-    } catch (e) {
-      return null
-    }
-  }
+  const countLine = document.querySelector('[data-testid="in-progress-count"]')
+  // A section new to the page goes after Waiting on you (the owner's, always drawn), else after the notices region (a
+  // member's page, LIN-4707), never above the page's header.
+  const anchor = main.querySelector(':scope > [data-testid="waiting-on-you"]')
+    || main.querySelector(':scope > [data-home-region="notices"]')
 
   // The persisted expanded state, replayed on the new rows only (applyState's expanded pass, scoped to `root`).
   function replayExpanded(root) {
@@ -814,21 +835,191 @@ function createDeskPlacement({ main, countLine, live, anchor, initialKeys }) {
       bindHomeFolds(el)
       loadVisibleLazyDetails(el)
     }
-    // The count line's parts come from the fresh page, into the wrapper the page already holds.
+    // The count line's parts come from the fresh page, into the wrapper the page already holds. LIN-4707: hidden when no
+    // part is left, shown when one arrives (setWaitingCount's rule), so a member's shell line shows the parts the fill brings.
     const freshCount = doc.querySelector('[data-testid="in-progress-count"]')
     if (countLine) {
       countLine.replaceChildren(...(freshCount ? [...freshCount.childNodes].map(node => document.adoptNode(node)) : []))
+      countLine.classList.toggle('hidden', !countLine.querySelector('.in-progress-count__part'))
     }
   }
 
-  return window.HomePlacement.createHomePlacement({
-    initialKeys,
-    facts,
-    read,
-    apply,
-    announce: text => { live.textContent = text },
-    setCount: n => setWaitingCount(countLine, n),
-  })
+  return { apply, countLine, sections: () => els.filter(Boolean) }
+}
+
+// LIN-4707: the owner's live placement, once initWaitingOnYou has built it, so the fill can tell it which Waiting set the
+// desk it applied was placed for. Null on a member's page (no Waiting section).
+let homePlacement = null
+
+/**
+ * LIN-4707: the URL of the full Home document: the page's own URL (its team and assignee) with `load=full`. Without the
+ * parameter the server answers with the shell, which has no sections, and applying it would wipe them.
+ */
+function homeFullUrl() {
+  const params = new URLSearchParams(window.location.search)
+  params.set('load', 'full')
+  return `${window.location.pathname}?${params.toString()}`
+}
+
+/** LIN-4707: whether a parsed document is the full Home page (the shell says `pending`; a sign-in or error page says neither). */
+function isFullHomeDocument(doc) {
+  return Boolean(doc && doc.body && doc.body.dataset.place === 'home' && doc.querySelector('main[data-home-fill="done"]'))
+}
+
+/**
+ * LIN-4707: one read of the full Home document, classified:
+ *   { kind: 'home', html }   the full page, to apply;
+ *   { kind: 'other', url }   anything else the server meant the person to see (a redirect, a relink page, a sign-in
+ *                            page): `url` is where it went, or the full page's URL, which shows it;
+ *   { kind: 'failed' }       a 5xx or no answer at all.
+ * A read that can fail is never an empty success (the web-routes Lesson, LIN-4500): only 'home' is applied.
+ */
+async function fetchHomeDocument() {
+  const url = homeFullUrl()
+  let res
+  try {
+    res = await fetch(url, { headers: { Accept: 'text/html' }, credentials: 'same-origin' })
+  } catch (e) {
+    return { kind: 'failed' }
+  }
+  if (res.status >= 500) return { kind: 'failed', status: res.status }
+  let html = ''
+  try { html = await res.text() } catch (e) { return { kind: 'failed' } }
+  // A redirected read goes where the server sent it (an auth removal can leave the person on another workspace).
+  if (res.redirected) return { kind: 'other', url: res.url }
+  if (res.ok && isFullHomeDocument(new DOMParser().parseFromString(html, 'text/html'))) return { kind: 'home', html }
+  return { kind: 'other', url }
+}
+
+// LIN-4707: one read in flight at a time; a call made while one is out queues a single follow-up behind it (the poll's
+// discipline, as createTimelineRefresher and refreshWaitingOnYou keep it). The fill and the live placement share it.
+let homeReadInFlight = null
+let homeReadQueued = null
+function readHomeHtml() {
+  if (homeReadInFlight) {
+    if (!homeReadQueued) homeReadQueued = homeReadInFlight.then(() => { homeReadQueued = null; return readHomeHtml() })
+    return homeReadQueued
+  }
+  homeReadInFlight = fetchHomeDocument().finally(() => { homeReadInFlight = null })
+  return homeReadInFlight
+}
+
+/**
+ * LIN-4707: the shared read, parsed for this caller. Each caller gets its own document, because applying one moves its
+ * nodes into the page (adoptNode), and two callers can share one queued read.
+ */
+async function readHomeDocument() {
+  const result = await readHomeHtml()
+  if (result.kind !== 'home') return result
+  return { kind: 'home', doc: new DOMParser().parseFromString(result.html, 'text/html') }
+}
+
+/**
+ * LIN-4707: the fill. Home's shell (lib/home-shell.js) answers without the tracker, marked `<main data-home-fill="pending">`;
+ * this reads the full page once and applies it, with no input from the person. Runs for the owner and a member alike (a
+ * member has no Waiting section, so this is its own init). `data-home-fill` reads `pending`, `done` or `failed`.
+ *
+ * What a non-Home answer means: a redirect, a relink page or a sign-in page is the page the sign-in ladder meant the person
+ * to see (server.js handleUnauthorizedError), so the window goes there. A 5xx or no answer shows the slot's failed line, with
+ * "Try again" and a link to the full page (which shows the classified upstream message). Waiting stays usable throughout.
+ */
+function initHomeFill() {
+  const main = document.querySelector('main[data-home-fill]')
+  if (!main || main.dataset.homeFill !== 'pending') return
+  const slot = main.querySelector('[data-testid="home-fill"]')
+  const pendingLine = slot?.querySelector('[data-testid="home-fill-pending"]')
+  const failedLine = slot?.querySelector('[data-testid="home-fill-failed"]')
+  const fullLink = slot?.querySelector('[data-testid="home-fill-full"]')
+  if (fullLink) fullLink.setAttribute('href', homeFullUrl())
+  let filling = null
+
+  function showLine(failed) {
+    setHidden(pendingLine, failed)
+    setHidden(failedLine, !failed)
+  }
+
+  async function run() {
+    main.dataset.homeFill = 'pending'
+    showLine(false)
+    const result = await readHomeDocument()
+    if (result.kind === 'other') {
+      window.location.assign(result.url)
+      return 'navigated'
+    }
+    if (result.kind === 'home') {
+      try {
+        applyHomeFill(main, result.doc)
+        slot?.remove()
+        main.dataset.homeFill = 'done'
+        return 'done'
+      } catch (error) {
+        console.error('Home fill: apply failed', error)
+      }
+    }
+    main.dataset.homeFill = 'failed'
+    showLine(true)
+    return 'failed'
+  }
+
+  function fillHome() {
+    if (!filling) filling = run().finally(() => { filling = null })
+    return filling
+  }
+
+  slot?.querySelector('[data-testid="home-fill-retry"]')?.addEventListener('click', () => fillHome())
+  fillHome()
+}
+
+/**
+ * LIN-4707: apply the full Home document to the shell. Every region the shell left empty is taken from it:
+ *   - the desk sections, the per-row opts (rowData, top task) and the count line, through the desk (one swap with the live
+ *     placement);
+ *   - the frame's filter line (team and assignee), bound once it is on the page (common.js initFilterLine);
+ *   - the notices region: the onboarding slot (seed-only hint or copy-first card), the read notice and the failed sources;
+ *   - the Backlog link (its applied `?assignee=`) and the tab title;
+ *   - Waiting on you: the full page's cards merged in by key, and a card the reader is not holding redrawn, so a card the
+ *     shell drew by identifier alone takes its task line (the one keep-a-card rule decides, public/question-records.js).
+ */
+function applyHomeFill(main, doc) {
+  const freshMain = doc.querySelector('main')
+  homeDeskOf(main).apply(doc)
+  // The shell always draws the count line's wrapper; a member's full page with nothing to count draws no subtitle at all, so
+  // the filled page drops it too (the owner's is always drawn, and stays for the live refresh).
+  if (!freshMain?.querySelector('.page-header__subtitle')) main.querySelector('.page-header__subtitle')?.remove()
+
+  const oldFilters = document.querySelector('[data-home-region="filters"], [data-frame-filters]')
+  const freshFilters = doc.querySelector('[data-frame-filters]')
+  if (oldFilters) {
+    if (freshFilters) oldFilters.replaceWith(document.adoptNode(freshFilters))
+    else oldFilters.remove()
+  }
+  if (freshFilters && typeof window.initFilterLine === 'function') window.initFilterLine()
+
+  replaceRegion(main, freshMain, ':scope > [data-home-region="notices"]')
+  bindCopyFirstCardDismiss()
+  replaceRegion(main, freshMain, ':scope > [data-testid="home-backlog"]')
+  if (doc.title) document.title = doc.title
+
+  const section = main.querySelector(':scope > [data-testid="waiting-on-you"]')
+  const freshSection = freshMain?.querySelector(':scope > [data-testid="waiting-on-you"]')
+  if (section && freshSection) {
+    const body = section.querySelector('.waiting-body')
+    refreshWaitingCards(body, freshSection.outerHTML)
+    const countLine = homeDeskOf(main).countLine
+    setWaitingCount(countLine, waitingCountIn(main))
+    syncWaitingSection(section)
+    // The desk just applied was placed for the full page's Waiting set, so the placement does not read it again.
+    if (homePlacement && typeof homePlacement.markPlaced === 'function') homePlacement.markPlaced(waitingKeysIn(body))
+  }
+}
+
+/** LIN-4707: replace one region of the page with the fresh page's, or remove it when the fresh page has none. */
+function replaceRegion(main, freshMain, selector) {
+  const old = main.querySelector(selector)
+  if (!old) return
+  const fresh = freshMain?.querySelector(selector)
+  if (fresh) old.replaceWith(document.adoptNode(fresh))
+  else old.remove()
 }
 
 /**
@@ -1941,6 +2132,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // initRulingsBadge() runs from there too now (LIN-1728 review F7). LIN-4563: the in-page search panel (initSearch)
   // retired; search is the rail's form and the search page (lib/components/frame.js, lib/render-search.js).
   initWaitingOnYou()
+  // LIN-4707: Home's shell fills from the full page (after Waiting, so the owner's placement shares the desk).
+  initHomeFill()
   // LIN-4650: on Home, the rail's field also filters the drawn rows in place (after Waiting, so its live region exists).
   initHomeFilter()
   initPrompts()
@@ -1951,4 +2144,4 @@ document.addEventListener('DOMContentLoaded', () => {
 })
 
 // Test seams (LIN-4463 piece 5): the functions the suites drive. Nothing in the page reads these.
-export { homePromptOpts, mountHomePromptSections, mergeHomeRowOpts, syncWaitingSection, setWaitingExpanded }
+export { homePromptOpts, mountHomePromptSections, mergeHomeRowOpts, syncWaitingSection, setWaitingExpanded, homeFullUrl, isFullHomeDocument }

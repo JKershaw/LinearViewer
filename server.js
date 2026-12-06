@@ -202,6 +202,7 @@ import { createQuestionTaskTitles } from './lib/question-task-titles.js'
 import { createTaskDoneCache } from './lib/task-done-cache.js'
 import { dispatchGuardTaskDoneCache } from './lib/dispatch-factory.js'
 import { gatherHomeInputs, gatherHomePage, homeRowDataFor } from './lib/home-pipeline.js'
+import { renderHomeShell } from './lib/home-shell.js'
 import { setWorkspaceChangeListener } from './lib/tracker-changes.js'
 import { renderDashboardAfterRefresh as renderRefreshedDashboard } from './lib/dashboard-refresh.js'
 import { homeRowsFor, searchTasks, HOME_ROW_KINDS, SEARCH_MAX_LENGTH } from './lib/home-rows.js'
@@ -4079,6 +4080,10 @@ async function canFilterByMeFor(req, provider) {
  * - team: Optional team ID to filter issues by (or 'all' for all teams)
  * - assignee: Optional assignee name to filter issues by ('me' or 'all') — dashboard-only (LIN-2526); remembered per
  *   person per workspace when absent (LIN-4643, resolveAssigneeChoice)
+ * - load: 'full' draws the whole page from the tracker read (LIN-4707). Without it, Home answers at once with its shell
+ *   (lib/home-shell.js: no tracker call) and the browser fills the shell from this same URL with `load=full`
+ *   (public/app.js initHomeFill). The full page is also what the live placement reads, what the post-401 refresh draws
+ *   (lib/dashboard-refresh.js), and the shell's link for a reader without JavaScript.
  */
 app.get('/workspace/:urlKey/', workspaceFromUrl, async (req, res) => {
   const workspace = req.workspace
@@ -4089,7 +4094,26 @@ app.get('/workspace/:urlKey/', workspaceFromUrl, async (req, res) => {
 
   // LIN-2526: dashboard-only assignee filter; LIN-4643: remembered per person per workspace, as the team is.
   const provider = getProviderForWorkspace(workspace);
+  // LIN-4707: the choice is read (and a `?assignee=` remembered) on the shell too, so the fill's `load=full` read restores it.
   const assigneeChoice = await resolveAssigneeChoice(req, workspace, { persist: true });
+
+  // LIN-4707: the shell. Everything above is a store read; resolveAssigneeSelection and canFilterByMeFor below can ask the
+  // tracker (provider.viewer()), so they belong to the full page alone.
+  if (req.query.load !== 'full') {
+    try {
+      return res.send(await renderHomeShell({
+        renderPage, requestFeatureFlags, waitingStanding, readTaskFacts: (urlKey) => taskFacts.read(urlKey),
+        customPromptsStore, readFilledRung, taskModeStore, accountStore, workspaceHaltStore,
+      }, { req, workspace, deployInfo, openRouterSource: getOpenRouterSource(req) }));
+    } catch (error) {
+      console.error('Home shell error:', error);
+      return res.status(500).send(renderErrorPage('Something went wrong', 'Could not load Home. Please try again.', {
+        action: 'Try again',
+        actionUrl: `/workspace/${encodeURIComponent(workspace.urlKey)}/`
+      }));
+    }
+  }
+
   const assigneeState = await resolveAssigneeSelection(req, provider, getWorkspaceCallScope(workspace), assigneeChoice);
   const canFilterByMe = await canFilterByMeFor(req, provider);
 

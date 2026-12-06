@@ -148,7 +148,8 @@ async function runPrimaryDashboardRoute({ fetchResult }) {
   const workspace = { id: 'ws-1', urlKey: 'acme' };
   const req = {
     workspace,
-    query: {},
+    // LIN-4707: the full page (`load=full`) is the one that reads the tracker and threads its results; a bare load is the shell.
+    query: { load: 'full' },
     session: { accountId: null, workspaces: [workspace] },
     get(header) { return header === 'host' ? 'example.com' : undefined; }
   };
