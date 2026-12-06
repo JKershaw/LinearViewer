@@ -909,8 +909,8 @@ export function createComputeRoutes({
    * GET /api/proxy/brief/:identifier           (forgiving alias, flat form)
    *
    * LIN-4536: the records brief (lib/records/run-brief.js), read for the credential itself, with no `?run=`. Nothing in it
-   * is written by a model, and it reads no tracker: part 1 is the task as filed (its `asked` is fixed once written), so a
-   * later description edit never changes it.
+   * is written by a model, and it reads no tracker: part 1 is the task as filed (its `asked` is changed only by a person, LIN-4760), so a
+   * later description edit never changes it by itself.
    *   - a dispatch credential whose run is on this ticket's task: that run's own brief, read as its stage (its carried
    *     person findings end when the run ends, LIN-4535);
    *   - a run's credential on another ticket: that ticket's task, read as the run's stage;

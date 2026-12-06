@@ -129,6 +129,18 @@ describe('fake DOM: innerHTML and outerHTML serialize like a browser, not like t
     assert.equal(ta.outerHTML, '<textarea>seed</textarea>');
   });
 
+  test('defaultValue is the markup value, whatever was typed (LIN-4760)', () => {
+    const { parse, document } = world();
+    parse('<textarea>seed</textarea><input value="v"><input><div></div>');
+    const [ta, input, bare] = document.querySelectorAll('textarea, input');
+    ta.value = 'typed';
+    input.value = 'typed';
+    assert.equal(ta.defaultValue, 'seed');
+    assert.equal(input.defaultValue, 'v');
+    assert.equal(bare.defaultValue, '');
+    assert.equal(document.querySelector('div').defaultValue, undefined);
+  });
+
   test('innerHTML set replaces the children with new nodes; the old children are detached', () => {
     const { parse, document } = world();
     parse('<div><span id="old">x</span></div>');

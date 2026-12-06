@@ -4,6 +4,7 @@
  *
  *   POST /workspace/:urlKey/task/:identifier/records        add a finding or question on this task (kind, text, to)
  *   POST /workspace/:urlKey/task/:identifier/records/child  add a child task under this task (done-when)
+ *   POST /workspace/:urlKey/task/:identifier/records/asked  replace the request this ticket's task holds (`asked`, LIN-4760)
  *   POST /workspace/:urlKey/records/:id/end                 end an open record (state, reason, into), as the page offers (pageEndsOf)
  *   POST /workspace/:urlKey/records/:id/supersede           supersede an open lesson or decision with new words
  *
@@ -17,6 +18,10 @@
  * The first write on a ticket with no task record makes that task here, through the pipeline's `ensureTickets` (a page
  * GET never does): the body names the ticket, the pipeline reads it through the session's own tracker binding
  * (`readSessionTicket`) and makes its task, and the record is filed under it. A second write finds that task.
+ *
+ * LIN-4760: replacing the request is a revise of the ticket's task record (`asked`), which only a person may write
+ * (lib/records/check.js askedWriterProblems). It needs the task to exist: a ticket with no task is refused, since its first
+ * record makes the task with the description as it then stands. The filed words stay as the task's earlier version.
  *
  * Supersede is two writes: the new record, then the end of the old one into it. The new record's id is derived from the
  * old one's, so a retry after a failed end finds the record it already made and does not make a second.
@@ -58,6 +63,11 @@ export async function personAccountIdOf(req, accountStore) {
 }
 
 const trimmed = (x) => (typeof x === 'string' ? x.trim() : '');
+
+/** LIN-4760: the reason every request replaced from the task page carries (the pipeline needs one; the form asks none). */
+export const ASKED_REPLACED_REASON = 'the request replaced from the task page';
+/** LIN-4760: the refusal for a ticket with no task record yet: nothing holds a request to replace. */
+export const ASKED_NO_TASK = 'This ticket has no task record yet, so there is no request to replace: its first record takes the description as it now stands';
 
 /**
  * The tracker read for a session write (the ticket's identifier, title, description, state and parent), through the
@@ -160,6 +170,28 @@ export function createTaskRecordsRoutes({ workspaceFromUrl, recordsStore, accoun
       return res.redirect(303, backTo(urlKey, identifier));
     } catch (err) {
       console.error('Task records child error:', err?.message || err);
+      return res.redirect(303, refusedTo(urlKey, identifier, [{ message: 'The records store is unavailable; try again' }]));
+    }
+  });
+
+  // LIN-4760: a person replaces the request a ticket's task holds. The words are kept as written (a textarea's CRLF read as
+  // LF, so they match a description the tracker gave), and a blank one is refused by the pipeline.
+  router.post('/workspace/:urlKey/task/:identifier/records/asked', workspaceFromUrl, async (req, res) => {
+    const { urlKey } = req.workspace;
+    const { identifier } = req.params;
+    if (!isValidIssueId(identifier)) return jsonError(res, 404, 'Task not found');
+    const writer = await writerOrRefuse(req, res);
+    if (!writer) return undefined;
+    try {
+      const taskId = await recordsStore.taskForTicket(urlKey, identifier);
+      if (!taskId) return res.redirect(303, refusedTo(urlKey, identifier, [{ message: ASKED_NO_TASK }]));
+      const asked = typeof req.body?.asked === 'string' ? req.body.asked.replace(/\r\n?/g, '\n') : '';
+      const result = await writes.revise({ ctx: req, urlKey, id: taskId, input: { asked, reason: ASKED_REPLACED_REASON }, by: writer.by, pass: writer.pass });
+      if (result.problems) return res.redirect(303, refusedTo(urlKey, identifier, result.problems));
+      return res.redirect(303, backTo(urlKey, identifier));
+    } catch (err) {
+      if (err instanceof RecordsVersionConflict) return res.redirect(303, refusedTo(urlKey, identifier, [{ message: 'That task changed while you were writing; reload and try again' }]));
+      console.error('Task records asked error:', err?.message || err);
       return res.redirect(303, refusedTo(urlKey, identifier, [{ message: 'The records store is unavailable; try again' }]));
     }
   });

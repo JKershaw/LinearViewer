@@ -169,7 +169,10 @@ export function createTaskPageRoutes({ workspaceFromUrl, getOpenRouterSource, ge
       // LIN-4554: the workspace's people (lib/workspace-people.js, injected: the Records area takes outside reads injected), so a
       // record line names a person. A failed read costs the names only: each person then reads "someone", never a raw id.
       const people = views.length ? await peopleOf(req, urlKey) : [];
-      return { views, people, canAct: true, refused: queryValue(req.query.records_refused) || null };
+      // LIN-4760: the request the task holds now, for the "Replace the request" form (offered only once the task exists).
+      const taskRecord = taskId ? await recordsStore.current(urlKey, taskId) : null;
+      const asked = typeof taskRecord?.fields?.asked === 'string' ? taskRecord.fields.asked : null;
+      return { views, people, canAct: true, refused: queryValue(req.query.records_refused) || null, task: taskId ? { id: taskId, asked } : null };
     } catch (err) {
       console.error('Task page records error:', err?.message || err);
       return null;

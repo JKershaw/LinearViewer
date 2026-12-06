@@ -168,8 +168,10 @@
   /**
    * Whether a text field on the page holds unsent text or has focus (LIN-3631).
    * A reload would discard it, so the Done reload below waits for the person.
-   * Read-only fields (the share link's copy box) hold nothing to lose. A missing
-   * document reports false.
+   * Read-only fields (the share link's copy box) hold nothing to lose, and nor
+   * does a field still holding only the words the page drew into it (its
+   * `defaultValue`, LIN-4760: the task page's "Replace the request" form is
+   * prefilled), since the reload draws them again. A missing document reports false.
    *
    * @param {Document} [doc]
    * @returns {boolean}
@@ -181,7 +183,7 @@
     for (let i = 0; i < fields.length; i++) {
       const f = fields[i];
       if (f.readOnly) continue;
-      if (f.value || d.activeElement === f) return true;
+      if ((f.value && f.value !== f.defaultValue) || d.activeElement === f) return true;
     }
     return false;
   }

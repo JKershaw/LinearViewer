@@ -403,7 +403,7 @@ export const SELECTORS = {
   },
   /**
    * LIN-4554: the task page's Records section. A line reads in plain words (state, who, a <time>); the write tools sit in closed
-   * folds: one "Add a record" fold after the list, one "End" fold on each open record, for the owner and an acting member only.
+   * folds: one "Add a record" fold after the list (with "Replace the request" once the task exists, LIN-4760), one "End" fold on each open record, for the owner and an acting member only.
    */
   taskRecords: {
     section: '[data-testid="task-records"]',

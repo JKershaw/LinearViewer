@@ -200,7 +200,7 @@ describe('shape: what a write may hold (check.js)', () => {
     assert.match(body.error, /problems:/);
   });
 
-  test('a task\'s asked does not change once written; a revise needs a reason', async () => {
+  test('a stage cannot change a task\'s asked (LIN-4760: only a person can); a revise needs a reason', async () => {
     const t = await add('task', { asked: 'The person\'s words.' }, 'John');
     refused((await revise(t, { asked: 'other', reason: 'x' })).problems, 'asked');
     assert.equal((await revise(t, { asked: 'The person\'s words.', reason: 'same words' })).v, 2);
