@@ -236,6 +236,29 @@ describe('LIN-4758: the first bind records the owner in one write', () => {
     });
   });
 
+  // --- The first-edge rule, read one at a time and in a batch (beat 2) ---
+
+  test('listWorkspacesWithNoEdge and _isFirstEdge agree, workspace by workspace: no edge, a live edge, a removed-only edge, an owner edge', async () => {
+    const collection = await indexedCollection();
+    const store = new AccountWorkspaceStore({ collection });
+    const none = randomUUID();
+    const live = randomUUID();
+    const removedOnly = randomUUID();
+    const owned = randomUUID();
+    await collection.insertOne({ _id: randomUUID(), accountId: randomUUID(), workspaceId: live, createdAt: new Date() });
+    await collection.insertOne({ _id: randomUUID(), accountId: randomUUID(), workspaceId: removedOnly, createdAt: new Date(), removedAt: new Date() });
+    await store.bindAccountToWorkspace(randomUUID(), owned);
+    const all = [none, live, removedOnly, owned];
+
+    const batch = await store.listWorkspacesWithNoEdge([...all, none, null]);
+
+    assert.deepStrictEqual(batch, [none], 'only the edgeless workspace, once; a removed edge counts as an edge');
+    for (const id of all) {
+      assert.strictEqual(await store._isFirstEdge(id), batch.includes(id), `the two readings agree for ${id === none ? 'none' : id === live ? 'live' : id === removedOnly ? 'removedOnly' : 'owned'}`);
+    }
+    assert.deepStrictEqual(await store.listWorkspacesWithNoEdge([]), []);
+  });
+
   // --- Witnesses that failed before LIN-4758 ---
 
   describe('witnesses (fail before LIN-4758)', () => {
