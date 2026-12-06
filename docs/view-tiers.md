@@ -83,8 +83,9 @@ not abandonment. See the Step-2 friction note below.
 Mature, opt-in views for power users. **roadmap** is a per-user feature flag
 (default off) in `lib/feature-defaults.js`; when on, it is a place in the rail's
 Views group, and its route is gated. **dispatch** and **proxy** (Connect an agent)
-lost their switches in LIN-3849: they are the rail's Tools places for the owner
-with run controls, and their pages answer by URL for anyone in the workspace.
+lost their switches in LIN-3849: they are the rail's Tools places for the
+workspace owner, whatever state any key is in (LIN-4735), and their pages answer
+by URL for anyone in the workspace.
 The footer names no view: it is the same on every page (`renderFrameFooter` in
 `lib/components/frame.js`; the old conditional footer links went long ago, and the
 old footer itself with LIN-4568).

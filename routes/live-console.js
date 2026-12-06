@@ -177,8 +177,8 @@ export function createLiveConsoleRoutes({ workspaceFromUrl, agentStatusStore, di
   // ─── Events endpoint (poll source + history pages) ──────────
   router.get('/workspace/:urlKey/api/live-console/events', workspaceFromUrl, async (req, res) => {
     const workspace = req.workspace;
-    // LIN-3977: the page's own resolution (stored flag, else the owner-with-runner
-    // rule), so the page and this data cannot disagree about who may see it.
+    // LIN-3977: the page's own resolution (stored flag, else the default for the
+    // workspace owner, LIN-4735), so the page and this data cannot disagree about who may see it.
     const featureFlags = await requestFeatureFlags(req);
     if (featureFlags.liveConsole !== true) {
       return jsonError(res, 403, 'Live console feature is not enabled');

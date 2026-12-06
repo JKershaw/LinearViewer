@@ -3761,8 +3761,8 @@ registerKeyStateHolders(keyState, {
 });
 const taskPageLoader = createTaskPageLoader({ dispatchStore: dispatchQueueStore, agentStatusStore, readRunEvidence, prStateStore, installationTokenFor, closeOutEventsStore, recordsStore, enrichLoop, deriveRunWaiting, taskFacts: { read: taskFacts.read }, gatherTaskStates, readTaskTimeline })
 // LIN-3833 / LIN-4016: Home's row states, assembled once for all three Home routes (lib/home-row-states.js): one lean
-// loop read for the workspace, grouped by task. A viewer who sees no sessions (copy-first, no `runControls`) reads
-// nothing and gets the tracker words alone. The states cover the Recent and project rows too, so a subtask that needs
+// loop read for the workspace, grouped by task. A viewer who is not the owner reads nothing and gets the tracker
+// words alone; the owner reads the questions (Waiting on you, LIN-4735), and run state only with `runControls`. The states cover the Recent and project rows too, so a subtask that needs
 // you is named on any opened row; In Progress's own states win for a task in both. `null` on a store failure, and each
 // caller falls back to plain rows, so a store hiccup never breaks the page.
 // LIN-4242: the Waiting on you reduction, shared by Home's page (above) and the live fragment route below.
