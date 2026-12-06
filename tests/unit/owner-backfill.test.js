@@ -1,6 +1,8 @@
 /**
- * Unit tests for lib/owner-backfill.js (LIN-3142): the one-shot boot backfill
- * that gives every ownerless pre-cutoff workspace John's account as owner.
+ * Unit tests for scripts/owner-backfill.js (LIN-3142): the one-shot owner
+ * backfill that gives every ownerless pre-cutoff workspace John's account as
+ * owner. Workshop-only since LIN-4751: no longer a boot step, run by hand from
+ * scripts/run-owner-backfill.mjs (and read-only from the dry run).
  *
  * Run with: node --test tests/unit/owner-backfill.test.js
  *
@@ -12,7 +14,7 @@
  * tests/unit/mongo-smoke.test.js (G11), not here.
  *
  * The module is loaded in the behaviour suite's `before`, not by a static
- * import, so the server.js / source wiring census (G13) at the bottom runs
+ * import, so the wiring and source census (G13) at the bottom runs
  * and reports on its own even when the module fails to load.
  *
  * Group labels (G1–G10, G13) are the plan's test list (LIN-3142 plan §G).
@@ -31,9 +33,11 @@ import { checkWorkspaceOwner } from '../../lib/workspace-owner.js';
 import { INDEX_SPECS, ensureIndexes } from '../../lib/db-indexes.js';
 import { inferWorkspaceKind as scriptInferWorkspaceKind } from '../../scripts/dry-run-workspace-ownership.mjs';
 
-const MODULE_URL = new URL('../../lib/owner-backfill.js', import.meta.url);
+const MODULE_URL = new URL('../../scripts/owner-backfill.js', import.meta.url);
 const MODULE_PATH = fileURLToPath(MODULE_URL);
 const SERVER_PATH = fileURLToPath(new URL('../../server.js', import.meta.url));
+const RUN_SCRIPT_PATH = fileURLToPath(new URL('../../scripts/run-owner-backfill.mjs', import.meta.url));
+const DRY_RUN_SCRIPT_PATH = fileURLToPath(new URL('../../scripts/dry-run-owner-backfill.mjs', import.meta.url));
 
 // The pinned values, as literals: G13 asserts the module's constants equal
 // exactly these (plan §B).
@@ -1169,32 +1173,32 @@ function stripComments(source) {
 }
 
 describe('owner-backfill wiring and source census (LIN-3142 G13)', () => {
-  test('server.js imports runOwnerBackfill from ./lib/owner-backfill.js', () => {
-    const src = readFileSync(SERVER_PATH, 'utf8');
-    assert.match(src, /import\s*\{[^}]*\brunOwnerBackfill\b[^}]*\}\s*from\s*['"]\.\/lib\/owner-backfill\.js['"]/);
+  // LIN-4751 (decision-5341c1f7) reversed the boot wiring LIN-3142 pinned here: the module is workshop-only, run by
+  // hand from scripts/run-owner-backfill.mjs and scripts/dry-run-owner-backfill.mjs. The boot test
+  // (tests/unit/lin-4751-no-owner-backfill-at-boot.test.js) and the census row in
+  // tests/unit/lin-4529-retirement-census.test.js keep it out of boot; this keeps the module's own census whole.
+  test('server.js neither imports nor runs the owner backfill (LIN-4751)', () => {
+    const src = stripComments(readFileSync(SERVER_PATH, 'utf8'));
+    assert.ok(!/owner-backfill/.test(src), 'server.js imports no owner-backfill module');
+    assert.ok(!/\brunOwnerBackfill\b/.test(src), 'server.js never calls runOwnerBackfill');
   });
 
-  // Anchored on top-level statements (column 0), so a comment that names
-  // either call cannot stand in for it.
-  test('server.js awaits runOwnerBackfill({ db }) after ensureIndexes(db) and before app.listen(', () => {
-    const src = readFileSync(SERVER_PATH, 'utf8');
-    const ensure = src.search(/^await ensureIndexes\(db\)/m);
-    const calls = [...src.matchAll(/^await runOwnerBackfill\(\{ db \}\)/gm)];
-    const listen = src.search(/^const server = app\.listen\(/m);
-    assert.notStrictEqual(ensure, -1, 'await ensureIndexes(db) is present');
-    assert.notStrictEqual(listen, -1, 'app.listen( is present');
-    assert.strictEqual(calls.length, 1, 'exactly one top-level await runOwnerBackfill({ db })');
-    assert.ok(calls[0].index > ensure, 'after await ensureIndexes(db)');
-    assert.ok(calls[0].index < listen, 'before app.listen(');
-    const codeCalls = src.split('\n').filter(l => /\brunOwnerBackfill\(/.test(l) && !/^\s*(\/\/|\*|\/\*)/.test(l));
-    assert.strictEqual(codeCalls.length, 1, 'boot calls it once, in the default write mode (no write flag)');
+  test('both workshop scripts run the module: the write run in the default write mode, the dry run with write: false', () => {
+    const run = stripComments(readFileSync(RUN_SCRIPT_PATH, 'utf8'));
+    const dry = stripComments(readFileSync(DRY_RUN_SCRIPT_PATH, 'utf8'));
+    for (const src of [run, dry]) assert.match(src, /import\s*\{\s*runOwnerBackfill\s*\}\s*from\s*['"]\.\/owner-backfill\.js['"]/);
+    assert.match(run, /runOwnerBackfill\(\{ db: [^}]*logger: console \}\)/);
+    assert.ok(!/\bwrite\s*:/.test(run), 'the write run passes no write flag: the default write mode, as boot did');
+    assert.match(dry, /runOwnerBackfill\(\{ db: [^}]*write: false, logger: console \}\)/);
+    assert.ok(!/process\.argv\[2|process\.argv\.slice/.test(run + dry), 'no flags: the ruling allows none');
   });
 
-  test('lib/owner-backfill.js reads no env var and imports nothing from scripts/', () => {
+  test('scripts/owner-backfill.js reads no env var, and imports only node built-ins and lib/ modules', () => {
     const src = stripComments(readFileSync(MODULE_PATH, 'utf8'));
     assert.ok(!src.includes('process.env'), 'no env var: a production env var would be host configuration');
-    assert.ok(!/from\s*['"][^'"]*scripts\//.test(src), 'lib/ never imports scripts/');
-    assert.ok(!/import\(\s*['"][^'"]*scripts\//.test(src), 'no dynamic import of scripts/ either');
+    const specifiers = [...src.matchAll(/from\s*['"]([^'"]+)['"]/g)].map(m => m[1]);
+    assert.deepStrictEqual(specifiers, ['crypto', 'util', '../lib/account-store.js', '../lib/utils/time.js']);
+    assert.ok(!/import\(/.test(src), 'no dynamic import');
   });
 
   test('the pins, cutoff and index name are source literals with the plan §B values', () => {

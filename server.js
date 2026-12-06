@@ -21,7 +21,6 @@ import session from 'express-session'
 import { MongoClient } from 'mongodb'
 import { MangoClient } from '@jkershaw/mangodb'
 import { ensureIndexes, reportDeferredIndexes, scheduleDeferredIndexBuild } from './lib/db-indexes.js'
-import { runOwnerBackfill } from './lib/owner-backfill.js'
 import { Scheduler } from './lib/scheduler.js'
 import { MongoSessionStore } from './lib/session-store.js'
 import { readSessionRows, writeSessionContent } from './lib/session-codec.js'
@@ -401,13 +400,6 @@ try {
 // listen they are reported (reportDeferredIndexes) and built once in the
 // background (scheduleDeferredIndexBuild, LIN-3865), both below app.listen.
 await ensureIndexes(db)
-
-// One-shot owner backfill (LIN-3142): every ownerless workspace bound before
-// the ruling cutoff gets John's account as owner. Idempotent and non-fatal (it
-// never throws; a failed gate writes nothing and boot continues), and gated on
-// the owner index above actually existing. Logs one `[owner-backfill]` summary
-// line per boot. It owns its own stores, and nothing writes edges before it.
-await runOwnerBackfill({ db })
 
 // Leader-safe scheduler substrate (LIN-2128). `scheduler-locks` is a pure
 // composite-`_id`-lookup collection (see lib/db-indexes.js's excluded-

@@ -220,8 +220,8 @@ describe('dry-run-owner-backfill script (LIN-3142 G6d)', () => {
     assert.strictEqual(writes, null, `write call(s) found: ${writes}`);
     assert.ok(!/\bwrite\s*:\s*true\b/.test(source), 'no write: true');
     assert.ok(!/\bexecuteOwnerBackfill\b/.test(source), 'does not import or call executeOwnerBackfill');
-    assert.match(source, /runOwnerBackfill\(\{[^}]*\bwrite\s*:\s*false\b[^}]*\}\)/, 'calls the boot path with write: false');
-    assert.match(source, /from\s*['"]\.\.\/lib\/owner-backfill\.js['"]/, 'the one code path is the lib module');
+    assert.match(source, /runOwnerBackfill\(\{[^}]*\bwrite\s*:\s*false\b[^}]*\}\)/, 'calls the write run\'s path with write: false');
+    assert.match(source, /from\s*['"]\.\/owner-backfill\.js['"]/, 'the one code path is the workshop module beside it (LIN-4751)');
   });
 });
 

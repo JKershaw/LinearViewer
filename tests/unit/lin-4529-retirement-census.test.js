@@ -127,6 +127,10 @@ export const RETIRED = Object.freeze([
   // its opening reader, its PR-set check and its refusal codes. The blind read's landing rule holds on its verdict record
   // (routes/proxy-records.js blindReadSetProblems). Found by P9's re-run of the plan's searches (LIN-4543).
   { word: 'the blind-read comment guard', re: /\b(?:refusedByBlindRead|refuseBlindRead|opensAsBlindRead|checkBlindReadPrs|blindReadRefusal|BLIND_READ_CODES)\b|BLIND_READ_PRS_(?:MISSING|MISMATCH)/ },
+  // LIN-4751 (LIN-4607 P2): the owner backfill as a boot step. It holds a person's ids as source constants, so it runs
+  // only by hand from the workshop scripts (decision-5341c1f7); server.js, lib/, routes/ and public/ never import or run
+  // it, and shipped text names no file the release lacks. The workshop scripts that keep it are allowed below.
+  { word: 'the owner backfill outside the workshop', re: /\brunOwnerBackfill\b|owner-backfill\.js/ },
 ]);
 
 /** Files that keep a retired word, each with the words it may keep and the reason. */
@@ -148,6 +152,10 @@ export const ALLOW = Object.freeze({
   'docs/prompt-pipeline/stage-descriptions/retro-audit.md': { words: ['formatDiscussionReference', 'the agents\' rulings route'], reason: 'dated notes of 3 Oct 2026 (superseded in part, see that directory\'s README) describing the templates as they were; recorded history' },
   'docs/prompt-pipeline/stage-descriptions/review-closeout.md': { words: ['formatDiscussionReference', 'the old ruling stores', 'the agents\' rulings route'], reason: 'dated notes of 3 Oct 2026 (superseded in part, see that directory\'s README) describing the templates as they were; recorded history' },
   'docs/prompt-pipeline/stage-descriptions/plumbing.md': { words: ['the brief and recap calls'], reason: 'dated notes of 3 Oct 2026 (superseded in part): a proposed generateBrief writer, never built; recorded history' },
+  // LIN-4751 (LIN-4607 P2): the workshop-only owner backfill and the scripts that run it by hand. Out of every release.
+  'scripts/owner-backfill.js': { words: ['the owner backfill outside the workshop'], reason: 'the workshop-only owner backfill module itself (LIN-3142), moved out of lib/ by LIN-4751: it defines runOwnerBackfill and holds the pinned ids, and is out of every release' },
+  'scripts/dry-run-owner-backfill.mjs': { words: ['the owner backfill outside the workshop'], reason: 'the workshop-only read-only dry run of the owner backfill (LIN-3142): it runs runOwnerBackfill with write: false by hand, and is out of every release' },
+  'scripts/run-owner-backfill.mjs': { words: ['the owner backfill outside the workshop'], reason: 'the workshop-only write run of the owner backfill (LIN-4751), the account-erasure recovery: it runs runOwnerBackfill by hand, and is out of every release' },
 });
 
 /**

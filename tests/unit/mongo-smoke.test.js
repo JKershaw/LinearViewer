@@ -359,7 +359,7 @@ describe(
     let obCounter = 0;
 
     async function withOwnerBackfillDb(fn) {
-      const { runOwnerBackfill, planOwnerBackfill, executeOwnerBackfill } = await import('../../lib/owner-backfill.js');
+      const { runOwnerBackfill, planOwnerBackfill, executeOwnerBackfill } = await import('../../scripts/owner-backfill.js');
       const caseDb = client.db(`${db.databaseName}_ownerbackfill_${obCounter++}`);
       try {
         await ensureIndexes(caseDb, { logger: { warn() {} } });
