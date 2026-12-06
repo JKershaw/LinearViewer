@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isGuestTaskPath, isPublicLibraryPath, isAuthExemptPath } from '../../lib/guest-task-path.js';
+import { isGuestTaskPath, isPublicLibraryPath, isAuthExemptPath, skipsAutomaticSignIn } from '../../lib/guest-task-path.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const TOKEN = 'A'.repeat(43);
@@ -89,13 +89,28 @@ describe('isPublicLibraryPath (Library auth exemption)', () => {
 });
 
 describe('the two exemptions use the shared predicate (drift guard)', () => {
-  test('server.js and lib/pat-session.js each import and call isAuthExemptPath(req.path)', () => {
+  test('server.js calls isAuthExemptPath(req.path); the two automatic sign-ins call skipsAutomaticSignIn(req.path)', () => {
     const server = readFileSync(join(__dirname, '../../server.js'), 'utf8');
     const pat = readFileSync(join(__dirname, '../../lib/pat-session.js'), 'utf8');
     assert.match(server, /import \{ isAuthExemptPath \} from '\.\/lib\/guest-task-path\.js'/, 'server.js imports the shared predicate');
     assert.match(server, /isAuthExemptPath\(req\.path\)/, 'server.js token-refresh exemption calls the shared predicate');
-    assert.match(pat, /import \{ isAuthExemptPath \} from '\.\/guest-task-path\.js'/, 'pat-session imports the shared predicate');
-    assert.match(pat, /isAuthExemptPath\(req\.path\)/, 'pat-session PAT exemption calls the shared predicate');
+    const local = readFileSync(join(__dirname, '../../lib/local-sign-in.js'), 'utf8');
+    for (const [name, src] of [['pat-session', pat], ['local-sign-in', local]]) {
+      assert.match(src, /import \{ skipsAutomaticSignIn \} from '\.\/guest-task-path\.js'/, `${name} imports the shared skip`);
+      assert.match(src, /skipsAutomaticSignIn\(req\.path\)/, `${name} calls the shared skip`);
+    }
+  });
+
+  test('skipsAutomaticSignIn is isAuthExemptPath plus /test/, spelled once (LIN-4613)', () => {
+    const lib = readFileSync(join(__dirname, '../../lib/guest-task-path.js'), 'utf8');
+    assert.match(lib, /return isAuthExemptPath\(path\) \|\| \(typeof path === 'string' && path\.startsWith\('\/test\/'\)\)/);
+    assert.equal(skipsAutomaticSignIn('/test/x'), true);
+    assert.equal(skipsAutomaticSignIn('/logout'), true);
+    assert.equal(skipsAutomaticSignIn('/t/abc'), true);
+    assert.equal(isAuthExemptPath('/test/x'), false, 'the token refresh on /test/ is unchanged');
+    assert.equal(skipsAutomaticSignIn('/'), false);
+    assert.equal(skipsAutomaticSignIn('/terms'), true);
+    assert.equal(skipsAutomaticSignIn(null), false);
   });
 
   test('the old refresh-only predicate is gone from both consumers', () => {
@@ -112,14 +127,14 @@ describe('the two exemptions use the shared predicate (drift guard)', () => {
     assert.ok(m, 'server.js token-refresh app.use found');
     assert.equal(m[1], 'isAuthExemptPath(req.path)', 'refresh skip is exactly the shared predicate');
     const conds = [...pat.matchAll(/if \((.*req\.path.*)\) \{/g)].map(x => x[1]);
-    assert.deepEqual(conds, ["isAuthExemptPath(req.path) || req.path.startsWith('/test/')"], 'PAT skip is exactly the shared predicate plus the /test/ clause');
+    assert.deepEqual(conds, ['skipsAutomaticSignIn(req.path)'], 'PAT skip is exactly the shared automatic-sign-in skip');
   });
 
-  test('pat-session keeps no private public-path list: no req.path equality, one startsWith (the /test/ clause)', () => {
-    const pat = readFileSync(join(__dirname, '../../lib/pat-session.js'), 'utf8');
-    assert.doesNotMatch(pat, /req\.path\s*===/, 'no equality literal on req.path');
-    const starts = pat.match(/req\.path\.startsWith\(/g) ?? [];
-    assert.equal(starts.length, 1, 'exactly one req.path.startsWith (the PAT-only /test/ clause)');
-    assert.match(pat, /req\.path\.startsWith\('\/test\/'\)/, 'that one startsWith is /test/');
+  test('neither automatic sign-in keeps a private public-path list: no req.path equality or startsWith', () => {
+    for (const file of ['lib/pat-session.js', 'lib/local-sign-in.js']) {
+      const src = readFileSync(join(__dirname, '../..', file), 'utf8');
+      assert.doesNotMatch(src, /req\.path\s*===/, `${file}: no equality literal on req.path`);
+      assert.doesNotMatch(src, /req\.path\.startsWith\(/, `${file}: the /test/ clause lives in skipsAutomaticSignIn, not here`);
+    }
   });
 });

@@ -84,6 +84,81 @@ function refuseCreate(res, reason) {
 }
 
 /**
+ * Add a new local-provider workspace to a session, under a urlKey the one resolver already minted (LIN-3382), and
+ * bind it to the session's account. The body of `POST /workspace/new`, pulled out (LIN-4613) so the route and the
+ * local sign-in (lib/local-sign-in.js, a Harbour's first workspace on its own machine) make a local workspace through
+ * the same code instead of two copies. It does not save the session or answer: the caller does both.
+ *
+ * Builds the known local session shape (mirror of the E2E harness: token === urlKey, never-expiring), sets it active,
+ * establishes the account, writes the registry row and seeds a minimal starter project so the workspace is usable.
+ *
+ * @param {Object} session - req.session
+ * @param {{name: string, resolved: {urlKey: string}}} what - `resolved` is the one resolver's result, never a key from elsewhere
+ * @param {{accountStore: Object, accountWorkspaceStore: Object, workspaceStore?: Object, localStore?: Object}} deps
+ * @returns {Promise<{ok: true, workspace: Object}|{ok: false, established: Object}>} on `ok: false` the account seam
+ *   refused: under the email-only policy the session is put back as it was; otherwise the caller decides
+ *   (`clearUnresolvableAccountSession` unless it is a conflict) as the route always has.
+ */
+export async function addLocalWorkspace(session, { name, resolved }, { accountStore, accountWorkspaceStore, workspaceStore, localStore } = {}) {
+  const urlKey = resolved.urlKey
+  // Local is the non-OAuth credential-acquisition strategy: its credential is
+  // the urlKey used as a store-partition key, acquired synchronously (no
+  // redirect), so it converges on the SAME linkProvider seam as OAuth login
+  // and PAT (LIN-562) rather than hand-assembling the credential shape. The
+  // scope IS the urlKey (the partition); token === partition, never-expiring.
+  // linkProvider writes the legacy scalar mirror (provider/credentials/
+  // accessToken/tokenExpiresAt) so the existing local readers stay green.
+  const workspace = {
+    id: randomUUID(),
+    name,
+    urlKey: resolved.urlKey,
+    addedAt: Date.now(),
+  }
+  linkProvider(workspace, 'local', urlKey, {
+    token: urlKey,
+    tokenExpiresAt: Number.MAX_SAFE_INTEGER, // keeps token-refresh from firing for local
+  })
+
+  // LIN-4701 (D4): a local entry never counts against the cap (countsAgainstCap, lib/workspace.js: the account can
+  // rebuild it), so this add cannot hit MAX_WORKSPACES; tests/unit/workspace-new-route.test.js witnesses it at the cap.
+  // LIN-4702: what the session held before this add, put back if the email-only policy refuses below.
+  const workspacesBeforeAdd = session.workspaces ? [...session.workspaces] : undefined
+  const activeBeforeAdd = session.activeWorkspaceId
+  upsertWorkspace(session, workspace)
+  session.activeWorkspaceId = workspace.id
+
+  // LIN-1329 (Phase C): establish the durable account for this identity —
+  // the single seam every sign-in path converges on. Local has no human
+  // credential to identify by (Q6), so the identity scope is the urlKey
+  // itself: freshly random per create, so it can never false-conflict
+  // across two humans the way a shared resource address would.
+  const established = await establishAccount(session, accountStore, accountWorkspaceStore, 'local', urlKey, {}, workspace.id)
+  if (!established.ok) {
+    // LIN-4702: under the email-only policy a session with no account cannot make one here (a local identity is
+    // a way in that is not email). The signed-out gate (lib/public-routes.js) already sends such a session,
+    // including one that holds workspaces but no account, to /auth/email before this handler runs. This branch only
+    // backs the gate up, should it be bypassed. Nothing durable was written yet, and the new entry leaves the
+    // session, or it would open the workspace with no account behind it.
+    if (isEmailFirstRefusal(established)) {
+      if (workspacesBeforeAdd === undefined) delete session.workspaces
+      else session.workspaces = workspacesBeforeAdd
+      if (activeBeforeAdd === undefined) delete session.activeWorkspaceId
+      else session.activeWorkspaceId = activeBeforeAdd
+    }
+    return { ok: false, established }
+  }
+
+  // LIN-3700: registry write (best-effort; lib/workspace-registry.js).
+  // Before the local seed below, after the establishAccount refusal above.
+  await recordWorkspace(workspaceStore, workspace)
+
+  if (localStore) {
+    await localStore.seed(urlKey, starterSeed(urlKey))
+  }
+  return { ok: true, workspace }
+}
+
+/**
  * Create workspace management routes.
  * @param {Object} [deps]
  * @param {import('../lib/local-store.js').LocalStore} [deps.localStore] - Local provider store, used to seed starter content for new local workspaces.
@@ -131,9 +206,10 @@ export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspa
    *
    * Local has no credential exchange, so this lives here alongside the other
    * non-OAuth session lifecycle route (`/workspace/:urlKey/remove`) rather than
-   * in a provider auth router. Builds the known local session shape (mirror of
-   * the E2E harness: token === urlKey, never-expiring), seeds a minimal starter
-   * project so the workspace is usable, sets it active, and redirects in.
+   * in a provider auth router. The add itself (the local session shape, the
+   * account, the registry row, the starter seed) is `addLocalWorkspace` above,
+   * shared with the local sign-in (LIN-4613); this handler resolves the key,
+   * answers a refusal, saves the session and redirects in.
    *
    * LIN-4687: only a same-origin POST carrying a valid form nonce reaches the
    * per-address limiter, and only within its budget the handler.
@@ -156,61 +232,11 @@ export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspa
     if (!resolved) return
     const urlKey = resolved.urlKey
 
-    // Local is the non-OAuth credential-acquisition strategy: its credential is
-    // the urlKey used as a store-partition key, acquired synchronously (no
-    // redirect), so it converges on the SAME linkProvider seam as OAuth login
-    // and PAT (LIN-562) rather than hand-assembling the credential shape. The
-    // scope IS the urlKey (the partition); token === partition, never-expiring.
-    // linkProvider writes the legacy scalar mirror (provider/credentials/
-    // accessToken/tokenExpiresAt) so the existing local readers stay green.
-    const workspace = {
-      id: randomUUID(),
-      name,
-      urlKey: resolved.urlKey,
-      addedAt: Date.now(),
-    }
-    linkProvider(workspace, 'local', urlKey, {
-      token: urlKey,
-      tokenExpiresAt: Number.MAX_SAFE_INTEGER, // keeps token-refresh from firing for local
-    })
-
-    // LIN-4701 (D4): a local entry never counts against the cap (countsAgainstCap, lib/workspace.js: the account can
-    // rebuild it), so this add cannot hit MAX_WORKSPACES; tests/unit/workspace-new-route.test.js witnesses it at the cap.
-    // LIN-4702: what the session held before this add, put back if the email-only policy refuses below.
-    const workspacesBeforeAdd = req.session.workspaces ? [...req.session.workspaces] : undefined
-    const activeBeforeAdd = req.session.activeWorkspaceId
-    upsertWorkspace(req.session, workspace)
-    req.session.activeWorkspaceId = workspace.id
-
-    // LIN-1329 (Phase C): establish the durable account for this identity —
-    // the single seam every sign-in path converges on. Local has no human
-    // credential to identify by (Q6), so the identity scope is the urlKey
-    // itself: freshly random per create, so it can never false-conflict
-    // across two humans the way a shared resource address would.
-    const established = await establishAccount(req.session, accountStore, accountWorkspaceStore, 'local', urlKey, {}, workspace.id)
-    if (!established.ok) {
-      // LIN-4702: under the email-only policy a session with no account cannot make one here (a local identity is
-      // a way in that is not email). The signed-out gate (lib/public-routes.js) already sends such a session,
-      // including one that holds workspaces but no account, to /auth/email before this handler runs. This branch only
-      // backs the gate up, should it be bypassed. Nothing durable was written yet, and the new entry leaves the
-      // session, or it would open the workspace with no account behind it.
-      if (isEmailFirstRefusal(established)) {
-        if (workspacesBeforeAdd === undefined) delete req.session.workspaces
-        else req.session.workspaces = workspacesBeforeAdd
-        if (activeBeforeAdd === undefined) delete req.session.activeWorkspaceId
-        else req.session.activeWorkspaceId = activeBeforeAdd
-        return respondEmailFirst(res, 'local')
-      }
-      if (!established.conflict) clearUnresolvableAccountSession(req.session)
+    const added = await addLocalWorkspace(req.session, { name, resolved }, { accountStore, accountWorkspaceStore, workspaceStore, localStore })
+    if (!added.ok) {
+      if (isEmailFirstRefusal(added.established)) return respondEmailFirst(res, 'local')
+      if (!added.established.conflict) clearUnresolvableAccountSession(req.session)
       return res.status(500).send(renderErrorPage('Server Error', 'Could not set up your workspace account. Please try again.'))
-    }
-
-    // LIN-3700: registry write (best-effort; lib/workspace-registry.js).
-    // Before the local seed below, after the establishAccount refusal above.
-    await recordWorkspace(workspaceStore, workspace)
-
-    if (localStore) {
-      await localStore.seed(urlKey, starterSeed(urlKey))
     }
 
     await saveSession(req.session)
