@@ -95,11 +95,11 @@ describe('scripts/scan-mis-mirrored-workspaces-lin1981.js', () => {
     const sessions = db.collection('sessions');
 
     const jiraWorkspace = {
-      urlKey: 'wardrox',
+      urlKey: 'example-user',
       provider: 'jira',
       accessToken: 'jira-secret-2',
       tokenExpiresAt: Number.MAX_SAFE_INTEGER,
-      bindings: [{ provider: 'jira', scope: 'wardrox.atlassian.net', credentials: { token: 'jira-secret-2', email: 'w@x.com' } }],
+      bindings: [{ provider: 'jira', scope: 'example-user.atlassian.net', credentials: { token: 'jira-secret-2', email: 'w@x.com' } }],
     };
     await sessions.insertOne({ _id: 'sess-jira-only', session: { accountId: 'acct-2', workspaces: [jiraWorkspace] } });
     await sessions.insertOne({ _id: 'sess-jira-only-2', session: { accountId: 'acct-2', workspaces: [jiraWorkspace] } });

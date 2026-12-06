@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3188: The runner's own record of failures across sessions: failed feedback posts, stall-failsafe and watchdog fires (with the silence before each), and its in-code detectors' firing counts, by month.
-// Usage: node scripts/survey-hides-runner.mjs [--state /Users/work/development/simple-dispatcher/state] [--out data/survey-hides]
+// Usage: node scripts/survey-hides-runner.mjs [--state ~/development/simple-dispatcher/state] [--out data/survey-hides]
 // Reads simple-dispatcher's state directory read-only: oplog.jsonl (JSONL, from 12 July; `ts` on every line) and the
 // dispatcher.run-*.log files (since June; no per-line time, so a run log's lines are dated by the run's start in its file
 // name, and a fire is re-dated from the oplog's matching phase change where one exists). Repo: simple-dispatcher (the runner),
 // except the HTTP statuses on feedback posts, which are Harbour's availability as the runner saw it. No proxy calls.
 // Snapshot goes to the git-ignored data/survey-hides/runner.json.
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'fs';
+import { homedir } from 'os';
 import { join } from 'path';
 import { classifyDonePosts } from './survey-hides-d5x-lib.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : d; };
-const state = arg('--state', '/Users/work/development/simple-dispatcher/state');
+const state = arg('--state', join(homedir(), 'development', 'simple-dispatcher', 'state')); // LIN-4750: no named user's path
 const out = arg('--out', 'data/survey-hides'); mkdirSync(out, { recursive: true });
 const month = (ts) => ts.slice(0, 7);
 const inc = (m, k, n = 1) => { m[k] = (m[k] || 0) + n; return m; };

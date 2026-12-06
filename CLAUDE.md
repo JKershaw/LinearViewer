@@ -94,7 +94,7 @@ Test servers in `tests/unit` bind `127.0.0.1` explicitly (`app.listen(0, '127.0.
 - `docs/architecture/configuration.md` — environment variables
 - `docs/architecture/dispatch-and-proxy.md` — the Dispatch API and the Workspace API Proxy
 - `docs/architecture/experiments.md` — Collective (experimental, LIN-450)
-- `docs/architecture/ci.md` — GitHub Actions CI, for AI agents checking status without authentication
+- `docs/architecture/ci.md` — GitHub Actions CI, for AI agents checking status via signed-in `gh`
 
 ## Invariants
 

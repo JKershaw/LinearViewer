@@ -273,7 +273,7 @@ describe('Linear provider API reads (LIN-307)', () => {
   // team-filtered query returns only team-owned nodes, the org-wide query
   // returns everything including team: null.
   test('labels: teamId returns team-owned AND workspace-level labels (LIN-2787 regression)', async () => {
-    const linearViewer = { id: '7e6de730-3028-4ebc-af8a-a4de237a686d', name: 'LinearViewer' };
+    const linearViewer = { id: '00000000-0000-4000-8000-000000000001', name: 'LinearViewer' };
     const teamOwned = [
       { id: 'l1', name: 'small-model-candidate', color: '#c0c0c0', team: linearViewer },
       { id: 'l2', name: 'scoping', color: '#c0c0c0', team: linearViewer },
@@ -296,7 +296,7 @@ describe('Linear provider API reads (LIN-307)', () => {
       return { issueLabels: { nodes: [...teamOwned, ...workspaceLevel, ...otherTeamOnly] } };
     });
 
-    const result = await labels(API_KEY, '7e6de730-3028-4ebc-af8a-a4de237a686d');
+    const result = await labels(API_KEY, '00000000-0000-4000-8000-000000000001');
     const names = result.map(l => l.name);
     // The workspace's type labels are workspace-level; the team-scoped call
     // must surface them or a close-out falsely concludes none exist.
