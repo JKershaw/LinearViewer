@@ -33,8 +33,8 @@ function mountFramedPage(app) {
   });
   // A test seam: a workspace this session lost to a failed credential, as `removeWorkspace(session, id, 'lost')` records it.
   app.post('/__test/plant-lost', (req, res) => {
-    const { workspaceId, urlKey, provider } = req.body;
-    req.session[LOST_WORKSPACES_FIELD] = [...(req.session[LOST_WORKSPACES_FIELD] || []), { id: workspaceId, urlKey, provider, name: urlKey }];
+    const { workspaceId, urlKey, provider, name } = req.body;
+    req.session[LOST_WORKSPACES_FIELD] = [...(req.session[LOST_WORKSPACES_FIELD] || []), { id: workspaceId, urlKey, provider, name: name === undefined ? urlKey : name }];
     req.session.save(() => res.json({ ok: true }));
   });
 }
@@ -118,5 +118,14 @@ describe('LIN-4759 witness 4: workspaces that need reconnecting are listed and c
     await browser.post('/__test/reset-reconcile-stamp', {});
     const later = menuOf((await browser.get('/workspace/ws-live/page')).text);
     assert.doesNotMatch(later, /data-testid="rail-reconnect-/, 'a dismissed line does not come back when the next reconcile runs');
+  });
+
+  test('a reconnect line whose workspace name is only spaces reads as its urlKey (LIN-4736: one label, workspaceLabel)', async () => {
+    const browser = await browserNeedingTwoReconnects();
+    await browser.post('/__test/plant-lost', { workspaceId: 'ws-blank', urlKey: 'acme', provider: 'linear', name: '  ' });
+    const menu = menuOf((await browser.get('/workspace/ws-live/page')).text);
+    const line = menu.match(/<a [^>]*data-testid="rail-reconnect-acme"[^>]*>(.*?)<\/a>/s);
+    assert.ok(line, 'the menu lists acme to reconnect');
+    assert.equal(line[1].replace(/<[^>]*>/g, '').replace('↻', '').trim(), 'acme');
   });
 });

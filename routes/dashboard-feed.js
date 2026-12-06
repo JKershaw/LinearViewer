@@ -18,6 +18,7 @@
  */
 import { Router } from 'express';
 import { keepaliveError } from '../lib/errors.js';
+import { workspaceLabel } from '../lib/workspace-lookup.js';
 import { renderErrorPage } from '../lib/render-pages.js';
 import { getLoopsForWorkspace, getRunsForWorkspace } from '../lib/pipeline-loops.js';
 import { enrichLoop } from '../lib/run-loop-state.js';
@@ -73,7 +74,7 @@ export async function mergeLoopsFor(workspaces, loopDeps) {
         // step-state rule, as the Runs card's run does, `runOf`; it was the deleted per-row `agentState`).
         agentState: AGENT_STATE_OF_STEP[stepStateOfLoop(loop).state] ?? 'running',
         workspaceUrlKey: ws.urlKey,
-        workspaceName: ws.name || ws.urlKey
+        workspaceName: workspaceLabel(ws)
       }));
     }
   );
@@ -358,7 +359,7 @@ export function buildRunPayload(run, ws, taskDone = false, lastActivityOverrideM
   return {
     runId: run.runId,
     workspaceUrlKey: ws.urlKey,
-    workspaceName: ws.name || ws.urlKey,
+    workspaceName: workspaceLabel(ws),
     ...runIdentity(run, anchor),
     status,
     // LIN-4622: the run's state (lib/step-state.js) and the word the card says for its status, from STATE_WORDS.

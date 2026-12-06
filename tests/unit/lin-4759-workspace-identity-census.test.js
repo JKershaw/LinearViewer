@@ -104,6 +104,43 @@ function renderFrameCalls() {
   return calls;
 }
 
+/**
+ * A hand-written label for a workspace: `<x>.name || <y>.urlKey` / `.name || urlKey`. A name of only spaces counts as
+ * none under workspaceLabel (its trim) and not under this spelling, so the same workspace read blank here and as its
+ * urlKey there (LIN-4736 close-out). The one allowed spelling is the stored session entry's own name (the entry, not
+ * a label): lib/workspace.js, the line that builds `{ id, urlKey, provider, name }` for upsertWorkspace.
+ */
+const HAND_LABEL = /\.name\s*\|\|\s*[\w.?]*urlKey\b/;
+const HAND_LABEL_ALLOWED = (rel, line) => rel === 'lib/workspace-lookup.js'
+  || (rel === 'lib/workspace.js' && /provider: normalizeProvider\(workspace\), name: workspace\.name \|\| workspace\.urlKey/.test(line));
+
+function handLabelHits(files) {
+  const hits = [];
+  for (const [rel, text] of Object.entries(files)) {
+    codeOf(text).split('\n').forEach((line, i) => { if (HAND_LABEL.test(line) && !HAND_LABEL_ALLOWED(rel, line)) hits.push(`${rel}:${i + 1}`); });
+  }
+  return hits;
+}
+
+describe('LIN-4736 census: one spelling of a workspace\'s label', () => {
+  test('no production file spells name-else-urlKey by hand; it is workspaceLabel (lib/workspace-lookup.js)', () => {
+    const files = Object.fromEntries(productionFiles().map(rel => [rel, read(rel)]));
+    assert.deepEqual(handLabelHits(files), [], 'name a workspace by workspaceLabel(x) (trimmed name, else urlKey), not `x.name || x.urlKey`');
+  });
+
+  test('a planted hand-written label is seen, each form; workspaceLabel and the stored entry pass', () => {
+    const planted = {
+      'lib/a.js': 'const n = ws.name || ws.urlKey;',
+      'lib/b.js': 'const n = w.name || urlKey;',
+      'routes/c.js': 'const n = entry?.name || entry?.urlKey;',
+      'lib/workspace-lookup.js': 'return name || workspace?.urlKey || urlKey || \'\';',
+      'lib/workspace.js': 'const entry = { id: workspace.id, urlKey: workspace.urlKey, provider: normalizeProvider(workspace), name: workspace.name || workspace.urlKey };',
+      'lib/d.js': '// ws.name || ws.urlKey',
+    };
+    assert.deepEqual(handLabelHits(planted), ['lib/a.js:1', 'lib/b.js:1', 'routes/c.js:1']);
+  });
+});
+
 describe('LIN-4759 census 1: the frame owns workspace identity; callers never pass a name', () => {
   test('the census sees every page: at least the 29 renderFrame( callers counted at HEAD 650e97b27', () => {
     assert.ok(renderFrameCalls().length >= 29, `found ${renderFrameCalls().length} calls`);
