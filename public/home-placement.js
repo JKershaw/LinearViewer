@@ -1,8 +1,9 @@
 /**
  * LIN-4243: Home's placement follows a change of the Waiting set. This file is the policy, so it runs without a browser:
  * when the merged Waiting key set changes, read the Home document once, unless the reader has something open that a swap
- * would destroy or move. Then wait for a later tick and say so in the live region, once. The DOM swap itself is app.js's
- * (createDeskPlacement), where the desk's own helpers live. Loaded by the Home page before app.js (lib/render.js).
+ * would destroy or move. Then wait for a later tick and say so in the live region, once. The DOM swap itself is app.js's desk
+ * (createHomeDesk, which Home's fill also applies through, LIN-4707), and app.js's read (readHomeDocument) asks for the full page
+ * (`?load=full`). Loaded by the Home page before app.js (lib/render.js).
  *
  * window.HomePlacement, and module.exports under node for the unit tests (tests/unit/lin-4243-placement.test.js).
  */

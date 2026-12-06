@@ -532,7 +532,8 @@ function getDefaultState() {
  * LIN-4709: Waiting on you is not one of them: its state comes from its count, never from saved state (initWaitingOnYou).
  */
 const DESK_SECTIONS = [
-  // LIN-4243: `placed` sections are replaced from the Home document when the Waiting set changes (createDeskPlacement).
+  // LIN-4243: `placed` sections are replaced from the full Home document by the desk (createHomeDesk): when the Waiting set changes
+  // (createDeskPlacement), and once after load when Home's shell fills (LIN-4707, initHomeFill).
   { key: 'runningCollapsed', section: '.running-section', header: '.running-header', body: '.running-body', placed: true },
   { key: 'upNextCollapsed', section: '.up-next-section', header: '.up-next-header', body: '.up-next-body', placed: true },
 ]
@@ -588,9 +589,6 @@ function initWaitingOnYou() {
     initialKeys: waitingKeysIn(body),
   })
   homePlacement = placement
-  // LIN-4242: one request in flight at a time. A call made while one is out queues a single follow-up behind it.
-  let inFlight = null
-  let queued = null
   function loadWaiting() {
     return fetch(`/workspace/${encodeURIComponent(urlKey)}/api/home-waiting`)
       .then(response => (response.ok ? response.json() : null))
@@ -613,16 +611,9 @@ function initWaitingOnYou() {
       // A failed refresh is silent: the section keeps what it has and the next tick tries again.
       .catch(() => {})
   }
-  function refreshWaitingOnYou() {
-    if (inFlight) {
-      if (!queued) queued = inFlight.then(() => { queued = null; return refreshWaitingOnYou() })
-      return queued
-    }
-    // Skipped while the tab is hidden, and when the owner's section is no longer on the page.
-    if (document.hidden || !section.isConnected) return Promise.resolve()
-    inFlight = loadWaiting().finally(() => { inFlight = null })
-    return inFlight
-  }
+  // LIN-4242: one request in flight at a time, a call made while one is out queued once behind it (oneInFlight). Skipped while
+  // the tab is hidden, and when the owner's section is no longer on the page.
+  const refreshWaitingOnYou = oneInFlight(() => ((document.hidden || !section.isConnected) ? null : loadWaiting()))
   // The test hook and the tick's listener: the same function, returning its promise.
   window.refreshWaitingOnYou = refreshWaitingOnYou
   if (typeof window.onRulingsTick === 'function') window.onRulingsTick(() => refreshWaitingOnYou())
@@ -891,17 +882,30 @@ async function fetchHomeDocument() {
   return { kind: 'other', url }
 }
 
-// LIN-4707: one read in flight at a time; a call made while one is out queues a single follow-up behind it (the poll's
-// discipline, as createTimelineRefresher and refreshWaitingOnYou keep it). The fill and the live placement share it.
-let homeReadInFlight = null
-let homeReadQueued = null
-function readHomeHtml() {
-  if (homeReadInFlight) {
-    if (!homeReadQueued) homeReadQueued = homeReadInFlight.then(() => { homeReadQueued = null; return readHomeHtml() })
-    return homeReadQueued
+// LIN-4707: one read in flight at a time, a call made while one is out queued once behind it (oneInFlight). The fill and the
+// live placement share it.
+const readHomeHtml = oneInFlight(fetchHomeDocument)
+
+/**
+ * The poll's discipline for a page's second request (the front-end-browser Lesson): one call of `run` in flight at a time; a call
+ * made while one is out queues a single follow-up behind it, which every later caller shares. `run` returns a promise, or null to
+ * skip this call (resolved at once, nothing started). Home's Waiting refresh and its full-page read both go through it.
+ * @param {() => Promise<*>|null} run
+ * @returns {() => Promise<*>}
+ */
+function oneInFlight(run) {
+  let inFlight = null
+  let queued = null
+  return function call() {
+    if (inFlight) {
+      if (!queued) queued = inFlight.then(() => { queued = null; return call() })
+      return queued
+    }
+    const started = run()
+    if (!started) return Promise.resolve()
+    inFlight = started.finally(() => { inFlight = null })
+    return inFlight
   }
-  homeReadInFlight = fetchHomeDocument().finally(() => { homeReadInFlight = null })
-  return homeReadInFlight
 }
 
 /**
@@ -1323,7 +1327,7 @@ function unionDefaultCollapsedProjects(storedIds) {
   return [...new Set([...(storedIds || []), ...getDefaultCollapsedProjects()])]
 }
 
-// Shared in-memory UI state, owned by init() and read by the desk placement's replay (createDeskPlacement). Anything
+// Shared in-memory UI state, owned by init() and read by the desk's replay (createHomeDesk, for the placement and the fill). Anything
 // that reapplies state must mutate/reassign this SAME object rather than a detached loadState() result, or the DOM
 // (driven by whichever object applyState was last called with) and the state object toggleItem/handleProjectHeaderClick
 // close over can disagree about a project's collapsed id, silently swallowing the next header click (LIN-2514 review F-A).

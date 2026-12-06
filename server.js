@@ -193,7 +193,7 @@ import { renderSwipePage, orderIssuesForSwipe } from './lib/render-swipe.js'
 import { rowDataByNodeKey } from './lib/task-board-view.js'
 import { createHomeRowStates, createWaitingStanding, gatherTaskStates } from './lib/home-row-states.js'
 import { waitingFragmentOf } from './lib/waiting-section.js'
-import { titlesFromIssues } from './lib/open-questions.js'
+import { titlesFromHeld } from './lib/open-questions.js'
 import { createTaskFactsHolder, createTaskFactsRefresh, createPageCopyReader, createWorkspaceChangeHandler } from './lib/task-facts-holder.js'
 import { createWorkspaceIssuesMemo } from './lib/workspace-issues-memo.js'
 import { createKeyState } from './lib/key-state.js'
@@ -4364,8 +4364,7 @@ app.get('/workspace/:urlKey/api/home-waiting', workspaceFromUrl, async (req, res
     if (featureFlags.runControls !== true) return jsonError(res, 403, 'Waiting on you is for the workspace owner');
     // LIN-4549: each question's task title comes from the held issue set when it is warm (a read, no provider call); a cold set
     // leaves the card its identifier alone.
-    const held = taskFacts.read(workspace.urlKey);
-    const titlesOf = held.complete ? titlesFromIssues(held.issues) : null;
+    const titlesOf = titlesFromHeld(taskFacts.read(workspace.urlKey));
     const { questions = [] } = await waitingStanding({ urlKey: workspace.urlKey, accountId: req.session.accountId, titlesOf, workspace });
     // LIN-4532 (finding-dca7ac9d): the question cards come in the fragment too, so a question asked after the page load is merged
     // in by the refresh (public/waiting-merge.js); `count` is the questions (waitingFragmentOf). LIN-4709: no notes, ever.

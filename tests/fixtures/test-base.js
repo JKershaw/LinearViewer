@@ -11,6 +11,9 @@
  * in <1ms, leaving ~999ms of silence between polls (well above the 500ms
  * networkidle threshold).
  *
+ * LIN-4707: the page fixture's goto and reload also wait for Home's fill to settle (settleHomeFill below), so a spec
+ * reads the filled page; keepHomeShell(page) opts out.
+ *
  * Usage: replace `import { test, expect } from '@playwright/test'` with
  *        `import { test, expect } from '../fixtures/test-base.js'`
  */

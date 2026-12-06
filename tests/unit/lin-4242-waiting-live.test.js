@@ -25,7 +25,7 @@ import { loadWorld } from './helpers/client-world.js';
 import { renderRail } from '../../lib/components/frame.js';
 import { createHomeRowStates, createWaitingStanding } from '../../lib/home-row-states.js';
 import { renderWaitingSection } from '../../lib/waiting-section.js';
-import { titlesFromIssues } from '../../lib/open-questions.js';
+import { titlesFromIssues, titlesFromHeld } from '../../lib/open-questions.js';
 import '../../lib/providers/linear/index.js';
 import { renderPage } from '../../lib/render.js';
 import { questionRecordsOf, questionsFromLoops } from './helpers/question-records.js';
@@ -285,6 +285,14 @@ describe('LIN-4242: the task lines take their titles from the held issue set whe
     ];
     assert.deepEqual({ ...titlesFromIssues(issues)(['LIN-1', 'LIN-2']) }, { 'LIN-1': 'First title' });
     assert.deepEqual({ ...titlesFromIssues(null)(['LIN-1']) }, {});
+  });
+
+  test('titlesFromHeld (LIN-4707): the held set\'s titles when it is complete, none while it is cold', () => {
+    // The one rule the live fragment and Home's shell share (server.js /api/home-waiting, lib/home-shell.js).
+    const issues = [{ identifier: 'LIN-1', title: 'Held title' }];
+    assert.deepEqual({ ...titlesFromHeld({ complete: true, issues })(['LIN-1']) }, { 'LIN-1': 'Held title' });
+    assert.equal(titlesFromHeld({ complete: false, issues }), null);
+    assert.equal(titlesFromHeld(null), null);
   });
 
   test('a waiting card reads its held title, and with none shows its identifier alone (no blank gap, no repeat)', () => {
