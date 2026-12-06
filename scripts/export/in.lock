@@ -58,6 +58,7 @@ docs/runbooks/kpi-daily-rollup-backfill.md
 docs/runbooks/mongodb-app-user.md
 docs/runbooks/runner-hosted-witness.md
 docs/runner-prompt.md
+docs/view-tiers.md
 docs/worker-lane-prompt.md
 lib/abandoned-local-accounts.js
 lib/account-conflict.js
@@ -819,13 +820,18 @@ scripts/codemods/pin-test-listen-host.mjs
 scripts/delivery-composition.mjs
 scripts/delivery-paths.mjs
 scripts/drop-funnel-events-collection.mjs
+scripts/drop-shares-collection.mjs
 scripts/dry-run-urlkey-duplicates.mjs
 scripts/dry-run-workspace-ownership.mjs
 scripts/env-check.sh
 scripts/erase-account.mjs
 scripts/eval/eval-dense.mjs
 scripts/eval/eval-dense.test.mjs
+scripts/eval/meta-prompt.baseline.txt
 scripts/eval/records-context.mjs
+scripts/eval/regen-baseline.mjs
+scripts/eval/regen-stage-router-snapshots.mjs
+scripts/expire-ownerless-dispatch-tokens.mjs
 scripts/explain-paged-lists-lin3163.js
 scripts/export/export.mjs
 scripts/export/lock.mjs
@@ -864,6 +870,8 @@ scripts/pack-smoke.mjs
 scripts/pipeline-churn.mjs
 scripts/plan-facts-proxy.mjs
 scripts/plan-review-round-trips.mjs
+scripts/prompt-template-change-log.md
+scripts/purge-plaintext-credentials.mjs
 scripts/records-readings.mjs
 scripts/retention-lifetime-pass-lin3157.js
 scripts/revert-connection-backed.js
