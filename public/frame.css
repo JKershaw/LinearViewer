@@ -292,7 +292,9 @@ body.frame-body {
   border-top: 1px solid var(--line);
 }
 
-.frame-menu__row {
+/* LIN-4759: a Needs reconnecting line is drawn as a row, but is its own class (not a switch row, not a place). */
+.frame-menu__row,
+.frame-menu__reconnect {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -309,7 +311,8 @@ body.frame-body {
   cursor: pointer;
 }
 
-.frame-menu__row:hover {
+.frame-menu__row:hover,
+.frame-menu__reconnect:hover {
   background: var(--card-h);
 }
 
@@ -319,6 +322,19 @@ body.frame-body {
 
 .frame-menu__mark {
   color: var(--muted);
+}
+
+/* LIN-4759: the Needs reconnecting list's heading, and the count on the workspace button. */
+.frame-menu__heading {
+  padding: var(--space-1) var(--space-2) 0;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}
+
+.frame-workspace__reconnect {
+  display: block;
+  color: var(--amber-dim);
+  font-size: var(--font-size-sm);
 }
 
 /* ---- Search ---------------------------------------------------------------- */

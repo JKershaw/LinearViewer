@@ -15,6 +15,12 @@
  *    `reconcileMiddleware` asks too. Every other write of `session.activeWorkspaceId` is a first open (sign-in, add), a
  *    repoint after a removal, or a test seam, and is pinned here by file and count: a new one fails until it is argued.
  *
+ * 3. The session fields the codec owns (beat 4). Sessions change only through lib/session-codec.js, and the plain
+ *    (not secret) fields it names are pinned here by constant and spelling: `workspacesReconciledAt`, `accountEmail`,
+ *    and, since beat 4, `reconnectLines` (the account's edge-held Reconnect lines for the workspace menu). A new field
+ *    fails until it is added here, and `reconnectLines` is written by the codec alone: no other production file spells
+ *    it or assigns through `RECONNECT_LINES_FIELD`.
+ *
  * The scan is the tracked tree plus untracked, not-ignored files (`git ls-files --cached --others --exclude-standard`),
  * so a new file counts before `git add`. Comment lines are skipped.
  *
@@ -26,6 +32,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import * as sessionCodec from '../../lib/session-codec.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const CODE = /\.(m?js|cjs)$/;
@@ -176,5 +183,52 @@ describe('LIN-4759 census 2: opening a workspace makes it current in one place',
     }
     const pinned = Object.fromEntries(Object.entries(OTHER_WRITES).map(([rel, { count }]) => [rel, count]));
     assert.deepEqual(found, pinned, 'a new write of session.activeWorkspaceId for an opened workspace goes through makeWorkspaceCurrent (lib/session-codec.js); any other new write is argued in OTHER_WRITES');
+  });
+});
+
+/**
+ * The plain session fields lib/session-codec.js names, by exported constant: `*_FIELD` and `*_STAMP` exports that hold a
+ * string. A field is added here on purpose, with why; the secret fields are SESSION_SECRET_FIELDS (LIN-4662).
+ */
+const CODEC_SESSION_FIELDS = Object.freeze({
+  WORKSPACE_RECONCILE_STAMP: { field: 'workspacesReconciledAt', why: 'LIN-4701: when the workspace list was last reconciled' },
+  ACCOUNT_EMAIL_FIELD: { field: 'accountEmail', why: 'LIN-4701: the band\'s signed-in email' },
+  RECONNECT_LINES_FIELD: { field: 'reconnectLines', why: 'LIN-4759: the account\'s edge-held Reconnect lines, for the workspace menu' },
+});
+
+/** Hits of the reconnect field outside the codec, in `{path: source}`: a spelling of it, or a write through its constant. */
+function reconnectFieldHits(files) {
+  const hits = [];
+  for (const [rel, text] of Object.entries(files)) {
+    if (rel === 'lib/session-codec.js') continue;
+    codeOf(text).split('\n').forEach((line, i) => {
+      if (/['"`]reconnectLines['"`]|\.reconnectLines\b/.test(line) || /\[\s*RECONNECT_LINES_FIELD\s*\]\s*=(?!=)/.test(line)) hits.push(`${rel}:${i + 1}`);
+    });
+  }
+  return hits;
+}
+
+describe('LIN-4759 census 3: the session fields the codec owns', () => {
+  test('the codec names exactly the pinned plain session fields', () => {
+    const found = Object.fromEntries(Object.entries(sessionCodec)
+      .filter(([name, value]) => /_(FIELD|STAMP)$/.test(name) && typeof value === 'string'));
+    const pinned = Object.fromEntries(Object.entries(CODEC_SESSION_FIELDS).map(([name, { field }]) => [name, field]));
+    assert.deepEqual(found, pinned, 'a new session field is added to CODEC_SESSION_FIELDS on purpose, with why');
+  });
+
+  test('reconnectLines is written by the codec alone', () => {
+    const files = Object.fromEntries(productionFiles().map(rel => [rel, read(rel)]));
+    assert.deepEqual(reconnectFieldHits(files), [], 'write the edge-held Reconnect lines through writeReconnectLines / clearReconnectLine (lib/session-codec.js)');
+  });
+
+  test('a planted write of it outside the codec is seen, each form; the codec\'s own lines pass', () => {
+    const planted = {
+      'lib/a.js': "session.reconnectLines = [];",
+      'lib/b.js': "req.session['reconnectLines'] = lines;",
+      'routes/c.js': "req.session[RECONNECT_LINES_FIELD] = [];",
+      'lib/session-codec.js': "export const RECONNECT_LINES_FIELD = 'reconnectLines';\n  session[RECONNECT_LINES_FIELD] = capped;",
+      'lib/d.js': "const lines = reconnectLinesOf(session); // reconnectLines\nif (session[RECONNECT_LINES_FIELD] === x) {}",
+    };
+    assert.deepEqual(reconnectFieldHits(planted), ['lib/a.js:1', 'lib/b.js:1', 'routes/c.js:1']);
   });
 });

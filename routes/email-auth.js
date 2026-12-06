@@ -49,7 +49,7 @@ import { establishAccount } from '../lib/account-session.js';
 import { respondToAccountConflict, EMAIL_REPROOF_URL } from '../lib/account-conflict.js';
 import { saveSession, clearLostWorkspace, lostWorkspaces, lostWorkspacesToCarry, carryLostWorkspaces } from '../lib/workspace.js';
 import { accountPageViewOf } from '../lib/account-workspace-restore.js';
-import { ACCOUNT_EMAIL_FIELD } from '../lib/session-codec.js';
+import { ACCOUNT_EMAIL_FIELD, clearReconnectLine } from '../lib/session-codec.js';
 import { releaseConnectionCredential } from '../lib/connection-lifecycle.js';
 import { evictWorkspaceTokenPair } from '../lib/workspace-token-cache.js';
 import { isCrossSiteRequest } from '../lib/post-only-routes.js';
@@ -480,6 +480,9 @@ export function createEmailAuthRoutes({
     }
     if (urlKey) clearLostWorkspace(req.session, urlKey);
     if (lost) clearLostWorkspace(req.session, lost.urlKey);
+    // LIN-4759: and off the workspace menu's edge-held lines, so the next page no longer lists it (the edge's mark keeps
+    // the next reconcile from writing it back).
+    clearReconnectLine(req.session, { workspaceId: markId, urlKey: revokeUrlKey });
     await saveSession(req.session);
     res.redirect('/account');
   });
