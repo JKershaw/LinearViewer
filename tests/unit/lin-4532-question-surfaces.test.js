@@ -105,7 +105,7 @@ describe('Home: Waiting on you draws the open question cards and counts them (LI
       getLoopsForWorkspace: async () => [], dispatchStore: dispatch, agentStatusStore: null, taskDecisionsStore: NO_RULINGS,
       shelvedRulingsStore: NO_RULINGS, enrichLoop: (l) => l, deriveRunWaiting: () => ({ waiting: false }), waitingStanding: standing,
     });
-    const states = await homeStates({ urlKey: URL_KEY, issues: [], runControls: true, accountId: OWNER });
+    const states = await homeStates({ urlKey: URL_KEY, issues: [], runControls: true, owner: true, accountId: OWNER });
     assert.equal(states.rulingCount, 1, 'the count and the badge include the open question');
     assert.deepEqual(states.questions.map((q) => q.questionId), [qid]);
   });

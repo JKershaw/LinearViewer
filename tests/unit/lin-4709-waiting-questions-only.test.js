@@ -92,7 +92,7 @@ describe('Home never reads or shows notes (witness 3)', () => {
     const fragment = waitingFragmentOf(fragmentStanding, { urlKey: URL_KEY });
     // The page: createHomeRowStates over the same standing, then the one view.
     const homeRowStates = createHomeRowStates({ ...deps(spy), deriveRunWaiting: () => ({ waiting: false }), waitingStanding: standing });
-    const states = await homeRowStates({ urlKey: URL_KEY, issues: [], runControls: true, accountId: OWNER });
+    const states = await homeRowStates({ urlKey: URL_KEY, issues: [], runControls: true, owner: true, accountId: OWNER });
 
     assert.deepEqual(findingReads(), [], 'no read of the person\'s findings');
     assert.equal(fragmentStanding.questions.length, 1, 'the question is read');

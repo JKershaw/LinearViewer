@@ -4331,7 +4331,7 @@ app.get('/workspace/:urlKey/api/home-rows', workspaceFromUrl, async (req, res) =
     });
     const { showSource } = fetched;
     const states = homeStates?.states ?? new Map();
-    // LIN-4114: the same Waiting set the page's view was built with; rows are read only for a viewer with run controls.
+    // LIN-4114: the same Waiting set the page's view was built with; it is read only for the owner (LIN-4735), run state only with run controls.
     const rows = homeRowsFor({ kind, projectId, parentId, offset, trees, inProgressTrees, recentActivityTrees, orderedCards, states, topTaskId, rulingRows: homeStates?.rulingRows ?? [] });
     const urlKey = workspace.urlKey;
     const ctx = homeRowsContext({ workspace, urlKey, featureFlags, rowStates: states, showSource });

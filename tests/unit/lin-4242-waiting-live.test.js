@@ -77,7 +77,7 @@ describe('LIN-4242: the page and the live fragment read the Waiting set through 
     const d = deps(loops);
     const standing = createWaitingStanding(d);
     const { ruling } = await standing({ urlKey: 'ws', at: NOW });
-    const page = await createHomeRowStates({ ...d, waitingStanding: standing })({ urlKey: 'ws', issues: [], runControls: true });
+    const page = await createHomeRowStates({ ...d, waitingStanding: standing })({ urlKey: 'ws', issues: [], runControls: true, owner: true });
     assert.ok(page, 'the page read succeeds');
     const keyOf = (row) => `${row.anchor.issueIdentifier}|${row.decision.decision_id}`;
     assert.deepEqual(page.rulingRows.map(keyOf), ruling.rows.map(keyOf),
@@ -91,7 +91,7 @@ describe('LIN-4242: the page and the live fragment read the Waiting set through 
     const standing = createWaitingStanding(d);
     const { ruling } = await standing({ urlKey: 'ws', at: NOW });
     assert.deepEqual(ruling.rows, []);
-    const page = await createHomeRowStates({ ...d, waitingStanding: standing })({ urlKey: 'ws', issues: [], runControls: true });
+    const page = await createHomeRowStates({ ...d, waitingStanding: standing })({ urlKey: 'ws', issues: [], runControls: true, owner: true });
     assert.ok(page, 'the page is still built');
     assert.equal(page.rulingCount, 0);
   });
@@ -246,7 +246,7 @@ describe('LIN-4242 witness 3: the page section and the live fragment are one mar
       const d = deps(loops);
       const standing = createWaitingStanding(d);
       const { ruling, questions } = await standing({ urlKey: 'ws', at: NOW, accountId: 'acct-owner' });
-      const page = await createHomeRowStates({ ...d, waitingStanding: standing })({ urlKey: 'ws', issues: [], runControls: true, accountId: 'acct-owner' });
+      const page = await createHomeRowStates({ ...d, waitingStanding: standing })({ urlKey: 'ws', issues: [], runControls: true, owner: true, accountId: 'acct-owner' });
       assert.equal(questions.length, expected, 'the owner is asked the expected questions');
       assert.equal(page.questions.length, expected, 'the page carries the expected questions');
       assert.equal(page.rulingCount, expected, 'the count is the open questions');
@@ -259,13 +259,13 @@ describe('LIN-4242 witness 3: the page section and the live fragment are one mar
     });
   }
 
-  test('a member or a keyless owner gets no section on the page, and the fragment is never drawn for them', async () => {
+  test('a member gets no section on the page, and the fragment is never drawn for them', async () => {
     const d = deps(SCENARIOS.many.loops);
     const standing = createWaitingStanding(d);
-    for (const runControls of [false, undefined]) {
-      const page = await createHomeRowStates({ ...d, waitingStanding: standing })({ urlKey: 'ws', issues: [], runControls });
+    for (const owner of [false, undefined]) {
+      const page = await createHomeRowStates({ ...d, waitingStanding: standing })({ urlKey: 'ws', issues: [], runControls: false, owner });
       assert.deepEqual(page.rulingRows, [], 'the page reads no rulings for them');
-      const html = pageHtmlFor(page, runControls);
+      const html = pageHtmlFor(page, owner);
       assert.doesNotMatch(html, /data-testid="waiting-on-you"/);
       assert.doesNotMatch(html, /session-question-card/);
       assert.equal(renderWaitingSection({ questions: [waitingRow('LIN-1')] }, { urlKey: 'ws', owner: false }), '');

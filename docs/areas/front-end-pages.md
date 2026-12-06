@@ -24,10 +24,8 @@ Area notes for `front-end-pages` in the registry. Format and rules: README.md.
   its `taskHref` and any state words, never a second line of its own. Home passes none: its header says "Waiting on you"
   once (LIN-4552). A state word anywhere else comes from `STATE_WORDS` (`lib/task-state.js`), never spelled per page.
 - Retiring a page widget, grep `public/` and `lib/` for every class and test id it drew before deleting a rule: another
-  surface may borrow it, and a borrowed name then says the wrong thing. The prompt section drew the recap widget's
-  `.recap-spinner` and `.recap-error`, and the task page's owner signal (`public/task-page.js`) a marker named for the
-  brief/recap widgets; LIN-4537 renamed them (`.spinner`, `.prompt-error`, `task-page-owner-marker`), so one rule
-  draws every loading spinner.
+  surface may borrow it, and the borrowed name then lies. The prompt section drew the recap widget's `.recap-spinner`
+  and `.recap-error`; LIN-4537 renamed them (`.spinner`, `.prompt-error`), so one rule draws every loading spinner.
 - A run waiting on something reads "waiting on <what>" everywhere, from `parkedWait`, which one reader builds
   (`parseParkedWait`, `lib/session-telemetry.js`) from the runner's lines by exact shape (`PARKED_WAIT_SHAPES`). A
   surface draws `what` and the age (`fmtAge`, `lib/time-words.js`), never its own regex; a runner rewording moves that
@@ -48,13 +46,14 @@ Area notes for `front-end-pages` in the registry. Format and rules: README.md.
 - A count drawn twice (rail and band) is updated by one function writing every copy (`updateRulingsBadge`,
   `updateQueueBadge`) and polled once, both in `public/common.js` (LIN-4568).
 - Moving a page onto the frame or retiring its widget leaves edges. The frame owns the page's name: client code that
-  hid the body misses the h1 and tab: the revoked-link notice (`goneHandlerFor`, `public/task-page.js`) left the title
-  showing (LIN-4563). What existed only for a retired feature goes too, server side included (the `search` home-rows
-  kind, `data-search-text`). Grep the client's `innerHTML =`, `kind=`, `data-*`,
-  `document.title` and old chrome classes: Swipe's script retitled the tab, Ship measured the bar (LIN-4564). A 15rem rail
-  breaks fixed widths at 1024 (LIN-4565).
+  hid the body misses the h1 and tab (`goneHandlerFor`, `public/task-page.js`, LIN-4563). What existed only for a retired
+  feature goes too, server side included. Grep the client's `innerHTML =`, `kind=`, `data-*`, `document.title` and old
+  chrome classes (LIN-4564). A 15rem rail breaks fixed widths at 1024 (LIN-4565).
 - Tests find rail chrome by class: deleting it leaves `toHaveCount(0)` checks that cannot fail and labels naming it
   (`lib/feature-defaults.js`, `lib/render-settings-you.js`); grep `tests/e2e/` and labels (LIN-4568).
   `.frame-rail__item` is a place (`railItems`): a non-place rail link gets its own class (LIN-4697).
+- The rail and what sits beside its items gate on `owner` (`lib/run-controls.js`), never key state; `runControls` is
+  for what acts on a runner (LIN-4735, `tests/unit/lin-4735-one-rail.test.js`). In E2E a member is
+  `/test/set-workspace-ownership?state=foreign`, not "no runner key".
 - The rail's field is the one search field: Home's filter (`public/home-filter.js`, LIN-4650) binds to it, hides by
   `data-filtered-out` (not `.hidden`) and draws no row twice (LIN-4563: a panel hid the desk).

@@ -2688,7 +2688,7 @@ function stopRulingsPolling() {
 /**
  * Initialize the rulings badge: seed its count on load and start polling.
  * Runs from this file's own DOMContentLoaded handler below, so every page
- * that renders the badge markup (the owner with run controls: the frame's rail and
+ * that renders the badge markup (the workspace owner, key or not, LIN-4735: the frame's rail and
  * band, `lib/components/frame.js`, LIN-4562) gets the live-updating count — including
  * Observation, which renders the badge but does not load app.js.
  */

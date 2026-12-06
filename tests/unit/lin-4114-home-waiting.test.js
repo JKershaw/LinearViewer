@@ -79,7 +79,7 @@ const issueNode = (identifier, type = 'started') => ({
 describe('LIN-4114 witness 5: homeRowStates passes the ruling rows through, beside the count', () => {
   test('NEW: rulingRows is one row per open ruling, equal in length to rulingCount, in the workspace', async () => {
     const assembly = assemblyWith({ loops: [rulingLoop('LIN-OUT'), rulingLoop('LIN-NOROW'), rulingLoop('LIN-1')] });
-    const out = await assembly({ urlKey: 'acme', issues: [issueNode('LIN-1').issue], runControls: true });
+    const out = await assembly({ urlKey: 'acme', issues: [issueNode('LIN-1').issue], runControls: true, owner: true });
     assert.equal(out.rulingCount, 3, 'the count is unchanged');
     assert.ok(Array.isArray(out.rulingRows), 'the rows are returned');
     assert.equal(out.rulingRows.length, out.rulingCount, 'rulingRows and rulingCount agree');
@@ -88,7 +88,7 @@ describe('LIN-4114 witness 5: homeRowStates passes the ruling rows through, besi
 
   test('NEW: every row Home hands the card is this workspace\'s (anchor.workspaceUrlKey === urlKey)', async () => {
     const assembly = assemblyWith({ loops: [rulingLoop('LIN-1'), rulingLoop('LIN-2')] });
-    const out = await assembly({ urlKey: 'acme', issues: [issueNode('LIN-1').issue], runControls: true });
+    const out = await assembly({ urlKey: 'acme', issues: [issueNode('LIN-1').issue], runControls: true, owner: true });
     assert.ok(Array.isArray(out.rulingRows) && out.rulingRows.length === 2, 'two rows to check');
     for (const row of out.rulingRows) assert.equal(row.anchor.workspaceUrlKey, 'acme');
   });
@@ -106,17 +106,17 @@ describe('LIN-4114 witness 5: homeRowStates passes the ruling rows through, besi
 describe('LIN-4538 witness 6: an open question on a run is a waiting row on Home, and ending it removes the row', () => {
   test('a question its run asked is a waiting row; once answered it is not, and the count falls with it', async () => {
     const loops = [rulingLoop('LIN-1')];
-    const open = await assemblyWith({ loops })({ urlKey: 'acme', issues: [issueNode('LIN-1').issue], runControls: true });
+    const open = await assemblyWith({ loops })({ urlKey: 'acme', issues: [issueNode('LIN-1').issue], runControls: true, owner: true });
     assert.equal(open.rulingCount, 1);
     assert.deepEqual(open.rulingRows.map((r) => r.anchor.issueIdentifier), ['LIN-1']);
-    const answered = await assemblyWith({ loops, questions: [{ id: 'q-r-LIN-1', ticket: 'LIN-1', run: 'r-LIN-1', ended: { state: 'answered', by: 'person:acct-owner', reason: 'answered by decision-1' } }] })({ urlKey: 'acme', issues: [issueNode('LIN-1').issue], runControls: true });
+    const answered = await assemblyWith({ loops, questions: [{ id: 'q-r-LIN-1', ticket: 'LIN-1', run: 'r-LIN-1', ended: { state: 'answered', by: 'person:acct-owner', reason: 'answered by decision-1' } }] })({ urlKey: 'acme', issues: [issueNode('LIN-1').issue], runControls: true, owner: true });
     assert.equal(answered.rulingCount, 0);
     assert.deepEqual(answered.rulingRows, []);
   });
 
   test('a dismissed question is no longer waiting either: the state is the same on every surface', async () => {
     const loops = [rulingLoop('LIN-1')];
-    const dismissed = await assemblyWith({ loops, questions: [{ id: 'q-r-LIN-1', ticket: 'LIN-1', run: 'r-LIN-1', ended: { state: 'withdrawn', by: 'person:acct-owner', reason: 'dismissed' } }] })({ urlKey: 'acme', issues: [issueNode('LIN-1').issue], runControls: true });
+    const dismissed = await assemblyWith({ loops, questions: [{ id: 'q-r-LIN-1', ticket: 'LIN-1', run: 'r-LIN-1', ended: { state: 'withdrawn', by: 'person:acct-owner', reason: 'dismissed' } }] })({ urlKey: 'acme', issues: [issueNode('LIN-1').issue], runControls: true, owner: true });
     assert.equal(dismissed.rulingCount, 0);
   });
 });

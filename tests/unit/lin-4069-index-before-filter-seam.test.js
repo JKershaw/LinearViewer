@@ -148,7 +148,7 @@ describe('LIN-4069 ledger 1: the index is built over the set before the assignee
       getLoopsForWorkspace: async () => [runningLoop('LIN-4')].filter((l) => inReadWindow(l.dispatchedAt, NOW)),
       dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveRunWaiting, now: () => NOW,
     });
-    const home = await homeRowStates({ urlKey: 'acme', issues: fetched.stateIssues, runControls: true });
+    const home = await homeRowStates({ urlKey: 'acme', issues: fetched.stateIssues, runControls: true, owner: true });
     assert.equal(home.states.get('LIN-4').state, 'running', 'G itself runs');
     assert.equal(home.states.get('LIN-1').state, 'running', 'P, three levels above the running G on a branch the filter removed, reads running');
   });

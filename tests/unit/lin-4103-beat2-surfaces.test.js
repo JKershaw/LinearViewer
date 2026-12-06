@@ -246,7 +246,7 @@ describe('W-F the 30-day window holds for the row; the strip keeps a 32-day-old 
       getLoopsForWorkspace: async () => [old].filter((l) => inReadWindow(l.dispatchedAt, NOW)),
       dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveRunWaiting, now: () => NOW,
     });
-    const home = await homeRowStates({ urlKey: 'acme', issues: [node('LIN-70').issue], runControls: true });
+    const home = await homeRowStates({ urlKey: 'acme', issues: [node('LIN-70').issue], runControls: true, owner: true });
     assert.equal(home.states.get('LIN-70').state, 'todo');
     assert.equal(home.states.get('LIN-70').words, null);
   });

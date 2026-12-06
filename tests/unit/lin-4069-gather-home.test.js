@@ -52,7 +52,7 @@ async function homeOf({ issues, loops }) {
   const homeRowStates = createHomeRowStates({
     getLoopsForWorkspace: async () => windowed(loops), dispatchStore: {}, agentStatusStore: {}, enrichLoop, deriveRunWaiting, now: () => NOW,
   });
-  const home = await homeRowStates({ urlKey: URL_KEY, issues, runControls: true });
+  const home = await homeRowStates({ urlKey: URL_KEY, issues, runControls: true, owner: true });
   return home;
 }
 

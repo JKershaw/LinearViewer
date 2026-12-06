@@ -66,14 +66,14 @@ describe('LIN-4016 W6 — the count line counts every open ruling in the workspa
     // row at all, and on LIN-1 itself.
     // LIN-4068: the states are gathered over the fetched set Home shows (`issues`), the ruling count over the workspace's loops.
     const assembly = assemblyWith({ loops: [rulingLoop('LIN-OUT'), rulingLoop('LIN-NOROW'), rulingLoop('LIN-1')] });
-    const out = await assembly({ urlKey: 'acme', issues: [node('LIN-1').issue], runControls: true });
+    const out = await assembly({ urlKey: 'acme', issues: [node('LIN-1').issue], runControls: true, owner: true });
     assert.equal(out.rulingCount, 3, 'the badge\'s unit: one per open ruling in the workspace');
     assert.equal(out.states.has('LIN-OUT'), false, 'a ruling outside the filter has no row here');
   });
 
   test('the same count on an unfiltered Home: the rulings are the same set', async () => {
     const assembly = assemblyWith({ loops: [rulingLoop('LIN-OUT'), rulingLoop('LIN-1')] });
-    const out = await assembly({ urlKey: 'acme', issues: [node('LIN-1').issue, node('LIN-OUT').issue], runControls: true });
+    const out = await assembly({ urlKey: 'acme', issues: [node('LIN-1').issue, node('LIN-OUT').issue], runControls: true, owner: true });
     assert.equal(out.rulingCount, 2);
   });
 
@@ -88,7 +88,7 @@ describe('LIN-4016 W7 — a store failure leaves Home plain: no states, no count
   {
     test('with the question records unreadable, the assembly returns null, so every Home route falls back to plain rows', async () => {
       const assembly = assemblyWith({ loops: [rulingLoop('LIN-1')], throwOn: true });
-      const out = await assembly({ urlKey: 'acme', issues: [node('LIN-1').issue], runControls: true });
+      const out = await assembly({ urlKey: 'acme', issues: [node('LIN-1').issue], runControls: true, owner: true });
       assert.equal(out, null);
     });
   }
@@ -103,7 +103,7 @@ describe('LIN-4016 W7 — a store failure leaves Home plain: no states, no count
         recordsStore: { find: async () => { throw new Error('boom'); } },
       }),
     });
-    const out = await assembly({ urlKey: 'acme', issues: [], runControls: true });
+    const out = await assembly({ urlKey: 'acme', issues: [], runControls: true, owner: true });
     assert.equal(out, null);
     assert.deepEqual(seen, ['boom']);
   });
