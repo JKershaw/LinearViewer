@@ -21,7 +21,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import playwrightConfig from '../../playwright.config.js';
 import { DEFAULT_TEST_CMD } from '../probes/move-probe.mjs';
-import { WORKSHOP_E2E_DIR, WORKSHOP_UNIT_DIR, WORKSHOP_UNIT_GLOB } from './lib/workshop-roots.js';
+import { WORKSHOP_E2E_DIR, WORKSHOP_UNIT_DIR, WORKSHOP_UNIT_GLOB, unitSuiteFiles } from './lib/workshop-roots.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const TOP_LEVEL_UNIT_GLOB = 'tests/unit/*.test.js';
@@ -144,5 +144,20 @@ describe('the coverage checks fail on what they guard (planted inputs)', () => {
     assert.equal(playwrightRuns({ ...base, testIgnore: '**/workshop/**' }, ROOT, 'tests/e2e/workshop/a.spec.js'), false);
     assert.equal(playwrightRuns({ ...base, testMatch: '*.spec.js' }, ROOT, 'tests/e2e/workshop/a.spec.js'), false);
     assert.equal(playwrightRuns({ ...base, projects: [] }, ROOT, 'tests/e2e/workshop/a.spec.js'), false);
+  });
+});
+
+describe('unitSuiteFiles: what the censuses of the unit suites read (LIN-4761)', () => {
+  test('lists the top level and workshop/<file>, so a moved test stays in every census', () => {
+    const files = unitSuiteFiles(join(ROOT, 'tests/unit'));
+    assert.ok(files.includes('workshop-test-home.test.js'));
+    if (existsSync(join(ROOT, WORKSHOP_UNIT_DIR))) assert.ok(files.includes('workshop/workshop-roots.test.js'), files.filter((f) => f.startsWith('workshop/')).join(', '));
+    assert.ok(!files.some((f) => f.startsWith('lib/')), 'helpers under tests/unit/lib/ are not suites');
+  });
+
+  test('a folder with no workshop/ inside (the public tree) lists its own files and does not throw', () => {
+    const files = unitSuiteFiles(join(ROOT, 'tests/unit/lib'));
+    assert.ok(files.includes('workshop-roots.js'));
+    assert.ok(files.every((f) => !f.includes('/')));
   });
 });

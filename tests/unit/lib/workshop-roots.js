@@ -12,6 +12,9 @@
  * It lives beside the census helpers, not under scripts/export/, because shipped censuses import it
  * and the export's own files may stay out of the public tree.
  */
+import { existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+
 export const WORKSHOP_ONLY_ROOTS = Object.freeze([
   'docs/papers/',
   'docs/reviews/',
@@ -30,3 +33,15 @@ export const WORKSHOP_E2E_DIR = 'tests/e2e/workshop/';
 // The glob every unit-test command names. In the public tree it matches nothing and `node --test`
 // passes on that (finding-705edcbf): no skip logic anywhere.
 export const WORKSHOP_UNIT_GLOB = 'tests/unit/workshop/*.test.js';
+
+/**
+ * The `.js` files a census of the unit suites should read, as names relative to tests/unit/: the top
+ * level and the workshop folder (`workshop/<name>`), which the unit run covers too. The workshop folder
+ * is absent from the public tree, so a missing folder lists nothing rather than throwing.
+ */
+export function unitSuiteFiles(unitDir) {
+  const workshop = join(unitDir, 'workshop');
+  const top = readdirSync(unitDir).filter((f) => f.endsWith('.js'));
+  const held = existsSync(workshop) ? readdirSync(workshop).filter((f) => f.endsWith('.js')).map((f) => `workshop/${f}`) : [];
+  return [...top, ...held].sort();
+}

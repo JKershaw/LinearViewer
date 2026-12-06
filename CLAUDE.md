@@ -20,7 +20,7 @@ AI agents, and verifies the work on real evidence.
 - `npx playwright install` - Install Playwright browsers (first-time setup)
 - `npm start` - Start the server (NODE_ENV, PORT from .env; or `npm run dev`)
 - `npm test` - Run all tests (unit via `npm run test:unit`, then Playwright E2E)
-- `npm run test:unit` - Run unit tests only (`node --test` over `tests/unit/*.test.js` + the `scripts/` tests; locally at half the CPUs, `UNIT_TEST_CONCURRENCY=N` overrides; CI unchanged). Use this, not a bare `node --test` glob
+- `npm run test:unit` - Run unit tests only (`node --test` on `tests/unit/{,workshop/}*.test.js` + `scripts/` tests; locally at half the CPUs, `UNIT_TEST_CONCURRENCY=N` overrides; CI unchanged). Use this, not a bare `node --test` glob
 - `npm run test:hermetic` - Run the SAME unit suite under a socket-level watcher and additionally fail if any test opens a non-loopback socket (LIN-1880). CI runs its keyed form in `unit`, the proxy form in `unit-proxy`. See `tests/fixtures/network-guard.js`
 - `npm run test:hermetic:proxy` - The same check with `HTTPS_PROXY`/`HTTP_PROXY` set. A connect to the configured proxy endpoint itself counts as an escape (LIN-2992), part of LIN-1880's acceptance. `npm run test:hermetic:keyed` is the same check with dummy `OPENROUTER_API_KEY`/`OPENROUTER_FREE_TIER_KEY` set (LIN-2369, the CI keyed arm); the runner blanks both keys for every unit run, so the result must not change
 - `npm run test:ui` - Run Playwright tests with the Playwright UI
