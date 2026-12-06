@@ -1078,8 +1078,11 @@ reading another ticket reads that ticket's task as its stage; a person's copy re
 dispatch credential with no run reads as the coordinator (`autopilot`); a credential minted before run identity is refused (`403`), as on the records routes. A blind read is refused (`403`).
 
 It opens with **the task as filed under `## As asked`**: the task's ref, its done-when and the person's
-words (the `asked` of the task and each ancestor task, fixed once written, so no description edit
-changes them). A correction made after filing reaches a stage as a person's finding (a comment a person
+words (the `asked` of the task and each ancestor task, so no description edit changes them by itself).
+Only a person replaces an `asked` (LIN-4760): a revise of the task's `asked` from a person's credential, or
+the task page's "Replace the request" form. A run's credential is refused (422). Part 1 then quotes the
+new words only, marked `replaced by person:<id> at <time>`, and names the earlier version holding the
+replaced words (`get task-…@1`) without quoting them. A smaller correction reaches a stage as a person's finding (a comment a person
 writes is ingested as one, part 3) or a decision (part 4), never by editing the description. Then: the
 plan, what is addressed to the reader, what stands, the project, other open runs, an index of the
 task's other open records, and the previous stage. Read it before the raw description.

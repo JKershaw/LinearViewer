@@ -321,6 +321,21 @@ a.task-stage-run:hover { text-decoration: underline; }
   .task-record-form select { max-width: 20rem; }
   .task-record-form .btn { min-height: 32px; }
 }
+/* LIN-4760: the request is many lines; its form stays a column at every width, the textarea as wide as the form. */
+.task-record-form--asked { display: grid; }
+.task-record-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  resize: vertical;
+}
+.task-records-asked-note { margin: 0; font-size: var(--font-size-sm); color: var(--muted); }
 .task-records-refused { color: var(--amber); }
 .task-records-none { color: var(--muted); }
 

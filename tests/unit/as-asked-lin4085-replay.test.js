@@ -38,7 +38,7 @@ const DESCRIPTION = `${FILED}\n\n## Implementation Plan\n\nAdd a homepage prompt
 const ISSUE = { id: 'i-4085', identifier: 'LIN-4085', title: 'Homepage getting-started prompt for agents', description: DESCRIPTION, labels: [], comments: [] };
 const CONTEXT = { parent: null, siblings: [], project: { name: 'Harbour' }, children: [], comments: [] };
 
-// The task made when the request was filed: its `asked` is the request as filed, fixed once written.
+// The task made when the request was filed: its `asked` is the request as filed (only a person replaces it, LIN-4760).
 const TASK = { id: 'task-4085', v: 1, at: '2026-11-01T09:00:00.000Z', kind: 'task', state: 'open', by: 'harbour', links: {}, fields: { asked: FILED, ref: 'LIN-4085' } };
 
 /** The review prompt's Process section: from `## Process` to the first `### ` subsection. */
