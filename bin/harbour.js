@@ -37,6 +37,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isProduction } from '../lib/deployment-mode.js';
+import { LOCAL_LISTEN_HOST } from '../lib/sign-in-policy.js';
 
 export const DEFAULT_PORT = 3000;
 export const SECRETS_FILE = 'secrets.json';
@@ -156,14 +157,30 @@ export function launchEnvironment(env, { port = null, dataDir = null } = {}, { c
   return out;
 }
 
-/** Resolves true when the loopback port is free to bind, false when it is taken. Port 0 is always free. */
-export async function portIsFree(port) {
-  if (port === 0) return true;
+/**
+ * Whether `port` can be bound on one address: true when it binds, false for EADDRINUSE / EACCES, and (for `::1` only)
+ * true for EADDRNOTAVAIL / EAFNOSUPPORT, a machine with no IPv6. Any other error propagates.
+ */
+function bindable(port, host) {
   return new Promise((resolvePromise, reject) => {
     const probe = createServer();
-    probe.once('error', (err) => (err.code === 'EADDRINUSE' || err.code === 'EACCES' ? resolvePromise(false) : reject(err)));
-    probe.listen(port, '127.0.0.1', () => probe.close(() => resolvePromise(true)));
+    probe.once('error', (err) => {
+      if (err.code === 'EADDRINUSE' || err.code === 'EACCES') return resolvePromise(false);
+      if (host === '::1' && (err.code === 'EADDRNOTAVAIL' || err.code === 'EAFNOSUPPORT')) return resolvePromise(true);
+      reject(err);
+    });
+    probe.listen(port, host, () => probe.close(() => resolvePromise(true)));
   });
+}
+
+/**
+ * Resolves true when the loopback port is free to bind, false when it is taken. Port 0 is always free. Checks the
+ * address the server binds and `::1` as well: the bin prints and opens `http://localhost:<port>`, and `localhost`
+ * resolves to `::1` first on some machines, so a server already on `[::1]:<port>` would be the one the browser reaches.
+ */
+export async function portIsFree(port) {
+  if (port === 0) return true;
+  return (await bindable(port, LOCAL_LISTEN_HOST)) && (await bindable(port, '::1'));
 }
 
 /** Whether to open the browser: not with --no-open, not under CI, not when stdout is not a terminal. */
@@ -188,8 +205,8 @@ async function waitForHealth(port, timeoutMs = 30000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     try {
-      // 127.0.0.1, the address the server binds, never `localhost`, which may resolve to ::1 first.
-      const res = await fetch(`http://127.0.0.1:${port}/health`);
+      // The address the server binds (LOCAL_LISTEN_HOST), never `localhost`, which may resolve to ::1 first.
+      const res = await fetch(`http://${LOCAL_LISTEN_HOST}:${port}/health`);
       if (res.ok) return true;
     } catch { /* not up yet */ }
     await new Promise((r) => setTimeout(r, 200));

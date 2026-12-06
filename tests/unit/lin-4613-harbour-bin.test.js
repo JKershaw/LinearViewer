@@ -143,6 +143,20 @@ describe('opening the browser and the port check', () => {
     assert.equal(await portIsFree(port), true);
     assert.equal(await portIsFree(0), true);
   });
+
+  test('portIsFree says no for a port held on [::1] only, since localhost may resolve there first (finding-6f1dc76a)', async (t) => {
+    const holder = createServer();
+    holder.once('error', () => {});
+    holder.listen(0, '::1');
+    try { await once(holder, 'listening'); } catch { return t.skip('::1 cannot be bound here'); }
+    const { port } = holder.address();
+    try {
+      assert.equal(await portIsFree(port), false);
+    } finally {
+      await new Promise(r => holder.close(r));
+    }
+    assert.equal(await portIsFree(port), true);
+  });
 });
 
 describe('package.json publishes the command (LIN-4613)', () => {

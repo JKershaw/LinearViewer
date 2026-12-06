@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isAuthExemptPath } from '../../lib/guest-task-path.js';
+import { isAuthExemptPath, skipsAutomaticSignIn } from '../../lib/guest-task-path.js';
 import { UserPreferencesStore } from '../../lib/user-preferences.js';
 import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
 
@@ -57,8 +57,8 @@ test('PAT mode re-signs in after logout, so the logout line must say it does not
   // LIN-3346: the skip list is the one shared predicate (no `req.path === '/logout'` literal any more).
   // /logout stays exempt, so PAT mode never re-signs in on the logout request itself; every other
   // non-exempt path (e.g. the landing page) still re-signs in.
-  assert.match(src, /isAuthExemptPath\(req\.path\)/, 'ensurePATSession must skip via the shared predicate');
-  assert.equal(isAuthExemptPath('/logout'), true, '/logout is skipped by ensurePATSession');
+  assert.match(src, /skipsAutomaticSignIn\(req\.path\)/, 'ensurePATSession must skip via the shared predicate (isAuthExemptPath plus /test/)');
+  assert.equal(skipsAutomaticSignIn('/logout'), true, '/logout is skipped by ensurePATSession');
   assert.equal(isAuthExemptPath('/'), false, 'the landing page is not skipped, so PAT re-signs in after logout');
   assert.match(src, /LINEAR_ACCESS_TOKEN/);
   assert.match(limitationsSection(), /PAT mode[^\n]*LINEAR_ACCESS_TOKEN[^\n]*does not stay signed out/);

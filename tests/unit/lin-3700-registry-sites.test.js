@@ -419,7 +419,7 @@ describe('lib/pat-session.js:119 (PAT auto-login)', () => {
     const save = session.save;
     session.save = (cb) => { saves++; return save.call(session, cb); };
     let nexted = false;
-    await middleware({ path: '/', session }, {}, () => { nexted = true; });
+    await middleware({ path: '/', method: 'GET', headers: {}, session }, {}, () => { nexted = true; });
     return { session, nexted, saves };
   };
 
