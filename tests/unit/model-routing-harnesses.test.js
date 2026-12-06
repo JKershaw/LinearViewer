@@ -33,7 +33,8 @@ const agentJobsIn = (group) => JOBS.filter((j) => j.surface === SURFACES.AGENT_S
 
 describe('the harness list', () => {
   test('the offered lists, the blank sentinel and the default are the ones the Settings page always offered', () => {
-    assert.deepEqual(DISPATCH_HARNESS_SUGGESTIONS, ['claude-code', 'opencode']);
+    // LIN-4734: Codex joined as the third harness.
+    assert.deepEqual(DISPATCH_HARNESS_SUGGESTIONS, ['claude-code', 'opencode', 'codex']);
     assert.equal(DEFAULT_HARNESS, 'claude-code');
     assert.deepEqual(DISPATCH_CLAUDE_MODEL_SUGGESTIONS, ['haiku', 'sonnet', 'opus', 'fable']);
     // LIN-4358: GPT-6.1 Sol and Claude Haiku 5.5 joined the ten.
@@ -51,7 +52,7 @@ describe('the harness list', () => {
     assert.deepEqual(block.harnesses, DISPATCH_HARNESS_SUGGESTIONS);
     assert.equal(block.defaultHarness, DEFAULT_HARNESS);
     assert.equal(block.otherValue, DISPATCH_MODEL_OTHER_VALUE);
-    assert.deepEqual(block.curated, { 'claude-code': DISPATCH_CLAUDE_MODEL_SUGGESTIONS, opencode: DISPATCH_MODEL_SUGGESTIONS });
+    assert.deepEqual(block.curated, { 'claude-code': DISPATCH_CLAUDE_MODEL_SUGGESTIONS, opencode: DISPATCH_MODEL_SUGGESTIONS, codex: [] });
     // LIN-4734: the client reads which lists the catalog merges into, and which list a blank harness borrows, from the
     // harness table, so public/common.js names no harness.
     assert.deepEqual(block.catalogHarnesses, ['opencode']);

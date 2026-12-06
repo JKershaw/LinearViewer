@@ -155,6 +155,17 @@ describe('Surface 2: the dispatch receipts', () => {
     assert.equal(res.captured.item.effort, null);
   });
 
+  // LIN-4734: Codex takes no effort for now (its row in lib/dispatch-harnesses.js), so the proxy lane drops and reports it
+  // the same way, and the harness reaches the item as sent. The proxy keeps model opaque: an OpenRouter id is not refused
+  // here (SD's launch guard is the backstop), a known gap and not a promise.
+  test('a Codex proxy dispatch carries harness codex, drops the effort and reports it', async () => {
+    const res = await post({ prompt: 'run me', harness: 'codex', effort: 'high', model: 'openai/gpt-5.5' });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    assert.equal(res.captured.item.harness, 'codex');
+    assert.deepEqual(res.body.effortNotApplied, { requested: 'high', harness: 'codex', layer: 'explicit' });
+    assert.equal(res.captured.item.effort, null);
+  });
+
   test('the receipt omits the key when nothing was dropped', async () => {
     const res = await post({ prompt: 'run me', harness: 'claude-code', effort: 'high' });
     assert.equal(res.status, 201, JSON.stringify(res.body));

@@ -449,7 +449,8 @@ describe('renderSettingsPage — Dispatch presets section (LIN-1391 S7)', () => 
     assert.doesNotMatch(html, /data-testid="dispatch-presets-empty"/);
 
     const p1Start = html.indexOf('data-testid="dispatch-preset-item-p1"');
-    const p1 = html.slice(p1Start, p1Start + 3000);
+    // LIN-4734: 3000 became 4000 when the harness select gained Codex, which moved the escape-hatch input further in.
+    const p1 = html.slice(p1Start, p1Start + 4000);
     assert.match(p1, /class="dispatch-preset-name-input"[^>]*value="Claude preset"/);
     // A curated OpenCode id on a claude-code row isn't in that row's preset-only
     // option set, so it degrades onto the escape hatch (HARD RULE 2/3).

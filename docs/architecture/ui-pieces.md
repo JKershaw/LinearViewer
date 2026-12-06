@@ -368,7 +368,7 @@ The Models body is `lib/render-settings-models.js`: one staged form for every jo
 - **Decision panel** (`lib/components/decision-panel.js`, LIN-3962; see the next section): the harness, model and effort of one job or group. The field names are `c__<scope>__<surface>__<key>__<field>`. `public/decision-panel.js` toggles the suggestions and effort for the harness in force; the server judges every save.
 - **Spend bar** (`lib/components/settings-spend-bar.js`): a native `<progress>`, no inline style.
 - **Phone sheet:** the open job row is a full-screen `details` at phone width (the Models block of `public/settings.css`). A focus trap and an Escape handler run on it (`public/settings-models.js`): Escape closes the sheet and returns focus to its summary.
-- **Shared list:** the harness list is one copy in `lib/model-routing-harnesses.js`. `renderPage` embeds it as `window.__HARNESS_MODELS__` on every page that loads `/common.js`.
+- **Shared list:** each harness's facts (models, runnable rule, catalog merge, effort, web target, token route, words) are one row in `lib/dispatch-harnesses.js` (LIN-4734: Claude Code, opencode, Codex); `lib/model-routing-harnesses.js` derives the harness list from it. `renderPage` embeds it as `window.__HARNESS_MODELS__` on every page that loads `/common.js`. `tests/unit/lin-4734-harness-branch-census.test.js` fails on a hand-written harness-name branch outside the table.
 
 ## Decision panel and model display name (LIN-3962): one authority each
 
