@@ -328,10 +328,7 @@ test('W9b: a started waiting task with a running child is the named context row:
 
 // ---- witness 16 (browser): a viewer without run controls gets no Waiting section, no card and no ruling text -------------
 
-test('W16: a viewer without run controls (a keyless owner) gets no Waiting section and no question card in the page', async ({ page, seedLocal }) => {
-  // No runner key and no queue token, so the viewer has no run controls. The question has no run (runId null), so no dispatch
-  // token is minted, because a live queue token would itself turn run controls on. The rulings feed is the control that the
-  // question is there; the section must be off by the owner gate alone.
+async function seedOwnerGateQuestion(page, seedLocal) {
   await seedLocal({
     projects: [],
     issues: [{
@@ -345,6 +342,27 @@ test('W16: a viewer without run controls (a keyless owner) gets no Waiting secti
   const rulings = await page.request.get(`/workspace/${URL_KEY}/api/dashboard/rulings`);
   expect(rulings.status()).toBe(200);
   expect(await rulings.text(), 'the open question exists for this viewer').toContain(asks);
+  return asks;
+}
+
+// LIN-4735: Waiting on you is the owner's whatever their keys, as the rail's questions count that links to it is.
+test('W16 (LIN-4735): the owner with no runner key gets the Waiting section, its card and the live fragment', async ({ page, seedLocal }) => {
+  // No runner key and no queue token, so the owner has no run controls. The question has no run (runId null), so no dispatch
+  // token is minted, because a live queue token would itself turn run controls on.
+  const asks = await seedOwnerGateQuestion(page, seedLocal);
+  await page.goto(`/workspace/${URL_KEY}/`);
+  await expect(page.locator(SECTION)).toHaveCount(1);
+  await expect(page.locator(SECTION)).toContainText(asks);
+  const fragment = await page.request.get(`/workspace/${URL_KEY}/api/home-waiting`);
+  expect(fragment.status()).toBe(200);
+  expect(await fragment.text()).toContain(asks);
+});
+
+test('W16: a member (not the owner) gets no Waiting section and no question card in the page', async ({ page, seedLocal }) => {
+  // The section must be off by the owner gate alone: the question is open, and the viewer is a member.
+  const asks = await seedOwnerGateQuestion(page, seedLocal);
+  const own = await page.request.get(`/test/set-workspace-ownership?urlKey=${encodeURIComponent(URL_KEY)}&state=foreign`);
+  expect(own.ok()).toBe(true);
   await page.goto(`/workspace/${URL_KEY}/`);
   await expect(page.locator(SECTION)).toHaveCount(0);
   await expect(page.locator('[data-testid="session-question-card"]')).toHaveCount(0);
@@ -353,8 +371,9 @@ test('W16: a viewer without run controls (a keyless owner) gets no Waiting secti
   expect(html, 'no Waiting section in the page').not.toContain('data-testid="waiting-on-you"');
   // LIN-4242: the live fragment is owner-only by the same predicate: a 403, and no card text.
   const fragment = await page.request.get(`/workspace/${URL_KEY}/api/home-waiting`);
-  expect(fragment.status(), 'the live fragment refuses a viewer without run controls').toBe(403);
+  expect(fragment.status(), 'the live fragment refuses a member').toBe(403);
   expect(await fragment.text()).not.toContain(asks);
+  await page.request.get(`/test/set-workspace-ownership?urlKey=${encodeURIComponent(URL_KEY)}&state=owner`);
 });
 
 // ---- witness 17: a hand collapse is never saved ---------------------------------------------------------------------

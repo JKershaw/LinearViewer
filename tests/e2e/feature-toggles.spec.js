@@ -269,6 +269,7 @@ test.describe('Feature Toggle Settings', () => {
 
     await expect(page.locator(SELECTORS.nav.place('connect'))).toHaveCount(0);
     await expect(page.getByTestId('settings-link-agent-prompt')).toHaveAttribute('href', `/workspace/${localWorkerUrlKey}/proxy`);
+    await page.request.get(`/test/set-workspace-ownership?urlKey=${encodeURIComponent(localWorkerUrlKey)}&state=owner`);
   });
 
   test('proxy page loads with no flag set (LIN-3849)', async ({ page, seedLocal, localWorkerUrlKey }) => {
