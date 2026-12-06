@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4737: the sidebar's questions badge reads as the same signal as Waiting on you (plan-4f214831's witnesses W1 and W2).
  *
