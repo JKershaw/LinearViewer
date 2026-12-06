@@ -102,6 +102,21 @@ describe('LIN-4758: reconcile binds a session workspace that has no edge at all'
     assert.equal(await w.edges.countDocuments({ workspaceId: entry.id, role: 'owner' }), 1);
   });
 
+  test('a due reconcile that finds no edgeless workspace logs no healed line (the file header and auth.md say so)', async () => {
+    const w = await world();
+    const A = await account(w);
+    const B = await account(w);
+    const entry = localSessionEntry('someone-elses');
+    await w.accountWorkspaceStore.bindAccountToWorkspace(A, entry.id);
+
+    // B holds a workspace that has A's edge: it is outside B's group, but not edgeless, so nothing is healed or logged.
+    const out = await w.restore.reconcile(sessionOf(B, { ...entry }));
+
+    assert.deepEqual(out.healed, []);
+    assert.deepEqual(w.logged.info, [], `no count line: ${JSON.stringify(w.logged.info)}`);
+    assert.deepEqual(w.logged.error, []);
+  });
+
   test('a session holding a workspace whose only edge is marked removed is not bound', async () => {
     const w = await world();
     const A = await account(w);
