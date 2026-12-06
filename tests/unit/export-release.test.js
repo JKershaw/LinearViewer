@@ -302,8 +302,8 @@ describe('export CLI: release arguments', () => {
 // The real tests gate on a fixture workshop (LIN-4753 witnesses). The fixture's suites are tiny
 // node:test files that record, into the stage's .gate-ran/, which arm ran and with what env; npm ci
 // records itself through the root postinstall. So a test reads what the gate really ran, and with
-// what. Every real-gate test lives in this file: witness (b) binds the real port 3001, and tests in
-// one file run one at a time, so it never races another real gate run.
+// what. Every real-gate test lives in this file: witness (b) binds an OS-chosen port, and only the CI
+// job 'unit' (or a local run) runs the CLI test that probes 3001-3003, so no two real gates race.
 const GATE_ARM_SCRIPTS = {
   postinstall: "node -e \"require('fs').mkdirSync('.gate-ran',{recursive:true});require('fs').writeFileSync('.gate-ran/npm-ci','')\"",
   'test:hermetic:keyed': 'GATE_ARM=unit node --test tests/unit/*.test.mjs',
@@ -362,9 +362,10 @@ const withoutCi = env => { const e = { ...env }; delete e.CI; return e; };
 const realGate = (env = gateEnv(), overrides = {}) => ({ env, portsInUse: () => [], ...overrides });
 
 describe('export release: the real tests gate on a fixture workshop', () => {
-  // Only the unit arm runs this: the CLI's real probe bind()s the fixed e2e ports 3001-3003, and unit and unit-proxy may share
-  // one runner VM (LIN-4744). The gate it drives runs both fixture arms itself, so the proxy arm loses no coverage.
-  const cliSkip = process.env.CLOCK_SHIFT_DAYS
+  // Only the unit arm runs this: the CLI's real probe bind()s the fixed e2e ports 3001-3003, and unit, unit-proxy and the
+  // scheduled newest-lts job may share one runner VM (LIN-4744). The gate it drives runs both fixture arms itself, so the
+  // other jobs lose no coverage. Locally GITHUB_JOB is unset, so a local run always runs it.
+  const cliSkip = (process.env.CLOCK_SHIFT_DAYS || (process.env.GITHUB_JOB && process.env.GITHUB_JOB !== 'unit'))
     ? 'probes the fixed e2e ports 3001-3003; unit and unit-proxy may share one runner VM (LIN-4744), so only the unit arm runs it'
     : false;
   test('end to end (CLI): a dry run leaves the bare repo untouched and says what it would do; --push commits and tags v<version>', { skip: cliSkip }, () => {
