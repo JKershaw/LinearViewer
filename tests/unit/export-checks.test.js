@@ -139,6 +139,25 @@ describe('export: papers and the archive, named one by one with clearance', () =
 });
 
 describe('export stage checks: imports', () => {
+  test('an absolute specifier in a shipped public/ module names public/<x>: a withheld target refuses', () => {
+    const result = exportWith(
+      { 'public/a.js': "import { b } from '/b.js';\nexport const a = b;\n", 'public/b.js': 'export const b = 1;\n' },
+      manifestWith({ out: [{ path: 'public/b.js', why: 'Planted: withheld but imported by absolute URL.' }] }),
+    );
+    assert.deepEqual(refusalKeys(result), ['import-missing public/a.js']);
+    assert.equal(result.refusals[0].target, 'public/b.js');
+  });
+
+  test('an absolute specifier in a shipped public/ module passes when its target ships, and outside public/ it is not read', () => {
+    const result = exportWith({
+      'public/a.js': "import { b } from '/b.js';\nimport s from '/sub/c.js?v=2';\nexport const a = b;\n",
+      'public/b.js': 'export const b = 1;\n',
+      'public/sub/c.js': 'export default 1;\n',
+      'lib/page.js': "import { gone } from '/gone.js';\nimport p from '//cdn.example/x.js';\n",
+    });
+    assert.deepEqual(refusalKeys(result), []);
+  });
+
   test('a shipped file importing a withheld file refuses, naming both', () => {
     const result = exportWith(
       { 'lib/a.js': "import { secret } from './secret.js';\nexport const a = secret;\n", 'lib/secret.js': 'export const secret = 1;\n' },

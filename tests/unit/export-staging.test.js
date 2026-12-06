@@ -8,6 +8,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { makeWorkshop, refusalKeys, stagedByGit, withBasics } from './helpers/export-workshop.js';
 import { LOCK_PATH, MANIFEST_PATH } from '../../scripts/export/paths.mjs';
+import { STEPS, stageStep } from '../../scripts/export/pipeline.mjs';
+import { buildStage } from '../../scripts/export/stage.mjs';
 
 const MANIFEST = {
   in: [
@@ -121,5 +123,48 @@ describe('export staging: the stage is a fresh git work tree, added before anyth
     const result = shop.run();
     assert.deepEqual(refusalKeys(result), []);
     assert.deepEqual(result.shipped, withBasics(['.gitignore', 'README.md', 'lib/a.js']));
+  });
+});
+
+describe('export staging: only plain files ship, and the stage holds exactly the selection', () => {
+  test('a symlink under an included tree refuses as entry-kind, and nothing is staged', () => {
+    baseShop();
+    shop.untracked({ 'target.txt': 'a.js' });
+    const blob = shop.git('hash-object', '-w', 'target.txt').trim();
+    shop.git('update-index', '--add', '--cacheinfo', `120000,${blob},lib/link.js`);
+    shop.git('commit', '-q', '-m', 'a symlink under lib/');
+    shop.commitLock(['.gitignore', 'README.md', 'lib/a.js']);
+
+    const result = shop.run();
+    assert.deepEqual(refusalKeys(result), ['entry-kind lib/link.js']);
+    assert.equal(result.stageDir, null);
+    assert.deepEqual(result.shipped, []);
+  });
+
+  // The stage step's guard is exercised with a builder that leaves the stage different from the
+  // selection after the real one has run: the guard must refuse, whichever way they differ.
+  const withBuilder = build => shop.run({ steps: STEPS.map(s => (s.name === 'stage' && !s.gate ? stageStep(build) : s)) });
+
+  test('a selected file that git ls-files in the stage does not list refuses as stage', () => {
+    baseShop();
+    shop.commitLock(['.gitignore', 'README.md', 'lib/a.js']);
+    const result = withBuilder((repo, entries, dir) => {
+      buildStage(repo, entries, dir);
+      shop.git('-C', dir, 'rm', '-q', '--cached', '--', 'lib/a.js');
+    });
+    assert.deepEqual(refusalKeys(result), ['stage lib/a.js']);
+    assert.match(result.refusals[0].message, /does not list it/);
+  });
+
+  test('a file in the stage that was not selected refuses as stage', () => {
+    baseShop();
+    shop.commitLock(['.gitignore', 'README.md', 'lib/a.js']);
+    const result = withBuilder((repo, entries, dir) => {
+      buildStage(repo, entries, dir);
+      writeFileSync(join(dir, 'stray.txt'), 'not selected\n');
+      shop.git('-C', dir, 'add', '-f', '--', 'stray.txt');
+    });
+    assert.deepEqual(refusalKeys(result), ['stage stray.txt']);
+    assert.match(result.refusals[0].message, /not selected/);
   });
 });

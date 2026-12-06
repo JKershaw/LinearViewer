@@ -11,7 +11,9 @@ import { RULES, refuse } from './refusal.mjs';
 import { isBinary } from './rules.mjs';
 
 export const REQUIRED_ROOT_FILES = Object.freeze(['README.md', 'package.json', 'LICENSE', 'CONTRIBUTING.md']);
-export const SCRIPT_EXTENSIONS = new Set(['.js', '.mjs', '.cjs']);
+// The folder the server serves at its root (server.js: express.static('public')).
+const STATIC_ROOT = 'public';
+export const SCRIPT_EXTENSIONS =new Set(['.js', '.mjs', '.cjs']);
 // What Node's CommonJS resolver tries for an extensionless require; ESM specifiers carry their
 // extension, so for them the exact path is the only candidate that matters.
 const RESOLVE_SUFFIXES = ['', '.js', '.mjs', '.cjs', '.json', '/index.js', '/index.mjs', '/index.cjs'];
@@ -36,13 +38,19 @@ export function importSpecifiers(source) {
 }
 
 /**
- * The repo-relative path a relative specifier points at, or null when the specifier does not name a
- * stage path: bare package names (`express`, `@scope/x`), builtins (`node:fs`), URLs, and absolute
- * `/…` specifiers (a browser module's server URL, not a repo path).
+ * The repo-relative path a specifier points at, or null when the specifier does not name a stage
+ * path: bare package names (`express`, `@scope/x`), builtins (`node:fs`), URLs, and absolute `/…`
+ * specifiers outside `public/`. An absolute `/x` is a server URL, not a repo path; server.js serves
+ * `public/` at the root (express.static('public')), so in a browser module under `public/` it
+ * names `public/x`. Other absolute URLs, and URL references in HTML strings (a `<script src>` in
+ * lib/components), are not read here: served assets are left to P6's pack smoke.
  */
 export function resolveSpecifier(importer, specifier) {
-  if (!specifier.startsWith('./') && !specifier.startsWith('../')) return null;
   const clean = specifier.split(/[?#]/)[0];
+  if (clean.startsWith('/') && !clean.startsWith('//') && importer.startsWith(`${STATIC_ROOT}/`)) {
+    return posix.normalize(posix.join(STATIC_ROOT, clean));
+  }
+  if (!specifier.startsWith('./') && !specifier.startsWith('../')) return null;
   return posix.normalize(posix.join(posix.dirname(importer), clean));
 }
 

@@ -30,6 +30,32 @@ function readTracked(ctx, path) {
   return { oid: entry.oid, text: readBlobs(ctx.repo, [entry.oid]).get(entry.oid).toString('utf8') };
 }
 
+/**
+ * The `stage` step: builds the stage and checks that `git ls-files` in it lists exactly what was
+ * selected, both ways. `build` is a seam for the tests, which swap in a builder that drops or adds a
+ * file after the real one, to witness that guard; the real pipeline always uses buildStage.
+ */
+export function stageStep(build = buildStage) {
+  return {
+    name: 'stage',
+    run(ctx) {
+      const dir = ctx.stageDirOption ?? makeStageDir();
+      if (!isFreshDir(dir)) {
+        ctx.refusals.push(refuse(RULES.STAGE, dir, 'the stage directory must be new or empty'));
+        return;
+      }
+      build(ctx.repo, ctx.selected, dir);
+      ctx.stageDir = dir;
+      ctx.shipped = stagedPaths(dir);
+      const want = ctx.selected.map(e => e.path).sort();
+      const got = new Set(ctx.shipped);
+      for (const p of want) if (!got.has(p)) ctx.refusals.push(refuse(RULES.STAGE, p, 'selected but git ls-files in the stage does not list it'));
+      const wanted = new Set(want);
+      for (const p of ctx.shipped) if (!wanted.has(p)) ctx.refusals.push(refuse(RULES.STAGE, p, 'in the stage but not selected'));
+    },
+  };
+}
+
 export const STEPS = [
   {
     name: 'source',
@@ -116,24 +142,7 @@ export const STEPS = [
     },
   },
   gate('lock'),
-  {
-    name: 'stage',
-    run(ctx) {
-      const dir = ctx.stageDirOption ?? makeStageDir();
-      if (!isFreshDir(dir)) {
-        ctx.refusals.push(refuse(RULES.STAGE, dir, 'the stage directory must be new or empty'));
-        return;
-      }
-      buildStage(ctx.repo, ctx.selected, dir);
-      ctx.stageDir = dir;
-      ctx.shipped = stagedPaths(dir);
-      const want = ctx.selected.map(e => e.path).sort();
-      const got = new Set(ctx.shipped);
-      for (const p of want) if (!got.has(p)) ctx.refusals.push(refuse(RULES.STAGE, p, 'selected but git ls-files in the stage does not list it'));
-      const wanted = new Set(want);
-      for (const p of ctx.shipped) if (!wanted.has(p)) ctx.refusals.push(refuse(RULES.STAGE, p, 'in the stage but not selected'));
-    },
-  },
+  stageStep(),
   gate('stage'),
   {
     // The data file must never ship: at its own path, or copied byte for byte under another name.
