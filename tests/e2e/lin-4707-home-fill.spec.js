@@ -150,6 +150,16 @@ test.describe('Home shows at once and fills in by itself (LIN-4707)', () => {
     await page.locator('#assignee-options .nav-option[data-assignee="Other User"]').click();
     await expect(page).toHaveURL(new RegExp(`/workspace/${URL_KEY}/\\?assignee=Other(%20|\\+)User$`));
     await expect(page.locator('#assignee-toggle')).toHaveText('Other User');
+
+    // With an assignee applied the full page's Backlog link carries it (/backlog?assignee=...); the shell always draws the
+    // link without one, so the Backlog-link region of the fill is what this compares. Run the same full-vs-filled <main>
+    // comparison on the filtered page, and name the link's href so a missed region shows as its own failure.
+    await expect(page.locator(MAIN)).toHaveAttribute('data-home-fill', 'done');
+    await expect(page.locator('[data-testid="home-backlog-link"]')).toHaveAttribute('href', /\/backlog\?assignee=Other(%20|\+)User$/);
+    const filled = await homeSnapshot(page);
+    await page.goto(`/workspace/${URL_KEY}/?assignee=Other%20User&load=full`);
+    await expect(page.locator('[data-testid="home-backlog-link"]')).toHaveAttribute('href', /\/backlog\?assignee=Other(%20|\+)User$/);
+    expect(filled).toEqual(await homeSnapshot(page));
   });
 
   test('after the fill, a change of the Waiting set moves a task out of Running, through a read of the full page', async ({ page }) => {

@@ -138,7 +138,7 @@ async function shell({ flags = { runControls: true }, held = { complete: false, 
   const html = await renderHomeShell({
     renderPage,
     requestFeatureFlags: async () => flags,
-    waitingStanding: standing || (async (args) => { calls.push(args); return { questions: [question({ title: args.titlesOf ? args.titlesOf(['LIN-1'])?.get?.('LIN-1') ?? null : null })], ruling: { rows: [{}] } }; }),
+    waitingStanding: standing || (async (args) => { calls.push(args); return { questions: [question({ title: args.titlesOf ? args.titlesOf(['LIN-1'])['LIN-1'] ?? null : null })], ruling: { rows: [{}] } }; }),
     readTaskFacts: () => held,
     customPromptsStore: { list: async () => [] },
     readFilledRung: async () => 'next-step',
@@ -158,8 +158,9 @@ describe('lib/home-shell.js (LIN-4707)', () => {
   });
 
   test('a warm held set: the standing gets the held titles', async () => {
-    const { calls } = await shell({ held: { complete: true, issues: [{ identifier: 'LIN-1', title: 'Held title' }] } });
+    const { html, calls } = await shell({ held: { complete: true, issues: [{ identifier: 'LIN-1', title: 'Held title' }] } });
     assert.equal(typeof calls[0].titlesOf, 'function');
+    assert.match(html, /Held title/, 'the held title reaches the shell card');
   });
 
   test('a member reads no standing, gets no Waiting section, and still gets the count line wrapper, hidden', async () => {
