@@ -16,6 +16,10 @@ they cannot be regenerated any more. `tests/helpers/walk-8-frozen.js` loads them
 | `goldens/readings.json` | The old measure readers over each trail and seed, for P6 (LIN-4519). Where these inputs cannot carry a reader, it reads `not measured` with the reason |
 | `rows.json` | The comment-path rows of lin-4438, lin-4458 and lin-4460 as data, with the cells their tests assert |
 
+One edit to the frozen inputs (LIN-4750): the agent identity in `landings.json`'s `Co-authored-by` trailers and in
+one `lin-4469.json` comment reads `Example Agent <noreply@example.com>` in place of the original name and address. No
+reader or golden uses those tokens; the goldens are unchanged.
+
 Everything under `goldens/` and `rows.json` is derived by the retired capture helper and must not be edited by hand.
 Repeated text is stored once: `ledger.rawRef` points into `texts`, and `inputs.commentRefs` points into `comments`.
 Read a derived file with `loadDerived` (or `resolveRefs`) from `tests/helpers/walk-8-frozen.js`, which puts them back.
