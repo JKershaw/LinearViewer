@@ -66,8 +66,12 @@ describe('isAllowlistedFixturePath', () => {
   test('returns true for documented fixture paths', () => {
     assert.equal(isAllowlistedFixturePath('tests/fixtures/secret-scan-fixtures.js'), true);
     assert.equal(isAllowlistedFixturePath('/root/tests/fixtures/secret-scan-fixtures.js'), true);
-    assert.equal(isAllowlistedFixturePath('scripts/eval/fixtures/LIN-177.json'), true);
-    assert.equal(isAllowlistedFixturePath('scripts/eval/lin-263-spike3-out/fixtures/LIN-344.json'), true);
+  });
+
+  // LIN-4750: captured tracker text under scripts/eval is scanned like any other file.
+  test('LIN-4750: scripts/eval fixture folders are not allowlisted', () => {
+    assert.equal(isAllowlistedFixturePath('scripts/eval/fixtures/LIN-177.json'), false);
+    assert.equal(isAllowlistedFixturePath('scripts/eval/lin-263-spike3-out/fixtures/LIN-344.json'), false);
   });
 
   test('returns false for non-fixture paths', () => {
