@@ -62,6 +62,11 @@ export const EXCLUDED_PREFIXES = [
 // Directory names skipped wherever they appear: installed third-party code.
 const EXCLUDED_DIR_NAMES = new Set(['node_modules']);
 
+// Every directory whose name starts with '.' is skipped too: .git, .github
+// (yml only), and local tool state such as .claude/worktrees (another
+// checkout's files, never this tree's source), .playwright and .local.
+const isDotDir = (name) => name.startsWith('.');
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 function isExcluded(rel) {
@@ -77,7 +82,7 @@ export function coveredFiles(root = ROOT) {
       const rel = relative(root, abs).split(sep).join('/');
       if (isExcluded(rel)) continue;
       if (entry.isDirectory()) {
-        if (!EXCLUDED_DIR_NAMES.has(entry.name)) walk(abs);
+        if (!EXCLUDED_DIR_NAMES.has(entry.name) && !isDotDir(entry.name)) walk(abs);
       } else if (entry.isFile() && HEADER_BY_EXT[extname(entry.name)]) {
         out.push(rel);
       }

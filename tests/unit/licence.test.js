@@ -10,7 +10,9 @@
  */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -32,6 +34,12 @@ describe('LICENSE and package.json name AGPL-3.0-or-later', () => {
     assert.match(text, /13\. Remote Network Interaction; Use with the GNU General Public License\./);
     assert.match(text, /How to Apply These Terms to Your New Programs/);
     assert.match(text, /<https:\/\/www\.gnu\.org\/licenses\/>\.\s*$/);
+    // The markers above miss a deleted section; the hash pins gnu.org's
+    // agpl-3.0.txt byte for byte.
+    assert.equal(
+      createHash('sha256').update(readFileSync(join(ROOT, 'LICENSE'))).digest('hex'),
+      '0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0',
+    );
   });
 
   test('package.json and the lockfile root carry the SPDX licence', () => {
@@ -59,6 +67,24 @@ describe('every first-party source file carries the SPDX line', () => {
     for (const [prefix, reason] of EXCLUDED_PREFIXES) {
       assert.ok(prefix && !prefix.endsWith('/'), `bad prefix ${prefix}`);
       assert.ok(reason && reason.length > 10, `${prefix} needs a reason`);
+    }
+    // Pinned so that dropping shipping code from the guard has to edit this test too.
+    assert.deepEqual(
+      EXCLUDED_PREFIXES.map(([p]) => p),
+      ['.git', 'docs', 'experiments', 'scripts/eval/fixtures', 'data', 'test-results', 'playwright-report'],
+    );
+  });
+
+  test('the walk skips dot-directories such as .claude/worktrees', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'licence-walk-'));
+    try {
+      for (const f of ['lib/a.js', '.claude/worktrees/x/lib/b.js']) {
+        mkdirSync(dirname(join(tmp, f)), { recursive: true });
+        writeFileSync(join(tmp, f), '');
+      }
+      assert.deepEqual(coveredFiles(tmp), ['lib/a.js']);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
     }
   });
 
