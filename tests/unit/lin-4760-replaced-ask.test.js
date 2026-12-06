@@ -21,7 +21,7 @@ import express from 'express';
 import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
 import { createRecordsRouteHarness } from '../helpers/records-route-harness.js';
 import { createFakeTracker } from '../helpers/fake-records-tracker.js';
-import { checkRevise } from '../../lib/records/check.js';
+import { checkRevise, checkEnd } from '../../lib/records/check.js';
 import { index as buildIndex } from '../../lib/records/views.js';
 import { buildBrief } from '../../lib/records/brief.js';
 import { composeTaskBrief } from '../../lib/records/run-brief.js';
@@ -100,6 +100,13 @@ describe('the guard: only a person replaces a task\'s asked', () => {
     assert.deepEqual(checkRevise(prev, { asked: NOW, reason: 'the ask changed' }, ctx('person:acc-john')).problems, []);
     const none = { kind: 'task', fields: { 'done-when': 'x' } };
     assert.deepEqual(checkRevise(none, { asked: NOW, reason: 'the ask was never filed' }, ctx('person:acc-john')).problems, []);
+  });
+
+  test('the dismissed end reads the writer by the same rule: a bare person: prefix is no person', () => {
+    const question = { kind: 'question', fields: { asks: 'x?' } };
+    const dismiss = (by) => checkEnd(question, { state: 'dismissed', reason: 'not needed' }, ctx(by)).problems.filter((p) => p.field === 'state');
+    assert.deepEqual(dismiss('person:acc-john'), []);
+    for (const by of ['person:', 'implementation', undefined]) assert.equal(dismiss(by).length, 1, String(by));
   });
 
   test('unchanged words stay a no-op for anyone, and a stage still revises the task\'s other fields', () => {

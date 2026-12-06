@@ -271,7 +271,7 @@ a.task-stage-run:hover { text-decoration: underline; }
 .task-record-ticket { color: var(--brand-dim); text-underline-offset: 2px; }
 .task-record-noticket { color: var(--muted); font-style: italic; }
 /* LIN-4554: the record-writing tools sit in closed folds, the owner's (and an acting member's) tools rather than the first thing
-   under the question: one "Add a record" fold after the list, one "End" fold on each open record. Phone-first: each control
+   under the question: one "Add a record" fold after the list (with "Replace the request" once the task exists, LIN-4760), one "End" fold on each open record. Phone-first: each control
    is full width with a 44px tap target; from 600px the forms sit in a row at the page's control size. */
 .task-records-tools { border-top: 1px solid var(--line); padding-top: var(--space-1); }
 .task-record-tools { margin-top: var(--space-1); }

@@ -32,13 +32,13 @@ routes/task-records.js, routes/project-page.js, routes/dispatch.js, server.js).
 - Reads are by the indexed fields. A write reads only the records it names (`versionsOf`, `lookup`), and a find
   picks candidates by `{urlKey, kind, state, to}` or `{urlKey, in}` and reduces each to its current version
   (`find`). A write's body is checked as a dry run before any ticket is made, so a refused body makes no task.
-- The query log has no TTL index (lib/db-indexes.js bans them): rows carry `expiresAt`; the hourly cleanup removes them.
+- The query log has no TTL index (lib/db-indexes.js bans them): the hourly cleanup removes rows past `expiresAt`.
 - A record id can have a ticket's shape (`finding-12345678`, `row-12345`). `looksLikeTicket` reads only an upper-case
   team key and a number, and a record id that exists is never read as a ticket (`checkWrite`). A new reference path
   resolves against the records first and sends only the rest to the tracker, or a valid record is refused as unreadable.
 - A new collection is inventoried three times: `INVENTORY` in `lib/account-erasure.js`, `COLLECTION_CLASSES` in
   `tests/unit/urlkey-holders.test.js`, and the dry-run's `URLKEY_SOURCES` (`scripts/dry-run-urlkey-duplicates.mjs`).
-  The second is the one a local run of the area's tests misses; CI's full suite caught it.
+  A local run of the area's tests misses the second; CI's does not.
 - Every writer goes through one checked pipeline, `lib/records/writes.js` (`createRecordWrites`): the proxy, task-page
   and project-page routes. It checks the body, dry-runs the tickets it names, makes their tasks only when that is
   clean, then checks again. `by` is the writer's own (a stage kind, `person:<account>`, `harbour`), never read from a
@@ -61,12 +61,14 @@ routes/task-records.js, routes/project-page.js, routes/dispatch.js, server.js).
   its add and child-task forms before one exists; the first write through the checked pipeline makes the task
   (routes/task-records.js sends `in: <ticket>`). The project page's actions and the proxy make tasks the same way.
 - Imported records (LIN-4505) keep `via: import` and their fixed ids: never re-import or re-id them; the importer is gone.
-- A records reading has one caller per surface, and an injected alias hides a caller from a search by name: the
-  session page's `readRunEvidenceFn` (`routes/dashboard.js`) missed the store at LIN-4495, so every one read "not measured". Search the aliases too, and keep a missing store reading "not measured",
-  never zero, so a missed caller shows instead of passing.
+- An injected alias hides a records reader from a search by name: `readRunEvidenceFn` (`routes/dashboard.js`) missed the
+  store at LIN-4495. Search the aliases too, and keep a missing store reading "not measured", never zero, so a missed
+  caller shows.
 - A verdict rests on the head its judge read: `heads` pins it before the refresh (`pinVerdictToHeads`). A merge
   revises the head (`recordChangeMerged`), so a PR merged after an unseen push is in `staleUrls` but not
   `movedUrls`: re-review on that.
+- Only a person changes a task's `asked` (lib/records/check.js, LIN-4760). Read the current version, never v1, or
+  runs get the replaced ask.
 - A task written with a ticket `ref` claims that ticket (`lib/records/writes.js`), as `ensureTask` does; else the ticket's
   references make a second task. A ticket's task id has one rule, `ticketTaskIdOf` (`lib/records/refs.js`). A revise that changes a claimed `ref` is refused (422).
 - A decision's `answer` and `words` are stored as written, never trimmed. Part 3 shows a question
