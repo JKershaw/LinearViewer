@@ -730,7 +730,9 @@ a.wordmark:hover {
 .row-state[data-tone='parked'] { color: var(--muted); font-style: italic; }
 /* LIN-4737: questions waiting are one signal, drawn in Waiting on you's header colour (--amber-dim, bold; LIN-4709):
    Home's count line's "N questions" part and the frame's questions count (rail and band, LIN-4562). This is the one
-   place that colour is declared for them. The badge is selected by two classes so it beats frame.css's
+   place that colour is declared for those two. The Waiting on you header declares the same --amber-dim itself
+   (`.waiting-header`, above), so a change of tone is a two-place edit; tests/e2e/lin-4737-questions-badge-tone.spec.js
+   fails if they drift apart. The badge is selected by two classes so it beats frame.css's
    `.frame-count { color: var(--muted) }`, which loads last (frameSheets) and used to win on sheet order. Row states and
    status pills stay red (decision-f3961345). */
 .in-progress-count__part[data-tone='needs-you'],
