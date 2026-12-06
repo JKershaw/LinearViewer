@@ -132,6 +132,17 @@ describe('LIN-1155 — plain POST /api/proxy/dispatch (site 2)', () => {
     assertProse(captured.item);
   });
 
+  // LIN-4734: Codex's row says `token: 'field'`, so its token leaves the prompt as Claude Code's does.
+  test('harness codex -> token as field, stripped from prompt', async () => {
+    const captured = {};
+    const res = await call(buildApp(captured), 'post', '/api/proxy/dispatch', {
+      prompt: 'do the thing', issueIdentifier: 'TEST-1', harness: 'codex'
+    });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    assertMcp(captured.item);
+    assert.equal(captured.item.harness, 'codex');
+  });
+
   test('no harness (null/default) -> MCP token-field path (LIN-1159 default)', async () => {
     const captured = {};
     const res = await call(buildApp(captured), 'post', '/api/proxy/dispatch', {

@@ -48,8 +48,13 @@ describe('shouldUseMcpTokenField (LIN-1155 gate)', () => {
     assert.equal(shouldUseMcpTokenField('Claude-Code'), true, 'case-insensitive');
     assert.equal(shouldUseMcpTokenField('  claude-code  '), true, 'trimmed');
   });
+  // LIN-4734: Codex's row in the harness table (lib/dispatch-harnesses.js) says `token: 'field'`, so it joins Claude Code.
+  test('true for an explicit codex harness, read the same way (LIN-4734)', () => {
+    assert.equal(shouldUseMcpTokenField('codex'), true);
+    assert.equal(shouldUseMcpTokenField('  Codex '), true, 'trimmed and case-insensitive, as claude-code is');
+  });
   test('false for null/default and every other harness (decision A)', () => {
-    for (const h of [null, undefined, '', '   ', 'opencode', 'claude', 'codex', 42, {}]) {
+    for (const h of [null, undefined, '', '   ', 'opencode', 'claude', 'codex-cli', 42, {}]) {
       assert.equal(shouldUseMcpTokenField(h), false, `expected false for ${JSON.stringify(h)}`);
     }
   });

@@ -21,7 +21,8 @@ import {
 import { planCallBudget } from '../../lib/call-budget.js';
 import { getModelRate, priceRequest, resolveWorkerModelId } from '../../lib/model-pricing.js';
 import { buildModelOptions, getModelCatalog, _seedCatalogFromBodyForTests } from '../../lib/openrouter-catalog.js';
-import { DISPATCH_MODEL_SUGGESTIONS, DISPATCH_CLAUDE_ALIAS_MODELS } from '../../lib/model-routing-harnesses.js';
+import { DISPATCH_CLAUDE_ALIAS_MODELS } from '../../lib/model-routing-harnesses.js';
+import { DISPATCH_MODEL_SUGGESTIONS } from '../../lib/dispatch-harnesses.js';
 import { resolveRoadmapModelOverride } from '../../routes/workspace-api-roadmap.js';
 import { resolveTurnModelOverride } from '../../routes/flight-companion.js';
 import { seedPinnedCatalog, clearCatalog, PINNED_CATALOG_BODY } from './helpers/pinned-catalog.js';
