@@ -46,6 +46,7 @@ docs/dispatch-integration.md
 docs/dispatch-protocol.md
 docs/executive-summary.md
 docs/fossil-bookkeeping-pass.md
+docs/harness-terms.md
 docs/north-star.md
 docs/passage-planner-prompt.md
 docs/passage-runner-prompt.md
@@ -1597,6 +1598,7 @@ tests/unit/lib/proxy-fake-deps.js
 tests/unit/lib/raw-http.js
 tests/unit/lib/route-layer.js
 tests/unit/lib/signed-out-routes.js
+tests/unit/lib/workshop-roots.js
 tests/unit/lib/workspace-api-unit.js
 tests/unit/library-baby.test.js
 tests/unit/library-security.test.js
@@ -2215,6 +2217,7 @@ tests/unit/lin-4758-first-binder-rail-setup.test.js
 tests/unit/lin-4758-one-write-owner-bind.test.js
 tests/unit/lin-4758-ownerless-seam-reconcile.test.js
 tests/unit/lin-4758-reconcile-binds-edgeless.test.js
+tests/unit/lin-4760-replaced-ask.test.js
 tests/unit/lin-619-session-secret.test.js
 tests/unit/lin-688-undici-not-a-dependency.test.js
 tests/unit/lin2231-l6-verification.test.js
@@ -2689,6 +2692,7 @@ tests/unit/wordmark.test.js
 tests/unit/worker-lane-kickoff.test.js
 tests/unit/worker-lane-prompt-ticket-marker-relay.test.js
 tests/unit/workflow-config.test.js
+tests/unit/workshop-test-home.test.js
 tests/unit/workspace-accesstoken-linear-egress-census.test.js
 tests/unit/workspace-api-autopilot-max-tasks.test.js
 tests/unit/workspace-api-autopilot-variant.test.js
