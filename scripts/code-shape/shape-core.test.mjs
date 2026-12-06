@@ -6,6 +6,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { analyse } from './shape-core.mjs';
 import { measureShape } from './shape-report.mjs';
+import { HEADER_BY_EXT } from '../codemods/add-spdx-header.mjs';
 
 test('lines: code, comment-only and blank; a line with code and a trailing comment is code', () => {
   const r = analyse('// header\n\nconst a = 1; // trailing\n/* block\n   comment */\nconst b = 2;\n');
@@ -75,7 +76,7 @@ test('measureShape: per-area rollup, totals, parse failures and unmapped files l
 // experiments/ is outside that header, so the copy is compared below that one line, which must be
 // exactly the tag and nothing else.
 const ORIGINAL = fileURLToPath(new URL('../../experiments/rebuild-exp1/kit/lib/shape-core.mjs', import.meta.url));
-const SPDX_LINE = '// SPDX-License-Identifier: AGPL-3.0-or-later\n';
+const SPDX_LINE = `${HEADER_BY_EXT['.mjs']}\n`;
 test('shape-core.mjs is a byte copy of the experiments original', { skip: !existsSync(ORIGINAL) }, () => {
   const copy = readFileSync(new URL('./shape-core.mjs', import.meta.url), 'utf8');
   assert.ok(copy.startsWith(SPDX_LINE), 'the kit copy opens with the SPDX line');

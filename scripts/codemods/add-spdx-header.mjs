@@ -20,9 +20,13 @@
  * added since. That is how header conflicts are settled: re-run, never
  * hand-merge.
  *
- * This module is also the one definition of which files are covered:
- * `tests/unit/licence.test.js` imports `coveredFiles` and `hasSpdxHeader` and
- * fails for any covered file without the tag, so a new file cannot slip by.
+ * This module is also the one definition of which files are covered and how
+ * the tag is spelled: `tests/unit/licence.test.js` imports `coveredFiles` and
+ * `hasSpdxHeader` and fails for any covered file without the tag, so a new
+ * file cannot slip by. A test that reads a source file's bytes or lines and
+ * must not count the tag takes it from `HEADER_BY_EXT` here
+ * (`tests/unit/prompt-size-budget.test.js`,
+ * `scripts/code-shape/shape-core.test.mjs`), never a copy of the string.
  *
  * Usage:
  *   node scripts/codemods/add-spdx-header.mjs [--dry-run]

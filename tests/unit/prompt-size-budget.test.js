@@ -65,6 +65,7 @@ import { buildRunnerKickoff } from '../../lib/prompts/runner-kickoff.js';
 import { buildAgentOnboarding, renderLandingAgentPrompt, GUIDE_PATH } from '../../lib/prompts/agent-onboarding.js';
 import { signInDoors } from '../../lib/components/landing-hero.js';
 import { leftoverPrompt } from '../../lib/dispatch-leftover.js';
+import { HEADER_BY_EXT } from '../../scripts/codemods/add-spdx-header.mjs';
 
 // ─── Ceilings, measured at the freeze (LIN-3203) ─────────────────────────────
 // Each is the surface's UTF-8 byte count on the freeze branch. A ceiling is a
@@ -197,9 +198,11 @@ const OVER_CEILING_FIX =
 
 // The SPDX licence line every source file opens with (LIN-1651) is not prompt text, so it is
 // not measured: the ceilings below stay the bytes a model can be sent.
-const SPDX_LINE = /^\/\/ SPDX-License-Identifier: [^\n]*\n/;
-const sourceBytes = (path) => Buffer.byteLength(
-  readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), 'utf8').replace(SPDX_LINE, ''));
+const SPDX_LINE = `${HEADER_BY_EXT['.js']}\n`;
+const sourceBytes = (path) => {
+  const text = readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), 'utf8');
+  return Buffer.byteLength(text.startsWith(SPDX_LINE) ? text.slice(SPDX_LINE.length) : text);
+};
 const renderBytes = (key) => Buffer.byteLength(generatePrompt(key, FIXTURE_ISSUE, FIXTURE_CONTEXT_BY_KIND[key] || FIXTURE_CONTEXT).prompt);
 
 describe('prompt surfaces stay within their frozen byte budgets (LIN-3203)', () => {
