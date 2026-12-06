@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4759 (LIN-4736 piece B, plan-daaaf032): two censuses that keep the workspace you are in named one way, and made
  * current in one place.

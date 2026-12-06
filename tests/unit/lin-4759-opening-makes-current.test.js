@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4759 (LIN-4736 piece B, plan-daaaf032 witness 2): opening a workspace makes it the current one, so pages outside
  * a workspace (the account page, the error pages) name the workspace you are in, not one you left.

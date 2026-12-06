@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4759 (LIN-4736 piece B, plan-daaaf032 witness 5): the owner of a workspace always gets the owner's view. A
  * workspace the session holds that has no account-workspace edge at all (a legacy sign-in's, or one whose first bind

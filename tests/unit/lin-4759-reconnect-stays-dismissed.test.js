@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4759 (LIN-4736 piece B, plan-daaaf032 item 3; beat 4's own witnesses, beside witness 4 in
  * tests/unit/lin-4759-reconnect-in-menu.test.js): the workspace menu's Needs reconnecting list, the cases witness 4

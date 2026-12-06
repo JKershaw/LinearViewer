@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4759 (LIN-4736 piece B, plan-daaaf032 witnesses 1 and 3): one name for the workspace you are in, on every page,
  * and a way to your account from the rail whatever the session holds.

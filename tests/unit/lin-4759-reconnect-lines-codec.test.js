@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4759 (plan-daaaf032 item 3, beat 4): the session's edge-held Reconnect lines, the codec's half and the reconcile's.
  *

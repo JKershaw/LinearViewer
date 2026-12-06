@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4759 (LIN-4736 piece B, plan-daaaf032 witness 4): a workspace that needs reconnecting shows up where you would
  * look for it, the workspace menu.
