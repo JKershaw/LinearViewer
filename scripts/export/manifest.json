@@ -85,6 +85,14 @@
       "why": "The dispatch wire protocol a dispatcher implements: needed to continue Harbour (LIN-1687 In)."
     },
     {
+      "path": "docs/executive-summary.md",
+      "why": "The product overview and technical analysis; tests/unit/prompt-templates.test.js keeps its template count true."
+    },
+    {
+      "path": "docs/fossil-bookkeeping-pass.md",
+      "why": "The operator doc for the shipped scripts/fossil-pass-lin2633.js; tests/unit/lifetime-retention-contract-drift.test.js reads it."
+    },
+    {
       "path": "docs/north-star.md",
       "why": "lib/north-star-resolver.js reads it at run time; package.json files names it."
     },
@@ -548,16 +556,8 @@
       "why": "An essay on the Library shelf (lib/library-metadata.js LISTED_DOCS); held back until John clears it (decided 6 Dec, LIN-4609)."
     },
     {
-      "path": "docs/executive-summary.md",
-      "why": "A workshop analysis or experiment note, not needed to run or continue Harbour."
-    },
-    {
       "path": "docs/flight-companion-session-2026-08-02.md",
       "why": "An essay on the Library shelf (lib/library-metadata.js LISTED_DOCS); held back until John clears it (decided 6 Dec, LIN-4609)."
-    },
-    {
-      "path": "docs/fossil-bookkeeping-pass.md",
-      "why": "A workshop analysis or experiment note, not needed to run or continue Harbour."
     },
     {
       "path": "docs/incidents/",
