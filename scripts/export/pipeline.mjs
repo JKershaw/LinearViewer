@@ -3,12 +3,12 @@
 // stops the run when any refusal is on the list, so nothing is staged while the selection is in
 // doubt. Offline and fast: git objects only, no network, no tracker calls.
 //
-// Where later pieces plug in (plan-62ae5ffb):
-//   - selection: papers and held roots are part of classification (manifest.mjs classifyPath), and a
-//     pinned overlap refuses at manifest validation, before anything is selected;
-//   - checks on the built stage go after `stage`, reading `ctx.stageDir` and `ctx.shipped`: the rules
-//     engine (`rules`), then the stage checks (`stage-checks`).
-// Callers may pass their own `steps` (built from STEPS) to run with them.
+// The order (plan-62ae5ffb): resolve the source commit; read the manifest (pinned overlaps and the
+// papers' shape refuse here) and the rules data from it; classify every tracked path (papers and
+// held roots are part of classification, manifest.mjs classifyPath); check or refresh the lock;
+// build the stage and `git add` it; then the checks on the stage, reading `ctx.stageDir` and
+// `ctx.shipped`: the rules data must be absent, the rules engine, the stage checks. A new check on
+// the stage goes after `stage`. Callers may pass their own `steps` (built from STEPS).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { formatLock, compareLock, parseLock } from './lock.mjs';
@@ -23,10 +23,11 @@ import {
 
 const gate = name => ({ name, gate: true });
 
-function readTrackedText(ctx, path) {
-  const entry = ctx.tracked.find(e => e.path === path);
-  if (!entry || entry.type !== 'blob') return null;
-  return readBlobs(ctx.repo, [entry.oid]).get(entry.oid).toString('utf8');
+/** A tracked file at the source commit, `{ oid, text }`, or null when the commit lacks it. */
+function readTracked(ctx, path) {
+  const entry = ctx.tracked.find(e => e.path === path && e.type === 'blob');
+  if (!entry) return null;
+  return { oid: entry.oid, text: readBlobs(ctx.repo, [entry.oid]).get(entry.oid).toString('utf8') };
 }
 
 export const STEPS = [
@@ -47,12 +48,12 @@ export const STEPS = [
   {
     name: 'manifest',
     run(ctx) {
-      const text = readTrackedText(ctx, MANIFEST_PATH);
-      if (text === null) {
+      const file = readTracked(ctx, MANIFEST_PATH);
+      if (file === null) {
         ctx.refusals.push(refuse(RULES.MANIFEST, MANIFEST_PATH, `the source commit has no ${MANIFEST_PATH}`));
         return;
       }
-      const { manifest, refusals } = parseManifest(text);
+      const { manifest, refusals } = parseManifest(file.text);
       ctx.manifest = manifest;
       ctx.refusals.push(...refusals);
     },
@@ -63,15 +64,14 @@ export const STEPS = [
     // before any work, and its blob id is known for the in-the-stage check after staging.
     name: 'rules-data',
     run(ctx) {
-      const entry = ctx.tracked.find(e => e.path === RULES_DATA_PATH && e.type === 'blob');
-      const text = readTrackedText(ctx, RULES_DATA_PATH);
-      if (text === null) {
+      const file = readTracked(ctx, RULES_DATA_PATH);
+      if (file === null) {
         ctx.refusals.push(refuse(RULES.RULES_DATA, RULES_DATA_PATH, `the source commit has no ${RULES_DATA_PATH}; the rules engine never runs without its data`));
         return;
       }
-      const { data, refusals } = parseRulesData(text);
+      const { data, refusals } = parseRulesData(file.text);
       ctx.rulesData = data;
-      ctx.rulesDataOid = entry.oid;
+      ctx.rulesDataOid = file.oid;
       ctx.refusals.push(...refusals);
     },
   },
@@ -79,8 +79,8 @@ export const STEPS = [
   {
     name: 'classify',
     run(ctx) {
-      ctx.refusals.push(...entryKindRefusals(ctx.manifest, ctx.tracked.map(e => e.path)));
-      ctx.refusals.push(...papersExistenceRefusals(ctx.manifest, ctx.tracked.map(e => e.path)));
+      const trackedPaths = ctx.tracked.map(e => e.path);
+      ctx.refusals.push(...entryKindRefusals(ctx.manifest, trackedPaths), ...papersExistenceRefusals(ctx.manifest, trackedPaths));
       ctx.selected = [];
       for (const e of ctx.tracked) {
         const { verdict } = classifyPath(ctx.manifest, e.path);
@@ -111,7 +111,7 @@ export const STEPS = [
         ctx.done = true;
         return;
       }
-      const { paths, refusals } = parseLock(readTrackedText(ctx, LOCK_PATH) ?? '');
+      const { paths, refusals } = parseLock(readTracked(ctx, LOCK_PATH)?.text ?? '');
       ctx.refusals.push(...refusals, ...compareLock(selectedPaths, paths));
     },
   },

@@ -13,14 +13,14 @@
 // no `in` entry or paper may overlap a pinned path in either direction.
 import { HELD_ROOTS, MANIFEST_PATH } from './paths.mjs';
 import { RULES, refuse } from './refusal.mjs';
+import { CONTENT_RULES } from './rules.mjs';
 
 export const TOP_LEVEL_KEYS = new Set(['in', 'out', 'exceptions', 'papers']);
 export const ENTRY_KEYS = { in: new Set(['path', 'why']), out: new Set(['path', 'why', 'pinned']) };
 export const PAPER_KEYS = new Set(['path', 'figures', 'cleared-by', 'why']);
 export const EXCEPTION_KEYS = ['path', 'rule', 'literal', 'why'];
-// The rules an exception may name (rules.mjs CONTENT_RULES); spelled here so the manifest has no
-// import cycle with the engine.
-export const EXCEPTION_RULES = new Set(['nickname', 'personal-path', 'denylist']);
+// The rules an exception may name: the engine's content rules, one list.
+export const EXCEPTION_RULES = new Set(CONTENT_RULES);
 
 export const isTreeEntry = path => path.endsWith('/');
 

@@ -12,11 +12,16 @@ import { DEFAULT_SOURCE } from './paths.mjs';
 
 function parseArgs(argv) {
   const opts = { source: DEFAULT_SOURCE, refreshLock: false, stageDir: undefined };
+  const valueOf = (flag, i) => {
+    const v = argv[i];
+    if (v === undefined || v.startsWith('--')) throw new Error(`${flag} needs a value`);
+    return v;
+  };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--refresh-lock') opts.refreshLock = true;
-    else if (arg === '--source') opts.source = argv[++i];
-    else if (arg === '--stage') opts.stageDir = argv[++i];
+    else if (arg === '--source') opts.source = valueOf(arg, ++i);
+    else if (arg === '--stage') opts.stageDir = valueOf(arg, ++i);
     else throw new Error(`unknown argument: ${arg}`);
   }
   return opts;
@@ -33,6 +38,7 @@ const repo = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: '
 const result = runExport({ repo, ...opts });
 for (const r of result.refusals) console.error(String(r));
 if (!result.ok) {
+  if (result.stageDir) console.error(`the stage is left at ${result.stageDir} for inspection`);
   console.error(`export refused: ${result.refusals.length} refusal(s)`);
   process.exit(1);
 }

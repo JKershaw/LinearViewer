@@ -1,7 +1,7 @@
 // The export's one refusal type (LIN-4752). Every step of the pipeline that says no says it with an
 // ExportRefusal naming the rule it applied and the path it applied it to, so the CLI prints one line
-// shape and a test asserts `rule path` pairs. Later steps (the rules engine, papers and pinned-out
-// paths, the stage checks) add their rule names to RULES and refuse the same way.
+// shape and a test asserts `rule path` pairs. A new step adds its rule name to RULES and refuses the
+// same way. A refusal may carry extra fields for its rule (import-missing sets `target`).
 
 export const RULES = Object.freeze({
   SOURCE: 'source', // the named source is not a commit
