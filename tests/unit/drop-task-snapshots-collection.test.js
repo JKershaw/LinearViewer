@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/drop-task-snapshots-collection.js (LIN-4502), modelled on
  * tests/unit/drop-shares-collection.test.js (LIN-3325).

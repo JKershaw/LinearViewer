@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4016 W1 — one state per task: Home's row, the count line, the opened task and `/state` agree.
  *

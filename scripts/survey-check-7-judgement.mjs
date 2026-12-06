@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3183: survey-check-7.md's fresh blind double-coding of where-judgement-happens.md. Two new coders (C, D) coded a systematic
 // sample of the tickets reader B did not code, blind to each other and to reader A, from the same codebook and digests. This scores
 // every pair (C–D, A–C, A–D) with survey-judgement-analyse.mjs's matching rule: decisions match within a ticket on the same cycle and

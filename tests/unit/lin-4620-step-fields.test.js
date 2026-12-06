@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4620 (P1 of LIN-4617): every row stores its step's values with a rule version; a row stored under an older rule
  * is never fresh, never served as stored, and is re-derived on read and by the deferred backfill; a run's state is

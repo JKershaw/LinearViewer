@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-2427: route-level behaviour of the one AI-availability gate
 // (lib/chat-request.js `isAiUnavailable`) at its proxy-family call sites and at
 // the `aiConfigured` page renders. proxy-free-tier.test.js pins the resolver and

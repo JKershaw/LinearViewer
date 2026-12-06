@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3179: page the LinearViewer team's ticket list (state, parent, dates) and fetch named tickets' full detail (description, comments with ids and times, children) over the local proxy, into a git-ignored cache.
 // Usage: node scripts/survey-overlap-fetch.mjs [--cache data/survey-overlap/proxy.json] [--list] [--ids LIN-1,LIN-2 | --ids-file data/survey-overlap/want.json]
 // Paced at one call per 7.5 s (the wave's 8-a-minute share). Resumable: a re-run keeps what is cached and fetches only what is missing.

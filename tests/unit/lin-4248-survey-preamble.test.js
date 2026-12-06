@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-4248, LIN-4253, LIN-4251: a stage's dispatched "Workspace API access" block says what its
 // declared `writes` lets it do, and nothing that contradicts it. `work` keeps the historical block
 // (its bytes are pinned in lin-4251-writes-entrances.test.js); every other value gets its own mandate

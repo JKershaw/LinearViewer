@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4691 census: `lib/oauth-state.js` owns every read and write of the session's OAuth state — `oauthState` (the
  * nonce), `oauthStateAt` (its begin stamp) and `oauthIntent` — in production code (`routes/`, `lib/`, `server.js`).

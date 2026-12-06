@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3968: the Home states the visual replay judges. One In Progress task is the top task. Its stage sessions
 // are seeded through the consumer API (take, then feedback), which exists on both sides, so the base renders them
 // too. Nothing leaves the machine: the write's stream is a fixed fixture.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3863: a person's Done from the task-edit page (seam 2,
  * PATCH /workspace/:urlKey/api/issues/:issueId) hands the merge recorder to the

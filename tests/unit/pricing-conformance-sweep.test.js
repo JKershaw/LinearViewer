@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/pricing-conformance-sweep.js (LIN-2384; repointed by LIN-4358).
  *

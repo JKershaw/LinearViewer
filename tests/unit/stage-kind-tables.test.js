@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Every per-kind table that STAYS names every stage kind, or says why not (LIN-4437, the guard half of the Waiting
  * entry "a stage kind is a row in ~nine parallel tables"; docs/areas/llm-and-prompts.md).

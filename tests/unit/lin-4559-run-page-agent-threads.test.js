@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4559 (LIN-4508 piece D), beat 3: on the run page, each child agent's words are their own collapsible thread under
  * the parent run, one click from it.

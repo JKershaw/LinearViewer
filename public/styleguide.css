@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
 /* Style Guide page (LIN-457, Phase 0C)
    Scoped layout for the static token-reference / visual-regression baseline.
    Uses only :root tokens — no new colors or magic numbers introduced here. */

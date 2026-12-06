@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-4752 (plan-62ae5ffb item 3, the manifest half): every tracked path is classified by an `in` or
 // `out` entry (a file, or a tree ending in `/`, each with a one-line `why`); `out` wins over `in`; a
 // tracked path no entry covers refuses "unclassified". Every refusal is one type naming rule and path.

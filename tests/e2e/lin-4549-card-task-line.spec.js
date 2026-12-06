@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4549 (LIN-4546 piece 1, LIN-4162): the shared question card draws its own task line on every host: the task's identifier in
  * mono, then its title in the page face, and the identifier shows once per card (the hosts' own task lines are gone). A task whose

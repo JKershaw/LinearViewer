@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3168: fetch job timings and the E2E failure log text for every failed or re-run CI attempt in the run snapshot, one cached JSON per attempt.
 // Usage: node scripts/survey-flakes-ci-fetch.mjs [runs=data/survey-flakes/ci-runs.json] [--out data/survey-flakes/detail] [--concurrency 3]
 // Population (as survey-tests-ci-fetch.mjs): final conclusion failure, plus final success with run_attempt > 1; every attempt of each. Cached attempts are skipped.

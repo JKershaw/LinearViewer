@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4555 (the walk): on the task page a member (or a reader) gets the one "next" line (`.task-next`, lib/render-task-page.js
  * renderNextLine) where the owner gets the run control, and the Records section followed it with no space: its heading touched

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2045 — the recommend / recommend-stream routes shape a foreign-source
  * row's prompt with the ACTIVE provider's capabilities instead of the

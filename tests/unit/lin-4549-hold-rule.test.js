@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4549 (LIN-4546 piece 1, finding-7a603e81): one keep-a-card-across-a-repaint rule for the question card, on every host.
  *

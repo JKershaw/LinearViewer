@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2804 — route-level threading: the proxy preamble and autopilot kickoff
  * pointed every dispatched worker at `/issues/{id}`/`/relations` reads that

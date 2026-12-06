@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1511 — `GET /api/proxy/issues` cursor pagination.
  *

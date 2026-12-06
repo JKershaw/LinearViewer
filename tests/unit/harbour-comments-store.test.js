@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/harbour-comments-store.js (LIN-2648, WS1 of LIN-2241)
  *

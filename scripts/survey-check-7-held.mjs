@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3183: survey-check-7.md's adversarial re-pricing of held-or-fresh.md's relay. Rebuilds the paper's episodes, fresh starts and
 // scenarios exactly as survey-held-analyse.mjs does, then varies one assumption at a time: the mechanical share applied per role
 // (the coders sampled roles equally, so a flat 32% over-weights the Runner and autopilot), mechanical acted wakes sent to code in the

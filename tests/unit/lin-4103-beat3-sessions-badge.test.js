@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4103 beat 3 — the Sessions list shows runs only, in the box's words and states; the 30-day boundary of the list.
  *

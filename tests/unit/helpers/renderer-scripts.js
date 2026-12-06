@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The script lists the renderers declare (LIN-4471): `scripts: [...]` properties and `const SCRIPTS = [...]` declarations,
  * read as text. An entry is `{ src, module }`: a string is a classic `<script src>`, `{ module: '/x.js' }` a module. Shared

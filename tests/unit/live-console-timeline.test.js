@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit coverage for the Live Console swimlane timeline data layer
  * (LIN-1742, Phase 1 of LIN-1720): `buildTimeline` derives a flat, last-24h

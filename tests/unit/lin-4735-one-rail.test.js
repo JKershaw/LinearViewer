@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4735: the sidebar has one way in, whether or not the workspace is set up yet.
  *

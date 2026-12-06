@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3907 — feedback image size: one stated policy, and the handler's 413 is
  * reachable over HTTP. The 7 MiB image cap (equal to the widget's cap) is the

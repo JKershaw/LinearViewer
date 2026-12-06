@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3579 — pins for the behaviour fixes the renderer-cluster rebuild made
  * (class (a) in the PR's replay table). Everything else the rebuild changed

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4346: scoping reads the area notes by pointer, in words fitted to its record-only output.
  *

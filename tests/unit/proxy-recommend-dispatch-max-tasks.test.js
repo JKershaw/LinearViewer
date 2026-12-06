@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2934 (R3/R4) — route-level: POST /api/proxy/recommend-and-dispatch's two
  * 201 response bodies (the verb-override arm, `kind` set — a plain `res.json`;

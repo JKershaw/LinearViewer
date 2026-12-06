@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3187: list-price dollars per ticket from every local transcript, priced by Lighthouse's own prices.json, so a Harbour ticket and a Lighthouse study are priced alike.
 // Usage: node scripts/survey-protoconcepts-dollars.mjs [--since 2026-09-01] [--until 2026-10-01T10:00:00Z] [--prices data/survey-protoconcepts/repos/lighthouse/harbour/prices.json] [--out data/survey-protoconcepts/dollars.json]
 // survey-costmix-tokens.mjs's census unchanged (sessions, subagents, message-id de-duplication, both charging rules), with each

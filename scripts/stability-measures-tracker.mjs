@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // The stability measures' tracker reads (LIN-4421): a paced workspace-proxy client and the reads behind the finished
 // tasks, speed, cost and minted rows, (LIN-4422) the seat's question-record and dispatch reads over the same finished set, and
 // (LIN-4519) the verdict records measure 1 counts blind reads from. Its own file because the CLI runs when imported and

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3330 / LIN-3346 — lib/guest-task-path.js, the ONE predicate for the two
  * auth-middleware exemptions (the token-refresh `app.use` in server.js and

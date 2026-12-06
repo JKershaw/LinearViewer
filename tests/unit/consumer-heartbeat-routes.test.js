@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1952: both heartbeat POST doors (dispatch token, runner `take` grant) and
  * the proxy GET, over real HTTP with a real ConsumerHeartbeatStore.

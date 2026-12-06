@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4042 — Home offers no run on a finished task. The gather decides it: a finished task's action is the no-run decision
  * (`NO_RUN_ACTION`, LIN-4071), on the row record and on `/state`, and the browser paints no run from that decision alone.

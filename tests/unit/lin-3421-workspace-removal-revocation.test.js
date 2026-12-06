@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3421 witness — removing a workspace revokes the proxy tokens, dispatch
  * tokens and /t/ links the REMOVING account made for that urlKey, and nothing

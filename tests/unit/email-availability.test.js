@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/email-availability.js (LIN-1892 S2 item 1, G2/G3).
  *

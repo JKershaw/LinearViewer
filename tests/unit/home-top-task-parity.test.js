@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2944 P1 beat 2 — Home top-task parity + shared ordering helper.
  *

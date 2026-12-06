@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3952 items 1 and 2 of the polish: spend is visible on each job row at rest (total, typical run, share), each
  * section shows its total, and the long tail folds behind one "Show N more" row. The figures are read through the

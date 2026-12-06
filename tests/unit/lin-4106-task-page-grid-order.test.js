@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4106 (review item 5) — on desktop the ruling card is drawn before the run block in EVERY task-page grid.
  *

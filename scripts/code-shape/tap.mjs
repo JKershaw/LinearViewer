@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // TAP reading for the perturbation probe (LIN-3628, from experiments/consolidate-4-entrance/4c/probe/fails.sh and fails2.sh).
 // Pure, no acorn. Written against the Node test runner's `tap` reporter; the test command must print TAP.
 

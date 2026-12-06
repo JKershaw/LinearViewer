@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3496 — `parseCredentialBlock` is the one reader of the /runner credential
  * block and does the joining of a line broken in the middle (rehearsal on

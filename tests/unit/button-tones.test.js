@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3950: renderButton can render the live button looks it was not able to, so the Buttons section
 // of /styleguide is rendered from this builder instead of hand-written HTML. The quiet look is
 // `btn--quiet` WITHOUT the `btn` base (the live emitters never carry `btn`), and a tone is one of

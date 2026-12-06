@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1390 S6 — route-level: POST /api/proxy/autopilot/kickoff accepts an
  * optional `presetId`, validates it against the injected dispatchPresetsStore

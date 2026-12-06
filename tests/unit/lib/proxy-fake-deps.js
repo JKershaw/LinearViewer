@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Shared fake-deps harness for driving the real `createProxyRoutes` composer
  * over HTTP in tests — the exact `BASE_DEPS`/`buildApp`/`call` trio

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Build the real-scale HAR-697 "red moment" fixture for the routing eval.
  *

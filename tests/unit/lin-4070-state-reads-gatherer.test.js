@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4070 (piece B of LIN-4068) — `/state`, the task page, the guest share page and the Sessions fold read the gathered
  * task state through the held set. Witnesses, run through the real readers with an injected fetcher:

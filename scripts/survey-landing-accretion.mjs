@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3182: accretion — of the process changes merged June–September in both repos, how many added a step, rule or wake and how many removed one (a seeded, stratified, hand-coded sample), and which stated a condition for retiring what they added (a full-population language scan, every hit hand-verified).
 // Usage: node scripts/survey-landing-accretion.mjs [--sd ../simple-dispatcher] [--scorecard data/survey/scorecard.json] [--tracker data/survey/reliability-tracker.json]
 //        [--codes docs/papers/harbour/how-process-changes-land-accretion.json] [--out data/survey/landing-accretion.json] [--list]

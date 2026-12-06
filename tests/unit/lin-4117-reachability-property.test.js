@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4117 W2b (S3a-0 reachability, part 2): the property every open task Home holds is placed exactly once.
  *

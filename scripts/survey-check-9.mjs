@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3185 (survey-check-9): the check's own figures for cost-mix.md — escapes on reliability-baseline v2's terms, the mid tier at its list ratio, the meter conversion, the fleet class's feature work, the options re-sized, and the small-change catch odds. No proxy calls.
 // Usage: node scripts/survey-check-9.mjs [--projects ~/.claude/projects]
 // Run cost-mix's own scripts first (its Method): reads data/survey-costmix/{classes,tokens,analysis}.json, data/survey/reliability-tracker.json and the

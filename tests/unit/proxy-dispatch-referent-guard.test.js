@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1948 fix 2 — the dangling-referent guard on dispatch creation.
  *

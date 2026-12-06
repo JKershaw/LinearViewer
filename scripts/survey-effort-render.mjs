@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3148: draw the where-the-effort-goes figures as hand-written SVG from data/survey-effort/analysis.json (no dependencies).
 // Usage: node scripts/survey-effort-render.mjs [--dir data/survey-effort] [--out docs/papers/harbour/figures/where-the-effort-goes]
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';

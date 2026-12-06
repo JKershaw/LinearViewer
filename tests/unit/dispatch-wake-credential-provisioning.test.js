@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1430 (S2) — wake-follow-up credential provisioning.
  *

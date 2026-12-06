@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1887 Steps 3–6 and 9 — the Jira OAuth 3LO auth shape.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3689 — collectWorkspaceKpis: one workspace's KPIs, on a real MangoDB.
  *

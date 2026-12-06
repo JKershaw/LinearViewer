@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4559: the corpus the behaviour-preservation golden is recorded over (tests/unit/lin-4559-existing-kinds-
  * characterization.test.js). Feedback arrays of the kinds that existed before `agent-text` (and kind-less entries),

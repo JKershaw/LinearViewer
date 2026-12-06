@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // The export's one refusal type (LIN-4752). Every step of the pipeline that says no says it with an
 // ExportRefusal naming the rule it applied and the path it applied it to, so the CLI prints one line
 // shape and a test asserts `rule path` pairs. A new step adds its rule name to RULES and refuses the

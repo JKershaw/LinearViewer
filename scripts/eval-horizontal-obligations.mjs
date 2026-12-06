@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * A/B eval for the RESEARCH prompt's "Horizontal Obligations" directive (LIN-697).
  *

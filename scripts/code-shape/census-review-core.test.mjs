@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // The pure rules of the census review (LIN-3629) on synthetic reports, at their edges.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

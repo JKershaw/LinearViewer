@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3279: agent-filed tickets are starting points, not finished research.
  * The research and design skip guards do not count a filer's own fix as completed prep.

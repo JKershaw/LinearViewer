@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4503: an in-memory tracker for the records outward half: the TrackerPort lib/records/writes.js takes (childrenOf with
  * its `capped` answer, createChild, comment, canParentLink) and the ticket read (readTicket), over one set of issues.

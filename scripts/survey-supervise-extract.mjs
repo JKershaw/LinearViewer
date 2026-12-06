@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3150: extract every model step (one API message) of September's supervisor sessions (Runner, leg, stepper, ticket autopilot, wake) from local Claude Code transcripts.
 // Usage: node scripts/survey-supervise-extract.mjs [--since 2026-09-01] [--until 2026-09-30T12:00:00Z] [--projects ~/.claude/projects] [--out data/survey-supervise]
 // Layers follow scripts/survey-effort-fleet.mjs (LIN-3148): Runner carries the passage prompt; leg is an autopilot a Runner dispatched onto its

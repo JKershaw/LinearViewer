@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for projection pushdown on the lean Observation feed read (LIN-623).
  *

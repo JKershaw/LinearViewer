@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * One answer to "how does a lineage's usage add up?" (LIN-4134, LIN-4136): every cost reader must
  * agree on each lineage, and the run page is checked on the same rows as the others.

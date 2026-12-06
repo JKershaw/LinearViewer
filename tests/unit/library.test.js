@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3344 — lib/library.js catalog + routes/library.js (Part A of LIN-3342).
  *

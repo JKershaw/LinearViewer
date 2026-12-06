@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Feedback intake route (LIN-3893, LIN-2246: extracted from workspace-api.js):
  * POST /api/feedback, with its per-account limiter, its body parser and the

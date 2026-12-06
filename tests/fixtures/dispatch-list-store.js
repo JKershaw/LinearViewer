@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * A REAL DispatchQueueStore over mock collections, seeded from formatted rows
  * (LIN-3812). `GET /api/proxy/dispatch` reads the persisted lineage fields through

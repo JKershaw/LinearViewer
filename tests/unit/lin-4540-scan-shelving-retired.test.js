@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4540 (LIN-4529 P7b-1): the comment scan and shelving are gone with their routes, jobs, page and tests, and no code
  * reads their collection. The shelved-rulings collection stays as history: it is still listed in the erasure inventory

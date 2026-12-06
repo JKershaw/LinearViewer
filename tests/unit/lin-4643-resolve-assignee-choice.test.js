@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4643: resolveAssigneeChoice(req, workspace, { persist }), the remembered half of the assignee filter, and where
  * it is wired.

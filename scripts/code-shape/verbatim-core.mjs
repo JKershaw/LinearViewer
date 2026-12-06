@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Verbatim share: how much of the new code's non-trivial lines appear word for word in the old (LIN-3628).
 // Pure: file contents in, data out. From experiments/verbatim/verbatim.mjs (line rules) and
 // experiments/consolidate-4-entrance/4c/verbatim/vb.mjs (trailing-semicolon normalisation).

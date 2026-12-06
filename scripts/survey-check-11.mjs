@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3191 (survey-check-11): re-derives this check's own tables from session transcripts.
 //   1. The randomised frontier-tier re-judgement of LIN-3189's 13 pairs: reads each "[check11 LIN-n rejudge]" reader's last
 //      JUDGEMENT line, maps it through the A/B key in survey-check-11-codes.json, and compares it with LIN-3189's first blind read.

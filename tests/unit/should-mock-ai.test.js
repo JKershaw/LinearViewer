@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import { test, describe, afterEach } from 'node:test';
 import assert from 'node:assert';
 import { shouldMockAi } from '../../lib/should-mock-ai.js';

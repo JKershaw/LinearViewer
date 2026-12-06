@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3210 (sub-task (c), beat 3): the LIN-3190 alarm-codes JSON is updated to
  * carry the new D5x count vocabulary (`doneLoggedAnyway`, `donePostFailed`,

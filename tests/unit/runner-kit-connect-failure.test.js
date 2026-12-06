@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3495 — when a call to Harbour fails before any reply, the runner kit names
  * the cause the network gave (SELF_SIGNED_CERT_IN_CHAIN, ECONNREFUSED, ...) and

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3833 step 1, the client half: the opened task's exec control no longer pre-selects
  * claude-code (`harnessDefault: ''`), an untouched harness sends no key, and `dispatchPrompt`

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for LIN-1926: pins the route→resolver principal hop for
  * `getWorkspaceOpenRouterKey` across the live AI-route call sites (two since LIN-4537: recommend and

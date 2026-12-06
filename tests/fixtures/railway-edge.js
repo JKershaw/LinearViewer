@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Production's proxy chain for a test app (LIN-4687, plan-78a85f6d).
  *

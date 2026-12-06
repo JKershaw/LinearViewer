@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * scripts/lin3014/capture-kpis.mjs (LIN-3014)
  *

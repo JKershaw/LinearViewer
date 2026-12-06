@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Resolved-cascade equivalence (LIN-4015). For every stylesheet list the renderers in lib/ pass to a page, this reads the
 // sheets in that order and records, per theme and media condition, the declarations that win for each selector, with
 // var() resolved to the value it renders as in that theme. Run it at base and at head and diff the two: a shrink or a

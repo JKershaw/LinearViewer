@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4495 (piece 4): a run's records brief (lib/records/run-brief.js composeRunBrief), on a real store. Since LIN-4536 it
  * is the whole of `GET /api/proxy/brief/:id` for the run's own credential, with no `?run=`. The findings a stage is addressed by are in its brief in full; an ended finding is gone from the next read

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Stub provider fixture (LIN-332, S0 of LIN-177 Phase 3).
  *

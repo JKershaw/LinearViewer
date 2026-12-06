@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1982 — `selectOwnerWorkspaceToken` (lib/workspace-token-resolver.js)
  * ranked candidates by RAW maximum `tokenExpiresAt`. A sentinel expiry

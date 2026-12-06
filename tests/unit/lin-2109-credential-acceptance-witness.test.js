@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2109 — the credential-acceptance witness: the branch LIN-2097 deliberately
  * left open. LIN-2097 freezes `tokenExpiresAt` only when a refresh returns

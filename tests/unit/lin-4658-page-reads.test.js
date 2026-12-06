@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4658 (piece 2 of LIN-4647, plan-c2cefa3c): the page read takes Jira's cut read and carries what was cut.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3024 — GET /api/dispatch/poll: additive `halt` key, bounded read +
  * last-known cache fallback (Surface 2 of LIN-2994).

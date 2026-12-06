@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3407 — live timers keep a steady slot so a ticking timer never nudges its
  * neighbour. Pins the shipped CSS: tabular figures plus a min-width slot.

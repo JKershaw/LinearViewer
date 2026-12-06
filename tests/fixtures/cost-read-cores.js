@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Synchronous adapters over the cost read's pure cores (LIN-4226).
  *

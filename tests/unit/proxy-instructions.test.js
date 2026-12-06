@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Unit tests for lib/proxy-instructions.js (LIN-2245).
 //
 // buildInstructions is the pure Markdown template construction extracted

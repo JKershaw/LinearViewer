@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4010: Home's opened task leads with its state and one clear next run.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4658 (LIN-4647 decision 4): Jira's in-progress cap cuts only for a reader that tells its own reader about the cut.
  * `provider.fetchProjects(scope, teamId, { allowCut: true })` takes the cut read; without it the cap still throws

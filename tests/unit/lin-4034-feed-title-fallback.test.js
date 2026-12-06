@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4034 — the live-console feed names each task, from the loops it already holds.
  *

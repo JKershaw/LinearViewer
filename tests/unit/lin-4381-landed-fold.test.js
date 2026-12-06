@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4381 — the `landed` lane state in foldPeriodicalRuns (lib/periodical-runs.js).
  *

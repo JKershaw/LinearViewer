@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4687: a framed page carries the local-workspace form's nonce (lib/components/local-workspace-form.js), minted at
  * render time from the clock and the installed secret, so its value differs between processes and between minutes.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3601 — no provider token: kickoff and both recommend-and-dispatch arms
  * answer 503 and call nothing further (a gap no behaviour test covered; the

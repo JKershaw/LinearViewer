@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * tests/unit/agent-turn-core.test.js — LIN-2631.
  *

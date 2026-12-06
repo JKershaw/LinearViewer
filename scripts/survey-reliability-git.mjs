@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3149: per month and per repo, from git history plus the GitHub snapshot: merged PRs, reverts, hotfix PRs, red CI on main, and fix-follow-ups to a PR's production files within 14 and 30 days.
 // Usage: node scripts/survey-reliability-git.mjs [--github data/survey/reliability-github.json] [--tracker data/survey/reliability-tracker.json] [--sd ../simple-dispatcher] [--json]
 // Needs both clones fetched: it reads origin/main of LinearViewer (this checkout) and of simple-dispatcher (--sd).

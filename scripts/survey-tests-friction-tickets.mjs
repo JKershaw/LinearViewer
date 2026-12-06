@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3151: find tickets whose main deliverable is bumping a pinned count or fixing a text pin, from the cached proxy snapshot and the git friction rows, and write the classified list into friction.json.
 // Usage: node scripts/survey-tests-friction-tickets.mjs [--cache data/survey-tests/proxy] [--out data/survey-tests/friction.json] [--candidates]
 // Needs survey-tests-friction-proxy.mjs `list` (and optionally `search`) and survey-tests-friction-git.mjs run first. --candidates

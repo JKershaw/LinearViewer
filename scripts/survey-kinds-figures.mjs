@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3207: draw prompt-kinds.md's headline SVG (September's dispatches of each of the 17 template kinds, by the route that chose the kind) from survey-kinds-analyse.mjs's census, by hand (no dependencies).
 // Usage: node scripts/survey-kinds-figures.mjs [--in data/survey-kinds/census.json] [--out docs/papers/harbour/figures/prompt-kinds]
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';

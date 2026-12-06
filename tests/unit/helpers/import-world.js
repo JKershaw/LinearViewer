@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The native-import world (LIN-4471): a converted page module, `public/x.js` written with `import`, run by Node's own
  * `import()` over the fake DOM installed on the real `globalThis`. Use it for a page that is an ES module, and for its

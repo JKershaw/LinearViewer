@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Flight Companion route — the experimental prototype for LIN-751's "realtime
  * chat interface for work in flight" (LIN-922).

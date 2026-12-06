@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4518 step 2 (writers and prompts): the stage contracts and the blind read's prompt tell each judge to write its
  * verdict as a record, pinned to the head it read, and the blind read is handed the change records it judges. Also the

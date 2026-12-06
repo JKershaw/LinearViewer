@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3833 — "Another step" leaves out only the steps a task cannot take (ruling `lin3833-fit-rule-loop`,
  * comment f9fa6bd7: leave out only finished tasks and retro; every other step always fits).

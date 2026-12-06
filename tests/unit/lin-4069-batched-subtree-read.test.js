@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4069 (piece A of LIN-4068): the batched subtree read, `getLoopsForIssues`.
  *

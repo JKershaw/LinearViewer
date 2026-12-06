@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The pinned OpenRouter catalog snapshot for unit tests (LIN-4358).
  *

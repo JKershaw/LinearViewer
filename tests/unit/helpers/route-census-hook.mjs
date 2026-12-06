@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The route census hook (LIN-4640): a test-only `--import` module that lists every route the live
  * app registered, as method and path, when the app starts listening.

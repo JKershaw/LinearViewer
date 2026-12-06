@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // The free identifiers LIN-4672 added to the sliced server.js bodies (`ensureValidToken`, `handleUnauthorizedError`), so a
 // harness that runs those bodies in a `node:vm` context binds them in one call instead of by hand. The readability check
 // is the REAL one (lib/connection-credential.js) reading the context's own `connectionStore` and `ownerCredentialStore`,

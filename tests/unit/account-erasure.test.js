@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3423: account erasure by request. Real MangoDB engine over a tmpdir
  * (tests/fixtures/mango-tmpdir.js), never MONGODB_URI, no network.

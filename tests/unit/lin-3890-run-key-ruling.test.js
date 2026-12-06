@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3890 outcome 10, the operator's ruling of 25 Oct: count only keys a person made ("N live keys"),
 // and show per-run keys as a summary row. This seeds the ruling's own example: an expired person key,
 // a consumed bootstrap, a live run working token, a live prompt-proxy token, a live New key and a live

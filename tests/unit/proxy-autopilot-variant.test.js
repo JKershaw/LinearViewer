@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-791 — the `variant` axis on the Autopilot kickoff proxy routes.
  *

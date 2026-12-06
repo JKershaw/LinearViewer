@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Build the committed LARGE / DENSE context-bundle fixtures for the recommendation
  * eval (LIN-1693). Rebuilt 2026-10-01 from the surviving beat-2 report after the

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4691 close-out (finding-b0ffa1be): a link POST that ends in an account conflict is a LATER request than the
  * callback that already consumed its nonce, so it must not drop a newer OAuth round trip begun in another tab.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3444 — the title lane must call GitHub with the binding's `owner/name`
  * slug, never the Connection's `unitId` (the App installation id).

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3433 (slice I of LIN-3358): the paired measure in scripts/false-live-rows.js.
  * Real MangoDB tmpdir for history; sessions.json, loops and ticket state injected.

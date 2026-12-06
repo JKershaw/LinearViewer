@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4494 (the `?assignee=me` name, LIN-4491 review): the signed-in person's name comes from the workspace's people
  * (lib/workspace-people.js) before the provider's viewer, and the people reader batches its reads.

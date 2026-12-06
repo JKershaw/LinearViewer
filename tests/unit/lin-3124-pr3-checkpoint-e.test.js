@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3124 PR3 checkpoint E — the write flip (S3: D2a / D8 / D18 / D11).
  *

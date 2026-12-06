@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import { test, expect } from '../fixtures/test-base.js';
 
 // LIN-376 — end-to-end validation of the single-use bootstrap exchange through

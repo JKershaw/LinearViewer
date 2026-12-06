@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3148: per-ticket dispatches, fresh sessions and working vs waiting hours from simple-dispatcher's own run logs (June on) and oplog (12 Jul on).
 // Usage: node scripts/survey-effort-runner.mjs [--state ~/development/simple-dispatcher/state] [--out data/survey-effort/runner.json]
 // Run logs map each claimed dispatch item to its issue and say whether it launched a fresh session, resumed one cold, or was

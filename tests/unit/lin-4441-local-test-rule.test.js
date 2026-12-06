@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The one local-testing rule for the stages that push code (LIN-4441).
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4663 (LIN-1522 piece 5, plan D6), witness W7: a Jira Basic API token lives only as an envelope in its
  * Connection record, and no session row holds a copy.

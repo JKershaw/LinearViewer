@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Phase B2 (LIN-584) — full `/api/proxy/*` consumer-API e2e against a LOCAL
  * workspace, over the real data path.

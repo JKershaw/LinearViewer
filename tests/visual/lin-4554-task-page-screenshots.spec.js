@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4554 (LIN-4546 piece 6) evidence maker: the task page in a workspace shaped like the real one, at 1280px and 390px, light
  * and dark, as the owner and as a member who can act, with the record tools folded and opened, and as a signed-out reader.

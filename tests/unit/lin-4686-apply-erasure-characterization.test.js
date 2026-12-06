@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4686: a characterization of `applyErasure`'s writes, pinned BEFORE its delete steps moved into the shared
  * `deleteInventoryRows` (lib/account-erasure.js) that the abandoned local-account sweep also calls.

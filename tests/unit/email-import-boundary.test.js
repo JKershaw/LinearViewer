@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1892 N6: the email modules sit outside the provider/auth import cycle.
  *

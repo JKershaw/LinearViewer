@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4644: "Me" for Jira. Harbour knows who signed in with Jira (the `displayName` stored at sign-in, LIN-4493), so the
  * assignee filter offers Me on Jira and resolves it to that name, and never to `provider.viewer(scope)`, whose call scope in

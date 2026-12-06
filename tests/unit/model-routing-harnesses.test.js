@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3855: the one harness list (lib/model-routing-harnesses.js), its runnability rule (SD's launch
  * guard), the page check over a whole table, and the single copy of the list the client reads.

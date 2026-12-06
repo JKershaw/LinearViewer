@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1825 Beat 2 — route-level: both dispatch-creation entry points accept
  * an optional `periodicalId`, validate it against the live periodicals

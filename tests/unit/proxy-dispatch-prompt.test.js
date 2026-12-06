@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1128 — GET /api/proxy/dispatch/:id/prompt returns the canonical
  * dispatched prompt so a consuming agent can CONFIRM a task it received (e.g.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2712: the census of keepalive-armed routes and who in the browser reads them.
  *

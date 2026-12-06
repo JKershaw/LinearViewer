@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * "The Ship's Biscuit" routes — the experimental, flag-gated LLM-generated
  * newspaper (LIN-818, V1: front page + index only).

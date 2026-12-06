@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2872 / LIN-2869 (fused) — POST /api/proxy/recommend-and-dispatch
  * destructured neither `force` (the duplicate-guard operator escape hatch,

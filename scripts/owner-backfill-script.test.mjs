@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for scripts/dry-run-owner-backfill.mjs (LIN-3142 plan §G, G6d/G6e):
  * the read-only operator dry run of the owner backfill.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4377 / LIN-4383 (witnesses A2, A3, A4): the store's held-wake primitives are keyed
  * on `heldWakeFor`, and the injected wake hook can only withhold or reword a wake the

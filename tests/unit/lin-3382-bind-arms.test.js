@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3382 — the bind arms, driven through their REAL handlers against REAL
  * MangoDB stores, with the resolver built exactly as server.js builds it

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3136 S5 (acceptance 14) — the `driver` copy-purpose row on
  * `POST /workspace/:urlKey/api/proxy/tokens`.

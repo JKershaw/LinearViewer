@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3890: relative times for Settings (one formatter, with a future branch), and
 // "You" in the change log, with no account id written into the markup.
 import { test } from 'node:test';

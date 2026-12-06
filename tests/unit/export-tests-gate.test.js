@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-4753: the tests gate (scripts/export/tests-gate.mjs). The parse of the real test.yml and what
 // it refuses, the env built from nothing for each step, the loopback-only Mongo URI, the port probe,
 // and the order: every precondition before anything runs, the first failure stops it. Real ports

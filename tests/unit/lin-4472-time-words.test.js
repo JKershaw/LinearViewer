@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4472: the duration and relative-time wording has one home, lib/time-words.js, served to the browser at
  * /lib/time-words.js and imported by the server and the task page alike. This suite pins the single home (no server

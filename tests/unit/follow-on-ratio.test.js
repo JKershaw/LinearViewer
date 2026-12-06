@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/follow-on-ratio.js (LIN-1654 — LIN-1601 Phase 0 / LIN-1600 S6).
  *

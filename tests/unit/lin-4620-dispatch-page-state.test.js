@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4620 — the Dispatch page's history rows draw the step state (the step as shown in its run) with its STATE_WORDS
  * word, and a finished run shows nothing as working: a quiet worker under a finished run (stepState `stopped`, while

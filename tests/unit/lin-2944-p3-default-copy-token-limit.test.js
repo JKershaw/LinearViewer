@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2944 P3 beat 1 — witness for the default-copy token-mint allowance
  * (ruling `lin2944-p3-r1-mint-limit`, answered **fix** by John on 2026-10-05).

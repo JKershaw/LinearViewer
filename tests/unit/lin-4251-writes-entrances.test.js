@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-4251: the preamble's write mode reaches every entrance that builds a worker's preamble, and
 // `work` is unchanged. Three witnesses:
 //   1. `work` bytes: every endpoint-hint variant, in both delivery modes, equals the block pinned in

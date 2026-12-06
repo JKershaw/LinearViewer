@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3173: the independent check of wake-inventory.md (LIN-3172). Recounts the paper's traffic figures from the extract's snapshots
 // without its analyse script, and tests the definitions behind them: what a "relay" is, what "changed nothing" folds in, which
 // ticket a wake is charged to (the child's, as the paper does, or the session it entered, as survey-check-4.md's rule does), and

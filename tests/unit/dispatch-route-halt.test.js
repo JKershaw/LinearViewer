@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2994 Surface 4 / LIN-3026 — GET/POST/DELETE
  * /workspace/:urlKey/api/dispatch/halt.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3158 — the live /prompt path must not leave a long timeout timer armed.
  *

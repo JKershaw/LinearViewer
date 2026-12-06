@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4560 (LIN-4508 piece E): the one transcript look. lib/transcript.js draws a run's transcript wherever it appears
  * (the run page, public/session.js, and Dispatch history, public/dispatch.js) from the server's transcript entries

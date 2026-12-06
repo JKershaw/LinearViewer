@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3849: run controls = owner AND a live Claude Code runner key / Simple Dispatcher key. Fakes only.
 // LIN-4735: `owner` = the viewer is the owner, whatever their keys; it is in every result, false when closed.
 import { test } from 'node:test';

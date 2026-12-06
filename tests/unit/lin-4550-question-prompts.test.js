@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4550 (LIN-4546 piece 2/7): what an agent is told about writing a question record.
  *

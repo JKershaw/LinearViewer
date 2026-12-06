@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3452: `activeConnectionBackedBinding` is the ONE decision point for "which
  * binding is a workspace's active connection-backed one". The sweep map and the

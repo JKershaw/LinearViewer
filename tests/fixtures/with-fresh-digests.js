@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3011 (LIN-2996 Phase 3) test seam: the lean `_buildLoops` path now
  * derives ONLY from a row's persisted `feedbackDigest`, never a re-scan of

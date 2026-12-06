@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3826: a secondary source that didn't load (a legacy binding whose token expired, which nothing renews while it
  * is not active, LIN-3790) gets advice that names a control Settings › Sources really has, and that advice works.

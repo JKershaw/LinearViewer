@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4392: recommend-and-dispatch must not start a second, different stage beside a live one.
  *

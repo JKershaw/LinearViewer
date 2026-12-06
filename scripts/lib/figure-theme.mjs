@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3351 — dark-mode theming for the committed Library figure SVGs.
  *

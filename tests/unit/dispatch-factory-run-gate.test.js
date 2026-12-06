@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3238 — the free-tier run-limit guard at the factory seam (step 1.55).
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3855: the Models page's spend (lib/model-routing-spend.js) and sidebar summary
  * (lib/model-routing-summary.js). Pure, seeded rows, no provider and no call.

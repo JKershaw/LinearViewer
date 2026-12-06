@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Ship Journey marker-geometry invariant (LIN-2089).
  *

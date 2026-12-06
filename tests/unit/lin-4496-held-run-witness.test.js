@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4496 (finding ee29d305, review of PR #2469): the held-run reading's witness on the REAL dispatch queue. The
  * sequence is the one the leftover hook runs (lib/dispatch-leftover-hook.js): a build row is added and taken, its

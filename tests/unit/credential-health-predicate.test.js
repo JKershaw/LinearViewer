@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for the credential-health predicate (LIN-1586, Beat 1 of LIN-1577)
  *

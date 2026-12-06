@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4687 (for LIN-4677), finding-b883452c: the per-address budgets on the
  * signed-out doors count in one shared store, so they hold across replicas.

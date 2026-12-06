@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for routes/jira-auth.js (LIN-1885, Phase 1 of LIN-275).
  *

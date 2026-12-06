@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3189: draws replay-small-work.md's two SVG figures from survey-replay-analyse.mjs's and survey-replay-chores.mjs's output, by hand (no dependencies).
 // Usage: node scripts/survey-replay-figures.mjs [--in data/survey-replay/analysis.json] [--chores data/survey-replay/chores.json] [--svg docs/papers/harbour/figures/replay-small-work]
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';

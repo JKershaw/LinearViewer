@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3950: each Settings piece on /styleguide carries a live sample rendered by its own builder,
 // beside its anatomy. The sample sits in an `inert` wrapper (its forms and links do nothing) that
 // takes the phone root (`.settings-shell`, settings.css), and the page is byte-stable: renders under two

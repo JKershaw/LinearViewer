@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4201: every caller of the cost read loads request records through the one loader and passes them on.
  *

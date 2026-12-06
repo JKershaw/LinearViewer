@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for routes/auth.js — the Linear OAuth callback, one of the five
  * sign-in paths LIN-1329 wires through `establishAccount`. Mirrors the

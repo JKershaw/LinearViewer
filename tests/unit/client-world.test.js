@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4280 — the shared world helper's own seam, `world.run(code)` (tests/unit/helpers/client-world.js).
  *

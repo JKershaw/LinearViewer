@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3983 PR 2: observation.css is Observation's own sheet. Flight Companion, Passage Planner and Ship
  * Biscuit no longer load it (Live Console stopped in LIN-3977). The one rule they borrowed, the card-body

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3952 item 6: the No job suggestion on the Dispatch page. The stored value and reader are unchanged (the
  * dispatch-prefill tests pin them); this pins the section: its own testid, the same save with back=dispatch, the

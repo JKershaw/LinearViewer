@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4139 (S3e): Home's Up next shows what is actually next, not the swipe deck's order.
  *

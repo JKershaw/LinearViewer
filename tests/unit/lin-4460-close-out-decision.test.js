@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4460 (piece 1 of LIN-4447): one close-out decision for every surface.
  *

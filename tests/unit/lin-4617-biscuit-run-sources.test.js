@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4617 (decision-4a2b325a, verdict-bb458180 item 3): a Ship's Biscuit run source is `run:<runId>`, kind `run`,
  * `snapshot.runId` (it was `session:<runId>`, kind `session`, `snapshot.sessionId`), and the editions stored before the

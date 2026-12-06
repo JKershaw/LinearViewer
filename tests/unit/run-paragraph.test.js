@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/run-paragraph.js (LIN-3253, LIN-2948 S3).
  *

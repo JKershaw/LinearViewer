@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4553 (LIN-4546 piece 5): the run page names a question's task by identifier and title even when the run itself does not
  * carry the title (a run dispatched with its identifier alone, as many stage runs are). The run page's own rows then have no title

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4690 (LIN-4675 piece C), the data layer: each copied token's lineage entry on the
  * one key list carries when it was copied, when and from which address it was first

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4699: agent keys you can tell apart. Settings › Agent access groups every agent key by who made
  * it (by hand, a copied prompt, a run), names each in plain words with what it can do, states lifetimes

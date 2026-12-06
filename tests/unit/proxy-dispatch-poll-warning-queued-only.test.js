@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3367 — the consumer poll warning is shown only while a row is queued,
  * and is derived from the LIVE getConsumerLastSeenAt (read once per list).

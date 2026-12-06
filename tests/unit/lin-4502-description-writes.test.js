@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4502 (P2): the proxy's description writes after the As-asked guard and seal are retired. (This file was the
  * guard's own test, tests/unit/as-asked-guard.test.js, LIN-4352; its refusals are what P2 removes.)

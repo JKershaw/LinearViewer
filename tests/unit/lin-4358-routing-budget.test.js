@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4358: the routing call (getRecommendationStream, and getRecommendation, its
  * buffered twin) is budgeted from the catalog like every other call. It used to send a

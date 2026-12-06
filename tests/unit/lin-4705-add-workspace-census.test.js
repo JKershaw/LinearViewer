@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4705: the census of the doors. One page makes a new workspace; every other place links to it; Settings › Sources
  * only adds a tracker to the workspace you are in.

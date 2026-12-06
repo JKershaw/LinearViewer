@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3179: per dispatched Claude Code session (local transcripts, 29 Aug on), what it was asked to do, which ticket text it loaded (comment ids it actually received), which comments it posted, which files it read, and its tokens, into a git-ignored snapshot.
 // Usage: node scripts/survey-overlap-transcripts.mjs [--root ~/.claude/projects] [--until 2026-10-01T06:00:00Z] [--out data/survey-overlap/transcripts.json]
 // Main transcripts only (a subagent's reads are not in its parent's file). A session's kind at any moment is the kind of the last

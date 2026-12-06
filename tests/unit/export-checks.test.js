@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-4752 (plan-62ae5ffb items 4, 5 and 12): papers and archive files ship only one by one with a
 // LIN-4609 clearance; a pinned-out path (dispatcher/) never lands and no in entry may overlap it; and
 // the checks on the finished stage (imports, required root files, font licence, package.json files).

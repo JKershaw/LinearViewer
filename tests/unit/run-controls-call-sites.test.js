@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3849 guard (Class 2): a route that renders a page must get its feature
  * flags from `requestFeatureFlags(req)` (which adds the derived `runControls` /

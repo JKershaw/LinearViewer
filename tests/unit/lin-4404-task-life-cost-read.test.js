@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4404 (part 1 of LIN-4395): the per-task read for the session timeline.
  *

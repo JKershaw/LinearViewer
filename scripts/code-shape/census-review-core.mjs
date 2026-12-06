@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Census review (LIN-3629): rank the census's groups by places x change, decide which ones the
 // Drift & Coherence review must rule on, tag each against the previous edition. Pure: no acorn, no
 // git. The own-churn read is injected (census-review.mjs passes `ownChurnByPattern`). It reports

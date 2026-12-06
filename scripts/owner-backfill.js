@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * One-shot owner backfill (LIN-3142, John's ruling of 2026-09-29 settling
  * LIN-1892 Open decision 2): every workspace that has at least one

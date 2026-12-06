@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4197 beat 4: records the sibling goldens, goldens-lin4197.json (the existing corpus at this commit, each
  * LIN-4197 stage run on its own, and the mixed-harness control; see lin4197-replay.js).

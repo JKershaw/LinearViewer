@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4549 (LIN-4546 piece 1, finding-06d241d4): Home's live "Waiting on you" merge (LIN-4242), a module public/app.js imports.
  *

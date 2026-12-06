@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3188: three cross-session detectors (D1 shared-error burst, D2 wait graph, D7 duplicate launch) run over the transcript snapshots.
 // Usage: node scripts/survey-hides-detect-sessions.mjs [--in data/survey-hides] (run survey-hides-transcripts.mjs first)
 // Rules, each deliberately simple and run over data Harbour or the runner already holds:

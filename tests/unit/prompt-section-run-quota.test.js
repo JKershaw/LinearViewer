@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3239 — the Go ladder shows the caller's own run allowance before Go and
 // disables ONLY the run rungs at zero. Copy and ✦ generation stay enabled:
 // prompts are unlimited, so the run state never leaks into the prompt controls.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3566: pins for the two places the rebuilt roadmap renderer deliberately
 // differs from the one it replaced. Both were broken markup, reachable only from
 // a directly built roadmap model (buildRoadmapModel never produces them):

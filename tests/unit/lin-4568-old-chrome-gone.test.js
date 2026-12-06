@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4568 (LIN-4342 piece 7): the old bar, its view strip, the old footer and their client code and CSS are deleted,
  * not left dead for the stylesheet rebuild (LIN-4017). tests/unit/frame-census.test.js pins the renderers; this pins the

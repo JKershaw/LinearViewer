@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3795: feedback tokens are minted with the hbf_ prefix so a bare one is
  * masked on public /t/ pages (lib/secret-scan.js harbour-bootstrap-token).

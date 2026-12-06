@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3968: "has a face" means a house colour, not a browser default. A button with no rule of its own keeps the
  * browser's grey, which is not a house token, so it fails. The colours are resolved through a probe element, so the

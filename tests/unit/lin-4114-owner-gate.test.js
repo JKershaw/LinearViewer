@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4114 witness 16 (the part the unit layer can see): Waiting on you is drawn for the owner only. A member's (or a
  * keyless owner's) Home page carries no section and no ruling text. The leak through /api/home-rows is covered by the

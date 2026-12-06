@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3148: from the cached sample, attribute each ticket's weighted tokens and wall-clock to supervision layers, phases, re-orientation, app-side calls and waiting vs working; join change size and risk.
 // Usage: node scripts/survey-effort-analyse.mjs [--dir data/survey-effort] [--json]   (run survey-effort-git.mjs, -runner.mjs and -fetch.mjs first)
 // Two datasets: the September token sample (proxy lineages, 30-day retention) and the July–September census of every merged Done

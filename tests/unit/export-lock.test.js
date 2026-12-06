@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-4752 (plan-62ae5ffb item 3, the lock half): scripts/export/in.lock lists every path that goes. A
 // path the manifest includes but the lock lacks refuses until `--refresh-lock` writes it (and the diff
 // is committed); a lock line for a path that no longer goes refuses too, so the lock stays exact.
@@ -8,6 +9,7 @@ import { join } from 'node:path';
 import { makeWorkshop, refusalKeys, withBasics } from './helpers/export-workshop.js';
 import { formatLock, parseLock } from '../../scripts/export/lock.mjs';
 import { LOCK_PATH } from '../../scripts/export/paths.mjs';
+import { HEADER_BY_EXT } from '../../scripts/codemods/add-spdx-header.mjs';
 
 let shop;
 afterEach(() => shop?.cleanup());
@@ -46,7 +48,8 @@ describe('export lock', () => {
     shop.commit({ [LOCK_PATH]: shop.lockOnDisk() }, 'commit the lock diff');
     const after = shop.run();
     assert.deepEqual(refusalKeys(after), []);
-    assert.equal(readFileSync(join(after.stageDir, 'lib/new.js'), 'utf8'), 'export const fresh = 1;\n');
+    // The commit's bytes, with the licence tag the stage adds to an untagged source file (LIN-1651).
+    assert.equal(readFileSync(join(after.stageDir, 'lib/new.js'), 'utf8'), `${HEADER_BY_EXT['.js']}\nexport const fresh = 1;\n`);
   });
 
   test('a lock line for a path that no longer goes refuses lock-stale', () => {

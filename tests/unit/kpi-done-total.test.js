@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3732 — the running total of tasks finished, read from `kpi-daily-rollup`
  * (part A, LIN-3724) by both KPI collectors, on a real MangoDB.

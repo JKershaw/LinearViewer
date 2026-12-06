@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3138 S1 (T2-i) — real-MongoDB pin for the declared-record take→archive
  * round trip (review finding L3, optional per the plan's Risks).

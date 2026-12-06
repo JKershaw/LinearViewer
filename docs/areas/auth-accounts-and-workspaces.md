@@ -39,8 +39,6 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
 - Advice for a failed source names a control Settings › Sources has, by the provider's `addProvider` facts, never by
   name (`sourceNoticeRemedy`, `lib/render.js`): no "reconnect"; a re-link stays legacy, so only Remove then Add converts
   (Linear: Make active) (LIN-3826; `tests/unit/lin-3826-legacy-secondary-remedy.test.js`).
-- Sources adds only to the workspace you are in; a new workspace starts only on Add a workspace
-  (`lib/components/add-workspace.js`, the one `entryCta` reader for adding) (LIN-4705).
 - A stored provider credential (`owner-credentials` token/refreshToken, `connections` credentials.token,
   `user-preferences` openRouterApiKey, a `sessions` row's secret-named fields) is an envelope bound to its collection,
   `_id` and field (`lib/credential-envelope.js`): copied to another row it never opens. Tests seed and read raw rows via
@@ -64,3 +62,5 @@ Area notes for `auth-accounts-and-workspaces` in the registry. Format and rules:
   until classified (LIN-4702).
 - A stale P re-proves by email if it has an address (`reproofUrlForAccount`): a provider login proves only its own
   identity, so the join looped (LIN-4704).
+- An owner is recorded only at a first bind (`bindAccountToWorkspace`), never guessed from edges: they can't tell a
+  crash gap from an erased owner (LIN-4758).

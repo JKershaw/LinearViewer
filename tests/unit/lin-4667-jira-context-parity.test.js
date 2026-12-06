@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4667 (piece B of LIN-4646, plan-1bdaf14a): Jira's fetchIssueContext returns
  * Linear's context shape, each fact read from Jira's own field.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3931: POST /workspace/:urlKey/collective/start embeds the request's origin in
  * each participant's prompt (the prose branch), so a Host-less request with no

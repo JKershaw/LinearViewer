@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4243 — the placement policy (public/home-placement.js), witnessed without a browser.
  *

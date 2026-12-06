@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for the standalone page renderers touched by GitHub login (LIN-541):
  *   - renderLoginPage gates the "Continue with GitHub" button on OAuth config;

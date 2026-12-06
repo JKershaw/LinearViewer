@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2370 — the two BROWSER copy-prompt blocks and the declared provider identity.
  *

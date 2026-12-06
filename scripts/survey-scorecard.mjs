@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3152: the throughput scorecard — correct, complete changes per ISO week, per fleet dispatch and per working hour, with cost per correct change, human attention, proportionality, process weight and the noise floor, for LinearViewer (Harbour) and simple-dispatcher.
 // Usage: node scripts/survey-scorecard.mjs [--cut 2026-09-30] [--window 30] [--svg docs/papers/harbour/figures/measuring-throughput] [--out data/survey/scorecard.json] [--sd ../simple-dispatcher] [--state ~/development/simple-dispatcher/state]
 // Reads the snapshots other survey scripts write, so run those first (all local except the two tracker/GitHub snapshots):

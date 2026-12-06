@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Harbour Library routes (LIN-3344, Part A of LIN-3342).
  *

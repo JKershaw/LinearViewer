@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4518 (finding-fe88ac6d, part 1): the two terminal PR rules read a run's report through one shared terminal cut
  * (feedbackUpToTerminal in lib/dispatch-wake.js). These witnesses pin where that cut ends a report, for both rules,

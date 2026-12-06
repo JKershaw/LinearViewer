@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-777 — route/meta-level regression: the LLM recommendation paths must forward
  * `context.attachments` into getRecommendation/getRecommendationStream so the

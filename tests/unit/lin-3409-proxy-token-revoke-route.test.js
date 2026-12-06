@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3409 item 7 — DELETE /workspace/:urlKey/api/proxy/tokens/:tokenId through
  * the real handler and the real ProxyTokenStore: revoking a grant-bearing runner

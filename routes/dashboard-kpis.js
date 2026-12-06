@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The escalation KPIs routes (LIN-3742 split of routes/dashboard.js):
  *

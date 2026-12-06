@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Same-origin replacements for the inline `on*=` handlers the app CSP forbids
 // (LIN-3420). Each listener is bound to its own element, never to `document`.
 (function () {

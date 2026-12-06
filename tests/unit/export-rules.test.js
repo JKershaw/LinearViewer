@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-4752 (plan-62ae5ffb items 6-7): one rules engine (nickname, personal paths, denylisted ids and
 // handles) over file contents, file names and arbitrary text, with named exceptions. Every planted
 // literal is built at run time (tests/unit/helpers/export-workshop.js) so this source stays clean.

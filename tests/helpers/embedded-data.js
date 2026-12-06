@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Read the data `renderPage({ embeddedData })` embeds (LIN-3420): a
  * `<script type="application/json" data-global="X">` block that a hashed loader

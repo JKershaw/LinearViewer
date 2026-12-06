@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3129 S1 steps 4–5 — grant-copying exchange, owner re-check at exchange,
  * lineage revoke, and the route's `grants` response field.

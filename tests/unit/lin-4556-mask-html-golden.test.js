@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4556 (LIN-4508 piece A), beat 2: `maskSecretsInHtml` output, frozen BEFORE the
  * plain-text masker is extracted out of it.

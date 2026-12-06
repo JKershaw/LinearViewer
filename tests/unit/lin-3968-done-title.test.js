@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3968: the copy-first view says which task a written prompt is for, so the `done` event carries the target's
 // title. The mock stream (test mode) is the path Home's e2e and the judge run through; the production descent is
 // pinned in recommend-one-path.test.js. A stub stream would hide a dropped `title`, so this one reads the real route.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4104 evidence maker (beat 5): the three-button run control, its filled variants, the Next step confirm, busy,
  * answer-first, and the running wording (Running to PR / Running to Done / Harbour is deciding), for the owner (with a

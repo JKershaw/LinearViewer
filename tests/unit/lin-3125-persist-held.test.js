@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3125 Phase 3 — held NEW workspace (D-F3/F8, C2, L4).
  *
@@ -116,18 +117,23 @@ describe('LIN-3125 Phase 3 — held new workspace', () => {
   }
 
   /**
-   * L4 (D7): a real `AccountWorkspaceStore` whose owner-mark `updateOne` throws
-   * (code 91). `_markOwnerIfFirstEdge` swallows it and returns false, so
-   * `bindAccountToWorkspace` returns the just-inserted edge WITHOUT
-   * `role:'owner'` — the exact "failed owner mark" shape the route must catch.
+   * L4 (D7): a real `AccountWorkspaceStore` whose first-edge lookup (the
+   * `findOne` keyed on the workspace alone) either throws (code 91), so
+   * `bindAccountToWorkspace` throws and writes nothing (LIN-4758), or answers
+   * that another binder already holds the workspace's first edge, so the bind
+   * writes a plain edge WITHOUT `role:'owner'`. Both are the "no owner edge"
+   * shapes the route must catch.
    */
-  function roleMarkThrowingStore(realStore) {
+  function firstEdgeLookupStore(realStore, mode) {
     const collection = new Proxy(realStore.collection, {
       get(target, prop) {
-        if (prop === 'updateOne') {
-          return async (filter, update, opts) => {
-            if (update?.$set?.role === 'owner') throw Object.assign(new Error('owner mark down'), { code: 91 });
-            return target.updateOne(filter, update, opts);
+        if (prop === 'findOne') {
+          return async (filter, opts) => {
+            if (filter && 'workspaceId' in filter && !('accountId' in filter)) {
+              if (mode === 'throws') throw Object.assign(new Error('first-edge lookup down'), { code: 91 });
+              return { _id: 'someone-else', accountId: 'someone-else', workspaceId: filter.workspaceId, createdAt: new Date(0) };
+            }
+            return target.findOne(filter, opts);
           };
         }
         const value = target[prop];
@@ -230,24 +236,41 @@ describe('LIN-3125 Phase 3 — held new workspace', () => {
     assert.equal(await accountWorkspaceStore.collection.countDocuments({}), 0);
   });
 
-  test('L4 (D7) failed owner mark: role-less edge => 503, session restored, referent removed', async () => {
+  test('L4 (D7) failed first-edge lookup: the bind throws, no edge => 503, session restored, referent removed', async () => {
     const { connectionStore, accountWorkspaceStore } = await stores();
-    const route = buildRoute(connectionStore, roleMarkThrowingStore(accountWorkspaceStore));
+    const route = buildRoute(connectionStore, firstEdgeLookupStore(accountWorkspaceStore, 'throws'));
     const session = makeSession();
     await runToOffer(route, session);
     const res = await bind(route, session, { repo: 'octo/a' });
 
-    assert.equal(res.statusCode, 503, 'a swallowed owner-mark failure is not success');
+    assert.equal(res.statusCode, 503, 'a thrown bind is not success');
     assert.match(res.body, /Connection Not Saved/);
     assert.equal(session.workspaces.length, 1, 'new workspace rolled back');
     assert.equal(session.workspaces.find(w => w.urlKey === NEW_KEY), undefined, 'no bound, ownerless workspace survives');
     const row = await connectionStore.collection.findOne({ _id: CONN_ID });
     assert.deepEqual(row.referents, [], 'referent removed by C2 compensation');
     assert.ok(session.heldEntry, 'heldEntry kept for retry');
-    // The unmarked edge insert did land, but never as an owner edge.
+    // LIN-4758: a failed lookup writes no edge at all (before, a role-less one landed).
+    assert.equal(await accountWorkspaceStore.collection.countDocuments({}), 0, 'no edge written');
+  });
+
+  test('L4 (D7) a non-owner edge (another binder holds the first edge): 503, session restored, referent removed', async () => {
+    const { connectionStore, accountWorkspaceStore } = await stores();
+    const route = buildRoute(connectionStore, firstEdgeLookupStore(accountWorkspaceStore, 'taken'));
+    const session = makeSession();
+    await runToOffer(route, session);
+    const res = await bind(route, session, { repo: 'octo/a' });
+
+    assert.equal(res.statusCode, 503, 'a non-owner edge is not success');
+    assert.match(res.body, /Connection Not Saved/);
+    assert.equal(session.workspaces.length, 1, 'new workspace rolled back');
+    assert.equal(session.workspaces.find(w => w.urlKey === NEW_KEY), undefined, 'no bound, ownerless workspace survives');
+    const row = await connectionStore.collection.findOne({ _id: CONN_ID });
+    assert.deepEqual(row.referents, [], 'referent removed by C2 compensation');
+    assert.ok(session.heldEntry, 'heldEntry kept for retry');
     const edges = await accountWorkspaceStore.collection.find({}).toArray();
-    assert.equal(edges.length, 1, 'the role-less edge insert landed');
-    assert.equal(edges[0].role, undefined, 'owner mark did not land');
+    assert.equal(edges.length, 1, 'the plain edge insert landed');
+    assert.equal(edges[0].role, undefined, 'never as an owner edge');
   });
 
   test('D11 off at mode=new POST: retryable page, zero writes', async () => {

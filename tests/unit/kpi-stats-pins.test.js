@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Pins for behaviour fixed by the LIN-3591 rebuild of lib/kpi-stats.js.
  *

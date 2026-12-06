@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Characterization of lib/follow-on-ratio.js over one fixed population (LIN-4519, P6 of LIN-4513).
  *

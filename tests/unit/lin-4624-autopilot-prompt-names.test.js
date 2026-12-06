@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-4624 (R1 of LIN-4617), finding-6dd81a65: the autopilot prompts teach the reports-to field's name, `reportsTo`.
 // Every autopilot kickoff shape, and the block the dispatch factory appends to a queued kickoff, tell the autopilot to
 // stamp its own id as `reportsTo` on every worker dispatch, so the run reconstructs as one session.

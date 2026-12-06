@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4538 (LIN-4529 P7a), finding-e035f93b: a question's standing is keyed by the asking run's LINEAGE, not its run id.
  *

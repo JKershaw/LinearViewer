@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4554 (LIN-4546 piece 6/7): the task page: the question once, records that read as a person would.
  *

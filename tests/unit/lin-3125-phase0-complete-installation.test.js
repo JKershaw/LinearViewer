@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3125 Phase 0 — one shared `completeAppInstallation` + provider-level
  * `fetchImpl` DI.

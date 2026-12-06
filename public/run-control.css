@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
 /*
  * The PromptSection run control and its prompt body (LIN-3975). The shared opened-task component (public/prompt-section.js)
  * is mounted on Home, Swipe and the task page, and this sheet holds the rules those mounts draw: the header and text of a

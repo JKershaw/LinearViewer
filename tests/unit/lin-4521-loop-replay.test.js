@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4521 (P8 of LIN-4513): the loop, replayed on the real records store. The Done-when is "a task can hand back from
  * close-out, get reviewed again, and finish at the reviewed head without getting stuck", and each piece is witnessed alone

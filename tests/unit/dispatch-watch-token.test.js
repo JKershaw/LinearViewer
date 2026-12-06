@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3812: the watch long-poll's change detector. `getItemWatchToken` reads scalars
  * only; the route re-reads the whole document plus lineage feedback only when the

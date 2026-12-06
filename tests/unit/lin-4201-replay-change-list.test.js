@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4201 (piece 4 of LIN-4195): the replay diff equals the change list, exactly.
  *

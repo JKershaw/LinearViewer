@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // The CLIs against a temp git repo built here: fixed dates, no network, nothing about this repo's numbers.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';

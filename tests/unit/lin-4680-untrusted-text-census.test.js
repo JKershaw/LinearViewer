@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4680: tracker text is framed as others' writing wherever it reaches an agent that holds a Harbour credential.
  *

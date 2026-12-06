@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3124 PR3 checkpoint E — the Jira OAuth add-source pick seam (D8 / D18,
  * revision 4b): T20 (a)-(k) and T21, each run for a single-site grant (the

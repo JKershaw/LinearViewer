@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3763: dark-theme native controls and bare links in the login/error shells.
  *

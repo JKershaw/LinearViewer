@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4620 (P1 of LIN-4617): the agreement fixture. For one set of runs, every surface reports the same
  * step state and run state for every delivery, and that state is the one the rule in

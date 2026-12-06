@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Ship Journey client (experimental, LIN-1675 P3/P5/P7/P8).
  *

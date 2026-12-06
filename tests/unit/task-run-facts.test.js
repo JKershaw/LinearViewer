@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3340 — `lib/task-run-facts.js`, the task-keyed `{ stopAt, variant }`
  * reader shared by the check route and the task-page loader.

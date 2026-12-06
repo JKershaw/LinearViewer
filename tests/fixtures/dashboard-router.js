@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The dashboard route fixture (LIN-4308): the helpers that drive `createDashboardRoutes` through its handlers. Only
  * helpers used by more than one suite live here; a helper one suite uses stays in that suite. (The rulings badge suite

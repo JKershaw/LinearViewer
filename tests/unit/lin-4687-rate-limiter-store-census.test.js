@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4687 (finding-b883452c): the census of `rateLimit(` sites.
  *

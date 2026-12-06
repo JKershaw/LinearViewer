@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4620 (P1 of LIN-4617): wakes carry their target's step id from creation, stored wakes are backfilled, and a
  * sibling's fan-out landing mid-recompute is healed by the compare-and-set.

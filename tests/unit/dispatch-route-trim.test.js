@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Route-level tests for PATCH /workspace/:urlKey/api/dispatch/:sessionId/trim
  * (LIN-2147, graceful trim).

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Line/byte budget guard for CLAUDE.md (LIN-2896).
  *

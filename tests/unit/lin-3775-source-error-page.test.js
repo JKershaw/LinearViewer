@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3775: the source-aware 503 page. Pure mapping (describeSourceFailure) and the
  * renderer (renderSourceErrorPage); the six server.js exits are covered in the

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Integration test: mock LLM responses → real recommendation path → real recursion
  * (LIN-327/329; one path since LIN-3300).

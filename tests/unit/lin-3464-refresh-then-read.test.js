@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3464 — refresh-then-read: a legacy workspace has ONE current token
  * (`accessToken`), so after a headless refresh every reader sees it.

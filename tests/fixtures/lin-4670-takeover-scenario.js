@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4670: the takeover scenarios (a fresh root run on a ticket overtakes older waits), as stored history rows, for
  * the replay of `selectSupersededCloses` (tests/unit/lineage-closure.test.js) and the backfill

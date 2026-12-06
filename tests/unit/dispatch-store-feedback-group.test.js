@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for LIN-1461: getItemStatus resolves a session's full feedback
  * across follow-up repoints via the durable runId (LIN-1341), not

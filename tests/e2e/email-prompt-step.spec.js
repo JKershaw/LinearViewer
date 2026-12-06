@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1892 S3 (G3) — the one-time, skippable provider-user email prompt.
  *

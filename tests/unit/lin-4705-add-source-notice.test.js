@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4705 (witness 6): after adding a tracker to a workspace, Sources says which act it was: "Added GitHub Issues to
  * Acme." A new workspace lands in that workspace instead (named in the rail) and shows no notice here. The words are

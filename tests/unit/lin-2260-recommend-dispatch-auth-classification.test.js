@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2260 — POST /api/proxy/recommend-and-dispatch collapsed a retryable
  * upstream Linear auth failure into an opaque, non-classified 500

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4617: the Runs page's Active-tab window becomes words in one place, `activeWindowWords` (lib/time-words.js), from the
  * server's `activeTabWindowMs`. The server-rendered first-paint hint and the client's rewrite of it both draw it, so neither

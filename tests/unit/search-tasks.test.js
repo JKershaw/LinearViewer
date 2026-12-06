@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4562: `searchTasks` (lib/home-rows.js), the search page's reader. It finds tasks in the workspace’s active projects: done work
  * and every project included, open first, then done (most recently finished first), each once, capped. LIN-4563 retired

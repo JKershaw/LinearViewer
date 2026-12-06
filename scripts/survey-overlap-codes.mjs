@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3179: merge the blind readers' codes for the overlap and value digests, compute their agreement (Cohen's kappa) and the tallies, and write docs/papers/harbour/step-overlap-codes.json.
 // Usage: node scripts/survey-overlap-codes.mjs [--codes data/survey-overlap/codes] [--out docs/papers/harbour/step-overlap-codes.json]
 // Reader A's files are A*.json and reader B's B*.json (each reader split across sessions); the value readers' are VA*.json and VB*.json.

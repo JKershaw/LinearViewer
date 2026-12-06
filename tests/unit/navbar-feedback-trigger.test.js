@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2298 — unit tests for the feedback trigger (`renderFeedbackTrigger`, lib/components/navbar.js) and, crucially, for
  * the GATE CONTRACT it shares with the widget mount (`renderFeedbackMount`, lib/components/footer.js).

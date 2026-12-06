@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4659 (LIN-1522 plan D4, witness W1): every compare-and-set on a stored
  * credential matches an opaque revision stamp, never a secret value, and is

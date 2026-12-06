@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4538 (LIN-4529 P7a): after this piece, nothing outside the ruling machinery and the old answer path imports the old
  * ruling modules. The witness the plan names: a search for imports of lib/unanswered-decisions.js and the three ruling stores

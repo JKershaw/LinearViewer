@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3833 step 1 (Q1), production wiring: the session lane settles the harness for a request that
  * names its opened-task `surface`, and for no other request.

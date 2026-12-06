@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3384 (LIN-2954 S1.5) AC 3 — census of every call site that can reach a
  * live bootstrap token.

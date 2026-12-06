@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Observation judge states (LIN-3983 PR 2). `obs-two-runs` seeds the set the ticket names: one run
 // waiting on a question record (so the waiting block shows its card), and one run still working.
 // Both the Runs view and the Rulings tab are shot from that one seed (the same urlKey, seeded once per

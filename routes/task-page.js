@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Task page routes (LIN-3329, Subtask B of LIN-3324).
  *

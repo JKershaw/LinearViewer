@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Unit tests for the read-only, workspace-scoped chat tool catalog (LIN-989).
 //
 // Run with: node --test tests/unit/chat-tools.test.js

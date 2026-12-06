@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3853: the pure part of the routing table — migration, the reverse projection the old
  * Settings sections read, the diff, and the census of which jobs the old forms reach.

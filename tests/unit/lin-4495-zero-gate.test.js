@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4495 (piece 4 of LIN-4491): the zero-gate witness. A task with one open finding to close-out is NOT ready
  * to close, the decision says why, and ending the finding clears readiness. Every reading that is not "read with

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-1503: handleUnauthorizedError's 401/403 gate was provider-blind
 // (`durableRecord?.refreshToken`, Linear-only) — a GitHub-family
 // workspace never has a durable record, so the gate always read false and fell

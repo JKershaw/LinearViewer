@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3952 items 4 and 9: a staged change stays in view. The pending bar is the one place a save is made, it carries
  * the count, the reason, Save and Discard, and it is sticky (public/settings.css). A staged row has a slot for its

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4016: the server's decision, as a client test's fixture. The browser reads `attempts` (`attemptSummaryOf`) and the
  * per-row record (`rowRecordOf`); a fixture that feeds it must carry what the server would send, so these helpers build

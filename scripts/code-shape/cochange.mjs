@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Change coupling (LIN-3860): which areas keep landing in the same change, from local git history only.
 // Usage: node cochange.mjs <repoDir> <commit> [--areas path] [--days 60]
 //        → JSON on stdout, one-line summary on stderr. No acorn needed.

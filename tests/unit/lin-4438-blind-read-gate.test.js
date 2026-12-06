@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4438 (piece 3 of LIN-4396): close-out waits on a recorded blind read.
  *

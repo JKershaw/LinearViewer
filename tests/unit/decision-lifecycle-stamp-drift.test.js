@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Decision-lifecycle stamp drift guard (LIN-2891/LIN-3037; re-pointed by LIN-4455).
  *

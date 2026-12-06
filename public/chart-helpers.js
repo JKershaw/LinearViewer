@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Shared chart helpers (LIN-3710): a classic browser script, loaded before the
  * page script that uses it, exposing one global with three functions.

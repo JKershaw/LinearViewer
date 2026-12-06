@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4541 (LIN-4529 P7b-2): the ruling predicate, the old ruling stores, answers as comments and the DECISION: feedback
  * path are gone, and no code reads the old ruling collections. A question is a question record and its answer a decision

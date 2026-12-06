@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/account-session.js's `establishAccount` (LIN-1329, Phase C
  * of LIN-1326) — the single seam every sign-in path converges on.

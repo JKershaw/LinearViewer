@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3692 (for LIN-3643): HSTS and a no-store default for every response
  * that sets no Cache-Control of its own.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4168 census: every in-memory container that could hold per-key state is classified, so a holder added later cannot
  * slip past the one per-key reset.

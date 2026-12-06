@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3962: the one decision panel (lib/components/decision-panel.js). Server-rendered, pure, and holding
  * nothing specific to Models or Home: it takes a job's numbers, the choices and the current value, and writes

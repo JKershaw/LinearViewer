@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // =============================================================================
 // Session-auth durable-comment route (LIN-2154)
 //   POST /workspace/:urlKey/api/comments/:issueId

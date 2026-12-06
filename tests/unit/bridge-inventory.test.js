@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4471, LIN-4463 piece 5: the bridge inventory over the real repo, and the same checks on synthetic inputs, so the
  * check can fail. The bridge is at zero: the CostFormat shim (public/cost-format-global.js) and its witness loader

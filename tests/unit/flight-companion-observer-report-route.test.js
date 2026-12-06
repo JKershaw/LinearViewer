@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Route-level tests for the LIN-2395 read-only observer report panel on the
  * Flight Companion page (routes/flight-companion.js + lib/render-flight-companion.js).

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3890 outcome 1: every area except Models is built from the shared rows. The old builders
 // (the tree/node/line/field markup, the provider form, the `field` value spans) are gone from every
 // non-Models area, so no area can render two row vocabularies again.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3182: what each wake-charging rule (child named, session entered, lineage spread, pooled) does to dispatches per correct change, by block and repo, and how noisy each rule's per-change series is.
 // Usage: node scripts/survey-landing-charge.mjs [--runner data/survey-doubling/runner.json] [--scorecard data/survey/scorecard.json] [--tracker data/survey/reliability-tracker.json] [--out data/survey/landing-charge.json]
 // Reads three git-ignored snapshots: survey-doubling-runner.mjs's per-item census of the runner's logs, survey-scorecard.mjs's changes and

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3124 PR3 — T17: the `scope ?? token` invariant over every arm output and
  * at all 6 substitution/fingerprint sites, plus routes/proxy.js.

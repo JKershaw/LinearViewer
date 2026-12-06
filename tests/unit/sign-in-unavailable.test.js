@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3980 outcome 7: an unconfigured sign-in door shows a plain sentence and a
  * way back. The unset environment-variable names go to the server log, never

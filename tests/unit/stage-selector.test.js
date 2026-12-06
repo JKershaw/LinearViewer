@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3300: the stage selector decides from rules, options and only the context it needs.
  *

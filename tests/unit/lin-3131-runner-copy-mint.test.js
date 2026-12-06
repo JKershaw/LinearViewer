@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3131 S2b.2 — the owner-checked `runner: true` copy mint on
  * `POST /workspace/:urlKey/api/proxy/tokens`.

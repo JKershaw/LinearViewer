@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4493 (piece 2): the records routes, `/api/proxy/records` and `/api/proxy/tasks/:id/records`.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4243: Home's placement follows a change of the Waiting set. This file is the policy, so it runs without a browser:
  * when the merged Waiting key set changes, read the Home document once, unless the reader has something open that a swap

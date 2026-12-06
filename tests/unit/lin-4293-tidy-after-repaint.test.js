@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4293: the two witnesses the tidy-after of public/prompt-section.js needs, on the shared fake DOM.
  *

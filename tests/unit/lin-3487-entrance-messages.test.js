@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3487 — route-level pins for entrance messages that no unit test reached
  * before the entrances started reading the declared rules (lib/dispatch-fields.js,

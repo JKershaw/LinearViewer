@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3189: what the originals' sessions spent their turns on — tracker calls, git remote / PR / CI, waiting, code work — so the lean replay's cost gap can be split into skipped chores and lighter work.
 // Usage: node scripts/survey-replay-chores.mjs [--selection data/survey-replay/selection.json] [--costmix data/survey-replay/costmix-tokens.json] [--projects ~/.claude/projects] [--out data/survey-replay/chores.json]
 // Each assistant message id counts once, weighted as survey-costmix-tokens.mjs weights it, and is charged to the action its tool calls

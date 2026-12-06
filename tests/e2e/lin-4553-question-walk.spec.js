@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4553 (LIN-4546 piece 5): this piece's surfaces with questions as long as real ones (several hundred words with lists, three
  * or four options that are each a long sentence; lib/sample-data/question-workload.js), at 1280px and 390px:

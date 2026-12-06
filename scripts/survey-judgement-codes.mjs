@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3177: merge both readers' per-ticket codes into the committed codes file, checking every field against the codebook's vocabulary.
 // Usage: node scripts/survey-judgement-codes.mjs [--a data/survey-judgement/codes-A] [--b data/survey-judgement/codes-B] [--sample data/survey-judgement/sample.json] [--out docs/papers/harbour/where-judgement-happens-codes.json]
 // Reader A coded every sampled ticket; reader B coded a systematic sub-sample of ten (every third-or-fourth of the drawn order),

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4676 — Jira text gets past the /t/ secret masker, and share links never expire.
  *

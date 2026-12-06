@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Rung-7 replay AI-path coverage (LIN-3880).
  *

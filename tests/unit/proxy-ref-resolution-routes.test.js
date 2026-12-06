@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-556 — route-level proof that the proxy write paths resolve LLM-friendly and
  * provider-namespaced references to native ids before mutating, while existing

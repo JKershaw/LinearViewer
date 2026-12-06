@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for LIN-2079 (S7, Option A minimum): `listHistory`'s store-side
  * `{ status, silentSince }` age-of-ACTIVITY predicate.

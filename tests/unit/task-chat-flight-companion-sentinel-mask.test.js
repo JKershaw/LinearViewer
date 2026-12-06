@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2437 (A.11) — Flight Companion sessions save transcripts through Task
  * Chat's existing saved-chat CRUD endpoint under the sentinel task identifier

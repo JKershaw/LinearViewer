@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1980 — pins that all 10 `resolveWorkspaceAccess`-consuming surfaces in
  * routes/proxy.js stamp `req.resolvedCredentialFingerprint` before any other

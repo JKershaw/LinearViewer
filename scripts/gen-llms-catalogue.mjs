@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Writes the prompt catalogue section of public/llms.txt from the stage-kind records (LIN-4467).
  *

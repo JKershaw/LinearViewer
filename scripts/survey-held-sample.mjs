@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3176: draw a systematic sample of September wakes into held supervisors that acted (wrote, pushed, edited or dispatched) and write one card per wake for blind coding of what the decision used and where each fact lived.
 // Usage: node scripts/survey-held-sample.mjs [--per-layer 12] [--projects ~/.claude/projects] [--in data/survey-held/held.jsonl] [--out data/survey-held/cards]
 // Population: every delivery into a Runner, leg, stepper or ticket autopilot after its own task arrived, dated 1–30 September, that is

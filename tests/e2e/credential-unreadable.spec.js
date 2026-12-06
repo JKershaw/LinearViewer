@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import { test, expect } from '../fixtures/test-base.js';
 import { createSession } from '../helpers.js';
 import { defaultJiraSeed, JIRA_WORKSPACE_URL_KEY } from '../fixtures/jira-harness.js';

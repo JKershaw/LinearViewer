@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Route tests for the effort read-out (LIN-2641), on records (LIN-4519): the gate verdicts and the plan facts come from the
  * records store, and the route asks no provider for comments. Hermetic: the store is a fixture object exposing only the

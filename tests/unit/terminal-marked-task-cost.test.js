@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/terminal-marked-task-cost.js (LIN-1957, Session 1 of LIN-1625)
  *

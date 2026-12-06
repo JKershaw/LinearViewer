@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4115 (UI round 3 · S3d): source scan for the two Home producers.
  *

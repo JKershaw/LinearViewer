@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3179: choose which tickets to fetch: the four-step census (research, plan, plan-review and implementation sessions on disk), the tickets with coded real review faults or real plan-review finds, a trend sample of Done tickets by start half-month since 20 June, and split parents with their children; writes the id list and the strata.
 // Usage: node scripts/survey-overlap-select.mjs [--per-bin 10] [--out data/survey-overlap/select.json]
 // Needs data/survey-overlap/transcripts.json, data/survey-overlap/proxy.json (with --list) and data/survey-doubling/runner.json.

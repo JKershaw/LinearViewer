@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * One-time operator repair (LIN-2233, L2.3 of the LIN-2231 design).
  *

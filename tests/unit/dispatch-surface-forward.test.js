@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2944 P1 — the dispatch `surface` handover (LIN-2944 comment d610edd0).
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The Proxy page's prompt controls and output exactly as the page draws them (LIN-4308, from LIN-4296): cut from
  * `lib/render-proxy.js`'s own output, so the scope select's options and the element ids are production's, not retyped.

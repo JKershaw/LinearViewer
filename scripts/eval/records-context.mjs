@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4518 (finding-004175cc): the records context the dense sweep hands each bundle, read through the production readers.
  *

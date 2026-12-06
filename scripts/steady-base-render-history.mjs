@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3143: run steady-base-render.mjs against the last first-parent commit of each month, each in a throwaway git worktree that borrows this checkout's node_modules.
 // Usage: node scripts/steady-base-render-history.mjs [rev=HEAD] [--json]
 import { execFileSync } from 'child_process';

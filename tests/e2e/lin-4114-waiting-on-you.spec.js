@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4114 — Home's "Waiting on you" section, end to end through the local harness.
  *

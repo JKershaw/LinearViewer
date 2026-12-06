@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4382 (piece 4 of LIN-4349): Autopilot's order is written once, with `landed` ranked
  * under real work.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/periodical-runs.js's `foldPeriodicalRuns` (LIN-1827,
  * sub-ticket of LIN-373 Approach C). Two layers, per the plan's test

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3130 S2a — the real-MongoDB semantics pin for the ownership filter
  * `{ takenByTokenId: null }`.

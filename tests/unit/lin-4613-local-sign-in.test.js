@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4613: local sign-in (`HARBOUR_SIGN_IN=local`, lib/local-sign-in.js), the way `npx @jkershaw/harbour` signs its
  * one person in. Unit witnesses for the policy, the request guard, the automatic sign-in over real stores, and the

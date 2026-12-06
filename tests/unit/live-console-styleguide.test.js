@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3977: the Live Console's shared decisions are written down and shown on /styleguide.
  * Each piece has the same five anatomy fields the other pieces carry, so a reader can compare them.

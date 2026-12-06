@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3098 S4 — the runner setup page, `GET /workspace/:urlKey/runner`
  * (routes/runner-setup.js, lib/render-runner-setup.js).

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The census scan for the per-key reset (LIN-4168). Finds the in-memory containers that could hold per-key state, so
  * tests/unit/key-state-census.test.js can require every one to be classified.

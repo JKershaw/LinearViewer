@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4558: a run parked on a child says what it waits on, and its lane stays on Live Console.
  *

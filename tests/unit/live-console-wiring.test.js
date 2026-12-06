@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit coverage for the Live Console experimental-view wiring + page renderer
  * (LIN-1436).

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit coverage for the recommend AI-mock helpers (LIN-405).
  *

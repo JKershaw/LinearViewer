@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Regenerate the checked-in router-prompt byte snapshots (LIN-3304, addendum 1).
  *

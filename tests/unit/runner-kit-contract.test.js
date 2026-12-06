@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3451 — the runner kit against the cross-repo contract table
  * (`lib/runner-kit/contract.json`).

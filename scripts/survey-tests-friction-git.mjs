@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3151: pin friction from git: non-merge commits whose test edits are literal-only (or a count bump), and merged PRs split into production / test / docs lines with the test lines split into pin edits, new tests and the rest.
 // Usage: node scripts/survey-tests-friction-git.mjs [--since 2026-06-01] [--sd ../simple-dispatcher] [--out data/survey-tests/friction.json]
 // Path classes are survey-effort-git.mjs's (copied, so the numbers compare), plus Harbour's prompt text from survey-growth-git.mjs,

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4113 evidence maker: Home's desk (Running and recently moved, then Up next), for a runner owner and a new user
  * without a runner, at 1280px and 390px, light and dark. A twelfth shot seeds more than ten recent rows, so the recent

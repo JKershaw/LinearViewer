@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4471: the import layout of `public/` (the relative-specifier scheme that makes a page module importable in the
  * browser and in Node). Every import in a `public/` module is a flat `./x.js` sibling or an allow-listed `../lib/x.js`

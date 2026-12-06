@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2933 committed cross-seam witness (approved plan step 7 — the
  * research's scratch harness, comment `22a3db2b` §2, made permanent).

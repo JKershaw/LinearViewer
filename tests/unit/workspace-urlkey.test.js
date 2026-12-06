@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3382: the one-rule resolver, over fake stores with the REAL holder finder.
  * The key is a pure function of the provider's stable id; the resolver is

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * scripts/transcript-spend.mjs  (LIN-1235, Track B / D3)
  *

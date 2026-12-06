@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4561 census: the runner kit posts a run's words only through its keyed sender.
  *

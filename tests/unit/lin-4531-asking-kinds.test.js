@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4531 (LIN-4529 plan D2, John's ruling 23 Nov on question-6a487149): every dispatch kind that asks in production either
  * starts a run, or inherits the run it resumes, or has a line in docs/plans/survey/integration/design.md §11 saying why not.

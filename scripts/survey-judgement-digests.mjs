@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3177: one reading digest per sampled ticket (every session cycle on it, labelled, with role, tier, cost, what it did and wrote; its comments; its commits in both repos), plus a machine-readable cycle table for the cost analysis.
 // Usage: node scripts/survey-judgement-digests.mjs [--sample data/survey-judgement/sample.json] [--issues data/survey-judgement/issues.json] [--wake data/survey-wake] [--runner data/survey-doubling/runner.json] [--projects ~/.claude/projects] [--sd ../simple-dispatcher] [--out data/survey-judgement]
 // Run survey-wake-extract.mjs, survey-doubling-runner.mjs, survey-judgement-sample.mjs and survey-judgement-fetch.mjs first. A cycle is

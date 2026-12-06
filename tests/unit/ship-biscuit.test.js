@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/ship-biscuit.js — the deterministic Ship's Biscuit edition
  * model (LIN-818, V1).

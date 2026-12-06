@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3854: the proxy model-routing routes (routes/proxy-model-routing.js), driven through
  * the real composed proxy router over a real ModelRoutingStore and WorkspacePreferencesStore.

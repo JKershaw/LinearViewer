@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4119 (S3a-2, beat 2): one control line per project, and Add task in the project header.
  *

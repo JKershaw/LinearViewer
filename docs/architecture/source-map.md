@@ -401,6 +401,7 @@ public/
   common-actions.css   Shared action/button styles
   feedback-widget.js / feedback-widget.css  Feedback widget (save/triage/autopilot actions; its mount is footer.js `renderFeedbackMount`, drawn by the frame, and its trigger sits at the rail's foot; LIN-635/704/918, LIN-2298)
   llms.txt             AI agent guidance (DOM selectors, navigation patterns)
+  fonts/               Self-hosted woff2 subsets (Inter, JetBrains Mono, IBM Plex Mono, Libre Caslon Display, Spectral), each OFL-1.1; the two Plex files are IBM's own Latin1 splits, unmodified, because IBM reserves the name "Plex" (a re-subset fails tests/unit/licence.test.js); fonts/OFL.txt carries their notices and the licence text, which they must ship with (LIN-1651; tests/unit/licence.test.js fails for a family without its notice)
   (marked.min.js, purify.min.js, chart.umd.min.js are no longer files here:
    lib/vendor-assets.js serves them from node_modules at the same URLs, LIN-3787)
   audit.css / audit.js          Operator dashboard

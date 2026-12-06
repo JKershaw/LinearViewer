@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * A raw HTTP/1.0 request with no Host header, through a real Express app on a
  * loopback socket (LIN-3931). HTTP/1.1 requires Host, and Node answers a Host-less

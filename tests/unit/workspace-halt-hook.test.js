@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3846: the halt store's change hook. Every halt writer is logged at the store, so the
  * log never misses a change; a hook failure never fails a stop; Undo (`quiet`) is not

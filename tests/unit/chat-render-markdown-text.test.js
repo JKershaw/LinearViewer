@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2670 — unit tests for `window.ChatUI.renderMarkdownText(el, rawText)`
  * (public/chat.js), the shared done-frame Markdown swap helper.

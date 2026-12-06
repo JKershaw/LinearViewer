@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3632: scripts/drop-funnel-events-collection.mjs, the count-first drop of
  * the retired `funnel-events` collection (LIN-3500). Real MangoDB tmpdir for the

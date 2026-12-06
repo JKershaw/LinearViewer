@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2351 — every proxy provider error was reported as "Linear API request
  * failed", whatever the actual provider. `graphqlErrorDetail()` (routes/proxy.js)

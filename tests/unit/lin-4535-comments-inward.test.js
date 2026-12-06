@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4535 (P5, plan D4, D5 and the ender), LIN-4548: a comment's author is decided once, in one of two places (the seam,
  * from the credential, for a comment Harbour posts; the ingest, from the tracker's author id, for one typed in the tracker),

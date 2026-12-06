@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3962: GET /workspace/:urlKey/api/dispatch/decision-panel, the owner-only read Home's Change panel calls
  * when it opens. It returns the shared panel's HTML and the job's numbers, priced from the same history read

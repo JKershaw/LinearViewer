@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Dropped-reference retention check (LIN-3829). Reads git objects only.
 // Usage: node retention.mjs <repoDir> <baseCommit> <headCommit> [--include rx] [--exclude rx]   → JSON on stdout, summary on stderr
 // Report only: exit 0 whatever the list holds. Exit 2 means a usage error or a missing acorn.

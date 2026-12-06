@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Flight Companion client (experimental, LIN-751 Phase A §A.8).
  *

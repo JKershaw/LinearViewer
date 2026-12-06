@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4700 (piece 1 of LIN-4652, D2 of plan-38a81de8): a removed edge counts for the edge's six other readers exactly
  * as a live one does.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4494 (piece 3): a signed-in person's record writes from the task page, through the session (no token).
  *

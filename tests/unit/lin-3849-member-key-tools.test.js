@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3849 — key tools have no switch, and keys belong to the workspace.
  *

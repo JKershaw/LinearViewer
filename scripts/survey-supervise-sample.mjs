@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3150: draw the systematic sample of supervisor steps that two coders hand-code blind (class, and mechanical or judgement), as readable cards.
 // Usage: node scripts/survey-supervise-sample.mjs [--per 50] [--wake 20] [--dir data/survey-supervise]
 // Per layer, steps are ordered by session start then step number and every k-th is taken from a fixed offset (k = floor(n / per), offset floor(k/2)).

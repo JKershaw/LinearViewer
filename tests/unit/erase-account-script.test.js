@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3423: scripts/erase-account.mjs, the thin CLI over lib/account-erasure.js.
  * Dry run is the default, `--execute` needs `--confirm <planId>`, importing the

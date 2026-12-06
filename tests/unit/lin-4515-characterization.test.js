@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4515 (P2) characterization: the behaviour of the code P2 touches that must not change. Written before the change,
  * so these pass on main; a failure after the change is a behaviour change that needs a reason, not a test to update.

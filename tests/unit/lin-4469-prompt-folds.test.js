@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4469 (piece 5 of LIN-4448): the prompt folds, one re-pin. Two things are pinned here.
  *

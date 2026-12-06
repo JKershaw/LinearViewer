@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Runner setup page route (LIN-3098 S4): the UI mint, reachable from
  * "○ set up ›", "run on my machine ›" beside the ladder, and the Dispatch

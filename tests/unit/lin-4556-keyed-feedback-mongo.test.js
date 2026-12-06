@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4556 — the keyed feedback append, witnessed on a real MongoDB.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3189: the pre-registered selection for the small-work replay — small, low-risk Done changes merged 1 Aug–24 Sep in both repos, a systematic sample stratified by repo plus every replayable change with a known escape or named fix.
 // Usage: node scripts/survey-replay-select.mjs [--scorecard data/survey/scorecard.json] [--features data/survey-replay/features.json] [--tracker data/survey/reliability-tracker.json] [--sd ../simple-dispatcher] [--state ~/development/simple-dispatcher/state] [--projects ~/.claude/projects] [--out data/survey-replay/selection.json]
 // Committed with the pre-registration, before any replay. Eligible: Done in the scorecard (cut 30 Sep); last merge 1 Aug–24 Sep (the

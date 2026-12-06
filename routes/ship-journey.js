@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Ship Journey routes — the experimental animated journey map (LIN-1675 P3).
  *

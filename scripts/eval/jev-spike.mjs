@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Jev spike — can TypeSafe's System One decision model do Harbour's yes/no and pick-one gates?
  *

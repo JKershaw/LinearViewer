@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4377 / LIN-4383: characterization of the held-wake step's behaviours that no
  * other test pinned, captured on the code before the outcome-wake rewrite moved from

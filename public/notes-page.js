@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4708 (LIN-4706 piece 1 of 2): the Notes page, the browser half (lib/render-notes-page.js is the markup).
  *

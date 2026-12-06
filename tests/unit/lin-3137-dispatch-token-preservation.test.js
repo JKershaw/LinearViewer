@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3137 J5 — preservation + source pins for the owner-only dispatch-token
  * mint gate.

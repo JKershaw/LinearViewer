@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3975 (PR 3, the shared guard F3): a chat proposal is for the run the turn is about, and nothing else.
  *

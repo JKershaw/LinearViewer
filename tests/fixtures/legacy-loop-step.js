@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4623: a hand-built loop written in the per-row words the Loop builder used to derive (`terminalStatus`,
  * `terminalCompletedAt`, `agentState`, `wakeMarker`, plus the row's stamp), as the loop a run read gives: the step view

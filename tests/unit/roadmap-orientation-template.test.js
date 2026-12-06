@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Tests for the roadmap orientation prompt template (LIN-300, Step 1).
  *

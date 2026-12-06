@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3154: draw a fresh sample of supervisor steps with probability proportional to weighted tokens, for a blind recode.
 // Usage: node scripts/survey-supervise-pps.mjs [--n 160] [--start 0.37] [--dir data/survey-supervise] [--out data/survey-supervise/pps]
 // Systematic PPS over the census ordered by session start then step, skipping the 220 steps what-supervisors-do-codes.json already

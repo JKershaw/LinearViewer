@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3688: POST /workspace/:urlKey/api/roadmap/generate resolves the body's
  * `team` against the workspace's team list (`matchTeamId`, LIN-2025) and must

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1887 Step 4/5 — the Jira 3LO routes, driven end to end through a real
  * Express app with only the network faked.

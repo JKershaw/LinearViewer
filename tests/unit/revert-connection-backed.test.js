@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3124 PR3 checkpoint F (T28): scripts/revert-connection-backed.js — the
  * named rollback (D11). Dry run by default, idempotent, never deletes, and a

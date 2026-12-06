@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4103 beat 3 — the rulings badge paints the page's own workspace number, from the real route's JSON (LIN-4308).
  *

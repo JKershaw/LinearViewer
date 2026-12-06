@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Ownership across an account merge (LIN-1892 S1, D5).
  *

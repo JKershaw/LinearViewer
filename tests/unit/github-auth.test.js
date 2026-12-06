@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for the GitHub OAuth consumer of the LIN-562 binding seam (LIN-541).
  *

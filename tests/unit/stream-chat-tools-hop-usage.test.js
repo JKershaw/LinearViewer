@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-2705: streamChatWithTools reports each model hop's usage on the stream, so a
 // tool-using turn's cost can be the sum of every hop, not just the final call.
 import { test, describe, beforeEach, afterEach, mock } from 'node:test';

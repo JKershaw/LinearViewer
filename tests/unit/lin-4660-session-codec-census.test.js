@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4660 (LIN-1522 piece 2, plan D5, witness W2): every read and every write of a `sessions` row goes through the
  * session codec (lib/session-codec.js). Session secrets are encrypted there, in one place (LIN-4662): a raw reader

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3975 (PR 2): every attempt on the task page links to its run page, and an attempt the run page cannot
  * resolve says so instead of linking to a 404.

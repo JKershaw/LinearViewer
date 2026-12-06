@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2975 — GET /api/proxy/dispatch (list) must carry sessionId/maxTasks.
  *

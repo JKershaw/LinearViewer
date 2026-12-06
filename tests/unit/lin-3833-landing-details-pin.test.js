@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3833 step 3, the C14 pin: `renderDetailsContent` on its `isLanding` branch (render.js, the inline
  * call in renderNodeHtml) keeps today's markup byte for byte. That branch has no production caller since

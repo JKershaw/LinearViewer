@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3149: the reliability baseline — escaped defects per 100 merged PRs by month and repo, routed vs escaped, by ticket size and process depth, plus the git-side series — from the two caches and the committed Bug verdicts.
 // Usage: node scripts/survey-reliability.mjs [--github data/survey/reliability-github.json] [--tracker data/survey/reliability-tracker.json] [--depth data/survey/reliability-depth.json] [--verdicts docs/papers/harbour/reliability-baseline-defects.json] [--blockers docs/papers/harbour/reliability-baseline-review-blockers.json] [--json]
 import { readFileSync, existsSync, readdirSync } from 'fs';

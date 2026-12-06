@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3601 — the proxy-grant sweep (replaces the exact `createDispatchItem` /
  * `expandCascadeAborts` counts in lin-3136-enqueue-census for the proxy entrances).

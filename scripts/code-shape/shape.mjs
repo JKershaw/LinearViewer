@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Code-shape facts for every in-scope file of one commit (LIN-3628). Reads git objects only.
 // Usage: node shape.mjs <repoDir> <commit> [--areas path] [--include rx] [--exclude rx] [--functions]
 //   → JSON on stdout, one summary line on stderr. --functions keeps per-function rows (large).

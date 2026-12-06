@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The entrance census for the dispatch seat's issue access (moved from the first-dispatch seal's tests when LIN-4502
  * retired the seal). Every caller of `createDispatchItem` in lib/ and routes/, and every `enqueueRow` lane in

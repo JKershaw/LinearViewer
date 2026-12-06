@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Move probe (LIN-3861): which tests depend on WHERE the workspace-API routes sit rather than on what they do?
 // Usage: node tests/probes/move-probe.mjs <repo> <commit> --variant flat|nested|all-unit
 //        [--factory name] [--node-modules dir] [--test-cmd '<cmd>'] [--timeout ms] [--trace] [--keep]

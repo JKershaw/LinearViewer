@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1118 close-out — the COMPOSED seam: a relaxed `sessionId` accepted at the
  * dispatch ingress, stored verbatim, then rendered into the session page's

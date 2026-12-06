@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3689 — the workspace KPIs page renderer.
  * Run with: node --test tests/unit/render-workspace-kpis.test.js

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2670 — unit tests for `window.renderMarkdown`'s `keepWholeFence`
  * opt-out (public/common.js), the finding-1 ruling from the plan review.

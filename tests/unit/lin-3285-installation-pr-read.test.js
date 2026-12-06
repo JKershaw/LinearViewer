@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3285: a Linear- or Jira-bound workspace reads PR state with the workspace
 // OWNER's GitHub App installation token, only when the installation covering the
 // PR's repo is one of the owner's own. Everything else stays anonymous.

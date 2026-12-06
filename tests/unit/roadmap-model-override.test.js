@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-819: roadmap generation may carry a per-request model override so a user
 // can pick a stronger model for a single reading without changing the
 // workspace-wide default. resolveRoadmapModelOverride is the pure policy seam

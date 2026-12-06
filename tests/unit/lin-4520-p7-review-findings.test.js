@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-4520 (P7 of LIN-4513): the review's findings on PR #2495, each pinned by a test that fails on the code the review saw.
 //
 //   e79dcdd5  headMovedFor has no comment branch; the evidence box's "Now" row reads the same per-PR rule as close-out.

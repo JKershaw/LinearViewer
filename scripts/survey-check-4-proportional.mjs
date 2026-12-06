@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3171: the independent check of proportional-process-backtest.md (LIN-3166). Each subcommand prints one of the check's tables.
 // Usage (from the repo root, after the paper's own scripts have filled data/survey-proportional/, data/survey/ and data/survey-effort/):
 //   node scripts/survey-check-4-proportional.mjs shares    # light share by count, by effort covered, and a coverage-adjusted share of hours

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3855: the Settings › Models page's writes (routes/settings-model.js), through the store.
  *

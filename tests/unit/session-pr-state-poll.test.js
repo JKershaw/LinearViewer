@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3251 (LIN-2948 S1b) beat 3 — the session page's PR-state client poll.
  *

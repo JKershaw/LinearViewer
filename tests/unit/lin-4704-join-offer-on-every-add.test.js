@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4704: adding a Jira (or GitHub) account that belongs to another of your Harbour accounts offers to join them,
  * and the join can be accepted by someone who signed in more than ten minutes ago.

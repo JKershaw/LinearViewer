@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3292: every format the stage contract asks for is one a real reader
  * parses. Each test writes the format exactly as the contract words it and runs

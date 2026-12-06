@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3177: fetch each sampled ticket's full record (state, parent, comments) over the local workspace proxy into a git-ignored cache, paced at one call per 8 s.
 // Usage: node scripts/survey-judgement-fetch.mjs [--sample data/survey-judgement/sample.json] [--cache data/survey-judgement/issues.json] [--ids LIN-1,LIN-2]
 // The pace keeps this survey within its share of the proxy's limit (eight a minute, shared with five sibling papers and a live passage).

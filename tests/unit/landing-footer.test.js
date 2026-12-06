@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3980 outcome 6, as LIN-4568 (LIN-4342 piece 7) left it: the landing draws the footer every page shares
  * (renderFrameFooter, lib/components/frame.js), so a visitor on `/` meets the same Library, Templates, Privacy, Terms and

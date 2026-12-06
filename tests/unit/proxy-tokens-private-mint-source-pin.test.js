@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3129 S1 step 2 — structural source pins for the private mint seam.
  *

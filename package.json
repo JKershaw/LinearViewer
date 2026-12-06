@@ -1,6 +1,7 @@
 {
   "name": "@jkershaw/harbour",
   "version": "0.2.0",
+  "license": "AGPL-3.0-or-later",
   "description": "Harbour: a control plane for AI-augmented software development. npx @jkershaw/harbour starts a signed-in Harbour on your machine.",
   "bin": {
     "harbour": "bin/harbour.js"

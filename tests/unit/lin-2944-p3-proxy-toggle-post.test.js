@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2944 P3 (review a6be902a R1 + R2) — the client toggle write and the 429
  * copy fallback, exercised against the SHIPPED `public/common.js` in a vm

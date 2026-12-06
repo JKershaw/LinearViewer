@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4467 witness: what every stage kind renders, and what the per-kind tables say. Renders are hashes; the tables are
  * their text (LIN-4470), so a change to one shows in the fixture's diff.

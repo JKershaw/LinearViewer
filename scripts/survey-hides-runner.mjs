@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3188: The runner's own record of failures across sessions: failed feedback posts, stall-failsafe and watchdog fires (with the silence before each), and its in-code detectors' firing counts, by month.
 // Usage: node scripts/survey-hides-runner.mjs [--state ~/development/simple-dispatcher/state] [--out data/survey-hides]
 // Reads simple-dispatcher's state directory read-only: oplog.jsonl (JSONL, from 12 July; `ts` on every line) and the

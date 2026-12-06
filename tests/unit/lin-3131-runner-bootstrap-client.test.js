@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3131 S2b.3 — `ProxyToggle.getRunnerBootstrap` and its error-copy map.
  *

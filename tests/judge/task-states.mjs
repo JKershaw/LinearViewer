@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3975: the task page's states, for the visual replay judge. Each state is one owner, member, guest or runner-less
 // view of one task (`LOCAL-JT1`) in its own workspace (its own urlKey), since a runner token, an ownership edge and a
 // share are all per workspace. The sessions are real dispatch rows driven through the consumer take + feedback flow,

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Public /kpis page script (rebuilt in LIN-3703; chart code moved to the shared
  * public/chart-helpers.js in LIN-3710, which loads before this file).

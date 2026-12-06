@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-263 spike 5c — test the PRODUCTION STREAMING path (the UI's actual code path).
  *

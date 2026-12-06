@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/close-out-events-store.js (LIN-3248, P3 of LIN-2949; S16).
  *

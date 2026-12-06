@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-650 (parent LIN-612, slice 2/4) — Consumer image byte-relay.
  *

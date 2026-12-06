@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1892 S2 items 6, 11, 13: the account home (`GET /account`), the account
  * page for every signed-in session since LIN-4701, and the N1 redirect that

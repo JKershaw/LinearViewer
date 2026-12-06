@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3129 S1 step 1 — the shared proxy scope/grant vocabulary (lib/proxy-scopes.js).
  *

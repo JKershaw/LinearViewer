@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4623 (P4 of LIN-4617): the liveness detectors' wait state (`computeWait`, lib/liveness-detectors.js) honours the
  * closed stamp.

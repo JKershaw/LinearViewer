@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3329 — owner golden for the task page (`lib/render-task-page.js`).
  *

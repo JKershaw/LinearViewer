@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4080 review ledger item 2 — a follow-up into a stopped run through `enqueueFollowUp`
  * (Flight Companion approve-follow-up, run-proposal Apply, ci-wake-sweep) is the plain 409

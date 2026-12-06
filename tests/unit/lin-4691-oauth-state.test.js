@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4691 (piece 1 of LIN-4681) — one OAuth state for the Jira, Linear and GitHub sign-ins (lib/oauth-state.js):
  * checked FIRST (before any provider `?error=` text), consumed AT the check (pass or fail), expired 30 minutes after
