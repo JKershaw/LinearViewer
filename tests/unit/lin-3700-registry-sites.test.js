@@ -575,8 +575,9 @@ describe('completeness guard', () => {
       checked.push(file);
       assert.equal(count(text, /\bawait recordWorkspace\(/g), binds, `${file}: ${binds} bind call(s) need as many recordWorkspace calls`);
     }
+    // LIN-4758: lib/account-workspace-restore.js, the reconcile's bind of a session workspace with no edge at all.
     assert.deepEqual(checked.sort(), [
-      'lib/github-install-flow.js', 'lib/pat-session.js', 'routes/account-merge.js', 'routes/auth.js',
+      'lib/account-workspace-restore.js', 'lib/github-install-flow.js', 'lib/pat-session.js', 'routes/account-merge.js', 'routes/auth.js',
       'routes/held-connection.js', 'routes/jira-auth.js', 'routes/workspace.js'
     ]);
   });

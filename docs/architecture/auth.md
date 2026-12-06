@@ -412,7 +412,15 @@ the middleware runs right after the session, never blocks the request, and logs 
   the token per request) or a local one. An entry the account marks removed is dropped
   (`removeWorkspace(..., 'removed')`), but only an entry that does not count against the cap: a
   session-only entry carrying its own credential is never judged by the account, and an entry with
-  no edge at all is kept (edges are written best-effort). PAT sessions are not reconciled.
+  no edge at all is never dropped. PAT sessions are not reconciled.
+- **What it binds (LIN-4758).** After the drops, a workspace the session holds that has no edge
+  document of any kind, anyone's, edges marked removed included (`listWorkspacesWithNoEdge`, the
+  store's first-edge rule), is bound to the viewer through `bindAccountToWorkspace`, so the viewer
+  is its first binder and so its owner, as at sign-in. One query covers every such entry, and only
+  entries the group holds no edge for are asked about. Each bind records its registry row
+  (`recordWorkspace`). A failed read or bind is logged and skipped, and one count line `healed=N` is
+  logged when there was any such workspace. A workspace that has edges, none of them the owner, is
+  never bound or given an owner here (see Workspace ownership below).
 - **Reconnect.** A live edge with no Connection naming it (revoked and released, or from before
   Connections), or no registry row, is a Reconnect line on `/account`, never a session entry. It
   offers the provider's add-source sign-in and Dismiss, which marks the edge removed for the group and, as `POST /workspace/:urlKey/remove` does, evicts and deletes the owner credentials, revokes the proxy tokens, Simple Dispatcher keys and share links made for it, and releases its Connection referent (a GitHub Connection is retained, D13).
@@ -442,14 +450,29 @@ the middleware runs right after the session, never blocks the request, and logs 
 ### Workspace ownership (LIN-1892)
 
 A workspace's **owner** is its `role: 'owner'` edge in `account-workspaces`. It is
-written by `bindAccountToWorkspace` (`lib/account-workspace-store.js`), only for an edge
-that is a fresh insert and, when its own lookup runs, sorts first among the workspace's edges
-by `(createdAt, _id)`; the `account_workspaces_one_owner` partial unique index
-(`lib/db-indexes.js`) keeps concurrent first binders to one. Under a race the owner is
-whichever of them marks first, which need not be the earliest `createdAt` (it is stamped
-before the write lands). Read it with `getWorkspaceOwnerAccountId(workspaceId,
-accountStore)`, which resolves a merged owner to its survivor and returns `null` when there's
-no owner edge. This is unrelated to the credential-scope `ownerAccountId`.
+written by `bindAccountToWorkspace` (`lib/account-workspace-store.js`) for a workspace's
+first binder, in the **same write** that inserts the edge (LIN-4758): the bind first reads
+whether the workspace has any edge at all (`_isFirstEdge`; an edge marked removed counts), and
+when it has none the upsert's `$setOnInsert` carries `role: 'owner'`. Any existing edge makes
+the binder a plain member, whatever its dates. A failed lookup throws and writes nothing. The
+`account_workspaces_one_owner` partial unique index (`lib/db-indexes.js`) keeps concurrent first
+binders to one: the loser's owner insert gets E11000 and is retried once as a plain upsert, so it
+becomes a member and its sign-in succeeds. Before LIN-4758 the mark was a second write after the
+insert, and a failure between the two left a workspace owner-less for good (the crash gap); that
+can no longer happen, but workspaces it left behind remain (below). Read the owner with
+`getWorkspaceOwnerAccountId(workspaceId, accountStore)`, which resolves a merged owner to its
+survivor and returns `null` when there's no owner edge. This is unrelated to the
+credential-scope `ownerAccountId`.
+
+**An owner-less workspace that has members is never fixed from its edges.** Edges alone can't
+tell a crash-gap workspace from one whose owner erased their account
+(`docs/runbooks/account-erasure.md`), so nothing reads edges to pick an owner: not the bind, not
+the reconcile, not `checkWorkspaceOwner` / run controls, which stay a guard that never grants on
+read. Such a workspace needs a **hand fix**. The workshop-only owner backfill (LIN-3142) does
+**not** cover the ones bound after its cutoff: it only assigns workspaces whose earliest edge
+predates that cutoff.
+Count them with the dry-run's bucket (e) (`--s1-deployed-at`, below); the production count is
+asked for in finding-575b7e76.
 
 The owner edge is what gates the **runner copy** (LIN-3131 / LIN-3059 S2b): a session may mint
 one only when `getWorkspaceOwnerAccountId` says it owns the workspace. The mint route
@@ -487,8 +510,9 @@ assigning them is an operator decision (LIN-1892 Open decision 2). Until an owne
 the owner-gated mints (the runner copy and the legacy dispatch token) refuse with
 `409 WORKSPACE_OWNER_UNSET`. A workspace with **no**
 edge at all (seen only in sessions: the dry-run's bucket (c)) can't be told apart from a new
-one, so the first sign-in after deploy that binds it makes that account its owner, and it
-leaves bucket (c). Run the dry-run **before** deploying to see that population.
+one, so whoever binds it first becomes its owner and it leaves bucket (c): a sign-in, or, since
+LIN-4758, the next reconcile of a session holding it (above). Run the dry-run **before**
+deploying to see that population.
 To see the numbers, run the read-only dry-run
 against the store (`MONGODB_URI`, else the MangoDB dir `HARBOUR_DATA_DIR`/`./data`):
 
@@ -501,7 +525,9 @@ It prints a summary, then JSON:
 - (c) workspace ids seen in sessions with no edge. This is a lower bound, since sessions last 30 days;
 - (d) accounts with only local identities;
 - (e) workspaces first bound after the given deploy instant that still have no owner, i.e.
-  a crash between the insert and the owner mark. (e) is only computed with `--s1-deployed-at`.
+  a crash between the insert and the owner mark before LIN-4758 wrote both in one write, or an
+  owner who erased their account. New crash-gap workspaces no longer arise, so (e) counts old
+  data and erasures; each needs a hand fix (above). (e) is only computed with `--s1-deployed-at`.
 
 It uses only `find`/`countDocuments`, and never prints a session id, token or identity
 credential.
