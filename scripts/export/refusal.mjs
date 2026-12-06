@@ -1,0 +1,35 @@
+// The export's one refusal type (LIN-4752). Every step of the pipeline that says no says it with an
+// ExportRefusal naming the rule it applied and the path it applied it to, so the CLI prints one line
+// shape and a test asserts `rule path` pairs. Later steps (the rules engine, papers and pinned-out
+// paths, the stage checks) add their rule names to RULES and refuse the same way.
+
+export const RULES = Object.freeze({
+  SOURCE: 'source', // the named source is not a commit
+  MANIFEST: 'manifest', // the manifest is missing, unreadable or malformed
+  ENTRY_KIND: 'entry-kind', // a tracked path git cannot export as a plain file (symlink, submodule)
+  UNCLASSIFIED: 'unclassified', // a tracked path no manifest entry covers
+  LOCK: 'lock', // the lock itself is malformed
+  LOCK_MISSING: 'lock-missing', // a path the manifest includes that the lock lacks
+  LOCK_STALE: 'lock-stale', // a lock line for a path that does not go
+  STAGE: 'stage', // the stage could not be built exactly as selected
+});
+
+export class ExportRefusal extends Error {
+  /**
+   * @param {string} rule one of RULES (or a later step's own rule name)
+   * @param {string} path the repo-relative path, ref or directory the rule refused
+   * @param {string} message one sentence: what is wrong and what would fix it
+   */
+  constructor(rule, path, message) {
+    super(message);
+    this.name = 'ExportRefusal';
+    this.rule = rule;
+    this.path = path;
+  }
+
+  toString() {
+    return `refused [${this.rule}] ${this.path}: ${this.message}`;
+  }
+}
+
+export const refuse = (rule, path, message) => new ExportRefusal(rule, path, message);
