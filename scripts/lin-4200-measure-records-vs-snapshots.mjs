@@ -30,13 +30,15 @@
  * Env:
  *   LIN4200_DB            database name (default: linear-viewer)
  *   LIN4200_WINDOW_START  window start, ISO (default: 2026-11-04T04:59:21Z, the LIN-4199 merge)
- *   LIN4200_OPLOG         runner oplog path (default: /Users/autopilot/development/simple-dispatcher/state/oplog.jsonl)
+ *   LIN4200_OPLOG         runner oplog path (default: ~/development/simple-dispatcher/state/oplog.jsonl)
  *
  * TESTS (pure classification and oplog logic, on fixtures built with the production fold):
  *   node --test tests/unit/lin-4200-measure.test.js
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { lineageRecords, lineageFigure } from '../lib/cost-read.js';
 import { NO_REQUEST_RECORDS } from '../lib/request-usage-loader.js';
@@ -543,8 +545,10 @@ async function main(argv) {
   const { MongoClient } = await import('mongodb');
   const windowStartIso = process.env.LIN4200_WINDOW_START || '2026-11-04T04:59:21Z';
   const windowStart = new Date(windowStartIso);
-  const oplogPath = process.env.LIN4200_OPLOG || '/Users/autopilot/development/simple-dispatcher/state/oplog.jsonl';
-  const runnerStatePath = process.env.LIN4200_RUNNER_STATE || '/Users/autopilot/development/simple-dispatcher/state/sessions.json';
+  // LIN-4750: the dispatcher's state directory under the home directory, never a named user's path.
+  const dispatcherState = join(homedir(), 'development', 'simple-dispatcher', 'state');
+  const oplogPath = process.env.LIN4200_OPLOG || join(dispatcherState, 'oplog.jsonl');
+  const runnerStatePath = process.env.LIN4200_RUNNER_STATE || join(dispatcherState, 'sessions.json');
   const client = new MongoClient(uri, { readPreference: 'primary' });
   await client.connect();
   try {

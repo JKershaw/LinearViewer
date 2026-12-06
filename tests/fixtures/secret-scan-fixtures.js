@@ -1,7 +1,9 @@
 /**
  * Benign test fixtures for secret scanner testing (LIN-2573).
  *
- * Placed in tests/fixtures/ which is an allowlisted fixture path.
+ * This exact file (tests/fixtures/secret-scan-fixtures.js) is the only allowlisted fixture path
+ * (LIN-4750): lib/secret-scan.js ALLOWLISTED_FIXTURE_PATHS and .gitleaks.toml name it, and the rest of
+ * tests/fixtures/ is scanned. Renaming or moving this file drops it from the allowlist, so change both.
  * String parts are joined dynamically so that static scanner pre-commit/push hooks
  * do not falsely flag the test source file itself on external hosting.
  */

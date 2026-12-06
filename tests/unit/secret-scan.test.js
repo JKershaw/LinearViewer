@@ -61,11 +61,17 @@ describe('redactSecret', () => {
 });
 
 describe('isAllowlistedFixturePath', () => {
-  test('returns true for documented fixture directories', () => {
-    assert.equal(isAllowlistedFixturePath('tests/fixtures/sample.txt'), true);
-    assert.equal(isAllowlistedFixturePath('/root/tests/fixtures/mock-data.js'), true);
-    assert.equal(isAllowlistedFixturePath('scripts/eval/fixtures/LIN-177.json'), true);
-    assert.equal(isAllowlistedFixturePath('scripts/eval/lin-263-spike3-out/fixtures/LIN-344.json'), true);
+  // LIN-4750: under tests/fixtures/ only the scanner's own inputs are allowlisted. The
+  // absolute form is what scanDirectory checks before it reads a file.
+  test('returns true for documented fixture paths', () => {
+    assert.equal(isAllowlistedFixturePath('tests/fixtures/secret-scan-fixtures.js'), true);
+    assert.equal(isAllowlistedFixturePath('/root/tests/fixtures/secret-scan-fixtures.js'), true);
+  });
+
+  // LIN-4750: captured tracker text under scripts/eval is scanned like any other file.
+  test('LIN-4750: scripts/eval fixture folders are not allowlisted', () => {
+    assert.equal(isAllowlistedFixturePath('scripts/eval/fixtures/LIN-177.json'), false);
+    assert.equal(isAllowlistedFixturePath('scripts/eval/lin-263-spike3-out/fixtures/LIN-344.json'), false);
   });
 
   test('returns false for non-fixture paths', () => {
@@ -74,6 +80,48 @@ describe('isAllowlistedFixturePath', () => {
     assert.equal(isAllowlistedFixturePath('routes/proxy.js'), false);
     assert.equal(isAllowlistedFixturePath('public/app.js'), false);
     assert.equal(isAllowlistedFixturePath('tests/unit/something.test.js'), false);
+  });
+
+  test('LIN-4750: no other file under tests/fixtures/ is allowlisted', () => {
+    for (const p of [
+      'tests/fixtures/sample.txt',
+      '/root/tests/fixtures/mock-data.js',
+      'tests/fixtures/x.json',
+      'tests/fixtures/collective-participant/with-token.txt',
+      'tests/fixtures/walk-8/comment-path/landings.json',
+      'tests/fixtures/sub/secret-scan-fixtures.js',
+      'tests/fixtures/secret-scan-fixtures.js.bak',
+      'tests/fixtures/secret-scan-fixtures.json',
+      'tests/fixtures/secret-scan-fixturesXjs',
+      'tests/fixtures/old-secret-scan-fixtures.js',
+      'tests/fixtures/',
+    ]) {
+      assert.equal(isAllowlistedFixturePath(p), false, `${p} must not be allowlisted`);
+    }
+  });
+
+  test('LIN-4750: .gitleaks.toml allowlists the same paths as ALLOWLISTED_FIXTURE_PATHS', () => {
+    const toml = fs.readFileSync(new URL('../../.gitleaks.toml', import.meta.url), 'utf8');
+    const block = toml.match(/^paths\s*=\s*\[([\s\S]*?)^\]/m);
+    assert.ok(block, '.gitleaks.toml has a paths allowlist');
+    // Go's leading (?i) is the JS 'i' flag; the rest of these patterns read the same in both.
+    const gitleaksPaths = [...block[1].matchAll(/'''(.*?)'''/g)]
+      .map(m => (m[1].startsWith('(?i)') ? new RegExp(m[1].slice(4), 'i') : new RegExp(m[1])));
+    assert.equal(gitleaksPaths.length, ALLOWLISTED_FIXTURE_PATHS.length);
+    const allowedByGitleaks = p => gitleaksPaths.some(re => re.test(p));
+    for (const p of [
+      'tests/fixtures/secret-scan-fixtures.js',
+      'tests/fixtures/x.json',
+      'tests/fixtures/sample.txt',
+      'tests/fixtures/sub/secret-scan-fixtures.js',
+      'tests/fixtures/secret-scan-fixtures.js.bak',
+      'tests/fixtures/secret-scan-fixturesXjs',
+      'scripts/eval/fixtures/LIN-177.json',
+      'scripts/eval/lin-263-spike3-out/fixtures/LIN-344.json',
+      'lib/secret-scan.js',
+    ]) {
+      assert.equal(allowedByGitleaks(p), isAllowlistedFixturePath(p), `gitleaks and the native scanner disagree on ${p}`);
+    }
   });
 });
 
@@ -187,10 +235,19 @@ AAAA
     assert.equal(findings[0].ruleId, 'harbour-bootstrap-token');
   });
 
+  // LIN-4750: the allowlisted path is now the scanner's own fixture file; this case was pinned
+  // on a collective-participant fixture, which is scanned since the allowlist narrowed.
   test('suppresses Harbour bootstrap token in fixture paths (LIN-2573 constraint)', () => {
     const text = `curl -X POST -H "Authorization: Bearer ${FIXTURE_SECRETS.bootstrapToken}" https://harbour.cat/api/proxy/token`;
-    const findings = scanText(text, { filePath: 'tests/fixtures/collective-participant/with-token.txt' });
+    const findings = scanText(text, { filePath: 'tests/fixtures/secret-scan-fixtures.js' });
     assert.equal(findings.length, 0);
+  });
+
+  test('LIN-4750: detects Harbour bootstrap token in any other tests/fixtures file', () => {
+    const text = `curl -X POST -H "Authorization: Bearer ${FIXTURE_SECRETS.bootstrapToken}" https://harbour.cat/api/proxy/token`;
+    const findings = scanText(text, { filePath: 'tests/fixtures/collective-participant/with-token.txt' });
+    assert.equal(findings.length, 1);
+    assert.equal(findings[0].ruleId, 'harbour-bootstrap-token');
   });
 
   test('suppresses known dummy placeholders', () => {
@@ -349,8 +406,10 @@ describe('LIN-2852 source scan fails closed on unreadable input', () => {
       fs.writeFileSync(path.join(dir, 'ok.js'), 'const a = 1;\n');
       fs.writeFileSync(path.join(dir, 'picture.png'), 'not really a png');
       fs.writeFileSync(path.join(dir, '.env'), `API_TOKEN=${FIXTURE_SECRETS.linearApiKey}\n`);
+      // LIN-4750: the one allowlisted fixture file (was tests/fixtures/planted.js before the
+      // allowlist narrowed to it).
       fs.mkdirSync(path.join(dir, 'tests', 'fixtures'), { recursive: true });
-      fs.writeFileSync(path.join(dir, 'tests', 'fixtures', 'planted.js'), `const k = "${FIXTURE_SECRETS.linearApiKey}";\n`);
+      fs.writeFileSync(path.join(dir, 'tests', 'fixtures', 'secret-scan-fixtures.js'), `const k = "${FIXTURE_SECRETS.linearApiKey}";\n`);
 
       const result = scanDirectory(dir);
       assert.equal(result.scannedFiles, 1, `Expected only ok.js to count, got ${result.scannedFiles}`);
@@ -437,6 +496,29 @@ describe('LIN-2852 source scan fails closed on unreadable input', () => {
 // LIN-2851: the name-based skips for `.env` and `data/` keep local, untracked files out of the scan.
 // Git tracking decides: anything the repo tracks is scanned wherever it lives. A non-Git tree keeps
 // the name-based skips, since it has no tracking to consult.
+// LIN-4750 witness: the allowlist names one file, not the tests/fixtures/ folder, so a secret
+// planted in any new fixture is reported by the same walk CI's secret-scan job runs.
+describe('LIN-4750 a secret planted elsewhere in tests/fixtures is reported', () => {
+  test('scanDirectory reports tests/fixtures/x.json and still skips tests/fixtures/secret-scan-fixtures.js', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lin-4750-scan-'));
+    try {
+      fs.mkdirSync(path.join(dir, 'tests', 'fixtures'), { recursive: true });
+      fs.writeFileSync(path.join(dir, 'tests', 'fixtures', 'x.json'), `{ "token": "${FIXTURE_SECRETS.linearApiKey}" }\n`);
+      fs.writeFileSync(path.join(dir, 'tests', 'fixtures', 'secret-scan-fixtures.js'), `const k = "${FIXTURE_SECRETS.linearApiKey}";\n`);
+
+      const result = scanDirectory(dir);
+      // Which rule names the hit does not matter here (the JSON "token" shape reads as a
+      // bearer-style token); which file is reported does.
+      assert.deepEqual(result.findings.map(f => f.filePath), [path.join('tests', 'fixtures', 'x.json')]);
+      assert.equal(result.scannedFiles, 1, `Expected only x.json to be read, got ${result.scannedFiles}`);
+      assert.deepEqual(result.errors, []);
+      assert.equal(result.clean, false);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('LIN-2851 Git tracking decides whether .env and data/ files are scanned', () => {
   const LEAK = `const k = "${FIXTURE_SECRETS.linearApiKey}";\n`;
 

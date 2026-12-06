@@ -521,8 +521,8 @@ describe('feedback intake lane: deployment defaults and Jira (POST /workspace/:u
 
   test('on Jira, a Linear UUID in FEEDBACK_TEAM_ID is not sent as the project key: the first Jira project is used', async () => {
     const { calls } = stubProvider('jira');
-    process.env.FEEDBACK_TEAM_ID = '7e6de730-3028-4ebc-af8a-a4de237a686d';
-    process.env.FEEDBACK_PROJECT_ID = '1f320540-72c1-4576-852c-bcb5c4ffef51';
+    process.env.FEEDBACK_TEAM_ID = '00000000-0000-4000-8000-000000000001';
+    process.env.FEEDBACK_PROJECT_ID = '00000000-0000-4000-8000-000000000002';
     const res = await call(feedbackApp('jira'), 'POST', '/workspace/acme/api/feedback', { message: 'the form is slow', title: 'Slow form' });
     assert.equal(res.status, 201, JSON.stringify(res.body));
     assert.equal(calls.createIssue[0].teamId, 'ENG', 'the first Jira project, not the Linear UUID');
@@ -531,7 +531,7 @@ describe('feedback intake lane: deployment defaults and Jira (POST /workspace/:u
 
   test('on Jira, an explicit body teamId (a project key) still wins', async () => {
     const { calls } = stubProvider('jira');
-    process.env.FEEDBACK_TEAM_ID = '7e6de730-3028-4ebc-af8a-a4de237a686d';
+    process.env.FEEDBACK_TEAM_ID = '00000000-0000-4000-8000-000000000001';
     const res = await call(feedbackApp('jira'), 'POST', '/workspace/acme/api/feedback', { message: 'ops note', title: 'Ops', teamId: 'OPS' });
     assert.equal(res.status, 201, JSON.stringify(res.body));
     assert.equal(calls.createIssue[0].teamId, 'OPS');
@@ -539,10 +539,10 @@ describe('feedback intake lane: deployment defaults and Jira (POST /workspace/:u
 
   test('on a non-Jira provider the deployment default is still used, as before', async () => {
     const { calls } = stubProvider('linear');
-    process.env.FEEDBACK_TEAM_ID = '7e6de730-3028-4ebc-af8a-a4de237a686d';
+    process.env.FEEDBACK_TEAM_ID = '00000000-0000-4000-8000-000000000001';
     const res = await call(feedbackApp('linear'), 'POST', '/workspace/acme/api/feedback', { message: 'hello', title: 'Hello' });
     assert.equal(res.status, 201, JSON.stringify(res.body));
-    assert.equal(calls.createIssue[0].teamId, '7e6de730-3028-4ebc-af8a-a4de237a686d');
+    assert.equal(calls.createIssue[0].teamId, '00000000-0000-4000-8000-000000000001');
   });
 });
 
