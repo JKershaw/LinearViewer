@@ -94,7 +94,7 @@ The `/llms.txt` file provides guidance for AI agents navigating the site, includ
 - `docs/architecture/configuration.md` — environment variables
 - `docs/architecture/dispatch-and-proxy.md` — the Dispatch API and the Workspace API Proxy
 - `docs/architecture/experiments.md` — Collective (experimental, LIN-450)
-- `docs/architecture/ci.md` — GitHub Actions CI, for AI agents checking status without authentication
+- `docs/architecture/ci.md` — GitHub Actions CI, for AI agents checking status via signed-in `gh`
 
 ## Invariants
 
