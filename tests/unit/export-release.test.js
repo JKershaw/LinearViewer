@@ -10,12 +10,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FIXTURE_SECRETS } from '../fixtures/secret-scan-fixtures.js';
-import { PLANTED, RELEASE_IDENTITY, makeBareTarget, makeWorkshop, refusalKeys } from './helpers/export-workshop.js';
+import {
+  FIXTURE_WORKFLOW, PLANTED, RELEASE_IDENTITY, fixtureLock, fixturePackage, gateEnv, makeBareTarget, makeWorkshop, passingTestsGate, refusalKeys,
+} from './helpers/export-workshop.js';
 import { parseManifest } from '../../scripts/export/manifest.mjs';
 import { SEMVER, objectRefusals, publishRelease } from '../../scripts/export/release.mjs';
 
 const CLI = fileURLToPath(new URL('../../scripts/export/export.mjs', import.meta.url));
-const pkg = version => JSON.stringify({ name: 'workshop', version, private: true }, null, 2) + '\n';
 
 let shop;
 let target;
@@ -31,19 +32,24 @@ afterEach(() => {
 function releasable(version = '1.2.3', { identity = RELEASE_IDENTITY, files = {}, exceptions } = {}) {
   shop = makeWorkshop();
   shop.commitManifest({
-    in: [{ path: 'lib/', why: 'The product code.' }],
-    out: [{ path: 'scripts/export/', why: 'The export tool itself.' }],
+    in: [{ path: 'lib/', why: 'The product code.' }, { path: 'package-lock.json', why: 'npm ci reads it.' }],
+    out: [{ path: 'scripts/export/', why: 'The export tool itself.' }, { path: '.github/', why: 'CI; the gate reads it at the source.' }],
     ...(identity ? { release: identity } : {}),
     ...(exceptions ? { exceptions } : {}),
   });
-  shop.commit({ 'lib/a.js': 'export const a = 1;\n', 'package.json': pkg(version), ...files });
+  shop.commit({
+    'lib/a.js': 'export const a = 1;\n', 'package.json': fixturePackage(version), 'package-lock.json': fixtureLock(version),
+    '.github/workflows/test.yml': FIXTURE_WORKFLOW, ...files,
+  });
   shop.lockAll();
   target = makeBareTarget();
   return shop;
 }
 
-const bumpVersion = version => { shop.commit({ 'package.json': pkg(version) }); };
-const release = (options = {}) => shop.run({ target: target.dir, ...options });
+const bumpVersion = version => { shop.commit({ 'package.json': fixturePackage(version), 'package-lock.json': fixtureLock(version) }); };
+// The tests gate is stubbed to pass here (its own tests are export-tests-gate.test.js); the CLI tests
+// below run the real gate over the fixture workflow's tiny scripts.
+const release = (options = {}) => shop.run({ target: target.dir, testsGate: passingTestsGate(), ...options });
 const lines = res => res.refusals.map(String).join('\n');
 
 describe('export release: dry run by default', () => {
@@ -179,17 +185,17 @@ describe('export release: identity', () => {
     const cases = [
       { identity: { ...RELEASE_IDENTITY, name: `${PLANTED.nickname} Release` }, want: ['nickname commit author', 'nickname commit committer'] },
       { identity: { ...RELEASE_IDENTITY, name: `Release ${PLANTED.personalPath}x` }, want: ['personal-path commit author', 'personal-path commit committer'] },
-      // The version is the only text in the message and tag. In package.json the stage rules see it
+      // The version is the only text in the message and tag. In package.json and its lock the stage rules see it
       // first, so a manifest exception excuses it there; exceptions excuse a literal in a file and
       // never reach the release texts, which still refuse.
       {
         version: `1.0.0-${PLANTED.id}`,
-        exceptions: [{ path: 'package.json', rule: 'denylist', literal: PLANTED.id, why: 'Witness: excused in the file only.' }],
+        exceptions: ['package.json', 'package-lock.json'].map(path => ({ path, rule: 'denylist', literal: PLANTED.id, why: 'Witness: excused in the file only.' })),
         want: ['denylist commit message', 'denylist tag message', 'denylist tag name'],
       },
       {
         version: `1.0.0-${PLANTED.nickname.toLowerCase()}`,
-        exceptions: [{ path: 'package.json', rule: 'nickname', literal: `1.0.0-${PLANTED.nickname.toLowerCase()}`, why: 'Witness: excused in the file only.' }],
+        exceptions: ['package.json', 'package-lock.json'].map(path => ({ path, rule: 'nickname', literal: `1.0.0-${PLANTED.nickname.toLowerCase()}`, why: 'Witness: excused in the file only.' })),
         want: ['nickname commit message', 'nickname tag message', 'nickname tag name'],
       },
     ];
@@ -213,6 +219,7 @@ describe('export release: identity', () => {
     writeFileSync(gitconfig, `[user]\n\tname = ${nick}AI\n\temail = ai@${nick.toLowerCase()}.com\n`);
     const env = {
       ...process.env,
+      ...gateEnv(),
       HOME: home,
       GIT_CONFIG_GLOBAL: gitconfig,
       GIT_AUTHOR_NAME: `${nick}AI`, GIT_AUTHOR_EMAIL: `ai@${nick.toLowerCase()}.com`,
@@ -245,7 +252,7 @@ describe('export release: identity', () => {
 describe('export release: the target', () => {
   test('a target that cannot be read refuses, with nothing written', () => {
     releasable('1.2.3');
-    const res = shop.run({ target: join(target.dir, 'missing.git'), push: true });
+    const res = shop.run({ target: join(target.dir, 'missing.git'), push: true, testsGate: passingTestsGate() });
     assert.deepEqual(refusalKeys(res).map(k => k.split(' ')[0]), ['target']);
   });
 });
@@ -283,7 +290,7 @@ describe('export CLI: release arguments', () => {
 
   test('a dry run prints what --push would do and exits 0', () => {
     releasable('1.2.3');
-    const res = spawnSync(process.execPath, [CLI, '--source', 'HEAD', '--target', target.dir], { cwd: shop.dir, encoding: 'utf8' });
+    const res = spawnSync(process.execPath, [CLI, '--source', 'HEAD', '--target', target.dir], { cwd: shop.dir, encoding: 'utf8', env: { ...process.env, ...gateEnv() } });
     const stage = /at (\S+)\s*$/m.exec(res.stdout)?.[1];
     if (stage) cleanups.push(() => rmSync(stage, { recursive: true, force: true }));
     assert.equal(res.status, 0, res.stderr);

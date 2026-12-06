@@ -12,8 +12,9 @@
 //
 // LIN-4753 adds the secret scan as the last check on the stage (every run), and, when a release
 // `target` is named, RELEASE_STEPS after it: a gate (no release from a stage that refused), the
-// release plan (version, identity, the rules over the release texts, the target read), a gate, and
-// `publish`, which commits, tags and pushes only under `push` and otherwise reports the plan.
+// release plan (version, identity, the rules over the release texts, the target read), a gate, the
+// tests gate (tests-gate.mjs: what CI runs, in the stage), a gate, and `publish`, which commits,
+// tags and pushes only under `push` and otherwise reports the plan.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { formatLock, compareLock, parseLock } from './lock.mjs';
@@ -26,6 +27,7 @@ import { secretRefusals } from './secrets.mjs';
 import {
   normalizeTarget, publishRelease, readTarget, readVersion, releaseTextRefusals, releaseTexts, stageTree, tagFor,
 } from './release.mjs';
+import { WORKFLOW_PATH, runTestsGate } from './tests-gate.mjs';
 import {
   EXECUTABLE_FILE, PLAIN_FILE, buildStage, isFreshDir, listTrackedAt, makeStageDir, readBlobs, resolveCommit, stagedPaths,
 } from './stage.mjs';
@@ -189,8 +191,10 @@ export const STEPS = [
 
 /**
  * The release, after every check on the stage. `release-plan` reads and checks everything the
- * release would write before anything is written; the tests gate (LIN-4753 beat 2) goes between
- * the two gates below; `publish` is the only step that writes, and only under `push`.
+ * release would write before anything is written, and fixes the tree from the stage's index, so
+ * nothing the tests write in the stage can ship; `tests` runs what CI runs in the stage (dry run
+ * too: a dry run that passes is a release that would pass); `publish` is the only step that
+ * writes, and only under `push`. A refusal at either gate leaves no commit, no tag and no push.
  */
 export const RELEASE_STEPS = [
   gate('stage checks'),
@@ -217,6 +221,19 @@ export const RELEASE_STEPS = [
   },
   gate('release plan'),
   {
+    // `ctx.testsGate` (runExport's `testsGate` option) overrides the gate's env, runner, port probe
+    // or browsers path; the witnesses use it to drive the gate without the real suite.
+    name: 'tests',
+    run(ctx) {
+      const { refusals, ran } = runTestsGate({
+        workflowText: readTracked(ctx, WORKFLOW_PATH)?.text ?? null, stageDir: ctx.stageDir, ...ctx.testsGate,
+      });
+      ctx.refusals.push(...refusals);
+      ctx.release.testsRan = ran;
+    },
+  },
+  gate('tests'),
+  {
     name: 'publish',
     run(ctx) {
       if (!ctx.push) return;
@@ -234,14 +251,16 @@ export const RELEASE_STEPS = [
  * With `target` (a git URL or a local repository path) the release steps follow: a dry run that
  * fills `release` with what would be committed, tagged and pushed, or, with `push`, the commit,
  * tag and atomic push. `release` is null when no target is named or a refusal came first.
- * @param {{ repo: string, source?: string, refreshLock?: boolean, stageDir?: string, target?: string, push?: boolean, steps?: Array }} options
+ * `testsGate` passes options through to the tests gate (tests-gate.mjs runTestsGate: env, run,
+ * portsInUse, browsersPath); the CLI never sets it.
+ * @param {{ repo: string, source?: string, refreshLock?: boolean, stageDir?: string, target?: string, push?: boolean, testsGate?: object, steps?: Array }} options
  * @returns {{ ok: boolean, commit: string|null, stageDir: string|null, shipped: string[], lockWritten: string|null, release: object|null, refusals: import('./refusal.mjs').ExportRefusal[] }}
  */
-export function runExport({ repo, source = DEFAULT_SOURCE, refreshLock = false, stageDir, target, push = false, steps }) {
+export function runExport({ repo, source = DEFAULT_SOURCE, refreshLock = false, stageDir, target, push = false, testsGate = {}, steps }) {
   if (push && !target) throw new Error('push needs a target');
   const ctx = {
     repo, source, refreshLock, stageDirOption: stageDir,
-    target: target ? normalizeTarget(target) : null, push,
+    target: target ? normalizeTarget(target) : null, push, testsGate,
     commit: null, tracked: [], manifest: null, rulesData: null, rulesDataOid: null,
     selected: [], stageDir: null, shipped: [], lockWritten: null, release: null,
     refusals: [], done: false,

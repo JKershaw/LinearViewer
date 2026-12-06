@@ -29,6 +29,9 @@ export const RULES = Object.freeze({
   TARGET: 'target', // the target repository cannot be read (release.mjs)
   TAG_EXISTS: 'tag-exists', // the target already holds the tag v<version> (release.mjs)
   PUSH: 'push', // building or pushing the release commit and tag failed (release.mjs)
+  TESTS_WORKFLOW: 'tests-workflow', // test.yml is missing, or its test steps are not the three the gate runs (tests-gate.mjs)
+  TESTS_SETUP: 'tests-setup', // a precondition of the tests gate fails: Mongo URI, browsers, a port in use (tests-gate.mjs)
+  TESTS: 'tests', // npm ci or a test step failed in the stage (tests-gate.mjs)
 });
 
 export class ExportRefusal extends Error {
