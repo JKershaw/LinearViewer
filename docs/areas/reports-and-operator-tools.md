@@ -7,9 +7,8 @@ Area notes for `reports-and-operator-tools` in the registry. Format and rules: R
 - A measure whose source is missing or unreadable reads `not measured: <reason>`, never 0;
   zero is a reading only from a source that was read (a commit with no notes directory has 0
   Waiting entries). New stability rows use the row shape in `scripts/stability-measures-core.mjs`
-  (measured, partial with its unreadable count, not measured). Waiting entries are read from the committed series
-  (`docs/reviews/stability-measures/waiting-series.json`) and, from the first imported record, from the records store
-  through the proxy (`scripts/stability-measures-waiting.mjs`), never by a regex of their own (LIN-4420; LIN-4495; LIN-4505).
+  (measured, partial with its unreadable count, not measured). Waiting entries are read by `scripts/stability-measures-waiting.mjs`: from the committed series
+  (its `SERIES_URL`) and, from the first imported record, from the records store through the proxy, never by a regex of their own (LIN-4420; LIN-4495; LIN-4505).
 - Churn passes `--diff-merges=first-parent` explicitly: with merge diffs off, the 8 Nov window's
   14 merge landings vanish and churn reads a plausible 8,590 / 3,055 instead of 10,235 / 3,677.
   Filter its paths with the kit's `compileScope`, not a git pathspec, so churn and line totals
@@ -37,11 +36,11 @@ Area notes for `reports-and-operator-tools` in the registry. Format and rules: R
   record's ref, and anything else is unread under a named reason. A landing merged before `VERDICT_RECORDS_SINCE`
   (lib/records/verdict-facts.js, the P5 writers' production go-live, 22 Nov 04:20:39Z, not the 21 Nov import) is `before the verdict records`, never a guess from a
   comment. The comment reader that reproduced the committed readings was deleted with the comment readers in P7
-  (LIN-4520); the committed readings in `docs/reviews/slice-3-readings/` are the evidence, not output to re-derive. A hand-run Balance cell becomes a sign only in
-  `docs/papers/harbour/cleaner-than-it-started-scripts/balance-sign.mjs`, beside the paper's coder (LIN-4439).
+  (LIN-4520); the committed slice-3 readings are the evidence, not output to re-derive. A hand-run Balance cell becomes a sign only in
+  the paper's own script, beside its coder, never in `scripts/stability-measures-blind.mjs` (LIN-4439).
 - Every verdict-dependent measure (round trips, churn, the effort readout's survival, measure 1) reads verdict records
   from `VERDICT_RECORDS_SINCE` and says `not measured: <reason>` for a row dispatched or landed before it. Its committed
-  readings (docs/reviews/slice-3-readings/) are the baseline and are never re-derived with a comment parser (LIN-4519).
+  slice-3 readings are the baseline and are never re-derived with a comment parser (LIN-4519).
   A verdict is read from its first write, not its current version: an ended one keeps its place in a window.
 - A landing's subject is read through the core's regexes only: `MERGE_PR` gives a merge landing
   both its branch (`ownTicket`) and its PR number (`landingPr`), so the two never parse it apart
@@ -54,9 +53,9 @@ Area notes for `reports-and-operator-tools` in the registry. Format and rules: R
 - A reference beside a live stability row comes only from a reading the tool wrote itself
   (`--as-reference <label>`) and reads back (`--reference`; `referencesFrom` refuses another
   scope), so both share one definition. The ask's per-day 8 Nov figures stay quoted in
-  `docs/reviews/stability-measures/README.md`, never in a reference slot. Rows a starting point
+  the declaration (`scripts/stability-measures.mjs` names it), never in a reference slot. Rows a starting point
   never had are written `no <label> reading`, not read today and passed off as then, and the
-  README names every field a re-run may change; a new live field joins that list (LIN-4423).
+  declaration names every field a re-run may change; a new live field joins that list (LIN-4423).
 - The CLI's own reads are tested end to end in `tests/unit/stability-measures.test.js` on
   fixture repositories (`makeRepo`), with a stand-in `gh` first on PATH and a loopback
   stand-in proxy; a new read gets a case there, not only a hand run. On git 2.46

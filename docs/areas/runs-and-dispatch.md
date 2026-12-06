@@ -50,7 +50,7 @@ Area notes for `runs-and-dispatch` in the registry. Format and rules: README.md.
   the check sets Done only on a findings read of zero (LIN-4527); a Done ticket with no close-out stands only the
   read aside. Harbour never sets Done.
 - Verdicts, changes and the landing are records (LIN-4520): read them by `landingOfTicket`
-  (`lib/records/landing.js`), never a comment. Retiring an export, grep every tree for its name: a `docs/papers`
+  (`lib/records/landing.js`), never a comment. Retiring an export, grep every tree for its name: a paper's
   script and a hand-built prompt context still used the old readers (CI caught them). Key PR statuses by
   PR URL, not index: the cited list and the landing order PRs differently (LIN-4458).
 - Classify by kind with `custom` routed before `bucketOf`: `BUCKET_OF_KIND` maps it to orchestration, where

@@ -41,9 +41,12 @@ const LEFT_OUT = [
 const BINARY = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico', '.pdf', '.woff', '.woff2']);
 
 // The real scan must read at least this many files, or it has gone blind (a wrong
-// root or an over-wide exclusion would otherwise pass by seeing nothing). Today's
-// count is a little over 600.
-const MIN_FILES = 300;
+// root or an over-wide exclusion would otherwise pass by seeing nothing). The floor is
+// set from the public tree, the smaller of the two trees this test runs in (LIN-4763):
+// with the papers, the archive and the rest of the held set gone it scans 126 files on
+// 6 Dec, against a little over 600 in the workshop. 100 leaves room for ordinary doc
+// pruning and still fails a scan that reads only a few folders.
+const MIN_FILES = 100;
 
 const REPO_API = /api\.github\.com\/repos\/jkershaw\/linearviewer\b/i;
 // A credential on the command: an Authorization header, or a token variable handed

@@ -25,7 +25,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { scanFiles, CENSUS_ROOTS, EXCLUDED_PREFIXES } from './helpers/retirement-census.js';
+import { scanFiles, staleEntries, CENSUS_ROOTS, EXCLUDED_PREFIXES } from './helpers/retirement-census.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -111,11 +111,20 @@ describe('LIN-4495 retirement census: the cutover left no retired word in the co
     }
   });
 
+  // LIN-4763: an exclusion under a workshop-only root the tree does not have (the public tree) names nothing by design;
+  // any other exclusion that names nothing is stale (staleEntries, tests/unit/helpers/retirement-census.js).
+  const staleExclusions = (prefixes, rootExists) => staleEntries(ROOT, prefixes, (p) => existsSync(join(ROOT, p)), rootExists);
+
   test('every excluded prefix names a real path and carries a reason (an exclusion with nothing to exclude is stale)', () => {
-    for (const [prefix, reason] of Object.entries(EXCLUDED_PREFIXES)) {
-      assert.ok(existsSync(join(ROOT, prefix)), `${prefix} is excluded but does not exist`);
-      assert.ok(reason.length > 20, `${prefix} needs a reason`);
-    }
+    for (const prefix of staleExclusions(Object.keys(EXCLUDED_PREFIXES))) assert.fail(`${prefix} is excluded but does not exist`);
+    for (const [prefix, reason] of Object.entries(EXCLUDED_PREFIXES)) assert.ok(reason.length > 20, `${prefix} needs a reason`);
+  });
+
+  test('a missing exclusion is stale outside the workshop-only roots, even with every root held back (LIN-4763 witness)', () => {
+    const noRoots = () => false;
+    assert.deepEqual(staleExclusions([...Object.keys(EXCLUDED_PREFIXES), 'docs/no-such-records/'], noRoots), ['docs/no-such-records/']);
+    assert.deepEqual(staleExclusions(['docs/reviews/no-such-review/'], noRoots), [], 'under a held-back root it names nothing by design');
+    assert.deepEqual(staleExclusions(['docs/reviews/no-such-review/'], () => true), ['docs/reviews/no-such-review/'], 'under a root the tree has, it is stale');
   });
 
   test('the census reads the roots it names: docs, fixtures and public pages are scanned, not only code', () => {

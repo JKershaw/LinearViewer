@@ -22,7 +22,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { scanFiles, CENSUS_ROOTS, EXCLUDED_PREFIXES } from './helpers/retirement-census.js';
+import { scanFiles, staleEntries, CENSUS_ROOTS, EXCLUDED_PREFIXES } from './helpers/retirement-census.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -148,10 +148,15 @@ describe('LIN-4502 retirement census: the seal, the guard, the Jira region, the 
     assert.deepStrictEqual(hits, [], `retired words still in the tree:\n${hits.map((h) => `  ${h.file}:${h.line} ${h.word}`).join('\n')}`);
   });
 
+  // LIN-4763: an allowance under a workshop-only root the tree does not have (the public tree) names nothing by design;
+  // any other allowance that is not scanned is stale (staleEntries, tests/unit/helpers/retirement-census.js).
+  const unscannedAllowances = (all, files, rootExists) => staleEntries(ROOT, files, (f) => all[f] !== undefined, rootExists);
+
   test('every allowance is scanned, still holds each word it allows, and carries a reason (a stale allowance fails)', () => {
     const all = readAll(censusFiles());
+    for (const file of unscannedAllowances(all, Object.keys(ALLOW))) assert.fail(`${file} is allowed but not scanned`);
     for (const [file, { words, reason }] of Object.entries(ALLOW)) {
-      assert.ok(all[file] !== undefined, `${file} is allowed but not scanned`);
+      if (all[file] === undefined) continue; // held back with its workshop-only root: nothing here to hold the word
       for (const word of words) {
         const row = RETIRED.find((r) => r.word === word);
         assert.ok(row, `${file} allows "${word}", which is not a retired word`);
@@ -159,6 +164,14 @@ describe('LIN-4502 retirement census: the seal, the guard, the Jira region, the 
       }
       assert.ok(reason.length > 20, `${file} needs a reason`);
     }
+  });
+
+  test('an allowance that is not scanned is stale outside the workshop-only roots, even with every root held back (LIN-4763 witness)', () => {
+    const all = readAll(censusFiles());
+    const noRoots = () => false;
+    assert.deepEqual(unscannedAllowances(all, [...Object.keys(ALLOW), 'lib/no-such-allowed.js'], noRoots), ['lib/no-such-allowed.js']);
+    assert.deepEqual(unscannedAllowances({}, ['scripts/eval/fixtures/recommend/no-such.json'], noRoots), [], 'under a held-back root it names nothing by design');
+    assert.deepEqual(unscannedAllowances({}, ['scripts/eval/fixtures/recommend/no-such.json'], () => true), ['scripts/eval/fixtures/recommend/no-such.json'], 'under a root the tree has, it is stale');
   });
 
   // LIN-4527: the legacy block reader (and its allowance here, removed) is retired; asked-of.js reads the description whole.

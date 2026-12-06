@@ -27,6 +27,20 @@ export const WORKSHOP_ONLY_ROOTS = Object.freeze([
 /** True when a repo-relative path lies under a workshop-only root. */
 export const isUnderWorkshopOnlyRoot = (path) => WORKSHOP_ONLY_ROOTS.some((root) => path.startsWith(root));
 
+/**
+ * True when a repo-relative path lies under a workshop-only root that this tree does not have: the public tree, where
+ * the whole root is held back by design (LIN-4763, plan-c5bab815 decision 4). A census's exclusion or allowance there
+ * names nothing, and is not stale for that. Anywhere else, or under a root this tree has (the workshop, where
+ * tests/unit/workshop/workshop-roots.test.js holds that every root exists), it is false, so the census's stale check
+ * runs at full strength.
+ * @param {string} path - repo-relative
+ * @param {(root: string) => boolean} rootExists - whether this tree has the root
+ */
+export function heldBackHere(path, rootExists) {
+  const root = WORKSHOP_ONLY_ROOTS.find((r) => path.startsWith(r));
+  return root !== undefined && !rootExists(root);
+}
+
 // Where tests whose subject is private material live (plan-c5bab815 decision 1). Both trees are
 // carried `out` by the export manifest and run by the workshop's CI only.
 export const WORKSHOP_UNIT_DIR = 'tests/unit/workshop/';

@@ -23,7 +23,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { scanFiles, CENSUS_ROOTS, EXCLUDED_PREFIXES } from './helpers/retirement-census.js';
+import { scanFiles, staleEntries, CENSUS_ROOTS, EXCLUDED_PREFIXES } from './helpers/retirement-census.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -57,6 +57,7 @@ export const SLICE2_EXCLUDED = Object.freeze({
   'scripts/eval/lin-263-spike2-results.md': 'a dated eval results write-up',
   'scripts/eval/fixtures/': 'recorded ticket corpora: the tickets\' own words, as written (the invariance test covers what they feed)',
   'scripts/eval/fixtures-widened/': 'recorded ticket corpora (LIN-3107 class D), as written',
+  'tests/fixtures/eval-sample/recommend/': 'the eval harness\'s committed sample (LIN-4763), a copy of a recorded corpus workspace: its tickets\' words, as written',
   'scripts/eval/jev-routing-corpus.json': 'the recorded verb-override corpus table (LIN-3107)',
   'scripts/eval/build-widened-routing-fixtures.mjs': 'the builder of the recorded fixtures-widened corpus, whose quoted ticket text and two hand-built cases are written in that corpus\'s own era',
   'scripts/eval/jev-routing-eval.mjs': 'the dated LIN-3107 eval harness; its gold-override reasons quote the recorded corpus',
@@ -139,12 +140,23 @@ describe('LIN-4504 plan-text census: no plan text is written or read, and the re
     }
   });
 
-  test('every exclusion names a path that exists and carries a reason (a stale exclusion fails)', () => {
+  // LIN-4763: an exclusion under a workshop-only root the tree does not have (the public tree) names nothing by design;
+  // any other exclusion with nothing under it scanned is stale (staleEntries, tests/unit/helpers/retirement-census.js).
+  const staleExclusions = (prefixes, rootExists) => {
     const scanned = scanFiles(ROOT, CENSUS_ROOTS, EXCLUDED_PREFIXES);
-    for (const [prefix, reason] of Object.entries(SLICE2_EXCLUDED)) {
-      assert.ok(scanned.some((f) => f.startsWith(prefix)), `${prefix} is excluded but nothing under it is scanned: drop it`);
-      assert.ok(reason.length > 20, `${prefix} needs a reason`);
-    }
+    return staleEntries(ROOT, prefixes, (p) => scanned.some((f) => f.startsWith(p)), rootExists);
+  };
+
+  test('every exclusion names a path that exists and carries a reason (a stale exclusion fails)', () => {
+    for (const prefix of staleExclusions(Object.keys(SLICE2_EXCLUDED))) assert.fail(`${prefix} is excluded but nothing under it is scanned: drop it`);
+    for (const [prefix, reason] of Object.entries(SLICE2_EXCLUDED)) assert.ok(reason.length > 20, `${prefix} needs a reason`);
+  });
+
+  test('a missing exclusion is stale outside the workshop-only roots, even with every root held back (LIN-4763 witness)', () => {
+    const noRoots = () => false;
+    assert.deepEqual(staleExclusions([...Object.keys(SLICE2_EXCLUDED), 'scripts/eval/no-such-corpus/'], noRoots), ['scripts/eval/no-such-corpus/']);
+    assert.deepEqual(staleExclusions(['scripts/eval/fixtures/no-such-corpus/'], noRoots), [], 'under a held-back root it names nothing by design');
+    assert.deepEqual(staleExclusions(['scripts/eval/fixtures/no-such-corpus/'], () => true), ['scripts/eval/fixtures/no-such-corpus/'], 'under a root the tree has, it is stale');
   });
 
   test('the leaf allowed the heading exports no fact reader', async () => {

@@ -52,8 +52,8 @@ task or the project they name. The rule is written once, in `lib/prompts/handoff
 `lib/prompts/leftover-words.js` says where a leftover goes. A note is never where a find waits: a Lesson is the only
 thing a note holds. The backlog is the project's records, which the person orders on the project page.
 
-The Survey notebook's tally (`docs/plans/survey/broad-options.md`) moved here; the rest
-of `docs/plans/survey/` stays as frozen research.
+The Survey notebook's tally moved here; the rest of the Survey notebook stays as frozen
+research in the workshop, outside the public tree.
 
 ## The guard
 

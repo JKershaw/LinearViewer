@@ -9,8 +9,7 @@ Area notes for `platform-and-plumbing` in the registry. Format and rules: README
   Chart.js bundle, which inlines `@kurkle/color` 0.3.2 while the lock
   installs 0.3.4, so `npm audit` checks a copy the browser never runs. When you change what
   this file serves, check the embedded versions in the served file (its banner and inlined
-  dependencies), not only `package-lock.json`. (Dependency & Supply-Chain Review, 10 Nov.;
-  `docs/reviews/dependency-supply-chain-review-2026-11-10.md`)
+  dependencies), not only `package-lock.json`. (Dependency & Supply-Chain Review, 10 Nov.)
 - A served-path boundary (`lib/vendor-assets.js`) is tested two ways, never by a probe list alone. Its structure: the
   router holds exact routes only, one per allow-listed URL, with no `use()` mount. And raw requests: `fetch` collapses
   dot segments before it sends, so a traversal probe over `fetch` really asks for the root server.js and proves nothing.
@@ -57,8 +56,8 @@ Area notes for `platform-and-plumbing` in the registry. Format and rules: README
   from `import.meta.url` (`PACKAGE_ROOT` in `server.js`), never the cwd or `<root>/node_modules`: both broke the
   boot (LIN-4613). A doc read lazily degrades silently when `files` misses it: list it in `REQUIRED_FILES`
   (`scripts/pack-smoke.mjs`); `npm run test:pack` proves the tarball.
-- The unit run covers `tests/unit/` and `tests/unit/workshop/` (private-material tests). Suite listers read both via
-  `unitSuiteFiles` (`tests/unit/lib/workshop-roots.js`), never `readdirSync('tests/unit')` (LIN-4761). A new unit-test
-  command names `tests/unit/workshop/*.test.js`; `tests/unit/workshop-test-home.test.js` fails until it does.
+- The unit run covers `tests/unit/` and its workshop folder (private-material tests, not in the public tree). Suite listers
+  read both via `unitSuiteFiles` (`tests/unit/lib/workshop-roots.js`), never `readdirSync('tests/unit')` (LIN-4761). A new
+  unit-test command names `WORKSHOP_UNIT_GLOB`; `tests/unit/workshop-test-home.test.js` fails until it does.
 - `scripts/export/tests-gate.mjs` reads `.github/workflows/test.yml` strictly and refuses a test step whose env it cannot evaluate: with any
   workflow change run `tests/unit/export-tests-gate.test.js` (LIN-4744).

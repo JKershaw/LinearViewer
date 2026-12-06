@@ -11,94 +11,40 @@
  * key-free and makes zero network calls. Nothing here touches the paid path.
  *
  * Cost cases use a tiny generated leaf-only fixture (single hop per run) and
- * STUB_COST to make per-call spend exact and deterministic.
+ * STUB_COST to make per-call spend exact and deterministic. The stub and records
+ * cases run on the committed sample (tests/fixtures/eval-sample/, LIN-4763): the
+ * recorded corpus under scripts/eval/fixtures/ stays in the workshop, and its
+ * counts are pinned there (tests/unit/workshop/eval-dense-corpus.test.js).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const HERE = dirname(fileURLToPath(import.meta.url));
-const HARNESS = join(HERE, 'eval-dense.mjs');
-
-function leafWorkspace(ids) {
-  const bundles = {};
-  const targets = ids.map((id) => {
-    bundles[id] = {
-      issue: {
-        id, identifier: id, title: `task ${id}`,
-        description: `A focused ${id} task that one session can build.`,
-        state: { name: 'In Progress', type: 'started' },
-        createdAt: '2026-01-01T00:00:00.000Z', labels: []
-      },
-      parent: null, siblings: [], siblingsTotal: 0, project: null,
-      children: [], comments: [], focusedChild: null
-    };
-    return { id, expect: ['research'] };
-  });
-  return { name: 'LeafTest', targets, bundles };
-}
-
-/**
- * Spawn the harness once. `overrides` sets env; OPENROUTER_API_KEY is always
- * removed so the run is key-free. `fixtureIds` (when given) writes a temp
- * leaf-only fixture dir, making each run a deterministic single hop.
- */
-function runHarness(overrides, fixtureIds) {
-  const work = mkdtempSync(join(tmpdir(), 'eval-dense-test-'));
-  const out = join(work, 'out');
-  const env = { ...process.env, OUT_DIR: out, ...overrides };
-  delete env.OPENROUTER_API_KEY;
-  if (fixtureIds) {
-    const fixtures = join(work, 'fixtures');
-    mkdirSync(fixtures, { recursive: true });
-    writeFileSync(join(fixtures, 'leaf.json'), JSON.stringify(leafWorkspace(fixtureIds)));
-    env.FIXTURES_DIR = fixtures;
-  }
-  const res = spawnSync(process.execPath, [HARNESS], { cwd: work, env, encoding: 'utf8' });
-  const summaryPath = join(out, 'summary.json');
-  return {
-    res,
-    summary: existsSync(summaryPath) ? JSON.parse(readFileSync(summaryPath, 'utf8')) : null,
-    cleanup: () => rmSync(work, { recursive: true, force: true })
-  };
-}
+import { runHarness, SAMPLE_FIXTURES_DIR } from '../../tests/unit/lib/eval-dense-run.js';
 
 const near = (a, b) => Math.abs(a - b) < 1e-9;
 
 test('STUB runs with OPENROUTER_API_KEY unset (reaches the stub transport)', (t) => {
-  const r = runHarness({ STUB: '1' });
+  const r = runHarness({ STUB: '1', FIXTURES_DIR: SAMPLE_FIXTURES_DIR });
   t.after(r.cleanup);
   assert.equal(r.res.status, 0, r.res.stderr);
   assert.ok(r.summary, 'summary.json was written');
   assert.equal(r.summary.production.errors, 0, 'no run may error without a key under STUB');
-  // 56 targets × 5 models. Under the stub the answer is a code route's or the stub's expected
-  // action, so the hit count moves only where a route's action moves. LIN-4518 (finding-004175cc)
-  // hands every hop its trail, landing and plan-review loop from records: 250/280. The FIX-812 approve hops are
-  // read from records now (a no-PR review on the plan), and the stub answers every model hop with its expected
-  // action, so their hits are unchanged, not re-earned. The 25 misses
-  // the previous count held are the pre-existing LIN-385 / LIN-389 / LIN-428 descent cases; the
-  // other 5 are LIN-3135, whose review comment reads as `unknown` on the comment path. Its records
-  // hold the approval, so the blind read is owed and the route sends it (the expectation there was
-  // written from the unreadable verdict).
-  assert.equal(r.summary.production.hit, 250);
-  assert.equal(r.summary.production.n, 280);
+  // The sample's 4 targets x 5 models. Under the stub every hop answers with a code route's action or the target's
+  // expected one, and each sample target is a childless leaf the descent stops on, so every run hits.
+  assert.equal(r.summary.production.hit, 20);
+  assert.equal(r.summary.production.n, 20);
 });
 
 test('the sweep reads its trail, landing and plan-review loop from records, never from a comment', (t) => {
-  const r = runHarness({ STUB: '1' });
+  const r = runHarness({ STUB: '1', FIXTURES_DIR: SAMPLE_FIXTURES_DIR });
   t.after(r.cleanup);
   assert.equal(r.res.status, 0, r.res.stderr);
   const { records } = r.summary;
   assert.ok(records.seeded > 0, 'the authored records are seeded into a records store');
   assert.equal(records.hops.comments, 0, 'no hop is handed a comment-only context');
   assert.ok(records.hops.records > 0, 'every hop is handed a records context');
-  // 29 targets are seeded from their authored events. FIX-812 x2 are among them: a review with no PR is a verdict on
-  // the task's plan (LIN-4518 finding-d3b5b9de), so no target is handed "not read" for its trail.
-  assert.equal(records.seeded, 29);
+  // The sample's two FIX-812 targets are seeded from their authored events: a review with no PR is a verdict on the
+  // task's plan (LIN-4518 finding-d3b5b9de), so neither is handed "not read" for its trail.
+  assert.equal(records.seeded, 2);
 });
 
 test('cost of a failed attempt that is then retried is counted', (t) => {

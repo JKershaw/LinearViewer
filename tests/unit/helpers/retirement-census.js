@@ -6,6 +6,7 @@
  */
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join, sep } from 'node:path';
+import { heldBackHere } from '../lib/workshop-roots.js';
 
 /** The roots the census reads: the code, the live docs, the fixtures and the public pages. */
 export const CENSUS_ROOTS = Object.freeze(['lib', 'routes', 'server.js', 'scripts', 'docs', 'tests/fixtures', 'public']);
@@ -47,4 +48,19 @@ export function scanFiles(root, roots, excludedPrefixes) {
   return roots.flatMap((r) => textFilesUnder(root, r))
     .filter((f) => !Object.keys(excludedPrefixes).some((p) => f.startsWith(p)))
     .sort();
+}
+
+/**
+ * The stale entries of a census's exclusions or allowances: the paths that name nothing in this tree (LIN-4763). An
+ * entry under a workshop-only root this tree does not have is not stale: in the public tree that root is held back
+ * whole, by design. Every other entry that names nothing is stale, in either tree, so a census cannot keep a dead
+ * exclusion outside those roots (plan-c5bab815 decision 4).
+ * @param {string} root - the repo root
+ * @param {Iterable<string>} paths - the census's excluded prefixes or allowed files
+ * @param {(path: string) => boolean} present - whether the entry names something this tree has, as the census reads it
+ * @param {(root: string) => boolean} [rootExists] - whether this tree has a workshop-only root (the file system by default)
+ * @returns {string[]}
+ */
+export function staleEntries(root, paths, present, rootExists = (r) => existsSync(join(root, r))) {
+  return [...paths].filter((path) => !present(path) && !heldBackHere(path, rootExists));
 }

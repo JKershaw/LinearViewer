@@ -4,7 +4,7 @@ Area notes for `front-end-pages` in the registry. Format and rules: README.md.
 
 ## Lessons
 
-- A control a page renders per row needs its own accessible name: a `<label>`, `aria-label` or `aria-labelledby`. A placeholder or a word beside it is not enough: Settings › Models drew 86 unnamed (`lib/render-settings.js`, `docs/reviews/design-interface-review-2026-11-08.md`).
+- A control a page renders per row needs its own accessible name: a `<label>`, `aria-label` or `aria-labelledby`. A placeholder or a word beside it is not enough: Settings › Models drew 86 unnamed (`lib/render-settings.js`; the Design & Interface Review, 8 Nov.).
 - The task page carries money (LIN-4405). A guest sees none: the guest route strips the timeline with `withoutSpend`
   (`lib/task-timeline.js`, a copy: the page result is cached), and `lib/render-task-timeline.js` never puts a cost
   in an attribute. A new figure on the page goes through the same strip; the three-response guest test
