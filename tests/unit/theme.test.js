@@ -324,9 +324,13 @@ test('§11 AA / LIN-1728 F5: the rulings badge text clears AA-normal on its own 
   // back to a solid `--amber` fill (the original F5 bug) should fail here
   // even before anyone recomputes contrast.
   const badge = ruleBody('.rulings-badge {');
-  assert.match(badge, /color:\s*var\(--amber-dim\)/);
   assert.match(badge, /background:\s*color-mix\(in srgb,\s*var\(--amber\)/);
   assert.doesNotMatch(badge, /color:\s*white/);
+  // LIN-4737: the badge's text colour is the needs-you tone, declared once in the tone map for the badge and Home's
+  // count line, by a two-class selector that beats frame.css's later `.frame-count { color: var(--muted) }`.
+  assert.equal(declOf(STYLE, '.frame-count.frame-count--needs-you', 'color'), 'var(--amber-dim)');
+  assert.equal(declOf(STYLE, ".in-progress-count__part[data-tone='needs-you']", 'color'), 'var(--amber-dim)');
+  assert.doesNotMatch(badge, /(^|[\s;])color:/, 'the pill does not declare a second text colour');
 });
 
 test('§11 note: --faint is structural (non-text), used only for hairlines', () => {
