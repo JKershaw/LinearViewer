@@ -10,7 +10,8 @@
 [allowlist]
 description = "Allowlist test fixture paths containing documented benign fixtures"
 paths = [
-  '''(?i)tests/fixtures/''',
+  # LIN-4750: one exact file under tests/fixtures/, case-sensitive like the native rule.
+  '''(?:^|/)tests/fixtures/secret-scan-fixtures\.js$''',
   '''(?i)scripts/eval/fixtures/''',
   '''(?i)scripts/eval/lin-263-spike[0-9]+-out/fixtures/''',
 ]
