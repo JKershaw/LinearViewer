@@ -22,7 +22,7 @@ usage through one account, and modifying the CLI.
 
 | Harness | Verdict for Harbour's path | Open point |
 | --- | --- | --- |
-| Claude Code | Allowed: the person signs in to the unmodified binary with their own plan or key | Whether Harbour, as a free local tool, must accept the Commercial Terms (question-359015e9) |
+| Claude Code | Allowed: the person signs in to the unmodified binary with their own plan or key | Settled on our reading: v0.3.0 ships as is and Anthropic is not asked (decision-8a557984, 2026-12-06) |
 | Codex | Allowed: `codex exec` with the person's saved login | None. Never use app-server auth; never copy `auth.json` |
 | opencode | Allowed: the CLI is open source; its hosted terms do not cover the local CLI | None for opencode. The limits come from the model providers behind it |
 | Antigravity | Allowed: the unmodified CLI headless (`agy -p`) from another harness | None. No adapter yet ("Not now" in LIN-4710) |
@@ -31,7 +31,7 @@ Nothing found rules a path out.
 
 ## Claude Code (Anthropic)
 
-**Verdict: allowed, with one open point.**
+**Verdict: allowed.**
 
 - [Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance), read 2026-12-06,
   section "Authentication and credential use":
@@ -55,7 +55,7 @@ Nothing found rules a path out.
   Anthropic also documents unattended use itself:
   [Run Claude Code programmatically](https://code.claude.com/docs/en/headless) ("To run Claude
   Code in non-interactive mode, pass -p").
-- **Open point.** The legal page, section "Can customers offer Claude Code in their products?",
+- **Commercial Terms.** The legal page, section "Can customers offer Claude Code in their products?",
   says: "Unless we've mutually agreed otherwise, preinstalling or running Claude Code in your
   products or services (e.g. in hosted sandboxes or other agent infrastructure) requires agreeing
   to our Commercial Terms of Service and complying with the conditions below". The conditions are
@@ -64,8 +64,9 @@ Nothing found rules a path out.
   own credentials. Harbour meets every condition. The text does not settle whether a free,
   open-source dispatcher on the person's own machine counts as "your products or services".
   **Our reading:** the conditions that carry the weight are met, and the carve-out covers the
-  person's own sign-in. This is raised to the person as question-359015e9 (on LIN-4732). Until
-  it is answered, it stays open here and does not hold v0.3.0.
+  person's own sign-in. This was raised to the person as question-359015e9. On 2026-12-06
+  they chose to ship v0.3.0 as is on this reading and not to ask Anthropic (decision-8a557984).
+  Anthropic has not confirmed it.
 - **Naming.** The same section allows "You can accurately say, in plain text, that your product
   has Claude Code preinstalled or that it runs Claude Code", but not the Claude Code or Anthropic
   names or logos in our own product name or logo. Harbour's plain-text "Claude Code" harness label
