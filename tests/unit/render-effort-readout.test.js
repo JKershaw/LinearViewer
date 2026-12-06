@@ -43,7 +43,7 @@ function pricedRow({ id, issueId, issueIdentifier, kind, dispatchedAt, completed
 }
 
 function render(readout) {
-  return renderEffortReadoutPage('Workspace', {
+  return renderEffortReadoutPage({
     urlKey: 'ws', workspaces: [], featureFlags: {}, readout, generatedAt: ASOF,
   });
 }

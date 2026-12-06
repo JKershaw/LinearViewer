@@ -56,7 +56,8 @@ const inProgressTrees = buildInProgressForest(
   [{ id: 'proj-1', name: 'Test Project', sortOrder: 1 }],
 );
 const workspace = { id: 'ws-1', urlKey: 'acme', name: 'Acme', provider: 'local' };
-const baseOptions = { workspace, urlKey: 'acme', featureFlags: {} };
+// LIN-4759: the frame names the workspace from the session's list, which holds it (as server.js's Home route passes it).
+const baseOptions = { workspace, workspaces: [workspace], urlKey: 'acme', featureFlags: {} };
 
 describe('LIN-4119 — renderPage page mode', () => {
   test('home is the default page mode: the title is "Home · Acme" and the Running region renders', () => {

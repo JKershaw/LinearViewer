@@ -69,7 +69,7 @@ describe('the frame and the nav, by test id', () => {
   test('every state renders in the sidebar of every page under its test id', () => {
     const ctx = { defaultModelName: 'Default' };
     const states = Object.fromEntries(AREAS.map(a => [a.id, a.state(ctx)]));
-    const html = renderSettingsPage('Acme', { ...BASE, area: 'account', states });
+    const html = renderSettingsPage({ ...BASE, area: 'account', states });
     for (const a of AREAS) assert.match(html, new RegExp(`data-testid="settings-state-${a.id}"`));
   });
 });
@@ -82,7 +82,7 @@ describe('ask in place, everywhere: no native dialog, confirm or popup in any ar
   for (const [name, options] of contexts) {
     for (const a of AREAS) {
       test(`${a.id} in ${name} has no dialog, confirm( or window.open`, () => {
-        const html = renderSettingsPage('Acme', { ...options, area: a.id });
+        const html = renderSettingsPage({ ...options, area: a.id });
         // Scoped to the area itself: the nav is outside the check.
         const area = html.slice(html.indexOf(`data-testid="settings-area-${a.id}"`));
         assert.notEqual(html.indexOf(`data-testid="settings-area-${a.id}"`), -1);
@@ -94,13 +94,13 @@ describe('ask in place, everywhere: no native dialog, confirm or popup in any ar
 
 describe('the rows that Settings renders in place of class checks', () => {
   test('the OpenRouter connection status is one element with its test id', () => {
-    const html = renderSettingsPage('Acme', { ...BASE, area: 'account', openRouterSource: 'oauth' });
+    const html = renderSettingsPage({ ...BASE, area: 'account', openRouterSource: 'oauth' });
     assert.equal((html.match(/data-testid="settings-openrouter-status"/g) || []).length, 1);
     assert.match(html, /data-testid="settings-openrouter-status">● connected<\/span>/);
   });
 
   test('a disconnected OpenRouter row offers the connect link under its test id', () => {
-    const html = renderSettingsPage('Acme', { ...BASE, area: 'account', openRouterSource: null });
+    const html = renderSettingsPage({ ...BASE, area: 'account', openRouterSource: null });
     assert.match(html, /data-testid="settings-openrouter-connect"/);
   });
 
@@ -110,13 +110,13 @@ describe('the rows that Settings renders in place of class checks', () => {
   });
 
   test('an unconfigured GitHub source is not listed at all (LIN-3890 outcome 1)', () => {
-    const html = renderSettingsPage('Acme', { ...BASE, githubEnabled: false });
+    const html = renderSettingsPage({ ...BASE, githubEnabled: false });
     assert.doesNotMatch(html, /data-testid="settings-provider-add-github"/);
     assert.doesNotMatch(html, /not configured on this server/);
   });
 
   test('the Sources heading for your own sources is a title test id', () => {
-    const html = renderSettingsPage('Acme', { ...BASE, area: 'sources', providerBindings: [] });
+    const html = renderSettingsPage({ ...BASE, area: 'sources', providerBindings: [] });
     assert.match(html, /data-testid="settings-section-providers-title"[^>]*>Yours<\/h2>/);
   });
 });

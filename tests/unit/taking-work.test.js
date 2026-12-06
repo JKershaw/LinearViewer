@@ -275,7 +275,7 @@ describe('Taking work: what it is, where to get the key, the keys, whether it wo
   });
 
   test('the Settings page renders the area through the route\'s facts', () => {
-    const html = renderSettingsPage('Acme', { urlKey: 'acme', area: 'taking-work', isOwner: true, takingWork: takingWorkOf({ now: NOW }), now: NOW });
+    const html = renderSettingsPage({ urlKey: 'acme', area: 'taking-work', isOwner: true, takingWork: takingWorkOf({ now: NOW }), now: NOW });
     assert.match(html, /data-testid="settings-section-dispatcher"/);
     assert.match(html, /data-testid="settings-section-runner-way"/);
   });
@@ -290,7 +290,7 @@ describe('Running and Health no longer fold the two ways into one', () => {
 
   test('Health shows each way on its own row', () => {
     const tw = takingWorkOf({ dispatchRows: [dispatchRow({ lastUsedAt: iso(NOW - 6e4) })], now: NOW });
-    const html = renderSettingsPage('Acme', { urlKey: 'acme', area: 'health', health: { takingWork: tw }, now: NOW });
+    const html = renderSettingsPage({ urlKey: 'acme', area: 'health', health: { takingWork: tw }, now: NOW });
     assert.match(html, /data-testid="settings-health-dispatcher"[\s\S]*?Last used 1m ago/);
     assert.match(html, /data-testid="settings-health-runner"[\s\S]*?No key yet/);
     assert.doesNotMatch(html, /settings-health-last-poll|Runner last poll/);

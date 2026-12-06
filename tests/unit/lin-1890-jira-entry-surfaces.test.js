@@ -294,7 +294,7 @@ describe('LIN-2010 step 9 — Settings add-row gate (F1, unit-level proof ahead 
   // `getProvider('github').entryCta.isConfigured()` at the composition root, so
   // exercising the real unconfigured path here means passing that same value in,
   // not relying on the render function to read process.env for us.
-  const settingsHtml = (githubEnabled) => renderSettingsPage('Acme', { urlKey: 'acme', workspaces: [], currentModel: 'x', availableModels: [], githubEnabled });
+  const settingsHtml = (githubEnabled) => renderSettingsPage({ urlKey: 'acme', workspaces: [], currentModel: 'x', availableModels: [], githubEnabled });
 
   test('local never appears in the add-row set', () => {
     assert.ok(!settingsHtml(true).includes('data-testid="settings-provider-add-local"'));

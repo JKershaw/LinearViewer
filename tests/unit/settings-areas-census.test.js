@@ -31,7 +31,7 @@ const MARKER = (key) => {
   return `data-testid="settings-toggle-${key}"`;
 };
 
-const page = (area, extra = {}) => renderSettingsPage('Acme', { urlKey: 'acme', area, openRouterSource: 'oauth', isOwner: true, ...extra });
+const page = (area, extra = {}) => renderSettingsPage({ urlKey: 'acme', area, openRouterSource: 'oauth', isOwner: true, ...extra });
 
 describe('settings: each renders in exactly one area', () => {
   for (const key of SETTINGS) {

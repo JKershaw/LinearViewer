@@ -117,7 +117,7 @@ function effortReadoutPage(ctx) {
     const now = new Date();
     try {
       const readout = await computeWorkspaceEffortReadout(workspace, { now }, ctx);
-      res.send(renderEffortReadoutPage(workspace.name, {
+      res.send(renderEffortReadoutPage({
         urlKey: workspace.urlKey,
         workspaces: req.session.workspaces || [],
         featureFlags: await requestFeatureFlags(req),

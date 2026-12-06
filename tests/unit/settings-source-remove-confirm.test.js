@@ -10,7 +10,7 @@ import { renderSettingsPage } from '../../lib/render-settings.js';
 import '../../lib/providers/index.js';
 
 const binding = (over = {}) => ({ provider: 'linear', scope: 'org-1', displayName: 'Linear', token: 'lin_api_abcd1234', active: true, ...over });
-const sources = (bindings) => renderSettingsPage('Acme', { urlKey: 'acme', area: 'sources', providerBindings: bindings });
+const sources = (bindings) => renderSettingsPage({ urlKey: 'acme', area: 'sources', providerBindings: bindings });
 const panel = (html) => html.slice(html.indexOf('data-testid="settings-provider-remove"'), html.indexOf('</details>', html.indexOf('data-testid="settings-provider-remove"')));
 
 describe('Sources: remove asks in place', () => {

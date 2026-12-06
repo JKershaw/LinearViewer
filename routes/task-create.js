@@ -83,8 +83,7 @@ export function createTaskCreateRoutes({ workspaceFromUrl, getOpenRouterSource, 
       openRouterSource: getOpenRouterSource(req),
       workspaces: req.session.workspaces,
       featureFlags: await requestFeatureFlags(req),
-      // LIN-4563: the frame's tab names the workspace, and the rail lights Home or Backlog by where the person came from.
-      workspaceName: workspace.name || 'Workspace',
+      // LIN-4563: the rail lights Home or Backlog by where the person came from. LIN-4759: the frame names the workspace.
       from: taskFromReferer(req.get('referer'), workspace.urlKey)
     };
 

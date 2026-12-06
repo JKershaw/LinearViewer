@@ -26,7 +26,7 @@ const BASE = {
 describe('no old builder markup in a non-Models area (LIN-3890)', () => {
   for (const area of AREAS.filter(a => a.id !== 'models').map(a => a.id)) {
     test(`${area}`, () => {
-      const html = renderSettingsPage('Acme', { ...BASE, area, keys: [], changeLogRows: [] });
+      const html = renderSettingsPage({ ...BASE, area, keys: [], changeLogRows: [] });
       const shell = html.slice(html.indexOf('<main class="settings-main">'), html.indexOf('</main>'));
       for (const re of OLD) assert.doesNotMatch(shell, re, `${area} still renders ${re}`);
     });

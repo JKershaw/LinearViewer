@@ -20,7 +20,7 @@ function baseKpis(overrides = {}) {
 
 describe('renderEscalationKpisPage', () => {
   test('renders a complete HTML document with all four stat cards', () => {
-    const html = renderEscalationKpisPage('Acme', {
+    const html = renderEscalationKpisPage({
       urlKey: 'acme', workspaces: [{ urlKey: 'acme', name: 'Acme' }], featureFlags: { owner: true, runControls: true },
       kpis: baseKpis(), windowDays: 30, generatedAt: '2026-08-23T00:00:00.000Z',
     });
@@ -36,10 +36,10 @@ describe('renderEscalationKpisPage', () => {
   });
 
   test('shows "no target set" when targetPerDay is null, and the target value when supplied', () => {
-    const noTarget = renderEscalationKpisPage('Acme', { urlKey: 'acme', kpis: baseKpis(), windowDays: 30 });
+    const noTarget = renderEscalationKpisPage({ urlKey: 'acme', kpis: baseKpis(), windowDays: 30 });
     assert.ok(noTarget.includes('no target set'));
 
-    const withTarget = renderEscalationKpisPage('Acme', {
+    const withTarget = renderEscalationKpisPage({
       urlKey: 'acme',
       kpis: baseKpis({ escalationRate: { raisedInWindow: 5, perDay: 0.17, targetPerDay: 2, overTarget: false } }),
       windowDays: 30,
@@ -49,12 +49,12 @@ describe('renderEscalationKpisPage', () => {
   });
 
   test('a stale unanswered count renders the warn accent class', () => {
-    const html = renderEscalationKpisPage('Acme', { urlKey: 'acme', kpis: baseKpis({ unansweredAge: { count: 1, staleCount: 1, maxAgeMs: 90000000, staleThresholdMs: 86400000 } }), windowDays: 30 });
+    const html = renderEscalationKpisPage({ urlKey: 'acme', kpis: baseKpis({ unansweredAge: { count: 1, staleCount: 1, maxAgeMs: 90000000, staleThresholdMs: 86400000 } }), windowDays: 30 });
     assert.ok(/kpi-card--warn"[^>]*data-testid="kpi-unanswered-age"/.test(html) || html.includes('kpi-card--warn'));
   });
 
   test('zero resolved rulings in the window renders an honest empty state, not a fabricated 0%', () => {
-    const html = renderEscalationKpisPage('Acme', {
+    const html = renderEscalationKpisPage({
       urlKey: 'acme',
       kpis: baseKpis({ timeToResponse: { count: 0, medianMs: null, maxMs: null }, falseEscalation: { dismissed: 0, answered: 0, total: 0, rate: null } }),
       windowDays: 30,
@@ -63,12 +63,14 @@ describe('renderEscalationKpisPage', () => {
   });
 
   test('escapes the workspace name in the title', () => {
-    const html = renderEscalationKpisPage('<script>alert(1)</script>', { urlKey: 'acme', kpis: baseKpis(), windowDays: 30 });
+    const html = renderEscalationKpisPage({ urlKey: 'acme', workspaces: [{ id: 'w', urlKey: 'acme', name: '<script>alert(1)</script>' }], kpis: baseKpis(), windowDays: 30 });
     assert.ok(!html.includes('<script>alert(1)</script>'));
+    // LIN-4759: the name now reaches the page from the workspace list; it is there, escaped.
+    assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
   });
 
   test('the window selector preselects the requested windowDays', () => {
-    const html = renderEscalationKpisPage('Acme', { urlKey: 'acme', kpis: baseKpis(), windowDays: 90 });
+    const html = renderEscalationKpisPage({ urlKey: 'acme', kpis: baseKpis(), windowDays: 90 });
     assert.ok(html.includes('<option value="90" selected>90 days</option>'));
   });
 });

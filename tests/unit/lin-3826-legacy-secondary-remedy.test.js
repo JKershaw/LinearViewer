@@ -80,7 +80,7 @@ describe('LIN-3826 witness 1: the notice names an action that exists, per provid
     Object.defineProperty(github, 'addProvider', { configurable: true, get: () => ({ ...declared, blockedBy: 'test' }) });
     try {
       assert.equal(sourceNoticeRemedy('github', 'GitHub Issues', '/x').kind, 'make-active');
-      const html = renderSettingsPage('Acme', { urlKey: 'acme', area: 'sources', providerBindings: [] });
+      const html = renderSettingsPage({ urlKey: 'acme', area: 'sources', providerBindings: [] });
       assert.doesNotMatch(html, /data-testid="settings-provider-add-github"/, 'Settings lists no add row for it either');
     } finally {
       delete github.addProvider;
@@ -98,7 +98,7 @@ describe('LIN-3826 witness 2: the control the notice names is on the Settings pa
         ? { provider: 'github', scope: 'o/r', displayName: 'GitHub Issues', token: 'ghs_x', active: true }
         : { provider: 'linear', scope: 'org-1', displayName: 'Linear', token: 'lin_api_x', active: true };
       const secondary = { provider, scope, displayName: NAMES[provider], token: 'tok_secondary', active: false };
-      const html = renderSettingsPage('Acme', { urlKey: 'acme', area: 'sources', providerBindings: [active, secondary] });
+      const html = renderSettingsPage({ urlKey: 'acme', area: 'sources', providerBindings: [active, secondary] });
       const rowAt = html.indexOf(`data-provider="${provider}" data-scope="${scope}"`);
       assert.ok(rowAt > 0, 'the secondary has its own row');
       const row = html.slice(html.lastIndexOf('<details', rowAt), html.indexOf('</details>', html.indexOf('</details>', rowAt) + 1));

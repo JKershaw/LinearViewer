@@ -57,7 +57,7 @@ describe('AccountStore.listEmailIdentities (S3-3)', () => {
     const emails = await s.listEmailIdentities(P._id);
     assert.deepStrictEqual(emails, ['y@x.io'], 'the merged-away email is visible from canonical P');
 
-    const html = renderSettingsPage('Acme', { urlKey: 'acme', accountEmails: emails, area: 'account' });
+    const html = renderSettingsPage({ urlKey: 'acme', accountEmails: emails, area: 'account' });
     assert.match(html, /data-testid="settings-account-emails">y@x\.io</);
     assert.doesNotMatch(html, /settings-account-add-email/);
   });
@@ -82,21 +82,21 @@ describe('renderSettingsPage — the email identity surface (S3-3)', () => {
 
   test('shows the account\'s email(s) when present (and no add link)', () => {
     emailOff();
-    const html = renderSettingsPage('Acme', { urlKey: 'acme', accountEmails: ['a@x.io', 'b@x.io'], area: 'account' });
+    const html = renderSettingsPage({ urlKey: 'acme', accountEmails: ['a@x.io', 'b@x.io'], area: 'account' });
     assert.match(html, /data-testid="settings-account-emails">a@x\.io, b@x\.io</);
     assert.doesNotMatch(html, /settings-account-add-email/);
   });
 
   test('offers the link-mode add when there is no email and email sign-in is available', () => {
     emailOn();
-    const html = renderSettingsPage('Acme', { urlKey: 'acme', accountEmails: [], area: 'account' });
+    const html = renderSettingsPage({ urlKey: 'acme', accountEmails: [], area: 'account' });
     assert.match(html, /data-testid="settings-account-add-email"[^>]*>Add email/);
     assert.match(html, /href="\/auth\/email\/register\?next=%2Fworkspace%2Facme%2Fsettings%2Faccount"/);
   });
 
   test('hides the add link when email sign-in is unavailable', () => {
     emailOff();
-    const html = renderSettingsPage('Acme', { urlKey: 'acme', accountEmails: [], area: 'account' });
+    const html = renderSettingsPage({ urlKey: 'acme', accountEmails: [], area: 'account' });
     assert.doesNotMatch(html, /settings-account-add-email/);
     assert.doesNotMatch(html, /settings-account-emails/);
   });

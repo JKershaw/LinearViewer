@@ -381,7 +381,8 @@ describe('renderTaskEditPage — not-found body', () => {
     const html = renderTaskEditPage({ issue: null, urlKey: 'acme', issueId: 'LIN-999' }, {});
     assert.ok(html.startsWith('<!DOCTYPE html>'));
     assert.ok(html.includes('data-testid="task-edit-not-found"'));
-    assert.ok(html.includes('<title>Task not found · Workspace</title>'));
+    // LIN-4759: a workspace with no name on record is named by its urlKey, never "Workspace".
+    assert.ok(html.includes('<title>Task not found · acme</title>'));
     assert.ok(html.includes('<code>LIN-999</code>'));
   });
 

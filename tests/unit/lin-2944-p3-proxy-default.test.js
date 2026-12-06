@@ -150,7 +150,7 @@ describe('LIN-2944 P3 — data-proxy-active is emitted from the render bodyAttrs
   });
 
   test('Dispatch and Flight Companion also carry the attribute', () => {
-    const dispatch = renderDispatchPage('WS', { urlKey: 'ws', featureFlags: {}, proxyDefault: false });
+    const dispatch = renderDispatchPage({ urlKey: 'ws', featureFlags: {}, proxyDefault: false });
     assert.match(bodyTag(dispatch), /data-proxy-active="false"/);
     const fc = renderFlightCompanionPage({}, { urlKey: 'ws', featureFlags: { proxy: true }, proxyDefault: true });
     assert.match(bodyTag(fc), /data-proxy-active="true"/);

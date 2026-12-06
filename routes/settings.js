@@ -44,6 +44,7 @@ import { CREDENTIAL_DEAD_VERDICT } from '../lib/credential-state.js';
 import { badRequest, serverError } from '../lib/errors.js';
 import { resolveOwnerMintRefusal, sendOwnerRefusal } from '../lib/owner-mint-refusals.js';
 import { readTraceRetentionDays, parseTraceRetentionChoice } from '../lib/prompt-trace-retention.js';
+import { workspaceLabel } from '../lib/workspace-lookup.js';
 
 /**
  * Provider-action notice from the redirect's query (LIN-634/LIN-2803).
@@ -254,7 +255,7 @@ export function createSettingsRouter(deps) {
     // unrelated settings load. `resave: false` still persists the deletion.
     const providerAddedFlash = req.session.providerAdded || null;
     delete req.session.providerAdded;
-    const providerNotice = providerNoticeFromQuery(req.query, providerAddedFlash, getProvider, workspace.name || workspace.urlKey);
+    const providerNotice = providerNoticeFromQuery(req.query, providerAddedFlash, getProvider, workspaceLabel(workspace));
 
     // Determine OpenRouter connection status
     const openRouterSource = getOpenRouterSource(req);
@@ -416,7 +417,7 @@ export function createSettingsRouter(deps) {
       consentOff: req.query.consent_off === '1'
     };
 
-    const html = renderSettingsPage(workspace.name || 'Workspace', {
+    const html = renderSettingsPage({
       area: areaId,
       states,
       openRouterConnected: !!(openRouterSource === 'oauth' || openRouterSource === 'env'),

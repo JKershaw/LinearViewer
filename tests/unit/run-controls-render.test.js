@@ -66,7 +66,7 @@ describe('run controls render for the owner with a live way to run, and nobody e
       const opts = buildPromptOpts({ openRouterSource: 'byok', featureFlags });
       assert.equal(opts.dispatchEnabled, expected, 'Go / run-step enabled');
 
-      const dispatchPage = renderDispatchPage('Acme', { urlKey: 'acme', featureFlags });
+      const dispatchPage = renderDispatchPage({ urlKey: 'acme', featureFlags });
       assert.equal(dispatchPage.includes('dispatch-prompt-send'), expected, 'the Dispatch page send targets');
     });
   }
@@ -94,12 +94,12 @@ describe('key tools render with no flag set', () => {
     const nav = renderRail({ workspaces: [{ urlKey: 'acme', name: 'Acme' }], urlKey: 'acme', featureFlags: {} });
     assert.ok(!nav.includes('data-testid="rail-place-connect"'));
     assert.ok(renderRail({ urlKey: 'acme', featureFlags: { owner: true, runControls: true } }).includes('data-testid="rail-place-connect"'));
-    const html = renderProxyPage('Acme', { urlKey: 'acme', featureFlags: {}, baseUrl: 'https://h.example' });
+    const html = renderProxyPage({ urlKey: 'acme', featureFlags: {}, baseUrl: 'https://h.example' });
     assert.ok(html.startsWith('<!DOCTYPE html>'));
   });
 
   test('the Dispatch page keeps its Autopilot loaders and +proxy for a member', () => {
-    const html = renderDispatchPage('Acme', { urlKey: 'acme', featureFlags: {} });
+    const html = renderDispatchPage({ urlKey: 'acme', featureFlags: {} });
     assert.ok(html.includes('dispatch-load-autopilot'));
     assert.ok(html.includes('prompt-proxy-toggle'));
     assert.ok(!html.includes('dispatch-prompt-send'), 'but no send targets');
@@ -107,7 +107,7 @@ describe('key tools render with no flag set', () => {
 });
 
 describe('the Dispatch page is read-only for a member', () => {
-  const page = (featureFlags) => renderDispatchPage('Acme', { urlKey: 'acme', featureFlags });
+  const page = (featureFlags) => renderDispatchPage({ urlKey: 'acme', featureFlags });
 
   test('a member gets no halt buttons but keeps the halt status', () => {
     const html = page({});

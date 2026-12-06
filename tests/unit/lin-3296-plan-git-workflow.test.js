@@ -54,7 +54,7 @@ test('a stale stored featureBranches value is ignored', () => {
   assert.ok(!('featureBranches' in flags));
   assert.strictEqual(flags.roadmap, true, 'valid stored keys still apply');
 
-  const html = renderSettingsPage('Acme', {
+  const html = renderSettingsPage({
     urlKey: 'acme', workspaces: [], currentModel: 'openai/gpt-5.4-mini', availableModels: [],
     featureFlags: { ...flags, featureBranches: true }
   });
@@ -77,7 +77,7 @@ test('stale stored values for the LIN-3848 removed switches are ignored harmless
   }
   assert.strictEqual(flags.roadmap, true);
 
-  const html = renderSettingsPage('Acme', {
+  const html = renderSettingsPage({
     urlKey: 'acme', workspaces: [], currentModel: 'openai/gpt-5.4-mini', availableModels: [],
     featureFlags: { ...flags, ...stored }
   });
