@@ -1,0 +1,99 @@
+// Source-is-a-commit staging (LIN-4752, plan-62ae5ffb items 1-2). Everything the export reads comes
+// from git objects at the named commit, never from the working tree, so an untracked `.env` or a
+// local `data/` folder cannot ship whatever the manifest says. The stage is a fresh directory turned
+// into a git work tree, and every staged file is `git add -f`ed before anything else runs on it:
+// scanDirectory and the code censuses read `git ls-files`, and a file they cannot see is a file they
+// do not check (docs/areas/platform-and-plumbing.md). `-f` because the staged `.gitignore` may name a
+// folder whose files are tracked (a tracked `data/` must still be seen by every later check).
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+
+const MAX_BUFFER = 1024 * 1024 * 1024;
+export const PLAIN_FILE = '100644';
+export const EXECUTABLE_FILE = '100755';
+
+function git(cwd, args, { input, encoding = 'utf8' } = {}) {
+  const res = spawnSync('git', ['-C', cwd, '-c', 'core.autocrlf=false', '-c', 'core.quotepath=false', ...args], {
+    input, encoding, maxBuffer: MAX_BUFFER,
+  });
+  if (res.error) throw res.error;
+  return res;
+}
+
+function gitOk(cwd, args, options) {
+  const res = git(cwd, args, options);
+  if (res.status !== 0) {
+    const err = Buffer.isBuffer(res.stderr) ? res.stderr.toString('utf8') : res.stderr;
+    throw new Error(`git ${args[0]} failed: ${String(err).trim()}`);
+  }
+  return res.stdout;
+}
+
+/** The full sha a source names, or null when it does not name a commit. */
+export function resolveCommit(repo, source) {
+  if (typeof source !== 'string' || source === '' || source.startsWith('-')) return null;
+  const res = git(repo, ['rev-parse', '--verify', '--quiet', `${source}^{commit}`]);
+  return res.status === 0 ? res.stdout.trim() : null;
+}
+
+/** Every path git tracks at a commit: `[{ path, mode, type, oid }]`, in git's order. */
+export function listTrackedAt(repo, commit) {
+  const out = gitOk(repo, ['ls-tree', '-r', '-z', '--full-tree', commit]);
+  return out.split('\0').filter(Boolean).map(line => {
+    const tab = line.indexOf('\t');
+    const [mode, type, oid] = line.slice(0, tab).split(' ');
+    return { path: line.slice(tab + 1), mode, type, oid };
+  });
+}
+
+/** Blob contents by oid, read in one `git cat-file --batch`: Map<oid, Buffer>. */
+export function readBlobs(repo, oids) {
+  const unique = [...new Set(oids)];
+  const blobs = new Map();
+  if (!unique.length) return blobs;
+  const out = gitOk(repo, ['cat-file', '--batch'], { input: Buffer.from(unique.join('\n') + '\n'), encoding: 'buffer' });
+  let at = 0;
+  while (at < out.length) {
+    const eol = out.indexOf(0x0a, at);
+    const header = out.subarray(at, eol).toString('utf8');
+    const [oid, type, size] = header.split(' ');
+    if (type !== 'blob') throw new Error(`git cat-file: ${header}`);
+    const start = eol + 1;
+    const end = start + Number(size);
+    blobs.set(oid, out.subarray(start, end));
+    at = end + 1; // the newline after each object
+  }
+  return blobs;
+}
+
+/** True when a directory does not exist or holds nothing. */
+export function isFreshDir(dir) {
+  return !existsSync(dir) || readdirSync(dir).length === 0;
+}
+
+/** A new empty stage directory under the OS temp dir. */
+export const makeStageDir = () => mkdtempSync(join(tmpdir(), 'harbour-export-'));
+
+/**
+ * Writes the selected entries' blobs into a fresh directory, makes it a git work tree and adds every
+ * file. Entries must be plain or executable files (the caller refuses anything else first).
+ */
+export function buildStage(repo, entries, stageDir) {
+  mkdirSync(stageDir, { recursive: true });
+  const blobs = readBlobs(repo, entries.map(e => e.oid));
+  for (const e of entries) {
+    const target = join(stageDir, e.path);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, blobs.get(e.oid));
+    if (e.mode === EXECUTABLE_FILE) chmodSync(target, 0o755);
+  }
+  gitOk(stageDir, ['init', '-q']);
+  gitOk(stageDir, ['add', '-A', '-f', '--', '.']);
+}
+
+/** What `git ls-files` lists in a work tree, sorted: what the censuses will see. */
+export function stagedPaths(stageDir) {
+  return gitOk(stageDir, ['ls-files', '-z']).split('\0').filter(Boolean).sort();
+}
