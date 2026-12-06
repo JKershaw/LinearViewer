@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { securityHeaders, APP_CSP, INLINE_SCRIPT_HASHES } from '../../lib/security-headers.js';
-import { renderPage, scriptBodyHash } from '../../lib/components/page.js';
+import { renderPage } from '../../lib/components/page.js';
 import { renderErrorPage } from '../../lib/render-pages.js';
 import { createLibraryRouter, LIBRARY_CSP } from '../../routes/library.js';
 import { createTaskShareRoutes } from '../../routes/task-share.js';

@@ -18,8 +18,8 @@
  * figures are `image/svg+xml`, `image/png` or `image/webp` under a
  * script-blocking CSP.
  *
- * `docsRoot` is injectable so the security fixture can be rendered without
- * touching the real tree.
+ * `docsRoot` is injectable so the fixture docs root (tests/fixtures/library-docs/: the hostile document and a small
+ * shelf) can be rendered without touching the real tree (LIN-4762).
  */
 
 import { extname } from 'node:path';
