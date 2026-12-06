@@ -468,8 +468,9 @@ credential-scope `ownerAccountId`.
 tell a crash-gap workspace from one whose owner erased their account
 (`docs/runbooks/account-erasure.md`), so nothing reads edges to pick an owner: not the bind, not
 the reconcile, not `checkWorkspaceOwner` / run controls, which stay a guard that never grants on
-read. Such a workspace needs a **hand fix**. `scripts/owner-backfill.js` does **not** cover the
-ones bound after its cutoff: it only assigns workspaces whose earliest edge predates `CUTOFF`.
+read. Such a workspace needs a **hand fix**. The workshop-only owner backfill (LIN-3142) does
+**not** cover the ones bound after its cutoff: it only assigns workspaces whose earliest edge
+predates that cutoff.
 Count them with the dry-run's bucket (e) (`--s1-deployed-at`, below); the production count is
 asked for in finding-575b7e76.
 
