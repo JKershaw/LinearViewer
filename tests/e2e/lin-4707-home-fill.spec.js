@@ -143,12 +143,13 @@ test.describe('Home shows at once and fills in by itself (LIN-4707)', () => {
     await expect(page.locator(WAITING)).toHaveCount(0);
     expect(await homeSnapshot(page)).toEqual(full);
 
-    // The filter line arrived with the fill and is bound: its panel opens and an option navigates.
+    // The filter line arrived with the fill and is bound: its panel opens and an option navigates. A named assignee, not
+    // `me`: Me reads the person's stored name first (LIN-4494), which another spec on the worker can have set.
     await page.locator('#assignee-toggle').click();
     await expect(page.locator('#assignee-options')).toBeVisible();
-    await page.locator('#assignee-options .nav-option[data-assignee="me"]').click();
-    await expect(page).toHaveURL(new RegExp(`/workspace/${URL_KEY}/\\?assignee=me$`));
-    await expect(page.locator('#assignee-toggle')).toHaveText('me');
+    await page.locator('#assignee-options .nav-option[data-assignee="Other User"]').click();
+    await expect(page).toHaveURL(new RegExp(`/workspace/${URL_KEY}/\\?assignee=Other(%20|\\+)User$`));
+    await expect(page.locator('#assignee-toggle')).toHaveText('Other User');
   });
 
   test('after the fill, a change of the Waiting set moves a task out of Running, through a read of the full page', async ({ page }) => {
