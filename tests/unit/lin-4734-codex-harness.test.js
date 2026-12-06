@@ -11,7 +11,7 @@ process.env.NODE_ENV = 'test';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
-import { harnessRow, HARNESS_IDS } from '../../lib/dispatch-harnesses.js';
+import { harnessRow, HARNESS_IDS, HARNESS_ROWS } from '../../lib/dispatch-harnesses.js';
 import {
   DISPATCH_HARNESS_SUGGESTIONS, DISPATCH_HARNESS_LABELS, DISPATCH_SUGGESTED_MODELS, isModelRunnableOn, curatedModelIds,
   mergesCatalog, harnessModelsBlock, runnabilityProblems
@@ -110,6 +110,11 @@ describe('no cross-harness lists (witness 4)', () => {
     const open = agentOptions('opencode', CATALOG).filter((o) => !claude.some((c) => c.id === o.id));
     assert.deepEqual(agentOptions(null, CATALOG), [...claude, ...open]);
     assert.deepEqual(agentOptions('unknown-harness', CATALOG), [...claude, ...open]);
+  });
+
+  test('only Claude Code and opencode may be inferred for a blank harness; Codex is never inferred (the flag, asserted directly)', () => {
+    assert.deepEqual(HARNESS_ROWS.filter((r) => r.blankInfers).map((r) => r.id), ['claude-code', 'opencode']);
+    assert.equal(harnessRow('codex').blankInfers, false);
   });
 
   test('a blank or unknown harness select still borrows the opencode list and merges the catalog (LIN-1111)', () => {
