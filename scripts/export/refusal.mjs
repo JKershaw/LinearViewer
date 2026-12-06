@@ -23,6 +23,15 @@ export const RULES = Object.freeze({
   REQUIRED_FILE: 'required-file', // README.md, package.json, LICENSE or CONTRIBUTING.md missing
   FONT_LICENCE: 'font-licence', // a .woff2 ships without SIL OFL text in the stage
   PACKAGE_FILES: 'package-files', // package.json files names a path the stage lacks
+  SECRET: 'secret', // lib/secret-scan.js found a secret in the stage, or could not read a path (secrets.mjs)
+  VERSION: 'version', // package.json in the stage has no semver version (release.mjs)
+  IDENTITY: 'identity', // the manifest's release identity is missing, or a commit or tag does not carry it (release.mjs)
+  TARGET: 'target', // the target repository cannot be read (release.mjs)
+  TAG_EXISTS: 'tag-exists', // the target already holds the tag v<version> (release.mjs)
+  PUSH: 'push', // building or pushing the release commit and tag failed (release.mjs)
+  TESTS_WORKFLOW: 'tests-workflow', // test.yml is missing, or its test steps are not the three the gate runs (tests-gate.mjs)
+  TESTS_SETUP: 'tests-setup', // a precondition of the tests gate fails: Mongo URI, browsers, a port in use (tests-gate.mjs)
+  TESTS: 'tests', // npm ci or a test step failed in the stage (tests-gate.mjs)
 });
 
 export class ExportRefusal extends Error {

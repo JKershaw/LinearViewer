@@ -126,6 +126,90 @@ export function makeWorkshop() {
   return shop;
 }
 
+// The release identity a fixture manifest carries (LIN-4753): a made-up name and a GitHub noreply
+// address in the manifest's `release` shape.
+export const RELEASE_IDENTITY = Object.freeze({ name: 'Harbour Release', email: '1234567+harbour-release@users.noreply.github.com' });
+
+// The tests gate's fixtures (LIN-4753). FIXTURE_WORKFLOW has the real test.yml's shape (three test
+// jobs, each step's env as CI sets it, the e2e shard expression) with commands a fixture
+// package.json maps to tiny scripts, so the real gate can run end to end in a second.
+export const FIXTURE_WORKFLOW = `name: Tests
+on:
+  pull_request:
+    branches: [main]
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: npm ci
+      - name: Run unit tests
+        run: npm run test:hermetic:keyed
+        env:
+          CI: true
+          MONGODB_TEST_URI: mongodb://localhost:27017
+  unit-proxy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run unit tests (proxy, clock +400d)
+        run: npm run test:hermetic:proxy
+        env:
+          CI: true
+          MONGODB_TEST_URI: mongodb://localhost:27017
+          CLOCK_SHIFT_DAYS: 400
+  e2e:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run E2E tests
+        run: npm run test:e2e -- --shard=\${{ matrix.shard }}/\${{ strategy.job-total }}
+        env:
+          SESSION_SECRET: test-secret-for-ci
+`;
+export const FIXTURE_TEST_SCRIPTS = Object.freeze({
+  'test:hermetic:keyed': 'node -e 0',
+  'test:hermetic:proxy': 'node -e 0',
+  'test:e2e': 'node -e 0',
+});
+/** A fixture package.json with this version and the test scripts the fixture workflow runs. */
+export const fixturePackage = (version, scripts = FIXTURE_TEST_SCRIPTS) =>
+  JSON.stringify({ name: 'workshop', version, private: true, scripts }, null, 2) + '\n';
+/** A package-lock.json with no dependencies, so `npm ci` in the stage runs offline in a moment. */
+export const fixtureLock = version => JSON.stringify({
+  name: 'workshop', version, lockfileVersion: 3, requires: true, packages: { '': { name: 'workshop', version } },
+}, null, 2) + '\n';
+/** The caller env the gate needs: PATH, a loopback Mongo URI and a browsers path that exists. */
+export const gateEnv = (extra = {}) => ({
+  PATH: process.env.PATH, EXPORT_MONGODB_TEST_URI: 'mongodb://127.0.0.1:27017', PLAYWRIGHT_BROWSERS_PATH: tmpdir(), ...extra,
+});
+/** runExport `testsGate` options that pass without running anything: for tests about other steps. */
+export const passingTestsGate = (overrides = {}) => ({ env: gateEnv(), run: () => ({ status: 0 }), portsInUse: () => [], ...overrides });
+
+/**
+ * A local bare repository standing in for the public repo (LIN-4753). `refs()` lists its refs as
+ * `{ 'refs/heads/main': sha, … }`; `show(rev)` prints an object raw; `cleanup()` removes it.
+ */
+export function makeBareTarget() {
+  const dir = mkdtempSync(join(tmpdir(), 'export-target-'));
+  const git = (...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' });
+  git('init', '-q', '--bare', '-b', 'main');
+  return {
+    dir,
+    git,
+    refs() {
+      const out = git('for-each-ref', '--format=%(refname) %(objectname)');
+      return Object.fromEntries(out.split('\n').filter(Boolean).map(l => l.split(' ')));
+    },
+    show(rev, type) { return git('cat-file', type ?? '-p', rev); },
+    cleanup() { rmSync(dir, { recursive: true, force: true }); },
+  };
+}
+
 /** git ls-files in a stage: what scanDirectory and the code censuses would see. */
 export function stagedByGit(stageDir) {
   return execFileSync('git', ['-C', stageDir, 'ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean).sort();
