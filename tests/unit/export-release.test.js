@@ -16,6 +16,7 @@ import {
 } from './helpers/export-workshop.js';
 import { parseManifest } from '../../scripts/export/manifest.mjs';
 import { SEMVER, objectRefusals, publishRelease } from '../../scripts/export/release.mjs';
+import { probePorts } from '../../scripts/export/tests-gate.mjs';
 
 const CLI = fileURLToPath(new URL('../../scripts/export/export.mjs', import.meta.url));
 
@@ -218,23 +219,29 @@ describe('export release: identity', () => {
     const nick = PLANTED.nickname;
     const gitconfig = join(home, '.gitconfig');
     writeFileSync(gitconfig, `[user]\n\tname = ${nick}AI\n\temail = ai@${nick.toLowerCase()}.com\n`);
-    const env = {
-      ...process.env,
-      ...gateEnv(),
+    const identityEnv = {
       HOME: home,
       GIT_CONFIG_GLOBAL: gitconfig,
       GIT_AUTHOR_NAME: `${nick}AI`, GIT_AUTHOR_EMAIL: `ai@${nick.toLowerCase()}.com`,
       GIT_COMMITTER_NAME: `${nick}AI`, GIT_COMMITTER_EMAIL: `ai@${nick.toLowerCase()}.com`,
     };
     // The caller's identity really is the nickname: a plain commit made with this env carries it.
-    const probe = spawnSync('git', ['-C', shop.dir, 'var', 'GIT_AUTHOR_IDENT'], { encoding: 'utf8', env });
+    const probe = spawnSync('git', ['-C', shop.dir, 'var', 'GIT_AUTHOR_IDENT'], { encoding: 'utf8', env: { ...process.env, ...identityEnv } });
     assert.match(probe.stdout, new RegExp(`^${nick}AI <ai@`));
 
-    const res = spawnSync(process.execPath, [CLI, '--source', 'HEAD', '--target', target.dir, '--push'], { cwd: shop.dir, encoding: 'utf8', env });
-    const stage = /at (\S+)\s*$/m.exec(res.stdout)?.[1];
-    if (stage) cleanups.push(() => rmSync(stage, { recursive: true, force: true }));
-    assert.equal(res.status, 0, res.stderr);
-    assert.match(res.stdout, /^released v1\.2\.3: commit [0-9a-f]{40} on .+ main \(as its first commit\), tag v1\.2\.3, as Harbour Release </m);
+    // In process (the tests gate is stubbed: this witness is about identity, not the gate), with the
+    // caller's env held by process.env for the release and restored after.
+    const saved = Object.fromEntries(Object.keys(identityEnv).map(k => [k, process.env[k]]));
+    Object.assign(process.env, identityEnv);
+    let res;
+    try {
+      res = release({ push: true });
+    } finally {
+      for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    }
+    assert.equal(res.ok, true, lines(res));
+    assert.equal(res.release.pushed, true);
+    assert.equal(res.release.author, `${RELEASE_IDENTITY.name} <${RELEASE_IDENTITY.email}>`);
     const objects = target.show('main', 'commit') + target.show('v1.2.3', 'tag');
     assert.ok(!objects.toLowerCase().includes(nick.toLowerCase()), objects);
     assert.equal((objects.match(new RegExp(`${RELEASE_IDENTITY.name} <${RELEASE_IDENTITY.email.replace(/[.+]/g, '\\$&')}>`, 'g')) ?? []).length, 3);
@@ -286,18 +293,6 @@ describe('export CLI: release arguments', () => {
       assert.equal(res.status, 2, `${args.join(' ')}: ${res.stderr}`);
       assert.equal(res.stdout, '');
     }
-    assert.deepEqual(target.refs(), {});
-  });
-
-  test('a dry run prints what --push would do and exits 0', () => {
-    releasable('1.2.3');
-    const res = spawnSync(process.execPath, [CLI, '--source', 'HEAD', '--target', target.dir], { cwd: shop.dir, encoding: 'utf8', env: { ...process.env, ...gateEnv() } });
-    const stage = /at (\S+)\s*$/m.exec(res.stdout)?.[1];
-    if (stage) cleanups.push(() => rmSync(stage, { recursive: true, force: true }));
-    assert.equal(res.status, 0, res.stderr);
-    assert.match(res.stdout, /^dry run, nothing committed, tagged or pushed\. With --push it would:$/m);
-    assert.match(res.stdout, /^ {2}tag v1\.2\.3 \(annotated, "Harbour v1\.2\.3"\)$/m);
-    assert.match(res.stdout, / as its first commit$/m);
     assert.deepEqual(target.refs(), {});
   });
 });
@@ -360,10 +355,16 @@ const gateRan = stageDir => (stageDir && existsSync(join(stageDir, '.gate-ran'))
 const gateRecord = (stageDir, name) => JSON.parse(readFileSync(join(stageDir, '.gate-ran', name), 'utf8'));
 /** The caller's env with the CI variable gone, as in a developer's shell. */
 const withoutCi = env => { const e = { ...env }; delete e.CI; return e; };
-const realGate = (env = gateEnv()) => ({ env });
+// The real gate runner and env, with the port probe stubbed to find nothing: whether 3001-3003 are free
+// on the machine running the suite (another workspace's e2e servers, say) is not what these witnesses
+// are about. Witness (b) and the end-to-end CLI test, which are, use the real probe.
+const realGate = (env = gateEnv(), overrides = {}) => ({ env, portsInUse: () => [], ...overrides });
 
 describe('export release: the real tests gate on a fixture workshop', () => {
   test('end to end (CLI): a dry run leaves the bare repo untouched and says what it would do; --push commits and tags v<version>', () => {
+    // The CLI runs the real port probe, so this test needs the e2e ports free; say so plainly if not.
+    const held = probePorts();
+    assert.deepEqual(held, [], `port(s) ${held.join(', ')} are held on this machine (another workspace's e2e servers?): the CLI's real gate refuses while they are, so this end-to-end test cannot run until they are stopped`);
     releasable('1.2.3', { scripts: GATE_ARM_SCRIPTS, files: GATE_SUITE });
     const env = withoutCi({
       ...process.env, ...gateEnv(),
@@ -438,7 +439,8 @@ describe('export release: the real tests gate on a fixture workshop', () => {
       dummy.listen(3001, '127.0.0.1', () => resolve('held by the test'));
     });
     try {
-      const res = release({ push: true, testsGate: realGate() });
+      // The real probe, asked about 3001 alone: it refuses exactly that whatever else the host holds.
+      const res = release({ push: true, testsGate: realGate(gateEnv(), { portsInUse: undefined, ports: [3001] }) });
       assert.deepEqual(refusalKeys(res), ['tests-setup port 3001'], `${bound}: ${lines(res)}`);
       assert.match(lines(res), /port 3001 in use; e2e must start its own server on it, never test whatever is listening there/);
       assert.deepEqual(gateRan(res.stageDir), [], 'nothing ran against the dummy server');
