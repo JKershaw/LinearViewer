@@ -3,8 +3,9 @@
  *
  * `ci-success` is the one check branch protection requires (ruleset 17491666),
  * so a job that is not wired into it can go red without blocking a merge. This
- * file reads .github/workflows/test.yml as text (the file's own two-space job
- * shape, so no YAML parser is needed) and checks three things:
+ * file reads .github/workflows/test.yml, and for the last check every workflow
+ * file, as text (the files' own two-space job shape, so no YAML parser is
+ * needed) and checks four things:
  *
  *   - every job except `ci-success` is listed in its `needs`, tested in its
  *     shell condition and named in its failure message;
