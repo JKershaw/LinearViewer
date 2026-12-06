@@ -10,10 +10,11 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  DISPATCH_HARNESS_SUGGESTIONS, DEFAULT_HARNESS, DISPATCH_CLAUDE_MODEL_SUGGESTIONS, DISPATCH_MODEL_SUGGESTIONS,
+  DISPATCH_HARNESS_SUGGESTIONS, DEFAULT_HARNESS,
   DISPATCH_MODEL_OTHER_VALUE, DISPATCH_CLAUDE_ALIAS_MODELS, claudeAliasModel, isModelRunnableOn, harnessInForce,
   runnabilityProblems, harnessModelsBlock, curatedModelIds
 } from '../../lib/model-routing-harnesses.js';
+import { DISPATCH_CLAUDE_MODEL_SUGGESTIONS, DISPATCH_MODEL_SUGGESTIONS } from '../../lib/dispatch-harnesses.js';
 import { resolveWorkerModelId, getModelRate } from '../../lib/model-pricing.js';
 import { emptyTable, applyChangesToTable } from '../../lib/model-routing.js';
 import { JOBS, SURFACES } from '../../lib/llm-jobs.js';

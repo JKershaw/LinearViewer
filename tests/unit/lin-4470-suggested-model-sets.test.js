@@ -11,7 +11,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { SUGGESTED_MODEL_IDS } from '../../lib/openrouter.js';
-import { DISPATCH_MODEL_SUGGESTIONS } from '../../lib/model-routing-harnesses.js';
+import { DISPATCH_MODEL_SUGGESTIONS } from '../../lib/dispatch-harnesses.js';
 
 describe('LIN-4470 — the suggested-model lists agree in membership, not order', () => {
   test('SUGGESTED_MODEL_IDS and DISPATCH_MODEL_SUGGESTIONS hold the same ids', () => {

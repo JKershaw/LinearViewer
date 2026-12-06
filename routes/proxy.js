@@ -380,7 +380,7 @@ const defaultCopyTokenCreationLimiter = rateLimit({
 // never depends on a test fixture. Only consulted under NODE_ENV==='test'.
 const TEST_LOCAL_URL_KEY = 'local-workspace';
 
-// LIN-1175: fail-closed 503 message for a claude-code dispatch whose out-of-band
+// LIN-1175: fail-closed 503 message for a field-token dispatch (claude-code, codex) whose out-of-band
 // bootstrap token could not be minted. attachProxyContext refuses (throws with
 // proxyAttachFailed) rather than launch a credential-less session; the route
 // surfaces this transient, retryable condition instead of a silent bare dispatch.

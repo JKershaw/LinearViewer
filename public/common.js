@@ -948,7 +948,7 @@ window.dispatchPrompt = async function dispatchPrompt(opts = {}) {
 
   // Proxy context is attached SERVER-SIDE for dispatch (LIN-1162): send the raw
   // prompt plus an `attachProxy` intent and let routes/dispatch.js mint the bootstrap
-  // and append the harness-aware block (claude-code → structured `bootstrapToken`
+  // and append the harness-aware block (claude-code or codex → structured `bootstrapToken`
   // field, no injectable token/curl prose). `appendProxyContext:false` opts out
   // entirely; otherwise the +proxy toggle (or `proxyForce`) decides. No client mint,
   // so no double-append and no client-side throw — a failed server mint surfaces as
@@ -1244,7 +1244,7 @@ window.ReplyDelivery = (function () {
 // LIN-1095) with its own class names, since settings.css isn't loaded on these
 // surfaces. Harness stays an opaque string everywhere (LIN-1084/LIN-438) — this
 // suggestion list is UI-only, not a registry.
-// The harness list is one copy, served by the server (lib/model-routing-harnesses.js, LIN-3855):
+// The harness list is one copy, served by the server (the harness table, lib/dispatch-harnesses.js, LIN-4734):
 // renderPage embeds it as window.__HARNESS_MODELS__ on every page that loads this file, so Dispatch,
 // the feedback widget and Settings offer the same models, and a page write is checked against the
 // same list. Bound here under the names the code below uses; nothing is hand-copied.
@@ -1430,8 +1430,8 @@ window.fetchDispatchModelCatalog = function fetchDispatchModelCatalog(urlKey) {
  * `idPrefix` so multiple instances can coexist on a page. Read the chosen
  * values back with `window.readDispatchExecControls`.
  *
- * The free-text "custom harness" input was removed in LIN-1282 — there are only
- * two real harnesses. HARD RULE 1 (LIN-2719): the model select's blank option
+ * The free-text "custom harness" input was removed in LIN-1282 — the harnesses are
+ * the server's harness table (lib/dispatch-harnesses.js). HARD RULE 1 (LIN-2719): the model select's blank option
  * is ALWAYS the one initially selected — this control never pre-fills a model,
  * even when a resolved workspace default is known, since that default is a
  * placeholder hint, not a value to silently promote to an explicit override.
@@ -2091,7 +2091,7 @@ window.ProxyToggle = (function () {
    * appending anything (LIN-1162). Same gate as `maybeAppend` — active,
    * or `force` — but it returns only the boolean intent. The dispatch choke point
    * uses this to set `attachProxy` on the payload and let the SERVER mint + append
-   * (harness-aware, so claude-code takes the MCP `bootstrapToken` field path). The
+   * (harness-aware, so claude-code and codex take the `bootstrapToken` field path). The
    * "surface, don't silently drop" contract moves to the server, which 503s when the
    * mint fails rather than enqueuing a bare prompt. Copy/download keep `maybeAppend`.
    * @param {string} urlKey
