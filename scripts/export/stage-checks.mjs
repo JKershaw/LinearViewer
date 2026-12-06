@@ -2,11 +2,15 @@
 // Checks on the finished stage (LIN-4752, plan-62ae5ffb item 12). Each reads the built stage, never
 // the source, and refuses with the shared ExportRefusal:
 //
-//   import-missing  a shipped JS file imports a stage path the stage lacks (names importer and target)
+//   import-missing  a shipped JS file imports a stage path the stage lacks (names importer and target);
+//                   import-shaped text in a string or comment refuses only when it names a file the
+//                   source commit tracks and the stage lacks (LIN-4754)
 //   required-file   README.md, package.json, LICENSE or CONTRIBUTING.md missing at the root
 //   font-licence    a *.woff2 ships with no SIL Open Font License text anywhere in the stage
 //   package-files   a path package.json `files` names matches nothing in the stage
 import { existsSync, readFileSync, statSync } from 'node:fs';
+import * as acorn from 'acorn';
+import * as walk from 'acorn-walk';
 import { extname, join, posix } from 'node:path';
 import { RULES, refuse } from './refusal.mjs';
 import { isBinary } from './rules.mjs';
@@ -55,21 +59,85 @@ export function resolveSpecifier(importer, specifier) {
   return posix.normalize(posix.join(posix.dirname(importer), clean));
 }
 
-function importRefusals(stageDir, shipped) {
+// Parse options that accept every shipped module and script shape: a hashbang, top-level await or
+// return, and import/export anywhere (a CommonJS file read as a module parses as a script instead).
+const PARSE_OPTIONS = {
+  ecmaVersion: 'latest', allowHashBang: true, allowAwaitOutsideFunction: true, allowReturnOutsideFunction: true,
+  allowImportExportEverywhere: true,
+};
+
+const literalString = node => {
+  if (node?.type === 'Literal' && typeof node.value === 'string') return node.value;
+  if (node?.type === 'TemplateLiteral' && node.expressions.length === 0) return node.quasis[0].value.cooked;
+  return null;
+};
+
+/**
+ * The specifiers a JS source really imports, read from its syntax tree: import and export-from
+ * declarations, `import('…')` and `require('…')` with a literal specifier. Null when the source does
+ * not parse (the caller then treats every import-shaped text as an import: it fails closed). Text
+ * that only looks like an import (inside a string, a template's text or a comment) is not in it:
+ * that is a test fixture or a census pattern, not something the file loads (LIN-4754).
+ */
+export function codeImportSpecifiers(source) {
+  let ast = null;
+  for (const sourceType of ['module', 'script']) {
+    try {
+      ast = acorn.parse(source, { ...PARSE_OPTIONS, sourceType });
+      break;
+    } catch {
+      // try the next source type
+    }
+  }
+  if (!ast) return null;
+  const found = new Set();
+  walk.full(ast, node => {
+    if ((node.type === 'ImportDeclaration' || node.type === 'ExportAllDeclaration' || node.type === 'ExportNamedDeclaration') && node.source) {
+      found.add(node.source.value);
+    } else if (node.type === 'ImportExpression') {
+      const s = literalString(node.source);
+      if (s !== null) found.add(s);
+    } else if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'require' && node.arguments.length === 1) {
+      const s = literalString(node.arguments[0]);
+      if (s !== null) found.add(s);
+    }
+  });
+  return found;
+}
+
+const resolvesIn = (target, paths) => RESOLVE_SUFFIXES.some(s => paths.has(target + s));
+
+/**
+ * import-missing over the stage. A real import (codeImportSpecifiers) of a stage path the stage
+ * lacks refuses, whether or not the source tracks it. Import-shaped text that is not a real import
+ * (a string, a template's text, a comment) refuses only when it names a file the source commit
+ * tracks and the stage lacks: the manifest withheld something that text may load at run time (a
+ * `node -e` line, an eval'd fixture), while a path nothing tracks was never the export's to keep.
+ * Without `tracked` every import-shaped text counts as an import (the check before LIN-4754).
+ */
+function importRefusals(stageDir, shipped, tracked) {
   const present = new Set(shipped);
+  const trackedSet = tracked ? new Set(tracked) : null;
   const refusals = [];
   for (const importer of shipped) {
     if (!SCRIPT_EXTENSIONS.has(extname(importer))) continue;
     const buffer = readFileSync(join(stageDir, importer));
     if (isBinary(importer, buffer)) continue;
-    for (const specifier of importSpecifiers(buffer.toString('utf8'))) {
+    const source = buffer.toString('utf8');
+    const code = trackedSet ? codeImportSpecifiers(source) : null;
+    const specifiers = new Set([...importSpecifiers(source), ...(code ?? [])]);
+    for (const specifier of specifiers) {
       const target = resolveSpecifier(importer, specifier);
       if (target === null) continue;
-      if (target.startsWith('../') || !RESOLVE_SUFFIXES.some(s => present.has(target + s))) {
-        const r = refuse(RULES.IMPORT_MISSING, importer, `imports "${specifier}", which resolves to ${target}, and the stage lacks it`);
-        r.target = target;
-        refusals.push(r);
-      }
+      if (!target.startsWith('../') && resolvesIn(target, present)) continue;
+      const isImport = code === null || code.has(specifier);
+      if (!isImport && (target.startsWith('../') || !resolvesIn(target, trackedSet))) continue;
+      const message = isImport
+        ? `imports "${specifier}", which resolves to ${target}, and the stage lacks it`
+        : `holds "${specifier}" in a string or comment, which names ${target}, a tracked file the stage lacks`;
+      const r = refuse(RULES.IMPORT_MISSING, importer, message);
+      r.target = target;
+      refusals.push(r);
     }
   }
   return refusals;
@@ -147,11 +215,14 @@ function packageFilesRefusals(stageDir, shipped) {
   return refusals;
 }
 
-/** Every stage check over a built stage, in a fixed order. */
-export function stageCheckRefusals({ stageDir, shipped }) {
+/**
+ * Every stage check over a built stage, in a fixed order. `tracked` (every path the source commit
+ * tracks) lets import-missing tell a withheld file from a path nothing tracks; see importRefusals.
+ */
+export function stageCheckRefusals({ stageDir, shipped, tracked }) {
   return [
     ...requiredFileRefusals(shipped),
-    ...importRefusals(stageDir, shipped),
+    ...importRefusals(stageDir, shipped, tracked),
     ...fontLicenceRefusals(stageDir, shipped),
     ...packageFilesRefusals(stageDir, shipped),
   ];

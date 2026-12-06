@@ -179,7 +179,7 @@ export const STEPS = [
   {
     name: 'stage-checks',
     run(ctx) {
-      ctx.refusals.push(...stageCheckRefusals({ stageDir: ctx.stageDir, shipped: ctx.shipped }));
+      ctx.refusals.push(...stageCheckRefusals({ stageDir: ctx.stageDir, shipped: ctx.shipped, tracked: ctx.tracked.map(e => e.path) }));
     },
   },
   {

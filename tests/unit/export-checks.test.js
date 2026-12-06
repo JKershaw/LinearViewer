@@ -198,6 +198,67 @@ describe('export stage checks: imports', () => {
     assert.deepEqual(refusalKeys(result), []);
   });
 
+  // LIN-4754: shipped tests hold import-shaped text (census patterns, fixture sources, comments) for
+  // paths nothing tracks; read as imports they refused every real release with no ticket to clear them.
+  test('import-shaped text in a string, a template or a comment naming a path nothing tracks does not refuse', () => {
+    const result = exportWith({
+      'lib/a.js': [
+        "// import { ghost } from './ghost-comment.js';",
+        "/* export { x } from './ghost-block.js'; */",
+        "const line = \"import { s } from './ghost-string.js';\";",
+        "const src = `import './ghost-template.js';\nexport const y = require('../lib/ghost-require');`;",
+        "const at = line.indexOf(\"await import('./routes/ghost.js')\");",
+        'export const a = [line, src, at];',
+      ].join('\n') + '\n',
+    });
+    assert.deepEqual(refusalKeys(result), []);
+  });
+
+  test('import-shaped text naming a tracked file the manifest withheld still refuses, as text', () => {
+    const result = exportWith(
+      {
+        'lib/a.js': "const run = \"node -e \\\"import('./secret.js')\\\"\";\nexport const a = run;\n",
+        'lib/secret.js': 'export const secret = 1;\n',
+      },
+      manifestWith({ out: [{ path: 'lib/secret.js', why: 'Planted: withheld, named in text.' }] }),
+    );
+    assert.deepEqual(refusalKeys(result), ['import-missing lib/a.js']);
+    assert.equal(result.refusals[0].target, 'lib/secret.js');
+    assert.match(result.refusals[0].message, /string or comment/);
+  });
+
+  test('a real import of a withheld tracked file refuses beside text that names a path nothing tracks', () => {
+    const result = exportWith(
+      {
+        'lib/a.js': "import { secret } from './secret.js';\nconst t = \"import g from './ghost.js'\";\nexport const a = [secret, t];\n",
+        'lib/secret.js': 'export const secret = 1;\n',
+      },
+      manifestWith({ out: [{ path: 'lib/secret.js', why: 'Planted: withheld but imported.' }] }),
+    );
+    assert.deepEqual(refusalKeys(result), ['import-missing lib/a.js']);
+    assert.equal(result.refusals[0].target, 'lib/secret.js');
+    assert.match(result.refusals[0].message, /^imports "\.\/secret\.js"/);
+  });
+
+  test('a file that does not parse fails closed: every import-shaped text counts as an import', () => {
+    const result = exportWith({ 'lib/a.js': "this is not javascript {{{\n// import { ghost } from './ghost.js';\n" });
+    assert.deepEqual(refusalKeys(result), ['import-missing lib/a.js']);
+    assert.equal(result.refusals[0].target, 'lib/ghost.js');
+  });
+
+  test('codeImportSpecifiers reads real imports only; null when the source does not parse', async () => {
+    const { codeImportSpecifiers } = await import('../../scripts/export/stage-checks.mjs');
+    const src = [
+      '#!/usr/bin/env node',
+      "import a from './a.js';", "export * from '../b.js';", "export { c } from './c.js';",
+      "const d = await import('./d.js');", 'const e = require(`./e.js`);', "const f = await import(`./${name}.js`);",
+      "// import g from './g.js';", "const h = \"import h from './h.js'\";", "const i = `require('./i.js')`;",
+    ].join('\n');
+    assert.deepEqual([...codeImportSpecifiers(src)].sort(), ['../b.js', './a.js', './c.js', './d.js', './e.js']);
+    assert.deepEqual([...codeImportSpecifiers("const x = require('./x');\nmodule.exports = x;\n")], ['./x']);
+    assert.equal(codeImportSpecifiers('not javascript {{{'), null);
+  });
+
   test('importSpecifiers and resolveSpecifier', () => {
     assert.deepEqual(importSpecifiers("import a from './a.js'; export * from \"../b.js\"; require('c');"), ['./a.js', '../b.js', 'c']);
     assert.equal(resolveSpecifier('lib/x/y.js', '../z.js?v=1'), 'lib/z.js');
