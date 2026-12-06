@@ -3,8 +3,9 @@
  * their flags (`requestFeatureFlags`, lib/run-controls.js), in one fixed order. The ways this breaks silently: a place
  * missing for someone who needs it, one shown to someone who should not have it, or a flag that reshuffles the rest.
  *
- * Witnesses: the owner with a runner, a new user with no runner (the gate exists for them), a member, an owner whose
- * runner lapsed but who has run history (the plan review's case), and every flag on and off.
+ * Witnesses: the owner with a runner, a new user with no runner, a member, an owner whose runner lapsed but who has run
+ * history (the plan review's case), and every flag on and off. LIN-4735: the owner's places no longer depend on a key, so
+ * the owner with a runner, the new user and the lapsed owner all see the same rail; a member's is unchanged.
  *
  * Run with: node scripts/run-unit-tests.mjs tests/unit/places-reach.test.js
  */
@@ -23,7 +24,7 @@ const GATED = ['notes', 'live', 'runs', 'dispatch', 'connect', 'kpis', 'prompts'
 /** The flags requestFeatureFlags builds for a viewer, from the resolver itself rather than a hand-written bit. */
 async function flagsFor({ owner, key = null, stored = {} }) {
   const controls = await runControlsFor({ owner, key });
-  return { ...stored, ...controls, liveConsole: liveConsoleOn(stored.liveConsole, controls.runControls) };
+  return { ...stored, ...controls, liveConsole: liveConsoleOn(stored.liveConsole, controls.owner) };
 }
 
 describe('the rail for each person', () => {
@@ -34,39 +35,44 @@ describe('the rail for each person', () => {
     assert.deepEqual(keysOf(flags), ['home', 'backlog', 'notes', 'live', 'runs', 'swipe', 'swim', 'dispatch', 'connect', 'kpis', 'prompts', 'settings']);
   });
 
-  test('a new user with no runner sees none of Notes, Live, Runs, Dispatch, Connect an agent, KPIs or Prompts', async () => {
+  test('LIN-4735: a new user with no runner sees the same places as the owner with one', async () => {
     const flags = await flagsFor({ owner: true, key: null });
     assert.equal(flags.runControls, false);
-    assert.equal(flags.runSetup, true, 'this is the keyless owner the gate exists for');
+    assert.equal(flags.runSetup, true, 'the keyless owner');
     const keys = keysOf(flags);
-    for (const gated of GATED) assert.ok(!keys.includes(gated), `${gated} is hidden from a new user`);
-    assert.deepEqual(keys, ['home', 'backlog', 'swipe', 'swim', 'settings']);
-    assert.deepEqual(groupsOf(flags), ['desk', 'views', 'settings'], 'the empty Watch and Tools groups are not drawn');
+    for (const gated of GATED) assert.ok(keys.includes(gated), `${gated} is shown to a new user`);
+    assert.deepEqual(keys, keysOf(await flagsFor({ owner: true, key: 'live' })));
+    assert.deepEqual(groupsOf(flags), ['desk', 'watch', 'views', 'tools', 'settings']);
   });
 
-  test('a member who is not the owner sees what a new user sees (the reach change the PR states)', async () => {
-    const flags = await flagsFor({ owner: false, key: 'live' });
-    assert.deepEqual(keysOf(flags), ['home', 'backlog', 'swipe', 'swim', 'settings']);
+  test('a member who is not the owner sees none of Notes, Live, Runs, Dispatch, Connect an agent, KPIs or Prompts', async () => {
+    for (const key of [null, 'live', 'lapsed']) {
+      const flags = await flagsFor({ owner: false, key });
+      const keys = keysOf(flags);
+      for (const gated of GATED) assert.ok(!keys.includes(gated), `${gated} is hidden from a member (${key})`);
+      assert.deepEqual(keys, ['home', 'backlog', 'swipe', 'swim', 'settings']);
+      assert.deepEqual(groupsOf(flags), ['desk', 'views', 'settings'], 'the empty Watch and Tools groups are not drawn');
+    }
   });
 
-  test('an owner whose runner lapsed, with run history, loses the gated places until a key is live again', async () => {
-    // The plan review's case. Runs needs runControls (the parent plan's decision), and run history is not a way to run:
-    // the owner gets the runner set-up rung instead, and their run pages still answer by URL, lit from Home (litPlaceFor).
+  test('an owner whose runner lapsed, with run history, keeps every place (LIN-4735: a lapse does not reshape the rail)', async () => {
+    // The plan review's case. Before LIN-4735 the lapse took Runs and Tools away; now the owner keeps them, and a run page
+    // lights Runs. The runner set-up rung on a prompt still reads runSetup, since it acts on a runner.
     const flags = await flagsFor({ owner: true, key: 'lapsed', stored: {} });
     assert.equal(flags.runSetup, true);
-    assert.ok(!keysOf(flags).includes('runs'));
-    assert.equal(litPlaceFor('run', { flags }).key, 'home', 'a run page they open by link lights Home, a place they have');
-    assert.equal(litPlaceFor('runs', { flags }).key, 'home');
+    assert.deepEqual(keysOf(flags), keysOf(await flagsFor({ owner: true, key: 'live' })));
+    assert.equal(litPlaceFor('run', { flags }).key, 'runs');
+    assert.equal(litPlaceFor('runs', { flags }).key, 'runs');
   });
 
-  test('a stored Live Console opt-in shows Live without run controls; a stored opt-out hides it with them', async () => {
-    assert.ok(keysOf(await flagsFor({ owner: true, key: null, stored: { liveConsole: true } })).includes('live'));
+  test('a stored Live Console opt-in shows Live to a member; a stored opt-out hides it from the owner', async () => {
+    assert.ok(keysOf(await flagsFor({ owner: false, key: null, stored: { liveConsole: true } })).includes('live'));
     assert.ok(!keysOf(await flagsFor({ owner: true, key: 'live', stored: { liveConsole: false } })).includes('live'));
   });
 });
 
 describe('a flag adds its place in its own slot and never moves the others', () => {
-  const base = { runControls: true, liveConsole: true };
+  const base = { owner: true, runControls: true, liveConsole: true };
   const flagged = [{ flag: 'roadmap', key: 'roadmap' }, ...EXPERIMENTAL_VIEWS.map(({ flag, path }) => ({ flag, key: path }))];
 
   for (const { flag, key } of flagged) {
@@ -89,7 +95,7 @@ describe('a flag adds its place in its own slot and never moves the others', () 
 
 describe('the lit place', () => {
   test('a place lights itself; a drilled-in page lights its parent', () => {
-    const owner = { runControls: true };
+    const owner = { owner: true, runControls: true };
     assert.equal(litPlaceFor('connect', { flags: owner }).key, 'connect');
     assert.equal(litPlaceFor('proxy'), null, "the old bar's currentPage keys went with it (LIN-4568): a page names its place by key");
     assert.equal(litPlaceFor('run', { flags: owner }).key, 'runs');
@@ -105,12 +111,12 @@ describe('the lit place', () => {
   });
 
   test('a gated page a person reaches by URL lights a place their rail shows', () => {
-    const newUser = { runControls: false };
+    const member = { owner: false, runControls: false };
     for (const key of [...PLACES.map(p => p.key), ...DRILLED.map(d => d.key)]) {
-      const lit = litPlaceFor(key, { flags: newUser });
-      assert.ok(lit.who(newUser), `${key} lights ${lit.key}, which a new user's rail shows`);
+      const lit = litPlaceFor(key, { flags: member });
+      assert.ok(lit.who(member), `${key} lights ${lit.key}, which a member's rail shows`);
     }
-    assert.equal(litPlaceFor('connect', { flags: newUser }).key, 'settings', 'Settings › Agent access is how a new user reaches it');
+    assert.equal(litPlaceFor('connect', { flags: member }).key, 'settings', 'Settings › Agent access is how a member reaches it');
   });
 
   test('every drilled-in parent and every reachedFrom is a place', () => {

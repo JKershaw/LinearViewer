@@ -32,7 +32,7 @@ function homeHtml(featureFlags) {
 
 describe('LIN-4114 witness 16: Waiting on you is owner only', () => {
   test('the owner (run controls on) gets the section, with the card and its task line', () => {
-    const html = homeHtml({ runControls: true });
+    const html = homeHtml({ owner: true, runControls: true });
     assert.match(html, /data-testid="waiting-on-you"/);
     // LIN-4549: the card draws its own task line (Home's waitingTaskLine is gone).
     assert.match(html, /data-testid="question-record-card-task"/);
@@ -47,9 +47,16 @@ describe('LIN-4114 witness 16: Waiting on you is owner only', () => {
     assert.doesNotMatch(html, /Which for LIN-1/, 'the ruling text does not reach a member');
   });
 
-  test('a keyless owner (run controls explicitly off) gets no section either', () => {
+  test('a viewer with run controls explicitly off and no owner bit gets no section either', () => {
     const html = homeHtml({ runControls: false });
     assert.doesNotMatch(html, /data-testid="waiting-on-you"/);
+  });
+
+  // LIN-4735: Waiting on you is the owner's whatever their keys, as the rail's questions count that links to it is.
+  test('a keyless owner (owner, run controls off) gets the section, with the card', () => {
+    const html = homeHtml({ owner: true, runControls: false, runSetup: true });
+    assert.match(html, /data-testid="waiting-on-you"/);
+    assert.match(html, /Which for LIN-1/);
   });
 });
 
@@ -60,7 +67,7 @@ describe('LIN-4242 / LIN-4709: the owner with zero rulings gets an empty, minimi
     inProgressTrees: [], trees: [], upNext: [], recent: { nodes: [], remaining: 0 },
     waiting: { rows: [], ids: [], contextIds: [] },
   };
-  const emptyHtml = (runControls) => renderPage([], [], [], 'Org', { urlKey: 'ws', workspaces: [], featureFlags: { runControls }, homeView: emptyView, rulingCount: 0 });
+  const emptyHtml = (owner) => renderPage([], [], [], 'Org', { urlKey: 'ws', workspaces: [], featureFlags: { owner, runControls: owner }, homeView: emptyView, rulingCount: 0 });
 
   // LIN-4709 reverses LIN-4242's empty hide on purpose: the owner's empty section is drawn, black (`data-state="clear"`) and minimised.
   test('the owner: the section is present, minimised, and has no card; the count-line wrapper is present and hidden', () => {

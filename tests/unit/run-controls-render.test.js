@@ -53,10 +53,14 @@ describe('run controls render for the owner with a live way to run, and nobody e
       const featureFlags = await flagsFor(setup);
       assert.equal(featureFlags.runControls, expected);
 
+      // LIN-4735: the rail follows who is looking (`owner`), never a key: every owner case has Dispatch and both counts,
+      // a member none. What runs (Go, the send targets) still needs a live way to run.
+      const isOwner = setup.owner !== false;
+      assert.equal(featureFlags.owner, isOwner);
       const nav = renderRail({ workspaces: [{ urlKey: 'acme', name: 'Acme' }], urlKey: 'acme', featureFlags });
-      assert.equal(nav.includes('data-testid="rail-place-dispatch"'), expected, 'Dispatch in the rail');
-      assert.equal(nav.includes('data-queue-badge'), expected, 'queue badge');
-      assert.equal(nav.includes('data-rulings-badge'), expected, 'rulings badge');
+      assert.equal(nav.includes('data-testid="rail-place-dispatch"'), isOwner, 'Dispatch in the rail');
+      assert.equal(nav.includes('data-queue-badge'), isOwner, 'queue badge');
+      assert.equal(nav.includes('data-rulings-badge'), isOwner, 'rulings badge');
 
       const opts = buildPromptOpts({ openRouterSource: 'byok', featureFlags });
       assert.equal(opts.dispatchEnabled, expected, 'Go / run-step enabled');
@@ -84,11 +88,11 @@ describe('run controls render for the owner with a live way to run, and nobody e
 
 describe('key tools render with no flag set', () => {
   test('the Proxy page is always there; its rail item is the owner\'s (LIN-4342\'s stated reach change)', () => {
-    // The old bar listed the Proxy page for everyone (LIN-3849). The rail's Tools need run controls, so a member reaches
+    // The old bar listed the Proxy page for everyone (LIN-3849). The rail's Tools are the owner's (LIN-4735), so a member reaches
     // Connect an agent by its URL or from Settings › Agent access, not from the rail.
     const nav = renderRail({ workspaces: [{ urlKey: 'acme', name: 'Acme' }], urlKey: 'acme', featureFlags: {} });
     assert.ok(!nav.includes('data-testid="rail-place-connect"'));
-    assert.ok(renderRail({ urlKey: 'acme', featureFlags: { runControls: true } }).includes('data-testid="rail-place-connect"'));
+    assert.ok(renderRail({ urlKey: 'acme', featureFlags: { owner: true, runControls: true } }).includes('data-testid="rail-place-connect"'));
     const html = renderProxyPage('Acme', { urlKey: 'acme', featureFlags: {}, baseUrl: 'https://h.example' });
     assert.ok(html.startsWith('<!DOCTYPE html>'));
   });
@@ -116,7 +120,7 @@ describe('the Dispatch page is read-only for a member', () => {
     assert.ok(!html.includes('data-halt-form'), 'no halt form');
   });
 
-  for (const [name, flags] of [['an owner with a way to run', { runControls: true }], ['a keyless owner (runSetup)', { runSetup: true }]]) {
+  for (const [name, flags] of [['an owner with a way to run', { owner: true, runControls: true }], ['a keyless owner (runSetup)', { owner: true, runSetup: true }]]) {
     test(`${name} gets the halt buttons`, () => {
       const html = page(flags);
       assert.ok(html.includes('data-testid="dispatch-halt-pause"'));
@@ -126,7 +130,7 @@ describe('the Dispatch page is read-only for a member', () => {
 
   // LIN-4698: the Simple Dispatcher key is made, listed and revoked in Settings › Taking work (owner-only there and
   // at the route). The Dispatch page carries no mint form for anyone, only the pointer, which names both ways.
-  for (const [name, flags] of [['a member', {}], ['an owner', { runControls: true }], ['a keyless owner', { runSetup: true }]]) {
+  for (const [name, flags] of [['a member', {}], ['an owner', { owner: true, runControls: true }], ['a keyless owner', { owner: true, runSetup: true }]]) {
     test(`${name}: no key form on Dispatch, one pointer to Settings › Taking work`, () => {
       const html = page(flags);
       assert.doesNotMatch(html, /id="create-token-form"/);

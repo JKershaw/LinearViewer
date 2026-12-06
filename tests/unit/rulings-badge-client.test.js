@@ -102,7 +102,7 @@ describe('LIN-4103 beat 3 — the rulings feed counts the page\'s own workspace 
         scripts: [],
         globals: { fetch: async () => ({ ok: true, json: async () => body }) },
       });
-      world.document.body.innerHTML = renderRail({ workspaces, urlKey, featureFlags: { runControls: true } });
+      world.document.body.innerHTML = renderRail({ workspaces, urlKey, featureFlags: { owner: true, runControls: true } });
       world.run(updateRulingsBadgeSource());
       await world.window.updateRulingsBadge(urlKey);
       const badge = world.document.querySelector(`[data-rulings-badge][data-url-key="${urlKey}"]`);
@@ -123,7 +123,7 @@ describe('LIN-4562: the frame draws the count twice (Home\'s rail item and the p
     let body = { workspaceCount: 2, count: 5 };
     const world = loadWorld({ scripts: [], globals: { fetch: async () => ({ ok: true, json: async () => body }) } });
     // The band's copy is the same markup with its own test id (lib/components/frame.js questionsCount).
-    const rail = renderRail({ urlKey: 'ws-a', workspaces: [{ urlKey: 'ws-a', name: 'Alpha' }], featureFlags: { runControls: true } });
+    const rail = renderRail({ urlKey: 'ws-a', workspaces: [{ urlKey: 'ws-a', name: 'Alpha' }], featureFlags: { owner: true, runControls: true } });
     const bandCopy = rail.match(/<a class="frame-count[^>]*data-testid="rail-questions"[\s\S]*?<\/a>/)[0].replace('rail-questions', 'band-questions');
     world.document.body.innerHTML = `${rail}${bandCopy}`;
     world.run(updateRulingsBadgeSource());
@@ -146,7 +146,7 @@ describe('LIN-2712: a failure inside a keepalive-committed 200 is a failed read,
   test('a flushed 503 leaves the number and visibility as the last good read painted them; a flushed 201 is not a failure', async () => {
     let body = { workspaceCount: 2, count: 5 };
     const world = loadWorld({ scripts: [], globals: { fetch: async () => ({ ok: true, status: 200, json: async () => body }) } });
-    world.document.body.innerHTML = renderRail({ urlKey: 'ws-a', workspaces: [{ urlKey: 'ws-a', name: 'Alpha' }], featureFlags: { runControls: true } });
+    world.document.body.innerHTML = renderRail({ urlKey: 'ws-a', workspaces: [{ urlKey: 'ws-a', name: 'Alpha' }], featureFlags: { owner: true, runControls: true } });
     world.run(updateRulingsBadgeSource());
     await world.window.updateRulingsBadge('ws-a');
     const badge = world.document.querySelector('[data-rulings-badge][data-url-key="ws-a"]');

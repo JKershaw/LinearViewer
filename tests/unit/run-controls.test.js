@@ -1,4 +1,5 @@
 // LIN-3849: run controls = owner AND a live Claude Code runner key / Simple Dispatcher key. Fakes only.
+// LIN-4735: `owner` = the viewer is the owner, whatever their keys; it is in every result, false when closed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -25,13 +26,13 @@ function make({ owner = 'owner', proxy = [], queue = [], proxyThrows = false } =
 const run = (r, accountId = 'a1') => r({ workspace: ws, accountId });
 
 test('owner with a live runner key gets run controls', async () => {
-  assert.deepEqual(await run(make({ proxy: [runner()] })), { runControls: true, runSetup: false });
+  assert.deepEqual(await run(make({ proxy: [runner()] })), { owner: true, runControls: true, runSetup: false });
 });
 test('member gets neither, and the stores are not read', async () => {
-  assert.deepEqual(await run(make({ owner: 'not-owner', proxy: [runner()] })), { runControls: false, runSetup: false });
+  assert.deepEqual(await run(make({ owner: 'not-owner', proxy: [runner()] })), { owner: false, runControls: false, runSetup: false });
 });
 test('owner with no key gets the set-up rung only', async () => {
-  assert.deepEqual(await run(make()), { runControls: false, runSetup: true });
+  assert.deepEqual(await run(make()), { owner: true, runControls: false, runSetup: true });
 });
 test('expired runner key / expired queue token do not count', async () => {
   assert.equal((await run(make({ proxy: [runner({ expiresAt: iso(0) })] }))).runControls, false);
@@ -47,11 +48,12 @@ test('driver/agent copies and consumed bootstraps are not runner keys', async ()
   assert.equal((await run(make({ proxy: 'not rows', queue: null }))).runControls, false);
 });
 test('fails closed: owner throw, no-owner, anonymous, store throw', async () => {
-  const closed = { runControls: false, runSetup: false };
+  const closed = { owner: false, runControls: false, runSetup: false };
   assert.deepEqual(await run(make({ owner: 'throw', proxy: [runner()] })), closed);
   assert.deepEqual(await run(make({ owner: 'no-owner', proxy: [runner()] })), closed);
   assert.deepEqual(await run(make({ proxy: [runner()] }), null), closed);
   assert.equal((await run(make({ proxyThrows: true }))).runControls, false);
+  assert.equal((await run(make({ proxyThrows: true }))).owner, true, 'a store throw is about keys, not who is looking');
 });
 test('requestFeatureFlags memoises per request, not per workspace', async () => {
   let calls = 0;
@@ -78,7 +80,7 @@ test('a runner key minted and exchanged through the real store is live; once rev
     dispatchTokenStore: { listTokens: async () => [] }
   });
   const ask = () => resolver({ workspace: ws, accountId: 'a1' });
-  assert.deepEqual(await ask(), { runControls: false, runSetup: true });
+  assert.deepEqual(await ask(), { owner: true, runControls: false, runSetup: true });
 
   const bootstrap = await store.mintGrantBootstrap({ urlKey: 'acme', workspaceId: 'w1', ownerAccountId: 'a1', grants: RUNNER_GRANTS });
   assert.equal((await ask()).runControls, true, 'an unexchanged bootstrap counts');
@@ -87,5 +89,5 @@ test('a runner key minted and exchanged through the real store is live; once rev
   assert.equal((await ask()).runControls, true, 'the exchanged working token counts');
 
   await store.clear('acme');
-  assert.deepEqual(await ask(), { runControls: false, runSetup: true }, 'revoked = row deleted = no controls');
+  assert.deepEqual(await ask(), { owner: true, runControls: false, runSetup: true }, 'revoked = row deleted = no controls');
 });

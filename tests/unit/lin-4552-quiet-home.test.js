@@ -165,7 +165,7 @@ describe('one number: N questions plus M findings', () => {
     assert.equal(questionsWords(1), '1 question');
     assert.equal(questionsWords(4), '4 questions');
     // LIN-4568: the badge is the rail's (the old bar's went); it leads to the questions on Home (LIN-4342's plan).
-    const nav = renderRail({ workspaces: [], urlKey: URL_KEY, featureFlags: { runControls: true } });
+    const nav = renderRail({ workspaces: [], urlKey: URL_KEY, featureFlags: { owner: true, runControls: true } });
     assert.match(nav, /data-testid="rail-questions" href="\/workspace\/lin-4552-ws\/#waiting-on-you"/);
     assert.match(nav, /<span class="rulings-count">0 questions<\/span>/);
   });
@@ -179,7 +179,7 @@ describe('Home says "Waiting on you" once, and nothing raw', () => {
     await seedFindings(8);
     const waiting = await standing()({ urlKey: URL_KEY, accountId: OWNER, titlesOf });
     const homeView = { inProgressTrees: [], trees: [], upNext: [], recent: { nodes: [], remaining: 0 }, waiting: { rows: waiting.ruling.rows, ids: [], contextIds: [], questions: waiting.questions } };
-    const html = renderPage([], [], [], 'Org', { urlKey: URL_KEY, workspaces: [], featureFlags: { runControls: true }, homeView, rowStates: new Map(), rulingCount: waiting.ruling.rows.length });
+    const html = renderPage([], [], [], 'Org', { urlKey: URL_KEY, workspaces: [], featureFlags: { owner: true, runControls: true }, homeView, rowStates: new Map(), rulingCount: waiting.ruling.rows.length });
     const text = textOf(html.slice(html.indexOf('<body')));
     assert.equal((text.match(/waiting on you/gi) || []).length, 1, 'said once, by the section header');
     assert.match(text, /2 questions/, 'the count line names what it counts');

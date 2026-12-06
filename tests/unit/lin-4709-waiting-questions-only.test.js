@@ -121,9 +121,9 @@ describe('Home never reads or shows notes (witness 3)', () => {
       fetchPageProjects: async () => ({ trees: [], inProgressTrees: [], recentActivityTrees: [], stateIssues: [] }),
       orderIssuesForSwipe: () => [],
       homeRowStates,
-    }, { workspace: { urlKey: URL_KEY }, teamId: null, accountId: OWNER, assigneeName: null, resolveFlags: async () => ({ runControls: true }) });
+    }, { workspace: { urlKey: URL_KEY }, teamId: null, accountId: OWNER, assigneeName: null, resolveFlags: async () => ({ owner: true, runControls: true }) });
     assert.equal('records' in gathered.homeView.waiting, false, 'the view carries no notes');
-    const html = renderPage([], [], [], 'Org', { urlKey: URL_KEY, workspaces: [], featureFlags: { runControls: true }, homeView: gathered.homeView, rowStates: new Map(), rulingCount: 0 });
+    const html = renderPage([], [], [], 'Org', { urlKey: URL_KEY, workspaces: [], featureFlags: { owner: true, runControls: true }, homeView: gathered.homeView, rowStates: new Map(), rulingCount: 0 });
     assert.doesNotMatch(html, /waiting-note|Notes for you|footer is wrong/);
     assert.match(html, /data-testid="waiting-on-you"[^>]*data-state="clear"/);
     assert.match(html, /data-testid="waiting-header" aria-expanded="false"/);

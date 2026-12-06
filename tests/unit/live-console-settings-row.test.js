@@ -12,33 +12,34 @@ import { liveConsoleOn } from '../../lib/run-controls.js';
 import { FEATURE_DESCRIPTIONS } from '../../lib/feature-defaults.js';
 
 const rowOf = (html) => html.match(/<div class="settings-row settings-row-switch" data-feature="liveConsole"[\s\S]*?<\/form>/)[0];
-const body = (stored, runControls) => featuresBody({
-  urlKey: 'w', featureFlags: { runControls, liveConsole: liveConsoleOn(stored, runControls) }
+// LIN-4735: the default follows `owner` (the viewer owns the workspace), whatever their keys.
+const body = (stored, owner) => featuresBody({
+  urlKey: 'w', featureFlags: { owner, liveConsole: liveConsoleOn(stored, owner) }
 });
 
-test('a runner owner with no stored flag sees "on", and pressing it posts an opt-out', () => {
+test('the owner with no stored flag sees "on", and pressing it posts an opt-out', () => {
   const row = rowOf(body(undefined, true));
   assert.match(row, /aria-checked="true"/);
   assert.match(row, /● on/);
   assert.match(row, /name="enabled" value="false"/);
 });
 
-test('the on row says it is on because the workspace can take work', () => {
-  assert.match(rowOf(body(undefined, true)), /On because this workspace can take work \(Simple Dispatcher or the Claude Code runner\); turn it off to opt out/);
+test('the on row says it is on because the viewer owns the workspace', () => {
+  assert.match(rowOf(body(undefined, true)), /On because you own this workspace; turn it off to opt out/);
 });
 
-test('a stored false opts out even with a runner: the row reads off, with the plain subtitle', () => {
+test('a stored false opts out even for the owner: the row reads off, with the plain subtitle', () => {
   const row = rowOf(body(false, true));
   assert.match(row, /aria-checked="false"/);
   assert.match(row, /name="enabled" value="true"/);
-  assert.doesNotMatch(row, /On because this workspace can take work/);
+  assert.doesNotMatch(row, /On because you own this workspace/);
   assert.match(row, /Watch your agents work, live/);
 });
 
-test('without a runner and nothing stored the row reads off, with no runner note', () => {
+test('a member with nothing stored: the row reads off, with no owner note', () => {
   const row = rowOf(body(undefined, false));
   assert.match(row, /aria-checked="false"/);
-  assert.doesNotMatch(row, /On because this workspace can take work/);
+  assert.doesNotMatch(row, /On because you own this workspace/);
 });
 
 test('the user-visible Live Console copy has no "swarm"', () => {

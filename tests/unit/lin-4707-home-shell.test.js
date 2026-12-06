@@ -51,7 +51,7 @@ function sliceHomeRoute() {
 const never = () => new Promise(() => {});
 
 /** Runs the real Home route with every tracker read hanging. Returns what it sent within `ms`, and what was asked. */
-async function runHomeRoute({ query = {}, flags = { runControls: true }, ms = 1500 } = {}) {
+async function runHomeRoute({ query = {}, flags = { owner: true, runControls: true }, ms = 1500 } = {}) {
   const asked = [];
   const hang = (name) => (...args) => { asked.push(name); return never(); };
   // The provider: any property read is a tracker touch, recorded, and its method never settles.
@@ -133,7 +133,7 @@ describe('the Home route answers with the shell while the tracker hangs (LIN-470
 });
 
 /** The shell module with its store reads faked. */
-async function shell({ flags = { runControls: true }, held = { complete: false, issues: [] }, standing } = {}) {
+async function shell({ flags = { owner: true, runControls: true }, held = { complete: false, issues: [] }, standing } = {}) {
   const calls = [];
   const html = await renderHomeShell({
     renderPage,
@@ -172,6 +172,14 @@ describe('lib/home-shell.js (LIN-4707)', () => {
     assert.match(html, /data-testid="home-fill"/);
   });
 
+  // LIN-4735: Waiting on you is the owner's whatever their keys, as the rail's questions count that links to it is.
+  test('the owner with no live key reads the standing and gets the Waiting section with its card', async () => {
+    const { html, calls } = await shell({ flags: { owner: true, runControls: false, runSetup: true } });
+    assert.equal(calls.length, 1);
+    assert.match(html, /data-testid="waiting-on-you"/);
+    assert.match(html, /data-question-id="question-aaa"/);
+  });
+
   test('a failed standing read costs the cards, never the page', async () => {
     const { html, calls } = await shell({ standing: async () => { throw new Error('store down'); } });
     assert.deepEqual(calls, [{ error: 'store down' }]);
@@ -183,7 +191,7 @@ describe('lib/home-shell.js (LIN-4707)', () => {
 
 describe('renderPage: the full page and the shell share the regions the fill replaces (LIN-4707)', () => {
   const base = {
-    workspace: WORKSPACE, urlKey: 'acme', featureFlags: { runControls: true }, rowStates: new Map(),
+    workspace: WORKSPACE, urlKey: 'acme', featureFlags: { owner: true, runControls: true }, rowStates: new Map(),
     homeView: { inProgressTrees: [], trees: [], recent: { nodes: [], remaining: 0 }, upNext: [], waiting: { questions: [] } },
   };
 

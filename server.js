@@ -4353,7 +4353,7 @@ app.get('/workspace/:urlKey/api/home-rows', workspaceFromUrl, async (req, res) =
   }
 });
 
-// LIN-4242: the live Waiting on you fragment. Owner only, by the page's own predicate (`featureFlags.runControls === true`):
+// LIN-4242: the live Waiting on you fragment. Owner only, by the page's own predicate (`featureFlags.owner === true`, LIN-4735):
 // anyone else gets a 403 and no card text. It draws the section the page draws, over the same reduction (`waitingStanding`),
 // and answers `{ html, count }` only. The client reads each key from the markup (a card's question id), so no keys here.
 // Titles come from the held task facts when warm, so a card a refresh adds reads as the page reads it.
@@ -4361,7 +4361,7 @@ app.get('/workspace/:urlKey/api/home-waiting', workspaceFromUrl, async (req, res
   const workspace = req.workspace;
   try {
     const featureFlags = await requestFeatureFlags(req);
-    if (featureFlags.runControls !== true) return jsonError(res, 403, 'Waiting on you is for the workspace owner');
+    if (featureFlags.owner !== true) return jsonError(res, 403, 'Waiting on you is for the workspace owner');
     // LIN-4549: each question's task title comes from the held issue set when it is warm (a read, no provider call); a cold set
     // leaves the card its identifier alone.
     const titlesOf = titlesFromHeld(taskFacts.read(workspace.urlKey));

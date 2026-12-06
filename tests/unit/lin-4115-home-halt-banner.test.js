@@ -27,8 +27,8 @@ const URL_KEY = 'acme';
 const DISPATCH_HREF = `/workspace/${URL_KEY}/dispatch`;
 const SENTENCE = { pause: 'Runs are paused · cleared on Dispatch ›', stop: 'Runs are stopped · cleared on Dispatch ›' };
 
-const OWNER_WITH_RUNNER = { runControls: true, runSetup: false };
-const OWNER_NO_RUNNER = { runControls: false, runSetup: true };
+const OWNER_WITH_RUNNER = { owner: true, runControls: true, runSetup: false };
+const OWNER_NO_RUNNER = { owner: true, runControls: false, runSetup: true };
 const MEMBER = { runControls: false, runSetup: false };
 
 const haltOf = (mode) => ({ mode, setAt: '2026-11-01T00:00:00.000Z', setBy: 'alice' });

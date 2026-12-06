@@ -160,7 +160,7 @@ function loadCommon() {
     },
   });
   world.run(withHarnessModels(COMMON_JS_SRC));
-  world.document.body.innerHTML = renderRail({ workspaces: [], urlKey: 'ws', featureFlags: { runControls: true } });
+  world.document.body.innerHTML = renderRail({ workspaces: [], urlKey: 'ws', featureFlags: { owner: true, runControls: true } });
   assert.equal(world.run('typeof CustomEvent'), 'undefined', 'the world has no CustomEvent');
   return { world, intervals, fetches };
 }
@@ -230,12 +230,12 @@ const SCENARIOS = {
 };
 
 /** Home's page with the given rulings, as the page is built: the owner's flag decides the section. */
-function pageHtmlFor(page, runControls) {
+function pageHtmlFor(page, owner) {
   const homeView = {
     inProgressTrees: [], trees: [], upNext: [], recent: { nodes: [], remaining: 0 },
     waiting: { rows: page.rulingRows, ids: page.rulingRows.map(r => r.anchor.issueIdentifier), contextIds: [], questions: page.questions },
   };
-  return renderPage([], [], [], 'Org', { urlKey: 'ws', workspaces: [], featureFlags: { runControls }, homeView, rulingCount: page.rulingCount });
+  return renderPage([], [], [], 'Org', { urlKey: 'ws', workspaces: [], featureFlags: { owner, runControls: owner }, homeView, rulingCount: page.rulingCount });
 }
 
 describe('LIN-4242 witness 3: the page section and the live fragment are one markup over one reduction', () => {

@@ -86,7 +86,7 @@ describe('the owner gate stays at the call site (LIN-3849)', () => {
   });
 
   test('the owner gets the buttons on Dispatch', () => {
-    const html = renderDispatchPage('Acme', { urlKey: 'acme', featureFlags: { runControls: true } });
+    const html = renderDispatchPage('Acme', { urlKey: 'acme', featureFlags: { owner: true, runControls: true } });
     assert.match(html, /data-halt-form/);
     assert.match(html, /data-halt-mode="pause"/);
   });

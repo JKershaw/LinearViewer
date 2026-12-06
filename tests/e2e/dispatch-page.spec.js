@@ -1204,9 +1204,20 @@ test.describe('Dispatch Page', () => {
       await expect(page.locator(SELECTORS.nav.heading)).toHaveText('Dispatch');
     });
 
-    test('without run controls the rail has no Dispatch item, and the page reached by URL lights Settings', async ({ page }) => {
+    // LIN-4735: Dispatch is the owner's rail item, key or not.
+    test('the owner without run controls has the Dispatch item, lit as the page', async ({ page }) => {
       await seedLocalWorkspace(page, REPO_SEED, { urlKey: WS });
-      await seedWorkspaceOwnership(page, WS, 'owner'); // LIN-3383: runner enqueue is owner-only
+      await seedWorkspaceOwnership(page, WS, 'owner');
+      await page.goto(DISPATCH_URL);
+      await page.waitForLoadState('networkidle');
+
+      await expect(page.locator(SELECTORS.nav.railMarked)).toHaveAttribute('data-place', 'dispatch');
+      await expect(page.locator(SELECTORS.nav.back)).toHaveCount(0);
+    });
+
+    test('a member: the rail has no Dispatch item, and the page reached by URL lights Settings', async ({ page }) => {
+      await seedLocalWorkspace(page, REPO_SEED, { urlKey: WS });
+      await seedWorkspaceOwnership(page, WS, 'foreign');
       await page.goto(DISPATCH_URL);
       await page.waitForLoadState('networkidle');
 
