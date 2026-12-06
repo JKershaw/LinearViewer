@@ -71,7 +71,13 @@ test('measureShape: per-area rollup, totals, parse failures and unmapped files l
 // two-sided: a change to either copy fails this test. The original stays a frozen record of the experiment
 // on purpose (it is no-semicolon style, and editing it would alter recorded history; LIN-3640), so a
 // deliberate change to the definitions is a decision to retire this guard, made in its own PR.
+// The kit copy's first line is the SPDX licence tag every first-party source file carries (LIN-1651);
+// experiments/ is outside that header, so the copy is compared below that one line, which must be
+// exactly the tag and nothing else.
 const ORIGINAL = fileURLToPath(new URL('../../experiments/rebuild-exp1/kit/lib/shape-core.mjs', import.meta.url));
+const SPDX_LINE = '// SPDX-License-Identifier: AGPL-3.0-or-later\n';
 test('shape-core.mjs is a byte copy of the experiments original', { skip: !existsSync(ORIGINAL) }, () => {
-  assert.equal(readFileSync(new URL('./shape-core.mjs', import.meta.url), 'utf8'), readFileSync(ORIGINAL, 'utf8'));
+  const copy = readFileSync(new URL('./shape-core.mjs', import.meta.url), 'utf8');
+  assert.ok(copy.startsWith(SPDX_LINE), 'the kit copy opens with the SPDX line');
+  assert.equal(copy.slice(SPDX_LINE.length), readFileSync(ORIGINAL, 'utf8'));
 });

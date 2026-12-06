@@ -29,7 +29,9 @@ AI agents, and verifies the work on real evidence.
 
 ## Code Style
 
-- ES modules (`import`/`export`), 2-space indentation, single quotes, semicolons
+- ES modules (`import`/`export`)
+- 2-space indentation
+- Single quotes; semicolons
 - Source files start with `// SPDX-License-Identifier: AGPL-3.0-or-later` (line 2 under a `#!`; `tests/unit/licence.test.js`)
 
 ## Design Principles

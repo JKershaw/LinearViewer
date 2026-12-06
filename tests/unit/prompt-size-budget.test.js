@@ -195,7 +195,11 @@ const OVER_CEILING_FIX =
   'Land the lesson as code or a test first. If the text must grow, raise the ceiling and FROZEN_TOTAL_BYTES ' +
   'with the reason in the comment beside the ceiling (the ticket, the bytes, why not code or a test).';
 
-const sourceBytes = (path) => Buffer.byteLength(readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url))));
+// The SPDX licence line every source file opens with (LIN-1651) is not prompt text, so it is
+// not measured: the ceilings below stay the bytes a model can be sent.
+const SPDX_LINE = /^\/\/ SPDX-License-Identifier: [^\n]*\n/;
+const sourceBytes = (path) => Buffer.byteLength(
+  readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), 'utf8').replace(SPDX_LINE, ''));
 const renderBytes = (key) => Buffer.byteLength(generatePrompt(key, FIXTURE_ISSUE, FIXTURE_CONTEXT_BY_KIND[key] || FIXTURE_CONTEXT).prompt);
 
 describe('prompt surfaces stay within their frozen byte budgets (LIN-3203)', () => {
