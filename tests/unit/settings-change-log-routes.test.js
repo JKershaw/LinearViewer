@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3846: everyone-changes on Settings ask why, land in the change log, and can be undone.
  * Also the owner gate on the two halt writers (running/halt and the Undo of a halt entry),

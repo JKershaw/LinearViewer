@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3134 T2-i (LIN-3138) — S0 default-path characterization snapshot.
  *

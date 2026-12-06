@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4679: finds code READS of `NODE_ENV` in a JavaScript source, for the
  * deployment-mode guard (tests/unit/deployment-mode-guard.test.js).

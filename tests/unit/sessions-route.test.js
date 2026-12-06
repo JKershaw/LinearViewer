@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Route tests for GET /workspace/:urlKey/api/runs/:identifier (LIN-3913).
 //
 // Run with: node --test tests/unit/sessions-route.test.js

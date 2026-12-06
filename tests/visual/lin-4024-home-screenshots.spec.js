@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4024 evidence maker: Home in light and dark, at 1280px and 390px, for the runner owner and for a new user
  * with no runner (the copy-first view). Like the other makers in this directory it writes PNGs and asserts nothing:

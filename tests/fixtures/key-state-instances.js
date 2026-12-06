@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Real instances of every per-key holder, built from the same factories server.js uses, for the LIN-4168 tests.
  *

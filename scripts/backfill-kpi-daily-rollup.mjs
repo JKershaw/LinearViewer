@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * KPI daily rollup backfill (LIN-3724): writes `kpi-daily-rollup` rows for UTC
  * days that have already left the 30-day read horizon, so the daily job

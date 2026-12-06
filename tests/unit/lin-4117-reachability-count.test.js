@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4117 (S3a-0, reachability, part 1): a node In Progress shows counts the open children it folds, not only a
  * started node. The count comes from the project tree's copy of the node (it has every child), and the fold

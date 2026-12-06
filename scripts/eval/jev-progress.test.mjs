@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3169 — pure-function tests for the Jev progress eval. No network, no cache files.
 //   node --test scripts/eval/jev-progress.test.mjs
 import { test } from 'node:test';

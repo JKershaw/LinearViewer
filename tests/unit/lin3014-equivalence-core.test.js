@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * scripts/lin3014/lib/equivalence-core.mjs (LIN-3014)
  *

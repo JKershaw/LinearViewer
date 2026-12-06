@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4198 beat 3: both usage routes over HTTP, against a real MangoDB.
  *

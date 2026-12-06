@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3182: the smallest change each trial mode (before and after, alternate weeks, holdout by ticket, shadow mode) can detect on the scorecard, in how many weeks, and what crosses between its arms.
 // Usage: node scripts/survey-landing-trials.mjs [--scorecard data/survey/scorecard.json] [--charge data/survey/landing-charge.json] [--runner data/survey-doubling/runner.json] [--out data/survey/landing-trials.json]
 // Run survey-scorecard.mjs, survey-doubling-runner.mjs and survey-landing-charge.mjs first. No proxy calls. Detectable change is the

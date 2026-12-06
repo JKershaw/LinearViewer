@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Every bare import in the kit is declared in package.json.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

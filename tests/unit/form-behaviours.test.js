@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3420 — behaviour of public/form-behaviours.js, the same-origin
  * replacement for the inline `onsubmit` / `onchange` handlers the app CSP

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4538 (LIN-4529 P7a): `list_pending_decisions` reads the person's question records, not the ruling stores.
  *

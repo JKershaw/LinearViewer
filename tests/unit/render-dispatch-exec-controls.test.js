@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1096 — the Dispatch page renders an empty exec-controls placeholder
  * (filled client-side by public/dispatch.js via the shared

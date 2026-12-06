@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3156: join the population timeline, the committed consequence and near-miss codes and the merged census into one row per rule (exercised, production changes, tests/wording only, cost), print the paper's tables and draw its SVG charts.
 // Usage: node scripts/survey-rules-analyse.mjs [timeline=data/survey/rules-timeline.json] [--sd ../simple-dispatcher] [--figures docs/papers/harbour/figures/which-rules-pay] [--json]
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';

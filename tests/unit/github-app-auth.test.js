@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for the GitHub App auth primitives (LIN-707) — the root credential
  * seam of the GitHub App migration (LIN-703).

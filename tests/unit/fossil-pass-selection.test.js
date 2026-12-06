@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for the fossil pass's SELECTION logic
  * (`scripts/fossil-pass-lin2633.js`, LIN-2653 S1 of LIN-2633).

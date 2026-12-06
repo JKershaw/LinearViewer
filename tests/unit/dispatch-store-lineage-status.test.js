@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3812 — write-time persistence of the lineage list fields
  * (`stepStatus` / `stepCompletedAt` / `stepFeedbackCount`, lib/step-state.js).

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4615 — an OpenRouter failure says OpenRouter and why, never "Issue not found".
  *

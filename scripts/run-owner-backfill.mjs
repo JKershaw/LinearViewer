@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The owner backfill (LIN-3142), run by hand in write mode: every workspace
  * with an account edge but no owner, bound before the ruling cutoff, gets

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Read-only operator dry run of the LIN-3142 owner backfill: which ownerless
  * workspaces a write run (scripts/run-owner-backfill.mjs) would give John's

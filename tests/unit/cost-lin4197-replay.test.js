@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4197 beat 4: the read path's recorded baseline over the transcript corpus, and the mixed-harness control.
  *

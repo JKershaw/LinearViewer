@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3812 (LIN-3810 H2 `dispatch-row-full-read-default`): the dispatch store's DEFAULT read is the
  * lean shape, and the prompt / raw feedback come only through named methods.

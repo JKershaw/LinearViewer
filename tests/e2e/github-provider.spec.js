@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import { test, expect } from '../fixtures/test-base.js';
 import { seedGitHubWorkspace, GITHUB_WORKSPACE_URL_KEY, GITHUB_REPO, githubDashboardUrl } from '../fixtures/github-harness.js';
 

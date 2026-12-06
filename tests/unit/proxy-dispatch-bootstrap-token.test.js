@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1155 / LIN-1159 — route-level: the claude-code harness branch at the
  * proxy.js dispatch seams. For a resolved harness of claude-code the minted

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3143: from local Claude Code transcripts of dispatched legs, how much of the context a leg carries is the dispatched prompt, the ticket it reads, files, or everything else.
 // Usage: node scripts/steady-base-carry.mjs [--since 2026-09-24] [--until 2026-09-29T20:00Z] [--projects ~/.claude/projects] [--json]
 // A block of T tokens entering before turn i of an N-turn session is carried T × (N − i) times; that is its share of the

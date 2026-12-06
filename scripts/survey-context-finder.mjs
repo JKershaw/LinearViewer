@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3178: backtest four deterministic starting-context finders (paths named in the plan, import-graph neighbours, grep of named symbols, recent co-change history) against the files implementation sessions actually edited and read.
 // Usage: node scripts/survey-context-finder.mjs [--in data/survey-context/sessions.json] [--sd ../simple-dispatcher] [--out data/survey-context/finder.json] [--every 1]
 // Sample: every implementation session in the extractor's snapshot that edited a repo file, from 31 August (--every n takes every nth).

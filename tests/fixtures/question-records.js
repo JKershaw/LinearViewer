@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4532 (P2b) e2e seeding for question records: an asking run parked on `[blocked]` (the way a runner writes it), the question
  * record it asked the signed-in person, a stop of that run, and reads of what an answer or a dismissal wrote.

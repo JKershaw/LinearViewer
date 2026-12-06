@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3975 (PR 2, review finding 1): an attempt's run link must open a run page that shows the attempt.
  *

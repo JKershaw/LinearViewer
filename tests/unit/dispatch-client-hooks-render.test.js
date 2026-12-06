@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3889 (review): the client hooks Dispatch's script reads are attributes the renderer emits.
  * public/dispatch.js reaches the Send Prompt panel through `[data-send-panel]` (it must not read

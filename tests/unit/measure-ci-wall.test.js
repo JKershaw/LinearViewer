@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * scripts/measure-ci-wall.mjs (LIN-4441): the CI wall-time summary is right on fixtures. The gh call is not exercised.
  */

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Pure-helper tests for pages.mjs. Outside the tests/unit and scripts/code-shape globs, so it never
 // joins `npm test`. Run: node --test tests/judge/pages.test.mjs
 import test from 'node:test';

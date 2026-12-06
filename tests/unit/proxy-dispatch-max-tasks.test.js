@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2975 — route-level: POST /api/proxy/dispatch accepts an optional
  * `maxTasks` (int >= 1), validating with the exact rule/text

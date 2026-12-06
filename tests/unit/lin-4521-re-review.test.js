@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4521 (P8 of LIN-4513, ruling 1 = yes: close-out's own commits stale the approval, so the work goes back to review
  * rather than merging). Witnesses:

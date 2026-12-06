@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Route-level tests for the Flight Companion SSE turn endpoint
  * (LIN-2432 §A.3, `POST /workspace/:urlKey/api/flight-companion/turn`).

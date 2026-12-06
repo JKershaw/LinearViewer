@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3853: the model-routing store — reasons, log, undo, presets, the seeded first entry,
  * the write protocol, and that no person's name is ever stored.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-4752: the export CLI entry (scripts/export/export.mjs) end to end, as a person runs it from
 // inside a checkout: argument parsing, the exit codes (0 staged, 1 refused, 2 bad arguments), the
 // `refused [rule] path: why` lines and the stage-left message. Other tests call runExport directly.
@@ -42,6 +43,8 @@ describe('export CLI', () => {
     assert.equal(res.status, 0, res.stderr);
     assert.match(res.stdout, /^staged 5 files from [0-9a-f]{40} at /);
     assert.ok(existsSync(join(dir, 'lib/a.js')));
+    // lib/a.js is committed without the licence tag: the stage adds it and says so on stderr (LIN-1651).
+    assert.match(res.stderr, /added the SPDX licence line to 1 staged file\(s\).*add-spdx-header\.mjs/);
   });
 
   test('exit 1 with a "refused [rule] path: why" line and the stage-left message when a check refuses', () => {

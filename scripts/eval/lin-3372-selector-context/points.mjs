@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // The 8 Oct decision points named in LIN-3372, reconstructed from comment and dispatch times.
 // gold: the stage(s) the FC then dispatched (and the trail shows was right). seen: what the selector said.
 const IP = { name: 'In Progress', type: 'started' };

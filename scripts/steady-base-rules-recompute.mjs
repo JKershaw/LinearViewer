@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3143: recompute the rule-inventory tables in docs/papers/harbour/steady-base.md from the committed, hand-built docs/papers/harbour/steady-base-rules.json.
 // Usage: node scripts/steady-base-rules-recompute.mjs [--json]
 import { readFileSync } from 'fs';

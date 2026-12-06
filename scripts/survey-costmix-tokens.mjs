@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3180: weighted Claude tokens per ticket from every local transcript (31 Aug on), charged two ways — to the ticket of the session entered, and to the ticket the dispatch item being worked names (the child the log names) — plus the machine's non-fleet usage.
 // Usage: node scripts/survey-costmix-tokens.mjs [--since 2026-09-01] [--until 2026-10-01] [--projects ~/.claude/projects] [--state ~/development/simple-dispatcher/state] [--out data/survey-costmix/tokens.json]
 // Weights as survey-effort-fleet.mjs (frontier-input-token equivalents at list-price ratios: input 1, output 5, cache read 0.1,

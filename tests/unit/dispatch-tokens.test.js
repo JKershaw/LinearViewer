@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1397 — dispatch tokens now carry `createdBy` (Option A owner-resolution),
  * stamped at creation and returned from validateToken so the new broker-token

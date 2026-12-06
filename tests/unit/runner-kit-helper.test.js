@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3098 S2 — the runner helper (`lib/runner-kit/runner.mjs`): its pure
  * decisions, table-tested, and its commands against a fake Harbour.

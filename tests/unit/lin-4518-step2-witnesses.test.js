@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4518 step 2, finding-53f10ec3 (review on PR #2491): the witnesses the review asked for, each run against the real
  * records store and the real routes, so a mutation of the wiring goes red here rather than passing the suite.

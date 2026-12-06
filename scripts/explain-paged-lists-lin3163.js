@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Read-only production acceptance check for the LIN-3163 paged-list indexes.
  *

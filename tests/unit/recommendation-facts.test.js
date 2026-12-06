@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/recommendation-facts.js (LIN-434) — the deterministic,
  * network-free fact-assembly seam. These tests touch no network and no LLM: they

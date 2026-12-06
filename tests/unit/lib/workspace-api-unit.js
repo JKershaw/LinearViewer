@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The workspace-API unit (LIN-3861): the files that together are "the workspace
  * API routes", judged as one set by the censuses that used to pin

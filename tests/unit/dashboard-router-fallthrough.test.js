@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3742: unmatched dashboard requests fall through to the app's 404.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1728 Phase 2 (Revision 3, F6) / LIN-3037 — the run page's transcript must not render a decision-lifecycle stamp
  * (`decision-answer`, `decision-withdrawn`, `decision-withdrawal-reversed`) as a bare `{"decision_id":...}` (or, for a

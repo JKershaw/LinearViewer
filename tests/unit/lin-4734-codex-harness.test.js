@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4734: Harbour accepts `codex` as a harness. Each test below tries what the harness table (lib/dispatch-harnesses.js)
  * is there to stop for Codex: being offered OpenRouter or Claude Code models, being accepted with a model it cannot run,

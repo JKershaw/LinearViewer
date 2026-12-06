@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The Library's three layout conventions and the Baby (John, 30 November 2026):
  * a captioned figure, a pull quote and a ```baby emulator figure, each built

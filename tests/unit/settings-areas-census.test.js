@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3846 census: every setting and every settings route is placed in exactly one area, and
  * the test fails on one that is placed nowhere. Settings = every FEATURE_DEFAULTS and

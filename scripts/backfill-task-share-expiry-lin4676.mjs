@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * One-off operator step for LIN-4676: give every task share link made before LIN-4676
  * landed the same lifetime a new one gets (`TASK_SHARE_TTL_MS`, 30 days, every provider:

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3983: the shared tab strip (lib/components/tabs.js). Pins the markup a
  * page's selection code and its specs depend on: one selected tab, the roving

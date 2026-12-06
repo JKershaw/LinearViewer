@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Shape of every in-scope file of a commit, with totals and a per-area rollup (LIN-3628).
 // Pure: file contents in, data out. Per-file facts come from shape-core.mjs (definitions in DEFINITIONS).
 import { DEFINITIONS, analyse } from './shape-core.mjs';

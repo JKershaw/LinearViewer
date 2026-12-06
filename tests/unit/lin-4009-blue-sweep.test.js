@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4009 closed-class sweep: one primary colour, one focus ring, no blue fills.
  *

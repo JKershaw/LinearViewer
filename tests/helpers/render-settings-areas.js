@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Test helper for the per-area Settings pages (LIN-3846).
  *

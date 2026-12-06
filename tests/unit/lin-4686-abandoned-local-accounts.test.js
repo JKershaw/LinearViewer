@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4686 (piece 1 of LIN-4677, plan-e5467b43): the hourly cleanup sweeps abandoned local-only accounts.
  *

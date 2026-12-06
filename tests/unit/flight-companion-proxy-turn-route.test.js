@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * tests/unit/flight-companion-proxy-turn-route.test.js — LIN-2620.
  *

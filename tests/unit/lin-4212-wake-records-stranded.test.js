@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4212: request records posted by a `kind:'wake'` row before that row's first tagged
  * feedback are stamped with the wake row's own id, so a read keyed by the lineage root

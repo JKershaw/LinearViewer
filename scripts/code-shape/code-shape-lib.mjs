@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Shared plumbing for the code-shape kit (LIN-3628): scope, area map, argv, git object reads.
 // No acorn here: the cores import it and each CLI loads its core through loadCore(), so a missing
 // install is one clear message. The tools read committed git objects only (no checkout) and

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4265 (LIN-4255 piece 1) — the fake-DOM census.
  *

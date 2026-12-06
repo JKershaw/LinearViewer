@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Reusable GitHub-provider E2E harness (LIN-178).
  *

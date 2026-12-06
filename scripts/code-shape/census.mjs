@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Census of decisions held in many places (LIN-3628). Reads one commit from the git object store.
 // Usage: node census.mjs <repoDir> <commit> [--out file.json] [--areas path] [--include rx] [--exclude rx]
 //        [--churn-days 90] [--redact rx]   → JSON on stdout (or --out), summary on stderr

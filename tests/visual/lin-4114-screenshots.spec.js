@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4114 evidence maker: Home's "Waiting on you" section, for a runner owner and a new user without a runner, at 1280px
  * and 390px, light and dark. The owner's workspace has two open rulings (one with a valid `recommended` option, one

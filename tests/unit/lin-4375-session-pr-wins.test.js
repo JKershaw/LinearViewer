@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4375 (blocking LIN-4347): the leftover step names the PR the build opened, and
  * queues once.

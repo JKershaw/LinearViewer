@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The PromptSection world (LIN-4463 piece 5): `public/prompt-section.js` imported as the native module it is, over the
  * fake DOM, with the same inert defaults `loadWorld` gave it, so a suite that ran it classic changes how it loads the

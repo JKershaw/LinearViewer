@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4177: the fixture corpus the cost replay runs every surface over.
  *

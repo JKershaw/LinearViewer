@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The dashboard unit (LIN-3840): the files that together are "the dashboard
  * routes", judged as one set by the censuses that used to pin `routes/dashboard.js`

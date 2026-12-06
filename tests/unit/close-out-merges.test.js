@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3756: the pipeline merge recorder (lib/close-out-merges.js), over the real
 // CloseOutEventsStore on MangoDB, with fake provider / PR reader / fetch only.
 

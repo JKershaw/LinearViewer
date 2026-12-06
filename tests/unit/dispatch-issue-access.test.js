@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * One issue access per dispatch, and no description read (LIN-4361; LIN-4504; LIN-4535 adds the seat's comment read).
  *

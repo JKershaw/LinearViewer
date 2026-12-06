@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-4168: a GitHub reseed (/test/set-github-session) starts the workspace's held task facts over, as a local reseed does
 // (LIN-4110). Before the one per-key reset, only /test/set-local-session cleared the held set; the GitHub seam left the set a
 // previous spec held, so a task the second seed added answered `incomplete: 'task-missing'` inside the refresh floor.

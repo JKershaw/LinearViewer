@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2534 (LIN-679 Stage 2 / PR-2a) — group A tokens-admin extraction.
  *

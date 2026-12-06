@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4016 W5 — Claude Code on the web needs Claude Code: the session entrance refuses `web` on a resolved `opencode`.
  *

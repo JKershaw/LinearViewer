@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-866: Observation activity-log / produced-artifact fidelity (design §6.3/§6.4).
 //
 // public/observation.js is a native ES module (LIN-4463 piece 4). It is imported through `importWorld`

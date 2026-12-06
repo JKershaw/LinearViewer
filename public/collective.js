@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Collective Page Client-Side Logic (LIN-450, V1; character picker LIN-1048).
  *

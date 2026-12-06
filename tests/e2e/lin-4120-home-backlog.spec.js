@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-4120 (S3a-3): Home lets go of the project sections. Witnesses from the approved plan (LIN-4112, Rev 3):
 //   W1  — on Home the top task sits inside the Running section (P1).
 //   W5  — Home stays bounded as the backlog grows: Home's HTML is the same between two fixture sizes, while /backlog

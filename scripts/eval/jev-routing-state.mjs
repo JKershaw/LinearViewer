@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Distilled-state builder for the LIN-3107 Jev routing evaluation.
  *

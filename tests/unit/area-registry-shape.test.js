@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // The area registry's shape guard (LIN-4693): docs/areas/areas.json keeps one module per pattern line, so two PRs that
 // each add a module touch different lines and merge cleanly. Before LIN-4693 most areas held one long `a|b|c|...` line
 // that every module PR edited, and any two in flight conflicted (LIN-4686 / #2607 went back to review four times).

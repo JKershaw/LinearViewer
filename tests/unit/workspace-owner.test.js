@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3131 (LIN-3059 S2b.1) — the workspace-owner seam, and the L2 carry-forward.
  *

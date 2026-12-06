@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4493 (decision 4, John's ruling "link-account"): a record is addressed to a person by the name the tracker shows,
  * through the REAL createProxyRoutes wiring (routes/proxy.js), with the production reader (lib/workspace-people.js) on

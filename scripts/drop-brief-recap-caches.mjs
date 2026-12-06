@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * One-off operator cleanup for LIN-4537: drop the retired `brief-cache` and `recap-cache` collections
  * (modelled on scripts/drop-task-snapshots-collection.mjs, LIN-4502).

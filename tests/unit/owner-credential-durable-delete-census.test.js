@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1524 close-out Finding #1's own remedy: a durable-delete census,
  * mirroring tests/unit/workspace-token-eviction-census.test.js's

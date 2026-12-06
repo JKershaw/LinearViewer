@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Regenerate meta-prompt.baseline.txt (Arm A) from the LIVE routing prompt
  * (lib/stage-router.js buildRouterPrompt, the one prompt a recommendation call sends

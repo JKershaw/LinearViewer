@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3178: from local Claude Code transcripts of dispatched sessions, every tool call classed (read, search, ticket read, run, edit, write …), every file or ticket read keyed, each task beat's first productive action, and the context each class carries, into a git-ignored snapshot.
 // Usage: node scripts/survey-context-extract.mjs [--root ~/.claude/projects] [--out data/survey-context/sessions.json]
 // A dispatched session's first message is "# LIN-n · kind". A task beat starts where a task arrives: the fetched dispatch prompt

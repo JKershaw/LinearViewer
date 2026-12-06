@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4358: what Harbour knows about a model comes from the OpenRouter catalog, not from
  * lists. Two halves:

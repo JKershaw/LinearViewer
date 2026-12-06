@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4536: the shape a ticket description filed before LIN-4502 carries, the `## As asked` seal, as recorded history.
  * The seal's writer retired in LIN-4502 and the brief's quote of the same shape retired in LIN-4536 (the records brief's

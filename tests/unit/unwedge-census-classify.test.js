@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for docs/papers/harbour/unwedge-or-breakdown-scripts/classify.mjs (LIN-3932).
  * Fixtures only: no network, no live service. The first test is the positive control for

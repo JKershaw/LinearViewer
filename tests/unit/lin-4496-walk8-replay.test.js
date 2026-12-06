@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4496 (piece 5 of LIN-4491): walk 8's three tasks (LIN-4450, LIN-4446, LIN-4469) replayed through the proxy routes on a
  * temporary store. The fixtures (tests/fixtures/walk-8/*.json) are the walk-8 store ported to today's kinds:

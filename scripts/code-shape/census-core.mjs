@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Census of decisions held in many places ("specks") — pure core (LIN-3628).
 // runCensus is the body of experiments/consolidate-1-census/census.mjs wrapped in a function:
 // file contents in, report out. Detectors and thresholds are unchanged except for one addition

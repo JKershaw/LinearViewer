@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3583: a local `npx playwright test` must never write to a developer's
 // MongoDB or their own ./data store. Hermetic: imports the config only (it
 // defines webServer entries, it does not start them) and binds no port.

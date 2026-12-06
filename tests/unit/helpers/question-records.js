@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import { rulingStandingFromQuestions } from '../../../lib/ruling-standing.js';
 /**
  * LIN-4538 (P7a): an in-memory records reader for the three reads question facts make (lib/records/question-facts.js): `find`,

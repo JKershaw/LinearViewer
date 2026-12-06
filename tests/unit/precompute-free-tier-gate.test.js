@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3875: the background precomputes (run paragraph, session summary) spend the shared
  * free-tier key, so on that key they charge the hourly free-tier gate (checkFreeTierGate)

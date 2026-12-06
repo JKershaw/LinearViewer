@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3952 (consolidation): one function words a model change for both logs. A change names its model by display name
  * and its job by stage word, one line per job, so no raw key or id reaches the log. The Models log's "You" comes from

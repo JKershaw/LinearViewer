@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4496 (piece 5 of LIN-4491): the records route harness, extracted from tests/unit/lin-4493-records-routes.test.js so
  * the piece-2 route tests and the walk-8 replay share one real-store harness instead of two copies.

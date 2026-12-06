@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-4119 (S3a-2): the /workspace/:urlKey/backlog page, its one control line per project, and Add task in the project
 // header (witnesses W3 and W4 of the approved plan). Driven through tests/fixtures/local-harness.js for seeding and
 // tests/helpers.js SELECTORS for every selector the spec does not already hold as a literal.

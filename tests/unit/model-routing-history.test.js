@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3962: the Models spend window, read in one place. Settings › Models and Home's decision panel both
  * price from the same dispatch rows, so both must ask the store the same question (lib/model-routing-history.js).

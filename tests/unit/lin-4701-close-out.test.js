@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4701 close-out witnesses (review and blind-read findings to close-out on PR #2625).
  *

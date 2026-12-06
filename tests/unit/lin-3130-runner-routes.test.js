@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3130 S2a (beat 2) — runner proxy routes, the path-scoped `take` gate,
  * path-scope isolation, and the /api/dispatch/* regression.

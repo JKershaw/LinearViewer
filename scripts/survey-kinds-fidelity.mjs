@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3207: what the recommender's written prompt keeps, drops and adds against the handwritten template of the same kind, by size and by the template's own headings and gate markers, from the survey-kinds transcript snapshot.
 // Usage: node scripts/survey-kinds-fidelity.mjs [--dir data/survey-kinds] [--kinds plan,plan-review,implementation,review,close-out,research]
 // Sample: every September item a transcript fetched whose enqueue was a recommend-and-dispatch, split by the response's

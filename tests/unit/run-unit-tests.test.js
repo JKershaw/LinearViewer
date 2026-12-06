@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * scripts/run-unit-tests.mjs (LIN-3605): local concurrency cap, CI unchanged.
  * scripts/run-unit-tests.mjs (LIN-2369): OpenRouter credentials blanked for the suite.

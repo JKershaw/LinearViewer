@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3975 (PR 2): the task page's pieces are written down with their anatomy and shown on /styleguide, and the
  * decisions are recorded in docs/architecture/ui-pieces.md.

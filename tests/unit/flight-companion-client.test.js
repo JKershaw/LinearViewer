@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for public/flight-companion.js (LIN-2435 Commit 3).
  *

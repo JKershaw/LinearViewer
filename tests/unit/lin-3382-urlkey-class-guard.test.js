@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3382 — the C2 class guard (and the K1 verdict table that bounds it).
  *

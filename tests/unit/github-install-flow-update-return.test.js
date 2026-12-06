@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2882 — failing-before acceptance witness (scratch, investigation beat 3).
  *

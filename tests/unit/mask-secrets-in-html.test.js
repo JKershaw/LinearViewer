@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3389 — lib/mask-secrets-in-html.js and findSecretMatches.
  *

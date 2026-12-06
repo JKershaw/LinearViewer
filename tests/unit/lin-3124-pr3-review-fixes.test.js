@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3124 PR3 (#1618) — the review's blockers 1-7 (verdict `71b71694`), each
  * with the verdict's red-today test. Every test here was captured RED against

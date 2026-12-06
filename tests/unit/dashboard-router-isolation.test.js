@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3742: two routers built by createDashboardRoutes share no default cache,
  * and the composer's dependency defaults apply to `undefined` only.

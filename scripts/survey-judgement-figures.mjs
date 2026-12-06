@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3177: draw where-judgement-happens.md's SVG charts (a ticket's life as a strip with its consequential decisions, the judgement share of cost by role, and decisions by type and role and class); hand-written SVG, no dependencies.
 // Usage: node scripts/survey-judgement-figures.mjs --median LIN-n --large LIN-n [--codes docs/papers/harbour/where-judgement-happens-codes.json] [--cycles data/survey-judgement/cycles.json] [--analysis data/survey-judgement/analysis.json] [--out docs/papers/harbour/figures/where-judgement-happens]
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2076 (Half B) — route-level proof for GET /api/proxy/credential-health,
  * the new consumer-lane (bearer-token) provider-credential health endpoint.

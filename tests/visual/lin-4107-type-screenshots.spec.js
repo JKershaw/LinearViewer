@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4107 evidence maker (beat 3): Home and the task page, at 1280px and 390px, light and dark, for the runner owner and
  * for a new user with no runner. 2 pages x 2 widths x 2 themes x 2 personas = 16 captures. Each capture also records the

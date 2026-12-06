@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import { test, expect } from '../fixtures/test-base.js';
 import { assigneeFilterLocalSeed, localSeedId } from '../fixtures/local-harness.js';
 import { seedGitHubWorkspace, githubDashboardUrl } from '../fixtures/github-harness.js';

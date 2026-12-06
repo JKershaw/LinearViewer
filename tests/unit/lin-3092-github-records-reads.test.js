@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3092 (close-out of finding-29c33bcf): implementing issueDetail on GitHub turned on GitHub ticket reads that
  * no test drove: the records routes' readRecordsTicket (routes/proxy.js), reached when a record names a ticket

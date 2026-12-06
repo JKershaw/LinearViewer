@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The client world (LIN-4246, LIN-4265): one fake DOM document (`fake-dom.js`) and one vm sandbox, with whichever `public/`
  * scripts a suite names run in it, in order. `question-cards.js` must be named in the same vm as `prompt-section.js` when

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3658: the free-tier refusal body at each caller that had no exact-body row.
  *

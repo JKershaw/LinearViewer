@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * ChatUI — shared client render helper for the `.chat-*` primitives in
  * chat.css (LIN-1298).

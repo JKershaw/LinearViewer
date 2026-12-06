@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3124 PR1 (G) — baseline count pins (T5).
  *
@@ -158,10 +159,12 @@ const PINS = [
     // `countWorkspaceEdgeWriters` and at the call site. 4 -> 5 (LIN-4678): the
     // Jira Basic link's direct edge, replacing its `establishAccount`. Still 5
     // (LIN-4700): the merge's write moved from `bindAccountToWorkspace` to
-    // `copyEdgesToAccount`, which the counter counts too.
+    // `copyEdgesToAccount`, which the counter counts too. 6 (LIN-4758): the
+    // restore's reconcile binds a session workspace that has no edge at all
+    // (lib/account-workspace-restore.js), so its viewer is its first binder.
     id: 'workspace-edge-writers',
     label: 'account<->workspace edge writers (bindAccountToWorkspace, copyEdgesToAccount)',
-    expected: 5,
+    expected: 6,
     sources: REAL,
     count: countWorkspaceEdgeWriters,
     plus: (s) => countWorkspaceEdgeWriters(withLine(s, 'lib/workspace.js', "await accountWorkspaceStore.bindAccountToWorkspace('a', 'w');")),

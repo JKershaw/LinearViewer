@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for routes/dashboard.js (LIN-509 / LIN-595).
  *

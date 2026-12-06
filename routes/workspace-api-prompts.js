@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Prompt-traces and custom-prompts API routes (LIN-2246: extracted from
  * workspace-api.js, stage 2).

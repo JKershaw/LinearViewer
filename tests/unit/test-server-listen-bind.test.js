@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Enforcement test for the pinned-bind convention (LIN-2023).
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3846: the one key list, from both token stores, and Agent access rendering it.
  *

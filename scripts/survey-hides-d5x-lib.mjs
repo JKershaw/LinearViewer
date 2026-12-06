@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3210 (sub-task (c) of LIN-3197): pure classifiers for the D5x detector over the runner's
 // completion-post record. Imported by survey-hides-detect-runner.mjs; it does nothing when run.
 //

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3137 J5 — refusal-vocabulary parity between the two owner-gated session
  * mints (plan review carry-forward 2).

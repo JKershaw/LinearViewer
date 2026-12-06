@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1775 — GET /api/proxy/issues/:identifier/cost (+ alias /api/proxy/cost/:identifier)
  *

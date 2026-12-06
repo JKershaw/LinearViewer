@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Operator cleanup for LIN-1522 (LIN-4661): remove stored credentials that are
  * not encrypted envelopes. See lib/credential-purge.js for exactly what it

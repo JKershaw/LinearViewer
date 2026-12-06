@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4234: the ONE source of collection names for the guards that must not miss one.
  *

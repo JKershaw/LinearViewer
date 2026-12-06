@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4667: a Jira `att:` handle reaches the relay's host check, not "unsupported".
  *

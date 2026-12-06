@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // =============================================================================
 // Session-auth issue write routes (LIN-1552 / LIN-1504 Session A)
 //   POST  /workspace/:urlKey/api/issues

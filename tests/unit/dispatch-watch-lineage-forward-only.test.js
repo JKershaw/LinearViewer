@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1480 — `GET /api/proxy/dispatch/:id`'s lineage merge (`_collectGroupFeedback`,
  * lib/dispatch-store.js) must not report a still-RUNNING follow-up as terminal by

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3366: the ticket-closed closer. Real MangoDB tmpdir for history + task
  * decisions, so the digest, the quiet-bound write filter and the stores run for

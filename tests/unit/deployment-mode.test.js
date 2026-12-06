@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4679 (folding in LIN-4583): the one deployment signal, and every
  * production-only check that reads it, fail closed on an ambiguous NODE_ENV.

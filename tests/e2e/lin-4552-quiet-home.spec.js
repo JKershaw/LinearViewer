@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4552 (LIN-4546 piece 4/7): a quiet Home, end to end through the local harness, in a workspace shaped like a real one (a long
  * question, findings addressed to the owner: tests/fixtures/question-records.js).

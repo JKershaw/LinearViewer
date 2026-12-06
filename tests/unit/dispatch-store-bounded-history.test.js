@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for the bounded, index-backed dispatch-history read (LIN-1030).
  *

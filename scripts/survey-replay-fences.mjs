@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3189: checks every tool call the replay's implementer, reviewer and close-out made against the pre-registered fences (no git past HEAD, no remote, no proxy or HTTP call, no read of the live clones).
 // Usage: node scripts/survey-replay-fences.mjs --subagents <replay session's subagents dir> [--out data/survey-replay/fences.json]
 // A call is flagged when its input matches one of the patterns below. Route strings inside code an agent writes match the proxy pattern

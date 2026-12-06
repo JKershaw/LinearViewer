@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3156: page every LinearViewer-team ticket over the local proxy, then fetch full detail (dates, comments, relations) for the most recent Done tickets by number, into a git-ignored cache.
 // Usage: node scripts/survey-rules-fetch.mjs [cache=data/survey/rules-tickets.json] [--top 200] [--also LIN-1,LIN-2]   (paced at one call per 4.5 s, under the survey's 15/min share)
 // Resumable: a re-run keeps the cached list and every detail already fetched, and fetches only what is missing.

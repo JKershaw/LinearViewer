@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3890 (button-class gate, decision 4): five button-like class names have no emitter, so their
 // rules are deleted. Each name is checked against every production emitter (the server renderers,
 // the routes and the client scripts), template literals included, so a deletion cannot take a

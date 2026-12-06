@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1099 — route-level: the proxy consumer API's dispatch-creation call
  * sites resolve blank incoming `model`/`harness` against the workspace's

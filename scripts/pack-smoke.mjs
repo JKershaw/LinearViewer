@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The pack smoke (LIN-4613): `npm run test:pack`. The witness that the published package works the way a person and a
  * project will use it, not only from the repo.

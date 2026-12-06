@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4670 (piece 1 of LIN-4665, plan-c0fa44eb): a newer root run ends an older run's wait.
  *

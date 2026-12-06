@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4620 (P1 of LIN-4617): the step-state rule, lib/step-state.js.
  *

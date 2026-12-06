@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4709 (LIN-4706 piece 2 of 2): Home's Waiting on you holds only questions, and its header says its state, end to end through
  * the local harness (plan-488f8588's witnesses 1, 2, 4 and 5; 3 and 6 are tests/unit/lin-4709-waiting-questions-only.test.js).

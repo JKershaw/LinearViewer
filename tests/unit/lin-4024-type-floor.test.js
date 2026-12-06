@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4024 look: the opened task's text runs stay at the 12px floor. The seeded E2E measures the rendered first screen;
  * these pin the rules a Change sheet or a run-control state uses, which that measure does not reach.

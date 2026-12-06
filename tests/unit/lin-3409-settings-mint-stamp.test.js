@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3409 item 6 — the Settings mint (POST /workspace/:urlKey/api/proxy/tokens)
  * stamps the session-resolved workspace id on the grant-less token it mints, so

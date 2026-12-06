@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3812 drift guard for `isStatusBearingEntry`: the write-time lineage persistence
  * recomputes a lineage ONLY for a status-bearing entry. If the derivation

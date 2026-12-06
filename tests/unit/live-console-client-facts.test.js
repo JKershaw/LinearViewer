@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3977 — what the client writes for a lane, and how it follows reduced motion.
  *

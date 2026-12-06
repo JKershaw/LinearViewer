@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1892 S2-1 (verdict 0def5b66 H1): what connecting GitHub from `/account`
  * does. Chosen: option (c). `lib/github-install-flow.js` sets `intent.fresh`

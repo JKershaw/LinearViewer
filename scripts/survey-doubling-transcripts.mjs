@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3170: the exact kind, prompt name and follow-up parent of every dispatch item a local Claude transcript fetched (31 Aug on), plus each session's header kind, into a git-ignored snapshot.
 // Usage: node scripts/survey-doubling-transcripts.mjs [--root ~/.claude/projects] [--out data/survey-doubling/transcripts.json]
 // A dispatched Claude session's first message is "# LIN-n · kind"; every task it runs arrives as "dispatch item <id> is ready" and the

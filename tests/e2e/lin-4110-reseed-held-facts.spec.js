@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-4110: a reseed (/test/set-local-session) starts the worker key's held task facts over.
 //
 // The server holds each workspace's issue set (lib/task-facts-holder.js), one entry per urlKey, and refreshes it at most once

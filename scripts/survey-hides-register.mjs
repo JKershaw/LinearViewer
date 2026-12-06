@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3188: find the tracker tickets since 1 June that may record an instance of a cross-session failure pattern (P1–P8), and summarise the hand-coded register of those kept.
 // Usage: node scripts/survey-hides-register.mjs [--in data/survey-hides] [--register docs/papers/harbour/what-hides-between-sessions-register.json] [--candidates]
 // Window: LIN-300 onward (the first ticket numbers dated 29 May–4 June by their first commit mention; list rows carry no dates).

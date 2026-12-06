@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-309 / LIN-581 — capability-gated consumer-API writes, selected per workspace.
  *

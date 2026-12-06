@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3174: page every LinearViewer-team ticket (state, labels, parent) over the local proxy, then fetch full detail (comments) for named tickets and the launch prompt of named dispatch items, into a git-ignored cache.
 // Usage: node scripts/survey-repeats-fetch.mjs [--cache data/survey-repeats/proxy.json] [--detail data/survey-repeats/sample.json] [--every 3 --census data/survey-repeats/census.json]   (paced at one call per 4.5 s, under the survey's 15/min share)
 // Pages at 100: a 250-row page past the 3,000th ticket answers 503. --detail reads the sample file survey-repeats-sample.mjs writes

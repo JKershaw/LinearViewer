@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * One route-layer finder for tests that pull a handler out of a router (LIN-3861).
  *

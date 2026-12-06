@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4071 (piece C of LIN-4068) — `deriveHeader` writes the sentence only; the page's status, pill, poll stop and run box
  * read the gathered task state; the browser holds no copy of the finished or subtree rule.

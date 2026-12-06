@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4532 (LIN-4529 P2b), end to end: every rulings surface shows an open question record and answers or dismisses it through
  * the one answer route and the one dismiss route (routes/question-answers.js), and the store holds what the answer wrote.

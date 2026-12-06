@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3846: removing a source asks first, in place, and says what happens. The POST is unchanged.
  *

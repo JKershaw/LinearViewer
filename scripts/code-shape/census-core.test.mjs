@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Census core on inline fixtures (LIN-3628), plus a parity check against the original script.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

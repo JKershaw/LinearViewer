@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2648 beat 3 — wiring tests for the three `provider.createComment` seams
  * into the Harbour-comments ledger (lib/harbour-comments-store.js, covered on

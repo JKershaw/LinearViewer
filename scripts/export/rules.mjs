@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // The export's one privacy rules engine (LIN-4752, plan-62ae5ffb items 6-7). Three rules over three
 // surfaces, every hit an ExportRefusal naming the rule and the path:
 //

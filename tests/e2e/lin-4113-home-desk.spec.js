@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-4113 (S3b): Home's desk, in a real browser. Witnesses from the approved plan, seeded through
 // tests/fixtures/local-harness.js and selected through tests/helpers.js SELECTORS:
 //   (a) the merged section is bounded: more than 40 tasks created today give exactly 10 recent lines and one fold, the

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for scripts/dry-run-urlkey-duplicates.mjs (LIN-3381, S1.1).
  *

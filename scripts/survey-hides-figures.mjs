@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3188: draw what-hides-between-sessions.md's charts (each pattern by frequency, time to discovery and cost, marked by detector) from survey-hides-analyse.mjs's snapshot; hand-written SVG, no dependencies.
 // Usage: node scripts/survey-hides-figures.mjs [--in data/survey-hides/analysis.json] [--out docs/papers/harbour/figures/what-hides-between-sessions]
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';

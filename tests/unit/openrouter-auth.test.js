@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for routes/openrouter-auth.js's consent surfaces (LIN-2412).
  *

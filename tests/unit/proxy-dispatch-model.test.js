@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-438 — route-level: the execution `model` field is accepted, validated
  * loosely (like `repo`), and forwarded blindly to the dispatch item on BOTH proxy

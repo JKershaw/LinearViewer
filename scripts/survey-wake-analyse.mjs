@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3172: September's wake traffic by source and by edge (who wakes whom), per correct change and in tokens, with what each wake led to, how far each worker event propagates up the chain, and the runner's full-month counts as a cross-check.
 // Usage: node scripts/survey-wake-analyse.mjs [--from 2026-09-01] [--to 2026-09-29] [--out data/survey-wake/analysis.json]
 // Run first: survey-wake-extract.mjs, survey-doubling-runner.mjs --out data/survey-wake/runner.json, and a same-day

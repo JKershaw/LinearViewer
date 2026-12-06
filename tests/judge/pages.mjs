@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Pure data for the visual replay judge (LIN-3887): the page × state list, the masks (with the
 // reason for each), and the check that maps changed stylesheets to the renderers that link them.
 // No browser, no server, no I/O except the one `git grep` in `renderersOf`.

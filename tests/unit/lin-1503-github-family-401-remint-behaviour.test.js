@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-1503 close-out: the BEHAVIORAL counterpart to
 // lin-1503-github-family-401-remint.test.js, discharging ledger rows 3-6 of the
 // implementation review's "What CI Did Not Prove" table.

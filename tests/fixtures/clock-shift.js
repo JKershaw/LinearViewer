@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3949 — shifts the process's wall clock forward by CLOCK_SHIFT_DAYS, so the
  * unit suite can run as if it were days, weeks or years later. A unit test whose

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // census-review.mjs against a temp git repo built here: two commits, fixed dates, no network (LIN-3629).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';

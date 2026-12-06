@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
 /* Effort self-assessment read-out (LIN-2641). Semantic-token-only
    (dark-safe), reusing .kpi-grid/.kpi-card from escalation-kpis.css and
    adding per-card stat-row + tier-split footnote rules. */

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3962: the decision panel client keeps each blank field's hint in step with its field (public/decision-panel.js).
  * A hint reads only while its field is blank; a chosen value or a typed model hides it, clearing it brings it back.

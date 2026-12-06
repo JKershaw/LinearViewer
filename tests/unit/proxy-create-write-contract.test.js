@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1557 — POST /api/proxy/issues' optional-field write contract.
  *

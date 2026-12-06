@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1746 — a proxy-token-authenticated worker can now read its own
  * "am I permanently dead as a workspace credential" signal for the

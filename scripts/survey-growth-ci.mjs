@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3147: CI suite wall-clock per ISO week — median workflow run on pushes to main, and the per-job durations of each week's last green run — from GitHub Actions history via the gh CLI.
 // Usage: node scripts/survey-growth-ci.mjs <owner/repo> <workflow-file> [--json]
 import { execFileSync } from 'child_process';

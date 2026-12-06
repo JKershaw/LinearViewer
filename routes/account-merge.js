@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Shared account-merge confirm/decline routes (LIN-2304, extracted from
  * routes/auth.js). Mounted exactly ONCE at the app root (server.js) — every

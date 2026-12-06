@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3328 — the task-page stage vocabulary added beside `SPINE`.
  *

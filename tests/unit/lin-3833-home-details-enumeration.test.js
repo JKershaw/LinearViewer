@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3833 step 3, C13: the enumeration of what the Home opened task renders. The test is the inventory:
  * it renders the Home layout for a fixture that has a description, labels, comments, attachments and a

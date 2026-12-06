@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * public/frame.js — the frame's browser half (LIN-4342, piece 1: LIN-4562). The markup is lib/components/frame.js.
  *

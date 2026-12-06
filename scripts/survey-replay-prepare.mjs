@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3189: builds one isolated local worktree per selected ticket at the parent of its original merge, and writes the fixed role prompts (implementer, reviewer, close-out, blind reader) the replay hands its in-session subagents.
 // Usage: node scripts/survey-replay-prepare.mjs --root <dir outside both repos> [--selection data/survey-replay/selection.json] [--tracker data/survey/reliability-tracker.json] [--sd ../simple-dispatcher]
 //        node scripts/survey-replay-prepare.mjs --root <dir> --remove      # detach and delete every replay worktree afterwards

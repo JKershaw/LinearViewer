@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Characterization test for GET /api/proxy/passage-runner/prompt — LIN-2360
  * Stage 1.

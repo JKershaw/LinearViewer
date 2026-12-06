@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4664: the spacing fixes, one element shot per fix at 390px and 1280px, for the PR's before/after pairs.
  * Writes tests/screenshots/lin-4664/<fix>-<width>-<LIN4664_SHOT>.png (LIN4664_SHOT defaults to "after"); run it on

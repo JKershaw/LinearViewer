@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3184 (survey-check-8): adversarial re-measures of starting-context.md's load-bearing figures, from the same git-ignored snapshot
 // survey-context-extract.mjs writes. Each block re-derives one figure under the paper's own rule and under one alternative, so the
 // gap between the two is the sensitivity. Nothing here changes the paper's scripts.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3240 (LIN-3126 slice 1) test harness — a two-repo, connection-backed
  * GitHub workspace plus a recording fake GitHub provider, mounted on the real

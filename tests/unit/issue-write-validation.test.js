@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // =============================================================================
 // Shared issue-write validation seam — lib/issue-write-validation.js (LIN-1552)
 // =============================================================================

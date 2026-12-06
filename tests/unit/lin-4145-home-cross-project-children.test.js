@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4145 (S3e-0): Home's folds follow the tracker parent link (`parentKeyOf`), so a child in another project is a child
  * of its parent on Home. `buildForest` links a child only within its own project, so a cross-project child is a root of

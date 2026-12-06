@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1162 — route-level: the user-facing POST /workspace/:urlKey/api/dispatch
  * now attaches the workspace-API proxy-context block SERVER-SIDE when the client

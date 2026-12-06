@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3861: the shared route-layer finder (tests/unit/lib/route-layer.js) on
  * synthetic routers: it finds a top-level route, descends nested routers, and fails

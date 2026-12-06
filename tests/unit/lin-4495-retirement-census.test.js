@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4495 (piece 4 of LIN-4491): the retirement census. The cutover removes the Waiting lists, the `Retires:`
  * conveyor and its 422, the leftover answer's heading, the ledger's item parse and its counts, and the notes-PR

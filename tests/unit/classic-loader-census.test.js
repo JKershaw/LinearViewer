@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4471: the classic-loader census, a ratchet on the suites that run browser scripts as classic scripts. A suite counts
  * when it calls `loadWorld` (tests/unit/helpers/client-world.js, a vm over the fake DOM), runs a `public/` source

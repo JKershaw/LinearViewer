@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4201 (piece 4 of LIN-4195): the records-first cost read.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1559 — the route-internal-read backstop: a missing guard read is a 422,
  * never a 500.

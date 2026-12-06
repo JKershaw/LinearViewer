@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Unit tests for the chat tool catalog's declared provider-scope tiers
 // (LIN-2971).
 //

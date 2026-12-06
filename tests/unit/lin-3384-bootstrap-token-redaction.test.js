@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3384 (LIN-2954 S1.5) — no live bootstrap token in any response a session
  * can read. Helper semantics, the four redacted routes (incl. the proxy

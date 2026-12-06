@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Settings-route consent-read census (LIN-2412 F2 correction / plan §E.3).
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/drop-brief-recap-caches.js (LIN-4537), modelled on
  * tests/unit/drop-task-snapshots-collection.test.js (LIN-4502).

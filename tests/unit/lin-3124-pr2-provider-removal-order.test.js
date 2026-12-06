@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3124 PR2 review B1 — the unlink census site must release against the
  * PRE-unlink bindings.

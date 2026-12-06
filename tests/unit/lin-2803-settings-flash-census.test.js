@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Settings-route post-bind flash wiring census (LIN-2803).
  *

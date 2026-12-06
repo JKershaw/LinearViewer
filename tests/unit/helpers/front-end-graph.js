@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The import graph of `public/` (LIN-4471): the parse, the specifier rule and the flat-layout rule, used by
  * tests/unit/front-end-import-layout.test.js. The allow-list is read from

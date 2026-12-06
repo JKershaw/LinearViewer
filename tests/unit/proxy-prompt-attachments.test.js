@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-776 — route-level regression: the deterministic prompt-dispatch paths must
  * forward `context.attachments` into generatePrompt so the worker-facing

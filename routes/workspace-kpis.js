@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Workspace KPIs route (LIN-3689): the in-Harbour KPIs page for ONE workspace.
  *

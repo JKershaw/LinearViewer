@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4502 (P2) acceptance witnesses, written before any retirement and kept through it. They drive the REAL proxy
  * routes (routes/proxy.js createProxyRoutes, which injects `askedOf` into the records route as production does) over

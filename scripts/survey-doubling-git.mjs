@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3170: date every process change in what-doubled-the-dispatches.md's timeline by its first first-parent commit on origin/main in LinearViewer or simple-dispatcher.
 // Usage: node scripts/survey-doubling-git.mjs [--sd ../simple-dispatcher] [--out data/survey-doubling/timeline.json]
 // A ticket's commit is the first first-parent commit since 1 June whose subject reads "LIN-n: …", "LIN-n (…" or a merge "…/lin-n-…";

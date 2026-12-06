@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3143: for every ticket cited in the prompt text at HEAD, classify what its own commits changed: prompt text only, or prompt text plus runtime code (lib/, routes/, server.js outside the prompt files).
 // Usage: node scripts/steady-base-provenance.mjs [rev=HEAD] [--json] [--tickets LIN-550,LIN-810,…]  (--tickets replaces the cited set)
 import { execFileSync } from 'child_process';

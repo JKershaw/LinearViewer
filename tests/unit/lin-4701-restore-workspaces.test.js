@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4701 (piece 2 of LIN-4652, plan-38a81de8 D1-D4, D8-D10): the workspace list is rebuilt from the account on every
  * device, and `/account` is the account page.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The one fake DOM for client unit tests (LIN-4252). Client code (the `public/` client scripts)
  * runs in a vm sandbox against a real node tree: node identity is kept, `innerHTML` and `outerHTML` serialize the way a

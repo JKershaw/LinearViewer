@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3601 — the session-owner sweep (replaces the exact sink counts in
  * lin-3383-runner-enqueue-census for routes/dispatch.js).

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4501 (P1): the run–task seam and the task made at dispatch, on the real records store.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // cheaper-capacity.md: October's model mix and cost by stage, the price of one reference session on each candidate model,
 // the free models' state, what each subscription buys, and the re-tiering scenarios. Reads survey-capacity-fetch.mjs's
 // snapshot and the committed benchmark table; writes docs/papers/harbour/cheaper-capacity-data.json.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-901 — route-level: subscription is DECLARED on the edge (LIN-900 §6).
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3689: pins every store read `collectKpiStats` issues (collection, method,
  * filter, pipeline, projection) at a fixed `now`.

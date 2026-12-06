@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3143: render every worker template and the orchestrator kickoffs for an empty mock issue and print their fixed size (bytes, ~tokens at 4 bytes/token).
 // Usage: node scripts/steady-base-render.mjs [--json]   (steady-base-render-history.mjs runs this same file against older commits)
 import { readFileSync, existsSync } from 'fs';

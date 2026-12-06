@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4656 — the proxy limiter's numbers, the boot seed's set, and what agents
  * are told.

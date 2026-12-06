@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4519: the verdict facts of many tickets, read through the proxy for the operator scripts (the round-trip readers,
  * the stability measures). Reads: `GET /records?kind=task`, `?kind=verdict` and `?kind=change`, then the first write time

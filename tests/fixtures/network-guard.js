@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Outbound-request counter for hermetic-suite tests (LIN-1848).
  *

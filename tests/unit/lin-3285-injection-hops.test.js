@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3285 (review R1): every route / plumbing hop that carries the owner-installation
 // seam is witnessed through its real factory, so deleting one hop turns a test red
 // instead of shipping a silent anonymous fallback (fail-open hides it in production).

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3130 S2a — L2 source pin (review 77428f9f / R1; originally f444705e L2).
  *

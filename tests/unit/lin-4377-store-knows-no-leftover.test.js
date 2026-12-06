@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4377 / LIN-4383 (witness A1): the run store knows no leftovers.
  *

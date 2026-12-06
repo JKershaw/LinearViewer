@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/connection-store.js (LIN-3127, Session 1 of LIN-2149).
  *

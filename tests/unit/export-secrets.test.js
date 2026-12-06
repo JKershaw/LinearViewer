@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-4753: the secret scan on the stage (scripts/export/secrets.mjs). The same scanner and rule as
 // CI's secret-scan job (lib/secret-scan.js, allowlist narrowed by LIN-4750), over what ships. The
 // secrets are FIXTURE_SECRETS, built at run time, so this file spells none of them.

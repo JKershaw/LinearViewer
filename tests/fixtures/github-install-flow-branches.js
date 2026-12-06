@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2397 stage A — the branch matrix + driver for the byte-parity golden
  * harness over the GitHub App install-flow router (routes/github-auth.js;

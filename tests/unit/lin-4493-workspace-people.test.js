@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4493 (decision 4, John's ruling "link-account"): the name a tracker sign-in stores on the account's identity, and
  * the one reader that lists a workspace's people from it (lib/workspace-people.js), on the real stores (MangoDB).

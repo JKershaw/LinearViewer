@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for `resolveDispatchDefaults` (LIN-1094) — the storage-layer
  * read seam for workspace-scoped dispatch model/harness defaults, shaped as

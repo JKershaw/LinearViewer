@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for autopilot session reconstruction in lib/pipeline-loops.js (LIN-591).
  *

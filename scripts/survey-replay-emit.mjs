@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3189: renders the reviewer, close-out and blind-reader prompts for one replayed ticket from survey-replay-prepare.mjs's fixed PROMPTS, as the replay handed them out.
 // Usage (from the LinearViewer checkout): node scripts/survey-replay-emit.mjs <reviewer|closeout|blind|blind2> LIN-n --root <replay worktree dir> --subagents <replay session's subagents dir>
 // closeout embeds the reviewer's last message, read from its "[replay LIN-n reviewer]" transcript. blind embeds the original and the

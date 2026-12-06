@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4559 (LIN-4508 piece D): a child agent's words are posted on its parent's row as `agent-text`, a kind that does
  * not speak for the run. Witnesses written before the change (beat 1), observed failing against main.

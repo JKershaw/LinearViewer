@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3156: merge the in-session readers' consequence batches (data/survey/coding/codes-batch*.json) into the committed docs/papers/harbour/which-rules-pay-codes.json, validating every rule id, effect and ticket against the census and the population.
 // Usage: node scripts/survey-rules-codes.mjs [timeline=data/survey/rules-timeline.json] [--coding data/survey/coding]
 import { readFileSync, writeFileSync, readdirSync } from 'fs';

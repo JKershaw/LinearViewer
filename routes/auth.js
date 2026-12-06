@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * OAuth 2.0 authentication routes for Linear.
  * Implements Authorization Code flow:

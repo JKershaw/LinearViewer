@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4562 (LIN-4342 piece 1): the places census. lib/places.js is the one list of places, so it must name every page
  * the app renders, and every place it names must have a page. Code not yet written cannot be searched for, so this is

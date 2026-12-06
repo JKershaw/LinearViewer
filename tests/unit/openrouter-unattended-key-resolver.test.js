@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/openrouter-key-resolver.js's getUnattendedOpenRouterKey
  * (LIN-2412) — the consent-gated, env-free unattended resolver.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2122 — the Dispatch page's history pill is chosen by the outcome word.
  *

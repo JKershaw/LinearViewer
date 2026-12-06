@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4070 — the private `/state` route, driven as the server drives it, for the pinned split tests.
  *

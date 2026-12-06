@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3163 (LIN-3157 D): contract/doc/comment consistency for the lifetime
  * retention flip. Evidence is retained for the life of the project; window

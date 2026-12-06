@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3136 S2 (acceptance 4 and 6) — M1: `POST /api/proxy/autopilot/kickoff`
  * declares `['dispatch']` for the child it launches.

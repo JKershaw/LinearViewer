@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Passage Runner contract drift monitor (LIN-2165, S5 of LIN-1870).
  *

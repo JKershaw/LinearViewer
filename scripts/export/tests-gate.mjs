@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // The tests gate (LIN-4753, plan-4c992e32 item 13, finding-bec11ec4): the release runs what CI runs,
 // with CI's per-step environment, in the stage, and refuses rather than skips.
 //

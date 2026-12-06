@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The task page's world (LIN-4472): `public/task-page.js` imported as the native module it is, over the fake DOM, with
  * the window stubs a poll or an init needs. The suites that run the page's init share this one set of defaults, so each

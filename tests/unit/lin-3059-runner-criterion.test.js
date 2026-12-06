@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3129 S1 step 7 (LIN-3059 F1) — the runner criterion test.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3975 (PR 3): the task page's chat fold, and the proposals it stages.
  *

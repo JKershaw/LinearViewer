@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Collective routes — the experimental cross-project discussion (LIN-450, V1).
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3165: who did the work at which tier over time, cost per correct change by implementer tier, and each change's afterlife (whole-life cost) for LinearViewer and simple-dispatcher.
 // Usage: node scripts/survey-model-analyse.mjs [--out data/survey-model/analysis.json] [--cut 2026-09-30]
 // Run first: survey-model-git.mjs, survey-model-runner.mjs, survey-model-cost-fetch.mjs (proxy), and survey-scorecard.mjs's inputs

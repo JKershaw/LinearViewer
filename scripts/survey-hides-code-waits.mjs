@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3188: classes every D2 wait-graph incident by what the transcripts show happened, to count D2's hits and false alarms.
 // Usage: node scripts/survey-hides-code-waits.mjs [--projects ~/.claude/projects] [--in data/survey-hides] (after survey-hides-detect-sessions.mjs)
 // For each incident's first alarm, the awaited sessions' transcripts are read up to the alarm and the waiter's up to its next delivery.

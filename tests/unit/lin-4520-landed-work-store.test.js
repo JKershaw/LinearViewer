@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4520 (finding-5d5723b6, finding-5d38c050): the store path of landed work, on a real records store.
  *

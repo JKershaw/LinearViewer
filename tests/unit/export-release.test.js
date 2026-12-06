@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-4753: the release (scripts/export/release.mjs, pipeline.mjs RELEASE_STEPS) on a fixture
 // workshop, with a local bare repository standing in for the public repo. Version and tag, the
 // manifest's identity (never the machine's), P3's rules over the release texts, the dry run by

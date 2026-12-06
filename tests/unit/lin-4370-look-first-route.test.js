@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4370 (LIN-4346 piece 4): code runs the look-first sequence (survey-task, then
  * survey-place, then scoping) at both recommendation seams.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // =============================================================================
 // LIN-4535 review witnesses (PR #2501, verdict-d11e83be): each load-bearing wiring is pinned by a test that goes red when
 // the call is removed. The three the review named: the ender in endRunOf (run-records.js), the page-reply finding (filed by

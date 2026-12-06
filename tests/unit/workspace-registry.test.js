@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/workspace-registry.js (LIN-3700): `recordWorkspace` is a
  * best-effort, write-only hand-off of `{id, urlKey, provider}` to the store.

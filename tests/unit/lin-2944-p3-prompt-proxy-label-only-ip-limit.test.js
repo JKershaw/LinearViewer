@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2944 P3 beat 1 — N2 witness (review df4ed4dc, mutation MC): the
  * per-account default-copy allowance applies ONLY to the actual default-copy

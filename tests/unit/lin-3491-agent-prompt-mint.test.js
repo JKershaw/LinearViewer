@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3491 — the `agent` copy-purpose row behind the Proxy page's
  * "read-write + dispatch" Agent Prompt option, on

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Case matrix for the checked-in router-prompt byte snapshots (LIN-3304, review
  * addendum 1; the stage selector since LIN-3300).

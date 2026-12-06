@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/task-order.js — issueToCard() provenance stamp (LIN-2046).
  *

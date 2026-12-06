@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4468 review (Finding 1 and Finding 2): a wake token carries the RESUMED parent's stage, and a
  * restricted follow-up through enqueueFollowUp carries its own kind's writes with the parent's ticket.

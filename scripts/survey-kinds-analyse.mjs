@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3207: the per-kind census by route (September), the runner's coverage check, and the per-ticket rows for the richer-kinds comparison, from the survey-kinds snapshots.
 // Usage: node scripts/survey-kinds-analyse.mjs [--dir data/survey-kinds] [--since 2026-09-01] [--until 2026-10-01]
 // Inputs (all git-ignored): transcripts.json (survey-kinds-transcripts.mjs), runner.json (survey-doubling-runner.mjs --out

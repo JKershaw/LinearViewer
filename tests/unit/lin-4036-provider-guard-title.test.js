@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4036 — every registered provider whose `issueWriteGuard` exists returns the issue's `title`.
  *

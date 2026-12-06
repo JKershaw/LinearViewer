@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3151: join the test-estate datasets — shape and timing, CI failures, local session failures, mutants and friction — by test class, print the paper's numbers and write data/survey-tests/analysis.json.
 // Usage: node scripts/survey-tests-analyse.mjs [--dir data/survey-tests]   (run survey-tests-shape, -timing, -ci-*, -local, -mutate and -friction-* first)
 // A failing or killing test joins to its class by (repo, file, name); a name the classifier did not see takes its file's commonest class; an e2e spec is e2e.

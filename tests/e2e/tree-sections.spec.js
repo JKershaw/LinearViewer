@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * E2E coverage for the lazy sections mounted on the main projects (tree) view —
  * LIN-522.

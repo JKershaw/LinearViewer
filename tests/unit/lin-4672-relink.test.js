@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4672 — the re-link a "no readable stored credential" page offers must lead to sign-in, and signing in must repair it.
  *

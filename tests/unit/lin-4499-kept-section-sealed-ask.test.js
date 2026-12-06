@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4499 close-out (finding-1236e238), as converted by LIN-4527: the kept ticket section and the selector's view leave
  * the description's OLD plan section out with `textWithoutPlan` (lib/legacy-plan-text.js), the one temporary Slice 4

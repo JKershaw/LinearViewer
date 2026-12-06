@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4200: fixture tests for the records-vs-snapshots measurement script
  * (scripts/lin-4200-measure-records-vs-snapshots.mjs). Each fixture is built with the production

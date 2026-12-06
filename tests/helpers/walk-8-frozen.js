@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Frozen walk-8 inputs for the replay (LIN-4516, LIN-4520). The comment path that once read these trails is retired:
 // the goldens under tests/fixtures/walk-8/comment-path/ are the captured results it gave, kept as evidence. This file
 // only loads them.

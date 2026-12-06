@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Fan-out equivalence anchor for POST /collective/start (LIN-1047 beat 3;
  * request shape migrated to `characters` in LIN-1048).

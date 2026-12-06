@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3611 (A3) — the `addItem` argument's key set, per lane.
  *

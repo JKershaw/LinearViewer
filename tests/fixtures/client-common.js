@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Test-side fixture (LIN-3983 PR 2): the page's shared client helpers, from public/common.js, for a vm
  * sandbox that runs a page script (public/observation.js) without the page. The page loads common.js

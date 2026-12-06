@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for the per-session credential DISPLAY state (LIN-1588, Beat 2 of
  * LIN-1577).

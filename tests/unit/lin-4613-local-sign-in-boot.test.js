@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4613: the real server, booted with `HARBOUR_SIGN_IN=local` as `npx @jkershaw/harbour` boots it, from an empty
  * working folder.

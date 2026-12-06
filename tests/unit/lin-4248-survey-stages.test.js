@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4248: the Survey as two read-only stage templates (`survey-task`, `survey-place`).
  * These pin what the plan promised: the templates render the hand-tuned wording and nothing

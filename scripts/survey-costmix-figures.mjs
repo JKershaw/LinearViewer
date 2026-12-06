@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3180: draw cost-mix.md's SVG charts from survey-costmix-analyse.mjs's snapshot, by hand (no dependencies).
 // Usage: node scripts/survey-costmix-figures.mjs [--in data/survey-costmix/analysis.json] [--out docs/papers/harbour/figures/cost-mix]
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';

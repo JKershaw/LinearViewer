@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/milestone-funnel.js's canonicalization (LIN-2952, Beat A)
  * and the canonical-map parameter it feeds on TaskModeStore.countByEntryRung.

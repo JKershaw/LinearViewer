@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4687 (for LIN-4677): a page carrying the local-workspace form's nonce writes nothing when a signed-out visitor
  * views it, and no shared cache can keep it.

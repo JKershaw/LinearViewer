@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4285 — the Live Console suites' shared loader and lane fixture. Used by lin-4035-live-console-client.test.js and
  * live-console-client-facts.test.js.

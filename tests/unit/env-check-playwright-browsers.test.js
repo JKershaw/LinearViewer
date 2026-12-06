@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2386 — env-check accepts Playwright browsers in the cache Playwright
  * installs to on macOS (`$HOME/Library/Caches/ms-playwright`), and holds every

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The signed-out route census comparison (LIN-4640), over the app's one public list (LIN-4683).
  *
@@ -93,6 +94,7 @@ export const PRE_GATE_LAYERS = Object.freeze([
  */
 export const STATIC_EXTENSIONS = Object.freeze(['.js', '.css', '.woff2', '.png', '.ico', '.svg']);
 export const STATIC_FILES = Object.freeze([
+  { path: 'public/fonts/OFL.txt', reason: 'the OFL-1.1 licence the self-hosted fonts must ship with (LIN-1651)' },
   { path: 'public/llms.txt', reason: 'the public guide for AI agents navigating the site' },
 ]);
 /** One file the census fetches signed-out, to prove static is served publicly as assumed. */

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4069 (piece A of LIN-4068): the task-facts holder's write gate, its read-only accessor, and the refresh trigger's
  * single-flight and cadence. Pure: an injected clock and an injected `fetchAndPrepareProjects`, so each rule is tested

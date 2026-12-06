@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2434 beat 1 (R1, the ratified operator hazard) — `dispatchQueueLimiter`
  * (routes/dispatch.js) was module-private, with its only two references being

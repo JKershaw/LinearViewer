@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2523: teams/selectedTeamId threaded into the four non-dashboard page
  * renderers' renderNavBar calls (render-swipe.js, render-swim.js,

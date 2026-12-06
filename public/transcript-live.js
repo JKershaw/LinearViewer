@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * A run's transcript on a page, drawn and kept live (LIN-4560, LIN-4508 piece E). The run page (public/session.js) and
  * Dispatch history (public/dispatch.js) both import this one module:

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // cheaper-capacity.md: draw its four SVG charts from survey-capacity-analyse.mjs's snapshot; hand-written SVG, no dependencies.
 // Usage: node scripts/survey-capacity-figures.mjs [--in docs/papers/harbour/cheaper-capacity-data.json] [--out docs/papers/harbour/figures/cheaper-capacity]
 // Then `npm run figures:theme` adds the dark-mode block.

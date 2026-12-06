@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-4696: a stored workspace that names a provider Harbour no longer registers fails closed.
 //
 // Removing the GitHub board provider leaves its name on whatever was stored before the removal: a session entry, a registry row

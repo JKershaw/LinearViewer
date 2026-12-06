@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3238 — buildRunGate (lib/chat-request.js).
  *

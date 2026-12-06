@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for the presetConfig/presetName field plumbing (LIN-1390 S4).
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4039 (Tidy 2): one answer to what's next for a parent.
  *

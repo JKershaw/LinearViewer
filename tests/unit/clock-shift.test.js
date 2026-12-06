@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3949 — the clock-shift preload (tests/fixtures/clock-shift.js) keeps the
  * three properties the sweep depends on, and does nothing unless asked.

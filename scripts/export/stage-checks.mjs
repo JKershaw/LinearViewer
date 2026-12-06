@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Checks on the finished stage (LIN-4752, plan-62ae5ffb item 12). Each reads the built stage, never
 // the source, and refuses with the shared ExportRefusal:
 //

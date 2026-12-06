@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2944 P3 (review a6be902a R2) — the proxy-default route write path.
  *

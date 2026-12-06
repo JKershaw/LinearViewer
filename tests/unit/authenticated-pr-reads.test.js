@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3443: PR state is read with the workspace's own GitHub token.
 //
 // GitHub answers HTTP 403 to anonymous calls from Harbour's shared outbound

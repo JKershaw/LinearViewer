@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3952 item 3: one display name per model, in the rows, the panel, the sidebar summary and the log. An alias or an id
  * the page knows reads as its name; no page prints it bare. Pins the four places the finding named (the rows, the

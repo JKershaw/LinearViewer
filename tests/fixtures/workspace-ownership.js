@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3137 J5 — explicit workspace-owner seeding for E2E specs.
  *

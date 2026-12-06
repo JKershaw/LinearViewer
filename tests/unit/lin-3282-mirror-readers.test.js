@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3282 commit 3 — mirror readers read the authoritative owner record.
  *

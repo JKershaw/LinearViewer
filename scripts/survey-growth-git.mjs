@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3147: weekly code, test and agent-reading series for LinearViewer (Harbour) or simple-dispatcher, at the last first-parent commit of each ISO week, from git history alone.
 // Usage: node scripts/survey-growth-git.mjs <lv|sd> [repoPath=.] [rev=origin/main] [--json]
 import { execFileSync } from 'child_process';

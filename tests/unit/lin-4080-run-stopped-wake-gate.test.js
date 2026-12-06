@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4080 (beat 2) — the wake-mint gate in `addFeedback`.
  *

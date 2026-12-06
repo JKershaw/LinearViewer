@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2952 — route-level: the per-account milestone-funnel query.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3846: the three row kinds, ask-in-place, and "nothing pops up".
  *

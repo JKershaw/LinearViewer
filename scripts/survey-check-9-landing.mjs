@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3185 (survey-check-9): the check's own figures for how-process-changes-land.md — what-doubled v2's count like for like, follow-up ages, clustered holdout hours, the add:remove interval. No proxy calls.
 // Usage: node scripts/survey-check-9-landing.mjs (run survey-doubling-runner.mjs, survey-scorecard.mjs and survey-landing-halfdone.mjs first)
 import { readFileSync } from 'fs';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3952 item 6: the No job (Dispatch suggestion) section on the Dispatch page. It saves its model and effort with a
  * reason, through the same save Models uses, and reads them back on the page. A refusal comes back to Dispatch.

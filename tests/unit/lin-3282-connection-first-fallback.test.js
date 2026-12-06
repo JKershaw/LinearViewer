@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3282 commit 2 — the Connection-gated fallback at the
  * `resolveConnectionBackedAccess` `:660` guard.

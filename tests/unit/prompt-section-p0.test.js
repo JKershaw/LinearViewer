@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-2944 Phase 0 — RED-FIRST unit tests for the P0 addenda (1–4), grounded in
 // Plan Review Verdict `15237eb1` ("Approve, conditional").
 //

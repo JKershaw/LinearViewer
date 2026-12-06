@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Route-level tests for the Collective preset CRUD routes (LIN-1050, S4 beat 2):
  *   POST   /workspace/:urlKey/collective/presets

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3756: the pipeline-merge recorder fires beside seam 1
  * (PATCH /api/proxy/issues/:id) for a state write, once, after the response.

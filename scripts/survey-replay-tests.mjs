@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3189: runs the tests that shipped with each original change, and the tests of each known escape's named fix, against the replay's final tree, with the same files run on the original commit (and the fix commit) as baselines.
 // Usage: node scripts/survey-replay-tests.mjs --root <replay worktree dir> [--selection data/survey-replay/selection.json] [--sd ../simple-dispatcher] [--only LIN-n,...] [--out data/survey-replay/tests.json]
 // Each run happens in a throwaway detached worktree, so neither the replay nor either clone is touched: the target tree is checked out,

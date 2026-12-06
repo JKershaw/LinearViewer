@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3168: from local Claude Code session transcripts, what red browser (Playwright E2E shard) CI costs inside agent sessions, per (session, PR/run) episode.
 // Usage: node scripts/survey-flakes-sessions.mjs [--projects ~/.claude/projects] [--ci data/survey-flakes/ci-runs.json] [--detail data/survey-flakes/detail] [--out data/survey-flakes/sessions.json] [--diag-turns 10]
 // Scope: main-thread entries (isSidechain skipped) of ~/.claude/projects/*simple-dispatcher-workspaces*/*.jsonl — LinearViewer and simple-dispatcher legs.

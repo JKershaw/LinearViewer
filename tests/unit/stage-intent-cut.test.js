@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4345: a stage that decides what gets built names each cut to the `## As asked` block and
  * raises one ruling. The rule has one home, `CUT` in lib/prompts/stage-kinds.js (LIN-4467), inside the

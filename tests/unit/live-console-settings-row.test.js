@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3977 (outcome 11, principle 4): the Settings › Features Live Console row shows the
  * EFFECTIVE state (`liveConsoleOn`), says where it comes from, and is plain-worded.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-964: Session cards must NOT reorder when a card is expanded.
 //
 // The defect: the LIN-783 freeze guard skipped only the expanded card while

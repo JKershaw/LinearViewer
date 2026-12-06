@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The runner kit, served (LIN-3098 S3, NB4):
  *

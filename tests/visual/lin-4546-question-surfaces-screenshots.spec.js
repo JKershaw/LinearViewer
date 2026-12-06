@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4549 (LIN-4546 piece 1) evidence maker: every surface a person meets a question or a note on, in a workspace shaped like
  * the real one, at 1280px and 390px, light and dark, as the owner and (where the surface differs) as a member.

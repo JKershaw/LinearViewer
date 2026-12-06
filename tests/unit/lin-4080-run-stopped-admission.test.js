@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4080 (beat 3) — admission refuses work into a stopped run (W2, W6).
  *

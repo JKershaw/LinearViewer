@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2401: every `.error-title` surface in lib/render-pages.js must expose the
  * page's actual subject as a real heading, not a plain `<div>` — otherwise

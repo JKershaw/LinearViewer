@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4179 / LIN-4446: the one USD formatter, lib/cost-format.js. The browser runs these same bytes: the page modules
  * import /lib/cost-format.js (LIN-4471; the module shim that once bridged it to classic scripts went in LIN-4463 piece 5),

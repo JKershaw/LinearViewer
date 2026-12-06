@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4622 (P3 of LIN-4617): the run page reads the step-state rule. Pure witnesses over hand-built run reads (loops
  * carrying the step view a run read gives them), for what the agreement fixture does not reach:

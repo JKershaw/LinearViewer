@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3149: snapshot both repos' merged PRs and every push-to-main CI run (final attempt) from GitHub via the `gh` CLI into a git-ignored cache.
 // Usage: node scripts/survey-reliability-github.mjs [cache=data/survey/reliability-github.json] [--since 2026-01-01] [--until 2026-09-30]
 // The runs API returns at most 1,000 rows per filtered query, so runs are paged one calendar month at a time.

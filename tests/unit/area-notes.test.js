@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // The area notes guard (LIN-4371): the notes in docs/areas/ stay keyed on the registry and true to the tree.
 // docs/areas/README.md owns the format; this test holds the five checks it names:
 //   1. every notes file is named by a registry area's slug;

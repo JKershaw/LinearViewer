@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4642: Jira's backlog reads as backlog, and Won't Do reads as cancelled.
  *

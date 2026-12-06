@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3168: join the E2E CI failure caches into a per-failure census (class, spec, shard, same-commit re-run, PR-diff plausibility), rank specs, and total their cost.
 // Usage: node scripts/survey-flakes-analyse.mjs [--dir data/survey-flakes] [--json] [--sample-blind 32 --seed 3168]
 // Reads ci-runs.json, detail/, ci-classified.json (survey-tests-ci-classify.mjs run over detail/), green/, spec-source.json and sessions.json when present; writes analysis.json.

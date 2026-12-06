@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4226 (piece 4b of LIN-4195): the cost read loads its request records through the source it is given.
  *

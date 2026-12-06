@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3178: draw starting-context.md's SVG charts from survey-context-analyse.mjs's and survey-context-finder.mjs's snapshots; hand-written SVG, no dependencies.
 // Usage: node scripts/survey-context-figures.mjs [--in data/survey-context/analysis.json] [--late data/survey-context/analysis-late.json] [--finder data/survey-context/finder.json] [--out docs/papers/harbour/figures/starting-context]
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';

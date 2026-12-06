@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4114 (verdict F2): the card-wide in-flight lock, and "stays off after success".
  *

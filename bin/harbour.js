@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * `npx @jkershaw/harbour` (LIN-4613): one command starts a signed-in Harbour on this machine, with no database to
  * install and no account to make. A project can also install `@jkershaw/harbour` as a dev dependency and start and

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3328 — the opt-in unbounded loop horizon on `getLoopsForIssue`.
  *

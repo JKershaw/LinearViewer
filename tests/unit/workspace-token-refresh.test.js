@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for LIN-1373: proxy-token refresh-on-resolve, and its LIN-1499
  * Phase 1 provider-aware routing.

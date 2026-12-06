@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3178: from survey-context-extract.mjs's snapshot, orientation before the first productive action by role, what a session's context holds, re-reads within a ticket (charged both ways), and what research sessions spend their tools on.
 // Usage: node scripts/survey-context-analyse.mjs [--in data/survey-context/sessions.json] [--since 2026-08-31] [--until 2026-10-01T00:00Z] [--out data/survey-context/analysis.json]
 // Population: dispatched Claude sessions that started in the window (both repos; a session's repo is the checkout most of its reads

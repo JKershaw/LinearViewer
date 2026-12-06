@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Post-deploy retention-lifetime operator pass (LIN-3164; phase **C** of the
  * approved LIN-3157 plan v3, §3 "C").

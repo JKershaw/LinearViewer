@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3699 — a token-store FAILURE is a retryable 503; only a REJECTED token is a 401.
  *

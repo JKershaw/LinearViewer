@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4666 (piece A of LIN-4646, plan-acfa162d): ticket text reaches the prompt unchanged on every provider, and every
  * stage prompt that prints the Project line prints the project description.

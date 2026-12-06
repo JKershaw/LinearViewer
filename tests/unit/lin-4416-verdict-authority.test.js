@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4416 (plan-33a70884 v5): a verdict stands only when the stage that judges it wrote it.
  *

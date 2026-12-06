@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3169 — Jev progress-estimation eval: can TypeSafe's Jev estimate how far through a task is,
  * as a 10-band probability curve (a "fuzzy progress bar")?

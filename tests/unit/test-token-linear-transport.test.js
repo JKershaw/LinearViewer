@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3798 — the e2e server answers the fake `test-token` in-process.
  *

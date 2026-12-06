@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4401 A (LIN-4431): where an outside find goes is one shared gate, `CONSEQUENCE_TEST`,
  * in the leaf `lib/prompts/leftover-words.js`, rendered verbatim by each route that files one.

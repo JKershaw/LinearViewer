@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for `resolveRoutingFromConfig` (LIN-1390 S2) — the pure routing
  * resolver extracted from `resolveDispatchDefaults`. Network-free: exercises

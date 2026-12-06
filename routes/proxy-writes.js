@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Group E write routes (LIN-679 Stage 3b / LIN-2537: extracted from
  * routes/proxy.js; rebuilt design-first in LIN-3573 / LIN-3576).

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/openrouter-catalog.js (LIN-1111 Session 2) — the live
  * OpenRouter model catalog cache.

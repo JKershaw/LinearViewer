@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4103 beat 2 — the surfaces show facts only: rows, the stage strip and track, a parent's roll-up, the opened box,
  * and the "what comes next" line. Each test here is an acceptance witness: it was run against the beat-1 code first and

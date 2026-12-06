@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3156: build the population (last 100 Done tickets that went through code review) from the ticket cache and both repos' git history, with each ticket's leg-labelled comments, commits by file class, and rule-signature matches; write a git-ignored timeline and per-ticket reading digests.
 // Usage: node scripts/survey-rules-timeline.mjs [tickets=data/survey/rules-tickets.json] [--sd ../simple-dispatcher] [--out data/survey/rules-timeline.json] [--digests data/survey/rules-digests] [--n 100]
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';

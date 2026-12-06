@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Email magic-link sign-in routes (LIN-1892 S2 item 4). Thin HTTP layer over
  * lib/email-auth.js; email is an identity type, not a provider.

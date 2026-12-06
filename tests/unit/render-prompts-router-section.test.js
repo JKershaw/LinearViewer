@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3745: the Prompts page's last section renders the stage router's routing prompt
  * (LIN-3300 deleted the meta-prompt), so it must not describe itself as the old

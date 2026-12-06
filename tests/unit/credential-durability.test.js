@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2235 (Ticket C of the LIN-2231 design) — credential durability: L4.1's
  * spend-intent journal (rotation-safe refresh across a process death) and

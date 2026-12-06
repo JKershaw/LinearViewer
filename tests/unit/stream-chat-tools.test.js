@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Unit tests for the reusable tool-calling loop `streamChatWithTools` (LIN-988).
 //
 // The loop runs NON-STREAMING tool hops (each offering `tools`/`tool_choice`),

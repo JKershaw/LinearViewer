@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3890 review findings 1 and 2: the Settings routes, not a copy of their inputs, are what
  * the witnesses drive. The sidebar's "N live keys" comes from GET /settings through

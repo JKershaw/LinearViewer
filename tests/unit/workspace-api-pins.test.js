@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // =============================================================================
 // routes/workspace-api.js — the two fixes of the design-first rebuild (LIN-3596)
 // =============================================================================

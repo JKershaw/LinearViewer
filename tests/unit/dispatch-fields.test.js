@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3486 (LIN-3471 A) — lib/dispatch-fields.js: the run-row fields declared
  * once. Pins the 23 always-present normalisers (`RUN_FIELDS`), the six value

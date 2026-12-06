@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3635 (June review M3) — feedback intake bounds: the body parser matches
  * only `text/plain` (the widget's type), and `feedbackSubmitLimiter` budgets

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1751 — route-level: POST /api/proxy/autopilot/kickoff accepts an
  * optional `maxTasks` (int >= 1), validates it up front (mirroring the

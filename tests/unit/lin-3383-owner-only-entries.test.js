@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3383 — the Dispatch route and Collective are owner-only for runner targets.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3398 / LIN-3408: sendRunnerRefusal is the one responder for a runner
  * owner refusal. It sends exactly the {error, code, category, retryable}

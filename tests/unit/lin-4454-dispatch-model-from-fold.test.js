@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4454 (piece 3 of LIN-4447): one rule names a dispatch's model, the cost fold's (`foldRequestUsage`,
  * lib/request-usage-fold.js): the priced model with the largest priced cost, else the latest record's model.

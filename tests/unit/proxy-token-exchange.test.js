@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-376 — POST /api/proxy/token exchanges a single-use bootstrap token for a
  * multi-use working token.

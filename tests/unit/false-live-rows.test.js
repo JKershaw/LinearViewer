@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3365: the false-live-rows instrument. Real MangoDB tmpdir for the history
  * reads; ticket state, loops and decisions are injected.

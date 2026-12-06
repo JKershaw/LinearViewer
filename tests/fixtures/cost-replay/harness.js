@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4177: runs every cost surface the replay covers (S1 to S13) over the fixture corpus (corpus.js)
  * and returns one JSON-stable object. `scripts/cost-replay.mjs` records it as the goldens and checks

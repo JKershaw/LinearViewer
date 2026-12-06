@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3592 — pins for the behaviour fixes made while rebuilding the dispatch entrance
  * (routes/dispatch.js, routes/proxy-dispatch.js, routes/proxy-kickoff.js). One test per

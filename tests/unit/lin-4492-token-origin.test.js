@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4492 (plan decision 2a): every proxy-token mint carries who minted it (`origin`) and, for a dispatch
  * credential, the run it writes for (`passId`). These tests pin the store side: what a mint stores,

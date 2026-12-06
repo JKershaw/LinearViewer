@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/observer-shadow-log.js (LIN-2132, P1-5 of the LIN-2114
  * observer-harness epic).

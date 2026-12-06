@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3138 (LIN-3134 T2-i) — F3 inertness + C4 secrecy censuses.
  *

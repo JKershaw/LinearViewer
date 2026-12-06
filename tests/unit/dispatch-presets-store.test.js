@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/dispatch-presets-store.js (LIN-1390 S1)
  *

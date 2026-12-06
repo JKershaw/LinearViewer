@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4080 (ruling lin4080-task-chat-person-force, answered 2026-11-01T15:42:44Z):
  * "Yes, as long as there's a simple indication, a task chat is a human action so

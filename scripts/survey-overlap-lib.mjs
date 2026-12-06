@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3179: shared helpers for the step-overlap survey: which step wrote each comment, text units, and the overlap measures (restated units, verbatim 6-grams, code references).
 // Imported by survey-overlap-analyse.mjs and survey-overlap-digests.mjs; it does nothing when run.
 import { legOf } from './survey-rules-timeline.mjs';

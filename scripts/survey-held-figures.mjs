@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3176: draw held-or-fresh.md's three SVG charts (tokens per wake against accumulated context, by role; modelled cost per correct change today against the relay and its variants; sensitivity to handoff size) from survey-held-analyse.mjs's snapshot; hand-written SVG, no dependencies.
 // Usage: node scripts/survey-held-figures.mjs [--in data/survey-held/analysis.json] [--out docs/papers/harbour/figures/held-or-fresh]
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';

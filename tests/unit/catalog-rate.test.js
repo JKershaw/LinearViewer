@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4358: a model's rate is read from its OpenRouter catalog `pricing` (lib/catalog-rate.js),
  * long-context and time-of-day tiers included, and a request record is priced at the tier its

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3729: pin the code-shape area map for files that a name pattern in
 // the area registry used to misfile. First matching area wins. The registry is docs/areas/areas.json
 // since LIN-4371 (it was scripts/code-shape/areas.json).

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3987: the decision panel's follow-up. What the styleguide and the panel's CSS promise, checked where a unit test
  * can see them: the styleguide's hints are the words the pages print (no raw id, no "none"), each sample sits in its

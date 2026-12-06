@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-4104 D3: the recommend stream's `done` event carries the stage (`kind`) and the terminal issue's id (`issueId`), so
 // the Next step confirm can say which stage it is and dispatch on the right issue (a defer into a subtask). The client's
 // one recommend call (fetchPrompt('__ai__') → .../recommend/:issueId/stream) reads these; no second route is added.

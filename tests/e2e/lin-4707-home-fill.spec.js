@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4707 — Home shows straight away, and the slow data fills in after.
  *

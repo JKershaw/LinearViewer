@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3409 item 8 — POST/DELETE /api/proxy/dispatch/halt are owner-only, through
  * the REAL composed proxy router (createProxyRoutes) and the real halt handlers.

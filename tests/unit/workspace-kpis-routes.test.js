@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3689 — route-level: GET /workspace/:urlKey/kpis.
  * Run with: node --test tests/unit/workspace-kpis-routes.test.js

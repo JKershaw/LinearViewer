@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3626: GET /user/installations is walked (bounded), not read as one page of
  * 100, and the walk's truncation truth reaches the callers (re-bind picker,

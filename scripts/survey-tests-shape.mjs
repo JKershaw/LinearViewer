@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3151: classify every test case in LinearViewer and simple-dispatcher as behavioural, text pin, census/count pin, source scan, e2e/system or other, by assertion shape and what the test reads; join per-test runtime from survey-tests-timing.mjs.
 // Usage: node scripts/survey-tests-shape.mjs [--sd ../simple-dispatcher] [--rev origin/main] [--timing data/survey-tests] [--out data/survey-tests/shape.json] [--sample 60 --seed 3151]
 // Heuristic, per test body (the lines from one it()/test() call to the next): the first class that fits wins, in the order e2e, census, source scan, text pin, behavioural, other.

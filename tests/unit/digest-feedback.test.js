@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for the LIN-3008 (LIN-2996 Phase 0) extraction:
  *   - `formatFeedbackEntries`, a named export promoted from

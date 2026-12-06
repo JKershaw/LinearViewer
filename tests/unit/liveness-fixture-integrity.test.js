@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Fixture-integrity tripwires for tests/fixtures/liveness/lin-3238-cycle.json
  * (LIN-3258, RC2/RC4/RC5).

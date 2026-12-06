@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4691: a test session seeded mid-round-trip (`oauthState: '<nonce>'`) gets its begin stamp the way
  * `beginOAuthState` would leave it, through `seedOAuthState` (lib/oauth-state.js): a nonce with no stamp is expired.

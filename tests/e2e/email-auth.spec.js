@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * W2 — the Playwright runtime witness for LIN-1892's leg criterion "A new
  * person can sign in by email" (plan S2 Tests, W2).

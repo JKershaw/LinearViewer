@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3151: draw the test-estate figures as hand-written SVG from data/survey-tests/analysis.json (no dependencies).
 // Usage: node scripts/survey-tests-figures.mjs [--dir data/survey-tests] [--out docs/papers/harbour/figures/test-estate] [--e2e-minutes <LinearViewer e2e shard minutes, summed>]
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';

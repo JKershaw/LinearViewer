@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1094 — route-level: the user-facing POST /workspace/:urlKey/api/dispatch
  * resolves blank incoming `model`/`harness` against the workspace's stored

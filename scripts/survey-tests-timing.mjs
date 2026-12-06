@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3151: per-file unit-suite timing for LinearViewer or simple-dispatcher — each test file run alone under `node --test` with survey-tests-reporter.mjs, so a file's wall-clock includes its imports and setup.
 // Usage: node scripts/survey-tests-timing.mjs <lv|sd> [repoPath=.] [--out data/survey-tests/<repo>-perfile.json] [--only <substring>]
 // Files run one at a time (no suite concurrency), so the sum is the suite's serial cost, not its 45 s parallel wall-clock.

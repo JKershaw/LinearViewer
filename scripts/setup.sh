@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
 
 # Auto-setup script for Harbour
 # Installs missing dependencies and Playwright browsers, then runs env check

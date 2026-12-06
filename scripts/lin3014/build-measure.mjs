@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * scripts/lin3014/build-measure.mjs (LIN-3014)
  *

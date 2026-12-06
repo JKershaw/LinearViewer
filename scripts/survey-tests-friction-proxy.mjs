@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3151: read-only, rate-limited snapshot of tickets from the Harbour workspace proxy (full issue list, keyword searches, chosen issue details) into a git-ignored cache.
 // Usage: HARBOUR_LOCAL_BASE=http://127.0.0.1:PORT node scripts/survey-tests-friction-proxy.mjs <list|search|detail> [terms or LIN-ids...] [--cache data/survey-tests/proxy] [--max 120]
 // GET only, no auth header. Calls are spaced >= 7.5 s apart (a hard shared budget of 8/min), and the spacing survives across

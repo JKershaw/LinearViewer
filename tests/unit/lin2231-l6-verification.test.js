@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2237 (Ticket E of the LIN-2231 design) — the L6 verification suite.
  *

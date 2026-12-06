@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1173 — Collective fan-out routes token delivery through the shared
  * finalizePrompt → attachProxyContext seam.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2944 P3 — R2-5 top-task seed demotion, red-first witnesses.
  *

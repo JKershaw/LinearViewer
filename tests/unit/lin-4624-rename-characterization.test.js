@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-4624 (R1 of LIN-4617), beat 3: characterization, written BEFORE the rename and kept passing after it, pinning
 // what the rename must not change: the query shape, the request-usage upsert key, the index specs, a stored row, a
 // feedback entry's tag, the lean history read, a proxy token and a records-layer pass.

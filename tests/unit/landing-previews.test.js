@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3995 outcome 1: a signed-out preview says it is a preview, on the page
  * itself. Its header carries the sample-tasks line, its way back names home as

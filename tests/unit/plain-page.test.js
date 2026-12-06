@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3950: the Plain page layout, built once from the shared builders. An unknown section kind throws, so a new kind is
 // a deliberate change here.
 //

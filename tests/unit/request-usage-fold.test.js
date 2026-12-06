@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The fold over a lineage's request records (LIN-4201, LIN-4195 D6): `foldRequestUsage`.
  *

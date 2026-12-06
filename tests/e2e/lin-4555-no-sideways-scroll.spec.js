@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4555 (LIN-4546 piece 7, "Done when": no sideways scroll at 390px).
  *

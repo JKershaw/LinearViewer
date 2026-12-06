@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for scripts/dry-run-workspace-ownership.mjs (LIN-1892 S1).
  *

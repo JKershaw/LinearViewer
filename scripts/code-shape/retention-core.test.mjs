@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Pure tests for the retention core (LIN-3829): file contents in, data out. No git, no network.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

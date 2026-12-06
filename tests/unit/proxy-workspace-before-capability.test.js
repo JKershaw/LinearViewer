@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-677 — proxy write endpoints check workspace-availability BEFORE the
  * capability gate.

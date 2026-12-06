@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The proxy limiter's window against the runner broker's retry cap (agent-api Waiting entry,
  * Seams & Tangles, 8 Nov.; settled on LIN-4468's branch).

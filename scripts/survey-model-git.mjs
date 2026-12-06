@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3165: per-change writer tier (from Co-Authored-By trailers), production files, merge dates and later same-file fix commits since January, in LinearViewer and simple-dispatcher.
 // Usage: node scripts/survey-model-git.mjs [--since 2026-01-01] [--sd ../simple-dispatcher] [--out data/survey-model/git.json]
 // A change is survey-effort-git.mjs's: the union of first-parent commits on origin/main whose branch name or merged subjects carry

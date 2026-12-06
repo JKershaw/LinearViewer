@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1737 Beat 1, seam #3 — GET /workspace/:urlKey/api/autopilot-prompt (the
  * general, stack-walk kickoff the retired next-run dial called through fetchAutopilotKickoff)

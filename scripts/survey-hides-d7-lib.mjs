@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3210 (sub-task (c) of LIN-3197): the D7 join to the M23 `launch.duplicate` alarm and the
 // bucket split. Imported by survey-hides-detect-sessions.mjs; it does nothing when run.
 //

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Characterization test for lib/prompts/collective-participant.js (LIN-1047).
  *

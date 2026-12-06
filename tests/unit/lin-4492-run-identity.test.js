@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4492 (plan decision 1): a dispatch row's id is allocated before its prompt is finalized, so the prompt
  * can name it and every credential minted for it can carry it. These tests drive the real factory and the

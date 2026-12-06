@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3991 item 1: after a failure, the stages ahead start at the failed stage, not before it.
  *

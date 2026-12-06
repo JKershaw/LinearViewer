@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3165: every fleet dispatch's model tier, harness, ticket and working hours, from simple-dispatcher's run logs and oplog, into a git-ignored snapshot.
 // Usage: node scripts/survey-model-runner.mjs [sdStateDir=~/development/simple-dispatcher/state] [--out data/survey-model/runner.json]
 // A dispatch is a "Found dispatch item" block (first sighting per item id). Its tier comes from the block's "Model (payload)" line:

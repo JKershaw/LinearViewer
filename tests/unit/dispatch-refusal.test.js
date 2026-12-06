@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3470 — `mapDispatchRefusal`, the one mapping from a tagged factory
  * refusal to its HTTP reply (status, message, body, `Retry-After`, log note).

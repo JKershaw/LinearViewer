@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2526: resolveAssigneeSelection(req, provider, scope, rawAssignee) — the
  * ?assignee= resolver. It persists nothing (LIN-4643 remembers the choice in

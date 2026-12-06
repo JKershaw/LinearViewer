@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Regression tests for scripts/follow-on-ratio.mjs's `getJson` (LIN-1984).
  *

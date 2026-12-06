@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4197 (beat 4): the baseline the records-first cutover (piece 4) is diffed against. It is the same replay
  * (`runReplay`, the LIN-4177 harness, unchanged) run over each LIN-4197 stage on its own, and over the

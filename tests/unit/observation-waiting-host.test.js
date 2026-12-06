@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3983 PR 1 gave the question rows two hosts, the Rulings tab and the waiting block above the Observation feed.
  * LIN-4553 made the Questions tab the one host: the waiting line above the runs only counts the questions

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3840: the dashboard unit helper (tests/unit/lib/dashboard-unit.js) and the
  * placement convention it states for the createDashboardRoutes rebuild (LIN-3742).

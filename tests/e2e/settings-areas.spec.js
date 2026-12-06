@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3846 — Settings is a page per area, built from three kinds of row.
  *

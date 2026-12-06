@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3124 PR2 (S6) — T12 + legacy inertness: the connection lifecycle.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2033 F1 — `GET /api/proxy/teams` must surface a `truncated` flag so an
  * agent-facing caller can tell a capped team/project listing (e.g. Jira's

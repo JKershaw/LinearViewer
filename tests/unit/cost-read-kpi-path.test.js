@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4178 witnesses: the KPI path and the run page on the one cost read.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4455 (piece 5 of LIN-4447), beat 4: the held wake's release wording is not the store's.
  *

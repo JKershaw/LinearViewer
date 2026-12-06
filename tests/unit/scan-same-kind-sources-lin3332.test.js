@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3332 / LIN-3334 — the read-only same-kind-source scan.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4381 — route-level, real-store witness for the self-trigger exclusion
  * (plan risk 1; plan-review b79ff49e, B1).

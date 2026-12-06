@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4024 step 3 (look): Home's opened task reads its description as rendered markdown, never as a raw preview, and
  * its Edit link is a plain link, not a fold toggle.

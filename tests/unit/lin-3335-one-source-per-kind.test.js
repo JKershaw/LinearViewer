@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3335 — one source per kind: the server-side pair plumbing is gone, but the
  * kept behaviours must still hold:

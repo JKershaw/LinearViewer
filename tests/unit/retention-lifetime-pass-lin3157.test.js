@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for `scripts/retention-lifetime-pass-lin3157.js` (LIN-3164, phase C
  * of LIN-3157) — the post-deploy retention-lifetime operator pass.

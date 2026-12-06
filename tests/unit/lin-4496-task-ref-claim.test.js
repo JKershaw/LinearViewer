@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4496 (piece 5 of LIN-4491): a task written with a ticket `ref` is the ticket's one task. Before this piece a task
  * write with a `ref` was stored without its ticket claim (lib/records-store.js ensureTask makes the claim, the write path

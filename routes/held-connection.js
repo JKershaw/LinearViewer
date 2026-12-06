@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3125 Phase 3 — the held-connection picker route.
  *
@@ -358,10 +359,12 @@ export function createHeldConnectionRoutes({
     // identityAuthenticatedAt freshness stamp — a held add proves no identity).
     let edge = null
     try { edge = await accountWorkspaceStore.bindAccountToWorkspace(accountId, container.id) } catch (err) { console.error('[held-connection] owner-edge write failed:', err) }
-    // L4 (D7): `bindAccountToWorkspace` swallows a failed `_markOwnerIfFirstEdge`
-    // and returns the edge WITHOUT `role:'owner'` (`account-workspace-store.js`).
-    // A bound-but-ownerless workspace is the one C2 invariant the route must
-    // never leave behind, so a non-owner edge takes the same compensation path.
+    // L4 (D7): since LIN-4758 the owner edge is written in the bind's one write,
+    // and a failed first-edge lookup throws (caught above, `edge` stays null).
+    // An edge WITHOUT `role:'owner'` now means another binder holds the
+    // workspace's first edge. A bound-but-ownerless workspace is the one C2
+    // invariant the route must never leave behind, so a non-owner edge takes
+    // the same compensation path.
     if (!edge || edge.role !== 'owner') {
       // C2: never leave a bound workspace ownerless. Compensate the referent the
       // converter just added, restore the session snapshot, show the retry page.

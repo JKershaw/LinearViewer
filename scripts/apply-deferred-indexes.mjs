@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Deferred index build (LIN-3811): prints, and with `--apply` builds, the
  * indexes `lib/db-indexes.js` declares with `tier: 'deferred'`. Boot builds the

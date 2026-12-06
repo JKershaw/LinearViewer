@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4519 (slice 3, P6): verdict facts for the measures, read from records.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4107 check (beat 3): the non-Home pages the body and h1 phone shrinks were removed for, at 390px and 1280px.
  * Captures the Plain legal page (/privacy) and Settings › Models, and records the body font-size at each width.

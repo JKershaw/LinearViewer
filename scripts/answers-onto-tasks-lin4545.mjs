@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4545 (LIN-4529 P2c): move the answers already given onto their questions' tasks.
  *

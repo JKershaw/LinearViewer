@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3220: the figures survey-check-13.md adds to prompt-kinds.md (LIN-3207), from the same git-ignored survey-kinds snapshots.
 // Usage: node scripts/survey-check-13.mjs [--dir data/survey-kinds]
 // Prints: the census by legs (every route but beat) and by fresh-session header; how many beats re-enter a session of their own kind;

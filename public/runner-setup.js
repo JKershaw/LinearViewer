@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Runner setup page client (LIN-3098 S4): two taps, phone-first.
  *

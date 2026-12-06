@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3155: why the weekly count of correct, complete changes halved from June to mid-July — each candidate driver per ISO week and per block, for LinearViewer (Harbour) and simple-dispatcher, printed and written to a git-ignored JSON.
 // Usage: node scripts/survey-halving.mjs [--scorecard data/survey/scorecard.json] [--git data/survey-halving/git.json] [--out data/survey-halving/analysis.json]
 // Run first: survey-scorecard.mjs's inputs and itself (LIN-3152), node scripts/survey-halving-git.mjs, and

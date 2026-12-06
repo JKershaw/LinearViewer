@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LV=<checkout> node replay-points.mjs <label> <K> [ids] — replays the 8 Oct decision points (LIN-3372) through the library's own buildSelectorArgs, no env toggles. LV selects the checkout whose lib/ builds the prompt (default: this one); run a main worktree beside it as the control arm. Needs HARBOUR_LOCAL_BASE and OPENROUTER_API_KEY.
 import { bundleAt, buildSelectorArgs, promptOf, route, pool } from './harness.mjs';
 import { POINTS } from './points.mjs';

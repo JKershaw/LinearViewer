@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3833 step 4: the copy-first opened task on Home, for a viewer with no runner.
  *
