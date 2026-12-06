@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3190 (survey-check-10): from survey-check-10-rows.mjs's snapshot, the fleet's price-row mix by week, dollars per million
 // weighted tokens by row and by population (the populations of data/orig/survey-protoconcepts/harbour.json, i.e. the author's
 // survey-protoconcepts-harbour.mjs output), and each population's median re-priced wholly at one frontier row.

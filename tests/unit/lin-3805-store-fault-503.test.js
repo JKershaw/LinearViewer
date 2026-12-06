@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3805 — a dispatch store FAULT is a typed, retryable DispatchStoreFault, never the
  * null / [] / false / 0 that also means "row absent".

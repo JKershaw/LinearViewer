@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3401 — the opened-task component answers only controls Harbour made.
 //
 // The prompt body and the reasoning are rendered markdown (ticket-derived) and

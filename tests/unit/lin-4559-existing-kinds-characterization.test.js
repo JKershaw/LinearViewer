@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4559 behaviour preservation: every reader LIN-4559 taught the `speaksForRun` role answers exactly as it did, for
  * every kind that existed before `agent-text` (and for kind-less entries).

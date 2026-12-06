@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3156: merge the 102 review and close-out rules of steady-base-rules.json into distinct rules (restatements folded), and print each distinct rule's members, bytes and origin tickets.
 // Usage: node scripts/survey-rules-census.mjs [--json]   (fails loudly unless every census rule lands in exactly one distinct rule)
 import { readFileSync } from 'fs';

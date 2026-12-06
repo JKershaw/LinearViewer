@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3210 (sub-task (c)): the runner's failed-post summary aligns with the new
  * D5x semantics, per the LIN-3197 plan slice ("Files to modify, measurement").

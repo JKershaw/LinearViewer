@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4179 parity (plan W8): the two named copies of "which entry is a row's usage" agree with `lastUsageEntry`
  * (lib/row-usage.js), the one answer the fold reads.

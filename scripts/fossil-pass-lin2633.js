@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Fleet fossil bookkeeping pass (LIN-2633; the reviewable code is LIN-2653 S1).
  *

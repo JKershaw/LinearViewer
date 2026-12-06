@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3365: `selectLineageCloses` (the pure rule) and its PARITY with the live
  * closers in `addFeedback`.

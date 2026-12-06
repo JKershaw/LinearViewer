@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3143: fetch a ticket sample (descriptions, comments) and dispatched prompts over the local proxy into a cache file, then report per-month and per-kind sizes from it.
 // Usage: node scripts/steady-base-tracker.mjs fetch <cache.json>   (≈15 min; paced under the proxy's 60/min cap)
 //        node scripts/steady-base-tracker.mjs report <cache.json> [--json]

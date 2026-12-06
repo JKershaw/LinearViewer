@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Cross-process race worker for LIN-2128's scheduler CAS test (b). A separate
  * OS process, not a same-process concurrency probe — the whole point of the

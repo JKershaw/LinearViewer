@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1892 §G1 — the login-CSRF defence on `POST /auth/email/confirm`, and
  * the send-nonce hardening on `POST /auth/email/send`.

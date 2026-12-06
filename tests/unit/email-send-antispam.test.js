@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3771: the send door against a form-spam bot. Honeypot, minimum
  * GET-to-POST time and a 24h per-address cap, all answering with the same

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4016 W6 and W7 — Home's row-state assembly (lib/home-row-states.js), read once for all three Home routes.
  *

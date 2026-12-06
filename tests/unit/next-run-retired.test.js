@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3912 — the Next run surface is retired: its page, API, flag and LLM job
  * are gone, and its files are deleted. The retired URLs are unmounted, so they

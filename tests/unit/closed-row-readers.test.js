@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3364 — every lean-loop reader that asks "is this row live?" honours the
  * `bookkeeping` stamp via `isRowClosed`. One witness per reader on a stamped

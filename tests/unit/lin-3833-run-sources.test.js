@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3833 step 1: the dispatch resolver reports where each field came from, and the opened task's
  * run (a request that names its `surface`) settles the harness before model and effort.

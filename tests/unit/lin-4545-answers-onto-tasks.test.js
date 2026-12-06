@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4545 (LIN-4529 P2c): the one-off backfill that moves the answers already given onto their questions' tasks
  * (scripts/answers-onto-tasks-lin4545.mjs). Real records store on a MangoDB tmpdir, the checked records pipeline.

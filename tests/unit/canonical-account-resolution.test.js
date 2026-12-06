@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2234 (Ticket B of the LIN-2231 design) — canonical-account resolution.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3433 beat 1: characterization of what the paired measure must NOT change
  * in scripts/false-live-rows.js: clauses 1, 2 and 4 (membership, not just

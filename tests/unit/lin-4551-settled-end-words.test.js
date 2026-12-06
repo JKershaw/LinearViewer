@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4551 (LIN-4546 piece 3/7, late addition 2): a card says "Dismissed" for a person's dismissal and keeps an agent's own word
  * for its withdrawal. A card learns a question already ended from the route's 409 (`ruling-settled`, lib/question-answers.js); that

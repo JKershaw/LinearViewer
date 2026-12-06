@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3148: fetch the proxy data for a systematic monthly sample of Done tickets (cost lineages and each lineage's feedback with its [usage] lines), paced and cached.
 // Usage: HARBOUR_LOCAL_BASE=http://127.0.0.1:NNNN node scripts/survey-effort-fetch.mjs [--months 2026-09] [--per-month 146] [--git data/survey-effort/git.json] [--cache data/survey-effort/cache]
 // Reads the population from survey-effort-git.mjs's output, keeps tickets whose tracker state is Done, and takes every k-th

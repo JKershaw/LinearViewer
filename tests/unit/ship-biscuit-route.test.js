@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Structural guards for routes/ship-biscuit.js — the editor-in-chief LLM call wiring
  * (LIN-1185).

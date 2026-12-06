@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3136 S1 / P1 (acceptance 1, 2, 3, 5 and 12) — `requireGrant('dispatch')`
  * on the four enqueue mounts (the periodical mint, LIN-4313, is the fourth).

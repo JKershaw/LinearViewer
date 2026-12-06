@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * User-facing (session-auth) proxy token admin routes (LIN-679 Stage 2 /
  * LIN-2534, group A: extracted from routes/proxy.js).

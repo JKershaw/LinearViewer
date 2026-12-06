@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2354 — `GET /api/proxy/instructions` (the agent's primary reference
  * document, and what every dispatched worker is pointed at) asserted "this

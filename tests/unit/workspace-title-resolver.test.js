@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for the workspace title-resolution glue (LIN-962, owner-scoped
  * selection since LIN-1986).

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3506 witness: the five direct readers of the `sessions` collection must
 // not treat a row past its `expires` as live. All fakes; no live calls.
 import { describe, it } from 'node:test';

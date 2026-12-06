@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4562 (LIN-4342 piece 1): the frame census. Every page sits in one frame (lib/components/frame.js renderFrame /
  * renderPublicFrame), which owns the skip link, the rail or public band, the one h1, the footer and the tab title. A

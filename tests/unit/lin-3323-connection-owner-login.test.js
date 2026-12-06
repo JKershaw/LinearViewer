@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3323 acceptance witness — a workspace owner whose login is resolved
  * through a Connection is a VALID login.

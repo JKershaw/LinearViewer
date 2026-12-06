@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3149: page every LinearViewer-team ticket over the local proxy, then fetch full detail (dates, comments) for Bug-labelled and incident/regression/revert/hotfix-titled tickets, into a git-ignored cache.
 // Usage: node scripts/survey-reliability-tracker.mjs [cache=data/survey/reliability-tracker.json] [--sample github-cache.json] [--also LIN-1,LIN-2]   (paced at one call per 4.5 s, under the survey's 15/min share; --pace <ms> to slow it)
 // --only-extra skips the Bug/incident details; --list-from <cache> copies that cache's list rather than re-paging it.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3151: snapshot every run (all events, final attempt) of each repo's test workflow from GitHub via `gh` into a git-ignored cache.
 // Usage: node scripts/survey-tests-ci-runs.mjs [cache=data/survey-tests/ci-runs.json] [--since 2026-06-01] [--until 2026-09-30]
 // The runs API returns at most 1,000 rows per filtered query, so runs are paged one calendar month at a time (split in halves if a month hits the cap).

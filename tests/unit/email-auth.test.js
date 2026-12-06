@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/email-auth.js (LIN-1892 S2 item 3): `normalizeEmail`,
  * the `MagicLinkStore`, and the send/confirm nonce helpers (G1).

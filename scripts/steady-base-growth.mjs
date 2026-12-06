@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3143: byte size, ticket-citation count and imperative count of the prompt-bearing files at the last first-parent commit of each ISO week, from git history alone.
 // Usage: node scripts/steady-base-growth.mjs [rev=HEAD] [--json]
 import { execFileSync } from 'child_process';

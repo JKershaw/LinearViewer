@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3190 (survey-check-10): survey-protoconcepts-dollars.mjs's census unchanged, with each priced message also tallied by the
 // price row it was priced at (cheap, mid, frontier-old, frontier-new, top; ROW below), per session ('S:<workspace>/<file>') and
 // per week of September ('W:w0'..'W:w4', fleet or other directories). Used to test prototype-concepts.md's reading of dollars

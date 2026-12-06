@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-438 — route-level: the user-facing POST /workspace/:urlKey/api/dispatch
  * accepts, loosely-validates, and forwards the execution `model` field to the

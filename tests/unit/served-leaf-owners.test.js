@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4471: every file the server serves to the browser through SHARED_MODULES (lib/vendor-assets.js) has a front-end
  * owner in the area registry, so the leaf is in an area that reads its notes and not the `^lib/` catch-all. A served file

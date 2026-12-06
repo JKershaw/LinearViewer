@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3362: the Flight Companion system prompt has a pinned byte ceiling. The brief
 // grows only with its reason recorded beside the ceiling it raises (the ticket, the
 // bytes, and why the lesson cannot be code or a test; LIN-3633). The

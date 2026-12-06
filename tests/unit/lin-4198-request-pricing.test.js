@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4198 beat 2 (LIN-4195 D5): per-request pricing. A stored per-request usage record is one model
  * request, so it takes the tier rate for its OWN prompt size (selectRateForPrompt), whatever

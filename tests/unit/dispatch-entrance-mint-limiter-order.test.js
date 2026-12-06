@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3601 — the dispatch-token mint chain's ORDER (a gap no behaviour test
  * covered; it was held by source position in routes/dispatch.js).

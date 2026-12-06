@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Route tests for GET /workspace/:urlKey/api/run-evidence/:issueIdentifier
 // (LIN-3247, P2 of LIN-2949).
 //

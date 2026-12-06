@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Observation routes — the first-class autopilot Observation page (LIN-595),
  * which supersedes the experimental autopilot dashboard (LIN-509).

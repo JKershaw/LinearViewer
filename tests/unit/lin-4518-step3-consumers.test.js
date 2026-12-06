@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4518 step 3 (P5 of LIN-4513): the consumers read records, and a parked close-out no longer holds the ticket.
  *

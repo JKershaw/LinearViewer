@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4516 (P3 of LIN-4513, plan-4761b4db): verdicts written as records, pinned to the head their judge read.
  *

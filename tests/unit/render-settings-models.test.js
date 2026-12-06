@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3855: the Settings › Models body (lib/render-settings-models.js) and its pieces: what a row says, where a
  * value comes from, the option sets a row offers, the spend words, the filter, and the classes the new rows

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3840 — the redaction canary sweep for createDashboardRoutes (replaces the
  * per-file rows of lin-3384-redaction-census for routes/dashboard.js).

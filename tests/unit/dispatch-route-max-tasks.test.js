@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1737 Beat 1, seam #5 — route-level: the user-facing
  * POST /workspace/:urlKey/api/dispatch accepts an optional `maxTasks`,

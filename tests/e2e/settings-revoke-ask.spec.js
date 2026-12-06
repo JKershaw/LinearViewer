@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3890 — key revoke asks in place. Cancel closes the ask and sends nothing; Confirm sends exactly
  * one DELETE to the key's own route (the existing owner-checked route, through the script transport).

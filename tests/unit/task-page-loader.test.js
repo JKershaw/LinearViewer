@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3329 — the task page loader (`lib/task-page-loader.js`).
  *

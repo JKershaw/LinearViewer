@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4551 (LIN-4546 piece 3/7), end to end: the card's face on every host that draws it, against the real pages.
  *

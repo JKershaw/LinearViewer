@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3184 (survey-check-8): adversarial re-measures of step-overlap.md's load-bearing figures.
 // Usage: node scripts/survey-check-8-overlap.mjs [--fresh data/survey-overlap/fresh-codes] [--fresh-index data/survey-overlap/fresh-digests/index.json] [--seed 3184] [--out data/survey-check-8/overlap.json]
 // (1) Is 13 tickets enough? A ticket-level bootstrap (2,000 resamples, seeded) of every coded share in step-overlap-codes.json, which is

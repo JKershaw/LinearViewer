@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Offline integration test for the GitHub App migration (LIN-714).
  *

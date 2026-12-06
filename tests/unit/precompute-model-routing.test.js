@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3856 (D2): the session-summary precompute and the run paragraph take the
  * free-tier clamp and resolve their model from the routing store.

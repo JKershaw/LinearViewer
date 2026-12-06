@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4617 (decision-4a2b325a): rename the run sources stored in past Ship's Biscuit editions from `session:<runId>`,
  * kind `session`, `snapshot.sessionId` to `run:<runId>`, kind `run`, `snapshot.runId`. The work is

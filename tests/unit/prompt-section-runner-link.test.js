@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3098 S4 — the runner entry points on the opened-task ladder
  * (public/prompt-section.js), and N3's scoped proxyForce.

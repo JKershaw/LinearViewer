@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3335 review R1 — the proxy lane must keep the kind-only `source` routing
  * that decision 6 and the P2 Keep list require.

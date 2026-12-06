@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3890 outcome 10: the Agent access count counts keys that can still be used.
 // Seeds expired, spent-bootstrap, live person, run-key and copied-prompt rows and
 // checks the list, the person/run split, and that the count agrees with run-controls.

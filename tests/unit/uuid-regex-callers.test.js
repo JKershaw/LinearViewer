@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3718 — every caller of the dispatch-id pattern gives the same answer for
  * the same string. One shared table; each caller reads "accept" as "not refused

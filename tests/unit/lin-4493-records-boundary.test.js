@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4493 (piece 2): Records imports only Platform. Every import in lib/records/** and lib/records-store.js is a
  * Node built-in or a sibling inside lib/records/ (for the store, the records modules it reads). The router, the tracker

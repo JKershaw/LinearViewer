@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3169 — offline analysis over the jev-progress-eval.mjs caches (no Jev calls; the drift run
  * is the one exception, via jev-progress-eval.mjs `run`).

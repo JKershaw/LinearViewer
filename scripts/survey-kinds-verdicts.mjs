@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3207: plan-review and review verdicts, labels and estimate for the richer-kinds tickets and their matched straight-to-plan comparisons, read from each ticket's comments over the workspace proxy (paced), into a git-ignored snapshot.
 // Usage: node scripts/survey-kinds-verdicts.mjs [--dir data/survey-kinds] [--per 3] [--pace-ms 6000] [--extra LIN-3200]
 // Needs tickets.json from survey-kinds-analyse.mjs (run it once before this script, and again after). Matching: for each

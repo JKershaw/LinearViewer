@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3187: what a Lighthouse study costs, what its second-agent review changes, and how often a released piece is corrected, from Lighthouse's own committed records at a pinned commit.
 // Usage: node scripts/survey-protoconcepts-lighthouse.mjs [--repo data/survey-protoconcepts/repos/lighthouse] [--sha 7828bb8bee4a7996a166957567661ddda0da12de] [--out data/survey-protoconcepts/lighthouse.json]
 // Clone first: git clone https://github.com/JKershaw/lighthouse data/survey-protoconcepts/repos/lighthouse (data/ is git-ignored).

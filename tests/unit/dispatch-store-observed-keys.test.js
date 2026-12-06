@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for `DispatchQueueStore.listObservedWorkspaceKeys()` (LIN-2146) —
  * the read-only, additive method the observer sweep's roster union

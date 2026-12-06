@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3812 — the store's new queries against a REAL MangoDB tmpdir (the mock is not
  * evidence for engine semantics): the lean exclusion projections, `countDocuments` on

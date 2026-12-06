@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Unit tests for the run-evidence builder (LIN-3247, P2 of LIN-2949).
 //
 // Run with: node --test tests/unit/run-evidence.test.js

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3170: dispatches per correct change by merge week, June–September, both repos, split by component (fresh session kind, wakes, beats into workers), per-step vs per-beat, size bands, and September's attribution to the steady-base map.
 // Usage: node scripts/survey-doubling-analyse.mjs [--out data/survey-doubling/analysis.json]
 // Run first: survey-doubling-runner.mjs, survey-doubling-transcripts.mjs, survey-model-git.mjs --since 2026-05-01 --out

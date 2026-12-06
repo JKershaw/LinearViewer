@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/ship-biscuit-history-store.js (LIN-818, V1).
  *

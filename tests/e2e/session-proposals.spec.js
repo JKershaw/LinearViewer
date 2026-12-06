@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import { test, expect } from '../fixtures/test-base.js';
 
 // LIN-3254 (ledger item 4): the run page's "chat about this run" flow, end to

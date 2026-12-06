@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4519 (P6 of LIN-4513): the review round trips over the cutover window, read from verdict records.
  *

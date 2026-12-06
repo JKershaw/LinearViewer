@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3187: what a Harbour research paper and a Harbour code change cost per ticket in September, both charging rules, from the cost-mix census snapshots.
 // Usage: node scripts/survey-protoconcepts-harbour.mjs [--tokens data/survey-protoconcepts/tokens.json] [--dollars data/survey-protoconcepts/dollars.json] [--classes data/survey-protoconcepts/classes.json] [--out data/survey-protoconcepts/harbour.json]
 // Inputs are made by the cost-mix scripts, unchanged, with no proxy calls:

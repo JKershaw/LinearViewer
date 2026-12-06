@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * One path for every recommendation (LIN-3300): one routing call picks the stage and
  * code assembles its prompt, which is generatePrompt for that stage (its fixed Goal lead,

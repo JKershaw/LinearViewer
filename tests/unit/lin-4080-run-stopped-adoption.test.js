@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4080 (beat 3) — the duplicate guard never adopts a stopped run's row (W3).
  *

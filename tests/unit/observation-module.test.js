@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4463 piece 4: public/observation.js is a native ES module. These witnesses pin what the conversion is for, so that a
  * change back to the bridge, to a restated duration rule, or to the classic `module.exports` seam fails here, not only in

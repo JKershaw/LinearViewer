@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Source-text regression guard for POST /workspace/:urlKey/settings/providers/remove
  * (LIN-1523, beat 4 — the third durable deletion site).

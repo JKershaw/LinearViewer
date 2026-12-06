@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * A/B eval for the review prompt's "Not-Proven-by-CI ledger" directive (LIN-550).
  *

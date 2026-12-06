@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The rail workspace menu's add control (LIN-2802, rewritten by LIN-4705).
  *

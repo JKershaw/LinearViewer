@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-836 — surfacing the stepper Autopilot variant on the UI-facing
  * `autopilot-prompt` endpoints (the seam the dashboard / swipe / dispatch-page

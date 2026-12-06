@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for scripts/apply-deferred-indexes.mjs (LIN-3811).
  * Run with: node --test tests/unit/apply-deferred-indexes-script.test.js

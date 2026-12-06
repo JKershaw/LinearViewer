@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Test-side view of stored credentials (LIN-4661; session rows, LIN-4662).
  *

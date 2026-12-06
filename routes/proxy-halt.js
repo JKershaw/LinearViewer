@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Proxy operator halt routes (LIN-2994 Surface 3 / LIN-3025) — the
  * degraded-mode operator path (Decision 4): GET/POST/DELETE

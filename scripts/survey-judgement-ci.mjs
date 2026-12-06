@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3177: every CI run on the sampled tickets' merged PRs (both repos), read from GitHub, to count red CI independently of what the digests show.
 // Usage: node scripts/survey-judgement-ci.mjs [--sample data/survey-judgement/sample.json] [--out data/survey-judgement/ci.json]
 // A ticket's PRs are the merged PRs whose head branch or title names it (else whose body does), in JKershaw/LinearViewer and

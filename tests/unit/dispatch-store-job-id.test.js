@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3853 review F3 — the dispatch row records the job id it was routed as.
  *

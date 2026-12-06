@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3170: draw what-doubled-the-dispatches.md's four SVG charts from survey-doubling-analyse.mjs's snapshot; hand-written SVG, no dependencies.
 // Usage: node scripts/survey-doubling-figures.mjs [--in data/survey-doubling/analysis.json] [--out docs/papers/harbour/figures/what-doubled-the-dispatches]
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3166: assemble the paper's committed hand codes from the git-ignored coding outputs — finder-row changes (survey-check-2.md), the light group's named fixes, and what review caught on light changes it sent back.
 // Usage: node scripts/survey-proportional-codes.mjs [--out docs/papers/harbour/proportional-process-backtest-codes.json]
 // Inputs: data/survey-proportional/namedfix-codes.json and data/survey-proportional/catch-codes/batch-*.json, each written by an

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/pat-session.js — the PAT (Personal Access Token) auto-login
  * middleware, one of the five sign-in paths LIN-1329 wires through

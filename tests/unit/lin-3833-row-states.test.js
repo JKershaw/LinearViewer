@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3833 step 2: Home's In Progress rows say their state, and the section is ordered by it.
  *

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2360 mechanical decomposition tables (ci-gate-sweep.mjs shape).
  *

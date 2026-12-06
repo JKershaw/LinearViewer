@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2944 P1 — Home opened-task behavior, at its NEW home.
  *

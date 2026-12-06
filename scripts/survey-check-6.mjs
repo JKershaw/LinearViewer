@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3175: the independent check of why-legs-repeat.md (LIN-3174). Tests the census's kind decoding against the session transcripts'
 // own bootstrap headers, recounts the repeats with the headers' kinds, estimates what the decoding does to August (which has no
 // transcripts), charges September's dispatches both ways (the session entered, survey-check-4.md's rule, and the log's Issue line,

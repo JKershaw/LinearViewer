@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/flight-companion-gate.js (LIN-2431, Flight Companion
  * A.2/A.10).

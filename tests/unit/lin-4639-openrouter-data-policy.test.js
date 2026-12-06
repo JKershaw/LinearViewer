@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4639 — every OpenRouter request asks providers not to keep or train on our data, and a
  * request no such provider can serve fails with a reason that says so.

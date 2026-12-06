@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import { test, expect } from '../fixtures/test-base.js';
 import { askingRun, seedQuestion } from '../fixtures/question-records.js';
 import { seedHistoryFeedback } from '../fixtures/history-feedback.js';

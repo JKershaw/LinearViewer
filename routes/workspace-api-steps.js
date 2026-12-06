@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Shared steps for the workspace API routers (LIN-2246: extracted from
  * workspace-api.js). routes/workspace-api.js, routes/workspace-api-prompts.js

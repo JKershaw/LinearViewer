@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * In-memory stand-ins for the three model-routing collections and the preferences
  * collection (LIN-3853), shared by the routing tests. Equality filters only, which is all

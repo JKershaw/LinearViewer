@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3975 (PR 1): the task page's run control and its viewers.
  *

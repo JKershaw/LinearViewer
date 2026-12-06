@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4085 — GET /getting-started and GET /getting-started.md (routes/getting-started.js),
  * and the two exact auth exemptions that make them public (lib/guest-task-path.js).

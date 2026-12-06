@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The issue-read routes of the workspace API (LIN-2246: moved out of
  * workspace-api.js, LIN-3872): GET /api/comments/:issueId, GET /api/detail/:issueId

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The model resolvers FROZEN as they were at 6ea1371e (LIN-3853): the "old side" of the
  * witness (tests/unit/model-routing-witness.test.js). Verbatim copies, taken with

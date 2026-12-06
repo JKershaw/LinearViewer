@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4467 witness (piece 3 of LIN-4448): one record per stage kind, tables become views.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3172: draw wake-inventory.md's two SVG charts (who wakes whom; what each delivery path led to) from survey-wake-analyse.mjs's snapshot; hand-written SVG, no dependencies.
 // Usage: node scripts/survey-wake-figures.mjs [--in data/survey-wake/analysis.json] [--out docs/papers/harbour/figures/wake-inventory]
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';

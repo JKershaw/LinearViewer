@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Characterization + unit tests for the extracted task-stack pipeline (LIN-1026).
 //
 // Run with: node --test tests/unit/task-stack.test.js

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3680 — public/swim.js state-label maps say 'Cancelled'.
  *

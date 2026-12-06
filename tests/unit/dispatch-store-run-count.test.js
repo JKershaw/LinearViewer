@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3238 — DispatchQueueStore.countFreshRunsSince, the read behind the
  * free-tier run limit. Q1 defines a "run": one fresh dispatch row —

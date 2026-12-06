@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3124 PR2 (S2) — T9/T10/T11/T13: the connection-credential seam.
  *

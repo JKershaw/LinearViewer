@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4530 (P1 of LIN-4529; plan D1): a `decision` holds the person's own words, `words`, beside the chosen option,
  * `answer`. These are the contract tests the plan's witness names: a decision with option only, words only, and both,

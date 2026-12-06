@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4690 (LIN-4675 piece C), the page witness: Settings › Agent access lists each copied
  * token under "Copied prompts · N" (LIN-4699; it was "Run keys · N"), one row per lineage, and its Revoke ends the lineage.

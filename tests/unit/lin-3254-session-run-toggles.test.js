@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3254 review nit — `public/session.js`'s `initRunToggles` whole-card click
  * must not collapse a run when the click lands inside an interactive

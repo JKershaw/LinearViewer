@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-2006 plan-review correction 1: the primary dashboard route
 // (server.js's GET /workspace/:urlKey/) threads fetchAndPrepareProjects's
 // `truncated` flag into renderPage, but renderDashboardAfterRefresh — the

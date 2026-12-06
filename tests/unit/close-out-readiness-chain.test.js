@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3497: the close-out read chain reads "a review is on record" the same way buildRunEvidence does — only a real review
  * record is a review. A task with no review record has `ledger === null` and `state.review.verdict === null`.

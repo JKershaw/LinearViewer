@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for the `[skipped] human-continued` cross-repo contract (LIN-946
  * beat 3, honoring the merged LIN-951 runner side).

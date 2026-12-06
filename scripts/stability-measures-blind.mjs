@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Measure 1, no new mess: the pre-merge blind read, counted from the verdict records (LIN-4439 counted the `## Blind read`
 // comments; LIN-4519, P6 of LIN-4513, reads the blind-read verdicts instead). Pure, like the core: landings, their file
 // lists, each ticket's verdict facts and the change records' PR URLs come in as data, the row comes out. The reads are

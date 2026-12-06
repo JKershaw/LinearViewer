@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2561 — `normalizeWritePayload` (lib/proxy-graphql-errors.js:149-152) had
  * no effective test coverage on either arm: the whole 9366-test unit suite

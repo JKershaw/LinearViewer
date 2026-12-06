@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for POST /workspace/new — the non-OAuth local-workspace bootstrap
  * (LIN-377). Exercises the route handler directly against an in-memory LocalStore

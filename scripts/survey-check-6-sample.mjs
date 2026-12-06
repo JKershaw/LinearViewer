@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3175: a fresh random sample of the why-legs-repeat census's repeat legs for the check's blind double-coding: none of the 64
 // the paper coded, half from each month, seeded, into a git-ignored file in survey-repeats-sample.mjs's shape (so the paper's own
 // fetch and digest scripts read it unchanged).

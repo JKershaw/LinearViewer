@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3840: behaviour tests for the credential chain and the free-tier gate on the
  * two dashboard summary routes (POST run-summary/:loopId, POST session-summary/:sessionId).

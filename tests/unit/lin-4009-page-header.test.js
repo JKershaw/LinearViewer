@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4009 step 3: a page's title is left-aligned with its summary under it.
  *

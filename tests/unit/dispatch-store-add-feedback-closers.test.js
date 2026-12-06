@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3365 (LIN-3358 B): the lineage closers inside `addFeedback`. Real MangoDB
  * tmpdir (the closer filters use engine `null` / `$not`-`$elemMatch` semantics

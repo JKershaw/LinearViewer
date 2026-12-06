@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4549 (LIN-4546 piece 1, finding-7a603e81): on Home, a question card the person is answering survives the live Waiting
  * refresh, by the one keep-a-card rule (public/question-records.js holdsCard), in a workspace shaped like a real one (a long

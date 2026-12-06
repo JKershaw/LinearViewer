@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Ticket-closed historical clear (LIN-3399, slice F of LIN-3358).
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4378 — witness for proxyLimiter keying on a proven credential.
  *

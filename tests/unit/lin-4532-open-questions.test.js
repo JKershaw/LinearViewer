@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4532 (LIN-4529 P2b): the one reader of open questions for a person (lib/open-questions.js), over the real records store and the
  * real dispatch store. The rulings feed, the count, the badge and the cards all call it, so these rows are what every surface shows.

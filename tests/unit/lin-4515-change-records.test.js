@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4515 (P2 of LIN-4513): change records written per PR, heads refreshed by one function, merges end changes.
  *

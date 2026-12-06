@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3876: the issue-write routes moved to routes/workspace-api-issue-write.js and
  * register on the composer's OWN router, not a mounted sub-router. A mounted inner

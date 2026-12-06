@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3125 Phase 1 — held-connection scope enumeration.
  *

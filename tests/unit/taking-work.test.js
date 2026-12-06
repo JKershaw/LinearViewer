@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4698: Simple Dispatcher and the Claude Code runner are two facts, not one.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4672 — a workspace whose stored credential is missing or does not open says so and offers a re-link.
  *

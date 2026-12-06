@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4107 check (beat 3): every distinct computed font-size and font-family on Home and the task page at runtime, at
  * 1280px and 390px, owner persona, light. Counts the elements that carry their own text, not the stylesheet values.

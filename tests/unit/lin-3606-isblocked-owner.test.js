@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3606: isBlocked is owned by lib/providers/state-map.js; lib/tree.js is a
 // re-exporting shim; the proxy routes import the state predicates from the owner.
 import { describe, it } from 'node:test'

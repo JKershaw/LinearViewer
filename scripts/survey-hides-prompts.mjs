@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3188: the served prompt rules that tell an agent to watch for, or how to handle, each cross-session failure pattern (P1–P8), located at HEAD with size and the commit that introduced each.
 // Usage: node scripts/survey-hides-prompts.mjs [--sd ../simple-dispatcher] [--out docs/papers/harbour/what-hides-between-sessions-prompt-rules.json]
 // Patterns: P1 healed or masked errors; P2 circular or orphaned waits; P3 tests that pass only on retry; P4 wakes that change nothing;

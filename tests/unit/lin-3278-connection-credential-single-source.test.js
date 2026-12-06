@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3278 acceptance witness — a Linear Connection's credential is a single
  * authoritative record, not the Connection row's stale mirror.

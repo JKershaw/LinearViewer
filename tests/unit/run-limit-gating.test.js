@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3238 — gated lanes at the route level (session + quota) and the
  * relay-coverage guard.

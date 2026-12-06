@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Verbatim share between two commits (LIN-3628). Reads git objects only.
 // Usage: node verbatim.mjs <repoDir> <oldCommit> <newCommit> [--old a.js,b.js] [--new a.js,b.js]
 //        [--areas path] [--include rx] [--exclude rx]   → JSON on stdout, summary on stderr

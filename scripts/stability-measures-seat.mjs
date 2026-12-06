@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Measure 4, the person's seat (LIN-4422). Pure, like the core: the questions read, each finished task's /cost body and
 // its dispatch reads come in as data (scripts/stability-measures-tracker.mjs readSeat does the reads), rows come out.
 // LIN-4538 (P7a): the questions are question records (GET /api/proxy/records?kind=question), not the retired rulings read.

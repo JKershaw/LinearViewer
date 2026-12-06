@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Runs and run-evidence / close-out routes (LIN-3894, LIN-2246: extracted from
  * workspace-api.js): GET /api/runs/:identifier, GET /api/run-evidence/:issueIdentifier,

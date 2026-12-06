@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Live↔mirror structural-parity test for the Ship radial view's segment/ring
  * classification (LIN-1208, closing the gap research flagged: the previously

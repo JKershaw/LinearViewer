@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3133 (T1) — the enqueue read-scope refusal witness.
  *

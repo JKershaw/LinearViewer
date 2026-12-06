@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3983 PR 2, decision 4: the Observation feed opens on this workspace, as Live Console does. "All
  * workspaces" widens it and the chips filter inside it. The waiting block ignores the scope, so a question

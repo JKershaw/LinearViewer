@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { isSessionRowLive, liveSessionRows } from '../../lib/session-row-live.js';

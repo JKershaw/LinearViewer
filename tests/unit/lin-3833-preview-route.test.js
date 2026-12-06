@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3833 step 1: GET /workspace/:urlKey/api/dispatch/preview, the read-only answer the run control
  * shows. Route-level, on the real createDispatchRoutes, with the same owner seam the POST uses.

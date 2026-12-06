@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3890 review witnesses for the ask in place, the Undo rows and the Features copy. Each
 // assertion is one the review found no test for: a mutation of it left the suite green.
 import { test } from 'node:test';

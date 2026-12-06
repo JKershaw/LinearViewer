@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Agent-status API routes (LIN-679 Stage 1 / LIN-2533: extracted from
  * routes/proxy.js, group G).

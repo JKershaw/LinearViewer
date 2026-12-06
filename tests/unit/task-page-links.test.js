@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3331 — the guard that keeps task-page links on the shared helper.
  *

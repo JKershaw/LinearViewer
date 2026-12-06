@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3968: the Home polish on the opened task and the copy-first view. The pieces the other LIN-3968 tests
  * do not reach:

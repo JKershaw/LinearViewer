@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4519 (slice 3, P6): the plan-review and code-review round trips read verdict RECORDS, not comments.
  *

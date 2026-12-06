@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3168: draw the browser-flake figures as hand-written SVG from data/survey-flakes/analysis.json (no dependencies).
 // Usage: node scripts/survey-flakes-figures.mjs [--dir data/survey-flakes] [--out docs/papers/harbour/figures/browser-flakes] [--top 10]
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';

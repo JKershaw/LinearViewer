@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Consumer-API read routes (LIN-679 Stage 3a / LIN-2536 extraction; rebuilt
  * design-first in LIN-3569). Every route is a GET under /api/proxy, behind

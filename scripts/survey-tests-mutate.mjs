@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3151: which unit tests kill a mutant — apply one small source mutation at a time in a throwaway worktree, run the whole unit suite, and record every test that fails beyond the unmutated baseline.
 // Usage: node scripts/survey-tests-mutate.mjs lv --work <LinearViewer worktree> [--modules lib/a.js,lib/b.js] [--per-module 10] [--out data/survey-tests/mutants-lv.json]
 //        node scripts/survey-tests-mutate.mjs sd --work <simple-dispatcher worktree> [--out data/survey-tests/mutants-sd.json]   (sd: simple-dispatcher's own curated mutants, run against its unit suite)

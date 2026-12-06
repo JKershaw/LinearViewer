@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // cheaper-capacity.md: fetch the inputs survey-capacity-analyse.mjs reads, into data/survey-capacity/ (gitignored).
 // Usage: HARBOUR_PROXY_TOKEN=<working token> node scripts/survey-capacity-fetch.mjs [--from 3350]
 // Public: OpenRouter's model catalog and each `:free` model's endpoint list (no key needed).

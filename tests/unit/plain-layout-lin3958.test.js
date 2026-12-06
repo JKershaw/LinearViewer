@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3958: the Plain layout polish. The rules are CSS, so this asks public/style.css what applies to each Plain selector:
 // every Plain rule is scoped to .plain-page, the shared .section .section-header rule keeps its declarations, and the
 // 400px phone root is set. The layout itself (sizes, the bullet's gutter, the measure) is measured in

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Task Chat routes — the experimental "talk to a task" feature (V1).
  *

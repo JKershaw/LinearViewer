@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4673: a copied prompt's token writes only to the ticket it was copied for.
  *

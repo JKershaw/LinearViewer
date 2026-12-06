@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1985 — a worker holding only a proxy token could not tell, from the
  * 401 RESPONSE BODY ITSELF, whether:

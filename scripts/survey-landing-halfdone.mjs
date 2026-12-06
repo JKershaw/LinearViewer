@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3182: census of half-finished process items at origin/main in both repos (flags, dual paths, parked experiments, open process follow-ups) with each item's age, cross-checked against the hand-coded docs/papers/harbour/how-process-changes-land-halfdone.json.
 // Usage: node scripts/survey-landing-halfdone.mjs [--sd ../simple-dispatcher] [--tracker data/survey/reliability-tracker.json] [--codes docs/papers/harbour/how-process-changes-land-halfdone.json] [--out data/survey/landing-halfdone.json] [--at 2026-10-01] [--write-back]
 // --write-back fills each coded item's line, introducing commit, date and age into the codes file. No proxy calls: git and the tracker snapshot only.

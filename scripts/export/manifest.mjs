@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // The export manifest (LIN-4752, plan-62ae5ffb item 3): `scripts/export/manifest.json` says, for
 // every tracked path, whether it goes (`in`) or stays (`out`). An entry is a file (`README.md`) or a
 // tree (`lib/`, ending in `/`), each with a one-line `why`. `out` wins over `in` whatever the

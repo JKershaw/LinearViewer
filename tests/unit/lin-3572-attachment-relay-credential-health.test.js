@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3572 — an asset host's answer counts for the workspace credential only
  * when the relay actually sent that credential with the request.

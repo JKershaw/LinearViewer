@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4103 evidence maker (beat 4): the facts-not-estimates surfaces, for the owner, at 1280px and 390px, light and dark.
  * Like the other makers in this directory it writes PNGs and asserts only what it needs to frame the picture:

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4242 — Home's "Waiting on you" goes live: the shared fragment, the one tick, and the owner's hidden-but-present section.
  *

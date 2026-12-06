@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4016 W2 — a failing subtask: the parent's row, the count line and the subtask line agree.
  *

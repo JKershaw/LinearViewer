@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4253: a stage's traits are declared once, on its record (lib/prompts/stage-kinds.js since LIN-4467;
  * the template is a view of it). `route` says whether it is

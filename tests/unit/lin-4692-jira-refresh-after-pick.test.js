@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4692 (LIN-4681 piece 2): the Jira OAuth add-source writes its rotating
  * refresh token to the durable store only once the site pick is ACCEPTED, and

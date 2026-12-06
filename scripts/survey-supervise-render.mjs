@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3150: draw the what-supervisors-do figures as hand-written SVG from data/survey-supervise/analysis.json (no dependencies).
 // Usage: node scripts/survey-supervise-render.mjs [--dir data/survey-supervise] [--out docs/papers/harbour/figures/what-supervisors-do]
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';

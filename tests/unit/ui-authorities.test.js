@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3889 (Consolidate): each shared Settings UI decision has one authority in public/*.css
  * (docs/architecture/ui-pieces.md). These guards keep the losing copies from growing back: a

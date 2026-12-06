@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The swipe page's world (LIN-4463 piece 5): `public/swipe.js` imported as the native module it is, over the fake DOM, with
  * the server's own swipe markup in the body first (helpers/swipe-page.js), since swipe.js reads its filter, card and arrows

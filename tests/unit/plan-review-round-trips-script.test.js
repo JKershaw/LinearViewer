@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Regression tests for scripts/plan-review-round-trips.mjs's `getJson`
  * (LIN-1984). Mirrors tests/unit/follow-on-ratio-script.test.js on `main` —

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * For tests that build `createWorkspaceRoutes` and call the `POST /workspace/new`
  * handler (or another route) directly, so no middleware runs. The router

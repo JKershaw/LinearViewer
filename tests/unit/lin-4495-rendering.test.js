@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4495 (piece 4 of LIN-4491): the rendering witness. Every stage kind is rendered, fresh and in a fix round, and
  * every rendered prompt is checked for the cutover: no retired word, no "say so on the parent" line, the ask route

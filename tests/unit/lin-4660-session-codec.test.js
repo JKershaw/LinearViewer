@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4660 (LIN-1522 piece 2, plan D5): the session codec, and witness W6b.
  *

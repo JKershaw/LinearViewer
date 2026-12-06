@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4658 (piece 2 of LIN-4647, plan-c2cefa3c): the one notice every page that draws tracker tasks renders from its
  * read's `cappedTiers` and `failedTiers` (lib/components/read-notice.js). Its words: which lists were cut, whether your

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3177: draw a stratified sample of September's merged changes (both repos) by size band, risk class and repo, for the census of consequential decisions.
 // Usage: node scripts/survey-judgement-sample.mjs [--git data/survey-doubling/git.json] [--runner data/survey-doubling/runner.json] [--out data/survey-judgement/sample.json]
 // Run survey-model-git.mjs (--since 2026-05-01 --out data/survey-doubling/git.json) and survey-doubling-runner.mjs first. The population is

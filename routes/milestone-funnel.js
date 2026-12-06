@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Milestone-funnel route (LIN-2952, LIN-3501): the per-person query the milestone
  * demo pastes — the funnel counts people (their merge group, across all their

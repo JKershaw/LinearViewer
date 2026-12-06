@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * "The Ship's Biscuit" client (experimental, LIN-818, V1).
  *

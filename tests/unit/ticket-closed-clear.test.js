@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3399: the one-off ticket-closed clear. Real MangoDB tmpdir; loops and
  * ticket state injected (same fixture shape as false-live-rows.test.js).

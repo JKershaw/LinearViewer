@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4024 step 2 (volume, part b): the folds Home opens, and the page that holds them.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4468 (piece 4 of LIN-4448, behaviour D): the proxy refuses a stage's writes outside its
  * allowance. A reading stage cannot make a tracker write it is not allowed to make.

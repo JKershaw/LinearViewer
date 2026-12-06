@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3098 S1 — the runner kit's per-item credential broker
  * (`lib/runner-kit/broker.mjs`).

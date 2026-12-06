@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for LIN-2450: docs/worker-lane-prompt.md's Step 5 must teach a
  * `[ticket]` marker shape that `simple-dispatcher/transcript.js`'s

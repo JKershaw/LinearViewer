@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4516: the record-side landing replayed against the comment path's frozen decisions (P1, LIN-4514).
  *

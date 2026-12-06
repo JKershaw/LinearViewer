@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3150: every number in what-supervisors-do.md — the census by class and layer, coding consistency, the mechanical/judgement split of tokens and time, and no-action wakes.
 // Usage: node scripts/survey-supervise-analyse.mjs [--dir data/survey-supervise] [--codes docs/papers/harbour/what-supervisors-do-codes.json]
 // Inputs come from survey-supervise-extract.mjs, -classify.mjs and -failures.mjs; writes <dir>/analysis.json for survey-supervise-render.mjs.

@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
 
 # Environment check script for Harbour
 # Verifies all dependencies, environment variables, and tools are properly configured

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // The release (LIN-4753, plan-4c992e32 items 9-11): after the stage passes every check, one new
 // commit on the target repository's `main` holding exactly the stage, tagged `v<version>`.
 //

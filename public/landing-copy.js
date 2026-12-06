@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /*
  * Copy button for the landing's agent prompt (LIN-4085).
  *

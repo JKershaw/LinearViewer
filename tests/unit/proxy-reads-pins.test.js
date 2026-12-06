@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3569: pins for the four places the rebuilt read router (routes/proxy-reads.js)
 // deliberately answers differently from the one it replaced. All four are on
 // GET /api/proxy/attachments/:id:

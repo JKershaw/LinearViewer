@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2944 P3 beat 1 — regression guard for the pre-existing per-IP token-mint
  * limit, alongside the default-copy witness in

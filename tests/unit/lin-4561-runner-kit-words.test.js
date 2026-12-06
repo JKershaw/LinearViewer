@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4561 (LIN-4508 piece F): the runner kit posts its subagent's words while it works.
  *

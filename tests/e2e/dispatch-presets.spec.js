@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * E2E tests for the Dispatch presets Settings CRUD UI (LIN-1391 S7).
  *

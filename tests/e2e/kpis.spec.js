@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * E2E tests for the public /kpis page, rebuilt in LIN-3703
  * (docs/plans/kpis-public-design.md).

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3180: the cost mix — weighted tokens, dispatches and hours by class of change, size band and ticket shape; catches and escapes per class; the effort curve; the Amdahl bound; the fixed cost per ticket; and correct changes per weighted token.
 // Usage: node scripts/survey-costmix-analyse.mjs [--out data/survey-costmix/analysis.json]
 // Run first: survey-costmix-classes.mjs, survey-costmix-tokens.mjs, survey-doubling-runner.mjs --out data/survey-costmix/dispatch-items.json,

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4470 (piece 6 of LIN-4448): the cut rule's token order is the closing contract's, and a test links the two.
  *

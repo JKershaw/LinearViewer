@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4536 (P6a of LIN-4529): `GET /api/proxy/brief/:identifier` (routes/proxy-compute.js) answers the records brief for
  * the caller's own credential, through the real handler and a real RecordsStore. It replaces the LIN-4495 route test,

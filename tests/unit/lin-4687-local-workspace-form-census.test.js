@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4687 (for LIN-4677): the places census for the local-workspace form.
  *

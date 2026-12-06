@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4688 (piece A of LIN-4675): after the owner signs out, a Copy token reaches a Jira workspace exactly as it reaches
  * a Linear one, through the durable Connection. With no owner session row, the connection-first arm

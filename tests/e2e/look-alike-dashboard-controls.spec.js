@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import { test, expect } from '../fixtures/test-base.js';
 
 // LIN-3401: ticket text must never act as one of the dashboard's or the swipe

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3634 (LIN-3418 step 2): the session dispatch lane refuses a close-out
  * (409 CLOSE_OUT_NOT_READY) on a stop-at-PR task whose sole open PR's head moved

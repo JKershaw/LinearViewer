@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Census guard for docs/architecture/source-map.md's scheduler.js map entry
  * (LIN-2572, P0.4 of the LIN-2569 operating-model path).

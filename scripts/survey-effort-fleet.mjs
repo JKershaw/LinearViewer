@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3148: fleet-wide share of weighted Claude tokens and session time by supervision layer and phase, from local Claude Code transcripts of dispatched sessions (30-day retention).
 // Usage: node scripts/survey-effort-fleet.mjs [--since 2026-08-31] [--until 2026-09-30T06:50:00Z] [--projects ~/.claude/projects] [--out data/survey-effort/fleet.json]
 // Layer of an autopilot session: Runner if its prompt is the passage runner's ("flying a passage"); leg if a Runner session

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4470 (piece 6 of LIN-4448): the area notes' two leaves each have one spelling.
  *

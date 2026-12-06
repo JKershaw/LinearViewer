@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // The export lock (LIN-4752, plan-62ae5ffb item 3): `scripts/export/in.lock` lists every path that
 // goes, one per line, sorted. The manifest says what may go; the lock is the reviewed list of what
 // does. A path the manifest includes but the lock lacks refuses until `--refresh-lock` rewrites the

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3124 PR2 — F2: the D15 raw-credential census, from an explicit query.
  *

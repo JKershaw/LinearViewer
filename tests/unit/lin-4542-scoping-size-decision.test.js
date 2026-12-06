@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4542 (LIN-4529 P8, plan D7): scoping records the size of the move as a plain `decision` record on the task, and
  * asks only to cut part of the ask or call it the wrong work.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4178 W6 (plan review note 2): the cost card's lineage set and the outcome rate's lineage set, asserted
  * as they are, not as the plan first wrote them.

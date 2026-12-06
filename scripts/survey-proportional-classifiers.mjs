@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3166: six size-and-risk classifiers, fixed before any outcome was read, and the per-ticket features they need (paths touched from git at the scorecard's heads; ticket text from the tracker snapshot).
 // Usage: node scripts/survey-proportional-classifiers.mjs [--git data/survey-effort/git.json] [--tracker data/survey/reliability-tracker.json] [--sd ../simple-dispatcher] [--out data/survey-proportional/features.json]
 // Committed before the backtest joins any outcome (escapes, fixes, follow-ups, effort): the rules below are not tuned afterwards.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4709 (LIN-4706 piece 2 of 2): Home's Waiting on you holds only questions, and its header says its state.
  *

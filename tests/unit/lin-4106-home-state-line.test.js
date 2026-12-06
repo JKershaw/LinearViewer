@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4106 (S4, beat 3) — the opened task's state line on Home is the task page's state line.
  *

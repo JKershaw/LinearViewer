@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3362: every chat tool is classified as concurrent-safe XOR serial-only, so a
 // newly added tool fails here until someone decides whether it may run in a batch.
 import { test } from 'node:test';

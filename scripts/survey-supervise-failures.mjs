@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3150: collect supervisor failures on record — tracker tickets that report one (proxy search, paced) and the failure signals in the supervisor transcripts themselves.
 // Usage: node scripts/survey-supervise-failures.mjs [--dir data/survey-supervise] [--offline]   (--offline reuses the cached search snapshot)
 // Tracker: GET /search?q= for each query below, one call per 4.5 s (the survey's shared 15/min budget); an issue is a candidate when its title or

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for the periodical-template join key plumbing (LIN-1825, Beat 1).
  *

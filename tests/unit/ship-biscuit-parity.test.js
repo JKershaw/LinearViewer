@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Server↔client structural-parity test for The Ship's Biscuit front page (LIN-1198,
  * close-out ledger item 1).

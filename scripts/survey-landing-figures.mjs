@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3182: draw how-process-changes-land.md's SVG charts (the change timeline against cost per correct change, the charging rules, the half-finished ages); hand-written SVG, no dependencies.
 // Usage: node scripts/survey-landing-figures.mjs [--out docs/papers/harbour/figures/how-process-changes-land]
 // Reads data/survey/scorecard.json (survey-scorecard.mjs), docs/papers/harbour/how-process-changes-land-changes.json (the coded catalogue),

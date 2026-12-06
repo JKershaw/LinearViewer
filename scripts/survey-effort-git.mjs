@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3148: per-ticket change size (production / tests / docs lines and files) and risk class from first-parent merges since June, in LinearViewer and simple-dispatcher.
 // Usage: node scripts/survey-effort-git.mjs [--since 2026-06-01] [--sd ../simple-dispatcher] [--out data/survey-effort/git.json]
 // A ticket's change is the union of every first-parent commit on origin/main whose branch name or merged subjects carry its

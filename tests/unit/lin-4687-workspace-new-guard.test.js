@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4687 (for LIN-4677): `POST /workspace/new` takes a per-address limiter, a
  * stateless signed form nonce and a cross-site check, and a refused request

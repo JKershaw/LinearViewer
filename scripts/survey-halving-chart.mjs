@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3155: draw the two SVG figures for why-throughput-halved.md from survey-halving.mjs's analysis, by hand (no dependencies).
 // Usage: node scripts/survey-halving-chart.mjs [--in data/survey-halving/analysis.json] [--svg docs/papers/harbour/figures/why-throughput-halved]
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';

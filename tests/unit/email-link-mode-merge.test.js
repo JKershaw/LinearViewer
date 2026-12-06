@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1892 S3 — merge paths: S3-1 (stale link-mode conflict re-proof),
  * S3-2 (null-workspace merge confirm skips every workspace-keyed write,

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3853: `roadmap-orientation` is its own job with its own stored model. Before the
  * model-routing store, `resolveRoadmapLLM` resolved one model and the orientation call

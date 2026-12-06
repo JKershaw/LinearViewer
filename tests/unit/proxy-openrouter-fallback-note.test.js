@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1458 — "fail observably": witness which OpenRouter credential source
  * served a proxy request when the token creator's OWN account-keyed read

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3977 (review finding 8): what the Live Console events endpoint reads from the stores per
  * request, measured with counting fakes behind the real router and the real run-controls resolver.

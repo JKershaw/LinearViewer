@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The run-control flags `requestFeatureFlags` builds for a viewer, from the real resolver (lib/run-controls.js) rather
  * than a hand-written bit, so a test of the rail sees what a page would. Shared by tests/unit/places-reach.test.js,

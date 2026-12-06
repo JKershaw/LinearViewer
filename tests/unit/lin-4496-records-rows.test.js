@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4496 (piece 5 of LIN-4491): the records rows and the held-run reading, pure over their inputs
  * (scripts/stability-measures-core.mjs). Reported beside the five measures, never a gate.

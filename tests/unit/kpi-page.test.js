@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3703: the /kpis route's cache (lib/kpi-page.js), moved out of server.js.
  *

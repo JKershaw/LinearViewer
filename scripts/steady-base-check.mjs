@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3145: the independent check's own measures of docs/papers/harbour/steady-base.md (paths, promptnames, carry-rules, claude-md, cuts, inventory, sample, agreement).
 // Usage: node scripts/steady-base-check.mjs <measure> [args]   (see the dispatch table at the bottom; each measure prints JSON)
 import { execFileSync } from 'child_process';

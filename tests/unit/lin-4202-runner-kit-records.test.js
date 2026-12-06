@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4202 (LIN-4195 piece 5, D12): runner-kit posts its subagent transcript's requests as
  * per-request records, beside the unchanged `[usage]` snapshot.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for the structured bootstrap-token field plumbing (LIN-1155).
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4689 (LIN-4675 piece B): revoking a copied token ends its whole lineage for its
  * whole life; a failed exchange is logged; each exchange stores its time and address.

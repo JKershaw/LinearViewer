@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4177: the cost replay. Runs every replayed surface over the fixture corpus
  * (tests/fixtures/cost-replay/corpus.js) and either records the goldens or checks the current code

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4657 (piece 1 of LIN-4647, plan-ee7c52fd): the Jira provider reads the signed-in person's own open tasks in full,
  * names what each read cut (`cappedTiers`) apart from what failed (`failedTiers`), lets a caller take an in-progress

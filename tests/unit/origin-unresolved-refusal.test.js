@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3931: a request with no Host header and no PUBLIC_ORIGIN has no origin.
  * publicOrigin() then yields `http://undefined`, and that text must never reach a

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Seeded-plan eval for the `plan-review` VERDICT (LIN-1603 acceptance criterion 2;
  * DEFECT 3 added by LIN-1859 for the 7th check, source-of-truth re-grounding).

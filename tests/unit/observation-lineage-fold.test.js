@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-1487 (S2c): the Observation feed folds a multi-wake lineage into one
 // visual unit at RENDER time, WITHOUT folding the payload. These unit
 // tests pin the four things the plan judged unit-provable:

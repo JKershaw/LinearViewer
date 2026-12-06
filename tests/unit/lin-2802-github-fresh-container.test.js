@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2802 — GitHub signed-in "new workspace" mints a fresh container.
  *

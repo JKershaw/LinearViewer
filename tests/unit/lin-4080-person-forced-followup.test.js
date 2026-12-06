@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4080 (beat 5) — ruling `lin4078-human-followup-revive`: human-force-only.
  *

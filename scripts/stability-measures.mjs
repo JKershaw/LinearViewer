@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // The Stability Review's measures over one window of landings (LIN-4399; the repository reads, LIN-4420; the tracker
 // reads, LIN-4421; the person's seat, LIN-4422; measure 1 from the blind-read ledger, LIN-4439; measure 1 from the verdict
 // records, LIN-4519).

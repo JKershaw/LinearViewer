@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-2046: the recommend-stream fetch in public/prompt-section.js (`fetchPrompt`'s
 // `__ai__` branch) now threads `source` so a merged multi-binding swipe row resolves
 // recommend against its OWN binding rather than the active one.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3855: the optional write guard on the model-routing store (`_commit`'s `guard`).
  *

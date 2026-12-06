@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2984: a failing stream handler is not mistaken for a malformed chunk.
  *

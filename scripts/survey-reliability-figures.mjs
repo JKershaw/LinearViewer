@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3149: draw the reliability-baseline figures as hand-written SVG from survey-reliability.mjs's analysis, into docs/papers/harbour/figures/reliability-baseline/.
 // Usage: node scripts/survey-reliability-figures.mjs [--out docs/papers/harbour/figures/reliability-baseline] (same cache/verdict flags as survey-reliability.mjs)
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs';

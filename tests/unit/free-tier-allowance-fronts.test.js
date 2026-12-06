@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3706 — characterization of the free-tier plan and allowance through the
  * PUBLIC fronts, written before the seam (lib/plan-allowance.js) and green on

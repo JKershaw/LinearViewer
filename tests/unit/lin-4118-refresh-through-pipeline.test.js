@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4118 (S3a-1) W6: the Home view is built in one place.
  *

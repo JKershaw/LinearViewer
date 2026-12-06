@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4518 (P5 of LIN-4513, plan-f77d6aea item 1): the record-side standing of a task (lib/records/standing.js).
  *

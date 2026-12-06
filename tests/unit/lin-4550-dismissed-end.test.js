@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4550 (LIN-4546 piece 2/7): a person's dismissal ends a question `dismissed`, and only a person may write it.
  *

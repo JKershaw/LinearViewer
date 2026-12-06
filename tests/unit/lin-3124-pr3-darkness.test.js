@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3124 PR3 — checkpoint A darkness / byte-identity (D1, D15, F4).
  *

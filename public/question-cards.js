@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Question-card client (LIN-3252 S2; shared by the session page and the task
  * page, LIN-3499).

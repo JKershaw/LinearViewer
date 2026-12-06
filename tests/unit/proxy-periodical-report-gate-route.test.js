@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-694 — the periodical report-persistence gate wired into
  * PATCH /api/proxy/issues/:issueId.

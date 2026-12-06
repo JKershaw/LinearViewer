@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3179: write the blind coders' reading digests: per sub-sampled census ticket, each step's first-round text cut into numbered units; per coded real review fault or real plan-review find, the finding beside the research and plan written before it.
 // Usage: node scripts/survey-overlap-digests.mjs [--every 3] [--offset 0] [--cap 12] [--out data/survey-overlap/digests]
 // The sub-sample is every 3rd census ticket by number, from the first, fixed before any digest was read. Units are survey-overlap-lib.mjs's

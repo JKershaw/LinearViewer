@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3189: lean replay cost per role (tokens, turns, wall-clock from the replay session's subagent transcripts, tagged "[replay LIN-n role]") against each original's whole-life cost (scorecard dispatches and working hours; survey-costmix-tokens.mjs weighted tokens, charged by session entered and by child named).
 // Usage: node scripts/survey-replay-cost.mjs --subagents <~/.claude/projects/<replay project>/<session>/subagents> [--selection data/survey-replay/selection.json] [--costmix data/survey-replay/costmix-tokens.json] [--scorecard data/survey/scorecard.json] [--out data/survey-replay/cost.json]
 // Run survey-costmix-tokens.mjs first: node scripts/survey-costmix-tokens.mjs --since 2026-08-01 --until 2026-10-01 --out data/survey-replay/costmix-tokens.json

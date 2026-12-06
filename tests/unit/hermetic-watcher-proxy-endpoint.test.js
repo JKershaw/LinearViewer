@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2992 — pins the GENERATED socket watcher's proxy-endpoint behaviour.
  *

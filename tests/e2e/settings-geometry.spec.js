@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3890 — Settings reads well on a phone, and every row starts on one edge.
  *

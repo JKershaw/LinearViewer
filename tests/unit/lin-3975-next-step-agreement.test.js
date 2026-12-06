@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3975 (finding 2, ledger item 3): the state endpoint and the task page name the same next step.
  *

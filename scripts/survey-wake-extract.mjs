@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3172: every turn delivered into a dispatched Claude Code session since 29 August (a wake, a gate, a re-fire, a task notification…), classed by the path that delivered it, with what the session did until the next delivery.
 // Usage: node scripts/survey-wake-extract.mjs [--projects ~/.claude/projects] [--since 2026-08-29] [--out data/survey-wake]
 // A *delivery* is a user-role text turn that is not a tool result: the session's launch header, a Stop-hook injection, the runner's

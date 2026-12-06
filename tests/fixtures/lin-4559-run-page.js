@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4559: the run page fixtures the run-page tests share (tests/unit/lin-4559-run-page-agent-threads.test.js, the
  * server embed and stylesheet; tests/unit/session-run-transcript-entries.test.js, the drawn page). A run's feedback

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3983 PR 1: the Observation waiting block and the view/filter model.
  *

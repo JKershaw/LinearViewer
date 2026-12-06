@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3174: one reading digest per sampled repeat leg (the ticket's leg timeline, its comments by leg and verdict, its commits by file class in both repos, and the repeat's launch prompt), into git-ignored files for blind coding.
 // Usage: node scripts/survey-repeats-digests.mjs [--sample data/survey-repeats/sample.json] [--census data/survey-repeats/census.json] [--proxy data/survey-repeats/proxy.json] [--sd ../simple-dispatcher] [--dir data/survey-repeats/digests]
 // Run survey-repeats-fetch.mjs --detail first. Comments and commits inside the window that matters to the repeat (from the previous

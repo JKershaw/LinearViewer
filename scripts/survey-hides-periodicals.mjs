@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3188: the periodicals' record since June — runs per template, the review tickets they minted, those tickets' follow-ups, which concerned a cross-session failure pattern (P1–P8), the adversarial second reads, and the September batch's cost.
 // Usage: node scripts/survey-hides-periodicals.mjs [--data data/survey-hides] [--projects ~/.claude/projects] [--fetch]
 // Inputs: docs/reviews/<template>-review-YYYY-MM-DD.md (each persisted periodical report; git); <data>/issues.json (scripts/survey-hides-tracker.mjs,

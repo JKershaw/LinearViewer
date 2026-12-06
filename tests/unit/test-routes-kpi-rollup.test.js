@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3732: the e2e-only /test/seed-kpi-rollup and /test/clear-kpi-rollup routes
  * (routes/test.js). Seeding writes part A's row shape; clearing removes one

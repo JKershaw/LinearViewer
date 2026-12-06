@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4549 (LIN-4546 piece 1): every row the one question reader returns (lib/open-questions.js openQuestionsFor) carries its
  * task's `title`, through a lookup each caller injects from its own tracker read (the Records area takes outside reads injected,

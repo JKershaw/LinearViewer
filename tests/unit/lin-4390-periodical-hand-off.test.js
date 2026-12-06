@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4390: a Periodical review run hands off; close-out merges its PR and sets Done.
  *

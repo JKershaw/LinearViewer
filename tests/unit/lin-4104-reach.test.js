@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4104 D2 — the reach of the last dispatch, and the filled button it selects.
  *

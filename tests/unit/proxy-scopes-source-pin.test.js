@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3129 S1 step 1 — source pin for the five A2 sites.
  *

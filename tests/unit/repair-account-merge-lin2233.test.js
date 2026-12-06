@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2233, L2.3 — the one-time operator repair script. Not route-reachable
  * and not auto-executed (see scripts/repair-account-merge-lin2233.js's own

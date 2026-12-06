@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3098 S3 — `GET /api/proxy/runner/prompt` (routes/proxy-runner-prompt.js)
  * and the public kit route `GET /runner-kit/:file` (routes/runner-kit.js).

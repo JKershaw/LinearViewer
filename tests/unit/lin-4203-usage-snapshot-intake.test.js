@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4203 (LIN-4195 piece 6, D8): the intake counts legacy `kind:'usage'` snapshot posts. It never rejects them,
  * and a counter fault never changes the feedback result.

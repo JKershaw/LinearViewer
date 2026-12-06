@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4532 (LIN-4529 P2b): the rulings feed carries the person's open questions as rows of the same list, so the page, the count
  * and the workspace badge read one set, through HTTP, over the real records store and the real dispatch store.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4446: browser code shares rather than restates. Shared modules are pure leaf files under lib/, served to the
  * browser through the explicit SHARED_MODULES allow-list (lib/vendor-assets.js), never by directory, at /lib/<name>.js

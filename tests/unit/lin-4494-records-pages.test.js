@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4494 (piece 3): the records pages and the session writes, in process, on the real store (a MangoDB engine).
  *

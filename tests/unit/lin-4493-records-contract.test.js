@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4493 (piece 2): the records contract, ported from the round 9 model's test (layer/walks/9/model/test.mjs,
  * 52 cases, a reference and not the source). Its shape refusals, commands, views and brief parts are re-written

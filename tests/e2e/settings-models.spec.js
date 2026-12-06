@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * E2E for Settings › Models (LIN-3855): every job, its spend and its model; a job or a group moved in one
  * edit with a reason; undo; the retired forms gone. Seeded through the store (`/test/model-routing`) and

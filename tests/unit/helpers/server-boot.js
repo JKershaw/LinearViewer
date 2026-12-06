@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Helpers for the tests that boot the real `server.js` as a child process (the
  * boot refusals: LIN-619 SESSION_SECRET, LIN-4073 LINEAR_ACCESS_TOKEN, LIN-4661

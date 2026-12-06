@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4177: a test stub for the founder lookup (`DispatchQueueStore.lineageIdentityRows`).
  *

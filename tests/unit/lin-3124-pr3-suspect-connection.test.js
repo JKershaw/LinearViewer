@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3124 PR3 — suspect/refresh entrant connection arms (D7, N3 authorize-first).
  * Dark: no connection-backed binding exists until the write flip.

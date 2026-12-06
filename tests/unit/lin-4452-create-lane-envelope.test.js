@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4452 review finding 1: a create that lands but whose confirmation re-read fails must
  * reach the caller through the PartialWriteError envelope on every create lane:

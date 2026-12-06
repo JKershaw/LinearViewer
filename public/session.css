@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
 /* Dedicated per-session page (LIN-1003, Phase 1 of LIN-950; LIN-1133 per-run expansion).
  *
  * A server-rendered snapshot enhanced with client-side JS (common.js, marked.min.js,

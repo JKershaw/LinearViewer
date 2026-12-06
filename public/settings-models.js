@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Settings › Models, the client (LIN-3855, LIN-3952). The page works without this file: every field is a plain form control,
  * and the server judges every save (lib/model-routing-edit.js). This file keeps the page's own duties:

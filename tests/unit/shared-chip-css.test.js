@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3977 (N2): the `.obs-act-chip` / `.obs-act-idle` rules live in the shared
  * /style.css, and every page whose client emits those chips loads that sheet.

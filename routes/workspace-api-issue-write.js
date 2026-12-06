@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The issue-write routes of the workspace API (LIN-2246: moved out of
  * workspace-api.js, LIN-3876): POST /api/comments/:issueId, POST /api/issues and

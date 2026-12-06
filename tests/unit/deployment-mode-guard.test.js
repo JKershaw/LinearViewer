@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4679 (folding in LIN-4583): the guard that keeps every production-only
  * check on the one deployment signal, `lib/deployment-mode.js`.

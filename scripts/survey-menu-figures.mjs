@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3194 (version 2, LIN-3195): draw steady-base-menu.md's SVG charts from survey-menu-analyse.mjs's output, by hand (no dependencies).
 // Usage: node scripts/survey-menu-figures.mjs [--in data/survey-menu/menu.json] [--out docs/papers/harbour/figures/steady-base-menu]
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';

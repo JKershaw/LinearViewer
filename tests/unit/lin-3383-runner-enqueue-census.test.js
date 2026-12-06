@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3383 — runner-enqueue census (S1.4 of LIN-2954; house pattern: the C1
  * scanner in lin-3136-enqueue-census.test.js).

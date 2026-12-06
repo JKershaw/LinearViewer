@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Operator rollback for the LIN-3124 connection-backed cutover (plan D11).
  *

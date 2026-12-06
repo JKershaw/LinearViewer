@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Seams & Tangles measurement: how the areas of the code import each other.
 // Usage: node seams.mjs <repoDir> <commit> [areaGuidePath]  → JSON on stdout
 // Facts only: links, knots (mutual pairs and groups) and entry files. Judgement is the reviewer's.

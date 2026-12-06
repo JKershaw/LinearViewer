@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-619 — production refuses to boot without a real SESSION_SECRET.
  *

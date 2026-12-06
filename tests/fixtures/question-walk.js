@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4555 (LIN-4546 piece 7): the walk's workspace, shared by the screenshot tool (tests/visual/lin-4546-question-surfaces-screenshots.spec.js)
  * and the cross-surface specs that assert on it (tests/e2e/lin-4555-no-raw-text.spec.js, tests/e2e/lin-4555-no-sideways-scroll.spec.js),

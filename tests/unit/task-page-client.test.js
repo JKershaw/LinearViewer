@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3329 — public/task-page.js, the task page's self-updating client.
  *

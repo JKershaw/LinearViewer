@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for scripts/owner-backfill.js (LIN-3142): the one-shot owner
  * backfill that gives every ownerless pre-cutoff workspace John's account as

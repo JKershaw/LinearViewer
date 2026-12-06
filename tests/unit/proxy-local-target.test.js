@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-583 — the test-only local-targeting seam for the consumer proxy.
  *

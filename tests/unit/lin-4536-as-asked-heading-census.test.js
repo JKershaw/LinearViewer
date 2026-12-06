@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4536 (moved from the As-asked marker census, LIN-4362/LIN-4502): the heading of the brief's part 1, `## As asked`,
  * has one owner, lib/records/words.js (`ASKED_HEADING`). The records brief renders part 1 under it, and the stage

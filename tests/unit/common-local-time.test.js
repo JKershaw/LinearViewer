@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3360 — unit tests for `window.formatLocalTime` / `window.initLocalTimes`
  * (public/common.js), the shared local-time helper. vm-sandboxed like

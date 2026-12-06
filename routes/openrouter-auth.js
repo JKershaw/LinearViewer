@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * OAuth PKCE authentication routes for OpenRouter.
  * Implements PKCE flow:

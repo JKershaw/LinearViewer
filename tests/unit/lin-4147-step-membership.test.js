@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4147: one answer to "which rows belong to a lineage, and which issue it counts under".
  *

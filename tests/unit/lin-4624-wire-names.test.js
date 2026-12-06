@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The new wire names (LIN-4624, LIN-4627; docs/architecture/runs-and-steps.md): each input that takes a step, a
  * reports-to edge, a run or a pass takes it under its new name, and the answer carries the new name:

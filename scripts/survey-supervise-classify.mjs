@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3150: code every supervisor step into one action class by fixed rules over what woke it, the tools it called and the text it wrote (the census coder).
 // Usage: node scripts/survey-supervise-classify.mjs [--in data/survey-supervise/steps.jsonl] [--out data/survey-supervise/coded.jsonl]
 // Classes are defined before coding (see CLASSES). A step with several actions takes the first class in PRIORITY that any of them matches.

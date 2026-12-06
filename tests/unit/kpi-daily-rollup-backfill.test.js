@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3724: the KPI daily rollup backfill (lib/kpi-daily-rollup.js `runBackfill`
  * and scripts/backfill-kpi-daily-rollup.mjs): dry run by default, the plan, the

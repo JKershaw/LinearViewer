@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4541: old feedback rows, written as they were stored, for a spec that renders one. No route writes the decision kinds
  * now (a runner post of `decision` or `decision-withdrawn` is refused 422; the answer, withdrawal and reversal writers are

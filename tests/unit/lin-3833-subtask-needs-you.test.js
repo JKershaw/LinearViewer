@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3833 — the opened task's subtask line: a subtask that needs you (or failed), named with an Open link.
  *

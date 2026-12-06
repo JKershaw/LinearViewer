@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * lib/http-keepalive.js: the one keep-alive module behind every slow route (LIN-3293
  * wiring). Heroku's router gives a request 30s from when IT received it to the first

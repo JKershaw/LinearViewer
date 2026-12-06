@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3171: the independent check of what-doubled-the-dispatches.md (LIN-3170). One script, several subcommands, all offline.
 // Usage: node scripts/survey-check-4-doubling.mjs [verify|missed|cohorts|routes|passage|lineage|rootrule|order|unexplained|testci|all|rekey] [--cut <ISO>] [--rule paper|root] [--state ~/development/simple-dispatcher/state]
 // Run first, as the paper's Method says: survey-doubling-runner.mjs, survey-doubling-transcripts.mjs, survey-model-git.mjs --since

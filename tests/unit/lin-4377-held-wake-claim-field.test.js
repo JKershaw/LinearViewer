@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4377 / LIN-4383 (witness A6): the held-wake claim's persisted field is declared in
  * code, beside the other sparse run-row keys (`lib/dispatch-fields.js`), and the claim

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4322: the `truncated` flag reaches the wire through the two issue-read
  * routes, and the detail route still sorts comments oldest first when a provider

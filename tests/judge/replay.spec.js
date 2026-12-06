@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Visual replay (LIN-3887): opens the same fixed list of pages and states on a BASE server and a
  * HEAD server (each an export of its own commit, see visual-replay.mjs), screenshots both at

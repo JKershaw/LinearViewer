@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3137 (LIN-2884 T4 / J5) — owner-only mint gate on the legacy dispatch
  * token, `POST /workspace/:urlKey/api/dispatch/tokens`.

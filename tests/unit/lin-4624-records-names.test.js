@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-4624 (R1 of LIN-4617), beat 3: the records layer's names. A pass record (kind `run` before) is kind `pass`; a
 // record's pass (`run` before) is `pass` and a pass's step (`lineage` before) is `step`. LIN-4626 (R3) moved what is
 // stored to the new names; LIN-4627 (R4) moved what is answered: the new names only.

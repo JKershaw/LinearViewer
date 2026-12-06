@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3952 item 6: Models shows what applies, and says where each value comes from. An empty workspace has no agent
  * work to set, so its twenty agent jobs are one line; groups with no job are not listed; a Harbour call with nothing

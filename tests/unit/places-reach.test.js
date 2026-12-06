@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4562 (LIN-4342 piece 1): who reaches which place. The rail shows each person the places lib/places.js admits for
  * their flags (`requestFeatureFlags`, lib/run-controls.js), in one fixed order. The ways this breaks silently: a place

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3179: draw step-overlap.md's SVG charts (the overlap matrices, and the read multiplier over time) from survey-overlap-analyse.mjs's snapshot; hand-written SVG, no dependencies.
 // Usage: node scripts/survey-overlap-figures.mjs [--in data/survey-overlap/analysis.json] [--out docs/papers/harbour/figures/step-overlap]
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';

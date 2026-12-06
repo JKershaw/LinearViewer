@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3163 (LIN-3157 B): only the agent-status and proxy-events cleanup
  * schedulers were removed from the hourly loop; the other seven stay. The four

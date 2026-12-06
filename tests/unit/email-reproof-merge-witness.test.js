@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1892 S3-4 / D3 (S3 review `94ee8f93`): the end-to-end witness the review's
  * S3-4 test clause demands — a stale, email-only account P is driven through a

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for the provider contract (LIN-176 Phase 2, Subtask 1 / LIN-330).
  *

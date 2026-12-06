@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4555 (finding-70d94ce4): Flight Companion's people wiring, through the route.
  *

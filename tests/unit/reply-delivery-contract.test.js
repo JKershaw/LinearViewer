@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2200 — contract tests for `window.ReplyDelivery` (public/common.js).
  *

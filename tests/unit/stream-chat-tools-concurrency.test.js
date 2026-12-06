@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3362: hop text frames and concurrent read batches in streamChatWithTools.
 import { test, describe, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert';

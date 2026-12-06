@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3188: Detectors over the runner's record: D1f (auth/outage lines in feedback from >=3 sessions in 6 h), D5 (a parked parent not woken within 15 min of its child's terminal line), D5x (failed terminal posts that minted no wake), D8 (delivery floods and self-wakes); hits, misses against the record, and false-alarm reads.
 // Usage: node scripts/survey-hides-detect-runner.mjs [--state /Users/work/development/simple-dispatcher/state] [--projects ~/.claude/projects] [--wake data/survey-hides/wake] [--out data/survey-hides]
 // Needs data/survey-hides/runner.json (survey-hides-runner.mjs) and the wake extract (node scripts/survey-wake-extract.mjs --out

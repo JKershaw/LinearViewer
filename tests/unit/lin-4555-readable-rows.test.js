@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4555 (LIN-4546 piece 7, the walk): what the walk found in the rows every question and note surface reads.
  *

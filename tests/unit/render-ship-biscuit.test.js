@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/render-ship-biscuit.js — the newspaper front-page renderer
  * (LIN-1198): the lead story (headline + standfirst + lede), the weighted section

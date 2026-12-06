@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1891 acceptance item 4 — the headline acceptance criterion of the whole
  * ticket: a GitHub-backed workspace's proxy WRITE goes 500 -> 200.

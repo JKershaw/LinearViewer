@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1887 Step 2 — the durable owner-credential partition (F1), its
  * migrate-on-read (N3), its provider gate (G1), the partitioned single-flight

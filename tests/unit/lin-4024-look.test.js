@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4024 step 3 (look), first chunk: a container's opened task runs on the container, the opened task names its
  * stage words, and a task waiting on a ruling shows its question card to the owner.

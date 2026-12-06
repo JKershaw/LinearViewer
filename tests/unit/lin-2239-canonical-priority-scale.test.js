@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2239 — canonical ascending priority scale (0=unknown, 1=lowest …
  * ascending), abstracted at the provider boundary.

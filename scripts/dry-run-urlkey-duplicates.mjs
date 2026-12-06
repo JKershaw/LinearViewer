@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Read-only operator dry-run: which `urlKey`s are held by more than one
  * account (LIN-3381, slice S1.1 of LIN-2954, finding A1).

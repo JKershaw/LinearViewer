@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/plan-review-round-trips.js (LIN-1883 Session 1 — v3).
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1391 S7 — route-level: the Settings-facing dispatch presets CRUD API
  * (GET/POST /workspace/:urlKey/api/dispatch/presets, PATCH/DELETE

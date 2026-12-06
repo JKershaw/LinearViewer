@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3182: checks the hand-coded catalogue of process changes since June against git (both repos), the tracker snapshot and the scorecard's weekly cost per correct change, four weeks either side of each change.
 // Usage: node scripts/survey-landing-history.mjs [--catalogue docs/papers/harbour/how-process-changes-land-changes.json] [--sd ../simple-dispatcher]
 //   [--scorecard data/survey/scorecard.json] [--tracker data/survey/reliability-tracker.json] [--out data/survey/landing-history.json]

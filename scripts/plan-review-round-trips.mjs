@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * scripts/plan-review-round-trips.mjs  (LIN-1883 Session 1 — the plan of record, v3)
  *

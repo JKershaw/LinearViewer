@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Read-only operator dry-run: who could own each existing workspace
  * (LIN-1892 S1).

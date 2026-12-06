@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3866 — docs/dispatch-integration.md (the human twin) must describe the
  * server-side fill that the proxy lanes apply to a blank `model` / `harness` /

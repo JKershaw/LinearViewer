@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4532 (LIN-4529 P2b): the question record card (lib/question-record-card.js), the markup both pages and the browser handler read.
  *

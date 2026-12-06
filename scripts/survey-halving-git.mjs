@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3155: every first-parent commit on origin/main since May in LinearViewer and simple-dispatcher, with the ticket it names (survey-effort-git.mjs's rule), its kind (PR merge, squash, direct push), its branch's commit count, and its lines by class and product area.
 // Usage: node scripts/survey-halving-git.mjs [--since 2026-05-04] [--sd ../simple-dispatcher] [--out data/survey-halving/git.json]
 // Unlike survey-effort-git.mjs this keeps the commits that name no ticket, so product lines landed on main can be counted

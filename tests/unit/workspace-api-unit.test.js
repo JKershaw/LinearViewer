@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3861: the workspace-API unit helper (tests/unit/lib/workspace-api-unit.js) and
  * the placement convention it states for the LIN-2246 moves out of

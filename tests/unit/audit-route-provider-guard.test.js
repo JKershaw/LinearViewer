@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // =============================================================================
 // GET /workspace/:urlKey/api/audit — provider guard on the Linear egress (LIN-1899)
 // =============================================================================

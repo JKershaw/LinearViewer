@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4562 (LIN-4342 piece 1): the frame's markup contract (lib/components/frame.js). The walk
  * (tests/e2e/frame-rules.spec.js) checks the same rules in a browser; these pin them per render, fast:

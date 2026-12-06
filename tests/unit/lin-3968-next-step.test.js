@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3968 item 2: the next step after a failed stage, from one rule in the loader.
  *

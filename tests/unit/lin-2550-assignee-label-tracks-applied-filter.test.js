@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2550: the dashboard's assignee selector could display a filter name
  * while rendering the UNFILTERED board.

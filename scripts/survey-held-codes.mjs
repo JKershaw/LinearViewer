@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3176: score the two blind codings of what acted wakes' decisions used (where each fact lived, and how many decisions rested on a held session's memory alone) and of how each supervisor failure on record was recovered; write both codings and their codebooks to the committed held-or-fresh-codes.json.
 // Usage: node scripts/survey-held-codes.mjs [--dir data/survey-held] [--write docs/papers/harbour/held-or-fresh-codes.json]
 // Run survey-held-sample.mjs first, then have two coders code the cards (codes/coderA-*.json, codes/coderB-*.json) and the failures

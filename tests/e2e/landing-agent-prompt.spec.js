@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import http from 'node:http';
 import { test, expect } from '../fixtures/test-base.js';
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import { test, expect } from '../fixtures/test-base.js';
 import { SELECTORS, revokeKeyInPlace } from '../helpers.js';
 import { seedJiraWorkspace } from '../fixtures/jira-harness.js';

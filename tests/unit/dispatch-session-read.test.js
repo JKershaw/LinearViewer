@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3812: lib/dispatch-session-read.js is the one "read ONE session by id" path.
  * It point-reads (issue-scoped, index-backed) and only falls back to the

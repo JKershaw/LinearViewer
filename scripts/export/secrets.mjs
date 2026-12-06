@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // The secret scan on the stage (LIN-4753, plan-4c992e32 item 8). The same scanner and the same rule
 // CI's `secret-scan` job runs (`lib/secret-scan.js` scanDirectory, P1 narrowed its allowlist to the
 // one exact fixture file), over the built stage rather than the workshop: what ships is what is read.

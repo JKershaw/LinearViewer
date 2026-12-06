@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3165: draw model-choice.md's three SVG charts (who did the work, whole-life cost per correct change, the afterlife curve) from survey-model-analyse.mjs's snapshot; hand-written SVG, no dependencies.
 // Usage: node scripts/survey-model-figures.mjs [--in data/survey-model/analysis.json] [--out docs/papers/harbour/figures/model-choice]
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2775 beat 5 corrective — route-level: the terminal-anchor guard
  * (lib/dispatch-factory.js, LIN-2775 Area 8) is fully correct at the

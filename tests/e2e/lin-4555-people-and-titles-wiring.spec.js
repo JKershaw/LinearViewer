@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4555 (finding-136c26f0): the server.js wiring that names a quoted person is exercised end to end.
  *

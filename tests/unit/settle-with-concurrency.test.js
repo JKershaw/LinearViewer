@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Direct unit coverage for `settleWithConcurrency` (routes/dashboard.js),
  * exported for reuse by LIN-2666's `GET /workspace/:urlKey/api/scan-due` route.

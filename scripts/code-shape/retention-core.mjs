@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Retention core (LIN-3829): which LIN-### refs a rebuild commit drops from its comments.
 // Pure: file contents in, data out. Refs come from comments only (acorn onComment, never text search),
 // and are pooled per commit, so a ref moved between changed files in the same commit is not a drop.

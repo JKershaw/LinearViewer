@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The cascade tool the CSS shrink is checked with (tests/measures/css-cascade.mjs, LIN-4015). A merge that moves a rule
  * earlier in the cascade can let a different rule of the same specificity win on one element, and the equivalence diff

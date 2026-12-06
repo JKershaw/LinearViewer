@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2350 / LIN-2355 — the consumer-API-reads backstop: eight ungated GET
  * routes (`/me`, `/issues/:id`, `/projects`, `/issues`, `/search`,

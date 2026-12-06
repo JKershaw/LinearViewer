@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3882, LIN-4358: tool capability, the reasoning split and the pricing hint come
 // from the cached OpenRouter catalog. Since LIN-4358 the only fallback is the tools one
 // (a suggested model keeps tools while the catalog has no answer); reasoning and price

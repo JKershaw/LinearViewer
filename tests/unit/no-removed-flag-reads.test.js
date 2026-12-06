@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3849 guard (Classes 1 and 5): the `dispatch` and `proxy` per-user
  * switches are gone, so nothing may read them again, in shipped source or in the

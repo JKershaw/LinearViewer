@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1376 — dispatched/collective bootstrap tokens must carry the dispatching
  * owner's account id, so the working token the exchange mints resolves under

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4682: signing out and starting a sign-in change the session on POST only.
  *

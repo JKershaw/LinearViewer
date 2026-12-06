@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4544: one blind read per change. A blind read on record that names the landing stands through a re-review of
  * close-out's own commits: the gate asks for nothing more, the route sends no second read, and the attempt bound counts

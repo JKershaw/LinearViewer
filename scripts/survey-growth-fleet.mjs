@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3147: fleet dispatches per ISO week, from simple-dispatcher's own run logs ("Found dispatch item") dated by its oplog where it covers the item (from 12 July) and by position within the log file otherwise.
 // Usage: node scripts/survey-growth-fleet.mjs [sdStateDir=~/development/simple-dispatcher/state] [--json]
 import { readFileSync, readdirSync, statSync } from 'fs';

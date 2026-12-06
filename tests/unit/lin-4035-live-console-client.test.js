@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4035 — the Live Console client half: one link rule, "ID · title" display,
  * and the activity section that starts collapsed.

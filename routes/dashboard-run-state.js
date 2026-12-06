@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Pure run/run state for the dashboard routes (LIN-3742): the read-time
  * derivations the Observation feed, the rulings feed, the summaries and the run

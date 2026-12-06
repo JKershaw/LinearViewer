@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-4752 (plan-62ae5ffb items 1-2): the export's source is a commit, and the stage is a fresh git
 // work tree with every shipped file added before anything runs on it. Witness: an untracked file
 // (an `.env`, a local `data/` folder) never ships, even when the manifest names it.
@@ -9,7 +10,10 @@ import { join } from 'node:path';
 import { makeWorkshop, refusalKeys, stagedByGit, withBasics } from './helpers/export-workshop.js';
 import { LOCK_PATH, MANIFEST_PATH } from '../../scripts/export/paths.mjs';
 import { STEPS, stageStep } from '../../scripts/export/pipeline.mjs';
-import { buildStage } from '../../scripts/export/stage.mjs';
+import { buildStage, withLicenceTag } from '../../scripts/export/stage.mjs';
+import { HEADER_BY_EXT } from '../../scripts/codemods/add-spdx-header.mjs';
+
+const SPDX_JS = HEADER_BY_EXT['.js'];
 
 const MANIFEST = {
   in: [
@@ -53,7 +57,8 @@ describe('export staging: the source is a commit', () => {
 
     const result = shop.run();
     assert.deepEqual(refusalKeys(result), []);
-    assert.equal(readFileSync(join(result.stageDir, 'lib/a.js'), 'utf8'), 'export const a = 1;\n');
+    // The commit's bytes, plus the licence tag the stage adds (see 'the licence tag' below).
+    assert.equal(readFileSync(join(result.stageDir, 'lib/a.js'), 'utf8'), `${SPDX_JS}\nexport const a = 1;\n`);
   });
 
   test('the default source is origin/main: a later local commit does not ship', () => {
@@ -166,5 +171,43 @@ describe('export staging: only plain files ship, and the stage holds exactly the
     });
     assert.deepEqual(refusalKeys(result), ['stage stray.txt']);
     assert.match(result.refusals[0].message, /not selected/);
+  });
+});
+
+// LIN-1651, decision-331202b0: tests/unit/licence.test.js only warns about an untagged source file,
+// so the public tree's guarantee lives here. Every covered file the stage writes carries the SPDX
+// line, whether or not the source commit does; the release tree is built from the stage's index.
+describe('export staging: the licence tag', () => {
+  test('an untagged source file comes out tagged; a tagged one, a shebang and a non-source file keep their bytes', () => {
+    const tagged = `${SPDX_JS}\nexport const t = 1;\n`;
+    baseShop({
+      'lib/t.js': tagged,
+      'lib/run.sh': '#!/bin/sh\necho hi\n',
+      'lib/style.css': 'a { b: c; }\n',
+      'lib/data.json': '{"x":1}\n',
+    });
+    shop.commitLock(['.gitignore', 'README.md', 'lib/a.js', 'lib/data.json', 'lib/run.sh', 'lib/style.css', 'lib/t.js']);
+
+    const result = shop.run();
+    assert.deepEqual(refusalKeys(result), []);
+    const staged = f => readFileSync(join(result.stageDir, f), 'utf8');
+    assert.equal(staged('lib/a.js'), `${SPDX_JS}\nexport const a = 1;\n`);
+    assert.equal(staged('lib/run.sh'), `#!/bin/sh\n${HEADER_BY_EXT['.sh']}\necho hi\n`);
+    assert.equal(staged('lib/style.css'), `${HEADER_BY_EXT['.css']}\na { b: c; }\n`);
+    assert.equal(staged('lib/t.js'), tagged);
+    assert.equal(staged('lib/data.json'), '{"x":1}\n');
+    assert.deepEqual(result.tagged, ['lib/a.js', 'lib/run.sh', 'lib/style.css']);
+    // The index (what the release commits) holds the tagged bytes, not the source's.
+    assert.equal(shop.git('-C', result.stageDir, 'show', ':lib/a.js'), staged('lib/a.js'));
+  });
+
+  test('withLicenceTag follows the codemod\'s coverage: excluded trees and node_modules keep their bytes', () => {
+    const src = Buffer.from('x();\n');
+    for (const p of ['docs/x.js', 'experiments/y.mjs', 'scripts/eval/fixtures/z.js', 'lib/node_modules/q.js', '.github/w.js', 'lib/a.md']) {
+      const out = withLicenceTag(p, src);
+      assert.equal(out.tagged, false, p);
+      assert.equal(out.bytes, src, p);
+    }
+    assert.equal(withLicenceTag('lib/a.mjs', src).bytes.toString('utf8'), `${HEADER_BY_EXT['.mjs']}\nx();\n`);
   });
 });

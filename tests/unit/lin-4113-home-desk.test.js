@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4113 (S3b): Home's "Running and recently moved" section and "Up next", as the view and pipeline build them.
  *

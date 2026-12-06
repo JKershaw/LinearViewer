@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/run-liveness.js: `resolveDisposition`, the total four-way press-time mapping the answer route reads
  * ("can a follow-up still find the session?"), and the reap window it mirrors from simple-dispatcher.

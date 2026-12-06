@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3398 / LIN-3408 (Part A, session lane): halt POST/DELETE, queue-item
  * delete, trim and dispatch-token revoke are owner-only, through the real

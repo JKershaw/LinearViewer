@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3163 (LIN-3157 B): lifetime retention — the dispatch queue's 24 h
  * archive-then-delete is preserved, but the history half of `cleanup()` is

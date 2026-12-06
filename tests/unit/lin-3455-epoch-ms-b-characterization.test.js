@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3455 (B of LIN-3453): characterization of the B-scope timestamp helpers'
  * behaviour on JUNK input, written against the private `toMillis` / `tsOf` /

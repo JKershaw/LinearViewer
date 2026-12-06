@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3365: the lineage-close backfill. Real MangoDB tmpdir. Dry run writes
  * nothing; execute equals the dry run's set; a second run is a no-op; the 30-day

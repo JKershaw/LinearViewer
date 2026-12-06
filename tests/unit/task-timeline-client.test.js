@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4405: public/task-page.js's "Steps on one clock" refresher, the page's one request besides the state poll.
  *

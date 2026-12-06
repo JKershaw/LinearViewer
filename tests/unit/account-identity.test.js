@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2233 (Ticket A of the LIN-2231 design) — identity carry-and-link,
  * confirmed merge, and the merge-semantics of `AccountStore.mergeAccounts`.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Tests for the change-coupling tool (LIN-3860): inline git-log text for the core, one throwaway repo for the CLI.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3659: the three mock/e2e-fake paths decide "open child" with
 // isTerminalState (lib/providers/state-map.js), so a `duplicate` child counts as
 // closed like completed/canceled (LIN-276), matching LIN-3656's real surfaces.

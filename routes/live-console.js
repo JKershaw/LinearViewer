@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Live Console routes (LIN-1436; promoted out of experimental by LIN-3977).
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3175: merge the check's two blind readers' codes of the fresh sample (survey-check-6-sample.mjs) with the checker's
 // adjudication, write them to docs/papers/harbour/survey-check-6-codes.json, and set them beside why-legs-repeat.md's 64.
 // Usage: node scripts/survey-check-6-codes.mjs [--dir data/check6] [--out docs/papers/harbour/survey-check-6-codes.json]

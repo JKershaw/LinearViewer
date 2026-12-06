@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4542 (LIN-4529 P8, plan D7, §7 "Loosened guards"): the size record guard is gone, so a `## Size of the move`
  * section in a description is no longer special. Nothing refuses it and nothing reads it.

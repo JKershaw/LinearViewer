@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for LIN-1353 S1+S4: proxy-token quota isolation after the
  * accountId re-key.

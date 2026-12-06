@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4416 rule 3 (plan-33a70884 v5, witness 6): nobody holding a dispatch grant can start a review, plan-review or
  * blind-read run with a prompt they wrote. POST /api/proxy/dispatch always carries the caller's prompt, and a run of a

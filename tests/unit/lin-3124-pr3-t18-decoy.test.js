@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3124 PR3 checkpoint F — T18: the session-credential rule's BEHAVIOURAL
  * half (D6). The raw session carries a DECOY credential (a stray scalar mirror

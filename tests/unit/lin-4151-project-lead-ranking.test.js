@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4151: a project's lead list on `/workspace/:urlKey/backlog` is ranked, not in project tree order.
  *

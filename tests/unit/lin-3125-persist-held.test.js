@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3125 Phase 3 — held NEW workspace (D-F3/F8, C2, L4).
  *

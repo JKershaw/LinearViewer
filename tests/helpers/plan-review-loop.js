@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4518 (finding-527b8237): the plan-review loop's facts for a test, built from records, never from comment prose.
  *

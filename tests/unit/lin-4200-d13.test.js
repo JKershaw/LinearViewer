@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4200 beat 3 (D13): tests for the pure helpers of scripts/lin-4200-d13-volume-timing.mjs. The I/O
  * (production reads, the scratch copy) is measured by the script, not here.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3174: a systematic sample of the repeat legs in the census (every k-th by launch time, from the middle of the first interval), with the leg before each, into a git-ignored file.
 // Usage: node scripts/survey-repeats-sample.mjs [--n 64] [--census data/survey-repeats/census.json] [--out data/survey-repeats/sample.json]
 // k = floor(repeats / n); the start is floor(k / 2), fixed before any ticket was read. Every kind is sampled in proportion to its

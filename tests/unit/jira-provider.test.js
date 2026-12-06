@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/providers/jira/{index,client,fake-client}.js (LIN-1885,
  * Phase 1 of LIN-275; LIN-2018 canonical project→team remap).

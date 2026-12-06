@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3210 (sub-task (c) of LIN-3197): fixture tests for the D5x counts in
  * `scripts/survey-hides-detect-runner.mjs`.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1507 witness D(ii): the destroy-path census, plus source assertions
  * for the three session-destruction sites in server.js that cannot be driven

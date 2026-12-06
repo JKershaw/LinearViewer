@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for public/common.js's assignee-filter client wiring (LIN-2528):
  *   - initFilterLine's assignee option click handler (real navigation,

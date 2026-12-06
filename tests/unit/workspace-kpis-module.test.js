@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4471: public/workspace-kpis.js is a native ES module that imports the shared formatter from '../lib/cost-format.js'.
  * This suite is its witness, by plain import() over the fake DOM (tests/unit/helpers/import-world.js): the two charts,

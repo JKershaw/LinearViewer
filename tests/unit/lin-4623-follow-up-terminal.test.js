@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4623 (P4 of LIN-4617): `followUpForLoop`'s `force` (lib/follow-up-dispatch.js) reads the step-state rule.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3713 — nearest-rank percentile beside the shared median.
  * Run with: node --test tests/unit/kpi-stats-percentile.test.js

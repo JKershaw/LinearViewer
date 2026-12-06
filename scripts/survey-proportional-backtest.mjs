@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3166: backtest the six committed classifiers over every Done change since June in both repos — share routed light, the effort those changes consumed, and the scorecard's escapes, named fixes and follow-ups in the light group against the heavy.
 // Usage: node scripts/survey-proportional-backtest.mjs [--scorecard data/survey/scorecard.json] [--features data/survey-proportional/features.json] [--out data/survey-proportional/backtest.json] [--sd ../simple-dispatcher]
 // Run first: survey-scorecard.mjs (and the snapshots it names), survey-proportional-classifiers.mjs, survey-proportional-tokens.mjs,

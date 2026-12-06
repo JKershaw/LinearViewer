@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4179 census (plan W8): every cost figure is read through the one read, so a surface added later cannot quietly
  * compute its own. Modelled on key-state-census.test.js: the rules are plain data, the check is a pure function over

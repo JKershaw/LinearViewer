@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4662 (LIN-1522 piece 4), witness W3, first version: the all-collection sentinel sweep.
  *

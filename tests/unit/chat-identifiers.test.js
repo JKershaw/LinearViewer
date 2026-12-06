@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3361 — pure helpers behind the Flight Companion's task-name links and
  * readout fold: `collectIdentifiers`, `collectIdentifiersFromText`,

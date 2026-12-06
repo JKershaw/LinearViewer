@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4638: the trace-retention setting on Settings › Health is owner-only, asks
  * why, writes one preference key and lands in the change log; its Undo is

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3136 C5 — the copy-surface census (acceptance 13, client side).
  *

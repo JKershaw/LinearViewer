@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3195: survey-check-12, the independent check of steady-base-menu.md. Two jobs, no proxy calls:
 // 1. --write-selection: a selection naming every ticket in a survey-costmix-tokens.mjs snapshot, so that survey-replay-chores.mjs
 //    can be run over the whole fleet rather than over the replay's 13 tickets.

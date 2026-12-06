@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Unit tests for the host-agnostic run-evidence fragments (LIN-3247, S13).
 //
 // Run with: node --test tests/unit/render-run-evidence.test.js

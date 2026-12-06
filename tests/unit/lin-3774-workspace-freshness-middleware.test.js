@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3774 (S7): the per-request freshness step on /workspace/:urlKey.
  *

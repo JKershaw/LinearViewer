@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3176: every dispatched Claude Code session's turns since 29 August, step by step: each API message's input, cache-read, cache-write and output tokens and the context it carried, grouped by the delivery (wake, gate, handshake, launch) that opened it, with what each fresh session read before its first decision.
 // Usage: node scripts/survey-held-extract.mjs [--projects ~/.claude/projects] [--since 2026-08-29] [--out data/survey-held]
 // Deliveries are classed exactly as survey-wake-extract.mjs (LIN-3172) does, and layers follow survey-effort-fleet.mjs, so a row here

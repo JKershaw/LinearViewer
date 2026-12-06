@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4637 — the Jira sign-in cloud's own fake (routes/test.js `/test/seed-jira-sign-in`).
  *

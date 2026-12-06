@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * E2E tests for workspace-scoped AI model selection (LIN-283).
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3774: handleUnauthorizedError's secondary-binding arm.
  *

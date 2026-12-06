@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4622 (P3 of LIN-4617): the run page's URL names the run. `/workspace/:urlKey/observation/run/:runId` serves the
  * page; the old `/workspace/:urlKey/observation/session/:sessionId` answers a permanent redirect to it, the query string

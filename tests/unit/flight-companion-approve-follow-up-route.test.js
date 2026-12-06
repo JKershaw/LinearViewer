@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Route-level tests for the Flight Companion approve-follow-up endpoint
  * (LIN-2434 §A.6, `POST /workspace/:urlKey/api/flight-companion/approve-follow-up`).
