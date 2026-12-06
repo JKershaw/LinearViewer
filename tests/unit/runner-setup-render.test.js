@@ -184,7 +184,8 @@ describe('the route', () => {
     a.use(createRunnerSetupRoutes({
       workspaceFromUrl: (req, res, next) => {
         req.workspace = { id: 'ws-1', urlKey: req.params.urlKey, name: 'Acme Works' };
-        req.session = { features, accountId, workspaces: [] };
+        // LIN-4759: the session holds the workspace it opened; the frame names it from that list.
+        req.session = { features, accountId, workspaces: [req.workspace] };
         next();
       },
       getOpenRouterSource: () => null,
@@ -224,7 +225,7 @@ describe('the route', () => {
     });
   }
 
-  // LIN-4566: the page sits in the frame, whose tab title names the workspace; the route hands it the workspace's name.
+  // LIN-4566: the page sits in the frame, whose tab title names the workspace (LIN-4759: from the session's list).
   test('the tab names the page and the workspace (the frame\'s `<Page> · <Workspace>`)', async () => {
     const { app: a } = app({ ownerCheck: () => ({ status: 'owner' }) });
     const r = await get(a);
@@ -314,7 +315,7 @@ describe('the route', () => {
 describe('the Dispatch page links to where each way is set up (B2 entry point)', () => {
   // LIN-4698: one pointer to Settings › Taking work, which offers both ways and links here for the runner.
   test('one line in its What takes the work section, and no link straight to the runner page', () => {
-    const html = renderDispatchPage('Acme', { urlKey: 'acme' });
+    const html = renderDispatchPage({ urlKey: 'acme' });
     const section = html.slice(html.indexOf('>What takes the work<'));
     assert.match(section, /<a href="\/workspace\/acme\/settings\/taking-work" data-testid="dispatch-taking-work-link">Settings › Taking work \u203A<\/a>/);
     assert.doesNotMatch(html, /href="\/workspace\/acme\/runner"/);

@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { renderProxyPage } from '../../lib/render-proxy.js';
 
 export const PROXY_PROMPT_BOX = (() => {
-  const page = renderProxyPage('acme', { urlKey: 'acme' });
+  const page = renderProxyPage({ urlKey: 'acme' });
   const controls = /<div class="proxy-prompt-controls">[\s\S]*?<\/div>/.exec(page)?.[0];
   const output = /<pre[^>]*id="proxy-prompt-output"[^>]*>[\s\S]*?<\/pre>/.exec(page)?.[0];
   assert.ok(controls && output, 'the page draws the prompt controls and the output');

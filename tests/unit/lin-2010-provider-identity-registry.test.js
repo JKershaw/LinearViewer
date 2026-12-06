@@ -56,7 +56,7 @@ describe('LIN-2010 provider identity registry — step 8 (beat 4)', () => {
     // render-settings.test.js asserts presence of each row, never sequence.
     // The barrel's import order (lib/providers/index.js) is what determines
     // this order at runtime — nothing else pins it without this assertion.
-    const html = renderSettingsPage('Acme', { urlKey: 'acme', workspaces: [], currentModel: 'x', availableModels: [] });
+    const html = renderSettingsPage({ urlKey: 'acme', workspaces: [], currentModel: 'x', availableModels: [] });
     const rows = [...html.matchAll(/data-testid="settings-provider-add-([a-z-]+)"/g)]
       .map((m) => m[1])
       .filter((name) => !name.startsWith('hint-') && !name.startsWith('btn'));
@@ -70,7 +70,7 @@ describe('LIN-2010 provider identity registry — step 8 (beat 4)', () => {
   // Add a workspace, is `settings-new-workspace-link`: still outside the `settings-provider-add-*` scrape prefix, so the
   // row-sequence pin above never counts it as a provider row.
   test('the Add a workspace pointer is not captured by the add-row scrape regex (LIN-2803, LIN-4705)', () => {
-    const html = renderSettingsPage('Acme', { urlKey: 'acme', workspaces: [], currentModel: 'x', availableModels: [], githubEnabled: true });
+    const html = renderSettingsPage({ urlKey: 'acme', workspaces: [], currentModel: 'x', availableModels: [], githubEnabled: true });
     assert.match(html, /data-testid="settings-new-workspace-link"/, 'sanity: the pointer must actually render for this fixture');
     assert.doesNotMatch(html, /settings-provider-new-workspace-/, 'the retired verb is gone');
     const rows = [...html.matchAll(/data-testid="settings-provider-add-([a-z-]+)"/g)].map((m) => m[1]);

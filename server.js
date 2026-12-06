@@ -24,7 +24,7 @@ import { MangoClient } from '@jkershaw/mangodb'
 import { ensureIndexes, reportDeferredIndexes, scheduleDeferredIndexBuild } from './lib/db-indexes.js'
 import { Scheduler } from './lib/scheduler.js'
 import { MongoSessionStore } from './lib/session-store.js'
-import { readSessionRows, writeSessionContent } from './lib/session-codec.js'
+import { readSessionRows, writeSessionContent, isPageNavigation, makeWorkspaceCurrent } from './lib/session-codec.js'
 import { createSessionOptions, resolveSessionSecret, SESSION_TTL_SECONDS } from './lib/session-options.js'
 import { resolveCredentialKey, installCredentialKey, warnIfDefaultCredentialKey } from './lib/credential-envelope.js'
 import { installFormNonceSecret } from './lib/form-nonce.js'
@@ -2982,6 +2982,10 @@ function workspaceFromUrl(req, res, next) {
     }
 
     req.workspace = workspace
+    // LIN-4759: opening a workspace makes it the current one, so pages outside a workspace name where you are. Only on a
+    // page navigation: an /api/ poll from a tab left on another workspace must not flip it back. The one write for an
+    // opened workspace is the codec's (makeWorkspaceCurrent); express-session saves the change with the response.
+    if (isPageNavigation(req)) makeWorkspaceCurrent(req.session, workspace)
     next()
   } catch (error) {
     console.error('Error in workspaceFromUrl middleware:', error)
@@ -4697,7 +4701,7 @@ app.get('/workspace/:urlKey/audit', workspaceFromUrl, async (req, res) => {
   const deployInfo = getDeployInfo();
   const openRouterSource = getOpenRouterSource(req);
 
-  const html = renderAuditPage(workspace.name || 'Workspace', {
+  const html = renderAuditPage({
     deployInfo,
     urlKey: workspace.urlKey,
     openRouterSource,
@@ -4718,7 +4722,7 @@ app.get('/workspace/:urlKey/prompts', workspaceFromUrl, async (req, res) => {
   const deployInfo = getDeployInfo();
   const openRouterSource = getOpenRouterSource(req);
 
-  const html = renderPromptsPage(workspace.name || 'Workspace', {
+  const html = renderPromptsPage({
     deployInfo,
     urlKey: workspace.urlKey,
     openRouterSource,
@@ -4745,7 +4749,7 @@ app.get('/workspace/:urlKey/prompts/custom', workspaceFromUrl, async (req, res) 
     // Non-fatal: page works without existing prompts
   }
 
-  const html = renderCustomPromptsPage(workspace.name || 'Workspace', {
+  const html = renderCustomPromptsPage({
     customPrompts,
     deployInfo,
     urlKey: workspace.urlKey,
@@ -4794,7 +4798,7 @@ app.get('/workspace/:urlKey/dispatch', workspaceFromUrl, async (req, res) => {
     // Non-fatal: the section is absent this load.
   }
 
-  const html = renderDispatchPage(workspace.name || 'Workspace', {
+  const html = renderDispatchPage({
     deployInfo,
     urlKey: workspace.urlKey,
     openRouterSource,
@@ -4818,7 +4822,7 @@ app.get('/workspace/:urlKey/proxy', workspaceFromUrl, async (req, res) => {
   const openRouterSource = getOpenRouterSource(req);
   const featureFlags = await requestFeatureFlags(req);
 
-  const html = renderProxyPage(workspace.name || 'Workspace', {
+  const html = renderProxyPage({
     deployInfo,
     urlKey: workspace.urlKey,
     openRouterSource,
@@ -4842,7 +4846,6 @@ app.get('/workspace/:urlKey/search', workspaceFromUrl, async (req, res) => {
   const page = {
     q,
     urlKey: workspace.urlKey,
-    workspaceName: workspace.name || 'Workspace',
     workspaces: req.session.workspaces,
     featureFlags,
     openRouterSource: getOpenRouterSource(req),

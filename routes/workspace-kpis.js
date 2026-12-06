@@ -50,7 +50,7 @@ export function createWorkspaceKpisRoutes({ workspaceFromUrl, collections, now =
     const workspace = req.workspace;
     try {
       const stats = await cache.get(workspace.urlKey);
-      res.send(renderWorkspaceKpisPage(workspace.name || workspace.urlKey, {
+      res.send(renderWorkspaceKpisPage({
         urlKey: workspace.urlKey,
         workspaces: req.session.workspaces || [],
         featureFlags: await requestFeatureFlags(req),

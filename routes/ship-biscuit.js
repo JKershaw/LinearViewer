@@ -45,6 +45,7 @@ import { resolveChatCredential, checkFreeTierGate, freeTierRefusalBlock } from '
 import { resolveAiOperationModel } from '../lib/workspace-preferences.js';
 import { shouldMockAi } from '../lib/should-mock-ai.js';
 import { armKeepalive } from '../lib/http-keepalive.js';
+import { workspaceLabel } from '../lib/workspace-lookup.js';
 
 /**
  * Visible-output budget for the editor-in-chief JSON reply (LIN-1185).
@@ -209,7 +210,7 @@ export function createShipBiscuitRoutes({
       const sourcesUnread = tracker.unread ? ['tracker'] : [];
       const model = buildEditionModel({
         window: range.window,
-        workspaceName: workspace.name || workspace.organizationName || workspace.urlKey,
+        workspaceName: workspaceLabel(workspace),
         merges: Array.isArray(merges) ? merges : [],
         issues: tracker.issues,
         sourcesUnread,

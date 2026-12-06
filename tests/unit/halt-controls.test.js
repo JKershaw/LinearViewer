@@ -81,13 +81,13 @@ describe('one component, every mode labelled', () => {
 
 describe('the owner gate stays at the call site (LIN-3849)', () => {
   test('a member gets no halt controls on Dispatch, whatever the flags', () => {
-    const html = renderDispatchPage('Acme', { urlKey: 'acme', featureFlags: {} });
+    const html = renderDispatchPage({ urlKey: 'acme', featureFlags: {} });
     assert.doesNotMatch(html, /data-halt-form/);
     assert.doesNotMatch(html, /data-halt-mode/);
   });
 
   test('the owner gets the buttons on Dispatch', () => {
-    const html = renderDispatchPage('Acme', { urlKey: 'acme', featureFlags: { owner: true, runControls: true } });
+    const html = renderDispatchPage({ urlKey: 'acme', featureFlags: { owner: true, runControls: true } });
     assert.match(html, /data-halt-form/);
     assert.match(html, /data-halt-mode="pause"/);
   });

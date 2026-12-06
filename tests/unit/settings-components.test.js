@@ -96,7 +96,7 @@ describe('the frame and nothing popping up', () => {
 
   test('every area page renders the sidebar and the frame, in any area', () => {
     for (const id of ['sources', 'models', 'running', 'agent-access', 'health', 'change-log', 'features', 'account']) {
-      const html = renderSettingsPage('Acme', { urlKey: 'acme', area: id });
+      const html = renderSettingsPage({ urlKey: 'acme', area: id });
       assert.match(html, new RegExp(`data-testid="settings-area-${id}"`));
       assert.match(html, /data-testid="settings-nav"/);
       assert.doesNotMatch(html, /<dialog/);

@@ -77,7 +77,7 @@ describe('the Set up group for the owner', () => {
 
   test('on a Settings area page Settings is still the one item lit, with the group drawn', () => {
     for (const area of [null, 'taking-work', 'agent-access']) {
-      const html = renderSettingsPage('Acme', { area, urlKey: 'acme', workspaces: WS, featureFlags: KEYLESS_OWNER, isOwner: true });
+      const html = renderSettingsPage({ area, urlKey: 'acme', workspaces: WS, featureFlags: KEYLESS_OWNER, isOwner: true });
       assert.ok(setupGroup(html), `${area || 'index'}: the group is drawn`);
       const lit = marked(html);
       assert.equal(lit.length, 1, `${area || 'index'}: one item lit`);
@@ -147,7 +147,7 @@ describe('the flags from the real resolver (Done when 2: after a runner’s key 
 });
 
 describe('where the links lead does what the ticket needs (reach)', () => {
-  const page = (area, isOwner = true) => renderSettingsPage('Acme', { area, urlKey: 'acme', workspaces: WS, featureFlags: KEYLESS_OWNER, isOwner });
+  const page = (area, isOwner = true) => renderSettingsPage({ area, urlKey: 'acme', workspaces: WS, featureFlags: KEYLESS_OWNER, isOwner });
 
   test('Taking work shows the keyless owner the Simple Dispatcher mint row and the runner set-up', () => {
     const html = page('taking-work');

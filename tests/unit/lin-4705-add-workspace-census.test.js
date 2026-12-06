@@ -85,7 +85,7 @@ function accountPageOutsideAddPart(html) {
 const surfaces = (workspaces) => ({
   rail: () => renderRail({ urlKey: 'acme', workspaces }),
   'workspace-not-found': () => renderWorkspaceNotFoundPage('missing', workspaces),
-  'Settings › Sources': () => renderSettingsPage('Acme', { area: 'sources', urlKey: 'acme', workspaces, githubEnabled: Boolean(process.env.GITHUB_APP_ID), jiraOAuthEnabled: Boolean(process.env.JIRA_CLIENT_ID) }),
+  'Settings › Sources': () => renderSettingsPage({ area: 'sources', urlKey: 'acme', workspaces, githubEnabled: Boolean(process.env.GITHUB_APP_ID), jiraOAuthEnabled: Boolean(process.env.JIRA_CLIENT_ID) }),
 });
 
 describe('LIN-4705 census: a new workspace starts only on the account page\'s Add a workspace', () => {

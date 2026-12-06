@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { renderProxyPage } from '../../lib/render-proxy.js';
 
 describe('Proxy page form controls have accessible names', () => {
-  const html = renderProxyPage('Acme', { urlKey: 'acme', workspaces: [], featureFlags: { proxy: true } });
+  const html = renderProxyPage({ urlKey: 'acme', workspaces: [], featureFlags: { proxy: true } });
 
   test('the Tokens form is gone; the page links to the one place a key is made by hand', () => {
     assert.doesNotMatch(html, /proxy-create-token-form/);

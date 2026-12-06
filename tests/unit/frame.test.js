@@ -196,7 +196,8 @@ describe('the public frame', () => {
 
   test('signed in: the wordmark and "Open your workspace" lead to the viewer\'s Home', () => {
     const viewer = frameViewer({ workspaces: [{ id: 'w1', urlKey: 'acme', name: 'Acme' }, { id: 'w2', urlKey: 'beta' }], activeWorkspaceId: 'w2' });
-    assert.deepEqual(viewer, { signedIn: true, homeHref: '/workspace/beta/', workspaceName: null });
+    // LIN-4759: a workspace with no name is named by its urlKey on the public band too (never blank).
+    assert.deepEqual(viewer, { signedIn: true, homeHref: '/workspace/beta/', workspaceName: 'beta' });
     const html = renderPublicFrame({ title: 'Library', viewer });
     assert.match(html, /<a href="\/workspace\/beta\/" class="wordmark wordmark-rail"/);
     assert.match(html, /<a class="frame-public__action" href="\/workspace\/beta\/" data-testid="frame-open-workspace">Open your workspace<\/a>/);
@@ -349,7 +350,7 @@ describe('the filter slot', () => {
 
 describe('the first pages on the frame', () => {
   test('Connect an agent keeps its body, sheets and scripts, in the frame', () => {
-    const html = renderProxyPage('Acme', { urlKey: 'acme', workspaces: WS, featureFlags: OWNER });
+    const html = renderProxyPage({ urlKey: 'acme', workspaces: WS, featureFlags: OWNER });
     assert.match(html, /<title>Connect an agent · Acme<\/title>/);
     assert.ok(html.includes('id="proxy-generate-btn"'), 'the Agent Prompt stays');
     assert.ok(!html.includes('id="proxy-create-token-form"'), 'LIN-4699: a key is made by hand only in Settings › Agent access');

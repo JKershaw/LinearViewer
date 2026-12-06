@@ -205,7 +205,7 @@ describe('LIN-3491 — validation on the agent purpose', () => {
 });
 
 describe('LIN-3491 — renderProxyPage offers the dispatch pick on the Agent Prompt picker only', () => {
-  const html = renderProxyPage('Acme', { urlKey: 'acme', workspaces: [], featureFlags: { proxy: true } });
+  const html = renderProxyPage({ urlKey: 'acme', workspaces: [], featureFlags: { proxy: true } });
   const OPTION = '<option value="readWriteDispatch">read-write + dispatch</option>';
   const selects = html.match(/<select\b[^>]*>[\s\S]*?<\/select>/g) || [];
   const promptSelect = selects.find((s) => s.includes('id="proxy-scope-select"'));

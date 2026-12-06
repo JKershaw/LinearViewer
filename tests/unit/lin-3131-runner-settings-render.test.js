@@ -19,7 +19,7 @@ import { buildKeyList } from '../../lib/settings-keys.js';
 import { takingWorkBody } from '../../lib/render-settings-workspace.js';
 
 describe('LIN-3846 — the Proxy page links to the key list instead of carrying its own', () => {
-  const html = renderProxyPage('Acme', { urlKey: 'acme', workspaces: [], featureFlags: {} });
+  const html = renderProxyPage({ urlKey: 'acme', workspaces: [], featureFlags: {} });
 
   test('no runner credentials section and no token list container', () => {
     assert.doesNotMatch(html, /id="proxy-runner-credentials"/);

@@ -209,7 +209,7 @@ describe('what the page offers', () => {
   });
 
   test('the Health page carries the group, and an unset retention reads Forever', () => {
-    const html = renderSettingsPage('Alpha', { urlKey: 'alpha', area: 'health', isOwner: false, health: {} });
+    const html = renderSettingsPage({ urlKey: 'alpha', area: 'health', isOwner: false, health: {} });
     assert.match(html, /data-testid="settings-section-trace-retention"/);
     assert.match(html, /Forever/);
   });

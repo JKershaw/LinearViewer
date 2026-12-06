@@ -66,7 +66,7 @@ function escalationKpisPage(ctx) {
 
     try {
       const kpis = await computeWorkspaceEscalationKpis(workspaces, { windowMs: windowDays * 24 * 60 * 60 * 1000, now, targetPerDay }, ctx);
-      res.send(renderEscalationKpisPage(workspace.name, {
+      res.send(renderEscalationKpisPage({
         urlKey: workspace.urlKey,
         workspaces: req.session.workspaces || [],
         featureFlags: await requestFeatureFlags(req),

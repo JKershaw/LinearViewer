@@ -40,7 +40,7 @@ const stats = (overrides = {}) => ({
   ...overrides
 });
 
-const render = (s, extra = {}) => renderWorkspaceKpisPage('Acme', { urlKey: 'acme', workspaces: [{ urlKey: 'acme', name: 'Acme' }], stats: s, ...extra });
+const render = (s, extra = {}) => renderWorkspaceKpisPage({ urlKey: 'acme', workspaces: [{ urlKey: 'acme', name: 'Acme' }], stats: s, ...extra });
 const has = (html, id) => html.includes(`data-testid="${id}"`);
 const valueOf = (html, id) => new RegExp(`data-testid="${id}">([^<]*)<`).exec(html)?.[1];
 

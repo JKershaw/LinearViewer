@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { renderDispatchPage } from '../../lib/render-dispatch.js';
 
 describe('the hooks public/dispatch.js reads are on the rendered page', () => {
-  const html = renderDispatchPage('Acme', { urlKey: 'acme', featureFlags: { runControls: true } });
+  const html = renderDispatchPage({ urlKey: 'acme', featureFlags: { runControls: true } });
 
   test('the Send Prompt section carries data-send-panel once, and holds the prompt textarea', () => {
     assert.equal(html.split('data-send-panel').length - 1, 1, 'one send panel');

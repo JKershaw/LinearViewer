@@ -31,7 +31,7 @@ const VIEWERS = [
 const marked = html => [...html.matchAll(/class="frame-rail__item[^"]*"[^>]*data-place="([^"]+)" aria-current="(page|true)"/g)].map(m => ({ place: m[1], current: m[2] }));
 const backs = html => [...html.matchAll(/data-testid="frame-back">← ([^<]+)</g)].map(m => m[1]);
 
-const settings = (area, over = {}) => renderSettingsPage('Acme', { area, urlKey: 'acme', workspaces: ONE, ...over });
+const settings = (area, over = {}) => renderSettingsPage({ area, urlKey: 'acme', workspaces: ONE, ...over });
 
 for (const viewer of VIEWERS) {
   describe(`Settings in the frame, ${viewer.name}`, () => {

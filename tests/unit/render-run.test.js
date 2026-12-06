@@ -195,14 +195,14 @@ describe('render-run: anchor issue title (LIN-1801)', () => {
     // its title, so the h1 is the title alone, the run id is the line under it, and the tab is `<title> · <Workspace>`.
     assert.match(html, /<h1>Seed task<\/h1>/);
     assert.match(html, /data-testid="session-run-id"[^>]*>Run sess-abc</);
-    assert.match(html, /<title>Seed task · Workspace<\/title>/);
+    assert.match(html, /<title>Seed task · ws-a<\/title>/);
   });
 
   test('an absent anchorIssueTitle still shows the run\'s own task title; no seed-title span, no title suffix', () => {
     const html = renderRunPage({ run: fixtureSession(), urlKey: 'ws-a' }, {});
     assert.ok(!html.includes('data-testid="session-seed-title"'));
     assert.match(html, /<h1>Seed task<\/h1>/, 'the heading takes the loop\'s own issueTitle');
-    assert.match(html, /<title>Seed task · Workspace<\/title>/);
+    assert.match(html, /<title>Seed task · ws-a<\/title>/);
   });
 
   test('anchorIssueTitle equal to session.seedIssue is treated as no title (LIN-783-style regression guard)', () => {
@@ -211,7 +211,7 @@ describe('render-run: anchor issue title (LIN-1801)', () => {
       {}
     );
     assert.ok(!html.includes('data-testid="session-seed-title"'));
-    assert.match(html, /<title>Seed task · Workspace<\/title>/, 'the run\'s own title names the page, not the bare identifier');
+    assert.match(html, /<title>Seed task · ws-a<\/title>/, 'the run\'s own title names the page, not the bare identifier');
   });
 
   test('a hostile anchorIssueTitle is escaped, single-escaped, and cannot break out of the header or <title>', () => {
@@ -227,7 +227,7 @@ describe('render-run: anchor issue title (LIN-1801)', () => {
     );
     assert.match(
       html,
-      /<title>&quot;&gt;&lt;script&gt;alert\(1\)&lt;\/script&gt; &amp; co · Workspace<\/title>/
+      /<title>&quot;&gt;&lt;script&gt;alert\(1\)&lt;\/script&gt; &amp; co · ws-a<\/title>/
     );
   });
 });
@@ -1048,7 +1048,7 @@ describe('render-run: document <title> escaping (LIN-1567)', () => {
     const title = titleOf(html);
     assert.ok(title != null, 'head should contain a <title>');
     assert.ok(!/[<>]/.test(title), `<title> must hold no markup characters (got: ${JSON.stringify(title)})`);
-    assert.equal(title, '&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt; · Workspace');
+    assert.equal(title, '&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt; · ws-a');
   });
 
   test('a hostile sessionId is escaped on the run id line and never reaches the head', () => {
@@ -1065,9 +1065,11 @@ describe('render-run: document <title> escaping (LIN-1567)', () => {
     assert.equal(closes, 1, 'one </title> close tag — a payload must not forge a second');
   });
 
+  // LIN-4759: with no workspace list (these tests render outside a request) the tab names the workspace by its urlKey,
+  // never "Workspace" (lib/workspace-lookup.js workspaceLabel).
   test('the ordinary run title is unchanged (no over-escaping)', () => {
     const html = renderRunPage({ run: titled('Seed task'), urlKey: 'ws-a' }, {});
-    assert.equal(titleOf(html), 'Seed task · Workspace');
+    assert.equal(titleOf(html), 'Seed task · ws-a');
   });
 
   test('the workspace names the tab when the session knows it', () => {
@@ -1077,12 +1079,12 @@ describe('render-run: document <title> escaping (LIN-1567)', () => {
 
   test('an ampersand is escaped once, not twice (double-encoding guard)', () => {
     const html = renderRunPage({ run: titled('Tom & Jerry'), urlKey: 'ws-a' }, {});
-    assert.equal(titleOf(html), 'Tom &amp; Jerry · Workspace');
+    assert.equal(titleOf(html), 'Tom &amp; Jerry · ws-a');
   });
 
   test('a missing session identity degrades to the page\'s own name, not "undefined"', () => {
     const html = renderRunPage({ run: fixtureSession({ seedIssue: null, runId: null, loops: [] }), urlKey: 'ws-a' }, {});
-    assert.equal(titleOf(html), 'Run · Workspace');
+    assert.equal(titleOf(html), 'Run · ws-a');
   });
 });
 

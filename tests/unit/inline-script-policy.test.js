@@ -87,7 +87,7 @@ describe('rendered inline code is covered by APP_CSP', () => {
   });
 
   test('settings page: no model-pricing script (retired with the forms, LIN-3855); every inline script is covered', () => {
-    const html = renderSettingsPage('Acme', {
+    const html = renderSettingsPage({
       urlKey: 'acme', workspaces: [], availableModels: SUGGESTED_MODELS,
     });
     assert.ok(!inlineScriptBodies(html).some(b => b.includes('data-model-price')), 'no pricing script');
@@ -101,7 +101,7 @@ describe('rendered inline code is covered by APP_CSP', () => {
       falseEscalation: { dismissed: 1, answered: 2, total: 3, rate: 1 / 3 },
       unansweredAge: { count: 2, staleCount: 1, maxAgeMs: 90000000, staleThresholdMs: 86400000 },
     };
-    const html = renderEscalationKpisPage('Acme', { urlKey: 'ws', kpis, windowDays: 30 });
+    const html = renderEscalationKpisPage({ urlKey: 'ws', kpis, windowDays: 30 });
     assertCovered('escalation kpis', html);
     assert.match(html, /<select[^>]*data-autosubmit/);
     assert.ok(html.includes('src="/form-behaviours.js"'));

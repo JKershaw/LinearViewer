@@ -27,7 +27,12 @@ test.beforeEach(({ workerUrlKey }) => {
   WORKSPACE_URL = `/workspace/${workerUrlKey}/${MENU_PAGE}`;
 });
 
-const railRows = (page) => page.locator(`${SELECTORS.nav.workspaceMenu} li`);
+// The menu's workspace rows and its one Add row, in order: the Switch and Add lists, as lin-3125-held-connection.spec.js
+// and jira-provider.spec.js read them. LIN-4759 put a Needs reconnecting list between the two, drawn when the account
+// holds workspaces this session cannot open; the specs' sessions share one test account, so it may carry earlier specs'.
+const railRows = (page) => page.locator(
+  `${SELECTORS.nav.workspaceMenu} ul[aria-label="Switch workspace"] li, ${SELECTORS.nav.workspaceMenu} ul[aria-label="Add a workspace"] li`,
+);
 
 test.describe('Workspace Selector', () => {
   test('single workspace shows in selector', async ({ page, seedLocal }) => {

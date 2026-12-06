@@ -19,17 +19,18 @@ import { getProvider } from '../../lib/providers/registry.js';
 import '../../lib/providers/jira/index.js';
 import { callsSurfaceOf } from '../../lib/cost-read-calls.js';
 
-const BASE = { urlKey: 'acme', workspaces: [], currentModel: 'openai/gpt-5.4-mini', availableModels: [] };
+// LIN-4759: the page names the workspace from the session's list (the frame's label), so the list holds it.
+const BASE = { urlKey: 'acme', workspaces: [{ id: 'w-acme', urlKey: 'acme', name: 'Acme' }], currentModel: 'openai/gpt-5.4-mini', availableModels: [] };
 
 describe('renderSettingsPage — AI usage section', () => {
   test('always renders the AI usage section header', () => {
-    const html = renderSettingsPage('Acme', BASE);
+    const html = renderSettingsPage(BASE);
     assert.match(html, /data-testid="settings-section-ai-usage"/);
     assert.match(html, /AI calls/);
   });
 
   test('shows an empty state when no calls are recorded', () => {
-    const html = renderSettingsPage('Acme', { ...BASE, llmStats: { totalCalls: 0 } });
+    const html = renderSettingsPage({ ...BASE, llmStats: { totalCalls: 0 } });
     assert.match(html, /none recorded yet/);
   });
 
@@ -41,7 +42,7 @@ describe('renderSettingsPage — AI usage section', () => {
       { feature: 'recommend', model: 'm', cost: 0.01, totalTokens: 4000, timestamp: at },
       { feature: 'brief', model: 'm', cost: 0.005, totalTokens: 4345, timestamp: at },
     ]);
-    const html = renderSettingsPage('Acme', { ...BASE, llmStats });
+    const html = renderSettingsPage({ ...BASE, llmStats });
     assert.match(html, /\$0\.0350/);          // small total → 4 decimals
     assert.match(html, /12,345/);             // tokens with thousands separator
     assert.match(html, />By feature · recommend</);
@@ -53,7 +54,7 @@ describe('renderSettingsPage — AI usage section', () => {
 
   test('formats totals over $1 with 2 decimals', () => {
     const llmStats = callsSurfaceOf([{ feature: 'recap', model: 'm', cost: 2.5, totalTokens: 0, timestamp: new Date('2026-06-15T20:00:00.000Z') }]);
-    const html = renderSettingsPage('Acme', { ...BASE, llmStats });
+    const html = renderSettingsPage({ ...BASE, llmStats });
     assert.match(html, /\$2\.50/);
   });
 
@@ -64,18 +65,18 @@ describe('renderSettingsPage — AI usage section', () => {
       { feature: 'scan', model: 'm', cost: null, timestamp: at },
       { feature: 'review', model: 'm', cost: null, timestamp: at },
     ]);
-    const html = renderSettingsPage('Acme', { ...BASE, llmStats });
+    const html = renderSettingsPage({ ...BASE, llmStats });
     assert.match(html, /\$0\.0300, 2 not priced/);
     assert.match(html, /2 calls · \$0\.0300, 1 not priced/);
     assert.match(html, /1 call · not priced/);
   });
 
   test('does not throw when llmStats is omitted', () => {
-    assert.doesNotThrow(() => renderSettingsPage('Acme', BASE));
+    assert.doesNotThrow(() => renderSettingsPage(BASE));
   });
 
   test('renders latency rows and the SSE/keepalive caveat when latencyByFeatureModel is populated', () => {
-    const html = renderSettingsPage('Acme', {
+    const html = renderSettingsPage({
       ...BASE,
       llmStats: {
         totalCalls: 3,
@@ -104,11 +105,11 @@ describe('renderSettingsPage — AI usage section', () => {
       totalTokens: 100,
       byFeature: [{ feature: 'recommend', calls: 1, cost: 0.01 }]
     };
-    const htmlAbsent = renderSettingsPage('Acme', { ...BASE, llmStats: base });
+    const htmlAbsent = renderSettingsPage({ ...BASE, llmStats: base });
     assert.doesNotMatch(htmlAbsent, /data-testid="settings-health-latency"|not time-to-first-token/);
     assert.doesNotMatch(htmlAbsent, /end-to-end response time/);
 
-    const htmlEmpty = renderSettingsPage('Acme', { ...BASE, llmStats: { ...base, latencyByFeatureModel: [] } });
+    const htmlEmpty = renderSettingsPage({ ...BASE, llmStats: { ...base, latencyByFeatureModel: [] } });
     assert.doesNotMatch(htmlEmpty, /not time-to-first-token/);
     assert.doesNotMatch(htmlEmpty, /end-to-end response time/);
   });
@@ -118,13 +119,13 @@ describe('renderSettingsPage — provider context disclosure (LIN-2357)', () => 
   const BASIS = 'recommend-path traces only; deterministic prompt generations (prompt template downloads, kind-override recommend, feedback triage) are not traced';
 
   test('renders an empty state when providerContextSummary is omitted', () => {
-    const html = renderSettingsPage('Acme', BASE);
+    const html = renderSettingsPage(BASE);
     assert.match(html, />Provider context</);
     assert.match(html, /no prompt traces recorded yet/);
   });
 
   test('renders an empty state for the empty-constant shape (traces: 0)', () => {
-    const html = renderSettingsPage('Acme', {
+    const html = renderSettingsPage({
       ...BASE,
       providerContextSummary: { traces: 0, untracedContext: 0, divergent: 0, benign: 0, newestUntracedContextAt: null, expectedDisplayName: null, basis: BASIS }
     });
@@ -133,7 +134,7 @@ describe('renderSettingsPage — provider context disclosure (LIN-2357)', () => 
   });
 
   test('a divergent-count render surfaces the divergent number distinctly from benign', () => {
-    const html = renderSettingsPage('Acme', {
+    const html = renderSettingsPage({
       ...BASE,
       providerContextSummary: {
         traces: 10, untracedContext: 3, divergent: 2, benign: 1,
@@ -149,7 +150,7 @@ describe('renderSettingsPage — provider context disclosure (LIN-2357)', () => 
   });
 
   test('a benign-only (Linear) render does not read as an alarm: zero divergent, still states the count', () => {
-    const html = renderSettingsPage('Acme', {
+    const html = renderSettingsPage({
       ...BASE,
       providerContextSummary: {
         traces: 5, untracedContext: 5, divergent: 0, benign: 5,
@@ -163,7 +164,7 @@ describe('renderSettingsPage — provider context disclosure (LIN-2357)', () => 
   });
 
   test('newestUntracedContextAt renders only when untracedContext > 0', () => {
-    const html = renderSettingsPage('Acme', {
+    const html = renderSettingsPage({
       ...BASE,
       providerContextSummary: {
         traces: 4, untracedContext: 0, divergent: 0, benign: 0,
@@ -175,13 +176,13 @@ describe('renderSettingsPage — provider context disclosure (LIN-2357)', () => 
   });
 
   test('does not throw when providerContextSummary is omitted', () => {
-    assert.doesNotThrow(() => renderSettingsPage('Acme', BASE));
+    assert.doesNotThrow(() => renderSettingsPage(BASE));
   });
 });
 
 describe('renderSettingsPage — Providers section (LIN-634)', () => {
   test('always renders the Providers section header', () => {
-    const html = renderSettingsPage('Acme', BASE);
+    const html = renderSettingsPage(BASE);
     assert.match(html, /data-testid="settings-section-providers"/);
     // LIN-3846: sources are labelled as yours (they follow the account, not everyone).
     assert.match(html, /Yours/);
@@ -189,7 +190,7 @@ describe('renderSettingsPage — Providers section (LIN-634)', () => {
   });
 
   test('renders a row per binding with displayName, scope, masked token and remove/refresh forms', () => {
-    const html = renderSettingsPage('Acme', {
+    const html = renderSettingsPage({
       ...BASE,
       providerBindings: [
         { provider: 'linear', scope: 'org-123', displayName: 'Linear', token: 'lin_api_secret9999', active: true },
@@ -210,7 +211,7 @@ describe('renderSettingsPage — Providers section (LIN-634)', () => {
   });
 
   test('marks only the active binding', () => {
-    const html = renderSettingsPage('Acme', {
+    const html = renderSettingsPage({
       ...BASE,
       providerBindings: [
         { provider: 'linear', scope: 'org-1', displayName: 'Linear', token: 'aaaabbbb', active: true },
@@ -222,7 +223,7 @@ describe('renderSettingsPage — Providers section (LIN-634)', () => {
   });
 
   test('offers a "make active" switch on inactive bindings only (LIN-717)', () => {
-    const html = renderSettingsPage('Acme', {
+    const html = renderSettingsPage({
       ...BASE,
       providerBindings: [
         { provider: 'linear', scope: 'org-1', displayName: 'Linear', token: 'aaaabbbb', active: true },
@@ -240,7 +241,7 @@ describe('renderSettingsPage — Providers section (LIN-634)', () => {
   });
 
   test('no "make active" switch when the only binding is already active (LIN-717)', () => {
-    const html = renderSettingsPage('Acme', {
+    const html = renderSettingsPage({
       ...BASE,
       providerBindings: [
         { provider: 'linear', scope: 'org-1', displayName: 'Linear', token: 'aaaabbbb', active: true },
@@ -250,7 +251,7 @@ describe('renderSettingsPage — Providers section (LIN-634)', () => {
   });
 
   test('renders local token as a partition-key label, not a masked secret', () => {
-    const html = renderSettingsPage('Acme', {
+    const html = renderSettingsPage({
       ...BASE,
       providerBindings: [
         { provider: 'local', scope: 'notes-abcd', displayName: 'Local', token: 'notes-abcd', active: true },
@@ -261,13 +262,13 @@ describe('renderSettingsPage — Providers section (LIN-634)', () => {
   });
 
   test('offers a working add affordance for GitHub (unblocked, LIN-541)', () => {
-    const html = renderSettingsPage('Acme', BASE);
+    const html = renderSettingsPage(BASE);
     assert.match(html, /data-testid="settings-provider-add-github"/);
     assert.doesNotMatch(html, /blocked on LIN-541/);
   });
 
   test('offers exactly one way to add GitHub (LIN-4696: a repository issues, no second GitHub row)', () => {
-    const html = renderSettingsPage('Acme', { ...BASE, githubEnabled: true });
+    const html = renderSettingsPage({ ...BASE, githubEnabled: true });
     const githubRows = [...html.matchAll(/data-testid="(settings-provider-add-github[^"]*)"/g)].map(m => m[1]);
     assert.deepStrictEqual(githubRows, ['settings-provider-add-github']);
     const addRows = [...html.matchAll(/data-testid="settings-provider-add-(?!hint-|btn)([a-z-]+)"/g)].map(m => m[1]);
@@ -275,7 +276,7 @@ describe('renderSettingsPage — Providers section (LIN-634)', () => {
   });
 
   test('offers a working add affordance for Jira (unblocked, LIN-1885)', () => {
-    const html = renderSettingsPage('Acme', BASE);
+    const html = renderSettingsPage(BASE);
     assert.match(html, /data-testid="settings-provider-add-jira"/);
     assert.match(html, /<span class="settings-row-label">Jira</);
   });
@@ -292,7 +293,7 @@ describe('renderSettingsPage — Providers section (LIN-634)', () => {
     const jiraDisplayName = getProvider('jira')?.ui?.displayName || 'jira';
     assert.equal(jiraDisplayName, 'Jira', 'sanity: the real provider must actually override ui.displayName');
 
-    const html = renderSettingsPage('Acme', {
+    const html = renderSettingsPage({
       ...BASE,
       providerBindings: [
         { provider: 'jira', scope: 'https://acme.atlassian.net', displayName: jiraDisplayName, token: 'fake_jira_api_token1234', active: true },
@@ -305,13 +306,13 @@ describe('renderSettingsPage — Providers section (LIN-634)', () => {
   test('GitHub add affordances default to enabled when githubEnabled is omitted (LIN-761)', () => {
     // Backward-compatible default: omitting the flag keeps the live add buttons,
     // so existing callers/output are unchanged.
-    const html = renderSettingsPage('Acme', BASE);
+    const html = renderSettingsPage(BASE);
     assert.match(html, /settings-provider-add-btn/);
     assert.doesNotMatch(html, /GitHub is not configured on this server/);
   });
 
   test('lists no GitHub add row when githubEnabled is false, and says nothing about it (LIN-761, LIN-3890 outcome 1)', () => {
-    const html = renderSettingsPage('Acme', { ...BASE, githubEnabled: false });
+    const html = renderSettingsPage({ ...BASE, githubEnabled: false });
     // Sources lists only what this server can add (LIN-3890): an unconfigured GitHub row is absent,
     // not a blocked row. Jira's Basic row is not gated by the GitHub config flag, so it stays listed.
     assert.doesNotMatch(html, /data-testid="settings-provider-add-github[^"]*"/);
@@ -322,7 +323,7 @@ describe('renderSettingsPage — Providers section (LIN-634)', () => {
   });
 
   test('keeps the GitHub add affordances live when githubEnabled is true (LIN-761)', () => {
-    const html = renderSettingsPage('Acme', { ...BASE, githubEnabled: true });
+    const html = renderSettingsPage({ ...BASE, githubEnabled: true });
     assert.match(html, /data-testid="settings-provider-add-github"/);
     assert.match(html, /settings-provider-add-btn/);
     assert.doesNotMatch(html, /GitHub is not configured on this server/);
@@ -332,13 +333,13 @@ describe('renderSettingsPage — Providers section (LIN-634)', () => {
   // workspace (`createsWorkspace`), so it has no row here; no row offers "as a new workspace"; one row points to Add a
   // workspace for that. The GitHub and Jira rows still bind onto this workspace.
   test('lists no Linear row: its add makes a separate workspace, which is Add a workspace\'s job (LIN-4705)', () => {
-    const html = renderSettingsPage('Acme', { ...BASE, githubEnabled: true, jiraOAuthEnabled: true });
+    const html = renderSettingsPage({ ...BASE, githubEnabled: true, jiraOAuthEnabled: true });
     assert.doesNotMatch(html, /settings-provider-add-linear/);
     assert.doesNotMatch(html, /connects another Linear organization/);
   });
 
   test('no row offers a new workspace: no new-workspace verb, no tracker sign-in start (LIN-4705)', () => {
-    const html = renderSettingsPage('Acme', { ...BASE, githubEnabled: true, jiraOAuthEnabled: true });
+    const html = renderSettingsPage({ ...BASE, githubEnabled: true, jiraOAuthEnabled: true });
     assert.doesNotMatch(html, /settings-provider-new-workspace-/);
     assert.doesNotMatch(html, /as a new workspace/);
     assert.doesNotMatch(html, /\/auth\/(linear|github|jira)/);
@@ -346,13 +347,13 @@ describe('renderSettingsPage — Providers section (LIN-634)', () => {
   });
 
   test('the add group says what it adds to, and points to Add a workspace for the other act (LIN-4705)', () => {
-    const html = renderSettingsPage('Acme', { ...BASE, githubEnabled: true });
+    const html = renderSettingsPage({ ...BASE, githubEnabled: true });
     assert.match(html, /data-testid="settings-section-providers-add-title">Add a tracker to Acme</);
     assert.match(html, /<a class="settings-row settings-row-drill" href="\/account#add-workspace" data-testid="settings-new-workspace-link">\s*<span class="settings-row-label">To make a new workspace instead<\/span>\s*<span class="settings-row-value">Add workspace<\/span>/);
   });
 
   test('the GitHub and Jira rows still bind onto this workspace, each with the one hint (LIN-2803, LIN-4705)', () => {
-    const html = renderSettingsPage('Acme', { ...BASE, githubEnabled: true, jiraOAuthEnabled: true });
+    const html = renderSettingsPage({ ...BASE, githubEnabled: true, jiraOAuthEnabled: true });
     assert.match(html, /data-testid="settings-provider-add-github"/);
     assert.match(html, /data-testid="settings-provider-add-jira"/);
     assert.match(html, /data-testid="settings-provider-add-btn-jira-basic"/);
@@ -364,18 +365,18 @@ describe('renderSettingsPage — Providers section (LIN-634)', () => {
   });
 
   test('a blocked GitHub row still renders no hint at all (early return)', () => {
-    const html = renderSettingsPage('Acme', { ...BASE, githubEnabled: false });
+    const html = renderSettingsPage({ ...BASE, githubEnabled: false });
     assert.doesNotMatch(html, /data-testid="settings-provider-add-hint-github"/);
   });
 
   test('shows an empty state when there are no bindings', () => {
-    const html = renderSettingsPage('Acme', { ...BASE, providerBindings: [] });
+    const html = renderSettingsPage({ ...BASE, providerBindings: [] });
     assert.match(html, /settings-provider-empty/);
     assert.match(html, /none yet/);
   });
 
   test('renders a provider notice when supplied (and escapes it)', () => {
-    const html = renderSettingsPage('Acme', {
+    const html = renderSettingsPage({
       ...BASE,
       providerNotice: { type: 'fail', text: 'linear credentials failed validation.' },
     });
@@ -389,7 +390,7 @@ describe('renderSettingsPage — Providers section (LIN-634)', () => {
   // second, distinct testid so both can coexist without ambiguity when the
   // just-added binding is also the page's one inactive row.
   test('a notice with `activate` renders the reused switch form (LIN-2803)', () => {
-    const html = renderSettingsPage('Acme', {
+    const html = renderSettingsPage({
       ...BASE,
       providerNotice: {
         type: 'ok',
@@ -407,7 +408,7 @@ describe('renderSettingsPage — Providers section (LIN-634)', () => {
   });
 
   test('a notice with no `activate` renders no activate form at all (LIN-2803 — e.g. a Linear-sourced flash)', () => {
-    const html = renderSettingsPage('Acme', {
+    const html = renderSettingsPage({
       ...BASE,
       providerNotice: { type: 'ok', text: 'linear credentials are valid.' },
     });
@@ -416,7 +417,7 @@ describe('renderSettingsPage — Providers section (LIN-634)', () => {
   });
 
   test('provider action forms are not feature-toggle forms (no XHR interception)', () => {
-    const html = renderSettingsPage('Acme', {
+    const html = renderSettingsPage({
       ...BASE,
       providerBindings: [
         { provider: 'linear', scope: 'org-1', displayName: 'Linear', token: 'aaaabbbb', active: true },
@@ -434,13 +435,13 @@ describe('renderSettingsPage — Providers section (LIN-634)', () => {
 
 describe('renderSettingsPage — Dispatch presets section (LIN-1391 S7)', () => {
   test('shows an empty state when there are no saved presets', () => {
-    const html = renderSettingsPage('Acme', BASE);
+    const html = renderSettingsPage(BASE);
     assert.match(html, /data-testid="dispatch-presets-empty"/);
     assert.match(html, />No saved presets yet</);
   });
 
   test('renders one row per saved preset, populated from its name/config', () => {
-    const html = renderSettingsPage('Acme', {
+    const html = renderSettingsPage({
       ...BASE,
       dispatchPresets: [
         { id: 'p1', name: 'Claude preset', config: { model: 'anthropic/claude-opus-4.8', harness: 'claude-code' } },
@@ -471,7 +472,7 @@ describe('renderSettingsPage — Dispatch presets section (LIN-1391 S7)', () => 
   // its config row, or the value the client posted and the store accepted
   // is invisible on reload.
   test('renders a preset\'s stored top-level effort (LIN-2616)', () => {
-    const html = renderSettingsPage('Acme', {
+    const html = renderSettingsPage({
       ...BASE,
       dispatchPresets: [{ id: 'p1', name: 'Effort preset', config: { model: 'm1', effort: 'high' } }]
     });
@@ -481,7 +482,7 @@ describe('renderSettingsPage — Dispatch presets section (LIN-1391 S7)', () => 
   });
 
   test('a preset with no stored effort renders the top-level effort input blank (LIN-2616)', () => {
-    const html = renderSettingsPage('Acme', {
+    const html = renderSettingsPage({
       ...BASE,
       dispatchPresets: [{ id: 'p1', name: 'No effort', config: { model: 'm1' } }]
     });
@@ -491,7 +492,7 @@ describe('renderSettingsPage — Dispatch presets section (LIN-1391 S7)', () => 
   });
 
   test('a preset with a blank harness does NOT pre-select claude-code — blank must stay meaningfully blank', () => {
-    const html = renderSettingsPage('Acme', {
+    const html = renderSettingsPage({
       ...BASE,
       dispatchPresets: [{ id: 'p1', name: 'Blank harness preset', config: { model: 'anthropic/claude-opus-4.8' } }]
     });
@@ -503,7 +504,7 @@ describe('renderSettingsPage — Dispatch presets section (LIN-1391 S7)', () => 
   });
 
   test('the "new preset" row never pre-selects claude-code either (LIN-1111 hazard applies here too)', () => {
-    const html = renderSettingsPage('Acme', BASE);
+    const html = renderSettingsPage(BASE);
     const rowStart = html.indexOf('data-testid="dispatch-preset-new-row"');
     assert.ok(rowStart > -1, 'expected a new-preset config row');
     const row = html.slice(rowStart, rowStart + 8000);
@@ -515,7 +516,7 @@ describe('renderSettingsPage — Dispatch presets section (LIN-1391 S7)', () => 
   // preset row builds its own harness-scoped option set the same way a
   // dispatch-defaults row does.
   test('each preset config row builds its own harness-aware model option set (LIN-1282)', () => {
-    const html = renderSettingsPage('Acme', {
+    const html = renderSettingsPage({
       ...BASE,
       dispatchPresets: [{ id: 'p1', name: 'Claude preset', config: { harness: 'claude-code' } }]
     });
@@ -529,19 +530,19 @@ describe('renderSettingsPage — Dispatch presets section (LIN-1391 S7)', () => 
   });
 
   test('loads /settings.js so the preset CRUD handlers are wired', () => {
-    const html = renderSettingsPage('Acme', BASE);
+    const html = renderSettingsPage(BASE);
     assert.match(html, /<script src="\/settings\.js">/);
   });
 
   test('does not throw when dispatchPresets is omitted', () => {
-    assert.doesNotThrow(() => renderSettingsPage('Acme', BASE));
+    assert.doesNotThrow(() => renderSettingsPage(BASE));
   });
 });
 
 describe('renderSettingsPage — areas and their groups (LIN-3846, replaces the LIN-1399 User/Workspace split)', () => {
   // Where a control lives is per area now: a page per area, grouped in the sidebar as the
   // workspace and "You". The sidebar is on every page.
-  const page = (area, extra = {}) => renderSettingsPage('Acme', { ...BASE, area, ...extra });
+  const page = (area, extra = {}) => renderSettingsPage({ ...BASE, area, ...extra });
 
   test('the sidebar lists every area in two groups on every page (the workspace group is titled with its name, LIN-3890)', () => {
     const html = page('account');
@@ -589,14 +590,14 @@ describe('renderSettingsPage — areas and their groups (LIN-3846, replaces the 
   // sibling of Dispatch defaults, not nested inside it").
 
   test('does not invent a Theme control on the settings page', () => {
-    const html = renderSettingsPage('Acme', BASE);
+    const html = renderSettingsPage(BASE);
     assert.doesNotMatch(html, /data-testid="settings-(section|toggle)-theme"/i);
   });
 });
 
 describe('renderSettingsPage — OpenRouter unattended-use consent (LIN-2412)', () => {
   test('oauth + no consent: shows the not-enabled status and an enable form posting to /auth/openrouter/consent, plus the blast-radius notice', () => {
-    const html = renderSettingsPage('Acme', { ...BASE, openRouterSource: 'oauth', openRouterConsentedAt: null });
+    const html = renderSettingsPage({ ...BASE, openRouterSource: 'oauth', openRouterConsentedAt: null });
     assert.match(html, /data-testid="settings-openrouter-consent-status"[^>]*>○ off/);
     assert.match(html, /action="\/auth\/openrouter\/consent" method="POST"/);
     assert.match(html, /data-testid="settings-openrouter-consent-grant"/);
@@ -605,7 +606,7 @@ describe('renderSettingsPage — OpenRouter unattended-use consent (LIN-2412)', 
   });
 
   test('oauth + granted consent: shows the enabled status, no grant form, connection status locator stays single-match', () => {
-    const html = renderSettingsPage('Acme', { ...BASE, openRouterSource: 'oauth', openRouterConsentedAt: '2026-08-01T00:00:00.000Z' });
+    const html = renderSettingsPage({ ...BASE, openRouterSource: 'oauth', openRouterConsentedAt: '2026-08-01T00:00:00.000Z' });
     assert.match(html, /data-testid="settings-openrouter-consent-status"[^>]*>● on/);
     assert.doesNotMatch(html, /data-testid="settings-openrouter-consent-grant"/);
     // openrouter-auth.spec.js locates the connection status by its test id alone — the consent
@@ -615,7 +616,7 @@ describe('renderSettingsPage — OpenRouter unattended-use consent (LIN-2412)', 
   });
 
   test('LIN-3846: granted consent can be turned off without disconnecting, and says what reads it', () => {
-    const html = renderSettingsPage('Acme', { ...BASE, openRouterSource: 'oauth', openRouterConsentedAt: '2026-10-01T00:00:00.000Z' });
+    const html = renderSettingsPage({ ...BASE, openRouterSource: 'oauth', openRouterConsentedAt: '2026-10-01T00:00:00.000Z' });
     assert.match(html, /action="\/auth\/openrouter\/consent\/clear" method="POST"/);
     assert.match(html, /data-testid="settings-openrouter-consent-clear"/);
     assert.match(html, /15-minute observer pass/);
@@ -624,19 +625,19 @@ describe('renderSettingsPage — OpenRouter unattended-use consent (LIN-2412)', 
   });
 
   test('LIN-3846: not-yet-granted consent offers the grant, not the clear', () => {
-    const html = renderSettingsPage('Acme', { ...BASE, openRouterSource: 'oauth' });
+    const html = renderSettingsPage({ ...BASE, openRouterSource: 'oauth' });
     assert.doesNotMatch(html, /consent\/clear/);
   });
 
   test('LIN-3846: the free tier says the limit is on new runs, resets at midnight UTC, and prompts are not limited (one line, LIN-3890 outcome 5)', () => {
-    const html = renderSettingsPage('Acme', { ...BASE, openRouterSource: 'free' });
+    const html = renderSettingsPage({ ...BASE, openRouterSource: 'free' });
     assert.match(html, /limit on new runs/);
     assert.match(html, /reset at midnight UTC/);
     assert.match(html, /Prompts are not limited/);
   });
 
   test('not connected: connect link is present alongside the blast-radius notice (no consent grant form — there is no key yet)', () => {
-    const html = renderSettingsPage('Acme', { ...BASE, openRouterSource: null });
+    const html = renderSettingsPage({ ...BASE, openRouterSource: null });
     assert.match(html, /data-testid="settings-openrouter-connect"/);
     assert.match(html, /data-testid="settings-openrouter-consent-notice"/);
     assert.doesNotMatch(html, /data-testid="settings-openrouter-consent-grant"/);
@@ -644,13 +645,13 @@ describe('renderSettingsPage — OpenRouter unattended-use consent (LIN-2412)', 
   });
 
   test('free tier: connect-for-unlimited link is present alongside the blast-radius notice', () => {
-    const html = renderSettingsPage('Acme', { ...BASE, openRouterSource: 'free' });
+    const html = renderSettingsPage({ ...BASE, openRouterSource: 'free' });
     assert.match(html, /connect for unlimited/);
     assert.match(html, /data-testid="settings-openrouter-consent-notice"/);
   });
 
   test('free tier: the usage slot is the runs-per-day allowance, not a daily prompt quota (LIN-3239)', () => {
-    const html = renderSettingsPage('Acme', { ...BASE, openRouterSource: 'free' });
+    const html = renderSettingsPage({ ...BASE, openRouterSource: 'free' });
     // The attribute path is kept (app.js fills it); only the content changed.
     assert.match(html, /data-free-tier-status/);
     assert.match(html, /data-free-tier-usage/);
@@ -659,21 +660,21 @@ describe('renderSettingsPage — OpenRouter unattended-use consent (LIN-2412)', 
   });
 
   test('env source: no consent affordance and no blast-radius notice — there is no per-account durable key to consent for', () => {
-    const html = renderSettingsPage('Acme', { ...BASE, openRouterSource: 'env' });
+    const html = renderSettingsPage({ ...BASE, openRouterSource: 'env' });
     assert.doesNotMatch(html, /data-testid="settings-openrouter-consent-status"/);
     assert.doesNotMatch(html, /data-testid="settings-openrouter-consent-grant"/);
     assert.doesNotMatch(html, /data-testid="settings-openrouter-consent-notice"/);
   });
 
   test('defaults to off when openRouterConsentedAt is omitted entirely (a caller that forgets to thread it fails closed, never silently "on")', () => {
-    const html = renderSettingsPage('Acme', { ...BASE, openRouterSource: 'oauth' });
+    const html = renderSettingsPage({ ...BASE, openRouterSource: 'oauth' });
     assert.match(html, /○ off/);
   });
 });
 
 describe('renderSettingsPage — Dispatch preset per-kind (byKind) overrides (LIN-1400)', () => {
   test('the top-level config row is wrapped in a scoping marker distinct from per-kind rows', () => {
-    const html = renderSettingsPage('Acme', {
+    const html = renderSettingsPage({
       ...BASE,
       dispatchPresets: [{ id: 'p1', name: 'Blend', config: { model: 'top-model' } }]
     });
@@ -681,7 +682,7 @@ describe('renderSettingsPage — Dispatch preset per-kind (byKind) overrides (LI
   });
 
   test('a preset with no byKind renders a collapsed (closed) per-kind block', () => {
-    const html = renderSettingsPage('Acme', {
+    const html = renderSettingsPage({
       ...BASE,
       dispatchPresets: [{ id: 'p1', name: 'No blend', config: { model: 'top-model' } }]
     });
@@ -689,7 +690,7 @@ describe('renderSettingsPage — Dispatch preset per-kind (byKind) overrides (LI
   });
 
   test('a preset with a byKind entry renders per-kind rows pre-filled and auto-opens the <details>', () => {
-    const html = renderSettingsPage('Acme', {
+    const html = renderSettingsPage({
       ...BASE,
       dispatchPresets: [{
         id: 'p1',
@@ -706,7 +707,7 @@ describe('renderSettingsPage — Dispatch preset per-kind (byKind) overrides (LI
   });
 
   test('per-kind field names are namespaced distinctly from the top-level row', () => {
-    const html = renderSettingsPage('Acme', {
+    const html = renderSettingsPage({
       ...BASE,
       dispatchPresets: [{
         id: 'p1',
@@ -720,7 +721,7 @@ describe('renderSettingsPage — Dispatch preset per-kind (byKind) overrides (LI
   });
 
   test('the "new preset" create block also renders a (collapsed, empty) per-kind editor', () => {
-    const html = renderSettingsPage('Acme', BASE);
+    const html = renderSettingsPage(BASE);
     const rowStart = html.indexOf('data-testid="dispatch-preset-new-row"');
     assert.ok(rowStart > -1);
     assert.match(html, /name="newDispatchPreset__kind__review__Model"/);
@@ -730,7 +731,7 @@ describe('renderSettingsPage — Dispatch preset per-kind (byKind) overrides (LI
   // LIN-2616 (L5) — per-kind preset rows get an effort input too, following
   // the same replace-vs-preserve (LIN-1400) byKind shape.
   test('a preset byKind entry populates the per-kind effort input (LIN-2616)', () => {
-    const html = renderSettingsPage('Acme', {
+    const html = renderSettingsPage({
       ...BASE,
       dispatchPresets: [{
         id: 'p1',
@@ -745,7 +746,7 @@ describe('renderSettingsPage — Dispatch preset per-kind (byKind) overrides (LI
   // effort-only byKind entry (no model/harness) must still auto-open the
   // per-kind <details>, mirroring the workspace-wide-section widening above.
   test('auto-opens the per-kind <details> when the only byKind override is an effort (LIN-2616)', () => {
-    const html = renderSettingsPage('Acme', {
+    const html = renderSettingsPage({
       ...BASE,
       dispatchPresets: [{
         id: 'p1',

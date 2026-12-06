@@ -492,7 +492,7 @@ describe('LIN-1887 F3.3 — the selectors refuse to guess, in BOTH copies', () =
 // ---------------------------------------------------------------------------
 
 describe('LIN-1887 Step 9 — the OAuth flow is reachable from Settings', () => {
-  const render = (opts) => renderSettingsPage('Acme', { urlKey: 'acme', providerBindings: [], ...opts });
+  const render = (opts) => renderSettingsPage({ urlKey: 'acme', providerBindings: [], ...opts });
 
   test('the Jira row offers an explicit CHOICE of auth shape (D5), each carrying its authType', () => {
     const html = render({ jiraOAuthEnabled: true });

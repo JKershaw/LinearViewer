@@ -38,13 +38,13 @@ const readout = await computeEffortReadout({ urlKey: 'acme', requestSource: NO_R
 
 /** Each Tools page, by its key in lib/places.js, and how to render it for a viewer's flags. */
 const PAGES = [
-  { key: 'dispatch', render: o => renderDispatchPage('Acme', o) },
-  { key: 'kpis', render: o => renderWorkspaceKpisPage('Acme', { ...o, stats: KPI_STATS }) },
-  { key: 'escalation', render: o => renderEscalationKpisPage('Acme', { ...o, kpis: ESCALATION, windowDays: 30, generatedAt: ASOF }) },
-  { key: 'effort', render: o => renderEffortReadoutPage('Acme', { ...o, readout, generatedAt: ASOF }) },
-  { key: 'prompts', render: o => renderPromptsPage('Acme', o) },
-  { key: 'custom-prompts', render: o => renderCustomPromptsPage('Acme', { ...o, customPrompts: [] }) },
-  { key: 'audit', render: o => renderAuditPage('Acme', o) },
+  { key: 'dispatch', render: o => renderDispatchPage(o) },
+  { key: 'kpis', render: o => renderWorkspaceKpisPage({ ...o, stats: KPI_STATS }) },
+  { key: 'escalation', render: o => renderEscalationKpisPage({ ...o, kpis: ESCALATION, windowDays: 30, generatedAt: ASOF }) },
+  { key: 'effort', render: o => renderEffortReadoutPage({ ...o, readout, generatedAt: ASOF }) },
+  { key: 'prompts', render: o => renderPromptsPage(o) },
+  { key: 'custom-prompts', render: o => renderCustomPromptsPage({ ...o, customPrompts: [] }) },
+  { key: 'audit', render: o => renderAuditPage(o) },
 ];
 
 const VIEWERS = [
