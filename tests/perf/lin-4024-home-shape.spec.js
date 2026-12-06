@@ -188,7 +188,8 @@ test('the state build and the open-ruling reduction are timed on this shape', as
   await expect(page.locator('.running-section')).toBeVisible();
 
   const renderStart = Date.now();
-  const render = await page.request.get(`/workspace/${URL_KEY}/`);
+  // LIN-4707: a bare GET is the tracker-free shell; the state build this witness times is the full page.
+  const render = await page.request.get(`/workspace/${URL_KEY}/?load=full`);
   const renderMs = Date.now() - renderStart;
   const reductionStart = Date.now();
   const rulings = await page.request.get(`/workspace/${URL_KEY}/api/dashboard/rulings`);

@@ -43,10 +43,11 @@ test('search on 3,000 tasks finds done work and other projects, inside Home\'s r
   await expect(page.locator(SELECTORS.search.result)).toHaveCount(1);
   await expect(page.locator(SELECTORS.search.resultFor('SHAPE-2961'))).toContainText('Project 21');
 
-  // Warm both paths once, then time them on the same server and the same workspace.
-  await page.request.get(`/workspace/${urlKey}/`);
+  // Warm both paths once, then time them on the same server and the same workspace. LIN-4707: a bare Home GET is the
+  // tracker-free shell, so Home's render budget is the full page (`?load=full`), the one that builds the state.
+  await page.request.get(`/workspace/${urlKey}/?load=full`);
   await page.request.get(`/workspace/${urlKey}/search?q=task`);
-  const home = await medianMs(page, `/workspace/${urlKey}/`);
+  const home = await medianMs(page, `/workspace/${urlKey}/?load=full`);
   const search = await medianMs(page, `/workspace/${urlKey}/search?q=task`);
   console.log(`LIN-4562 measure: ${TASKS} tasks, median over ${SAMPLES}: home ${home} ms, search ("task", every open and done task matches) ${search} ms`);
   expect(search, `search ${search} ms against Home ${home} ms`).toBeLessThanOrEqual(Math.ceil(home * 1.2) + 25);

@@ -11,6 +11,9 @@
  * in <1ms, leaving ~999ms of silence between polls (well above the 500ms
  * networkidle threshold).
  *
+ * LIN-4707: the page fixture's goto and reload also wait for Home's fill to settle (settleHomeFill below), so a spec
+ * reads the filled page; keepHomeShell(page) opts out.
+ *
  * Usage: replace `import { test, expect } from '@playwright/test'` with
  *        `import { test, expect } from '../fixtures/test-base.js'`
  */
@@ -22,6 +25,31 @@ export { expect };
 
 // Upper bound on the teardown wait for a page's unanswered writes (LIN-3798).
 const PENDING_WRITE_DRAIN_MS = 5000;
+
+// LIN-4707: Home answers with its shell and fills the tracker-drawn sections from a second read after load
+// (`<main data-home-fill="pending">` until it lands; public/app.js initHomeFill). A spec that reads Home's rows right
+// after a navigation means the page as it is once filled, so the page fixture's goto and reload wait for the fill to
+// settle (done or failed). A spec that looks at the shell itself opts out with keepHomeShell(page).
+const KEEP_HOME_SHELL = Symbol('keepHomeShell');
+const HOME_FILL_WAIT_MS = 20000;
+
+/** LIN-4707: this page's navigations return as soon as the document loads, with Home's fill left to the spec. */
+export function keepHomeShell(page) {
+  page[KEEP_HOME_SHELL] = true;
+}
+
+async function settleHomeFill(page) {
+  if (page[KEEP_HOME_SHELL]) return;
+  try {
+    await page.waitForFunction(
+      () => document.querySelector('main[data-home-fill]')?.dataset.homeFill !== 'pending',
+      null,
+      { timeout: HOME_FILL_WAIT_MS },
+    );
+  } catch {
+    // A navigation away (the fill's own, to the page the sign-in ladder meant) or a closed page: nothing left to wait for.
+  }
+}
 
 export const test = base.extend({
   // ── Per-worker urlKey seam (LIN-625 S1) ──────────────────────────────────
@@ -85,6 +113,16 @@ export const test = base.extend({
       if (request.method() === 'GET' || request.method() === 'HEAD') return;
       pendingWrites.push(request.response().catch(() => null));
     });
+
+    // LIN-4707: a navigation to Home returns once its fill has settled (see settleHomeFill).
+    for (const method of ['goto', 'reload']) {
+      const navigate = page[method].bind(page);
+      page[method] = async (...args) => {
+        const response = await navigate(...args);
+        await settleHomeFill(page);
+        return response;
+      };
+    }
 
     await use(page);
 

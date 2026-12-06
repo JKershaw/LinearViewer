@@ -275,3 +275,48 @@ describe('LIN-4532: the live Waiting refresh draws question cards (finding-dca7a
     assert.deepEqual(questionIdsOn(body), ['q-flight'], 'the in-flight card is not taken out from under its answer');
   });
 });
+
+// LIN-4707: Home's shell draws a card's task line from the held task facts, which may be cold (the identifier alone). The fill's
+// merge (refreshWaitingCards) redraws each card the page and the server agree on from the full page's copy, unless the one
+// keep-a-card rule holds it.
+describe('the fill redraws untouched cards with the full page\'s task line (LIN-4707)', () => {
+  const titled = (identifier, title) => ({ ...row(identifier), title });
+  const sectionOf = (rows) => renderWaitingSection({ rows: [], questions: rows }, { urlKey: 'ws', owner: true });
+  async function fillWorld(rows) {
+    const dom = createFakeDom();
+    const { document } = dom;
+    dom.parse(sectionOf(rows), document.body);
+    const m = await import(`../../public/waiting-merge.js?world=${instance += 1}`);
+    return { document, body: document.querySelector('.waiting-body'), refreshWaitingCards: m.refreshWaitingCards };
+  }
+  const taskLine = (body, identifier) => wrapperFor(body, identifier).querySelector('[data-testid="question-record-card-task"]').textContent;
+
+  test('a card the shell drew by identifier alone takes its title from the fill', async () => {
+    // Witness: refreshWaitingCards only merging (no redraw of agreed cards) → the title never arrives.
+    const { body, refreshWaitingCards } = await fillWorld([row('LIN-1')]);
+    assert.doesNotMatch(taskLine(body, 'LIN-1'), /The real title/);
+    refreshWaitingCards(body, sectionOf([titled('LIN-1', 'The real title')]));
+    assert.match(taskLine(body, 'LIN-1'), /The real title/);
+    assert.equal(wrappersOf(body).length, 1);
+  });
+
+  test('a card the reader is typing in keeps its node, its words and its focus, title or not', async () => {
+    // Witness: drop the holdsCard check from refreshWaitingCards → the textarea is replaced and the words are gone.
+    const { document, body, refreshWaitingCards } = await fillWorld([row('LIN-1')]);
+    const textarea = body.querySelector('[data-testid="question-record-card-input"]');
+    textarea.value = 'half a sentence';
+    document.activeElement = textarea;
+    refreshWaitingCards(body, sectionOf([titled('LIN-1', 'The real title')]));
+    assert.equal(body.querySelector('[data-testid="question-record-card-input"]'), textarea);
+    assert.equal(textarea.value, 'half a sentence');
+    assert.equal(document.activeElement, textarea);
+  });
+
+  test('it still merges: a card the full page adds arrives, one it no longer lists leaves', async () => {
+    const { body, refreshWaitingCards } = await fillWorld([row('LIN-1')]);
+    const result = refreshWaitingCards(body, sectionOf([titled('LIN-2', 'Second')]));
+    assert.deepEqual(idsOf(body), ['LIN-2']);
+    assert.deepEqual(result.removed, ['q-LIN-1']);
+    assert.equal(result.count, 1);
+  });
+});

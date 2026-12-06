@@ -103,3 +103,31 @@ export function mergeWaitingCards(body, freshHtml) {
   });
   return { count: wrappersIn(body).length, removed };
 }
+
+/**
+ * LIN-4707: the fill's merge. Merges as mergeWaitingCards does, then redraws each card the page and the server agree on from the
+ * server's copy, unless the one keep-a-card rule holds it (typed words, a chosen option, focus, an answer in flight, settled).
+ * Home's shell draws a card's task line from the held task facts, which may be cold (the identifier alone); the full page's
+ * copy names the task, so an untouched card takes its title and a card the reader is in keeps what they typed.
+ * @param {Element|null} body - the live `.waiting-body`
+ * @param {string} freshHtml - the full page's Waiting section markup
+ * @returns {{count: number, removed: string[]}}
+ */
+export function refreshWaitingCards(body, freshHtml) {
+  const merged = mergeWaitingCards(body, freshHtml);
+  if (!body) return merged;
+  const template = body.ownerDocument.createElement('template');
+  template.innerHTML = freshHtml || '';
+  const fresh = new Map();
+  for (const el of template.content ? template.content.querySelectorAll(`.${WRAPPER}`) : []) {
+    const key = wrapperKeyOf(el);
+    if (key && !fresh.has(key)) fresh.set(key, el);
+  }
+  for (const wrapper of wrappersIn(body)) {
+    const next = fresh.get(wrapperKeyOf(wrapper));
+    if (!next || next === wrapper || holdsCard(wrapper.querySelector(CARD))) continue;
+    if (next.innerHTML === wrapper.innerHTML) continue;
+    wrapper.replaceWith(next);
+  }
+  return { ...merged, count: wrappersIn(body).length };
+}

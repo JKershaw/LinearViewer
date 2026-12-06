@@ -9,9 +9,9 @@ Area notes for `front-end-browser` in the registry. Format and rules: README.md.
   is the pattern; a running chip changes the poll's track about once a minute, so "fetch when it changes" alone repeats.
   Done reads once more first (`finish`): the poll that says done carries the last change, and stopping drops it.
 - A question card has one host per page: Observation's Runs tab only counts them, the Questions tab draws them
-  (`public/observation.js`, LIN-4553). Two hosts left stale nodes (LIN-4541) and pushed the runs off the screen.
-- Task-page CSS is phone-first at `min-width: 600px` (only the listed breakpoints pass `tests/unit/ui-authorities.test.js`),
-  with `--font-size-*` tokens and no new mono selector (`tests/unit/lin-4107-type-sizes.test.js`).
+  (`public/observation.js`, LIN-4553). Two hosts left stale nodes, pushing runs off screen (LIN-4541).
+- Task-page CSS is phone-first at `min-width: 600px` (listed breakpoints only, `tests/unit/ui-authorities.test.js`), with
+  `--font-size-*` tokens and no new mono selector (`tests/unit/lin-4107-type-sizes.test.js`).
 - The no-build-step rule (`CLAUDE.md`) allows browser sharing (LIN-4446): reading it as a ban made restated copies. Pages become ES modules that import
   what they share (LIN-4471), converted top down, a page module before the files it uses: a module runs after every
   classic script, so it reads any classic global safely; a leaf converted first would need a bridge for its
@@ -22,26 +22,26 @@ Area notes for `front-end-browser` in the registry. Format and rules: README.md.
   imports one by a relative specifier starting ../lib/, and the copies it replaces are removed, not kept under a parity
   test (`lib/time-words.js`, LIN-4472). It resolves alike in browser and Node only because `public/` is
   served at the URL root and stays flat (`tests/unit/front-end-import-layout.test.js`).
-- The bridge is at zero (LIN-4463 piece 5): no module writes a global for classic scripts, except a declared e2e hook
-  (`window.refreshWaitingOnYou`) that no classic script reads; `tests/unit/bridge-inventory.test.js` fails on any other
-  write, imported modules included. When a classic script still reads a function a converting file declares, move it to
-  `public/common.js` or convert the reader first; never bridge it back.
-- A module's place in a renderer's script list means nothing: it runs after every classic script, so a classic page
-  script listed after it registers its DOMContentLoaded listener first. Check each such page reads nothing the module
-  sets up, and witness it in a browser (`tests/e2e/lin-4463-app-module-pages.spec.js`).
-- A 390px witness compares each element's `scrollWidth` with its `clientWidth`: an ancestor's `overflow-x: hidden` clips
-  text while boxes stay in view. Skip a `pre` (`tests/e2e/lin-4560-transcript-390.spec.js`). Its long text has no break
-  point: LIN-4708's had hyphens and passed unwrapped.
-- A converted page is tested by plain `import` over the fake DOM (`tests/unit/helpers/import-world.js`), not
-  `loadWorld`: each import is a fresh instance, and restoring the world puts every global back. The classic-loader
-  census (`tests/unit/classic-loader-census.test.js`) is a ratchet on the suites that still load classic scripts: it may
-  only fall. `importWorld` installs only what it is given (no stub `fetch` or clipboard; real timers unless `timers` is
-  passed), so an init could reach the network or leave a poll running.
-  Test pure exports by a static import (a module pages import touches no global at load, `public/prompt-section.js`, so
-  this works); drive an init through one shared world with inert defaults
-  (`tests/unit/helpers/task-page-world.js`, LIN-4472), made before the import so the page's DOMContentLoaded listener
-  lands on the fake document. The world is the
-  real `globalThis`: a suite that collects `timers` flushes with `setImmediate`.
+- The bridge is at zero (LIN-4463 piece 5): no module writes a global for classic scripts but the declared e2e hook
+  (`window.refreshWaitingOnYou`); `tests/unit/bridge-inventory.test.js` fails on any other write, imports included. If a
+  classic script reads a converting file's function, move it to `public/common.js` or convert the reader first; never
+  bridge it back.
+- A module's place in a renderer's script list means nothing: it runs after every classic script, so a classic script
+  listed after it registers its DOMContentLoaded listener first. Witness in a browser that such a page reads nothing the
+  module sets up (`tests/e2e/lin-4463-app-module-pages.spec.js`).
+- A 390px witness compares each element's `scrollWidth` with its `clientWidth` (an ancestor's `overflow-x: hidden` clips
+  text while boxes stay in view), skips a `pre`, and uses long text with no break point: LIN-4708's had hyphens and passed
+  unwrapped (`tests/e2e/lin-4560-transcript-390.spec.js`).
+- A converted page is tested by plain `import` over the fake DOM (`tests/unit/helpers/import-world.js`), not `loadWorld`:
+  each import is a fresh instance, and restoring the world puts every global back. The classic-loader census
+  (`tests/unit/classic-loader-census.test.js`) may only fall. `importWorld` installs only what it is given (no stub `fetch`
+  or clipboard; real timers unless `timers` is passed), so an init can reach the network or leave a poll running. Test
+  pure exports by a static import; drive an init through one shared world with inert defaults, made before the import
+  (`tests/unit/helpers/task-page-world.js`, LIN-4472). The world is the real `globalThis`: collected `timers` flush with
+  `setImmediate`.
+- Home answers with a shell and fills from `?load=full` (LIN-4707, `public/app.js` initHomeFill); only a `data-home-fill="done"`
+  document is applied. Whatever reads Home's HTML asks for `load=full`; a new tracker-drawn part of Home is drawn in both
+  modes, or the parity witness fails (`tests/e2e/lin-4707-home-fill.spec.js`).
 - A page module runs while `document.readyState` is already `'interactive'`, before DOMContentLoaded, so it registers
   its DOMContentLoaded listener unconditionally: a `readyState === 'loading'` branch is false under a module. A top-level early return becomes `var mounted = ...` with the rest in `if (mounted) { }`:
   `var` stays module-scoped and function declarations stay hoisted (LIN-4463 piece 3, flight-companion.js).
