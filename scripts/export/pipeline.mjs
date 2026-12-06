@@ -9,6 +9,11 @@
 // build the stage and `git add` it; then the checks on the stage, reading `ctx.stageDir` and
 // `ctx.shipped`: the rules data must be absent, the rules engine, the stage checks. A new check on
 // the stage goes after `stage`. Callers may pass their own `steps` (built from STEPS).
+//
+// LIN-4753 adds the secret scan as the last check on the stage (every run), and, when a release
+// `target` is named, RELEASE_STEPS after it: a gate (no release from a stage that refused), the
+// release plan (version, identity, the rules over the release texts, the target read), a gate, and
+// `publish`, which commits, tags and pushes only under `push` and otherwise reports the plan.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { formatLock, compareLock, parseLock } from './lock.mjs';
@@ -17,6 +22,10 @@ import { DEFAULT_SOURCE, LOCK_PATH, MANIFEST_PATH, RULES_DATA_PATH } from './pat
 import { RULES, refuse } from './refusal.mjs';
 import { parseRulesData, scanStage } from './rules.mjs';
 import { stageCheckRefusals } from './stage-checks.mjs';
+import { secretRefusals } from './secrets.mjs';
+import {
+  normalizeTarget, publishRelease, readTarget, readVersion, releaseTextRefusals, releaseTexts, stageTree, tagFor,
+} from './release.mjs';
 import {
   EXECUTABLE_FILE, PLAIN_FILE, buildStage, isFreshDir, listTrackedAt, makeStageDir, readBlobs, resolveCommit, stagedPaths,
 } from './stage.mjs';
@@ -169,21 +178,75 @@ export const STEPS = [
       ctx.refusals.push(...stageCheckRefusals({ stageDir: ctx.stageDir, shipped: ctx.shipped }));
     },
   },
+  {
+    // The same scanner and rule as CI's secret-scan job, over what ships (secrets.mjs).
+    name: 'secrets',
+    run(ctx) {
+      ctx.refusals.push(...secretRefusals(ctx.stageDir));
+    },
+  },
+];
+
+/**
+ * The release, after every check on the stage. `release-plan` reads and checks everything the
+ * release would write before anything is written; the tests gate (LIN-4753 beat 2) goes between
+ * the two gates below; `publish` is the only step that writes, and only under `push`.
+ */
+export const RELEASE_STEPS = [
+  gate('stage checks'),
+  {
+    name: 'release-plan',
+    run(ctx) {
+      const identity = ctx.manifest.release;
+      if (!identity) {
+        ctx.refusals.push(refuse(RULES.IDENTITY, MANIFEST_PATH, 'the manifest has no release identity; add "release": { "name", "email" } with a GitHub noreply address'));
+      }
+      const { version, refusals } = readVersion(ctx.stageDir);
+      ctx.refusals.push(...refusals);
+      if (!identity || !version) return;
+      const texts = releaseTexts(identity, version);
+      ctx.refusals.push(...releaseTextRefusals(texts, ctx.rulesData));
+      const target = readTarget(ctx.target, tagFor(version));
+      ctx.refusals.push(...target.refusals);
+      ctx.release = {
+        target: ctx.target, version, tag: texts.tag, message: texts.message, identity: { ...identity },
+        author: texts.author, parent: target.main, tree: stageTree(ctx.stageDir), files: ctx.shipped.length,
+        push: ctx.push, pushed: false, commit: null,
+      };
+    },
+  },
+  gate('release plan'),
+  {
+    name: 'publish',
+    run(ctx) {
+      if (!ctx.push) return;
+      const { commit, refusals } = publishRelease(ctx.stageDir, ctx.release, ctx.rulesData);
+      ctx.refusals.push(...refusals);
+      if (commit) Object.assign(ctx.release, { commit, pushed: true });
+    },
+  },
 ];
 
 /**
  * Runs the export: selection, lock, stage, then the checks on the stage. A refusal from a check
  * after staging leaves `stageDir` in place for inspection; `ok` is false whenever any refusal stands.
- * @param {{ repo: string, source?: string, refreshLock?: boolean, stageDir?: string, steps?: Array }} options
- * @returns {{ ok: boolean, commit: string|null, stageDir: string|null, shipped: string[], lockWritten: string|null, refusals: import('./refusal.mjs').ExportRefusal[] }}
+ *
+ * With `target` (a git URL or a local repository path) the release steps follow: a dry run that
+ * fills `release` with what would be committed, tagged and pushed, or, with `push`, the commit,
+ * tag and atomic push. `release` is null when no target is named or a refusal came first.
+ * @param {{ repo: string, source?: string, refreshLock?: boolean, stageDir?: string, target?: string, push?: boolean, steps?: Array }} options
+ * @returns {{ ok: boolean, commit: string|null, stageDir: string|null, shipped: string[], lockWritten: string|null, release: object|null, refusals: import('./refusal.mjs').ExportRefusal[] }}
  */
-export function runExport({ repo, source = DEFAULT_SOURCE, refreshLock = false, stageDir, steps = STEPS }) {
+export function runExport({ repo, source = DEFAULT_SOURCE, refreshLock = false, stageDir, target, push = false, steps }) {
+  if (push && !target) throw new Error('push needs a target');
   const ctx = {
     repo, source, refreshLock, stageDirOption: stageDir,
+    target: target ? normalizeTarget(target) : null, push,
     commit: null, tracked: [], manifest: null, rulesData: null, rulesDataOid: null,
-    selected: [], stageDir: null, shipped: [], lockWritten: null,
+    selected: [], stageDir: null, shipped: [], lockWritten: null, release: null,
     refusals: [], done: false,
   };
+  steps ??= ctx.target ? [...STEPS, ...RELEASE_STEPS] : STEPS;
   for (const step of steps) {
     if (step.gate) {
       if (ctx.refusals.length) break;
@@ -198,6 +261,7 @@ export function runExport({ repo, source = DEFAULT_SOURCE, refreshLock = false, 
     stageDir: ctx.stageDir,
     shipped: ctx.shipped,
     lockWritten: ctx.lockWritten,
+    release: ctx.refusals.length ? null : ctx.release,
     refusals: ctx.refusals,
   };
 }

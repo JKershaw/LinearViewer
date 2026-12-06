@@ -126,6 +126,30 @@ export function makeWorkshop() {
   return shop;
 }
 
+// The release identity a fixture manifest carries (LIN-4753): a made-up name and a GitHub noreply
+// address in the manifest's `release` shape.
+export const RELEASE_IDENTITY = Object.freeze({ name: 'Harbour Release', email: '1234567+harbour-release@users.noreply.github.com' });
+
+/**
+ * A local bare repository standing in for the public repo (LIN-4753). `refs()` lists its refs as
+ * `{ 'refs/heads/main': sha, … }`; `show(rev)` prints an object raw; `cleanup()` removes it.
+ */
+export function makeBareTarget() {
+  const dir = mkdtempSync(join(tmpdir(), 'export-target-'));
+  const git = (...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' });
+  git('init', '-q', '--bare', '-b', 'main');
+  return {
+    dir,
+    git,
+    refs() {
+      const out = git('for-each-ref', '--format=%(refname) %(objectname)');
+      return Object.fromEntries(out.split('\n').filter(Boolean).map(l => l.split(' ')));
+    },
+    show(rev, type) { return git('cat-file', type ?? '-p', rev); },
+    cleanup() { rmSync(dir, { recursive: true, force: true }); },
+  };
+}
+
 /** git ls-files in a stage: what scanDirectory and the code censuses would see. */
 export function stagedByGit(stageDir) {
   return execFileSync('git', ['-C', stageDir, 'ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean).sort();
