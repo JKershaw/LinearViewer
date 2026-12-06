@@ -85,10 +85,14 @@
     if (which !== 'model' || !el.value || !root.hasAttribute('data-decision-autoswitch')) return;
     // A model OpenRouter offers but Claude Code does not (only reachable from a row that names no harness) means
     // OpenCode: the harness switches, and effort goes with it. The change event tells the page's own listeners.
+    // LIN-4734: the server writes which harness to switch to, the ids that keep a row where it is, and the harnesses a
+    // pick never moves (the switch target, and Codex, which a person chooses), so this file names no harness.
     const harness = field(root, 'harness');
-    const claudeIds = (root.getAttribute('data-claude-ids') || '').split(' ');
-    if (harness && harness.value !== 'opencode' && !claudeIds.includes(el.value)) {
-      harness.value = 'opencode';
+    const switchTo = root.getAttribute('data-switch-to') || '';
+    const keepIds = (root.getAttribute('data-keep-ids') || '').split(' ');
+    const fixed = (root.getAttribute('data-fixed-harnesses') || '').split(' ').filter(Boolean);
+    if (harness && switchTo && !fixed.includes(harness.value) && !keepIds.includes(el.value)) {
+      harness.value = switchTo;
       harness.dispatchEvent(new Event('change', { bubbles: true }));
     }
   });

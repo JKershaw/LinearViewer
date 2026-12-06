@@ -1256,11 +1256,20 @@ const DISPATCH_HARNESS_SUGGESTIONS = _harnessModels.harnesses;
 // touching the control explicitly sends 'claude-code' instead of blank. Client-side only; the
 // server's null-harness default is separate (routes/dispatch.js).
 const DEFAULT_HARNESS = _harnessModels.defaultHarness;
-// Claude Code's `--model` presets (LIN-1282). Claude Code offers only these; the `other…` escape
-// hatch below reaches Simple Dispatcher's wider acceptance.
-const DISPATCH_CLAUDE_MODEL_SUGGESTIONS = _harnessModels.curated['claude-code'];
-// OpenCode's recommended OpenRouter ids, merged with the live catalog in buildDispatchModelOptionDescriptors.
-const DISPATCH_MODEL_SUGGESTIONS = _harnessModels.curated.opencode;
+// Each harness's curated model ids, keyed by harness (LIN-4734: the server's harness table, lib/dispatch-harnesses.js).
+// The `other…` escape hatch below reaches Simple Dispatcher's wider acceptance. A blank or unknown harness borrows the
+// list of `blankListHarness` (OpenCode's OpenRouter ids), and the live catalog merges only into `catalogHarnesses`.
+const DISPATCH_CURATED_MODELS = _harnessModels.curated;
+const DISPATCH_CATALOG_HARNESSES = _harnessModels.catalogHarnesses;
+const DISPATCH_BLANK_LIST_HARNESS = _harnessModels.blankListHarness;
+/** The harness whose model list a harness select's value offers: itself when it has one, else the blank-list harness. */
+function dispatchListHarness(harness) {
+  return Object.prototype.hasOwnProperty.call(DISPATCH_CURATED_MODELS, harness) ? harness : DISPATCH_BLANK_LIST_HARNESS;
+}
+/** Whether the live catalog merges into the model list a harness select's value offers. */
+function dispatchCatalogMerges(harness) {
+  return DISPATCH_CATALOG_HARNESSES.includes(dispatchListHarness(harness));
+}
 // Sentinel <option> value for the model select's free-text escape hatch (LIN-2719, HARD RULE 3).
 const DISPATCH_MODEL_OTHER_VALUE = _harnessModels.otherValue;
 window.DISPATCH_MODEL_OTHER_VALUE = DISPATCH_MODEL_OTHER_VALUE;
@@ -1269,7 +1278,7 @@ window.DISPATCH_MODEL_OTHER_VALUE = DISPATCH_MODEL_OTHER_VALUE;
 // Live OpenRouter model catalog (LIN-1111 Session 2)
 // =============================================================================
 //
-// Supplements DISPATCH_MODEL_SUGGESTIONS with the full live catalog fetched
+// Supplements the catalog harness's curated ids with the full live catalog fetched
 // from GET /workspace/:urlKey/api/openrouter/models (routes/workspace-api.js),
 // itself backed by the SAME cache module (lib/openrouter-catalog.js) the
 // Settings server-render path calls directly — one source of truth for both
@@ -1307,10 +1316,10 @@ function inferWorkspaceUrlKeyFromLocation() {
  * @returns {Array<{id: string, label: string, free: boolean}>}
  */
 function buildDispatchModelOptionDescriptors(harness, catalog = _dispatchModelCatalog) {
-  const curated = harness === 'claude-code' ? DISPATCH_CLAUDE_MODEL_SUGGESTIONS : DISPATCH_MODEL_SUGGESTIONS;
+  const curated = DISPATCH_CURATED_MODELS[dispatchListHarness(harness)];
   const seen = new Set(curated);
   const descriptors = curated.map(id => ({ id, label: id, free: false }));
-  if (harness !== 'claude-code' && Array.isArray(catalog)) {
+  if (dispatchCatalogMerges(harness) && Array.isArray(catalog)) {
     for (const m of catalog) {
       if (!m || typeof m.id !== 'string' || !m.id || seen.has(m.id)) continue;
       seen.add(m.id);
@@ -1381,7 +1390,7 @@ function applyDispatchModelCatalogToPage(models) {
   document.querySelectorAll('.dispatch-exec-controls .dispatch-exec-model').forEach(select => {
     const harnessSelect = select.closest('.dispatch-exec-controls').querySelector('.dispatch-exec-harness-select');
     const harness = harnessSelect ? harnessSelect.value : '';
-    if (harness === 'claude-code') return; // catalog never merges into the Claude option set
+    if (!dispatchCatalogMerges(harness)) return; // the catalog merges only where the harness table says (never Claude Code)
     rebuildDispatchModelOptions(select, harness);
   });
 }
