@@ -4331,7 +4331,7 @@ app.get('/workspace/:urlKey/api/home-rows', workspaceFromUrl, async (req, res) =
 
 // LIN-4242: the live Waiting on you fragment. Owner only, by the page's own predicate (`featureFlags.runControls === true`):
 // anyone else gets a 403 and no card text. It draws the section the page draws, over the same reduction (`waitingStanding`),
-// and answers `{ html, count }` only. The client reads each key from the markup (a card's question id, a note's `data-key`), so no keys here.
+// and answers `{ html, count }` only. The client reads each key from the markup (a card's question id), so no keys here.
 // Titles come from the held task facts when warm, so a card a refresh adds reads as the page reads it.
 app.get('/workspace/:urlKey/api/home-waiting', workspaceFromUrl, async (req, res) => {
   const workspace = req.workspace;
@@ -4342,11 +4342,10 @@ app.get('/workspace/:urlKey/api/home-waiting', workspaceFromUrl, async (req, res
     // leaves the card its identifier alone.
     const held = taskFacts.read(workspace.urlKey);
     const titlesOf = held.complete ? titlesFromIssues(held.issues) : null;
-    const { questions = [], records = [] } = await waitingStanding({ urlKey: workspace.urlKey, accountId: req.session.accountId, titlesOf, workspace });
+    const { questions = [] } = await waitingStanding({ urlKey: workspace.urlKey, accountId: req.session.accountId, titlesOf, workspace });
     // LIN-4532 (finding-dca7ac9d): the question cards come in the fragment too, so a question asked after the page load is merged
-    // in by the refresh (public/waiting-merge.js). LIN-4552 (finding-d4767b81): the notes for the owner (open findings) come too,
-    // merged by their own keys (`record:<id>`, public/waiting-notes.js); `count` is the questions alone (waitingFragmentOf).
-    res.json(waitingFragmentOf({ questions, records }, { urlKey: workspace.urlKey }));
+    // in by the refresh (public/waiting-merge.js); `count` is the questions (waitingFragmentOf). LIN-4709: no notes, ever.
+    res.json(waitingFragmentOf({ questions }, { urlKey: workspace.urlKey }));
   } catch (error) {
     if (isAuthError(error)) return unauthorized.json(res, 'Not authenticated');
     console.error('Home waiting error:', error);

@@ -12,7 +12,6 @@
 import * as PromptSection from './prompt-section.js'
 import { holdsReaderInput } from './question-records.js'
 import { mergeWaitingCards, noteSettled, questionKeyOf } from './waiting-merge.js'
-import { bindNotes, mergeNotes } from './waiting-notes.js'
 import { buildPromptFilename } from '../lib/prompt-filename.js'
 import { sourceQuery } from '../lib/task-page-href.js'
 import { initHomeFilter } from './home-filter.js'
@@ -521,18 +520,18 @@ function getDefaultState() {
     // LIN-4113: Home's two desk sections, both open by default. The keys the retired sections stored are ignored,
     // never read or reused.
     runningCollapsed: false,
-    upNextCollapsed: false,
-    // LIN-4114: Waiting on you, open by default, like the other two desk sections.
-    waitingCollapsed: false
+    upNextCollapsed: false
+    // LIN-4709: Waiting on you keeps no saved state: its count opens and minimises it (initWaitingOnYou). The key it stored is
+    // ignored, never read or reused.
   }
 }
 
 /**
  * LIN-4113: Home's desk sections, one entry each. The header and body are siblings inside the section, so a section's
  * own header finds its body. One keyed handler serves both (click, startup and reset), so the two cannot drift apart.
+ * LIN-4709: Waiting on you is not one of them: its state comes from its count, never from saved state (initWaitingOnYou).
  */
 const DESK_SECTIONS = [
-  { key: 'waitingCollapsed', section: '[data-testid="waiting-on-you"]', header: '.waiting-header', body: '.waiting-body' },
   // LIN-4243: `placed` sections are replaced from the Home document when the Waiting set changes (createDeskPlacement).
   { key: 'runningCollapsed', section: '.running-section', header: '.running-header', body: '.running-body', placed: true },
   { key: 'upNextCollapsed', section: '.up-next-section', header: '.up-next-header', body: '.up-next-body', placed: true },
@@ -543,7 +542,7 @@ const deskSectionOf = header => DESK_SECTIONS.find(section => header.matches(sec
 // that ruling's card, rebuilds the count line from the cards left in Waiting, updates the badge, moves focus and says the
 // outcome in a live region. Bound once at startup to elements Harbour renders, never to the document, so a look-alike card
 // in ticket text cannot fire it.
-// LIN-4242: the owner's section is always drawn (hidden when empty), and the same startup bindings serve the live refresh:
+// LIN-4242: the owner's section is always drawn, and the same startup bindings serve the live refresh:
 // `window.refreshWaitingOnYou()` fetches the section from /api/home-waiting and merges it in (public/waiting-merge.js), and
 // runs on every rulings tick (public/common.js). Nothing is re-queried per tick.
 function initWaitingOnYou() {
@@ -572,21 +571,21 @@ function initWaitingOnYou() {
   // LIN-4549: Waiting itself holds only question record cards, which public/question-records.js answers through one delegated
   // listener, so nothing in the section needs binding.
   if (window.QuestionCards && typeof window.QuestionCards.setDeskRoot === 'function') window.QuestionCards.setDeskRoot(main)
-  // LIN-4552: "Notes for you": clear and the fold, delegated on this section (public/waiting-notes.js). A cleared note is not a question,
-  // so the count line and the badge do not move; the section hides when nothing is left in it.
-  bindNotes(section, {
-    urlKey,
-    onCleared: () => {
-      live.textContent = 'Note cleared'
-      syncWaitingSection(section)
-    },
-  })
+  // LIN-4709: the header opens and minimises the section by hand, for this page only (never saved); the count decides otherwise.
+  const header = section.querySelector('.waiting-header')
+  if (header) {
+    header.addEventListener('click', () => {
+      setWaitingExpanded(section, header.getAttribute('aria-expanded') !== 'true')
+    })
+  }
+  waitingViews.set(section, { seen: new Set(waitingKeysIn(body)), hadCards: Boolean(body?.querySelector('.waiting-question')) })
+  syncWaitingSection(section)
   // LIN-4243: Running, Up next and the count line follow a change of the Waiting key set. Captured here, at startup.
   const placement = createDeskPlacement({
     main,
     countLine,
     live,
-    // The desk sections are placed after Waiting on you (the section is always drawn for the owner, hidden when empty).
+    // The desk sections are placed after Waiting on you (the section is always drawn for the owner).
     anchor: section,
     initialKeys: waitingKeysIn(body),
   })
@@ -600,8 +599,6 @@ function initWaitingOnYou() {
         if (!data || typeof data.html !== 'string') return
         // LIN-4549: the merge is a module (public/waiting-merge.js), which asks the one keep-a-card rule itself.
         const { removed } = mergeWaitingCards(body, data.html)
-        // LIN-4552 (finding-d4767b81): the notes for the owner merge too, by their own keys, so a note added after load shows now.
-        mergeNotes(body, data.html)
         // LIN-4532 (P2b): the count is read off the page, the one count the question cards settle through (waitingCountIn), so
         // a merged question card and a settled one count the same way as a ruling card.
         const count = waitingCountIn(main)
@@ -634,7 +631,15 @@ function initWaitingOnYou() {
 
 /** The Waiting count's number: the open question cards left in Waiting (not settled). LIN-4549: Waiting draws no reply card. */
 function waitingCountIn(main) {
-  return main.querySelectorAll('[data-testid="waiting-on-you"] .waiting-question [data-testid="question-record-card"]:not([data-settled="true"])').length
+  return openWaitingCardsIn(main.querySelector('[data-testid="waiting-on-you"]'))
+}
+
+/** The open question cards in Waiting: one selector for the count (count line, badge, header) and the key set (waitingKeysIn). */
+const OPEN_WAITING_CARD = '.waiting-question [data-testid="question-record-card"]:not([data-settled="true"])'
+
+/** LIN-4709: the open question cards in one Waiting section. */
+function openWaitingCardsIn(section) {
+  return section ? section.querySelectorAll(OPEN_WAITING_CARD).length : 0
 }
 
 /** LIN-4532 (P2b): a question record card was answered or dismissed here. The card stays (settled, with its outcome); the count
@@ -646,6 +651,8 @@ function onQuestionRecordSettled({ main, countLine, live, detail, source = null 
   noteSettled(detail.questionId)
   if (detail.questionId) settleQuestionCopies(main, detail.questionId, source)
   setWaitingCount(countLine, waitingCountIn(main))
+  // LIN-4709: the header goes black at 0; the body stays open while the settled card is in it, so its outcome can be read.
+  syncWaitingSection(main.querySelector('[data-testid="waiting-on-you"]'))
   if (detail.urlKey && typeof window.updateRulingsBadge === 'function') window.updateRulingsBadge(detail.urlKey)
   live.textContent = 'Answered'
 }
@@ -676,7 +683,7 @@ function onRulingGone({ main, countLine, live, detail }) {
   const section = main.querySelector('[data-testid="waiting-on-you"]')
   setWaitingCount(countLine, waitingCountIn(main))
   if (detail.urlKey && typeof window.updateRulingsBadge === 'function') window.updateRulingsBadge(detail.urlKey)
-  // LIN-4242: an empty section is hidden, not removed, so the live refresh can merge a new card into it.
+  // LIN-4242: the section stays on the page, so the live refresh can merge a new card into it.
   syncWaitingSection(section)
   main.setAttribute('tabindex', '-1')
   main.focus()
@@ -690,7 +697,7 @@ function onRulingGone({ main, countLine, live, detail }) {
  */
 function waitingKeysIn(body) {
   if (!body) return []
-  const cards = body.querySelectorAll('.waiting-question [data-testid="question-record-card"]:not([data-settled="true"])')
+  const cards = body.querySelectorAll(OPEN_WAITING_CARD)
   return [...cards].map(questionKeyOf).filter(Boolean).sort()
 }
 
@@ -824,14 +831,51 @@ function createDeskPlacement({ main, countLine, live, anchor, initialKeys }) {
   })
 }
 
-// LIN-4242: the Waiting section hides when it holds nothing. (LIN-4563: its second hide reason, an in-page search, retired
-// with the search; LIN-4650's filter never hides Waiting.)
+/**
+ * LIN-4709: what the page knows of each Waiting section beyond its markup: the open question keys it has seen (`seen`) and
+ * whether the body held any question card, open or settled, at the last sync (`hadCards`). Never saved: a reload starts over.
+ */
+const waitingViews = new WeakMap()
+
+/** LIN-4709: open or minimise the Waiting body. The header's `aria-expanded` is the state; its chevron follows it in CSS. */
+function setWaitingExpanded(section, expanded) {
+  const header = section.querySelector('.waiting-header')
+  const body = section.querySelector('.waiting-body')
+  if (header) header.setAttribute('aria-expanded', expanded ? 'true' : 'false')
+  setHidden(body, !expanded)
+}
+
+/**
+ * LIN-4709: the Waiting section's header follows its count, the open question cards (`waitingCountIn`, the count line's and
+ * the badge's number). At 0 the header is black (`data-state="clear"`) with no count part; at 1 or more it is orange
+ * (`data-state="waiting"`) and reads "Waiting on you · N". The server drew every label; this sets the number and which shows.
+ *
+ * Open or minimised (the section itself is never hidden, so the live merge always has a body to land in):
+ *  - a question key the page has not seen opens it, even when it was minimised at 0 or collapsed by hand;
+ *  - once no question card is left in the body (open or settled), it minimises;
+ *  - otherwise it stays as it is, so a hand collapse or open lasts until one of those, or a reload, and a question answered
+ *    here keeps the body open while its settled card is in it (the front-end-browser Lesson on `[data-settled]`).
+ * The empty line shows while nothing waits.
+ */
 function syncWaitingSection(section) {
   if (!section) return
-  // LIN-4532 (P2b): an open question record (`.waiting-question`) is a reason to show the section. LIN-4552: a note for the
-  // person (`.waiting-note`, merged live by public/waiting-notes.js) is one too.
-  const empty = !section.querySelector('.waiting-question, .waiting-note')
-  section.classList.toggle('hidden', empty)
+  const body = section.querySelector('.waiting-body')
+  const view = waitingViews.get(section) || { seen: new Set(), hadCards: false }
+  waitingViews.set(section, view)
+  const keys = waitingKeysIn(body)
+  const count = openWaitingCardsIn(section)
+  const arrived = keys.some(key => !view.seen.has(key))
+  keys.forEach(key => view.seen.add(key))
+  const hasCards = Boolean(body?.querySelector('.waiting-question'))
+  if (arrived) setWaitingExpanded(section, true)
+  else if (view.hadCards && !hasCards) setWaitingExpanded(section, false)
+  view.hadCards = hasCards
+  section.dataset.state = count > 0 ? 'waiting' : 'clear'
+  const countPart = section.querySelector('[data-testid="waiting-header-count-part"]')
+  const number = section.querySelector('[data-testid="waiting-header-count"]')
+  if (number) number.textContent = String(count)
+  setHidden(countPart, count === 0)
+  setHidden(section.querySelector('[data-testid="waiting-empty"]'), count > 0)
 }
 
 /**
@@ -1372,8 +1416,9 @@ function init() {
       return
     }
 
-    // 8. Home's desk section header click (LIN-4113: Running and recently moved, Up next)
-    const deskHeader = e.target.closest('.waiting-header, .running-header, .up-next-header')
+    // 8. Home's desk section header click (LIN-4113: Running and recently moved, Up next). LIN-4709: Waiting on you's header
+    // is its own button, bound in initWaitingOnYou, and saves nothing.
+    const deskHeader = e.target.closest('.running-header, .up-next-header')
     const deskSection = deskHeader ? deskSectionOf(deskHeader) : null
     if (deskSection) {
       state[deskSection.key] = !state[deskSection.key]
@@ -1906,4 +1951,4 @@ document.addEventListener('DOMContentLoaded', () => {
 })
 
 // Test seams (LIN-4463 piece 5): the functions the suites drive. Nothing in the page reads these.
-export { homePromptOpts, mountHomePromptSections, mergeHomeRowOpts }
+export { homePromptOpts, mountHomePromptSections, mergeHomeRowOpts, syncWaitingSection, setWaitingExpanded }

@@ -5,7 +5,7 @@
  * ticketless task; a signed-in person's add, child task, end and supersede through the session (no token), filed by
  * their account, and a refused write redirects with its reason; a guest page carries no records, and the renderer
  * refuses them for a guest; the project page numbers its backlog oldest first, makes a task (no ticket, once, retry
- * safe) and declines a finding; Home's Waiting on you carries the person's open records for an owner only; the session
+ * safe) and declines a finding; Home's Waiting on you carries no notes (LIN-4709: they have their own page); the session
  * page shows the run's account.
  */
 import { describe, test, before, after, beforeEach, afterEach, mock } from 'node:test';
@@ -259,7 +259,7 @@ describe('a records-store failure costs the records, not the page', () => {
       dispatchStore: {}, agentStatusStore: {}, enrichLoop: (l) => l,
       recordsStore: store, canonicalAccountId: async () => { throw new Error('accounts down'); },
     });
-    assert.deepEqual((await brokenCanonical({ urlKey: URL_KEY, accountId: ACCOUNT })).records, []);
+    assert.deepEqual((await brokenCanonical({ urlKey: URL_KEY, accountId: ACCOUNT })).questions, []);
   });
 });
 
@@ -452,36 +452,29 @@ describe('the project page', () => {
   });
 });
 
-describe("Home's Waiting on you: the person's open records, owner only", () => {
-  test('a reader with an account gets their open records; a reader without one gets none', async () => {
+// LIN-4709: notes (a person's open findings) left Home for the Notes page (tests/unit/lin-4708-notes-page.test.js), so Home's
+// standing reads none and its section draws none, whatever it is handed. This replaces LIN-4494/LIN-4552's "records beside the rulings".
+describe("Home's Waiting on you: no notes, for anyone (LIN-4709)", () => {
+  test('a reader with a note addressed to them gets no records from the standing', async () => {
     await store.add(URL_KEY, { kind: 'finding', state: 'open', fields: { says: 'for john' }, links: {}, to: `person:${ACCOUNT}` }, { by: 'review' });
-    await store.add(URL_KEY, { kind: 'finding', state: 'open', fields: { says: 'for someone else' }, links: {}, to: 'person:acc-other' }, { by: 'review' });
     const standing = createWaitingStanding({
       getLoopsForWorkspace: async () => [],
       dispatchStore: {}, agentStatusStore: {}, enrichLoop: (l) => l,
-      taskDecisionsStore: { listUnansweredForWorkspaces: async () => [], listNewestScanPerTask: async () => ({}) },
-      shelvedRulingsStore: { listForWorkspaces: async () => [] },
       recordsStore: store,
     });
     const mine = await standing({ urlKey: URL_KEY, accountId: ACCOUNT });
-    // LIN-4552: the records are Home's notes, openFindingsFor rows (lib/open-questions.js).
-    assert.deepEqual(mine.records.map((r) => r.says), ['for john']);
-    const none = await standing({ urlKey: URL_KEY });
-    assert.deepEqual(none.records, []);
+    assert.equal('records' in mine, false, 'the standing carries no notes');
+    assert.deepEqual(mine.questions, []);
   });
 
-  test('the section draws the records beside the rulings, for the owner only', () => {
-    // LIN-4552: a record is a note line under "Notes for you" (lib/waiting-section.js renderNoteLine).
-    const records = [{ recordId: 'finding-abc', says: 'the footer is wrong', lead: 'the footer is wrong', ticket: null, title: null }];
+  test('the section draws no note, even when handed one, and is drawn minimised with nothing waiting', () => {
+    const records = [{ recordId: 'finding-abc', says: 'the footer is wrong', ticket: null, title: null }];
     const owner = renderWaitingSection({ rows: [], records }, { urlKey: URL_KEY, owner: true });
-    assert.match(owner, /data-testid="waiting-note"/);
-    assert.match(owner, /the footer is wrong/);
-    assert.doesNotMatch(owner, /class="waiting-section hidden"/, 'a record alone shows the section');
+    assert.doesNotMatch(owner, /waiting-note/);
+    assert.doesNotMatch(owner, /the footer is wrong/);
+    assert.match(owner, /data-state="clear"/);
+    assert.match(owner, /aria-expanded="false"/);
     assert.equal(renderWaitingSection({ rows: [], records }, { urlKey: URL_KEY, owner: false }), '');
-  });
-
-  test('a section with no rulings and no records stays hidden', () => {
-    assert.match(renderWaitingSection({ rows: [], records: [] }, { urlKey: URL_KEY, owner: true }), /class="waiting-section hidden"/);
   });
 });
 

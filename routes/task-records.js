@@ -165,8 +165,8 @@ export function createTaskRecordsRoutes({ workspaceFromUrl, recordsStore, accoun
 
   router.post('/workspace/:urlKey/records/:id/end', workspaceFromUrl, async (req, res) => {
     const { urlKey } = req.workspace;
-    // LIN-4552: a script's end (Home's "clear" on a note, public/waiting-notes.js; LIN-4708: Clear and Decline on the Notes page,
-    // public/notes-page.js) posts JSON and is answered in JSON: 200 with the
+    // LIN-4552: a script's end (LIN-4708: Clear and Decline on the Notes page, public/notes-page.js; LIN-4709 took Home's
+    // "clear" away with Home's notes) posts JSON and is answered in JSON: 200 with the
     // record's id and end, or the refusal's status with its first problem as `error`. It needs no `identifier`, which only names
     // the page a form post goes back to. A form post is answered as before: a 303 back to the task page's Records section.
     const json = req.is('application/json') === 'application/json';

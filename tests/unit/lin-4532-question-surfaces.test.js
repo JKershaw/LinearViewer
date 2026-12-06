@@ -87,7 +87,7 @@ const ROW = (over = {}) => ({
 });
 
 describe('Home: Waiting on you draws the open question cards and counts them (LIN-4532 P2b)', () => {
-  test('an open question addressed to the owner is in the standing, counted, and not repeated as a records line', async () => {
+  test('an open question addressed to the owner is in the standing, counted, and is a card only (LIN-4709: the standing reads no notes)', async () => {
     const run = await askingRun('run-home');
     const qid = await askQuestion({ run });
     const standing = createWaitingStanding({
@@ -99,7 +99,7 @@ describe('Home: Waiting on you draws the open question cards and counts them (LI
     assert.deepEqual(out.questions.map((q) => q.questionId), [qid]);
     assert.equal(out.questions[0].interactive, true);
     assert.equal(out.questions[0].ticket, 'LIN-9', 'the question is filed under its task, by its ticket');
-    assert.equal(out.records.some((r) => r.kind === 'question'), false, 'a question is a card, not a records line');
+    assert.equal('records' in out, false, 'a question is a card; the standing carries no records line at all (LIN-4709)');
 
     const homeStates = createHomeRowStates({
       getLoopsForWorkspace: async () => [], dispatchStore: dispatch, agentStatusStore: null, taskDecisionsStore: NO_RULINGS,
@@ -128,16 +128,20 @@ describe('Home: Waiting on you draws the open question cards and counts them (LI
     assert.match(html, /data-testid="question-record-card"[^>]*data-question-id="q-1"/);
     assert.match(html, /<a class="sess-qcard-task-id" href="[^"]*LIN-9[^"]*" data-testid="question-record-card-task-id">LIN-9<\/a>/);
     assert.match(html, /data-testid="question-record-card-task-title">Ship the thing</);
-    assert.match(html, /class="waiting-section" /, 'an open question is a reason to show the section');
+    assert.match(html, /class="waiting-section" [^>]*data-state="waiting"/, 'an open question opens the section, orange (LIN-4709)');
+    assert.match(html, /data-testid="waiting-header-count">1</, 'the header counts it');
     assert.equal(renderWaitingSection({ rows: [], questions: [ROW()] }, { urlKey: URL_KEY, owner: false }), '', 'a non-owner gets no section');
     // LIN-4549: Home's own task line is gone: the identifier shows once per card, on the card's task line.
     assert.equal((html.match(/>LIN-9</g) || []).length, 1, 'the identifier shows once');
     assert.doesNotMatch(html, /waiting-task-line/);
   });
 
-  test('an empty section stays hidden', () => {
+  // LIN-4709 reverses LIN-4242's empty hide on purpose: drawn, black and minimised.
+  test('an empty section is drawn minimised, its header black', () => {
     const html = renderWaitingSection({ rows: [], questions: [] }, { urlKey: URL_KEY, owner: true });
-    assert.match(html, /class="waiting-section hidden"/);
+    assert.doesNotMatch(html, /waiting-section hidden/);
+    assert.match(html, /data-state="clear"/);
+    assert.match(html, /class="waiting-body hidden"/);
   });
 });
 

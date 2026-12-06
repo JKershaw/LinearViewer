@@ -283,16 +283,11 @@ export const SELECTORS = {
     section: '[data-testid="waiting-on-you"]',
     header: '[data-testid="waiting-header"]',
     question: '[data-testid="waiting-question"]',
-    /** LIN-4552: "Notes for you", the open findings to the owner under the questions, and each note line's parts. */
-    notes: '[data-testid="waiting-notes"]',
-    note: '[data-testid="waiting-note"]',
-    noteByRecord: (recordId) => `[data-testid="waiting-note"][data-record-id="${recordId}"]`,
-    noteTask: '[data-testid="waiting-note-task"]',
-    noteSays: '[data-testid="waiting-note-says"]',
-    noteClear: '[data-testid="waiting-note-clear"]',
-    /** LIN-4555: a note's "more" fold, holding the whole note. */
-    noteFoldSummary: '[data-testid="waiting-note-fold"] > summary',
-    notesMore: '[data-testid="waiting-notes-more"]',
+    /** LIN-4709: the header's count ("Waiting on you · N"), its body and the empty line. Notes left Home (the Notes page's
+     *  selectors are its own, tests/e2e/lin-4708-notes-page.spec.js). */
+    headerCount: '[data-testid="waiting-header-count"]',
+    body: '[data-testid="waiting-body"]',
+    empty: '[data-testid="waiting-empty"]',
   },
   /** LIN-4552: Home's count line and its questions part ("N questions", the needs-you tone). */
   homeCount: {

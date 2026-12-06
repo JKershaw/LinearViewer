@@ -107,9 +107,13 @@ describe('LIN-4242: the owner section is always drawn, hidden when empty; a non-
     canReply: true,
   });
 
-  test('the owner with zero rulings gets a hidden, empty section with its live body', () => {
+  // LIN-4709 reverses LIN-4242's empty hide on purpose: the section is drawn, its header black and its body minimised.
+  test('the owner with zero rulings gets a drawn, minimised section (black header) with its live body', () => {
     const html = renderWaitingSection({ rows: [] }, { urlKey: 'ws', owner: true });
-    assert.match(html, /class="waiting-section hidden"/);
+    assert.doesNotMatch(html, /waiting-section hidden/);
+    assert.match(html, /class="waiting-section"[^>]*data-state="clear"/);
+    assert.match(html, /aria-expanded="false"/);
+    assert.match(html, /class="waiting-body hidden"/);
     assert.match(html, /data-testid="waiting-on-you"/);
     assert.match(html, /data-testid="waiting-body"/);
     assert.match(html, /data-url-key="ws"/);
@@ -119,6 +123,7 @@ describe('LIN-4242: the owner section is always drawn, hidden when empty; a non-
   test('the owner with open questions gets a visible section, one card per question, in server order (LIN-4538)', () => {
     const html = renderWaitingSection({ rows: [], questions: [questionRow('LIN-1'), questionRow('LIN-2')] }, { urlKey: 'ws', owner: true });
     assert.doesNotMatch(html, /waiting-section hidden/);
+    assert.match(html, /data-state="waiting"/);
     const wrappers = html.match(/<div class="waiting-question"/g) || [];
     assert.equal(wrappers.length, 2);
     assert.ok(html.indexOf('LIN-1') < html.indexOf('LIN-2'), 'server order is kept');
@@ -250,7 +255,7 @@ describe('LIN-4242 witness 3: the page section and the live fragment are one mar
       const html = pageHtmlFor(page, true);
       assert.ok(html.includes(fragment), 'the page section is the fragment markup, byte for byte');
       assert.equal((html.match(/data-testid="waiting-question"/g) || []).length, expected);
-      if (expected === 0) assert.match(html, /class="waiting-section hidden" role="region"/, 'the empty owner section is drawn hidden');
+      if (expected === 0) assert.match(html, /class="waiting-section" role="region"[^>]*data-state="clear"/, 'the empty owner section is drawn, minimised (LIN-4709)');
     });
   }
 

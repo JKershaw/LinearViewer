@@ -4,8 +4,8 @@
  * Nothing a person reads is raw (LIN-4546, "The feel"): no internal task record id (`task-037eb576`), no person id
  * (`person:acct-…`), no ISO time. In the walk's workspace (tests/fixtures/question-walk.js: three long questions asked as before
  * LIN-4550, one quoting a task record id; 36 notes to the owner, many quoting ids, person ids and stamps; running runs; an asking
- * run), each of the six surfaces is loaded as the owner and as a member, everything a person can open on it is opened (the full
- * question, the notes past the fold and each note's whole text, each run's detail on Runs, each step's transcript on the run page,
+ * run), each walked surface (six, and the Notes page for the owner, LIN-4709) is loaded as the owner and as a member, everything a person can open on it is opened (the full
+ * question (LIN-4709: notes are no longer on Home; the Notes page has its own witness), each run's detail on Runs, each step's transcript on the run page,
  * Flight Companion's fold, its turn mocked as tests/e2e/flight-companion.spec.js mocks it), and the page's visible text
  * (`document.body.innerText`, so what is drawn and shown, not attributes or closed folds) is scanned.
  *
@@ -53,7 +53,7 @@ function rawIn(text) {
 }
 
 for (const role of ['owner', 'member']) {
-  test(`${role}: no raw task id, person id or ISO time on any of the six surfaces, with everything opened`, async ({ page, seedLocal, localWorkerUrlKey: urlKey }) => {
+  test(`${role}: no raw task id, person id or ISO time on every walked surface, with everything opened`, async ({ page, seedLocal, localWorkerUrlKey: urlKey }) => {
     const { runId, rows } = await seedQuestionWalk(page, seedLocal, urlKey);
     if (role === 'member') await becomeMember(page, urlKey);
     await mockPendingDecisions(page, rows);

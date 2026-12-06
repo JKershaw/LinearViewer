@@ -7,7 +7,7 @@
  * Selectors this spec expects (new; to be added to SELECTORS.homeDesk in tests/helpers.js when the section is built):
  *   [data-testid="waiting-on-you"]        the section (role="region"), first desk section on Home
  *   [data-testid="question-record-card-task"]  the card's own task line (identifier linked, title; LIN-4549)
- *   [data-testid="waiting-header"]        the section header (the DESK_SECTIONS toggle)
+ *   [data-testid="waiting-header"]        the section header (LIN-4709: its own button, state from the count, never saved)
  * The card, its options, Answer and the count line use the selectors the shared card already has.
  *
  * LIN-4538 (P7a): Home's waiting rows are open question records a run asked the person (seeded through
@@ -15,7 +15,8 @@
  * Answer sends the option and the person's words together, and a card answered here stays, settled, out of the count and the
  * badge (LIN-4532).
  *
- * LIN-4242: the owner's section is always on Home, hidden when empty (W12b asserts hidden after a reload). Witness 16
+ * LIN-4242: the owner's section is always on Home. LIN-4709: never hidden; at 0 it is black and minimised (W12b asserts that after a
+ * reload), and a hand collapse is not saved (W17). Witness 16
  * (a keyless owner sees no section, and no card text leaks through /api/home-rows) seeds its open question through
  * /test/seed-question-record with no run, which needs only the signed-in session and mints no token (LIN-4540: it used to
  * seed through the retired comment scan).
@@ -214,7 +215,7 @@ test('W12: answering with the recommended button settles the card in place; the 
   await expect(page.locator(COUNT)).toContainText('1 question');
 });
 
-test('W12b: answering a non-recommended option the same way; with the last card answered the count line part goes, and a reload hides the section', async ({ page }) => {
+test('W12b: answering a non-recommended option the same way; with the last card answered the count line part goes, and a reload minimises the section', async ({ page }) => {
   await seedTree(page, { runnerKey: true });
   await seedWaiting(page, 'LOCAL-S', THREE_OPTIONS);
   await page.goto(`/workspace/${URL_KEY}/`);
@@ -225,9 +226,12 @@ test('W12b: answering a non-recommended option the same way; with the last card 
   await expect(page.locator(`${COUNT} [data-tone="needs-you"]`)).toHaveCount(0);
   await syncBadge(page);
   await expect(page.locator(BADGE)).toHaveText('0 questions', { timeout: 15000 });
-  // LIN-4242: the owner's section and count line are hidden, not removed, so a question asked later can land in them.
+  // LIN-4709 (reversing LIN-4242's hide on purpose): after a reload the section is drawn, black and minimised.
   await page.reload();
-  await expect(page.locator(SECTION)).toBeHidden();
+  await expect(page.locator(SECTION)).toBeVisible();
+  await expect(page.locator(SECTION)).toHaveAttribute('data-state', 'clear');
+  await expect(page.locator(`${SECTION} [data-testid="waiting-header"]`)).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator(`${SECTION} [data-testid="waiting-body"]`)).toBeHidden();
   await expect(page.locator(WAIT_CARD)).toHaveCount(0);
 });
 
@@ -353,23 +357,27 @@ test('W16: a viewer without run controls (a keyless owner) gets no Waiting secti
   expect(await fragment.text()).not.toContain(asks);
 });
 
-// ---- witness 17: collapse persists across a reload; reset opens it ----------------------------------------------------
-// LIN-4563: the in-page search that hid the section is retired, and "reset" moved to the Backlog page's control line. The
-// folds it resets are the one stored state Home reads too, so a reset on Backlog opens Home's Waiting section.
+// ---- witness 17: a hand collapse is never saved ---------------------------------------------------------------------
+// LIN-4709: Waiting on you's state comes from its count. A hand collapse lasts for the page only; a reload with a question waiting
+// opens it again (it was LIN-4114's "collapse persists across reload", reversed on purpose). Backlog's "reset folds" does not
+// reach it any more: there is nothing saved to reset.
 
-test('W17: collapsing Waiting persists across reload, and Backlog\'s "reset folds" opens it', async ({ page }) => {
+test('W17: collapsing Waiting by hand is not saved: a reload with a question waiting opens it', async ({ page }) => {
   await seedTree(page, { runnerKey: true });
   await seedWaiting(page, 'LOCAL-S', THREE_OPTIONS);
   await page.goto(`/workspace/${URL_KEY}/`);
   await expect(page.locator(SECTION)).toBeVisible();
 
-  await page.locator(`${SECTION} [data-testid="waiting-header"]`).click();
+  const header = page.locator(`${SECTION} [data-testid="waiting-header"]`);
+  await header.click();
   await expect(page.locator(`${SECTION} [data-testid="waiting-body"]`)).toBeHidden();
+  await expect(header).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator(SECTION), 'still orange: a question waits').toHaveAttribute('data-state', 'waiting');
+  const saved = await page.evaluate(() => Object.keys(localStorage).map((k) => localStorage.getItem(k)).join(' '));
+  expect(saved, 'nothing about Waiting is saved').not.toContain('waitingCollapsed');
   await page.reload();
-  await expect(page.locator(`${SECTION} [data-testid="waiting-body"]`)).toBeHidden();
-  await expect(page.locator('.reset-view'), 'Home draws no reset').toHaveCount(0);
-  await page.goto(`/workspace/${URL_KEY}/backlog`);
-  await page.locator('[data-testid="backlog-reset"]').click();
-  await page.goto(`/workspace/${URL_KEY}/`);
   await expect(page.locator(`${SECTION} [data-testid="waiting-body"]`)).toBeVisible();
+  await expect(page.locator(`${SECTION} [data-testid="waiting-header"]`)).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('.reset-view'), 'Home draws no reset').toHaveCount(0);
 });
+

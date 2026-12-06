@@ -101,12 +101,12 @@ describe('the bridge over the real repo', () => {
   test('the emitted modules are the converted pages (workspace-kpis.js, task-page.js, flight-companion.js, observation.js, question-records.js LIN-4532, swipe.js and app.js LIN-4463 piece 5, session.js and dispatch.js LIN-4560), what they import, and the lib leaves', () => {
     // prompt-section.js is a module no renderer lists: app.js, swipe.js and task-page.js import it, so it is checked with them.
     // waiting-merge.js (LIN-4549) is one too: app.js imports it (Home's live Waiting merge, out of the classic question-cards.js).
-    // waiting-notes.js (LIN-4552) as well: app.js imports it (Home's "Notes for you": the notes merge, clear and the fold).
+    // waiting-notes.js (LIN-4552) is gone: LIN-4709 took the notes off Home (they are on the Notes page, notes-page.js).
     const publicFiles = Object.keys(inputs.emitted).filter((k) => !k.startsWith('lib/')).sort();
     // transcript-live.js (LIN-4560) as well: session.js and dispatch.js import it (the transcript drawn and kept live).
     // home-filter.js (LIN-4650) as well: app.js imports it (Home's search filters the rows in place).
     // notes-page.js (LIN-4708): the Notes page's module (lib/render-notes-page.js lists it): clear, decline, make a task.
-    assert.deepEqual(publicFiles, ['app.js', 'dispatch.js', 'flight-companion.js', 'home-filter.js', 'notes-page.js', 'observation.js', 'prompt-section.js', 'question-records.js', 'session.js', 'swipe.js', 'task-page.js', 'transcript-live.js', 'waiting-merge.js', 'waiting-notes.js', 'workspace-kpis.js']);
+    assert.deepEqual(publicFiles, ['app.js', 'dispatch.js', 'flight-companion.js', 'home-filter.js', 'notes-page.js', 'observation.js', 'prompt-section.js', 'question-records.js', 'session.js', 'swipe.js', 'task-page.js', 'transcript-live.js', 'waiting-merge.js', 'workspace-kpis.js']);
     for (const lib of ['lib/cost-format.js', 'lib/prompt-filename.js', 'lib/task-page-href.js', 'lib/time-words.js']) assert.ok(inputs.emitted[lib], lib);
   });
 
