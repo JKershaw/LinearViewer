@@ -247,6 +247,30 @@ which workspace it may act on is still each handler's check (`workspaceFromUrl` 
 - `isAuthExemptPath` (`lib/guest-task-path.js`) answers a different question (skip session mint and
   token refresh); every path it exempts has a row.
 
+### Local sign-in: `HARBOUR_SIGN_IN=local` (LIN-4613)
+
+What `npx @jkershaw/harbour` (`bin/harbour.js`) sets: a Harbour on its own machine signs its one person in with no
+email or provider step (John, 6 Dec). `lib/local-sign-in.js` holds all of it; the policy value is read through
+`lib/sign-in-policy.js` (`localSignIn`), and server.js refuses it in production and with PAT mode on.
+
+- **One lasting owner account.** `createEnsureLocalSession`, mounted beside PAT auto-login and above `signedOutGate`,
+  signs a signed-out visitor in by `establishAccount(..., 'local', LOCAL_OWNER_SCOPE, ...)`, find-or-create by
+  identity, so an expired cookie or a second browser gets the same account. Its preferences are applied and its
+  workspaces restored (`workspaceRestore.reconcile`), as at the email confirm; with none yet the first local workspace
+  is made by `addLocalWorkspace` (`routes/workspace.js`), the local-workspace create route's own body. The
+  abandoned-account sweep (`lib/abandoned-local-accounts.js`) never judges an account holding the owner identity.
+- **Only a request the browser says is not from another site.** A session is minted only on `GET` or `HEAD` with
+  `Sec-Fetch-Site` absent, `none` or `same-origin` (`mayStartLocalSession`, an allow-list). A cookieless POST is never
+  the way in, so an auto-submitting form on another website meets the gate signed out (finding-3232e195). A visitor
+  left signed out (a link from another site) sees one door on the landing, "Open your Harbour", a same-origin link to
+  `/`.
+- **Only this machine.** The server listens on `127.0.0.1` (`listenHost`). `createLocalRequestGuard`, above every
+  layer, answers 421 to a `Host` that is not `localhost`, `127.0.0.1` or `[::1]` (no DNS rebinding) and 403 to a
+  state-changing request whose `Sec-Fetch-Site` is `cross-site` or `same-site`, or (no `Sec-Fetch-Site`) whose
+  `Origin` is not `http://<Host>`: once the owner holds a cookie, `SameSite=Lax` would still send it with a POST from
+  another port on localhost.
+- **Accepted:** another user logged in to the same machine can reach `localhost` and is signed in as the owner.
+
 ### Email-only sign-in: `HARBOUR_SIGN_IN=email` (LIN-4702)
 
 One setting, off by default (`lib/sign-in-policy.js`, a zero-import leaf; predicate `emailOnlySignIn`). With

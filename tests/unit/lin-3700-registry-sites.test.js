@@ -556,8 +556,11 @@ describe('completeness guard', () => {
 
   // Not sites, each with its reason (LIN-3700): null-workspace email (an identity, never a provider), the merge
   // re-point in account-store, the seam's own definition, test seeds, and the owner backfill / held add-source (no edge).
+  // LIN-4613: the local sign-in's null-workspace owner identity (no edge); its first workspace binds and records through
+  // addLocalWorkspace in routes/workspace.js, which this guard counts.
   const EXCLUDED = new Set([
-    'routes/email-auth.js', 'lib/account-store.js', 'lib/account-session.js', 'routes/test.js', 'lib/owner-backfill.js'
+    'routes/email-auth.js', 'lib/account-store.js', 'lib/account-session.js', 'routes/test.js', 'lib/owner-backfill.js',
+    'lib/local-sign-in.js'
   ]);
 
   test('every production file that binds an account to a workspace calls recordWorkspace once per bind', () => {

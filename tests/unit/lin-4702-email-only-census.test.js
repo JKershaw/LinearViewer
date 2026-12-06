@@ -108,6 +108,7 @@ const CALLERS = {
   'routes/workspace.js': { calls: 1, how: 'seam backing the gate up: POST /workspace/new on a session with no account is already redirected by the gate, with or without workspaces' },
   'routes/email-auth.js': { calls: 2, how: 'email: POST /auth/email/confirm, provider \'email\'' },
   'lib/pat-session.js': { calls: 1, how: 'unreachable: server.js refuses to boot with HARBOUR_SIGN_IN=email and PAT mode on (signInPolicyBootRefusal)' },
+  'lib/local-sign-in.js': { calls: 1, how: 'unreachable: the local sign-in acts only under HARBOUR_SIGN_IN=local, and the one variable cannot also be email (LIN-4613)' },
 };
 /** Not callers: the seam's own definition, and the test-only routes (mounted only on the explicit test flag). */
 const NOT_CALLERS = new Set(['lib/account-session.js', 'routes/test.js']);

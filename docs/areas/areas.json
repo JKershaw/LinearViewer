@@ -211,6 +211,7 @@
       "name": "Platform & plumbing",
       "slug": "platform-and-plumbing",
       "match": [
+        "^bin/harbour\\.js$",
         "^lib/async-errors\\.js$",
         "^lib/client-address\\.js$",
         "^lib/db-indexes\\.js$",
@@ -257,6 +258,7 @@
         "^lib/github-install-flow\\.js$",
         "^lib/guest-task-path\\.js$",
         "^lib/held-connection-entry\\.js$",
+        "^lib/local-sign-in\\.js$",
         "^lib/oauth-state\\.js$",
         "^lib/openrouter-key-resolver\\.js$",
         "^lib/owner-[^/]*\\.js$",

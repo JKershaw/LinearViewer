@@ -166,7 +166,7 @@ describe('securityHeaders()', () => {
     const src = readFileSync(new URL('../../server.js', import.meta.url), 'utf8');
     assert.equal(src.split('securityHeaders()').length - 1, 1);
     const at = src.indexOf('app.use(securityHeaders())');
-    assert.ok(src.indexOf("app.use(express.static('public'))") < at);
+    assert.ok(src.indexOf("app.use(express.static(path.join(PACKAGE_ROOT, 'public')))") < at);
     assert.ok(at < src.indexOf('app.use(express.urlencoded'));
     assert.ok(at < src.indexOf('session('), 'mounted before the session middleware');
   });

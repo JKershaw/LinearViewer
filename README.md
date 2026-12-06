@@ -16,6 +16,38 @@ Platform Projects
 └─ ○ Offline mode
 ```
 
+## Quick start
+
+```bash
+npx @jkershaw/harbour
+```
+
+That starts Harbour on your machine and opens it in your browser, already signed in: no database to install, no account to make. It needs Node 24 or newer, as in [Setup](#3-install-and-run). It is your own machine, so there is no sign-in step; Harbour signs you in to one lasting account the first time you open it, and it listens on `127.0.0.1` only.
+
+- Flags: `--port <n>` (default 3000; `0` picks any free port), `--data-dir <path>`, `--no-open`.
+- Your data lives in `~/.harbour/data`, and Harbour keeps the secret that seals stored credentials in `~/.harbour/secrets.json` (set `HARBOUR_HOME` to move both). Run one Harbour per data folder.
+- **AI features need an OpenRouter key.** Either set `OPENROUTER_API_KEY` (in your shell or in `~/.harbour/.env`), or connect OpenRouter in Settings.
+- One person per machine: anyone logged in to the same computer can open `http://localhost:<port>` and is signed in as you.
+
+### As a dev dependency
+
+A project can install Harbour and start and stop it from its tests:
+
+```bash
+npm install --save-dev @jkershaw/harbour
+```
+
+```js
+import { spawn } from 'node:child_process';
+
+const harbour = spawn('npx', ['harbour', '--port', '0', '--no-open', '--data-dir', tmpDir], { stdio: ['ignore', 'pipe', 'inherit'] });
+// Wait for the line `Harbour running at http://localhost:<port>`, then use that address.
+// ... tests ...
+harbour.kill('SIGTERM'); // stops it; it exits 0
+```
+
+The automatic sign-in happens on a `GET`, so a test client fetches a page first and keeps the session cookie before it writes. A write from another site, or from another port on localhost, is refused.
+
 ## Features
 
 ### Views
@@ -56,6 +88,7 @@ Several ways to sign in or connect a workspace source:
 
 - **Linear OAuth 2.0** - Sign in with your Linear account, choose your workspace. Sessions last 24 hours with automatic refresh.
 - **Personal Access Token (PAT)** - Set `LINEAR_ACCESS_TOKEN` for zero-config local development; you're logged in automatically.
+- **Local (automatic)** - `npx @jkershaw/harbour` sets `HARBOUR_SIGN_IN=local`: on your own machine you are signed in to one lasting account with no sign-in step (see [Quick start](#quick-start)). Refused when `NODE_ENV=production`.
 - **GitHub App** - Sign in with GitHub, or add a GitHub repository's issues as a workspace source. Optional — disabled until configured. See [GitHub App (optional)](#github-app-optional) below.
 - **Jira Cloud** - Sign in with Jira via OAuth 2.0, or link a Jira site as a workspace source via an API token or OAuth 2.0. Reads, plus writes (creating issues, title/description/status edits, comments, labels). See [Jira Cloud (optional)](#jira-cloud-optional) below.
 - **Email (magic link)** - Sign in with just an email address: Harbour emails a one-time link (15 minutes, single use) and the confirm page signs you in on the device where you open it. No password. Off by default on every server. See [Email sign-in (optional)](#email-sign-in-optional) below.

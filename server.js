@@ -9,6 +9,7 @@
  */
 import 'dotenv/config'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
 import express from 'express'
 import { installAsyncErrorForwarding } from './lib/async-errors.js'
@@ -145,11 +146,12 @@ import { refreshAccessToken, isDefinitiveRevocation, isTransientRefreshFailure }
 import { getActiveWorkspace, getWorkspaceByUrlKey, validateWorkspaceUrlKey, removeWorkspace, saveSession, applyAccessTokenToWorkspace, getWorkspaceToken, getWorkspaceTokenExpiry, getBindingsForWorkspace, getBindingCallScope, getBindingCredentials, getWorkspaceCallScope, linkProvider, unlinkProvider, setActiveProvider, remintActiveCredential, isActiveBinding, normalizeProvider, normalizeProviderName, matchTeamId, isPersistableTeamRef, sameKindSourceBound, oneSourcePerKindMessage, dropUnregisteredProviderEntries } from './lib/workspace.js'
 import { REFRESH_STRATEGY, RELINK_CAUSE, refreshDeclarationFor, relinkNotice } from './lib/refresh-strategy.js'
 import { refreshJiraAccessToken, isJiraOAuthConfigured } from './lib/providers/jira/oauth.js'
-import { createWorkspaceRoutes, createWorkspaceCreationLimiter } from './routes/workspace.js'
+import { createWorkspaceRoutes, createWorkspaceCreationLimiter, addLocalWorkspace } from './routes/workspace.js'
 import { createHeldConnectionRoutes } from './routes/held-connection.js'
 import { createAccountMergeRoutes } from './routes/account-merge.js'
 import { createEnsurePATSession, assertNoPATInProduction, patToken } from './lib/pat-session.js'
-import { signInPolicyBootRefusal } from './lib/sign-in-policy.js'
+import { signInPolicyBootRefusal, localSignIn } from './lib/sign-in-policy.js'
+import { createLocalRequestGuard, createEnsureLocalSession, listenHost } from './lib/local-sign-in.js'
 import { createEmailAuthRoutes, accountHomeRedirect, createEmailSendLimiter } from './routes/email-auth.js'
 import { createEmailTransport } from './lib/email-transport.js'
 import { MagicLinkStore, MAGIC_LINK_COLLECTION } from './lib/email-auth.js'
@@ -167,7 +169,6 @@ import { createCopyFirstCardRoute } from './lib/settings-copy-first-card.js'
 import { createMilestoneFunnelRoutes } from './routes/milestone-funnel.js'
 import { createRunnerKitRoutes } from './routes/runner-kit.js'
 import { createGettingStartedRouter } from './routes/getting-started.js'
-import { createTestRoutes, installTestTokenLinearTransport } from './routes/test.js'
 import { createWorkspaceApiRoutes } from './routes/workspace-api.js'
 import { isHermeticTestToken, shouldMockAi } from './lib/should-mock-ai.js'
 import { getModelCatalog, CATALOG_CACHE_TTL_MS, _seedCatalogFromBodyForTests } from './lib/openrouter-catalog.js'
@@ -282,8 +283,9 @@ try {
   assertNoPATInProduction(process.env);
   // HARBOUR_SIGN_IN (LIN-4702, lib/sign-in-policy.js): with email the only way in, refuse to start when email
   // sign-in is unavailable (nobody could sign in), when PAT mode is on (it signs visitors in, not by email), or
-  // on a value it does not know. Unset passes, so a locally hosted Harbour is unchanged.
-  const signInRefusal = signInPolicyBootRefusal(process.env, { emailAvailable: isEmailSignInAvailable(process.env), patOn: Boolean(patToken(process.env)) });
+  // on a value it does not know. Unset passes, so a locally hosted Harbour is unchanged. HARBOUR_SIGN_IN=local
+  // (LIN-4613, lib/local-sign-in.js) is refused in production and with PAT mode on.
+  const signInRefusal = signInPolicyBootRefusal(process.env, { emailAvailable: isEmailSignInAvailable(process.env), patOn: Boolean(patToken(process.env)), production: isProduction(process.env) });
   if (signInRefusal) throw new Error(signInRefusal);
   credentialKey = resolveCredentialKey(process.env);
 } catch (err) {
@@ -338,12 +340,17 @@ if (patToken()) {
 // (LIN-1892 S2-2), shared with the tests that run real express-session.
 const TOKEN_REFRESH_BUFFER_MS = 5 * 60 * 1000; // 5 minutes before expiry
 
+// LIN-4613: the folder this file lives in. Everything the server reads from its own package (pages, static
+// files, the archive, the default data folder) is found from here, never from the folder it was started in,
+// so `npx @jkershaw/harbour` and a project's dev dependency serve their pages and write nothing in the caller's folder.
+const PACKAGE_ROOT = path.dirname(fileURLToPath(import.meta.url))
+
 // =============================================================================
 // Landing Page Setup
 // =============================================================================
 // Pre-render static content for unauthenticated users from content/landing.md.
 // This is parsed once at startup to avoid re-parsing on every request.
-const landingData = parseLandingPage('./content/landing.md')
+const landingData = parseLandingPage(path.join(PACKAGE_ROOT, 'content', 'landing.md'))
 // LIN-769: same cancelled-hiding as the live dashboard, applied to the static
 // preview so the two surfaces stay consistent.
 const landingForest = buildForest(landingData.issues.filter(issue => !isHiddenState(issue)))
@@ -364,12 +371,13 @@ const landingTrees = landingData.projects
 // Database & Session Setup
 // =============================================================================
 // Uses MongoDB in production (via MONGODB_URI) or MangoDB (file-based) in development.
-// MangoDB stores data in ./data by default; HARBOUR_DATA_DIR overrides it so an out-of-tree
-// caller — the full-system hermetic test suite — can point each run at an isolated temp dir and
-// never read or clobber a developer's real ./data. Unset preserves today's behaviour exactly.
+// MangoDB stores data in the package's own data/ folder by default (LIN-4613: found from PACKAGE_ROOT,
+// not the current folder, so `npm start` from the repo root is unchanged); HARBOUR_DATA_DIR overrides it
+// so an out-of-tree caller — the full-system hermetic test suite, or the `harbour` bin (bin/harbour.js,
+// which always sets it) — points each run at its own folder and never writes inside the package.
 const dbClient = process.env.MONGODB_URI
   ? new MongoClient(process.env.MONGODB_URI)
-  : new MangoClient(process.env.HARBOUR_DATA_DIR || './data')
+  : new MangoClient(process.env.HARBOUR_DATA_DIR || path.join(PACKAGE_ROOT, 'data'))
 
 await dbClient.connect()
 const db = dbClient.db('linear-viewer')
@@ -1315,6 +1323,11 @@ process.on('uncaughtException', (err) => {
 // =============================================================================
 const app = express()
 
+// LIN-4613: under HARBOUR_SIGN_IN=local (a Harbour on its own machine, lib/local-sign-in.js), above everything else:
+// a request addressed to any host but localhost gets a 421 (no DNS rebinding to the owner), and a state-changing
+// request from another site, another localhost port included, a 403. Off in every other mode: it only calls next().
+app.use(createLocalRequestGuard({ enabled: localSignIn(process.env) }))
+
 // Deploy healthcheck (LIN-1691). Must stay registered here, above the
 // HTTPS-redirect middleware below: the deploy host's probe request may not
 // carry x-forwarded-proto, and a 301 instead of a 200 would fail every
@@ -1355,7 +1368,7 @@ app.use(hstsHeader())
 // leaf modules from lib/ at /lib/* (LIN-4446, LIN-4471). Immediately
 // before static so they keep its cache headers and skip defaultCacheControl().
 app.use(createVendorAssetsRouter())
-app.use(express.static('public'))
+app.use(express.static(path.join(PACKAGE_ROOT, 'public')))
 // Default Cache-Control: private, no-store for any response whose route set
 // none (LIN-3692). After static so assets keep express.static's own header.
 app.use(defaultCacheControl())
@@ -1413,6 +1426,9 @@ app.use(frameViewerContext)
 // The session-forging /test/* routes mount only on an explicit flag, not on
 // NODE_ENV=test alone (LIN-4679): lib/deployment-mode.js testRoutesEnabled.
 if (testRoutesEnabled(process.env)) {
+  // LIN-4613: imported only here, so a server without test routes never loads routes/test.js or the
+  // tests/fixtures harnesses it imports; the published package ships no tests/.
+  const { createTestRoutes, installTestTokenLinearTransport } = await import('./routes/test.js')
   // LIN-3798: the fake `test-token` never leaves the process (routes/test.js).
   installTestTokenLinearTransport()
   // dispatchHistoryCollection/proxyEventsCollection/resetKpiCache (LIN-3002):
@@ -1469,6 +1485,12 @@ const resolveWorkspaceUrlKey = createWorkspaceUrlKeyResolver({
 })
 
 app.use(createEnsurePATSession({ accountStore, accountWorkspaceStore, resolveWorkspaceUrlKey, workspaceStore }));
+
+// LIN-4613: under HARBOUR_SIGN_IN=local, a signed-out visitor is signed in to the one owner account, beside PAT
+// auto-login and above the gate, but only on a GET or HEAD the browser does not mark as from another site
+// (lib/local-sign-in.js mayStartLocalSession). Its first workspace is made by the local-workspace create route's own
+// code (addLocalWorkspace, routes/workspace.js). Off in every other mode: it only calls next().
+app.use(createEnsureLocalSession({ enabled: localSignIn(process.env), accountStore, accountWorkspaceStore, workspaceRestore, userPreferencesStore, resolveWorkspaceUrlKey, addLocalWorkspace, workspaceStore, localStore }));
 
 // LIN-4683: default-deny for signed-out requests. A request with no signed-in session goes on only
 // if the one public list (lib/public-routes.js, also the signed-out route census's table) names its
@@ -2849,7 +2871,7 @@ app.get('/terms', (req, res) => {
 // as-is: each file is a self-contained snapshot, so it bypasses the shared
 // shell/nav/footer deliberately. The :n(\d+) param keeps the lookup digits-only.
 app.get('/archive/:n(\\d+)', (req, res) => {
-  res.sendFile(`${req.params.n}.html`, { root: path.resolve('docs/archive') }, (err) => {
+  res.sendFile(`${req.params.n}.html`, { root: path.join(PACKAGE_ROOT, 'docs', 'archive') }, (err) => {
     if (err && !res.headersSent) {
       res.status(404).send(renderErrorPage('Not Found', `There is no archive #${req.params.n}.`))
     }
@@ -5282,8 +5304,13 @@ let cleanupTimer
 let deferredIndexBuild
 // Handle for the post-listen step backfills (LIN-4620), cancelled in gracefulShutdown.
 let stepBackfills
-const server = app.listen(PORT, () => {
-  console.log(`Harbour running at http://localhost:${PORT}`)
+// LIN-4613: under HARBOUR_SIGN_IN=local the server listens on 127.0.0.1 only (lib/local-sign-in.js listenHost), so
+// no other machine reaches the owner's automatic sign-in; otherwise every interface, as before. The line names the
+// port actually bound, so PORT=0 (any free port, bin/harbour.js --port 0) prints a usable address, and the
+// 'harbour:listening' event hands that address to an in-process starter (bin/harbour.js) without a second listen.
+const server = app.listen(PORT, listenHost(process.env), () => {
+  console.log(`Harbour running at http://localhost:${server.address().port}`)
+  process.emit('harbour:listening', server.address())
 
   // Arm the scheduler's timers here, not in the top-level boot block: /health
   // can't be reached and a deploy healthcheck can't pass until app.listen has
