@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4761 (LIN-4608 P1): the workshop test home is run by every unit-test command and by Playwright.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4761 (LIN-4608 P1): the workshop-only roots list cannot go stale.
  *

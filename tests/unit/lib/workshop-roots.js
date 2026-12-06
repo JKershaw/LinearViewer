@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The workshop-only roots and the workshop test home (LIN-4608 P1, LIN-4761).
  *
