@@ -451,9 +451,9 @@ a.wordmark:hover {
 }
 
 /* Questions count beside Home in the rail and in the phone band (LIN-1728 Phase 3, LIN-4562) — the ambient "waiting on you"
-   count, visually distinct from .queue-badge (amber, the escalation-surface
-   accent used elsewhere for a blocked/waiting state) so the two convey
-   different meanings at a glance.
+   count. It is the same signal as Waiting on you's header on Home, so its text takes the needs-you tone from the tone
+   map below (`.frame-count.frame-count--needs-you`, LIN-4737); this rule draws only the pill around it. The queued count
+   beside Dispatch is plain muted text, so the two still read apart.
    LIN-1728 review F5: a solid `--amber` fill has no AA-safe text pairing —
    white-on-`--amber` computes to 1.80:1, and `--amber-dim` (the palette's
    own "AA-safe amber text" companion, documented above) is tuned for text on
@@ -469,7 +469,6 @@ a.wordmark:hover {
   gap: var(--space-1);
   padding: 0.2rem var(--space-2);
   background: color-mix(in srgb, var(--amber) 10%, var(--card));
-  color: var(--amber-dim);
   text-decoration: none;
   border: 1px solid var(--amber);
   border-radius: var(--radius-sm);
@@ -732,9 +731,13 @@ a.wordmark:hover {
 .row-state[data-tone='quiet'] { color: var(--muted); }
 /* LIN-4010: a park (waiting with no open ruling) is quiet, not a call on you; it reads apart from needs-you. */
 .row-state[data-tone='parked'] { color: var(--muted); font-style: italic; }
-/* LIN-4562: the frame's questions count (rail and band) reads in the same tone as Home's count line. */
+/* LIN-4737: questions waiting are one signal, drawn in Waiting on you's header colour (--amber-dim, bold; LIN-4709):
+   Home's count line's "N questions" part and the frame's questions count (rail and band, LIN-4562). This is the one
+   place that colour is declared for them. The badge is selected by two classes so it beats frame.css's
+   `.frame-count { color: var(--muted) }`, which loads last (frameSheets) and used to win on sheet order. Row states and
+   status pills stay red (decision-f3961345). */
 .in-progress-count__part[data-tone='needs-you'],
-.frame-count--needs-you { color: var(--red-dim); font-weight: 600; }
+.frame-count.frame-count--needs-you { color: var(--amber-dim); font-weight: 600; }
 .in-progress-count__part[data-tone='running'], .in-progress-count__part[data-tone='queued'] { color: var(--amber-dim); }
 .in-progress-count__part[data-tone='quiet'] { color: var(--muted); }
 
