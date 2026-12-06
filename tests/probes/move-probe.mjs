@@ -30,7 +30,7 @@ import { isWorkspaceApiUnitFile, workspaceApiUnitFiles } from '../unit/lib/works
 
 export const VARIANTS = ['flat', 'nested', 'all-unit'];
 export const MAIN_UNIT_FILE = 'routes/workspace-api.js';
-export const DEFAULT_TEST_CMD = 'node scripts/run-unit-tests.mjs --test-reporter=tap tests/unit/*.test.js scripts/eval/eval-dense.test.mjs scripts/code-shape/*.test.mjs';
+export const DEFAULT_TEST_CMD = 'node scripts/run-unit-tests.mjs --test-reporter=tap tests/unit/*.test.js scripts/eval/eval-dense.test.mjs scripts/code-shape/*.test.mjs scripts/owner-backfill*.test.mjs';
 export const TRACE_PATTERN = '(?:^|/)(?:routes/workspace-api(?:-[^/]+)?|lib/workspace-api-mocks)\\.js$';
 const HOOK = fileURLToPath(new URL('./read-trace-hook.mjs', import.meta.url));
 

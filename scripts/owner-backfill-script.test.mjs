@@ -2,7 +2,7 @@
  * Unit tests for scripts/dry-run-owner-backfill.mjs (LIN-3142 plan §G, G6d/G6e):
  * the read-only operator dry run of the owner backfill.
  *
- * Run with: node --test tests/unit/owner-backfill-script.test.js
+ * Run with: node scripts/run-unit-tests.mjs scripts/owner-backfill-script.test.mjs
  *
  * The script is spawned against a seeded MangoDB `HARBOUR_DATA_DIR` with
  * `MONGODB_URI` blanked (precedent: tests/unit/dry-run-workspace-ownership.test.js),
@@ -19,9 +19,9 @@ import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { MangoClient } from '@jkershaw/mangodb';
-import { ensureIndexes } from '../../lib/db-indexes.js';
+import { ensureIndexes } from '../lib/db-indexes.js';
 
-const SCRIPT_PATH = fileURLToPath(new URL('../../scripts/dry-run-owner-backfill.mjs', import.meta.url));
+const SCRIPT_PATH = fileURLToPath(new URL('./dry-run-owner-backfill.mjs', import.meta.url));
 
 const PIN_ACCOUNT = 'e7e948a4-2951-4af4-b60e-572a473a491e';
 const PIN_LINEAR_SCOPE = 'beb9398c-83b5-4d06-b65e-78d19bb0d2f7';

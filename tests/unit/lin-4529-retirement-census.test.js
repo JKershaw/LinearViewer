@@ -156,6 +156,9 @@ export const ALLOW = Object.freeze({
   'scripts/owner-backfill.js': { words: ['the owner backfill outside the workshop'], reason: 'the workshop-only owner backfill module itself (LIN-3142), moved out of lib/ by LIN-4751: it defines runOwnerBackfill and holds the pinned ids, and is out of every release' },
   'scripts/dry-run-owner-backfill.mjs': { words: ['the owner backfill outside the workshop'], reason: 'the workshop-only read-only dry run of the owner backfill (LIN-3142): it runs runOwnerBackfill with write: false by hand, and is out of every release' },
   'scripts/run-owner-backfill.mjs': { words: ['the owner backfill outside the workshop'], reason: 'the workshop-only write run of the owner backfill (LIN-4751), the account-erasure recovery: it runs runOwnerBackfill by hand, and is out of every release' },
+  'scripts/owner-backfill.test.mjs': { words: ['the owner backfill outside the workshop'], reason: 'the owner backfill module\'s own tests (LIN-3142), moved beside it by LIN-4751: they load scripts/owner-backfill.js and run runOwnerBackfill, and are out of every release' },
+  'scripts/owner-backfill-script.test.mjs': { words: ['the owner backfill outside the workshop'], reason: 'the dry run script\'s tests (LIN-3142), moved beside it by LIN-4751: they pin its import of the workshop module, and are out of every release' },
+  'scripts/owner-backfill-mongo-smoke.test.mjs': { words: ['the owner backfill outside the workshop'], reason: 'the owner backfill\'s real-MongoDB interleaving cases (LIN-3142 G11), moved out of tests/unit/mongo-smoke.test.js by LIN-4751: they run runOwnerBackfill, and are out of every release' },
 });
 
 /**

@@ -4,14 +4,14 @@
  * owner. Workshop-only since LIN-4751: no longer a boot step, run by hand from
  * scripts/run-owner-backfill.mjs (and read-only from the dry run).
  *
- * Run with: node --test tests/unit/owner-backfill.test.js
+ * Run with: node scripts/run-unit-tests.mjs scripts/owner-backfill.test.mjs
  *
  * Against a REAL MangoDB tmpdir (precedent: tests/unit/account-workspace-store.test.js),
  * because the claims are about what the store holds afterwards and about the
  * `account_workspaces_one_owner` partial unique index, which MangoDB 0.1.2
  * enforces on insert, `$set` and an upsert's `$setOnInsert`. MangoDB
  * serialises writers, so true interleaving is proven on real MongoDB in
- * tests/unit/mongo-smoke.test.js (G11), not here.
+ * scripts/owner-backfill-mongo-smoke.test.mjs (G11), not here.
  *
  * The module is loaded in the behaviour suite's `before`, not by a static
  * import, so the wiring and source census (G13) at the bottom runs
@@ -27,17 +27,17 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { MangoClient } from '@jkershaw/mangodb';
-import { AccountWorkspaceStore } from '../../lib/account-workspace-store.js';
-import { AccountStore } from '../../lib/account-store.js';
-import { checkWorkspaceOwner } from '../../lib/workspace-owner.js';
-import { INDEX_SPECS, ensureIndexes } from '../../lib/db-indexes.js';
-import { inferWorkspaceKind as scriptInferWorkspaceKind } from '../../scripts/dry-run-workspace-ownership.mjs';
+import { AccountWorkspaceStore } from '../lib/account-workspace-store.js';
+import { AccountStore } from '../lib/account-store.js';
+import { checkWorkspaceOwner } from '../lib/workspace-owner.js';
+import { INDEX_SPECS, ensureIndexes } from '../lib/db-indexes.js';
+import { inferWorkspaceKind as scriptInferWorkspaceKind } from './dry-run-workspace-ownership.mjs';
 
-const MODULE_URL = new URL('../../scripts/owner-backfill.js', import.meta.url);
+const MODULE_URL = new URL('./owner-backfill.js', import.meta.url);
 const MODULE_PATH = fileURLToPath(MODULE_URL);
-const SERVER_PATH = fileURLToPath(new URL('../../server.js', import.meta.url));
-const RUN_SCRIPT_PATH = fileURLToPath(new URL('../../scripts/run-owner-backfill.mjs', import.meta.url));
-const DRY_RUN_SCRIPT_PATH = fileURLToPath(new URL('../../scripts/dry-run-owner-backfill.mjs', import.meta.url));
+const SERVER_PATH = fileURLToPath(new URL('../server.js', import.meta.url));
+const RUN_SCRIPT_PATH = fileURLToPath(new URL('./run-owner-backfill.mjs', import.meta.url));
+const DRY_RUN_SCRIPT_PATH = fileURLToPath(new URL('./dry-run-owner-backfill.mjs', import.meta.url));
 
 // The pinned values, as literals: G13 asserts the module's constants equal
 // exactly these (plan §B).
