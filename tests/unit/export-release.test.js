@@ -5,7 +5,8 @@
 import { describe, test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,16 +30,16 @@ afterEach(() => {
 });
 
 /** A workshop ready to release `version` with `identity` (null: no release key), and an empty target. */
-function releasable(version = '1.2.3', { identity = RELEASE_IDENTITY, files = {}, exceptions } = {}) {
+function releasable(version = '1.2.3', { identity = RELEASE_IDENTITY, files = {}, exceptions, scripts } = {}) {
   shop = makeWorkshop();
   shop.commitManifest({
-    in: [{ path: 'lib/', why: 'The product code.' }, { path: 'package-lock.json', why: 'npm ci reads it.' }],
+    in: [{ path: 'lib/', why: 'The product code.' }, { path: 'tests/', why: 'The tests.' }, { path: 'package-lock.json', why: 'npm ci reads it.' }],
     out: [{ path: 'scripts/export/', why: 'The export tool itself.' }, { path: '.github/', why: 'CI; the gate reads it at the source.' }],
     ...(identity ? { release: identity } : {}),
     ...(exceptions ? { exceptions } : {}),
   });
   shop.commit({
-    'lib/a.js': 'export const a = 1;\n', 'package.json': fixturePackage(version), 'package-lock.json': fixtureLock(version),
+    'lib/a.js': 'export const a = 1;\n', 'package.json': fixturePackage(version, scripts), 'package-lock.json': fixtureLock(version),
     '.github/workflows/test.yml': FIXTURE_WORKFLOW, ...files,
   });
   shop.lockAll();
@@ -132,11 +133,11 @@ describe('export release: --push', () => {
     assert.deepEqual(refusalKeys(release()), ['tag-exists v1.2.3']);
   });
 
-  test('a refusal on the stage (a planted secret) leaves no tag and no push', () => {
-    releasable('1.2.3', { files: { 'lib/k.json': `{ "token": "${FIXTURE_SECRETS.linearApiKey}" }\n` } });
+  test('a secret planted in a fixture JSON refuses the release: no tag and no push', () => {
+    releasable('1.2.3', { files: { 'tests/fixtures/x.json': `{ "token": "${FIXTURE_SECRETS.linearApiKey}" }\n` } });
     const res = release({ push: true });
     assert.equal(res.ok, false);
-    assert.deepEqual(refusalKeys(res), ['secret lib/k.json']);
+    assert.deepEqual(refusalKeys(res), ['secret tests/fixtures/x.json']);
     assert.deepEqual(target.refs(), {});
   });
 
@@ -297,6 +298,184 @@ describe('export CLI: release arguments', () => {
     assert.match(res.stdout, /^dry run, nothing committed, tagged or pushed\. With --push it would:$/m);
     assert.match(res.stdout, /^ {2}tag v1\.2\.3 \(annotated, "Harbour v1\.2\.3"\)$/m);
     assert.match(res.stdout, / as its first commit$/m);
+    assert.deepEqual(target.refs(), {});
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// The real tests gate on a fixture workshop (LIN-4753 witnesses). The fixture's suites are tiny
+// node:test files that record, into the stage's .gate-ran/, which arm ran and with what env; npm ci
+// records itself through the root postinstall. So a test reads what the gate really ran, and with
+// what. Every real-gate test lives in this file: witness (b) binds the real port 3001, and tests in
+// one file run one at a time, so it never races another real gate run.
+const GATE_ARM_SCRIPTS = {
+  postinstall: "node -e \"require('fs').mkdirSync('.gate-ran',{recursive:true});require('fs').writeFileSync('.gate-ran/npm-ci','')\"",
+  'test:hermetic:keyed': 'GATE_ARM=unit node --test tests/unit/*.test.mjs',
+  'test:hermetic:proxy': 'GATE_ARM=unit-proxy node --test tests/unit/*.test.mjs',
+  'test:e2e': 'GATE_ARM=e2e node --test tests/e2e/*.test.mjs',
+};
+const RECORD_ENV = `import { test } from 'node:test';
+import { mkdirSync, writeFileSync } from 'node:fs';
+const KEYS = ['CI', 'CLOCK_SHIFT_DAYS', 'MONGODB_TEST_URI', 'MONGODB_URI', 'HOME', 'SESSION_SECRET', 'GITHUB_TOKEN', 'TZ', 'PLAYWRIGHT_BROWSERS_PATH'];
+test('records the env this arm runs with', () => {
+  mkdirSync('.gate-ran', { recursive: true });
+  writeFileSync('.gate-ran/' + process.env.GATE_ARM + '.json', JSON.stringify(Object.fromEntries(KEYS.map(k => [k, process.env[k] ?? null]))));
+});
+`;
+// Shaped like tests/unit/mongo-smoke.test.js: hard-fails without a URI when CI is set, skips otherwise.
+const MONGO_TEST = `import { test } from 'node:test';
+import { mkdirSync, writeFileSync } from 'node:fs';
+const uri = process.env.MONGODB_TEST_URI;
+if (!uri && process.env.CI) throw new Error('MONGODB_TEST_URI must be set in CI: the Mongo test must never silently skip');
+test('a real-Mongo test', { skip: uri ? false : 'MONGODB_TEST_URI not set; skipping (local dev)' }, () => {
+  mkdirSync('.gate-ran', { recursive: true });
+  writeFileSync('.gate-ran/mongo-' + process.env.GATE_ARM + '.json', JSON.stringify({ uri, ci: process.env.CI ?? null }));
+});
+`;
+// A test that pins a fixture date 200 days ahead and reads the clock: green on today's clock, red
+// once the clock is shifted +400 days, as CI's proxy arm shifts it (tests/fixtures/clock-shift.js
+// does the shifting in the real suite; here the fixture applies CLOCK_SHIFT_DAYS itself, since what
+// is witnessed is that the gate hands the proxy arm CI's value).
+// The date is taken from the real clock (performance.* is never shifted, tests/fixtures/clock-shift.js):
+// this file itself runs under CI's +400 day shift on the proxy arm, while the gate's children start
+// from an env with no NODE_OPTIONS, on the real clock.
+const realNow = () => performance.timeOrigin + performance.now();
+const clockTest = () => `import { test } from 'node:test';
+import assert from 'node:assert/strict';
+const EXPIRES = '${new Date(realNow() + 200 * 86400000).toISOString()}';
+test('a fixture date is still ahead of the clock', () => {
+  const now = Date.now() + Number(process.env.CLOCK_SHIFT_DAYS || 0) * 86400000;
+  assert.ok(now < Date.parse(EXPIRES), 'the fixture date has passed: clock rot');
+});
+`;
+const GATE_SUITE = {
+  'tests/unit/env.test.mjs': RECORD_ENV,
+  'tests/unit/mongo.test.mjs': MONGO_TEST,
+  'tests/e2e/env.test.mjs': RECORD_ENV,
+};
+const ALL_RAN = ['e2e.json', 'mongo-unit-proxy.json', 'mongo-unit.json', 'npm-ci', 'unit-proxy.json', 'unit.json'];
+
+/** What the gate ran in a stage: the .gate-ran/ records, sorted (empty when nothing ran). */
+const gateRan = stageDir => (stageDir && existsSync(join(stageDir, '.gate-ran')) ? readdirSync(join(stageDir, '.gate-ran')).sort() : []);
+const gateRecord = (stageDir, name) => JSON.parse(readFileSync(join(stageDir, '.gate-ran', name), 'utf8'));
+/** The caller's env with the CI variable gone, as in a developer's shell. */
+const withoutCi = env => { const e = { ...env }; delete e.CI; return e; };
+const realGate = (env = gateEnv()) => ({ env });
+
+describe('export release: the real tests gate on a fixture workshop', () => {
+  test('end to end (CLI): a dry run leaves the bare repo untouched and says what it would do; --push commits and tags v<version>', () => {
+    releasable('1.2.3', { scripts: GATE_ARM_SCRIPTS, files: GATE_SUITE });
+    const env = withoutCi({
+      ...process.env, ...gateEnv(),
+      GITHUB_TOKEN: 'caller-token-value', MONGODB_URI: 'mongodb://prod.example.com/harbour', SESSION_SECRET: 'caller-secret',
+    });
+    const cli = (...args) => {
+      const res = spawnSync(process.execPath, [CLI, '--source', 'HEAD', '--target', target.dir, ...args], { cwd: shop.dir, encoding: 'utf8', env });
+      const stage = /^staged \d+ files from \S+ at (\S+)$/m.exec(res.stdout)?.[1];
+      if (stage) cleanups.push(() => rmSync(stage, { recursive: true, force: true }));
+      return { ...res, stage };
+    };
+
+    const dry = cli();
+    assert.equal(dry.status, 0, dry.stderr);
+    assert.deepEqual(target.refs(), {}, 'a dry run writes nothing to the target');
+    assert.match(dry.stdout, /^dry run, nothing committed, tagged or pushed\. With --push it would:$/m);
+    assert.match(dry.stdout, /^ {2}commit tree [0-9a-f]{40} \(\d+ files\) on .+ main as its first commit$/m);
+    assert.match(dry.stdout, /^ {2}as Harbour Release <1234567\+harbour-release@users\.noreply\.github\.com>, message "Harbour v1\.2\.3"$/m);
+    assert.match(dry.stdout, /^ {2}tag v1\.2\.3 \(annotated, "Harbour v1\.2\.3"\)$/m);
+    assert.match(dry.stdout, /^ {2}push main and v1\.2\.3 atomically$/m);
+    // The gate ran everything, each arm with CI's env and nothing of the caller's.
+    assert.deepEqual(gateRan(dry.stage), ALL_RAN);
+    const [unit, proxy, e2e] = ['unit.json', 'unit-proxy.json', 'e2e.json'].map(n => gateRecord(dry.stage, n));
+    for (const r of [unit, proxy, e2e]) {
+      assert.equal(r.CI, 'true');
+      assert.equal(r.MONGODB_URI, null);
+      assert.equal(r.GITHUB_TOKEN, null);
+      assert.notEqual(r.HOME, env.HOME);
+      assert.equal(r.TZ, 'UTC');
+    }
+    assert.equal(unit.MONGODB_TEST_URI, 'mongodb://127.0.0.1:27017');
+    assert.equal(proxy.MONGODB_TEST_URI, 'mongodb://127.0.0.1:27017');
+    assert.equal(unit.CLOCK_SHIFT_DAYS, null);
+    assert.equal(proxy.CLOCK_SHIFT_DAYS, '400');
+    assert.equal(e2e.SESSION_SECRET, 'test-secret-for-ci', "CI's value, not the caller's");
+    assert.equal(e2e.MONGODB_TEST_URI, null);
+
+    const push = cli('--push');
+    assert.equal(push.status, 0, push.stderr);
+    assert.deepEqual(gateRan(push.stage), ALL_RAN);
+    const refs = target.refs();
+    assert.deepEqual(Object.keys(refs).sort(), ['refs/heads/main', 'refs/tags/v1.2.3']);
+    assert.match(push.stdout, new RegExp(`^released v1\\.2\\.3: commit ${refs['refs/heads/main']} on .+ main \\(as its first commit\\), tag v1\\.2\\.3, as Harbour Release <`, 'm'));
+    const files = target.git('ls-tree', '-r', '--name-only', 'main').split('\n').filter(Boolean);
+    assert.ok(!files.some(f => f.startsWith('.gate-ran/')), 'what the tests wrote in the stage never ships');
+  });
+
+  test('a failing test refuses: no tag and no push', () => {
+    releasable('1.2.3', { scripts: GATE_ARM_SCRIPTS, files: { ...GATE_SUITE, 'tests/e2e/broken.test.mjs': "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\ntest('broken', () => assert.fail('a failing fixture test'));\n" } });
+    const res = release({ push: true, testsGate: realGate() });
+    assert.deepEqual(refusalKeys(res), ['tests e2e']);
+    assert.match(lines(res), /"npm run test:e2e --" failed \(exit 1\) in the stage; no tag and no push/);
+    assert.deepEqual(target.refs(), {});
+  });
+
+  test('(a) no EXPORT_MONGODB_TEST_URI refuses before running anything (not even npm ci): no tag and no push', () => {
+    releasable('1.2.3', { scripts: GATE_ARM_SCRIPTS, files: GATE_SUITE });
+    const env = gateEnv();
+    delete env.EXPORT_MONGODB_TEST_URI;
+    const res = release({ push: true, testsGate: realGate(env) });
+    assert.deepEqual(refusalKeys(res), ['tests-setup EXPORT_MONGODB_TEST_URI']);
+    assert.match(lines(res), /Supply a throwaway loopback MongoDB, e\.g\. EXPORT_MONGODB_TEST_URI=mongodb:\/\/127\.0\.0\.1:27017/);
+    assert.deepEqual(gateRan(res.stageDir), []);
+    assert.deepEqual(target.refs(), {});
+  });
+
+  test('(b) a dummy server on :3001 refuses "port 3001 in use"; the gate never runs against it: no tag and no push', async () => {
+    releasable('1.2.3', { scripts: GATE_ARM_SCRIPTS, files: GATE_SUITE });
+    const dummy = createServer(socket => socket.end('HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\nok'));
+    const bound = await new Promise(resolve => {
+      dummy.once('error', err => resolve(err.code === 'EADDRINUSE' ? 'already held' : Promise.reject(err)));
+      dummy.listen(3001, '127.0.0.1', () => resolve('held by the test'));
+    });
+    try {
+      const res = release({ push: true, testsGate: realGate() });
+      assert.deepEqual(refusalKeys(res), ['tests-setup port 3001'], `${bound}: ${lines(res)}`);
+      assert.match(lines(res), /port 3001 in use; e2e must start its own server on it, never test whatever is listening there/);
+      assert.deepEqual(gateRan(res.stageDir), [], 'nothing ran against the dummy server');
+      assert.deepEqual(target.refs(), {});
+    } finally {
+      await new Promise(r => (dummy.listening ? dummy.close(r) : r()));
+    }
+  });
+
+  test('(c) a fixture test failing only under CLOCK_SHIFT_DAYS=400 refuses on the proxy arm: no tag and no push', () => {
+    releasable('1.2.3', { scripts: GATE_ARM_SCRIPTS, files: { ...GATE_SUITE, 'tests/unit/clock.test.mjs': clockTest() } });
+    const res = release({ push: true, testsGate: realGate() });
+    assert.deepEqual(refusalKeys(res), ['tests unit-proxy']);
+    // The same test passed on the unit arm, on today's clock: only the shift makes it fail.
+    assert.deepEqual(gateRan(res.stageDir), ['mongo-unit-proxy.json', 'mongo-unit.json', 'npm-ci', 'unit-proxy.json', 'unit.json']);
+    assert.equal(gateRecord(res.stageDir, 'unit-proxy.json').CLOCK_SHIFT_DAYS, '400');
+    assert.deepEqual(target.refs(), {});
+  });
+
+  test('(d) a fixture Mongo test runs, not skipped, with CI unset in the caller shell', () => {
+    releasable('1.2.3', { scripts: GATE_ARM_SCRIPTS, files: GATE_SUITE });
+    const callerEnv = withoutCi(gateEnv());
+    assert.equal('CI' in callerEnv, false);
+    // Control: outside the gate, in that shell with no URI, the same test skips silently.
+    const plain = mkdtempSync(join(tmpdir(), 'export-mongo-control-'));
+    cleanups.push(() => rmSync(plain, { recursive: true, force: true }));
+    writeFileSync(join(plain, 'mongo.test.mjs'), MONGO_TEST);
+    const control = spawnSync(process.execPath, ['--test', '--test-reporter=tap', 'mongo.test.mjs'], { cwd: plain, encoding: 'utf8', env: { PATH: process.env.PATH, GATE_ARM: 'plain' } });
+    assert.equal(control.status, 0, control.stdout + control.stderr);
+    assert.match(control.stdout, /^# skipped 1$/m);
+    assert.equal(existsSync(join(plain, '.gate-ran')), false);
+
+    const res = release({ testsGate: realGate(callerEnv) });
+    assert.equal(res.ok, true, lines(res));
+    for (const arm of ['unit', 'unit-proxy']) {
+      assert.deepEqual(gateRecord(res.stageDir, `mongo-${arm}.json`), { uri: callerEnv.EXPORT_MONGODB_TEST_URI, ci: 'true' }, `${arm}: the Mongo test ran`);
+    }
     assert.deepEqual(target.refs(), {});
   });
 });
