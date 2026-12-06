@@ -169,6 +169,23 @@ describe('the self-hosted fonts ship with their OFL licence', () => {
       assert.ok(ofl.includes(`(${fam}-*.woff2)`), `OFL.txt does not name ${fam}'s files`);
     }
   });
+
+  // IBM reserves the font name "Plex", and OFL-1.1 section 3 bars a modified version from using
+  // it. So the Plex files are IBM's own Latin1 split files, byte for byte (IBM/plex,
+  // packages/plex-mono/fonts/split/woff2/IBMPlexMono-{Regular,Medium}-Latin1.woff2), never a
+  // subset made here (question-57f84638, LIN-1651). To change them, take IBM's published file again.
+  test('the IBM Plex Mono files are IBM\'s unmodified Latin1 splits', () => {
+    const IBM_PUBLISHED = {
+      'ibm-plex-mono-400.woff2': 'e8993d946649b9d01abb1ed06d574b19d8ea3e66b5c3948602db335c44c18e56',
+      'ibm-plex-mono-500.woff2': '41201b658a328b9d00368215c2f1102770f80b15952ab82631e4006255e6365d',
+    };
+    const plex = readdirSync(join(ROOT, 'public/fonts')).filter((f) => f.startsWith('ibm-plex-mono-')).sort();
+    assert.deepEqual(plex, Object.keys(IBM_PUBLISHED));
+    for (const [f, sha] of Object.entries(IBM_PUBLISHED)) {
+      assert.equal(createHash('sha256').update(readFileSync(join(ROOT, 'public/fonts', f))).digest('hex'), sha, `${f} is not IBM's published file`);
+    }
+    assert.match(readIfThere('public/fonts/OFL.txt'), /IBM's own Latin1 split files, unmodified/);
+  });
 });
 
 describe('production dependency licences stay inside the allow-list', () => {

@@ -1,6 +1,6 @@
 Fonts in this directory (public/fonts/)
 
-Harbour serves latin subsets of five font families, converted to woff2. Each
+Harbour serves latin subsets of five font families as woff2. Each
 family is licensed under the SIL Open Font License, Version 1.1, by its own
 copyright holders, not under Harbour's AGPL-3.0-or-later. Their copyright
 notices follow, then the licence text once.
@@ -13,6 +13,9 @@ Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/
 
 IBM Plex Mono (ibm-plex-mono-*.woff2)
 Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
+These two files are IBM's own Latin1 split files, unmodified
+(IBMPlexMono-Regular-Latin1.woff2 and IBMPlexMono-Medium-Latin1.woff2 from
+https://github.com/IBM/plex), so the Reserved Font Name is used as IBM ships it.
 
 Libre Caslon Display (libre-caslon-display-*.woff2)
 Copyright 2012 The Libre Caslon Display Authors (https://github.com/impallari/Libre-Caslon-Display)
