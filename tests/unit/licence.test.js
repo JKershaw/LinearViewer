@@ -247,11 +247,37 @@ describe('production dependency licences stay inside the allow-list', () => {
 });
 
 describe('release text stays clear of the private brand', () => {
-  test('no "kulcho" in the licence files or the README notice', () => {
+  // LIN-4754: the nickname terms are read from the export's rules data file, never spelled here, so
+  // this test can ship in the public tree without publishing what it guards against. The data file
+  // and the manifest are workshop-only (both `out` in scripts/export/manifest.json): in the workshop
+  // the manifest is there, so the data file must be too, and the check runs; in the public tree
+  // neither ships, and the export's nickname rule has already read these files before the release.
+  const RULES_DATA = 'scripts/export/denylist.json';
+  const inWorkshop = existsSync(join(ROOT, 'scripts/export/manifest.json'));
+  const nicknameTerms = () => JSON.parse(read(RULES_DATA)).nicknames.map((t) => t.toLowerCase());
+  const nicknameHits = (text, terms) => terms.filter((t) => text.toLowerCase().includes(t));
+  const releaseTexts = () => {
     const readme = read('README.md');
     const notice = readme.slice(readme.indexOf('## License'));
-    for (const [name, text] of [['LICENSE', readIfThere('LICENSE')], ['CONTRIBUTING.md', readIfThere('CONTRIBUTING.md')], ['public/fonts/OFL.txt', readIfThere('public/fonts/OFL.txt')], ['README notice', notice]]) {
-      assert.doesNotMatch(text, /kulcho/i, name);
+    return [['LICENSE', readIfThere('LICENSE')], ['CONTRIBUTING.md', readIfThere('CONTRIBUTING.md')], ['public/fonts/OFL.txt', readIfThere('public/fonts/OFL.txt')], ['README notice', notice]];
+  };
+
+  test('in the workshop the nickname terms come from the rules data file, and it names at least one', { skip: !inWorkshop && 'public tree: the export checked these files' }, () => {
+    assert.ok(existsSync(join(ROOT, RULES_DATA)), `${RULES_DATA} is missing; the nickname check has no terms`);
+    const terms = nicknameTerms();
+    assert.ok(terms.length >= 1 && terms.every((t) => typeof t === 'string' && t.length > 0), 'at least one non-empty nickname term');
+  });
+
+  test('the check finds a term in any case, inside a longer token', { skip: !inWorkshop && 'public tree: the export checked these files' }, () => {
+    const [term] = nicknameTerms();
+    assert.deepEqual(nicknameHits(`Signed-off-by: ${term.toUpperCase()}AI <x@${term}.example>`, [term]), [term]);
+    assert.deepEqual(nicknameHits('Copyright (C) 2026 John Kershaw', [term]), []);
+  });
+
+  test('no nickname term in the licence files or the README notice', { skip: !inWorkshop && 'public tree: the export checked these files' }, () => {
+    const terms = nicknameTerms();
+    for (const [name, text] of releaseTexts()) {
+      assert.deepEqual(nicknameHits(text, terms), [], name);
     }
   });
 });
