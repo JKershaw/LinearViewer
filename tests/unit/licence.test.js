@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   SPDX_ID,
@@ -21,6 +21,7 @@ import {
   coveredFiles,
   hasSpdxHeader,
   addSpdxHeader,
+  isCoveredPath,
 } from '../../scripts/codemods/add-spdx-header.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -98,9 +99,40 @@ describe('every first-party source file carries the SPDX line', () => {
     }
   });
 
-  test('no covered file lacks the header (run scripts/codemods/add-spdx-header.mjs)', () => {
+  // decision-331202b0: an untagged file warns here rather than failing, because work lands on main
+  // faster than a hand-run codemod can keep up. The public tree still gets the tag: the export tags
+  // every covered file it stages (tests/unit/export-staging.test.js, 'the licence tag').
+  test('a covered file without the header is reported, not failed, and the export can tag it', () => {
     const missing = coveredFiles().filter((f) => !hasSpdxHeader(read(f)));
-    assert.deepEqual(missing, [], `${missing.length} file(s) lack the SPDX line`);
+    if (missing.length) {
+      console.warn(
+        `licence: ${missing.length} covered file(s) lack the SPDX line; the export adds it, and ` +
+        `node scripts/codemods/add-spdx-header.mjs adds it at source:\n  ${missing.join('\n  ')}`,
+      );
+    }
+    for (const f of missing) {
+      assert.ok(hasSpdxHeader(addSpdxHeader(read(f), extname(f))), `${f}: the codemod cannot tag it`);
+    }
+  });
+
+  test('isCoveredPath is the rule the walk applies', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'licence-rule-'));
+    const files = [
+      'lib/a.js', 'public/s.css', 'bin/x.sh', 'a.cjs', '.eslintrc.js', 'README.md', 'lib/data.json',
+      'docs/x.js', 'experiments/y.mjs', 'scripts/eval/fixtures/z.js', 'lib/node_modules/q/i.js',
+      '.github/w.js', 'lib/.cache/c.js', 'scripts/evaluate.js',
+    ];
+    try {
+      for (const f of files) {
+        mkdirSync(dirname(join(tmp, f)), { recursive: true });
+        writeFileSync(join(tmp, f), '');
+      }
+      const walked = coveredFiles(tmp);
+      assert.deepEqual(walked, ['.eslintrc.js', 'a.cjs', 'bin/x.sh', 'lib/a.js', 'public/s.css', 'scripts/evaluate.js']);
+      assert.deepEqual(files.filter(isCoveredPath).sort(), walked);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 
   test('the header check and codemod: line 1, or line 2 under a shebang, idempotent', () => {

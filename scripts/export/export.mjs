@@ -54,6 +54,10 @@ if (!result.ok) {
 }
 if (result.lockWritten) console.log(`wrote ${result.lockWritten}; read and commit the diff`);
 else console.log(`staged ${result.shipped.length} files from ${result.commit} at ${result.stageDir}`);
+// On stderr: stdout's one line ends with the stage path, which callers read.
+if (result.tagged.length) {
+  console.error(`added the SPDX licence line to ${result.tagged.length} staged file(s) the source lacks it on; run node scripts/codemods/add-spdx-header.mjs to tag them at source`);
+}
 const r = result.release;
 if (r) {
   const onto = r.parent ? `onto ${r.parent}` : 'as its first commit';

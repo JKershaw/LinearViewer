@@ -21,9 +21,16 @@
  * hand-merge.
  *
  * This module is also the one definition of which files are covered and how
- * the tag is spelled: `tests/unit/licence.test.js` imports `coveredFiles` and
- * `hasSpdxHeader` and fails for any covered file without the tag, so a new
- * file cannot slip by. A test that reads a source file's bytes or lines and
+ * the tag is spelled. Two readers hold the line (decision-331202b0 on LIN-1651,
+ * which stopped the guard failing main for files other work lands untagged):
+ *
+ *   - the export (`scripts/export/stage.mjs` buildStage) tags every covered
+ *     file it stages with `isCoveredPath` and `addSpdxHeader`, so the public
+ *     tree carries the tag whether or not the source commit does;
+ *   - `tests/unit/licence.test.js` lists covered files without the tag in the
+ *     working tree as a warning naming this codemod, without failing.
+ *
+ * A test that reads a source file's bytes or lines and
  * must not count the tag takes it from `HEADER_BY_EXT` here
  * (`tests/unit/prompt-size-budget.test.js`,
  * `scripts/code-shape/shape-core.test.mjs`), never a copy of the string.
@@ -73,6 +80,19 @@ function isExcluded(rel) {
   return EXCLUDED_PREFIXES.some(([p]) => rel === p || rel.startsWith(p + '/'));
 }
 
+/**
+ * True when a repo-relative file path (with `/` separators) must carry the tag:
+ * its extension has a header form, it is outside EXCLUDED_PREFIXES, and no
+ * directory on its way is `node_modules` or a dot-directory. The same rule the
+ * walk in `coveredFiles` applies, for a caller that already has the paths (the
+ * export reads them from git, not from a directory walk).
+ */
+export function isCoveredPath(rel) {
+  if (!HEADER_BY_EXT[extname(rel)] || isExcluded(rel)) return false;
+  const dirs = rel.split('/').slice(0, -1);
+  return !dirs.some((d) => EXCLUDED_DIR_NAMES.has(d) || isDotDir(d));
+}
+
 /** Every covered file, repo-relative with `/` separators, sorted. */
 export function coveredFiles(root = ROOT) {
   const out = [];
@@ -83,7 +103,7 @@ export function coveredFiles(root = ROOT) {
       if (isExcluded(rel)) continue;
       if (entry.isDirectory()) {
         if (!EXCLUDED_DIR_NAMES.has(entry.name) && !isDotDir(entry.name)) walk(abs);
-      } else if (entry.isFile() && HEADER_BY_EXT[extname(entry.name)]) {
+      } else if (entry.isFile() && isCoveredPath(rel)) {
         out.push(rel);
       }
     }

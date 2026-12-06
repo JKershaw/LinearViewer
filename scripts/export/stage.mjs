@@ -6,10 +6,17 @@
 // scanDirectory and the code censuses read `git ls-files`, and a file they cannot see is a file they
 // do not check (docs/areas/platform-and-plumbing.md). `-f` because the staged `.gitignore` may name a
 // folder whose files are tracked (a tracked `data/` must still be seen by every later check).
+//
+// The one change the stage makes to a blob is Harbour's licence tag (LIN-1651, decision-331202b0):
+// a covered source file that reaches the stage without its SPDX line gets it, by the same rule and
+// spelling as scripts/codemods/add-spdx-header.mjs. Work lands on main faster than files can be
+// tagged by hand, so the source may lag; the public tree does not. Every later check, the release
+// tree and the tests gate read the tagged bytes.
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, extname, join } from 'node:path';
+import { addSpdxHeader, hasSpdxHeader, isCoveredPath } from '../codemods/add-spdx-header.mjs';
 
 const MAX_BUFFER = 1024 * 1024 * 1024;
 export const PLAIN_FILE = '100644';
@@ -78,20 +85,37 @@ export function isFreshDir(dir) {
 export const makeStageDir = () => mkdtempSync(join(tmpdir(), 'harbour-export-'));
 
 /**
+ * A blob as it ships: a covered source file without the SPDX line gets it (line 1, or line 2 under
+ * a shebang); anything else is returned as the same Buffer. Returns `{ bytes, tagged }`.
+ */
+export function withLicenceTag(path, bytes) {
+  if (!isCoveredPath(path)) return { bytes, tagged: false };
+  const source = bytes.toString('utf8');
+  if (hasSpdxHeader(source)) return { bytes, tagged: false };
+  return { bytes: Buffer.from(addSpdxHeader(source, extname(path)), 'utf8'), tagged: true };
+}
+
+/**
  * Writes the selected entries' blobs into a fresh directory, makes it a git work tree and adds every
- * file. Entries must be plain or executable files (the caller refuses anything else first).
+ * file. Entries must be plain or executable files (the caller refuses anything else first). Covered
+ * source files missing the licence tag are written with it (withLicenceTag). Returns the paths it
+ * tagged, sorted.
  */
 export function buildStage(repo, entries, stageDir) {
   mkdirSync(stageDir, { recursive: true });
   const blobs = readBlobs(repo, entries.map(e => e.oid));
+  const tagged = [];
   for (const e of entries) {
     const target = join(stageDir, e.path);
     mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, blobs.get(e.oid));
+    const shipped = withLicenceTag(e.path, blobs.get(e.oid));
+    if (shipped.tagged) tagged.push(e.path);
+    writeFileSync(target, shipped.bytes);
     if (e.mode === EXECUTABLE_FILE) chmodSync(target, 0o755);
   }
   gitOk(stageDir, ['init', '-q']);
   gitOk(stageDir, ['add', '-A', '-f', '--', '.']);
+  return tagged.sort();
 }
 
 /** What `git ls-files` lists in a work tree, sorted: what the censuses will see. */

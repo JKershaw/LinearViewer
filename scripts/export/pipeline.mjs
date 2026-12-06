@@ -43,7 +43,8 @@ function readTracked(ctx, path) {
 }
 
 /**
- * The `stage` step: builds the stage and checks that `git ls-files` in it lists exactly what was
+ * The `stage` step: builds the stage (adding the licence tag to covered files that lack it, listed
+ * in `ctx.tagged`; stage.mjs buildStage) and checks that `git ls-files` in it lists exactly what was
  * selected, both ways. `build` is a seam for the tests, which swap in a builder that drops or adds a
  * file after the real one, to witness that guard; the real pipeline always uses buildStage.
  */
@@ -56,7 +57,7 @@ export function stageStep(build = buildStage) {
         ctx.refusals.push(refuse(RULES.STAGE, dir, 'the stage directory must be new or empty'));
         return;
       }
-      build(ctx.repo, ctx.selected, dir);
+      ctx.tagged = build(ctx.repo, ctx.selected, dir) ?? [];
       ctx.stageDir = dir;
       ctx.shipped = stagedPaths(dir);
       const want = ctx.selected.map(e => e.path).sort();
@@ -255,7 +256,7 @@ export const RELEASE_STEPS = [
  * `testsGate` passes options through to the tests gate (tests-gate.mjs runTestsGate: env, run,
  * portsInUse, browsersPath); the CLI never sets it.
  * @param {{ repo: string, source?: string, refreshLock?: boolean, stageDir?: string, target?: string, push?: boolean, testsGate?: object, steps?: Array }} options
- * @returns {{ ok: boolean, commit: string|null, stageDir: string|null, shipped: string[], lockWritten: string|null, release: object|null, refusals: import('./refusal.mjs').ExportRefusal[] }}
+ * @returns {{ ok: boolean, commit: string|null, stageDir: string|null, shipped: string[], tagged: string[], lockWritten: string|null, release: object|null, refusals: import('./refusal.mjs').ExportRefusal[] }}
  */
 export function runExport({ repo, source = DEFAULT_SOURCE, refreshLock = false, stageDir, target, push = false, testsGate = {}, steps }) {
   if (push && !target) throw new Error('push needs a target');
@@ -263,7 +264,7 @@ export function runExport({ repo, source = DEFAULT_SOURCE, refreshLock = false, 
     repo, source, refreshLock, stageDirOption: stageDir,
     target: target ? normalizeTarget(target) : null, push, testsGate,
     commit: null, tracked: [], manifest: null, rulesData: null, rulesDataOid: null,
-    selected: [], stageDir: null, shipped: [], lockWritten: null, release: null,
+    selected: [], stageDir: null, shipped: [], tagged: [], lockWritten: null, release: null,
     refusals: [], done: false,
   };
   steps ??= ctx.target ? [...STEPS, ...RELEASE_STEPS] : STEPS;
@@ -280,6 +281,7 @@ export function runExport({ repo, source = DEFAULT_SOURCE, refreshLock = false, 
     commit: ctx.commit,
     stageDir: ctx.stageDir,
     shipped: ctx.shipped,
+    tagged: ctx.tagged,
     lockWritten: ctx.lockWritten,
     release: ctx.refusals.length ? null : ctx.release,
     refusals: ctx.refusals,

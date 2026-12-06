@@ -20,8 +20,8 @@ shebang), in the file's own comment syntax:
 // SPDX-License-Identifier: AGPL-3.0-or-later
 ```
 
-`tests/unit/licence.test.js` fails for a source file without it, and
-`node scripts/codemods/add-spdx-header.mjs` adds it.
+`node scripts/codemods/add-spdx-header.mjs` adds it. `tests/unit/licence.test.js` lists any
+source file without it as a warning, and each release adds it to any file still missing it.
 
 ## Sign off every commit (Developer Certificate of Origin)
 

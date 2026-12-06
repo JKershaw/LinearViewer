@@ -50,6 +50,9 @@ Area notes for `platform-and-plumbing` in the registry. Format and rules: README
 - Every source file opens with the SPDX licence line (second under a shebang; LIN-1651). A reader that compares a
   source file's bytes, size or line numbers skips that one line, spelled by `HEADER_BY_EXT` in
   `scripts/codemods/add-spdx-header.mjs`, and never drops the file from `tests/unit/licence.test.js`'s walk.
+  That walk warns rather than fails on an untagged file, because work lands on main faster than files are tagged
+  (decision-331202b0). The public tree's guarantee is the export: `buildStage` (`scripts/export/stage.mjs`) tags
+  every covered file it stages, by `isCoveredPath`. A coverage change goes in that one rule, never in a second list.
   A new production dependency's licence must be on that test's allow-list: a copyleft or missing licence is John's
   decision, not an allow-list edit.
 - The npm package (`npx @jkershaw/harbour`) runs from any folder with its dependencies hoisted beside it. Find a file
