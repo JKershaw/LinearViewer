@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The self-hosted Actions runners' clean-start hook (LIN-4744): scripts/actions-runner/clean-work.sh.
  *

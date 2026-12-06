@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # Clean-start hook for a self-hosted Actions runner (LIN-4744).
 #
 # Why: the E2E job runs in the Playwright container as root, so `npm ci`, setup-node and the
