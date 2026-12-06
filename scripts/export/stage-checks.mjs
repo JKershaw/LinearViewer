@@ -13,7 +13,7 @@ import { isBinary } from './rules.mjs';
 export const REQUIRED_ROOT_FILES = Object.freeze(['README.md', 'package.json', 'LICENSE', 'CONTRIBUTING.md']);
 // The folder the server serves at its root (server.js: express.static('public')).
 const STATIC_ROOT = 'public';
-export const SCRIPT_EXTENSIONS =new Set(['.js', '.mjs', '.cjs']);
+export const SCRIPT_EXTENSIONS = new Set(['.js', '.mjs', '.cjs']);
 // What Node's CommonJS resolver tries for an extensionless require; ESM specifiers carry their
 // extension, so for them the exact path is the only candidate that matters.
 const RESOLVE_SUFFIXES = ['', '.js', '.mjs', '.cjs', '.json', '/index.js', '/index.mjs', '/index.cjs'];

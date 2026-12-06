@@ -5,7 +5,7 @@
 //   node scripts/export/export.mjs [--source <ref>] [--stage <empty dir>]
 //   node scripts/export/export.mjs --refresh-lock [--source <ref>]   # rewrites in.lock; commit the diff
 //
-// Exit 0 with the stage path on success, 1 with one `refused [rule] path: why` line per refusal.
+// Exit 0 with the stage path on success, 1 with one `refused [rule] path: why` line per refusal, 2 for a bad argument (a flag with no value, or an unknown flag).
 import { execFileSync } from 'node:child_process';
 import { runExport } from './pipeline.mjs';
 import { DEFAULT_SOURCE } from './paths.mjs';
