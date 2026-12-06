@@ -24,7 +24,7 @@ import { MangoClient } from '@jkershaw/mangodb'
 import { ensureIndexes, reportDeferredIndexes, scheduleDeferredIndexBuild } from './lib/db-indexes.js'
 import { Scheduler } from './lib/scheduler.js'
 import { MongoSessionStore } from './lib/session-store.js'
-import { readSessionRows, writeSessionContent } from './lib/session-codec.js'
+import { readSessionRows, writeSessionContent, isPageNavigation, makeWorkspaceCurrent } from './lib/session-codec.js'
 import { createSessionOptions, resolveSessionSecret, SESSION_TTL_SECONDS } from './lib/session-options.js'
 import { resolveCredentialKey, installCredentialKey, warnIfDefaultCredentialKey } from './lib/credential-envelope.js'
 import { installFormNonceSecret } from './lib/form-nonce.js'
@@ -2982,6 +2982,10 @@ function workspaceFromUrl(req, res, next) {
     }
 
     req.workspace = workspace
+    // LIN-4759: opening a workspace makes it the current one, so pages outside a workspace name where you are. Only on a
+    // page navigation: an /api/ poll from a tab left on another workspace must not flip it back. The one write for an
+    // opened workspace is the codec's (makeWorkspaceCurrent); express-session saves the change with the response.
+    if (isPageNavigation(req)) makeWorkspaceCurrent(req.session, workspace)
     next()
   } catch (error) {
     console.error('Error in workspaceFromUrl middleware:', error)

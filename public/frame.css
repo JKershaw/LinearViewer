@@ -258,6 +258,11 @@ body.frame-body {
   overflow-wrap: anywhere;
 }
 
+/* LIN-4759: the account link's text when the account has no email. */
+.frame-workspace__account {
+  font-size: var(--font-size-sm);
+}
+
 .frame-menu {
   position: absolute;
   left: 0;
