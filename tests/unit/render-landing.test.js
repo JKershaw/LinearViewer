@@ -4,10 +4,14 @@ import assert from 'node:assert/strict';
 import { renderLandingPage } from '../../lib/render-landing.js';
 import { renderLandingAgentPrompt } from '../../lib/prompts/agent-onboarding.js';
 import { escapeHtml } from '../../lib/utils/html.js';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 const __dirname = dirname(fileURLToPath(import.meta.url));
+// LIN-4762: a docs root holding an archive edition and the papers (tests/fixtures/library-docs), so the Archive and
+// Library cards render whatever the tree ships; the real archive and papers are workshop-only.
+const SHELVES_ROOT = join(__dirname, '../fixtures/library-docs');
 
 // LIN-980 built the landing; LIN-4649 trimmed it to the harbour.cat brand hero
 // with its sign-in buttons, three short steps, the agent hand-off block and links
@@ -93,12 +97,30 @@ test('the page copy drops the insider words (LIN-3980 outcome 3)', () => {
   }
 });
 
-// LIN-3980 outcome 5: the Archive link resolves to a real edition.
+// LIN-3980 outcome 5: the Archive link resolves to a real edition (LIN-4762: an edition in the docs root it renders over).
 test('the Archive link target exists', () => {
-  const html = renderLandingPage({});
+  const html = renderLandingPage({ docsRoot: SHELVES_ROOT });
   const archive = html.match(/href="\/archive\/(\d+)" data-testid="landing-archive-link"/);
   assert.ok(archive, 'archive link present');
-  assert.ok(existsSync(join(__dirname, '../../docs/archive', `${archive[1]}.html`)), `docs/archive/${archive[1]}.html exists`);
+  assert.ok(existsSync(join(SHELVES_ROOT, 'archive', `${archive[1]}.html`)), `archive/${archive[1]}.html exists in the docs root`);
+});
+
+// LIN-4762 (plan-c5bab815 decision 2): a card whose content lives in the docs root is drawn only when the root holds
+// it. A public tree has no archive and no papers, so it draws Lighthouse alone and no card leads to a 404.
+test('the Archive and Library cards appear only when the docs root holds the archive edition and the papers', () => {
+  const ids = (html) => [...html.matchAll(/data-testid="(landing-\w+-link)"/g)].map((m) => m[1]);
+  assert.deepEqual(ids(renderLandingPage({ docsRoot: SHELVES_ROOT })), ['landing-archive-link', 'landing-library-link', 'landing-lighthouse-link']);
+  const empty = mkdtempSync(join(tmpdir(), 'landing-no-shelves-'));
+  try {
+    const html = renderLandingPage({ docsRoot: empty });
+    assert.deepEqual(ids(html), ['landing-lighthouse-link']);
+    const start = html.indexOf('aria-labelledby="lx-elsewhere-h"');
+    assert.ok(start !== -1, 'the section stays, with Lighthouse');
+    const section = html.slice(start, html.indexOf('</section>', start));
+    assert.doesNotMatch(section, /href="\/archive\/|href="\/library"/, 'no card to an archive or a Library with nothing on it');
+  } finally {
+    rmSync(empty, { recursive: true, force: true });
+  }
 });
 
 // LIN-3980 outcome 8: a shared link previews as the landing, not as a bare title.
@@ -175,7 +197,7 @@ for (const cfg of [{}, { githubEnabled: true, jiraEnabled: true, emailEnabled: t
 }
 
 test('the page is the hero, the steps, the agent block, then the three links, in that order (LIN-4649)', () => {
-  const html = renderLandingPage({ agentOrigin: AGENT_ORIGIN });
+  const html = renderLandingPage({ agentOrigin: AGENT_ORIGIN, docsRoot: SHELVES_ROOT });
   const at = (needle) => {
     const i = html.indexOf(needle);
     assert.ok(i !== -1, `has ${needle}`);
@@ -194,7 +216,7 @@ test('the page is the hero, the steps, the agent block, then the three links, in
 });
 
 test('links the Archive, the Library and Lighthouse with the shared button (LIN-4649)', () => {
-  const html = renderLandingPage({});
+  const html = renderLandingPage({ docsRoot: SHELVES_ROOT });
   assert.match(html, /<a class="btn[^"]*" href="\/archive\/2" data-testid="landing-archive-link"><span class="btn__label">Visit the Archive/);
   assert.match(html, /<a class="btn[^"]*" href="\/library" data-testid="landing-library-link"><span class="btn__label">Visit the Library/);
   assert.match(html, /<a class="btn[^"]*" href="https:\/\/lighthouse\.harbour\.cat" data-testid="landing-lighthouse-link"><span class="btn__label">Visit Lighthouse/);

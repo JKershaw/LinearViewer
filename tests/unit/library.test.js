@@ -2,29 +2,36 @@
 /**
  * LIN-3344 — lib/library.js catalog + routes/library.js (Part A of LIN-3342).
  *
- * Hermetic: reads the real `docs/` tree and a loopback test server only. The
- * acceptance witnesses are the exhaustive ones — every catalogued document must
- * resolve metadata and serve both a page and its verbatim `.md`.
+ * Runs on the fixture docs root, `tests/fixtures/library-docs/` (LIN-4762, plan-c5bab815 decision 3): a paper, an
+ * essay with a Baby figure, an off-shelf check, a listed document, an archive edition and the hostile security
+ * fixture. The catalog, shelf, search, Start-here, route and crawler logic is tested here without the real papers,
+ * which the public tree does not ship. The exhaustive witnesses over every real document (each resolves metadata and
+ * serves a page and its verbatim `.md`) live with the real shelf, in tests/unit/workshop/library.test.js.
  *
- * Run with: node --test tests/unit/library.test.js
+ * Hermetic: reads the fixture tree, a temporary empty docs root and a loopback test server only.
+ *
+ * Run with: node scripts/run-unit-tests.mjs tests/unit/library.test.js
  */
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
-import { readFileSync, readdirSync } from 'node:fs';
-import { join, relative } from 'node:path';
-import { loadLibrary, GITHUB_BASE, DEFAULT_DOCS_ROOT } from '../../lib/library.js';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { loadLibrary, GITHUB_BASE, GITHUB_TREE_BASE } from '../../lib/library.js';
+import { renderLibraryIndex } from '../../lib/render-library.js';
 import { createLibraryRouter, escapeXml, sitemapEntries } from '../../routes/library.js';
 import { LISTED_DOCS, START_HERE } from '../../lib/library-metadata.js';
 import { themeSvg, THEME_MARKER, DARK_PALETTE, LIGHT_ONLY } from '../../scripts/lib/figure-theme.mjs';
-import { listFigures, FIGURES_DIR } from '../../scripts/figure-theme.mjs';
 import { readSheets, declOf } from '../helpers/css-rules.js';
 
-const docsRoot = DEFAULT_DOCS_ROOT;
+const docsRoot = fileURLToPath(new URL('../fixtures/library-docs', import.meta.url));
 const papersDir = join(docsRoot, 'papers', 'harbour');
 const catalog = loadLibrary(docsRoot);
 
 const papersOnDisk = readdirSync(papersDir).filter(f => f.endsWith('.md'));
+
 
 let server;
 let base;
@@ -45,208 +52,107 @@ async function get(path) {
   return res;
 }
 
-describe('library catalog', () => {
-  test('every papers file on disk and the 15 listed docs is catalogued and served', () => {
-    assert.equal(catalog.docs.length, papersOnDisk.length + LISTED_DOCS.length,
-      'one catalog entry per .md file plus the listed docs');
-    assert.equal(catalog.listed.length, LISTED_DOCS.length, 'all 15 listed docs resolve');
+// LIN-4762: the catalog's logic on the fixture docs root. Names here are the fixture's own; the real shelf's tests,
+// under their original names, are in tests/unit/workshop/library.test.js.
+describe('library catalog on the fixture docs root', () => {
+  test('one catalog entry per paper on disk plus the listed docs that exist in the root', () => {
+    const listedHere = LISTED_DOCS.filter(d => existsSync(join(docsRoot, d.path)));
+    assert.ok(listedHere.length > 0 && listedHere.length < LISTED_DOCS.length, 'the fixture holds some listed docs, not all');
+    assert.equal(catalog.docs.length, papersOnDisk.length + listedHere.length);
+    assert.deepEqual(catalog.listed.map(d => d.slug), listedHere.map(d => `doc/${d.path.replace(/\.md$/, '').split('/').pop()}`));
   });
 
-  test('shelf membership comes from the document front matter kind (allow-list)', () => {
-    // Every shelf entry declares a shelf kind; nothing else is shelved.
-    assert.ok(catalog.essays.length > 0, 'essays shelf is non-empty');
-    assert.ok(catalog.papers.length > 0, 'papers shelf is non-empty');
-    for (const doc of catalog.essays) assert.equal(doc.docKind, 'essay', `${doc.slug}: docKind essay`);
-    for (const doc of catalog.papers) assert.equal(doc.docKind, 'paper', `${doc.slug}: docKind paper`);
-
-    // Every papers-folder document is either on a shelf or off it for a reason
-    // its own kind states — never for its location or name.
-    const shelved = new Set([...catalog.essays, ...catalog.papers].map(d => d.slug));
-    const offShelf = catalog.docs.filter(d => d.kind === 'paper' && !shelved.has(d.slug));
-    assert.ok(offShelf.length > 0, 'there are off-shelf documents');
-    const shelfKinds = new Set(['essay', 'paper']);
-    for (const doc of offShelf) {
-      assert.ok(!shelfKinds.has(doc.docKind), `${doc.slug}: off-shelf for a non-shelf kind (${doc.docKind})`);
-    }
-    // The expected off-shelf set: 21 checks, the pre-registration, the data appendix.
-    assert.equal(offShelf.length, 23, 'exactly the 23 non-shelf documents are off the shelves');
-    for (const slug of [
-      'survey-check', 'survey-check-7', 'steady-base-check', 'paid-where-written-check',
-      'learning-while-the-tools-change-check', 'between-the-sessions-check',
-      'what-should-an-agent-leave-behind-check', 'coherence-as-it-grows-check',
-      'how-a-task-is-composed-check', 'lanes-across-the-seam-check',
-      'replay-small-work-preregistration', 'what-should-an-agent-leave-behind-evidence',
-    ]) {
-      assert.ok(offShelf.some(d => d.slug === slug), `${slug} is off-shelf`);
-    }
-    // A paper whose name looks like a check stays on the shelf (kind is truth).
-    assert.ok(catalog.papers.some(d => d.slug === 'what-the-reviews-checked'), 'what-the-reviews-checked stays on Papers');
+  test('the shelves come from each document\'s own front-matter kind: an off-shelf kind is served, not shelved', () => {
+    assert.deepEqual(catalog.essays.map(d => d.slug), ['fixture-essay']);
+    assert.deepEqual(catalog.papers.map(d => d.slug), ['writing-length', 'hostile'], 'a paper with no kind is a paper; newest first');
+    const check = catalog.docForSlug('fixture-check');
+    assert.equal(check.docKind, 'check');
+    assert.ok(![...catalog.essays, ...catalog.papers, ...catalog.listed].includes(check), 'the check is on no shelf');
   });
 
-  test('off-shelf documents stay in the catalog and keep their URL', () => {
-    const shelved = new Set([...catalog.essays, ...catalog.papers, ...catalog.listed].map(d => d.slug));
-    const off = catalog.docs.filter(d => !shelved.has(d.slug));
-    for (const doc of off) {
-      assert.ok(catalog.bySlug.has(doc.slug), `${doc.slug}: still in bySlug`);
-    }
+  test('a document takes its title, date and author from front matter, a listed doc from LISTED_DOCS', () => {
+    const paper = catalog.docForSlug('writing-length');
+    assert.deepEqual([paper.title, paper.date, paper.author], ['A fixture paper on writing length', '2026-03-01', 'Fixture Author']);
+    const listed = catalog.docForSlug('doc/ladder');
+    const row = LISTED_DOCS.find(d => d.path === 'ladder.md');
+    assert.deepEqual([listed.title, listed.date, listed.author], ['The fixture ladder', row.date, row.author]);
   });
 
-  test('every document has a title, date, author, summary and non-empty html', () => {
-    for (const doc of catalog.docs) {
-      assert.ok(doc.title, `${doc.slug}: title`);
-      assert.ok(doc.date, `${doc.slug}: date`);
-      assert.ok(doc.author, `${doc.slug}: author`);
-      assert.ok(doc.summary, `${doc.slug}: summary`);
-      assert.ok(doc.html.trim().length > 0, `${doc.slug}: html`);
-    }
+  test('an essay\'s summary skips its italic subtitle; a paper\'s and a listed doc\'s is the first paragraph', () => {
+    assert.match(catalog.docForSlug('fixture-essay').summary, /^The fixture essay's opening paragraph/);
+    assert.match(catalog.docForSlug('writing-length').summary, /^This fixture paper stands in/);
+    assert.match(catalog.docForSlug('doc/ladder').summary, /^A listed document with no front matter/);
   });
 
-  test('summaries carry no raw blockquote markers (R1)', () => {
-    for (const doc of catalog.docs) {
-      assert.doesNotMatch(doc.summary, /(^|\s)>(\s|$)/, `${doc.slug}: no raw '>' marker`);
-    }
-    assert.match(catalog.docForSlug('doc/charter').summary, /^Status: DRAFT/);
+  test('links are rewritten: an anchor resolves, a Library doc stays in the Library, another repo file goes to GitHub', () => {
+    const doc = catalog.docForSlug('writing-length');
+    assert.ok(doc.headings.includes('method'));
+    assert.match(doc.html, /<a href="#method">method<\/a>/);
+    assert.match(doc.html, /<a href="\/library\/fixture-essay">the fixture essay<\/a>/);
+    assert.ok(doc.html.includes(`href="${GITHUB_BASE}`), 'a repo file links to GitHub');
+    assert.match(doc.html, /<img src="\/library\/figures\/fixture\/chart\.svg"/);
+    assert.ok(catalog.figureFor('fixture/chart.svg'), 'the figure is in the figure map');
+    assert.equal(doc.figureCount, 1);
   });
 
-  test('the 16 front-matter-less documents all get date and author from the tables', () => {
-    const overrides = [
-      'fleet-complexity-read',
-      ...LISTED_DOCS.map(d => `doc/${d.path.replace(/\.md$/, '').split('/').pop()}`),
-    ];
-    assert.equal(overrides.length, 16);
-    for (const slug of overrides) {
-      const doc = catalog.docForSlug(slug);
-      assert.ok(doc, `${slug} resolves`);
-      assert.ok(doc.date && doc.author, `${slug} has date + author`);
-    }
+  test('backlinks are each document that links to it, newest first', () => {
+    assert.deepEqual(catalog.backlinksFor('writing-length').map(d => d.slug), ['doc/ladder', 'fixture-essay']);
+    assert.deepEqual(catalog.backlinksFor('fixture-essay').map(d => d.slug), ['writing-length']);
   });
 
-  test('slugs are unique and no paper is named `doc` (which would shadow /library/doc)', () => {
-    const slugs = catalog.docs.map(d => d.slug);
-    assert.equal(new Set(slugs).size, slugs.length, 'unique slugs');
-    assert.equal(catalog.docForSlug('doc'), null, 'no paper slug `doc`');
+  test('a rendered table sits inside the scroll wrapper', () => {
+    assert.match(catalog.docForSlug('writing-length').html, /<div class="library-doc__table-wrap"[^>]*><table>/);
   });
 
-  test('essays, papers and listed docs are newest first (undated last)', () => {
-    const isSorted = list => list.every((doc, i) => {
-      if (i === 0) return true;
-      const prev = Date.parse(list[i - 1].date || 0);
-      const cur = Date.parse(doc.date || 0);
-      return prev >= cur;
-    });
-    assert.ok(isSorted(catalog.essays), 'essays sorted');
-    assert.ok(isSorted(catalog.papers), 'papers sorted');
-    assert.ok(isSorted(catalog.listed), 'listed sorted');
+  test('search ranks a title hit, highlights the terms and escapes the query', () => {
+    const { results } = catalog.search('fixture writing');
+    assert.equal(results[0].doc.slug, 'writing-length');
+    assert.match(results[0].snippet, /<mark>/);
+    assert.deepEqual(catalog.search('').results, []);
+  });
+});
+
+// LIN-4762 (plan-c5bab815 decision 2): Start here lists only what the docs root serves. The real list names the
+// Archive and five documents; a public tree holds neither the archive nor the papers, so a link there would 404.
+describe('Start here lists only what the docs root serves (LIN-4762)', () => {
+  let empty;
+  before(() => { empty = mkdtempSync(join(tmpdir(), 'library-empty-')); });
+  after(() => rmSync(empty, { recursive: true, force: true }));
+
+  test('with the archive and some documents: those items, in the list\'s order, and nothing that would 404', () => {
+    assert.deepEqual(catalog.startHere.map(i => i.href || i.slug), ['/archive/2', 'doc/ladder', 'writing-length']);
+    assert.ok(START_HERE.length > catalog.startHere.length, 'the real list names more than the fixture holds');
+    const html = renderLibraryIndex(catalog);
+    assert.match(html, /<h2>Start here<\/h2>/);
+    assert.match(html, /<a href="\/archive\/2">/);
+    assert.match(html, /<a href="\/library\/doc\/ladder">The fixture ladder<\/a>/);
+    assert.doesNotMatch(html, /href="\/library\/doc\/the-folded-loop"/, 'no link to a document the root lacks');
   });
 
-  // Characterization guard: the excerpt skip rule is for the papers folder
-  // only, so it must change the essays and nothing on the papers or listed
-  // shelves. The fixture is the summaries as they were before this change.
-  test('the excerpt rule changes only the essays, never a shelf paper or listed doc', () => {
-    const before = JSON.parse(readFileSync(
-      new URL('../fixtures/library-doc-summaries.json', import.meta.url), 'utf8'));
-    for (const doc of [...catalog.papers, ...catalog.listed]) {
-      assert.equal(doc.summary, before[doc.slug], `${doc.slug}: summary unchanged`);
-    }
-    assert.equal(catalog.essays.length, 20, 'twenty essays (LIN-4485 adds nothing-fights-its-shape, LIN-4484 adds notes-across-the-border, LIN-4486 adds every-choice-was-right-at-the-time, LIN-4489 adds the-city-that-builds-itself, then after-the-peak, then fantastically-busy)');
-    for (const doc of catalog.essays) {
-      assert.notEqual(doc.summary, before[doc.slug], `${doc.slug}: no longer the italic subtitle`);
-    }
+  test('with neither the archive nor the papers: no /archive link and no Start here section', () => {
+    const bare = loadLibrary(empty);
+    assert.deepEqual(bare.startHere, []);
+    const html = renderLibraryIndex(bare);
+    assert.doesNotMatch(html, /href="\/archive\//);
+    assert.doesNotMatch(html, /Start here/);
   });
 
-  test('figureCount equals the number of <img> tags', () => {
-    for (const doc of catalog.docs) {
-      assert.equal(doc.figureCount, (doc.html.match(/<img\b/g) || []).length, `${doc.slug}: figureCount`);
-    }
-    assert.ok(catalog.docs.some(d => d.figureCount > 0), 'at least one document has figures');
-  });
-
-  test('Start-here slugs all resolve', () => {
-    for (const item of START_HERE) {
-      if (!item.slug) continue;
-      assert.ok(catalog.docForSlug(item.slug), `${item.slug} resolves`);
-    }
-  });
-
-  test('every heading anchor resolves and no relative href/src survives', () => {
-    for (const doc of catalog.docs) {
-      const ids = new Set(doc.headings);
-      for (const match of doc.html.matchAll(/href="#([^"]+)"/g)) {
-        assert.ok(ids.has(match[1]), `${doc.slug}: anchor #${match[1]} resolves`);
-      }
-      for (const match of doc.html.matchAll(/(?:href|src)="([^"]+)"/g)) {
-        const url = match[1];
-        const ok = url.startsWith('#') || url.startsWith('/library/') ||
-          /^https?:/i.test(url) || url.startsWith('mailto:');
-        assert.ok(ok, `${doc.slug}: rewritten url is absolute or library-relative: ${url}`);
-      }
-    }
-  });
-
-  test('the three broken survey-check-7 links are preserved as written (GitHub URLs)', () => {
-    const doc = catalog.docForSlug('survey-check-7');
-    for (const name of ['held-or-fresh', 'survey-check-7', 'where-judgement-happens']) {
-      const hrefs = [...doc.html.matchAll(/href="([^"]+)"/g)].map(m => m[1]);
-      const hit = hrefs.find(h => h.startsWith(GITHUB_BASE) && h.endsWith(`papers/harbour/${name}.md`));
-      assert.ok(hit, `broken ${name} link goes to GitHub as written`);
-    }
-  });
-
-  test('every image reference resolves into the figure map', () => {
-    for (const doc of catalog.docs) {
-      for (const match of doc.html.matchAll(/src="\/library\/figures\/([^"]+)"/g)) {
-        assert.ok(catalog.figureFor(decodeURIComponent(match[1])), `${doc.slug}: figure ${match[1]}`);
-      }
-    }
-  });
-
-  test('backlinks are reciprocal', () => {
-    let checked = 0;
-    for (const doc of catalog.docs) {
-      for (const back of catalog.backlinksFor(doc.slug)) {
-        assert.ok(back.linkSlugs.has(doc.slug), `${back.slug} links to ${doc.slug}`);
-        checked += 1;
-      }
-    }
-    assert.ok(checked > 0, 'there is at least one backlink');
+  test('a document page\'s next Start-here item is the next one the root serves', async () => {
+    const html = await (await get('/library/doc/ladder')).text();
+    assert.match(html, /href="\/library\/writing-length"/);
   });
 });
 
 describe('library routes', () => {
-  test('every document serves a 200 page and a 200 .md equal to the file bytes', async () => {
+  test('every fixture document serves a page with one H1 and a .md equal to its bytes', async () => {
     for (const doc of catalog.docs) {
       const page = await get(`/library/${doc.slug}`);
       assert.equal(page.status, 200, `${doc.slug} page`);
-      assert.match(page.headers.get('content-type'), /text\/html/, `${doc.slug} page content-type`);
-      assert.equal(page.headers.get('x-content-type-options'), 'nosniff');
-
+      const main = /<main id="main"[^>]*>([\s\S]*?)<\/main>/.exec(await page.text());
+      assert.equal((main[1].match(/<h1\b/g) || []).length, 1, `${doc.slug}: one H1`);
       const md = await get(`/library/${doc.slug}.md`);
       assert.equal(md.status, 200, `${doc.slug}.md`);
-      assert.equal(md.headers.get('content-type'), 'text/markdown; charset=utf-8');
-      assert.equal(md.headers.get('x-content-type-options'), 'nosniff');
-      const body = await md.text();
-      assert.equal(body, readFileSync(doc.sourcePath, 'utf8'), `${doc.slug}.md bytes equal the source`);
-    }
-  });
-
-  // LIN-4567: the page sits in the public frame, whose one h1 is the document's name (its body H1's words when it has
-  // one, which the body then loses) and whose subtitle is the byline. The tab title starts with the same name.
-  test('every document page renders exactly one H1 with the byline right after it', async () => {
-    for (const doc of catalog.docs) {
-      const res = await get(`/library/${doc.slug}`);
-      const html = await res.text();
-      const main = /<main id="main"[^>]*>([\s\S]*?)<\/main>/.exec(html);
-      assert.ok(main, `${doc.slug}: has a <main>`);
-      const h1s = main[1].match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/g) || [];
-      assert.equal(h1s.length, 1, `${doc.slug}: exactly one H1 in main (no duplicated title)`);
-      assert.match(
-        main[1],
-        /<h1\b[\s\S]*?<\/h1>\s*<p class="page-header__subtitle">[^<]*min read/,
-        `${doc.slug}: byline directly follows the H1`,
-      );
-      const name = /<h1>([^<]*)<\/h1>/.exec(h1s[0])?.[1];
-      assert.ok(name, `${doc.slug}: the h1 is the page's name`);
-      assert.ok(html.includes(`<title>${name} · Harbour</title>`), `${doc.slug}: the tab title names it`);
+      assert.equal(await md.text(), readFileSync(doc.sourcePath, 'utf8'), `${doc.slug}.md bytes equal the source`);
     }
   });
 
@@ -257,55 +163,30 @@ describe('library routes', () => {
     }
   });
 
-  test('the index shelves essays, papers and other documents with a derived meta line', async () => {
+  test('the fixture index shelves the essay, the papers and the listed doc, with a derived meta line', async () => {
     const html = await (await get('/library')).text();
-    assert.match(html, /<h2>Essays<\/h2>/);
-    assert.match(html, /<h2>Papers<\/h2>/);
-    assert.match(html, /<h2>Other documents<\/h2>/);
-    assert.doesNotMatch(html, /Papers and essays/);
-    // The papers shelf is a list of items, not every .md file on disk.
+    for (const shelf of ['Essays', 'Papers', 'Other documents', 'Archive editions']) assert.match(html, new RegExp(`<h2>${shelf}</h2>`));
     const papersSection = /<h2>Papers<\/h2>[\s\S]*?<\/section>/.exec(html)[0];
     assert.equal((papersSection.match(/data-testid="library-item-link"/g) || []).length, catalog.papers.length);
-    assert.doesNotMatch(papersSection, /survey-check/);
-
-    const entry = slug => {
-      const re = new RegExp(`<li class="library-item">(?:(?!</li>)[\\s\\S])*?href="/library/${slug}"[\\s\\S]*?</li>`);
-      return re.exec(html);
-    };
-    // A dated, figure-heavy paper prints date · N min read · N figures.
-    const costMix = entry('cost-mix')[0];
-    const costMeta = /<p class="library-item__meta">([^<]*)<\/p>/.exec(costMix)[1];
-    assert.match(costMeta, /min read/);
-    assert.match(costMeta, new RegExp(`\\b${catalog.docForSlug('cost-mix').figureCount} figures`));
-    // A zero-figure document omits the figure part entirely.
-    const reviewLoops = entry('review-loops')[0];
-    const reviewMeta = /<p class="library-item__meta">([^<]*)<\/p>/.exec(reviewLoops)[1];
-    assert.match(reviewMeta, /min read/);
-    assert.doesNotMatch(reviewMeta, /figure/);
+    assert.doesNotMatch(html, /href="\/library\/fixture-check"/, 'the check is not shelved');
+    const entry = /<li class="library-item">(?:(?!<\/li>)[\s\S])*?href="\/library\/writing-length"[\s\S]*?<\/li>/.exec(html)[0];
+    assert.match(/<p class="library-item__meta">([^<]*)<\/p>/.exec(entry)[1], /min read · 1 figure\b/);
   });
 
-  test('the document page has a back link, an aside and a folder GitHub link', async () => {
-    const html = await (await get('/library/cost-mix')).text();
-    assert.match(html, /<a class="frame-back frame-public__back" href="\/library" data-testid="frame-back">← Library<\/a>/, 'back link to the Library (the public frame\'s way back)');
-    assert.match(html, /<aside class="library-doc__aside">/, 'further-reading aside');
-    assert.match(
-      html,
-      /href="https:\/\/github\.com\/JKershaw\/LinearViewer\/tree\/main\/docs\/papers\/harbour"/,
-      'GitHub link points at the document folder',
-    );
-    assert.doesNotMatch(html, /\/blob\/main\/docs\/papers\/harbour\/cost-mix\.md/, 'not a file blob link');
-    assert.match(html, /data-testid="library-markdown-link"/, 'Markdown link kept');
-    assert.doesNotMatch(html, /library-doc__footer/, 'the old footer is gone');
+  test('a fixture document page has a back link, an aside and a folder GitHub link', async () => {
+    const html = await (await get('/library/writing-length')).text();
+    assert.match(html, /<a class="frame-back frame-public__back" href="\/library" data-testid="frame-back">← Library<\/a>/);
+    assert.match(html, /<aside class="library-doc__aside">/);
+    assert.ok(html.includes(`href="${GITHUB_TREE_BASE}`), 'GitHub link points at a folder');
+    assert.match(html, /data-testid="library-markdown-link"/);
   });
 
-  test('search works with no JavaScript and is noindexed', async () => {
-    const res = await get('/library?q=review+loops');
-    assert.equal(res.status, 200);
+  test('a fixture search works with no JavaScript and is noindexed', async () => {
+    const res = await get('/library?q=fixture+writing');
     assert.equal(res.headers.get('x-robots-tag'), 'noindex');
     const html = await res.text();
-    assert.ok(html.includes('review-loops'), 'a matching document is listed');
-    assert.ok(html.includes('<mark>'), 'a snippet highlight is present');
-    assert.ok(!/<script>alert/.test(html), 'the query is escaped');
+    assert.ok(html.includes('href="/library/writing-length"'), 'the matching document is listed');
+    assert.ok(html.includes('<mark>'));
   });
 
   test('unknown figure 404s', async () => {
@@ -409,24 +290,6 @@ describe('crawler files (LIN-3345)', () => {
 });
 
 describe('figure dark-mode theme (LIN-3351)', () => {
-  const figureFiles = listFigures();
-
-  test('every figure SVG carries the theme block (new or regenerated figures fail until themed)', () => {
-    assert.ok(figureFiles.length > 0, 'figures found');
-    const untreated = figureFiles
-      .filter(f => !readFileSync(f, 'utf8').includes(`<style ${THEME_MARKER}=`))
-      .map(f => relative(FIGURES_DIR, f));
-    assert.deepEqual(untreated, [], `untreated figures — run \`npm run figures:theme\`: ${untreated.join(', ')}`);
-  });
-
-  test('every figure is exactly what the transform produces (no stale palette)', () => {
-    const stale = figureFiles.filter(f => {
-      const text = readFileSync(f, 'utf8');
-      return themeSvg(text, relative(FIGURES_DIR, f)) !== text;
-    }).map(f => relative(FIGURES_DIR, f));
-    assert.deepEqual(stale, [], `stale figures — run \`npm run figures:theme\`: ${stale.join(', ')}`);
-  });
-
   test("the transform's dark values equal the .theme-dark tokens in style.css (drift guard)", () => {
     const css = readFileSync(join(import.meta.dirname, '..', '..', 'public', 'style.css'), 'utf8');
     const block = /^\.theme-dark\s*\{([^}]*)\}/m.exec(css)[1];
@@ -513,19 +376,6 @@ describe('figure dark-mode theme (LIN-3351)', () => {
     assert.deepEqual(readSheets(['/library.css'])[0].rules.flatMap((rule) => rule.selectors).filter((sel) => sel.includes('body.is-landing')), [], 'library.css keeps no body.is-landing copy');
     // The light-only figure is dimmed on the dark path, by exact src.
     assert.equal(declOf(sheets, '.theme-dark .library-doc__body img[src$="/steady-base-menu/menu-size-vs-risk.svg"]', 'filter'), 'brightness(0.85)');
-  });
-
-  // LIN-3761 — wide tables need their own scroll box (root is overflow-x: clip).
-  test('every rendered table sits inside a scroll wrapper, across the catalog', () => {
-    let tables = 0;
-    for (const doc of catalog.docs ?? catalog) {
-      const html = doc.html ?? '';
-      const n = (html.match(/<table[\s>]/g) || []).length;
-      const w = (html.match(/<div class="library-doc__table-wrap"[^>]*><table[\s>]/g) || []).length;
-      assert.equal(w, n, `${doc.slug}: ${n} tables, ${w} wrapped`);
-      tables += n;
-    }
-    assert.ok(tables > 0, 'catalog has tables to check');
   });
 
   test('library.css scrolls the table wrapper and wraps long unbroken runs with break-word, not anywhere', () => {

@@ -5,9 +5,13 @@
  * The Library requires no authentication. Search must work with JavaScript
  * off, so those paths run under `javaScriptEnabled: false`; the CSP check runs
  * with JS on, because `securitypolicyviolation` needs a listener.
+ *
+ * In the workshop tree since LIN-4762 (LIN-4608 P2): it walks the real shelves, papers and essays, which the public
+ * tree does not ship (plan-c5bab815 decision 1). The Library's logic is unit-tested on a fixture docs root
+ * (tests/unit/library.test.js).
  */
 import { test, expect } from '@playwright/test';
-import { expectNoClippedOverflow, SELECTORS } from '../helpers.js';
+import { expectNoClippedOverflow, SELECTORS } from '../../helpers.js';
 
 test.describe('Library — server-rendered, no JavaScript', () => {
   test.use({ javaScriptEnabled: false });

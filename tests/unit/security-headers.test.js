@@ -34,10 +34,6 @@ async function build() {
     title: 'Dash', content: '<main>hi</main>', embeddedData: { globalVar: '__X__', value: { a: 1 } },
   })));
   app.get('/error', (req, res) => res.status(500).send(renderErrorPage('Oops', 'Broken')));
-  // Mirrors server.js: verbatim docs/archive/*.html via sendFile (text/html).
-  app.get('/archive/:n(\\d+)', (req, res) => {
-    res.sendFile(`${req.params.n}.html`, { root: fileURLToPath(new URL('../../docs/archive', import.meta.url)) });
-  });
   app.get('/api/thing', (req, res) => res.json({ ok: true }));
   app.get('/plain', (req, res) => res.type('text/plain').send('hello'));
   app.use(createLibraryRouter({ docsRoot }));
@@ -122,21 +118,8 @@ describe('securityHeaders()', () => {
     } finally { await new Promise(r => server.close(r)); }
   });
 
-  test('/archive/:n (sendFile of verbatim HTML) carries the policy, with its inline scripts pinned', async () => {
-    const { base, close } = await build();
-    try {
-      for (const n of [1, 2, 4, 6]) {
-        const res = await fetch(`${base}/archive/${n}`);
-        assert.equal(res.status, 200);
-        assertAppPolicy(res);
-        const html = await res.text();
-        const src = scriptSrc(res.headers.get('content-security-policy'));
-        const bodies = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
-        assert.ok(bodies.length > 0, `archive ${n} has an inline script`);
-        for (const body of bodies) assert.ok(src.includes(`'${scriptBodyHash(body)}'`), `archive ${n} script pinned`);
-      }
-    } finally { await close(); }
-  });
+  // LIN-4762: the /archive/:n case serves the real archive, which the public tree does not ship; it is in
+  // tests/unit/workshop/security-headers-archive.test.js.
 
   test('JSON and plain-text responses are untouched', async () => {
     const { base, close } = await build();

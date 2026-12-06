@@ -21,7 +21,7 @@ import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -30,6 +30,7 @@ import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { freePort, waitFor } from './helpers/server-boot.js';
 import { archiveScriptHashes } from '../../lib/security-headers.js';
+import { scriptBodyHash } from '../../lib/components/page.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const SERVER = join(ROOT, 'server.js');
@@ -243,7 +244,12 @@ describe('piece A: the static shape that lets the package ship without tests/ (L
       const notDir = join(work, 'file');
       spawnSync(process.execPath, ['-e', `require('fs').writeFileSync(${JSON.stringify(notDir)}, 'x')`]);
       assert.throws(() => archiveScriptHashes(notDir), /ENOTDIR/);
-      assert.ok(archiveScriptHashes().length > 0, 'the real archive is still hashed');
+      // An archive that is there is still hashed: one inline script, one hash; a src script and a JSON block need none.
+      // (LIN-4762: the real archive is workshop-only; tests/unit/workshop/lin-4613-archive-hashes.test.js reads it.)
+      const archive = join(work, 'archive');
+      mkdirSync(archive);
+      writeFileSync(join(archive, '1.html'), '<script>run()</script><script src="/x.js"></script><script type="application/json">{}</script>');
+      assert.deepEqual(archiveScriptHashes(archive), [scriptBodyHash('run()')]);
     } finally {
       rmSync(work, { recursive: true, force: true });
     }

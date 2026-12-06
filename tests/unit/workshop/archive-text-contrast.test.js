@@ -9,7 +9,10 @@
  * chip tint where the rule sets one). Decorative uses (borders, strokes,
  * fills) are deliberately not measured: only `color:` declarations are.
  *
- * Run with: node --test tests/unit/archive-text-contrast.test.js
+ * Run with: node scripts/run-unit-tests.mjs tests/unit/workshop/archive-text-contrast.test.js
+ *
+ * In the workshop tree since LIN-4762 (LIN-4608 P2): its subject is the archive documents, which the public tree
+ * does not ship (plan-c5bab815 decision 1).
  */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,7 +20,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const AA = 4.5;
 // The muted tier named in LIN-3762, plus the ink tokens the repo chips use.
 // Other text tokens (status hues, glyph rows, tooltips) are separate findings.

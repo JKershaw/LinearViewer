@@ -46,9 +46,9 @@ Area notes for `llm-and-prompts` in the registry. Format and rules: README.md.
 - Model facts come from the OpenRouter catalog: add no model list or rate (LIN-4358);
   tests seed `tests/unit/helpers/pinned-catalog.js`. Post via `postChatCompletions` (data
   policy); map a failure via `openRouterReplyOf` (LIN-4639).
-- `lib/library.js` takes a shelf doc's summary by position (`firstParagraphAfterTitle`): an opening
+- `lib/library.js` takes a shelf doc's summary by place (`firstParagraphAfterTitle`): an opening
   figure's alt text stays under 12 words or becomes the summary; a new first paragraph
-  re-pins `tests/fixtures/library-doc-summaries.json` (LIN-4428).
+  re-pins `tests/unit/workshop/library-doc-summaries.json` (LIN-4428).
 - A blind reader's limits are instructions, not access: with the repo checked out it still
   sees commit subjects and area notes (LIN-4436).
   Code hands a blind stage SHAs and PR URLs, never a PR body or commit log.

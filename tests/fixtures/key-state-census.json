@@ -75,6 +75,10 @@
     "disposition": "global-only",
     "exception": "library-cache"
   },
+  "lib/library.js::presenceCache": {
+    "disposition": "global-only",
+    "exception": "library-cache"
+  },
   "lib/library.js::seen": {
     "disposition": "not-state",
     "why": "Built per call by createSlugger and discarded with the render."

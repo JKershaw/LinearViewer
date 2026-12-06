@@ -14,8 +14,8 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { APP_CSP } from '../../lib/security-headers.js';
-import { renderPage, scriptBodyHash } from '../../lib/components/page.js';
+import { assertCovered, inlineScriptBodies } from './helpers/csp-coverage.js';
+import { renderPage } from '../../lib/components/page.js';
 import { renderGitHubRepoSelectPage } from '../../lib/render-pages.js';
 import { renderAllAreas as renderSettingsPage } from '../helpers/render-settings-areas.js';
 import { suggestedModels } from '../../lib/openrouter.js';
@@ -25,32 +25,6 @@ import { renderEscalationKpisPage } from '../../lib/render-escalation-kpis.js';
 import * as emailAuth from '../../lib/render-email-auth.js';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
-
-/** Executable inline script bodies (JSON data blocks are never executed). */
-function inlineScriptBodies(html) {
-  const bodies = [];
-  const re = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
-  let m;
-  while ((m = re.exec(html))) {
-    const attrs = m[1];
-    if (/\bsrc=/.test(attrs)) continue;
-    if (/type="application\/json"/.test(attrs)) continue;
-    bodies.push(m[2]);
-  }
-  return bodies;
-}
-
-function assertCovered(label, html) {
-  const src = APP_CSP.split(';').map(d => d.trim()).find(d => d.startsWith('script-src'));
-  assert.ok(!src.includes('unsafe-inline'));
-  const bodies = inlineScriptBodies(html);
-  assert.ok(bodies.length > 0 || !/<script>/.test(html), `${label}: scan found the scripts`);
-  for (const body of bodies) {
-    assert.ok(src.includes(`'${scriptBodyHash(body)}'`), `${label}: inline script not in script-src: ${body.slice(0, 60)}`);
-  }
-  const handlers = html.match(/<[a-z][^>]*\son[a-z]+\s*=/gi) || [];
-  assert.deepEqual(handlers, [], `${label}: inline event handlers are blocked by the policy`);
-}
 
 function sources(dir) {
   return readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap(e =>
@@ -123,22 +97,8 @@ describe('rendered inline code is covered by APP_CSP', () => {
   });
 });
 
-describe('verbatim archive HTML served by /archive/:n', () => {
-  // The route sendFile's docs/archive/*.html as text/html, so APP_CSP applies:
-  // every inline script in them must be pinned or the browser blocks it.
-  const dir = join(ROOT, 'docs/archive');
-  const files = readdirSync(dir).filter(n => n.endsWith('.html'));
-
-  test('there are archives to check', () => {
-    assert.ok(files.length >= 9);
-  });
-
-  for (const name of files) {
-    test(`archive ${name}: every inline script is in script-src, no on*= handler`, () => {
-      assertCovered(`archive ${name}`, readFileSync(join(dir, name), 'utf8'));
-    });
-  }
-});
+// LIN-4762: the verbatim archive HTML served by /archive/:n is private material the public tree does not ship; its
+// coverage is checked in tests/unit/workshop/inline-script-policy-archive.test.js.
 
 describe('source sweep (no unaccounted inline code)', () => {
   const ALLOWED_INLINE_SCRIPT_FILES = new Map([

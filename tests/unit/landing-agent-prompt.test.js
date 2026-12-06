@@ -41,7 +41,8 @@ describe('the agent prompt block on /', () => {
     assert.ok(heroEnd < html.indexOf('data-testid="landing-steps"'), 'the steps come after the hero');
     assert.ok(html.indexOf('data-testid="landing-steps"') < agent, 'the block comes after the steps (LIN-4649)');
     assert.ok(agent < html.indexOf('class="setup-notice"'), 'the block comes before the setup notice');
-    assert.ok(agent < html.indexOf('data-testid="landing-archive-link"'), 'the block comes before the links');
+    // LIN-4762: the elsewhere section, which always renders (the Archive card only when the docs root holds it).
+    assert.ok(agent < html.indexOf('aria-labelledby="lx-elsewhere-h"'), 'the block comes before the links');
   });
 
   test('its pre holds the origin-filled prompt, which names the guide', () => {
