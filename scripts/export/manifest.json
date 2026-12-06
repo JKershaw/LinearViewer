@@ -93,6 +93,10 @@
       "why": "The operator doc for the shipped scripts/fossil-pass-lin2633.js; tests/unit/lifetime-retention-contract-drift.test.js reads it."
     },
     {
+      "path": "docs/harness-terms.md",
+      "why": "What each harness vendor's terms allow (LIN-4732), re-read before each release; lib/dispatch-harnesses.js sends contributors to it."
+    },
+    {
       "path": "docs/north-star.md",
       "why": "lib/north-star-resolver.js reads it at run time; package.json files names it."
     },
