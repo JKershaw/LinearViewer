@@ -10,10 +10,11 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  DISPATCH_HARNESS_SUGGESTIONS, DEFAULT_HARNESS, DISPATCH_CLAUDE_MODEL_SUGGESTIONS, DISPATCH_MODEL_SUGGESTIONS,
+  DISPATCH_HARNESS_SUGGESTIONS, DEFAULT_HARNESS,
   DISPATCH_MODEL_OTHER_VALUE, DISPATCH_CLAUDE_ALIAS_MODELS, claudeAliasModel, isModelRunnableOn, harnessInForce,
   runnabilityProblems, harnessModelsBlock, curatedModelIds
 } from '../../lib/model-routing-harnesses.js';
+import { DISPATCH_CLAUDE_MODEL_SUGGESTIONS, DISPATCH_MODEL_SUGGESTIONS } from '../../lib/dispatch-harnesses.js';
 import { resolveWorkerModelId, getModelRate } from '../../lib/model-pricing.js';
 import { emptyTable, applyChangesToTable } from '../../lib/model-routing.js';
 import { JOBS, SURFACES } from '../../lib/llm-jobs.js';
@@ -33,7 +34,8 @@ const agentJobsIn = (group) => JOBS.filter((j) => j.surface === SURFACES.AGENT_S
 
 describe('the harness list', () => {
   test('the offered lists, the blank sentinel and the default are the ones the Settings page always offered', () => {
-    assert.deepEqual(DISPATCH_HARNESS_SUGGESTIONS, ['claude-code', 'opencode']);
+    // LIN-4734: Codex joined as the third harness.
+    assert.deepEqual(DISPATCH_HARNESS_SUGGESTIONS, ['claude-code', 'opencode', 'codex']);
     assert.equal(DEFAULT_HARNESS, 'claude-code');
     assert.deepEqual(DISPATCH_CLAUDE_MODEL_SUGGESTIONS, ['haiku', 'sonnet', 'opus', 'fable']);
     // LIN-4358: GPT-6.1 Sol and Claude Haiku 5.5 joined the ten.
@@ -51,8 +53,12 @@ describe('the harness list', () => {
     assert.deepEqual(block.harnesses, DISPATCH_HARNESS_SUGGESTIONS);
     assert.equal(block.defaultHarness, DEFAULT_HARNESS);
     assert.equal(block.otherValue, DISPATCH_MODEL_OTHER_VALUE);
-    assert.deepEqual(block.curated, { 'claude-code': DISPATCH_CLAUDE_MODEL_SUGGESTIONS, opencode: DISPATCH_MODEL_SUGGESTIONS });
-    assert.deepEqual(Object.keys(block).sort(), ['curated', 'defaultHarness', 'harnesses', 'otherValue']);
+    assert.deepEqual(block.curated, { 'claude-code': DISPATCH_CLAUDE_MODEL_SUGGESTIONS, opencode: DISPATCH_MODEL_SUGGESTIONS, codex: [] });
+    // LIN-4734: the client reads which lists the catalog merges into, and which list a blank harness borrows, from the
+    // harness table, so public/common.js names no harness.
+    assert.deepEqual(block.catalogHarnesses, ['opencode']);
+    assert.equal(block.blankListHarness, 'opencode');
+    assert.deepEqual(Object.keys(block).sort(), ['blankListHarness', 'catalogHarnesses', 'curated', 'defaultHarness', 'harnesses', 'otherValue']);
   });
 });
 
@@ -145,12 +151,20 @@ describe('one copy of the list (LIN-3855)', () => {
     return /\.(js|mjs)$/.test(name) ? [path] : [];
   });
   const files = [...SOURCE_DIRS.flatMap((d) => walk(join(ROOT, d))), join(ROOT, 'server.js')];
-  const OWNER = join('lib', 'model-routing-harnesses.js');
+  // LIN-4734: the model lists moved into the harness table (lib/dispatch-harnesses.js), the one owner of harness facts;
+  // the harness list itself is derived from the table's rows, so no file declares it with a literal.
+  const OWNERS = {
+    DISPATCH_MODEL_SUGGESTIONS: [join('lib', 'dispatch-harnesses.js')],
+    DISPATCH_CLAUDE_MODEL_SUGGESTIONS: [join('lib', 'dispatch-harnesses.js')],
+    DISPATCH_HARNESS_SUGGESTIONS: [],
+    DEFAULT_HARNESS: [join('lib', 'model-routing-harnesses.js')],
+    DISPATCH_MODEL_OTHER_VALUE: [join('lib', 'model-routing-harnesses.js')]
+  };
 
-  for (const name of ['DISPATCH_MODEL_SUGGESTIONS', 'DISPATCH_CLAUDE_MODEL_SUGGESTIONS', 'DISPATCH_HARNESS_SUGGESTIONS', 'DEFAULT_HARNESS', 'DISPATCH_MODEL_OTHER_VALUE']) {
-    test(`${name} is declared with a literal in one file only`, () => {
+  for (const [name, owners] of Object.entries(OWNERS)) {
+    test(`${name} is declared with a literal in ${owners.length ? 'one file only' : 'no file (derived from the harness table)'}`, () => {
       const declarers = files.filter((f) => new RegExp(`(const|let|var)\\s+${name}\\s*=\\s*(Object\\.freeze\\()?\\s*[\\['"]`).test(readFileSync(f, 'utf8')));
-      assert.deepEqual(declarers.map((f) => relative(ROOT, f)), [OWNER]);
+      assert.deepEqual(declarers.map((f) => relative(ROOT, f)), owners);
     });
   }
 

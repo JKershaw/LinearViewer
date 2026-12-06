@@ -948,7 +948,7 @@ window.dispatchPrompt = async function dispatchPrompt(opts = {}) {
 
   // Proxy context is attached SERVER-SIDE for dispatch (LIN-1162): send the raw
   // prompt plus an `attachProxy` intent and let routes/dispatch.js mint the bootstrap
-  // and append the harness-aware block (claude-code → structured `bootstrapToken`
+  // and append the harness-aware block (claude-code or codex → structured `bootstrapToken`
   // field, no injectable token/curl prose). `appendProxyContext:false` opts out
   // entirely; otherwise the +proxy toggle (or `proxyForce`) decides. No client mint,
   // so no double-append and no client-side throw — a failed server mint surfaces as
@@ -1244,7 +1244,7 @@ window.ReplyDelivery = (function () {
 // LIN-1095) with its own class names, since settings.css isn't loaded on these
 // surfaces. Harness stays an opaque string everywhere (LIN-1084/LIN-438) — this
 // suggestion list is UI-only, not a registry.
-// The harness list is one copy, served by the server (lib/model-routing-harnesses.js, LIN-3855):
+// The harness list is one copy, served by the server (the harness table, lib/dispatch-harnesses.js, LIN-4734):
 // renderPage embeds it as window.__HARNESS_MODELS__ on every page that loads this file, so Dispatch,
 // the feedback widget and Settings offer the same models, and a page write is checked against the
 // same list. Bound here under the names the code below uses; nothing is hand-copied.
@@ -1256,11 +1256,20 @@ const DISPATCH_HARNESS_SUGGESTIONS = _harnessModels.harnesses;
 // touching the control explicitly sends 'claude-code' instead of blank. Client-side only; the
 // server's null-harness default is separate (routes/dispatch.js).
 const DEFAULT_HARNESS = _harnessModels.defaultHarness;
-// Claude Code's `--model` presets (LIN-1282). Claude Code offers only these; the `other…` escape
-// hatch below reaches Simple Dispatcher's wider acceptance.
-const DISPATCH_CLAUDE_MODEL_SUGGESTIONS = _harnessModels.curated['claude-code'];
-// OpenCode's recommended OpenRouter ids, merged with the live catalog in buildDispatchModelOptionDescriptors.
-const DISPATCH_MODEL_SUGGESTIONS = _harnessModels.curated.opencode;
+// Each harness's curated model ids, keyed by harness (LIN-4734: the server's harness table, lib/dispatch-harnesses.js).
+// The `other…` escape hatch below reaches Simple Dispatcher's wider acceptance. A blank or unknown harness borrows the
+// list of `blankListHarness` (OpenCode's OpenRouter ids), and the live catalog merges only into `catalogHarnesses`.
+const DISPATCH_CURATED_MODELS = _harnessModels.curated;
+const DISPATCH_CATALOG_HARNESSES = _harnessModels.catalogHarnesses;
+const DISPATCH_BLANK_LIST_HARNESS = _harnessModels.blankListHarness;
+/** The harness whose model list a harness select's value offers: itself when it has one, else the blank-list harness. */
+function dispatchListHarness(harness) {
+  return Object.prototype.hasOwnProperty.call(DISPATCH_CURATED_MODELS, harness) ? harness : DISPATCH_BLANK_LIST_HARNESS;
+}
+/** Whether the live catalog merges into the model list a harness select's value offers. */
+function dispatchCatalogMerges(harness) {
+  return DISPATCH_CATALOG_HARNESSES.includes(dispatchListHarness(harness));
+}
 // Sentinel <option> value for the model select's free-text escape hatch (LIN-2719, HARD RULE 3).
 const DISPATCH_MODEL_OTHER_VALUE = _harnessModels.otherValue;
 window.DISPATCH_MODEL_OTHER_VALUE = DISPATCH_MODEL_OTHER_VALUE;
@@ -1269,7 +1278,7 @@ window.DISPATCH_MODEL_OTHER_VALUE = DISPATCH_MODEL_OTHER_VALUE;
 // Live OpenRouter model catalog (LIN-1111 Session 2)
 // =============================================================================
 //
-// Supplements DISPATCH_MODEL_SUGGESTIONS with the full live catalog fetched
+// Supplements the catalog harness's curated ids with the full live catalog fetched
 // from GET /workspace/:urlKey/api/openrouter/models (routes/workspace-api.js),
 // itself backed by the SAME cache module (lib/openrouter-catalog.js) the
 // Settings server-render path calls directly — one source of truth for both
@@ -1307,10 +1316,10 @@ function inferWorkspaceUrlKeyFromLocation() {
  * @returns {Array<{id: string, label: string, free: boolean}>}
  */
 function buildDispatchModelOptionDescriptors(harness, catalog = _dispatchModelCatalog) {
-  const curated = harness === 'claude-code' ? DISPATCH_CLAUDE_MODEL_SUGGESTIONS : DISPATCH_MODEL_SUGGESTIONS;
+  const curated = DISPATCH_CURATED_MODELS[dispatchListHarness(harness)];
   const seen = new Set(curated);
   const descriptors = curated.map(id => ({ id, label: id, free: false }));
-  if (harness !== 'claude-code' && Array.isArray(catalog)) {
+  if (dispatchCatalogMerges(harness) && Array.isArray(catalog)) {
     for (const m of catalog) {
       if (!m || typeof m.id !== 'string' || !m.id || seen.has(m.id)) continue;
       seen.add(m.id);
@@ -1381,7 +1390,7 @@ function applyDispatchModelCatalogToPage(models) {
   document.querySelectorAll('.dispatch-exec-controls .dispatch-exec-model').forEach(select => {
     const harnessSelect = select.closest('.dispatch-exec-controls').querySelector('.dispatch-exec-harness-select');
     const harness = harnessSelect ? harnessSelect.value : '';
-    if (harness === 'claude-code') return; // catalog never merges into the Claude option set
+    if (!dispatchCatalogMerges(harness)) return; // the catalog merges only where the harness table says (never Claude Code)
     rebuildDispatchModelOptions(select, harness);
   });
 }
@@ -1421,8 +1430,8 @@ window.fetchDispatchModelCatalog = function fetchDispatchModelCatalog(urlKey) {
  * `idPrefix` so multiple instances can coexist on a page. Read the chosen
  * values back with `window.readDispatchExecControls`.
  *
- * The free-text "custom harness" input was removed in LIN-1282 — there are only
- * two real harnesses. HARD RULE 1 (LIN-2719): the model select's blank option
+ * The free-text "custom harness" input was removed in LIN-1282 — the harnesses are
+ * the server's harness table (lib/dispatch-harnesses.js). HARD RULE 1 (LIN-2719): the model select's blank option
  * is ALWAYS the one initially selected — this control never pre-fills a model,
  * even when a resolved workspace default is known, since that default is a
  * placeholder hint, not a value to silently promote to an explicit override.
@@ -2082,7 +2091,7 @@ window.ProxyToggle = (function () {
    * appending anything (LIN-1162). Same gate as `maybeAppend` — active,
    * or `force` — but it returns only the boolean intent. The dispatch choke point
    * uses this to set `attachProxy` on the payload and let the SERVER mint + append
-   * (harness-aware, so claude-code takes the MCP `bootstrapToken` field path). The
+   * (harness-aware, so claude-code and codex take the `bootstrapToken` field path). The
    * "surface, don't silently drop" contract moves to the server, which 503s when the
    * mint fails rather than enqueuing a bare prompt. Copy/download keep `maybeAppend`.
    * @param {string} urlKey
