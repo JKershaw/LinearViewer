@@ -6,6 +6,14 @@ on:
   pull_request:
     branches: [main]
 
+# Which machine runs CI (LIN-4744): every job in every workflow says
+# `runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-latest' }}`. With the repo variable
+# CI_RUNS_ON unset, jobs run on GitHub's machines; set to `harbour-ci`, they
+# run on the self-hosted Actions runners (Linux, in a VM on John's Mac:
+# docs/runbooks/actions-runner.md). Delete the variable to go back.
+# tests/unit/ci-workflow.test.js fails on any job that names its own machine.
+# Never register a self-hosted runner while the repo is public.
+
 jobs:
   # The two unit arms run side by side (LIN-4441): one job each, so a PR's run
   # waits for the slower arm, not for the two passes one after the other. Each
@@ -14,7 +22,7 @@ jobs:
   # tests/unit/ci-workflow.test.js checks that they match.
   unit:
     name: Unit tests
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-latest' }}
     # Real-MongoDB smoke/concurrency coverage (LIN-1337, tests/unit/mongo-smoke.test.js)
     # needs a real server — MangoDB never throws on a duplicate _id and its
     # in-process mutex makes concurrent writers serialize for free, so it can't
@@ -24,7 +32,9 @@ jobs:
     services:
       mongodb:
         # LIN-3693: mongo 8.x refuses to start on kernel 6.19 to 7.0.13
-        # (SERVER-121912), and the runner fleet is mixed (6.8 / 6.17 / 7.0.0).
+        # (SERVER-121912), and the machine CI runs on may be any kernel
+        # (GitHub's fleet is mixed, 6.8 / 6.17 / 7.0.0; the self-hosted VM has
+        # its own). The `Runner kernel` step prints it.
         # Measured on 7.0.0: with glibc.pthread.rseq=1 the refused 8.x images
         # start and take load; rseq=0 doesn't help (probe run 39302841645,
         # PR #1991). Pinned to production's 8.0.32, so the pin must move with
@@ -92,7 +102,7 @@ jobs:
   # rather than reading as a local server.
   unit-proxy:
     name: Unit tests (proxy, clock +400d)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-latest' }}
     services:
       mongodb:
         # Same image and tunable as the `unit` job's service (LIN-3693): the pin
@@ -136,7 +146,7 @@ jobs:
 
   e2e:
     name: E2E shard ${{ matrix.shard }}/${{ strategy.job-total }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-latest' }}
     # Official Playwright image ships chromium + system deps preinstalled at
     # a version matching the Playwright npm package. Keep this tag in sync
     # with the "playwright" / "@playwright/test" version in package.json.
@@ -184,7 +194,7 @@ jobs:
 
   secret-scan:
     name: Secret scan (source)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -212,7 +222,7 @@ jobs:
     # condition and in the failure message. tests/unit/ci-workflow.test.js fails
     # when one is missing, so a new job cannot silently stop blocking merges.
     needs: [unit, unit-proxy, e2e, secret-scan]
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-latest' }}
     steps:
       - name: Verify all test jobs passed
         run: |

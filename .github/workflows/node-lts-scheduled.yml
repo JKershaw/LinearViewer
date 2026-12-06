@@ -23,7 +23,7 @@ on:
 jobs:
   newest-lts:
     name: Unit suite on newest Node LTS
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
 
