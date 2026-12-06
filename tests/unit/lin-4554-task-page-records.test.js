@@ -401,7 +401,7 @@ describe('(d) the record-writing tools sit in a closed fold, for those who can a
       const html = await getPage();
       const forms = writeForms(html);
       const ids = forms.map((f) => f.tag.match(/data-testid="([^"]+)"/)[1]);
-      for (const want of ['task-record-add-form', 'task-record-child-form', 'task-record-end-form', 'task-record-supersede-form']) {
+      for (const want of ['task-record-add-form', 'task-record-child-form', 'task-record-end-form', 'task-record-supersede-form', 'task-record-asked-form']) {
         assert.ok(ids.includes(want), `the ${want} is still offered to a ${viewer} who can act`);
       }
       for (const form of forms) {

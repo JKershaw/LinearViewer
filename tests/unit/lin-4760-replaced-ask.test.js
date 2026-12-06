@@ -142,9 +142,27 @@ describe('what a run is given: the replacement, for the task and every task unde
     assert.ok(!then.text.includes('replaced by'), then.text);
     assert.equal(then.parts.task.asked.find((a) => a.task === parentId).replaced, undefined);
     const nowBrief = buildBrief({ actor: 'implementation', taskId: childId, idx });
-    assert.deepEqual(nowBrief.parts.task.asked.find((a) => a.task === parentId).replaced?.filed, `${parentId}@1`);
+    assert.deepEqual(nowBrief.parts.task.asked.find((a) => a.task === parentId).replaced?.earlier, `${parentId}@1`);
     // The child's own ask was never replaced: no marker on its line.
     assert.ok(nowBrief.text.includes(`asked (${childId}):\nMake the child work.`), nowBrief.text);
+  });
+
+  test('after a second replacement the pointer names the version holding the words just replaced, not the filed ones', async () => {
+    const { parentId, childId } = await makeTasks();
+    const token = await rh.mintPersonToken('acc-john');
+    const SECOND = 'v0.2.1 plan: LinearViewer stays public.';
+    for (const asked of [NOW, SECOND]) {
+      const r = await rh.post(`/api/proxy/records/${parentId}/revise`, token, { asked, reason: 'the ask changed again' });
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+    }
+    const versions = (await store.snapshots(URL_KEY)).filter((x) => x.id === parentId).sort((a, b) => a.v - b.v);
+    assert.deepEqual(versions.map((x) => x.fields?.asked), [FILED, NOW, SECOND], 'v1 filed, v2 and v3 by a person');
+    for (const taskId of [childId, parentId]) {
+      const brief = await composeTaskBrief({ store, urlKey: URL_KEY, taskId, actor: 'implementation' });
+      assert.ok(brief.text.includes(`the words it replaced: get ${parentId}@2):\n${SECOND}`), `${taskId}: points at v2 (NOW), which SECOND replaced\n${brief.text}`);
+      assert.ok(!brief.text.includes(`get ${parentId}@1`), `${taskId}: never at the filed version\n${brief.text}`);
+      assert.ok(!brief.text.includes(FILED) && !brief.text.includes(NOW), `${taskId}: neither replaced wording reaches the run`);
+    }
   });
 
   test('every reader of a ticket\'s ask returns the new words, never the filed ones', async () => {
