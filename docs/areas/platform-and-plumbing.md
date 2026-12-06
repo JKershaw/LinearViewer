@@ -59,8 +59,6 @@ Area notes for `platform-and-plumbing` in the registry. Format and rules: README
   from `import.meta.url` (`PACKAGE_ROOT` in `server.js`), never the cwd or `<root>/node_modules`: both broke the
   boot (LIN-4613). A doc read lazily degrades silently when `files` misses it: list it in `REQUIRED_FILES`
   (`scripts/pack-smoke.mjs`); `npm run test:pack` proves the tarball.
-- `.github/workflows/test.yml` has a strict reader besides GitHub: the export tests gate
-  (`scripts/export/tests-gate.mjs`) reads each test step's command and env and refuses one it cannot
-  run as written. Run `tests/unit/export-tests-gate.test.js` with any workflow change, not only
-  `tests/unit/ci-workflow.test.js`: LIN-4744's random Mongo port put an expression in a step's env,
-  which would have refused every release; the gate now exempts only the keys it supplies itself.
+- `scripts/export/tests-gate.mjs` reads `.github/workflows/test.yml` strictly and refuses a test step whose env it
+  cannot evaluate. With any workflow change, run `tests/unit/export-tests-gate.test.js` too: LIN-4744's
+  service-port Mongo URI would have refused every release.
