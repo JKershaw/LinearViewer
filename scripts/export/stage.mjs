@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Source-is-a-commit staging (LIN-4752, plan-62ae5ffb items 1-2). Everything the export reads comes
 // from git objects at the named commit, never from the working tree, so an untracked `.env` or a
 // local `data/` folder cannot ship whatever the manifest says. The stage is a fresh directory turned

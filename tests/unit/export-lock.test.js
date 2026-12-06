@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-4752 (plan-62ae5ffb item 3, the lock half): scripts/export/in.lock lists every path that goes. A
 // path the manifest includes but the lock lacks refuses until `--refresh-lock` writes it (and the diff
 // is committed); a lock line for a path that no longer goes refuses too, so the lock stays exact.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-4752: the export CLI entry (scripts/export/export.mjs) end to end, as a person runs it from
 // inside a checkout: argument parsing, the exit codes (0 staged, 1 refused, 2 bad arguments), the
 // `refused [rule] path: why` lines and the stage-left message. Other tests call runExport directly.

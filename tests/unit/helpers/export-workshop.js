@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // A throwaway "workshop" repo for the export tests (LIN-4752): a git repo in a temp dir with a
 // manifest and lock at the paths the export reads, so each test plants exactly the files it needs.
 // No network, no real repo. Files are added by name with `git add -f`, so a test can track a file

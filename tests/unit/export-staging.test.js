@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-4752 (plan-62ae5ffb items 1-2): the export's source is a commit, and the stage is a fresh git
 // work tree with every shipped file added before anything runs on it. Witness: an untracked file
 // (an `.env`, a local `data/` folder) never ships, even when the manifest names it.

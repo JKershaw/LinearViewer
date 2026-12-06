@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // The export pipeline (LIN-4752): one ordered list of steps over one context, every "no" an
 // ExportRefusal naming its rule and path. A step pushes refusals onto `ctx.refusals`; a gate step
 // stops the run when any refusal is on the list, so nothing is staged while the selection is in

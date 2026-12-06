@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // The export CLI (LIN-4752). Stages a named commit (default origin/main) into a fresh git work tree
 // from scripts/export/manifest.json and scripts/export/in.lock, or refuses with every reason found.
 //

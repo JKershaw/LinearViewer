@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4613: the `harbour` command (bin/harbour.js), what `npx @jkershaw/harbour` runs. Its flags and the environment
  * it starts server.js under. The command itself is run for real, from an installed tarball, by the pack smoke
