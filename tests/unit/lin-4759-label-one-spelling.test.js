@@ -20,7 +20,7 @@ describe('LIN-4759: one spelling of a workspace label', () => {
   test('the account page body names a spaces-only-named workspace by its urlKey, as its band does', () => {
     const html = renderAccountHomePage({ workspaces: [{ id: 'w1', urlKey: 'acme', name: '  ' }], activeWorkspaceId: 'w1' });
     assert.match(html, /You are in acme\./);
-    assert.match(html, /data-testid="account-home-workspace-acme"[^>]*>[\s\S]*?acme/);
+    assert.match(html, /data-testid="account-home-workspace-acme">acme</);
   });
 
   for (const file of ['lib/render-account-home.js', 'lib/components/add-workspace.js', 'routes/live-console.js', 'routes/ship-biscuit.js']) {
