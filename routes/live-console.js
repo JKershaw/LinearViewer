@@ -27,7 +27,7 @@ import { Router } from 'express';
 import { renderLiveConsolePage } from '../lib/render-live-console.js';
 import { renderErrorPage } from '../lib/render.js';
 import { jsonError, serverError } from '../lib/errors.js';
-import { findWorkspaceByUrlKey } from '../lib/workspace-lookup.js';
+import { findWorkspaceByUrlKey, workspaceLabel } from '../lib/workspace-lookup.js';
 import { requestFeatureFlags } from '../lib/run-controls.js';
 import {
   buildConsoleEvents, buildConsoleFeed, DEFAULT_PAGE_SIZE, FOLD_SKEW_MS, isLaneMember, pageEvents, snapPulseWindowMs,
@@ -64,7 +64,7 @@ export function createLiveConsoleRoutes({ workspaceFromUrl, agentStatusStore, di
   function connectedWorkspaces(req, workspace) {
     const workspaces = (req.session.workspaces || []).map(w => ({ urlKey: w.urlKey, name: w.name }));
     if (!findWorkspaceByUrlKey(workspaces, workspace.urlKey)) {
-      workspaces.push({ urlKey: workspace.urlKey, name: workspace.name || workspace.urlKey });
+      workspaces.push({ urlKey: workspace.urlKey, name: workspaceLabel(workspace) });
     }
     return workspaces;
   }
@@ -171,7 +171,7 @@ export function createLiveConsoleRoutes({ workspaceFromUrl, agentStatusStore, di
     if (!dispatchQueueStore) return [];
     return mergeAcross(workspaces, async (ws) => {
       const wsLoops = await getLoopsForWorkspace(ws.urlKey, { dispatchStore: dispatchQueueStore, agentStatusStore, lean: true, steps: true });
-      return (wsLoops || []).map(lp => ({ ...lp, workspaceUrlKey: ws.urlKey, workspaceName: ws.name || ws.urlKey }));
+      return (wsLoops || []).map(lp => ({ ...lp, workspaceUrlKey: ws.urlKey, workspaceName: workspaceLabel(ws) }));
     }, 'loops');
   }
 
@@ -191,7 +191,7 @@ export function createLiveConsoleRoutes({ workspaceFromUrl, agentStatusStore, di
     const scope = req.query.scope === 'all' ? 'all' : 'current';
     const workspaces = scope === 'all'
       ? connectedWorkspaces(req, workspace)
-      : [{ urlKey: workspace.urlKey, name: workspace.name || workspace.urlKey }];
+      : [{ urlKey: workspace.urlKey, name: workspaceLabel(workspace) }];
     const now = Date.now();
     const beforeRaw = Number(req.query.before);
     const before = Number.isFinite(beforeRaw) && beforeRaw > 0 ? beforeRaw : null;
@@ -210,7 +210,7 @@ export function createLiveConsoleRoutes({ workspaceFromUrl, agentStatusStore, di
         const [statusRead, loops] = await Promise.all([
           readStatusAcross(workspaces, async (ws) => {
             const { items, total } = await agentStatusStore.listStatus(ws.urlKey, { since, until, limit: HISTORY_PER_WORKSPACE_LIMIT });
-            return { items: (items || []).map(item => ({ ...item, workspaceUrlKey: ws.urlKey, workspaceName: ws.name || ws.urlKey })), total: total || 0 };
+            return { items: (items || []).map(item => ({ ...item, workspaceUrlKey: ws.urlKey, workspaceName: workspaceLabel(ws) })), total: total || 0 };
           }, 'status(history)'),
           readLoops(workspaces),
         ]);
@@ -235,7 +235,7 @@ export function createLiveConsoleRoutes({ workspaceFromUrl, agentStatusStore, di
       const [statusRead, loops] = await Promise.all([
         readStatusAcross(workspaces, async (ws) => {
           const { items, total } = await agentStatusStore.listStatus(ws.urlKey, { since, limit: FEED_PER_WORKSPACE_LIMIT });
-          return { items: (items || []).map(item => ({ ...item, workspaceUrlKey: ws.urlKey, workspaceName: ws.name || ws.urlKey })), total: total || 0 };
+          return { items: (items || []).map(item => ({ ...item, workspaceUrlKey: ws.urlKey, workspaceName: workspaceLabel(ws) })), total: total || 0 };
         }, 'status'),
         readLoops(workspaces),
       ]);
