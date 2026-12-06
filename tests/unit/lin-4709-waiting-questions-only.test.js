@@ -157,7 +157,7 @@ describe('the server draws both header states, every label in the markup', () =>
     assert.equal((html.match(/data-testid="waiting-question"/g) || []).length, 2);
   });
 
-  test('the tone is CSS over data-state: orange is the desk headers\' needs-you tone, black is --text; the chevron follows aria-expanded', () => {
+  test('the tone is CSS over data-state: orange is the Waiting/Running headers\' amber, black is --text; the chevron follows aria-expanded', () => {
     const css = readFileSync(new URL('../../public/style.css', import.meta.url), 'utf8');
     assert.match(css, /\.waiting-header \{ color: var\(--amber-dim\); \}/);
     assert.match(css, /\.waiting-section\[data-state="clear"\] \.waiting-header \{ color: var\(--text\); \}/);

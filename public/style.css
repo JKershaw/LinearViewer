@@ -4216,7 +4216,7 @@ a.context-node:hover { border-color: var(--text); background: var(--bg); }
 /* LIN-4562: the questions count links here (#waiting-on-you), so it lands below the sticky header, not under it. */
 .waiting-section { margin: 0 0 1rem; scroll-margin-top: var(--nav-sticky-h); }
 /* LIN-4709: the header is a button (finding-984125ef) drawn like the other desk headers: no button chrome, the page's own type.
-   Its tone says the state: orange (the needs-you tone, set above) while a question waits, black (--text) when nothing does.
+   Its tone says the state: orange (the Waiting/Running amber, --amber-dim, set above) while a question waits, black (--text) when nothing does.
    Its chevron follows aria-expanded; the server draws both (lib/waiting-section.js). */
 .waiting-header {
   display: block;
