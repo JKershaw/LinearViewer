@@ -37,12 +37,15 @@ const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 /**
  * Files the server reads at run time; each must be in the tarball. The one list: tests/unit/lin-4613-harbour-bin.test.js
  * imports it (and checks every `docs/*.md` a lib/ module reads is on it), so a new runtime read is added here once.
+ *
+ * The archive (`docs/archive/*.html`) is not on it (LIN-4762): the server runs without it (`/archive/:n` answers 404 and
+ * no script hashes are added, LIN-4613), and a public tree holds it back. Where the tree has it, package.json `files`
+ * ships it; tests/unit/workshop/lin-4613-harbour-bin-archive.test.js holds that.
  */
 export const REQUIRED_FILES = [
   'package.json', 'server.js', 'bin/harbour.js', 'README.md',
   'content/landing.md', 'public/common.js', 'public/llms.txt',
   'lib/vendor-assets.js', 'lib/local-sign-in.js', 'routes/workspace.js',
-  'docs/archive/1.html',
   'docs/agent-onboarding.md', 'docs/autopilot-operating-manual.md', 'docs/north-star.md',
   'docs/passage-planner-prompt.md', 'docs/passage-runner-prompt.md', 'docs/runner-prompt.md', 'docs/worker-lane-prompt.md',
 ];

@@ -180,6 +180,32 @@ describe('discoverPublicPages and scanPublicPages (Hermetic HTTP Server)', () =>
     assert.equal(errors[0].status, 500);
   });
 
+  test('discoverPublicPages leaves the Start-here document out when the site does not serve it (LIN-4762)', async () => {
+    const errors = [];
+    const withoutDoc = async (url, opts) => (
+      String(url).includes('/library/doc/')
+        ? new Response('Not Found', { status: 404 })
+        : fetch(url, opts)
+    );
+    const pages = await discoverPublicPages(baseUrl, { maxArchive: 5, fetchImpl: withoutDoc, errors });
+    assert.deepEqual(pages, ['/', '/kpis', '/getting-started', '/swim', '/ship', '/library', '/archive/1', '/archive/2']);
+    assert.deepEqual(errors, [], 'a document this tree holds back is not an alarm');
+  });
+
+  test('discoverPublicPages records a Start-here probe that answers neither 200 nor 404, and does not scan it blind (LIN-4762)', async () => {
+    const errors = [];
+    const brokenDoc = async (url, opts) => (
+      String(url).includes('/library/doc/')
+        ? new Response('Server Error', { status: 500 })
+        : fetch(url, opts)
+    );
+    const pages = await discoverPublicPages(baseUrl, { maxArchive: 5, fetchImpl: brokenDoc, errors });
+    assert.ok(!pages.includes('/library/doc/the-folded-loop'));
+    assert.equal(errors.length, 1);
+    assert.equal(errors[0].type, 'start-here-probe');
+    assert.equal(errors[0].status, 500);
+  });
+
   test('discoverPublicPages warns when maxArchive cap is reached without 404 (F5)', async () => {
     const warnings = [];
     const origWarn = console.warn;

@@ -5,7 +5,8 @@ import { SELECTORS } from '../helpers.js';
 // LIN-980 (UI audit G) made the unauthenticated home page a bespoke page, NOT
 // rendered through render.js's project-tree renderer. LIN-4649 trimmed it to the
 // harbour.cat brand hero with its sign-in buttons, three short steps, the agent
-// hand-off block and links to the Archive, the Library and Lighthouse.
+// hand-off block and links to the Archive, the Library and Lighthouse (the first two only when the docs root holds them,
+// LIN-4762; with both, tests/e2e/workshop/landing-shelves.spec.js).
 
 test.describe('Landing Page', () => {
   test.beforeEach(async ({ page }) => {
@@ -106,14 +107,14 @@ test.describe('Landing Page', () => {
     expect(parity.jira).toEqual(parity.github);
   });
 
-  test('shows the trimmed page: the steps, then the Archive, Library and Lighthouse links (LIN-4649)', async ({ page }) => {
+  // LIN-4762: the Archive and Library cards are drawn only when the docs root holds them (a public tree holds neither),
+  // so this holds on any tree; the workshop's tests/e2e/workshop/landing-shelves.spec.js sees all three.
+  test('shows the trimmed page: the steps, then the elsewhere links this server has, Lighthouse last (LIN-4649)', async ({ page }) => {
     await page.goto('/');
     const steps = page.locator('[data-testid="landing-steps"] li');
     await expect(steps).toHaveCount(3);
-    for (const [id, href] of [['archive', '/archive/2'], ['library', '/library'], ['lighthouse', 'https://lighthouse.harbour.cat']]) {
-      await expect(page.locator(`[data-testid="landing-${id}-link"]`)).toBeVisible();
-      await expect(page.locator(`[data-testid="landing-${id}-link"]`)).toHaveAttribute('href', href);
-    }
+    await expect(page.locator('[data-testid="landing-lighthouse-link"]')).toBeVisible();
+    await expect(page.locator('[data-testid="landing-lighthouse-link"]')).toHaveAttribute('href', 'https://lighthouse.harbour.cat');
     // Nothing of the old page is left: tests/unit/render-landing.test.js allow-lists every landing-* test id, so a
     // removed section's id there fails; no count-0 check on the old ids here, as one can never fail again.
     const text = await page.locator('body').innerText();
@@ -156,12 +157,15 @@ test.describe('Landing Page', () => {
     await expect(page.locator('a.logout')).not.toBeVisible();
   });
 
-  // LIN-3345: the Library is discoverable from the homepage; LIN-4649 made it one link, after the Archive.
-  test('the three links run Archive, Library, Lighthouse, and the two on this server resolve', async ({ page, request }) => {
+  // LIN-4762: whichever cards this server draws keep their order (Archive, Library, Lighthouse) and every one on this
+  // server resolves, so no card leads to a 404.
+  test('the elsewhere links keep their order, Lighthouse last, and each one on this server resolves', async ({ page, request }) => {
     await page.goto('/');
     const ids = await page.locator('main a[data-testid$="-link"]').evaluateAll((els) => els.map((e) => e.dataset.testid));
-    expect(ids).toEqual(['landing-archive-link', 'landing-library-link', 'landing-lighthouse-link']);
-    for (const id of ['landing-archive-link', 'landing-library-link']) {
+    const order = ['landing-archive-link', 'landing-library-link', 'landing-lighthouse-link'];
+    expect(ids).toEqual(order.filter((id) => ids.includes(id)));
+    expect(ids.at(-1)).toBe('landing-lighthouse-link');
+    for (const id of ids.filter((i) => i !== 'landing-lighthouse-link')) {
       const href = await page.locator(`[data-testid="${id}"]`).getAttribute('href');
       const res = await request.get(href);
       expect(res.status(), href).toBe(200);

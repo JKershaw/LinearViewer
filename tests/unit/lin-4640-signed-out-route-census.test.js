@@ -420,8 +420,10 @@ describe('the signed-out route census, live (LIN-4640)', () => {
     assert.ok(owner, 'needs the accounts');
     // The scanner probes the archive too; the production server redirects plain http, so say the hop was https.
     const viaHttps = (url, init = {}) => fetch(url, { ...init, headers: { ...init.headers, 'x-forwarded-proto': 'https' } });
+    // LIN-4762: no separate "the scanner reached the archive" check. The archive is workshop-only, so a public tree serves
+    // none and the probe stops at its first 404. Where it is served, GET /archive/:n answers 200 HTML below (the census
+    // asks for /archive/1), so htmlPagesUnscanned fails unless the scanner reached it: the same guarantee, in both trees.
     const pages = await discoverPublicPages(base, { fetchImpl: viaHttps });
-    assert.ok(pages.some(p => p.startsWith('/archive/')), `the scanner reached the archive: ${pages.join(', ')}`);
     const rows = PUBLIC_ROUTES.filter(r => r.method === 'GET' && !r.refuses);
     const html = [];
     for (const r of rows) {

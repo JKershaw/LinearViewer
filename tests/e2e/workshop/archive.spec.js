@@ -11,6 +11,9 @@ import { test, expect } from '@playwright/test';
 // The landing page's archive section links the Harbour Archive specifically
 // (hard-coded /archive/2), so adding a non-Archive document does NOT move it —
 // that is asserted below so the two cannot drift silently.
+//
+// In the workshop tree since LIN-4762 (LIN-4608 P2): the archive is private material the public tree does not ship
+// (plan-c5bab815 decision 1), so there the landing draws no Archive card and /archive/:n answers 404.
 
 test.describe('Archive Pages', () => {
 

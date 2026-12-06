@@ -9,16 +9,19 @@
  * original fields (no deletion/rewrite), (b) cross-checks the documented
  * taxonomy against the implemented libs so the paper cannot drift from the
  * detector, and (c) requires every D5x/D7 code to carry a valid new label.
+ *
+ * In the workshop tree since LIN-4762 (LIN-4608 P2): its subject is the paper's data under docs/papers/, which the
+ * public tree does not ship (plan-c5bab815 decision 1).
  */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { classifyDonePosts } from '../../scripts/survey-hides-d5x-lib.mjs';
-import { bucketCounts } from '../../scripts/survey-hides-d7-lib.mjs';
+import { classifyDonePosts } from '../../../scripts/survey-hides-d5x-lib.mjs';
+import { bucketCounts } from '../../../scripts/survey-hides-d7-lib.mjs';
 
-const REPO = join(fileURLToPath(import.meta.url), '..', '..', '..');
+const REPO = join(fileURLToPath(import.meta.url), '..', '..', '..', '..');
 const J = JSON.parse(readFileSync(join(REPO, 'docs', 'papers', 'harbour', 'survey-check-10-alarm-codes.json'), 'utf8'));
 
 const ORIGINAL_KEYS = ['id', 'det', 'at', 'code', 'why', 'sample'];

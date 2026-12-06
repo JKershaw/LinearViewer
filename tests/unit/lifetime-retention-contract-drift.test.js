@@ -26,8 +26,6 @@ const FOSSIL_DOC = read('docs/fossil-bookkeeping-pass.md');
 const AGENT_STORE = read('lib/agent-status-store.js');
 const AGENT_ROUTE = read('routes/proxy-agent-status.js');
 const STEADY_BASE = read('docs/steady-base.md');
-const EFFORT = read('docs/papers/harbour/where-the-effort-goes.md');
-const THROUGHPUT = read('docs/papers/harbour/measuring-throughput.md');
 const LLM_CALL_LOG = read('lib/llm-call-log.js');
 const PROXY_EVENTS = read('lib/proxy-events.js');
 const PERIODICAL_RUNS = read('lib/periodical-runs.js');
@@ -75,10 +73,10 @@ describe('lifetime-retention contract language (LIN-3163)', () => {
     assert.doesNotMatch(FOSSIL_DOC, /already pruned/, 'the doc no longer says >30d rows are already pruned');
   });
 
-  test('docs/steady-base.md and the two papers carry the landed ruling', () => {
+  // LIN-4762: the two papers that also carry the ruling are private material; the full check, under the original
+  // name, is in tests/unit/workshop/lifetime-retention-contract-drift.test.js.
+  test('docs/steady-base.md carries the landed ruling', () => {
     assert.match(STEADY_BASE, /LIN-3163/);
-    assert.match(EFFORT, /LIN-3163/);
-    assert.match(THROUGHPUT, /LIN-3163/);
   });
 });
 
