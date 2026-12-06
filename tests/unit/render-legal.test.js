@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3390: pins the privacy page to the data it is built from, so the facts that
  * can drift mechanically (cookie lifetimes, processors, token handling) cannot.

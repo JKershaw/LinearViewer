@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3241 (LIN-3126 slice 2) shared proxy-lane test harness.
  *

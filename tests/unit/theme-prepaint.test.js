@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3980: the pre-paint theme script is the one dark mechanism. Its contract:
  *   - a stored `theme` cookie always wins, light included;

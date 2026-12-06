@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4623 (P4 of LIN-4617): a pass record (the records `run` kind) ends when its step ends, by the step-state rule.
  *

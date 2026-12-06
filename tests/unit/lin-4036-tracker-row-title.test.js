@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4036 — a dispatch row that names a Jira or GitHub issue carries that issue's tracker title.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import { test, expect } from '../fixtures/test-base.js';
 // fixture:LIN-3136
 import { seedWorkspaceOwnership } from '../fixtures/workspace-ownership.js';

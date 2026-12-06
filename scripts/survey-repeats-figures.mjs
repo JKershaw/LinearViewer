@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3174: draw why-legs-repeat.md's two SVG charts from survey-repeats-analyse.mjs's snapshot; hand-written SVG, no dependencies.
 // Usage: node scripts/survey-repeats-figures.mjs [--in data/survey-repeats/analysis.json] [--out docs/papers/harbour/figures/why-legs-repeat]
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';

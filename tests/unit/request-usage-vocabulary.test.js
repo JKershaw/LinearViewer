@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4201 scope item 3: one token-field list and one lane set for a usage reading and a request record.
  * The runner kit ships as a standalone copy (lib/runner-kit/runner.mjs), so its list is pinned equal here instead

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4518 step 3: a ticket's records, seeded directly at the instants a scenario names. The gates (close-out, the
  * blind-read route, the selector's trail facts) read records, so a trail a test wants is written as the records a stage

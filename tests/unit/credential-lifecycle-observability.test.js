@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2236 (Ticket D of the LIN-2231 design) — observability: the durable
  * credential-lifecycle-events store, its wiring into

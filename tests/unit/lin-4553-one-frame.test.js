@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4553 (LIN-4546 piece 5): the shared question card carries its own frame (lib/question-record-card.js, `.sess-qcard` in
  * public/style.css), so a host's row around it draws none. Observation's Questions tab (`.obs-ruling`) and Flight Companion's

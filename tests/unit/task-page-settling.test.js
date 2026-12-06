@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3379 — a merged task that isn't Done yet doesn't contradict its close-out.
  *

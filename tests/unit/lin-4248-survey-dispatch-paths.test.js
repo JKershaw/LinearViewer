@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4248 — every dispatch entry path gives the two Survey kinds the read-only
  * preamble. The witness is at the production wire: lib/dispatch-entrance.js

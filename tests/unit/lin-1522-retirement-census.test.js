@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1522: the retirement census for the credential-encryption slice (`docs/areas/platform-and-plumbing.md` asks each
  * piece to name what it retires). LIN-4659 (piece 1) moved every compare-and-set on a stored credential from a secret

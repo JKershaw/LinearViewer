@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4106 evidence maker (beat 4): the task page's one state line, the ruling card before the run block, Home's opened
  * box with the same line, and the Change drawer, for the owner (with a runner) and a new user (no runner), at 1280px and

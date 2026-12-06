@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-513: resolveWorkspaceModel is the single model-selection seam every billed
 // LLM call site shares. Free-tier requests must NEVER bill an arbitrary
 // workspace-preferred model against the operator's shared free-tier key, so the

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3125 Phase 1 (C1/C3) — the referent-only store write and the held mode of
  * `convertToConnectionBacked`.

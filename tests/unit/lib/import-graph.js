@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3216 (LIN-3201 A0) — a zero-dependency static import-graph helper.
  *

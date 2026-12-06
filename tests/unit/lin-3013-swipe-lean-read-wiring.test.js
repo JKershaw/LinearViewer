@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3013: the Swipe route's session-count read — its `getLoopsForWorkspace`
  * call in server.js — must pass `lean: true`. Its result feeds only

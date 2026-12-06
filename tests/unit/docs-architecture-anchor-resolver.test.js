@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Anchor resolver for docs/architecture/ citations (LIN-2896).
  *

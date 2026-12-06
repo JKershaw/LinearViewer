@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3136 S7 (the LIN-3131 O-d carry) — Settings classifies runner rows by the
  * `take` grant, not by "has any grants".

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4200 (piece 3 of LIN-4195): the measurement gate for piece 4 (records vs snapshots).
  * One-off, read-only. Not part of the app.

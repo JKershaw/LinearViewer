@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2615 review gate items 1 + 2 + the kickoff blocking finding.
  *

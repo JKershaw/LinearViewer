@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3361 — `window.ChatUI.appendToolRow` / `foldAfterAnchor` (public/chat.js)
  * over the shared fake DOM (tests/unit/helpers/fake-dom.js) through `loadWorld`:

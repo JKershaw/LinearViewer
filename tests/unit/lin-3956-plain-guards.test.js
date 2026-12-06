@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3956 close-out guards (plan T6): the pieces the judge covers but CI does not. The column rule, the
 // deleted `.local-workspace-*` CSS, and the not-found page carrying the shared form each get a witness.
 import { test } from 'node:test';

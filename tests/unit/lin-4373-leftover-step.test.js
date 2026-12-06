@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4373 (piece 2 of LIN-4347): the leftover step, and the build wake it holds.
  *

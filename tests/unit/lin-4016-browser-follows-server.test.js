@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4016 W4 — the browser follows the server. The run control reads the decision the server sent (`attempts.action`,
  * `attempts.canStop`, `attempts.queued`, `attempts.busy`, and the row's record) and paints it. Each case feeds a

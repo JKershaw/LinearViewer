@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The server's swipe page, body only, from the real renderer (LIN-4310). A suite that runs public/swipe.js in a client
  * world (`loadWorld({ scripts: [] })`) sets `world.document.body.innerHTML` to this first: swipe.js reads

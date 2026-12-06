@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4648 decision 7: every tracker write made through Harbour says "the workspace changed" (lib/tracker-changes.js),
  * so the next page anyone opens is never served the pre-change copy.

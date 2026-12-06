@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4252 — the shared fake DOM (`tests/unit/helpers/fake-dom.js`) has a test for each thing it models, so a fake that
  * silently returns the wrong thing fails here before a client suite trusts it. Each test names the behaviour it proves.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4556 (LIN-4508 piece A), beat 2: feedback is stored with secrets masked, through either
  * route, and read back masked by `GET /api/proxy/dispatch/:id`.

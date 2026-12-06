@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2076 (Half B) — pure-function tests for `providerLaneOccupancy`, the
  * time-bucketed provider-lane fault detector lib/proxy-events.js adds beside

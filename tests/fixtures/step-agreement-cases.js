@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The step-agreement fixture (LIN-4617): one set of runs whose every delivery has one step state and one run state,
  * the ones the rule in `docs/architecture/runs-and-steps.md` gives. Written by LIN-4620 (P1) inside

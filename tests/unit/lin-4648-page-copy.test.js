@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4648: pages on Jira load from a held copy of the tracker read, keyed by entry key (urlKey, accountId, resolved
  * teamId), refreshed in the background and after any change made through Harbour.

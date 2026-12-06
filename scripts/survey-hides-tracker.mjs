@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3188: snapshot every tracker issue (list rows, which carry title and description but no dates or comments) over the local workspace proxy, then the full detail (createdAt, completedAt, comments) of the issues named in --detail.
 // Usage: node scripts/survey-hides-tracker.mjs [--out data/survey-hides] [--detail LIN-1,LIN-2|@file.json] [--gap-ms 10000]
 // The proxy is shared with sibling sessions and a live passage, so every call waits --gap-ms (default 10 s, 6 a minute).

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3132 (LIN-3059 S1b) — the worker lifetime profile on `mintGrantBootstrap`.
  *

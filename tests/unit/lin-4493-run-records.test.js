@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4493 (piece 2): the run lifecycle seam (lib/run-records.js) on the real records store. A run opens when its
  * row is taken and ends on its terminal marker; a custom resume and a wake reopen the run they carry (decision 2c);

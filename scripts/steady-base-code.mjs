@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3143: production vs test lines, comment density, ticket and plan-label citations in production comments, and pin-style test files, at the last first-parent commit of each month.
 // Usage: node scripts/steady-base-code.mjs [rev=HEAD] [--json]
 import { execFileSync } from 'child_process';

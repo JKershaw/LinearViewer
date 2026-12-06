@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4103 (S1: facts, not estimates) — characterization of the state owner BEFORE the change.
  *

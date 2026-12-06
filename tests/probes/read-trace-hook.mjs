@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Read-trace hook for the move probe (LIN-3861). Preloaded with `--import` (the probe passes it
 // through NODE_OPTIONS, so every per-file `node --test` child inherits it). It wraps `readFileSync`,
 // `readFile` and `promises.readFile` on `fs`, and for each read whose normalised path (doubled

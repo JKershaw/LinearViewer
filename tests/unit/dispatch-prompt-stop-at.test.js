@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3246 / LIN-2949 P1b: `window.dispatchPrompt` (public/common.js) gains a
 // `stopAt` option beside `entryRung` and forwards it into the dispatch body,
 // where the P1a route validates it (only 'pr', only on a fresh autopilot

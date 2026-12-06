@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3382 (class H2): the holder readers swallowed their own errors, so a store
  * failure read as "no holders" and a bind-time check would have passed. Each

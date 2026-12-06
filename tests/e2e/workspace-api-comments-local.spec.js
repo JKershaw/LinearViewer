@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * E2E for the session-auth comments API served by a GENUINE `provider: 'local'`
  * session (LIN-582, Phase A2).

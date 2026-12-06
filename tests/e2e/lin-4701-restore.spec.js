@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4701 witness 4 (plan-38a81de8): a second browser that signs in by email can use the account's Linear and Jira
  * workspaces with no new provider sign-in.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for LIN-1353 S8+S9: durable preferences (OpenRouter key, features,
  * theme, north star) survive `session.regenerate()` for NON-Linear sign-ins

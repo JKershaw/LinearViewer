@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1524 — accepted behaviour: a legacy pre-LIN-1329 session with no
  * `accountId` loses its workspace on next refresh, and that is DECIDED, not

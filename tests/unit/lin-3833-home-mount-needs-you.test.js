@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3833 — the subtask "needs you" line reaches the opened task on any Home row, not only the top task
  * (review 1b874ec6, finding 3). This reads the real opts `public/app.js` mounts each opened task with

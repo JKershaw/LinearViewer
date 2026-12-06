@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3151: test failures seen inside local Claude Code sessions (Harbour + simple-dispatcher) and what the agent edited next, classified per (session, failing test) episode.
 // Usage: node scripts/survey-tests-local.mjs [--projects ~/.claude/projects] [--since 2026-08-01] [--every 1] [--out data/survey-tests/local-failures.json]
 // A test run is a Bash tool call running node --test / npm test / npm run test[:unit|:hermetic] / npx playwright test. A failure episode opens at the

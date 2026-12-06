@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4115 evidence maker (beat 3): Home's halt banner, the paused and stopped states, for the owner with a runner and a
  * new user with no runner at 1280px and 390px, light and dark; and for a member at 1280px light. Like the other makers in

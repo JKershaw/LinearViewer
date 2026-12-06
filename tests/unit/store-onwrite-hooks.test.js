@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for the optional post-write hook seam on DispatchQueueStore and
  * AgentStatusStore (LIN-623). The seam must be byte-identical by default (no-op)

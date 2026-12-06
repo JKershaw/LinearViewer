@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4168: the per-key reset registry (lib/key-state.js). Its own rules, independent of the holders it is given.
  *

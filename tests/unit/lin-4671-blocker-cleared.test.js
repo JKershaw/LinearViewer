@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4671 (piece 2 of LIN-4665, plan-887b8efd): a Harbour write that makes the last tracker-declared blocker of a
  * ticket terminal ends that ticket's wait.

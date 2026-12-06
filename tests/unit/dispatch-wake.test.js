@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for the up-chain wake auto-enqueue (LIN-826 / LIN-900 §5).
  *

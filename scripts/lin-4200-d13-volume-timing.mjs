@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4200 beat 3 (D13): volume and timing for the records-sum read that piece 4 would add.
  * One-off measurement. Not part of the app.

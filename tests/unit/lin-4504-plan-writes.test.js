@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4504 (slice 2, P4), session 2: no stage writes a plan into a description.
  *

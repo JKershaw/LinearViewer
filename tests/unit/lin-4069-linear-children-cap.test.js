@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4069 (LIN-4068 piece A, lifted from LIN-4049): the Linear task-detail read asks for `children(first: 101)`, holds
  * at most 100 direct children, and says `childrenCapped` when there were more. Linear's default page is 50, so before

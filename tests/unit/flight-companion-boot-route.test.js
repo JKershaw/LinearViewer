@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Route-level tests for the Flight Companion boot endpoint (LIN-2622),
  * `POST /workspace/:urlKey/api/flight-companion/boot`.

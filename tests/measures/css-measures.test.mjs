@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Pure-core tests for css-measures.mjs. Outside the tests/unit and scripts/code-shape globs on
 // purpose, so it never joins `npm test`. Run: node --test tests/measures/css-measures.test.mjs
 import test from 'node:test';

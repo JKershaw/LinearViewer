@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1890 — the Jira ENTRY layer: "Continue with Jira" for a Jira-only human.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Real-engine MangoDB test harness (LIN-3162 A2).
  *

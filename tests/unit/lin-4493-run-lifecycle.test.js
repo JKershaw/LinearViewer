@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4493 (piece 2): the run lifecycle through the REAL dispatch store hooks, on a MangoDB engine. Each test drives
  * DispatchQueueStore's own `takeItem`, `addFeedback`, `closeLineageRows`, `closeIssueRows` or `stampBookkeeping`, with

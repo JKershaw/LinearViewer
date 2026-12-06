@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3983 PR 2: the status pill and the segment bar have one server helper each
  * (lib/components/status-pill.js, lib/components/segment-bar.js) and one client

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1981 — read-only stored-data scan for the linkProvider mis-mirror.
  *

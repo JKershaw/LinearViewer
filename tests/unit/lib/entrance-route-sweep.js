@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Shared helpers for the dispatch-entrance route sweeps (LIN-3601).
  *

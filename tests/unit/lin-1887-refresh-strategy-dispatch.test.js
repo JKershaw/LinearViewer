@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1887 Step 1 — ONE provider-declared refresh strategy, read by BOTH
  * dispatches.

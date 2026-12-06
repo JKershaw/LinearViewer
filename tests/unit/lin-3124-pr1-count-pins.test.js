@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3124 PR1 (G) — baseline count pins (T5).
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3179: every step-overlap number: text and work overlap between steps on the four-step census, the read multiplier and its token share (transcripts) and trend (runner log), split siblings' overlap, and the coded samples' tallies; writes a git-ignored analysis.
 // Usage: node scripts/survey-overlap-analyse.mjs [--sd ../simple-dispatcher] [--out data/survey-overlap/analysis.json]
 // Inputs: data/survey-overlap/{transcripts.json,transcripts-reads.jsonl,proxy.json,select.json}, data/survey-doubling/runner.json, both repos' origin/main,

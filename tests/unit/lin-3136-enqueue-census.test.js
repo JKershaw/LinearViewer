@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3136 censuses C1 and C4 (acceptance 13, server side; C3 lives in
  * lin-3134-declared-mint-census.test.js, C5 in lin-3136-copy-surface-census).

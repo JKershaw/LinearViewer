@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
 /* The search page (LIN-4562, lib/render-search.js): the form and the result rows. The input's body is the one text
    control (style.css, `.token-label-input`); here only its width. The frame's own sheet is public/frame.css. */
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3176: what a held supervisor costs per wake against the context it has accumulated, what a fresh start costs to orient by role, and what John's relay (code for mechanical wakes, a fresh judgement session for the rest) would have cost on September's work, under both wake-charging rules.
 // Usage: node scripts/survey-held-analyse.mjs [--in data/survey-held/held.jsonl] [--sd ../simple-dispatcher] [--out data/survey-held/analysis.json] [--codes data/survey-held/codes] [--codes-file docs/papers/harbour/held-or-fresh-codes.json]
 // Run survey-held-extract.mjs first. No proxy calls.

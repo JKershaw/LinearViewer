@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for `stampBookkeeping` (LIN-2653, S1 of the LIN-2633 fossil
  * bookkeeping pass). Mirrors `trimSessionBudget`'s shape and the header note

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3849 (was LIN-2944 P3 addendum 14): the `proxy` switch is gone, so key
  * tools have no gate. This file used to pin the FEATURES.PROXY default flip and

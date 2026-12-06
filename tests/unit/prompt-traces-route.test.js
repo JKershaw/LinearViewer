@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Characterization tests for GET /workspace/:urlKey/api/prompt-traces
  * (LIN-2246 stage 2: moved from workspace-api.js into

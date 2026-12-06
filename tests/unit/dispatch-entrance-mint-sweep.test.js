@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3601 — the mint sweep (replaces the exact credential-mint counts in
  * lin-3134-declared-mint-census for the dispatch entrances).

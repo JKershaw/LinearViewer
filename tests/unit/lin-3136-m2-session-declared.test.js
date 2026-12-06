@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3136 S3 (acceptance 7 and 16) — M2 / M2b: the owner's session dispatch of
  * an autopilot (and of a periodical "+ Autopilot" variant) declares

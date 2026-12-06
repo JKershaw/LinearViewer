@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3187: draw prototype-concepts.md's SVG charts — the concept-by-lever evidence matrix and the per-study cost comparison — by hand (no dependencies).
 // Usage: node scripts/survey-protoconcepts-figures.mjs [--matrix docs/papers/harbour/prototype-concepts-matrix.json] [--harbour data/survey-protoconcepts/harbour.json] [--lighthouse data/survey-protoconcepts/lighthouse.json] [--out docs/papers/harbour/figures/prototype-concepts]
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4531 (LIN-4529 P2a): an agent's question is answered or dismissed through one route each, and the asking run is resumed
  * with the question, the option and the words together (lib/question-answers.js). Runs on the real records store, the real

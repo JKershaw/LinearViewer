@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Unit tests for the extracted PR-state reader and the fail-open wrapper
 // (LIN-3247), plus the slug guard that replaced the retired repo allowlist
 // (LIN-3333).

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4553 (LIN-4546 piece 5): a question card names its task by identifier AND title on the Questions feed, the run page and
  * Flight Companion, even when the caller's cheap sources miss the title.

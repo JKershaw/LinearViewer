@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Structural guards for routes/task-chat.js's turn wiring (LIN-990, LIN-2966).
  *

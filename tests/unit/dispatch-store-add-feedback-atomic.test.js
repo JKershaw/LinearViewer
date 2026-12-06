@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for LIN-1343: DispatchQueueStore#addFeedback's atomic append +
  * terminal-wake CAS.

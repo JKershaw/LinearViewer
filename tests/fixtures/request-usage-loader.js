@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Test plumbing for the request-usage loader (LIN-4201, LIN-4226).
  *

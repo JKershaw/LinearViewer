@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4535: a test's person comments, read the way the ticket reads them. A person's comment is a finding by `person:<id>`
  * (lib/comment-ingest.js); a fixture marks its person comments with `person: true`, and this helper gives each one the

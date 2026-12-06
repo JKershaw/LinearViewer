@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3107 — tests for the distilled-state builder and the eval's deterministic helpers.
  *

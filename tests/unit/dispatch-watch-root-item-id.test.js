@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1468 — GET /api/proxy/dispatch/:id (formatDispatchWatch) exposes a
  * feedback entry's stepId conditionally, matching _formatFeedbackEntries'

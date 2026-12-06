@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3846: the workspace change log store (everyone-changes outside model routing) and the
  * merged view with model-routing-log.

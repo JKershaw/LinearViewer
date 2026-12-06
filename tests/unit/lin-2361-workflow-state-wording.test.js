@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2361 Item 3 — dispatched-prompt workflow-state wording.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for the LIN-3257 (M1 shadow) wake-shadow recording + proxy reads.
  *

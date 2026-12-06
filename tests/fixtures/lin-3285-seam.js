@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3285 shared fakes: one fake GitHub (App endpoints + PR REST), connection rows
 // and the owner-installation seam built over them. All in-memory; no socket.
 import crypto from 'node:crypto';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Node version policy, enforced (LIN-3788, rewritten under LIN-4419).
  *

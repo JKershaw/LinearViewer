@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3833 — the copy-first card on Home stays dismissed once "Got it" is pressed.
  *

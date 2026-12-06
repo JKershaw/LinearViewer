@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Seeding for the Observation e2e specs that need a run waiting on someone
  * (LIN-3983): a dispatch through the real API, taken by a runner, with its

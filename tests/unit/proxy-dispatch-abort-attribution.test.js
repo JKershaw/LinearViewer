@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1261 F2 — abort terminal-attribution at the proxy read boundary (list path).
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4702 (D5, D6 of plan-38a81de8, witness 5): the email-only sign-in census.
  *

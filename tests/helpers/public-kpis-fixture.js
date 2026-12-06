@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * A hand-built `collectKpiStats` output for the public /kpis tests (LIN-3703).
  * Only the keys `toPublicKpis` reads are meaningful; the rest are the raw

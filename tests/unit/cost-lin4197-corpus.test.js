@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4197 beat 3: the transcript corpus in Harbour's replay fixture (tests/fixtures/cost-replay/corpus.js),
  * in its two shapes: the `[usage]` snapshot rows the runner posts today, and the per-request records copied

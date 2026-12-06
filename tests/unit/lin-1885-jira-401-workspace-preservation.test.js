@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-1885 (Phase 1 of LIN-275), beat 3: the non-destructive Jira 401/403
 // branch — the defect class LIN-1503 closed for the GitHub family
 // (`tests/unit/lin-1503-github-family-401-remint-behaviour.test.js`), applied

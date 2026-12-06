@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import { FINDINGS_NONE } from '../../lib/close-out-findings.js';
 /**
  * LIN-3366: the four ticket-write seams that call the closer.

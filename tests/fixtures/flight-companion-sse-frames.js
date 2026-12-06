@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * tests/fixtures/flight-companion-sse-frames.js — LIN-2620 / LIN-2453.
  *

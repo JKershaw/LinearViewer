@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4168 round trip: every registered holder, built from its real factory, is filled under a test key through its own
  * public API, reset with the one call, and must hold nothing under that key afterwards. Task facts is refilled from the

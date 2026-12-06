@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * CI wall-time measure for test.yml (LIN-4441, step 5 of the plan).
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2255 guard: every line under `## Limitations` in public/llms.txt must
  * describe what the code does today.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-891 (parent LIN-871, phase 3/3) — Agent-facing attachment upload endpoint.
  *

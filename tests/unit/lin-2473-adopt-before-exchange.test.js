@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2473 Fix A: adopt-before-exchange on a suspect credential.
  *

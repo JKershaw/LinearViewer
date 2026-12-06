@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for public/chart-helpers.js (LIN-3710), the shared chart script.
  *

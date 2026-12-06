@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2397 stage A — byte-parity golden harness for the GitHub App
  * install-flow router (routes/github-auth.js). It covered a second, board-picking

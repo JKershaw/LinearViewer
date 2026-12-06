@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3124 PR3 — checkpoint C3: handleUnauthorizedError connection arm, the
  * adopt entrant's connection-keyed read + side-table hydration, and the

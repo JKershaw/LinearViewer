@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3975 (finding 1): a chat proposal reaches the run control without a reload.
  *

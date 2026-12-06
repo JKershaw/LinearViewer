@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4201: the one request-records loader (lib/request-usage-loader.js), over a fake store's `listForAnchors`.
  * The store's own read (posting row, current anchor, one record per request) is pinned by the LIN-4198/LIN-4212

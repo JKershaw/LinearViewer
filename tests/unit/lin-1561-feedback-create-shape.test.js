@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // =============================================================================
 // LIN-1561 — feedback intake reports a created ticket as created on every provider
 // =============================================================================

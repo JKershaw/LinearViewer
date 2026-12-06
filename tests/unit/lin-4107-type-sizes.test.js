@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4107 (UI round 3 · S5, type; LIN-4040 D7): the stylesheets Home and the task page load use about four font sizes,
  * all through the existing token set (LIN-4015); body text has no phone shrink; mono is only for IDs and figures.

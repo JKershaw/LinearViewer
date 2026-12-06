@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for persisting the additive feedback-entry `kind`/`stepId`
  * fields in DispatchQueueStore#addFeedback (LIN-1297). The store trusts what

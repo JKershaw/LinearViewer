@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2543 — shared DI-witness helper for the LIN-679 proxy sub-router
  * corpus.

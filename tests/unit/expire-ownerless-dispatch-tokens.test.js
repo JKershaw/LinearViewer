@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3618 — lib/expire-ownerless-dispatch-tokens.js and its .mjs wrapper.
  *

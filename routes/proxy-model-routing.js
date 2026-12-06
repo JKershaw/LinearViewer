@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Proxy model-routing routes (LIN-3854, step 3 of LIN-3820): an agent reads the routing
  * table and, only when the workspace has switched it on, changes it.

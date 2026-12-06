@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4623 (P4 of LIN-4617): the live-parked-waiter predicate the liveness sweep (`sweepD2`, LIN-3258) and the CI wake
  * sweep (LIN-3661) share reads the step-state rule. Moved from lib/dispatch-terminal.js (`isLiveParkedWaiter`, which read

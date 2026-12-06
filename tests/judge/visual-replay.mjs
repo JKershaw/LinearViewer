@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Visual replay judge for the Settings untangle series (LIN-3886 / LIN-3887).
 //
 //   node tests/judge/visual-replay.mjs --base <rev> --head <rev> [--self-check] [--control]

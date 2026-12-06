@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3130 S2a (beat 3) — dispatch ownership (takenByTokenId), the archive
  * allowlist, consumer recency, and the take/feedback races.

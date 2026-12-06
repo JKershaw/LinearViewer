@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/providers/jira/adf.js (LIN-2399): the Jira ADF <->
  * Markdown codec, extracted from tests/unit/jira-provider.test.js (formerly

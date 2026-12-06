@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Code-shape facts for one ES module, computed from an acorn AST.
 // See kit/README.md "shape.mjs" for the exact definitions; they are restated
 // in the `definitions` block of the output so a JSON file is self-describing.

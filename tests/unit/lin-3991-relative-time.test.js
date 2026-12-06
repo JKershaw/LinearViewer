@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3991 item 4: every state sentence on Home reads in relative time, with the exact time beside it.
  *

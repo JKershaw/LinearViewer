@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3602: the one authority for "which wake marker means waiting on a person".
  * Behaviour of the predicate and of the set it reads; every caller routes here.

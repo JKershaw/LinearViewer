@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1390 — end-to-end "echo honesty" check, through real HTTP + a real
  * DispatchQueueStore (not a mock): dispatch an autopilot kickoff carrying a

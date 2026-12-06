@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3969 (ruling `lin3969-seed-queue-tokens`): a default local seed starts from known state, with no runner
  * key AND no queue token. Queue tokens live in the shared store and outlast the spec that made them; when the

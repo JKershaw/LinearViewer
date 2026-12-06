@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Hermetic Linear transport for the unit suite (LIN-1880).
  *

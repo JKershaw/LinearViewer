@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3165: fetch each merged change's worker-session cost lineage (kind, model, effort, USD, duration per root session) from the local proxy's /issues/{id}/cost, into a git-ignored cache.
 // Usage: node scripts/survey-model-cost-fetch.mjs [--since 2026-07-20] [--git data/survey-effort/git.json] [--out data/survey-model/cost.json] [--also LIN-1,LIN-2]
 // Population: every ticket survey-effort-git.mjs names by a first-parent merge whose last merge is on or after --since (worker

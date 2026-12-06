@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3176: fetch the 25 supervisor failures on record (wake-inventory-failures.json) with their comments, so each recovery can be read for whether it used a held session's memory or the record.
 // Usage: HARBOUR_LOCAL_BASE=… node scripts/survey-held-failures.mjs [--out data/survey-held/failures] [--gap-ms 10000]
 // One proxy call per ticket, one every --gap-ms (six a minute by default, under the wave's shared 8/min). Skips tickets already fetched.

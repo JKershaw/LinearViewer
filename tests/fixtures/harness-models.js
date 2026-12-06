@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Test-side fixture (LIN-3855): public/common.js reads the harness list from `window.__HARNESS_MODELS__`,
  * which renderPage embeds on every page in the app. A test that runs common.js in a vm sandbox has no

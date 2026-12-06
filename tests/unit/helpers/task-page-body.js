@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The server's task page, body only (LIN-4254 piece 5). A suite that runs `public/task-page.js` (or a card script) on
  * `loadWorld` sets `world.document.body.innerHTML` to this first, so the page's hooks are the ones `renderTaskPage` draws,

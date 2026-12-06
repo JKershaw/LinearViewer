@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
 /* LIN-4708: the Notes page (lib/render-notes-page.js, public/notes-page.js). One note per line: its task (identifier mono, a
    machine fact; title and the tracker's state word sans), the check in full, the context it came with, who filed it and when,
    then Clear, Make a task and Decline with its reason. Sizes are the --font-size-* tokens. Long words wrap (overflow-wrap) so a

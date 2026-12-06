@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4645: the agent API works for Jira, so a copied prompt works as written.
  *

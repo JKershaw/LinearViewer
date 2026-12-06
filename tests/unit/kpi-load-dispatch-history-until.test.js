@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3724: `loadDispatchHistory` / `dispatchHistoryPipeline` gain an optional
  * exclusive upper bound `until`. Absent, the query is exactly what it was

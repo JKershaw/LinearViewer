@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3167: the independent check of why-throughput-halved.md and which-rules-pay.md. Each subcommand prints one of the check's tables.
 // Usage (from the repo root, after each paper's own scripts have filled data/):
 //   node scripts/survey-check-3.mjs blocks            # the halving paper's measures under other "June" blocks (data/survey-halving/analysis.json)

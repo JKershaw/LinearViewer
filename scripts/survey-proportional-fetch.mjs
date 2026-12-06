@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3166: fetch full ticket detail (comments) over the local proxy for every change any classifier routes light, plus every 4th heavy change, where no same-day snapshot already holds it.
 // Usage: node scripts/survey-proportional-fetch.mjs [--features data/survey-proportional/features.json] [--have data/survey/rules-tickets.json,data/survey/reliability-tracker.json] [--out data/survey-proportional/details.json] [--every 4]
 // Paced at one call per 4.5 s (the survey's 15/min share). Resumable: a re-run keeps what it has and fetches only what is missing.

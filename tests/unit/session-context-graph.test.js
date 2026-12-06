@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for the session context graph (LIN-593) — the multi-root
  * composition over lib/context-graph.js's single-root primitive, plus the

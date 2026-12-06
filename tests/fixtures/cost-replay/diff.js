@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4177: the replay's diff. Walks two JSON-stable replay outputs and lists every leaf path that
  * differs, as dotted paths (`S1.LIN-42.body.totalUsd`). A key present in only one side is a difference

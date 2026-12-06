@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3135 (LIN-2884 T2c) S1 — R2: `POST /api/dispatch/broker-token` accepts an
  * optional JSON `itemId` and re-mints declared-or-plain.

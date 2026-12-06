@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1899 — census of the "workspace credential → statically Linear-bound
  * egress" class, so a 12th unguarded site cannot be added silently.

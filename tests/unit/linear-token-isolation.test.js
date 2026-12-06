@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for LIN-1366: Linear-token owner isolation — the Linear-token
  * twin of tests/unit/quota-isolation.test.js (LIN-1353).

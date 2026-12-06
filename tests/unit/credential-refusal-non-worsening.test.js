@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1980 acceptance witness: differential test between BASELINE (today's
  * resolveWorkspaceAccess — no suspect registry) and CANDIDATE (this ticket's

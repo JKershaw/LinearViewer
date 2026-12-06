@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4201: the workspace KPIs page's per-workspace stale-while-revalidate cache (lib/workspace-kpis-cache.js). The
  * records-first read loads the window's request records (about +1.35 s at steady-state volume), so the page serves its

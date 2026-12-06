@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3171: the independent check of model-choice.md (LIN-3165). Re-derives its load-bearing figures from the git-ignored snapshots
 // and tests them three ways: (1) a full dispatch count, following each follow-up to the root of its followUpTo chain as
 // what-doubled-the-dispatches.md (LIN-3170) does, in place of model-choice's count of dispatches whose own log block names the

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4016 — the Sessions fold says "parked" for a waiting session on a parked task, and "needs you" for one on a
  * ruling. The route reads the task's decided state (the same reader its row and opened task use) and sends `taskParked`;

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3137 J5 — server.js owner-mint wiring census (plan test item 6, house
  * pattern: tests/unit/observer-pass-server-wiring-census.test.js).

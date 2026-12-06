@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4393: the standing size policy is built in (err larger), so every scoping prompt carries
  * it with no stored value, and a value still stored from the retired Settings row is ignored.

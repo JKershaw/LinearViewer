@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Group I dispatch routes (LIN-679 Stage 6 / LIN-2540: extracted from
  * routes/proxy.js, byte-identical handler bodies; rebuilt design-first in LIN-3592:

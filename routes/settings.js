@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Settings, one page per area (LIN-3846), moved out of server.js the way
  * routes/settings-model.js was (LIN-3853), following LIN-3742's flat routes and

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3207: every dispatch a local Claude transcript enqueued (route, kind, prompt name, override flag, caller's role), every recommend preview it read, and every item it fetched (kind, prompt size, opening), into a git-ignored snapshot.
 // Usage: node scripts/survey-kinds-transcripts.mjs [--root ~/.claude/projects] [--out data/survey-kinds/transcripts.json]
 // An enqueue is a Bash tool call that POSTs to /api/proxy/recommend-and-dispatch, /api/proxy/dispatch or /api/proxy/autopilot/kickoff;

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3658: lib/chat-request.js is the one home for "who is on the free tier"
 // (resolveOpenRouterSource, isFlagFreeTier) and for the prompt refusal's
 // `freeTier` block (freeTierRefusalBlock). Expectations derived from the

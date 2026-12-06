@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // The Stability Review's five measures, per piece of work (LIN-4399; this core, LIN-4420). Pure: the reads come in
 // as data (numstat text, shape totals at two commits, Waiting counts, CI runs) and the ordered reading comes out.
 // No I/O here: scripts/stability-measures.mjs does the git, shape and `gh` reads and hands their results over.

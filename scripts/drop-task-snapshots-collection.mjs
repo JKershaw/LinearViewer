@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * One-off operator cleanup for LIN-4502: drop the retired `task-snapshots` collection
  * (modelled on scripts/drop-shares-collection.mjs, LIN-3325).

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2522: the roadmap route's team fetch used to be gated on `teamId`
  * presence (`teamId ? matchTeamId(..., teamId) : null`), so a genuinely

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4552 (LIN-4546 piece 4/7): a quiet Home. "Waiting on you" is said once; the count line, the nav badge and the live fragment
  * say one number, the questions; the end route answers a script in JSON; Home and the task page say one word per state; a member

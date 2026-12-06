@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3460: the shared JSON error helpers in lib/errors.js are the one place a
  * JSON error reply is written, so their wire shape is pinned here.

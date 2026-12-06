@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3852: the census of LLM uses. Every use of a model in Harbour is a job in
  * lib/llm-jobs.js, and the build fails on one that is not.

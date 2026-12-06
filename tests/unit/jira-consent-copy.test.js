@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2302 instance 1 — the Jira API-token consent copy must not misdescribe
  * what the credential can do.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3688: fetchAndPrepareProjects resolves the request's team ref against the
  * primary binding's team list (`matchTeamId`, LIN-2025) and must hand the

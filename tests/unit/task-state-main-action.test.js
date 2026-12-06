@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4016 W3 — the one run decision, now `runOfferOf` (LIN-4104 D1, replacing `mainActionOf`).
  *

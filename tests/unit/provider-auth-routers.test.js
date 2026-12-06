@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-675: server.js (the composition root) owns provider → auth-router wiring.
  * `lib/` no longer imports `routes/`, so this helper is the one place that maps

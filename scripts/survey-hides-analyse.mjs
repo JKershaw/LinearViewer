@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3188: join the what-hides-between-sessions snapshots (register, detectors, runner, periodicals, prompts) into the paper's per-pattern table, detector scores and lead times.
 // Usage: node scripts/survey-hides-analyse.mjs [--dir data/survey-hides] [--near]   (--near lists every alarm near each in-window incident on record, for the hand calls in what-hides-between-sessions-detector-eval.json)
 // Reads: docs/papers/harbour/what-hides-between-sessions-{register,detector-eval,prompt-rules}.json and, from --dir, register-summary.json,

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3762 — the archive documents' muted text tier must meet WCAG AA (4.5:1).
  *

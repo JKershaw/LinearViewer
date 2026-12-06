@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Live Console judge states (LIN-3977). Each state seeds its own workspace through the dispatch API, the
 // same routes the e2e spec uses (both sides have them), once per server, then the page is shot as it is.
 // Seeds are made on the real clock (the page's rows are relative to now), so the judge does not freeze the

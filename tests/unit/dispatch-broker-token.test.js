@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1397 — POST /api/dispatch/broker-token: the new consumer-dispatch-token-
  * authenticated endpoint the Simple Dispatcher stall-failsafe reaper calls to

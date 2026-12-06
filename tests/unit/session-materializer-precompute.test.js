@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/session-materializer-precompute.js (LIN-3253, R2 of
  * PR #1722).

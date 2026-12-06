@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4518 (finding-004175cc): the eval's authored records agree with the comment history they were authored from.
  *

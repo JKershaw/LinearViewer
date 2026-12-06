@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // =============================================================================
 // GET /workspace/:urlKey/api/audit — behaviour tests for the two untested arms (LIN-3885)
 // =============================================================================

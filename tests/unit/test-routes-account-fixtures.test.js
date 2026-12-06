@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1329 fixture regression: proves the E2E test fixtures in
  * routes/test.js (`/test/set-session`, `/test/set-local-session`,

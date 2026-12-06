@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Home, and the shared page behaviour of the other nine pages that load it (the landing stopped in LIN-4649) (lib/render*.js, `{ module: '/app.js' }`).
  *

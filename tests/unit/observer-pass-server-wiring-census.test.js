@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Server wiring census for observer-pass's unattended OpenRouter resolver
  * (LIN-2412, plan test item 6). server.js boots a real app on import (DB

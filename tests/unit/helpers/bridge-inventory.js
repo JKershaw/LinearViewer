@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The bridge inventory (LIN-4471; at zero since LIN-4463 piece 5). A bridge is a name a module writes to the global object
  * (`window.X = …`, anywhere in the module) so that classic page scripts can read it. The last one, the CostFormat shim

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4690 (LIN-4675 piece C), the sign-out wording: the three sign-out controls (Settings ›
  * Account, Account home, the public band) carry one label and one note saying that signing out

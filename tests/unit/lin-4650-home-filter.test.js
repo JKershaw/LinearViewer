@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4650: Home's search filters the page you are on (public/home-filter.js).
  *

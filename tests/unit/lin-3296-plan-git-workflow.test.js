@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3296: the old featureBranches toggle appended a "branch, commit, open a
  * PR" block to the only READY template, plan, whose Role forbids implementing.

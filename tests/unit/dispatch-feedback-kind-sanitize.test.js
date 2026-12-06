@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2180 (LIN-1725 H1) — accept-path coverage for the feedback-entry `kind`
  * sanitize step in routes/dispatch.js (POST /api/dispatch/feedback/:itemId).

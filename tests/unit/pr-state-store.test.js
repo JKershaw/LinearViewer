@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3311 — the lifted PR-state store, `lib/pr-state-store.js`.
  *

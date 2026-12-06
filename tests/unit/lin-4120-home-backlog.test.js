@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-4120 (S3a-3): Home lets go of the project sections. These pins are the render and helper half of the witnesses
 // (W1 and W7 are also E2E in tests/e2e/lin-4120-home-backlog.spec.js; W5 is the bounded-Home E2E in CI).
 //   - Home draws no project section: its Projects region is one `home-backlog-link`, carrying Home's assignee filter.

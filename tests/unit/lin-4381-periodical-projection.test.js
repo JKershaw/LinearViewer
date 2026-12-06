@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4381 (plan-review b79ff49e, B1): `issueIdentifier` survives the periodicals
  * route's real reads.

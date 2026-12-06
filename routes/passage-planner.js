@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Passage Planner route (LIN-1849) — one-click kickoff prompt, Flight
  * Companion parity (LIN-922 + LIN-1764).

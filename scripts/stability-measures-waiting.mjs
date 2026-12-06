@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-4505: the Waiting rows' readings, from the two sources that now hold them. The Waiting lists (the Waiting sections
 // of the area notes) were retired by the LIN-4495 cutover and imported as records by LIN-4505, so a window's
 // endpoints read from:

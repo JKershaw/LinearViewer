@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4538 (LIN-4529 P7a) witness: a Home or session row for a run with an open question shows it waiting on the person, and
  * once the question ends (answered or dismissed) the row no longer does. The standing is read from question records

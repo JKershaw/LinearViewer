@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3833 step 5: Home's run control (a viewer who can run). One main action, what it runs on with where
  * each value comes from, the Change panel for this run only, and Undo and Stop after a run.

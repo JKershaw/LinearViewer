@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2010 Phase 2 — additive `ProviderInterface` declarations
  * (`connectionUnit` / `listScopes` / `scopeType`), groundwork for LIN-2149's

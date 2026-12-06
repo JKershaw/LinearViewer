@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3888 (Free the seam): Settings markup checked through data attributes, test ids, element
  * and role, never a style class. These replace the class-string pins in the shell (now lib/components/settings-*.js),

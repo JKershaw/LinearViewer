@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Path predicates shared by scripts/delivery-composition.mjs, the LIN-4257
 // size-and-cost analysis (docs/papers/harbour/task-size-and-cost-scripts/), and the
 // golden-line fields of coherence-census.mjs prs (LIN-4426).

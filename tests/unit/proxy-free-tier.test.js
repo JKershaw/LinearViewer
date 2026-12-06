@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-512 / LIN-2427: resolveChatCredential (lib/chat-request.js) is the single
 // key-resolution seam the proxy LLM endpoints share (it replaced the proxy-local
 // resolveProxyLLM). It decides which OpenRouter key a generation uses and whether

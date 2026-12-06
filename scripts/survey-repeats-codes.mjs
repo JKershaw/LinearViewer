@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3174: merge the two blind readers' codes of the sampled repeat legs, and the adjudication of every field they disagreed on, into docs/papers/harbour/why-legs-repeat-codes.json.
 // Usage: node scripts/survey-repeats-codes.mjs [--dir data/survey-repeats] [--out docs/papers/harbour/why-legs-repeat-codes.json]
 // Reads the rubric (rubric.md), the sample (sample.json), reader A's codes-A1.json + codes-A2.json, reader B's codes-B1.json +

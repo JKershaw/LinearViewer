@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4518 step 2 (finding 798836ce): a stage's change write for a PR its task already holds open is a new version of
  * that one change record, not a second record. Witnesses over the real records store and the real POST route

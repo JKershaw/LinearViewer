@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1139 CONVERGENCE — collective fan-out inherits dispatch defaults.
  *

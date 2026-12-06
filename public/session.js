@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Session Page Client (LIN-1004/LIN-1133/LIN-1309/LIN-1163).
  *

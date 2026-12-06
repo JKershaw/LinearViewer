@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Route-level proof that a 401 on the proxy names the credential.
  * Write-up: docs/incidents/2026-08-09-proxy-401-flood.md

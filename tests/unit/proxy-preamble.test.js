@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Unit tests for lib/proxy-preamble.js.
 //
 // attachProxyContext (LIN-1157) consolidated the "mint a single-use bootstrap

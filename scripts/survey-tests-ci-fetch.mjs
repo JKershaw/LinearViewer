@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3151: fetch jobs, failing steps and parsed failing tests for every failed CI attempt in the run snapshot, caching one JSON per attempt.
 // Usage: node scripts/survey-tests-ci-fetch.mjs [runs=data/survey-tests/ci-runs.json] [--out data/survey-tests/ci-detail] [--concurrency 3] [--sample-cap 250]
 // Population: final conclusion failure, plus final success with run_attempt > 1 (earlier attempts checked via the attempts API). Cached attempts are skipped, so re-runs resume.

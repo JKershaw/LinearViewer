@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4470 (piece 6 of LIN-4448): the hand-built recommendation contexts retire into one builder.
  *

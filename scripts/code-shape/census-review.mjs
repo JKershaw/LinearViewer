@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Census review (LIN-3629): the census at a commit and at the previous edition's commit, ranked by
 // places x change, with the groups a review must rule on flagged. Reads committed git objects only.
 // Usage: node census-review.mjs <repoDir> <commit> [previousCommit] [--areas path] [--include rx] [--exclude rx]

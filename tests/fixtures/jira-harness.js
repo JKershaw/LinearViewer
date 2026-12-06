@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Reusable Jira Cloud provider E2E harness (LIN-1885, Phase 1 of LIN-275).
  *

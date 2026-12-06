@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3364: `closeLineageRows` / `closeIssueRows` — bulk, select-then-guarded-
  * write forms of `stampBookkeeping`. Real MangoDB tmpdir (not the mock): the

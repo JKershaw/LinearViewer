@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Recommendation-engine baseline eval harness (LIN-432 — the "red test"; LIN-587 — fixtures-only).
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import { request as playwrightRequest } from '@playwright/test';
 import { test, expect } from '../fixtures/test-base.js';
 import { SELECTORS } from '../helpers.js';

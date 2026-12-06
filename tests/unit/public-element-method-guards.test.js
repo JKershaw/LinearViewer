@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4304 (LIN-4292 tidy-after) — guard: one spelling for DOM element access in public/*.js.
  *

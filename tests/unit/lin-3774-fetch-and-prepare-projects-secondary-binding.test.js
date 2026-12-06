@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3774: fetchAndPrepareProjects wiring for a SECONDARY connection-backed
  * GitHub binding on a Linear-primary workspace.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3180: class every change since June by the production paths it touched (credentials/auth/migration/security, proxy/dispatch/fleet machinery, simple-dispatcher, UI, other, docs/tests only), with its size band, from first-parent merges in both repos.
 // Usage: node scripts/survey-costmix-classes.mjs [--since 2026-06-01] [--sd ../simple-dispatcher] [--out data/survey-costmix/classes.json]
 // A ticket's change is survey-effort-git.mjs's: the union of every first-parent merge on origin/main whose branch name or merged

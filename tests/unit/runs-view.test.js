@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/runs-view.js — the pure adapters that turn pipeline
  * Loop records into the Swipe "Dispatched Sessions" shape.

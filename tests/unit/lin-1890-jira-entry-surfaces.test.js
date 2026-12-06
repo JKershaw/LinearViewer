@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1890 E3/E4/E5 — the three entry surfaces that can offer "Continue with
  * Jira", and the one rule they share: the CTA is rendered if and ONLY if the

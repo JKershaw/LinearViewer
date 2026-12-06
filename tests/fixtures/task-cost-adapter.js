@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * tests/fixtures/task-cost-adapter.js: the old `buildTaskCost` call shape, kept for the unit tests that pin lineage
  * behaviour through it (LIN-4179). It was production code until LIN-4179 removed it: no production surface calls

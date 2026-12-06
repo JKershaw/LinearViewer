@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4166 — a follow-up sent with `subscription: 'none'` is a question: none of its own events
  * mint a wake, while its answer still lands on its own row. Covers:

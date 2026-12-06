@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4502 (P2 of LIN-4499): the retirement census. P2 removes the `## As asked` seal, its proxy guard, the create
  * lanes' and first dispatch's seal, Jira's As-asked region and the readers only the seal used; then the close-out

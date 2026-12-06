@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Route-level tests for the `variant` run fact intake (LIN-3248 N2).
  *

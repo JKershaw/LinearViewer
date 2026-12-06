@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Proxy liveness-alarm read route (LIN-3258, M21 option A): GET
  * /api/proxy/alarms. Mirrors routes/proxy-halt.js's shape — `proxyLimiter` +

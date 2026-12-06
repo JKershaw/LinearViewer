@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit-suite wrapper (LIN-3605): runs `node --test` over the file list it is
  * given, capping file concurrency locally so several agent sessions can share

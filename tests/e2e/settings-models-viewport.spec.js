@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * E2E for Settings › Models polish (LIN-3952): the pending bar stays in view while a change is staged, at 1280×900 and
  * at 390×844 with the job's panel open; the last field of that panel is not hidden behind the bar; and a job that

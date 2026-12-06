@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4393's real sessions (LIN-4405 fixture): `GET /api/proxy/cost/LIN-4393` on 10 Nov 2026, after LIN-4404 landed
  * (task-life window, per-dispatch `firstRequestAt`/`lastRequestAt`). Token counts are dropped (the timeline does not

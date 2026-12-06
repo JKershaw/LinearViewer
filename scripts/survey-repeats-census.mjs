@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3174: every plan, plan-review, review and close-out leg (a fresh session of that kind) on Done tickets since 1 August, both repos, marked first or repeat of its kind on the ticket, with the follow-ups into it, its tokens and hours, into a git-ignored snapshot.
 // Usage: node scripts/survey-repeats-census.mjs [--since 2026-08-01] [--cut 2026-09-30T20:00:00Z] [--out data/survey-repeats/census.json]
 // Run first: survey-doubling-runner.mjs, survey-doubling-transcripts.mjs (both into data/survey-doubling/), survey-model-git.mjs

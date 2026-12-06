@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3124 PR3 — checkpoint D: the re-keyed, report-only credential invariant
  * sweep (D3/S5, T16). Dark: no connection-backed binding/row is created until

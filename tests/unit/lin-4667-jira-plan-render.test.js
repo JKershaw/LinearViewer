@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4667 end to end (plan-1bdaf14a, "Witnesses", last item): a Jira task's stage prompt carries the context a
  * Linear one does, and quotes the ticket exactly.

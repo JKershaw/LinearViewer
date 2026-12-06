@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3166: draw the SVG figures for proportional-process-backtest.md from survey-proportional-backtest.mjs's output, by hand (no dependencies).
 // Usage: node scripts/survey-proportional-chart.mjs [--in data/survey-proportional/backtest.json] [--svg docs/papers/harbour/figures/proportional-process-backtest]
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';

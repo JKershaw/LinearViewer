@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3254 beat 4 — run page proposals: Apply / Decline, and guest-mode hiding.
  *

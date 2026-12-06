@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3194: the steady-base menu; version 2 corrections from survey-check-12 (LIN-3195). Holds every option's checked size (paper and section cited in `src`), merges overlapping
 // savings once per cost factor, multiplies factors into stacks, and counts the expedition's own archive from git. No proxy calls.
 // Usage: node scripts/survey-menu-analyse.mjs [--out data/survey-menu/menu.json] [--print]

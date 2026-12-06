@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4620: the step-view half of a hand-stubbed dispatch store. The proxy and Dispatch routes read a row's state from
  * the store's step view (`stepViewOfId`, `stepViewsOf`, and `step` on `listHistoryLineageRows` items), the stored

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Child-autopilot `stopAt` inheritance (LIN-3245 / LIN-2949 P1a, required
  * correction N1).

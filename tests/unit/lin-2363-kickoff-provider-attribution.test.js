@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2363 — POST /api/proxy/autopilot/kickoff's 401/503 envelope attributed
  * every upstream failure to Linear.

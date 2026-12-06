@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // CSS measures for the Settings untangle series (LIN-3886 / LIN-3887).
 // Usage: node tests/measures/css-measures.mjs [repoDir] <commit> [--dup-blocks] [--sites]  → JSON on stdout
 // Reads committed git objects (public/*.css at <commit>), never the working tree. Exits 0 whatever

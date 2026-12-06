@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Task-mode routes (LIN-2942): record and read which rung of the opened task's
  * ladder a person took a task on (copy / run this step / run the whole task).

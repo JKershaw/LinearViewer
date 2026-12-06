@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * E2E tests for the /prompts catalog page (migrated to the local provider in LIN-407).
  *

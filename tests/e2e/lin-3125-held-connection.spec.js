@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3125 Phase 3 — the offline e2e twin (adapted for LIN-3334's one-source-
  * per-kind rule).

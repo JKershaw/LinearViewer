@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4451 (piece 2 of LIN-4445): Jira createIssue, and the three filing lanes that open
  * on it: the proxy create (POST /api/proxy/issues, which the Periodical mint also uses),

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for GET /workspace/:urlKey/api/openrouter/models (LIN-1111
  * Session 2) — the JSON endpoint the client-rendered dispatch-exec-controls

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Change coupling (LIN-3860): which areas land in the same change. Pure: git log text and a compiled
 // area guide in, a report of facts out. No git, no fs, no acorn (code-shape-lib supplies only the area lookup). It reports and never gates.
 import { claimedBy } from './code-shape-lib.mjs';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4080 (ruling human-force-only) — who may mark a follow-up as a person's.
  *

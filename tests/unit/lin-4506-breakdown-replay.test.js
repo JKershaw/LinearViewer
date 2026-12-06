@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4506 (P6 of LIN-4499, slice 2): walk 8's breakdown and a correction, replayed through the proxy routes on a temporary
  * store, with child tickets made on the real local provider.

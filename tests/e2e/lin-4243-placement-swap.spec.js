@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4243 — Home's placement follows a change of the Waiting set: Running, Up next and the count line are swapped from one
  * read of the Home document, never per tick, and never under the reader's open task. Rows swapped in are bound once (one

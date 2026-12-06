@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3364 — the closed-row fact (`bookkeeping` stamp) on the dispatch wire.
  *

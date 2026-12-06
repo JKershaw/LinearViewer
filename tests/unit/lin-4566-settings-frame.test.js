@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4566 (LIN-4342 piece 5): Settings and Set up on the frame.
  *   - Settings is one place: the index and every area render through renderFrame (lib/components/frame.js) at

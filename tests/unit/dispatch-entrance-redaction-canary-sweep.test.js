@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3601 — the redaction canary sweep (replaces the per-file verdicts and
  * call counts of lin-3384-redaction-census for routes/dispatch.js,

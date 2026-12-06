@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3147: tracker growth per ISO week — tickets created and closed, open pile, description and comment words — from a census of the issue list plus every 10th ticket's detail, over the local proxy at ≤15 requests/minute.
 // Usage: node scripts/survey-growth-tracker.mjs fetch [cache=data/survey/tracker-cache.json]   (≈25 min)
 //        node scripts/survey-growth-tracker.mjs report [cache] [--json]

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Roadmap API routes (LIN-2246: extracted from workspace-api.js).
  *

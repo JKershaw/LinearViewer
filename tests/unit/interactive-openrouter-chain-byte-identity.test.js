@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Non-opt-in byte-identical assertion (LIN-2412, plan §A.10/§E.7).
  *

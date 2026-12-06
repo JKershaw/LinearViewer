@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2353 — the dispatch lane threads no providerUi, so every worker-facing
  * dispatched prompt was shaped with the DEFAULT_PROMPT_UI floor (write/subtasks

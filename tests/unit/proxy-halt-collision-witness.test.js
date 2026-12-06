@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2994 Surface 3 / LIN-3025 — route-collision witness.
  *

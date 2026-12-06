@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4198 (piece 1 of LIN-4195): the `request-usage` upsert against a REAL mongod.
  *

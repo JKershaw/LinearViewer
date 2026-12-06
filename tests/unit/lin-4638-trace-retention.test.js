@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4638: how long prompt traces are kept. Retention is an optional workspace
  * preference (`traceRetentionDays`), forever by default, and the hourly sweep

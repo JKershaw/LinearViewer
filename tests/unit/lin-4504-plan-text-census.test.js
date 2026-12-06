@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4504 (slice 2, P4): the plan-text census. Plans are records: no stage writes a plan into a description, and
  * nothing reads a plan, its session fit or whether a review is owed from ticket text. This test fails on the words of

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3442 — the runner starts each item's broker with a minimal environment.
  * It must carry NODE_EXTRA_CA_CERTS (a file path: the cloud proxy's CA) so the

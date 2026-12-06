@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3889 (Consolidate, decision 16): Dispatch's and Settings › Running's halt controls render
  * from one component. These tests pin what each presentation shows, that `current` hides the

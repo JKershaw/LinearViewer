@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3382 shared test harness: a REAL `createWorkspaceUrlKeyResolver` (and the
  * real `createUrlKeyHolderFinder` under it) over in-memory fake stores.

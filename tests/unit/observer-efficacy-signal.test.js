@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/observer-efficacy-signal.js (LIN-2133, P1-6 of the
  * LIN-2114 observer-harness epic).

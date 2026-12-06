@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Fetch real tasks from the Linear proxy into on-disk fixtures — WITHOUT pulling
  * their (large) descriptions into anyone's chat context.

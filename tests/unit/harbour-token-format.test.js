@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3795: Harbour tokens carry a recognisable prefix so a bare token is masked
  * on public /t/ pages, while share tokens, hashes and legacy bare ids are not.

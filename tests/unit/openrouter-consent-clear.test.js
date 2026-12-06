@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3846: "use my key when I'm away" can be turned off without disconnecting OpenRouter.
  * On main the only way to clear durable consent was to disconnect, which deleted the key.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/prompts/ship-biscuit-editor.js — the editor-in-chief parsing +
  * the deterministic quiet/mock edition builders (LIN-818, V1).

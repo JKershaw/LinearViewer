@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4106 (S4, beat 2) — the task page's state line and the ruling card's place.
  *

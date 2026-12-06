@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-4040 close-out — the review ledger's fixes A (the Swipe ladder's "run this step" rung follows the one run offer, and a
 // press re-reads it), B (the running line names the first worker's own issue or none) and C (pinned in
 // task-page-question.test.js: the task page's pill says "needs you"). public/prompt-section.js is a native module (LIN-4463

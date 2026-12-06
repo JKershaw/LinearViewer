@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4559 — GET /api/proxy/dispatch/:id names the child agent on an `agent-text` entry.
  *

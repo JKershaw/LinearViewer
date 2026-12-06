@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4492 (plan decision 2a): the mint census. Every call that mints a proxy credential in lib/, routes/ and
  * server.js is found by its CALL, not by a helper's name (the LIN-4468 lesson: a bare `createToken(` is

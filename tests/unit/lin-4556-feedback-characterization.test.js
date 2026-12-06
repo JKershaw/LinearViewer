@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4556 (LIN-4508 piece A), beat 1: characterization of an UN-KEYED feedback post as it
  * is today, written before masking or the keyed append change anything.

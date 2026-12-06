@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3853: /test/set-workspace-model seeds and resets through the model-routing store.
  * It is the only thing keeping the e2e specs independent once the store is the source of

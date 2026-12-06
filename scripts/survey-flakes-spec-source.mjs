@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3168: count flake-risk markers (fixed sleeps, shared workspace keys, network waits, streams, animation, clocks, count pins, seeding) in every Playwright spec at a commit.
 // Usage: node scripts/survey-flakes-spec-source.mjs [--at origin/main] [--out data/survey-flakes/spec-source.json]
 // Markers are regex counts over the spec's source text; they say what a spec leans on, not that it is flaky.

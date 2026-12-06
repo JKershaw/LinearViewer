@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Playwright config for the visual replay judge (LIN-3887). Run it through
  * `node tests/judge/visual-replay.mjs`, not directly: the driver starts one server per side

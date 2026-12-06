@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4198 beat 2: characterization of the LEGACY snapshot pricing path, written before the
  * per-request change and pinned to hand-worked arithmetic (never to the code's own output).

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3124 — T15, the ticket's acceptance witness (fails before, passes after),
  * on the v1 slice (a fresh account; legacy operator records are LIN-2150).

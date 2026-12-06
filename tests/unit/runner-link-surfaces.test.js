@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3098 S4b — "run on my machine ›" wherever a task opens.
  *

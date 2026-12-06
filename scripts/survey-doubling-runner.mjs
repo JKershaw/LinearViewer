@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3170: every dispatch item simple-dispatcher claimed since 20 June, with its shape (fresh session, cold resume, warm follow-up), session, follow-up parent, ticket and bootstrap prompt length, into a git-ignored snapshot.
 // Usage: node scripts/survey-doubling-runner.mjs [--state ~/development/simple-dispatcher/state] [--out data/survey-doubling/runner.json]
 // Reads every dispatcher*.log (a "Found dispatch item" block per sighting; an item can be sighted several times, e.g. QUEUED-BUSY then

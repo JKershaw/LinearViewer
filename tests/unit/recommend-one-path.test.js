@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * One path for every recommendation (LIN-3300). Every surface that hands out a stage
  * prompt assembles it in code: generatePrompt for the stage, its fixed Goal lead

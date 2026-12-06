@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4531 (LIN-4529 P2a, review finding 25a1028c): the question routes, through HTTP, over the real records store, the real
  * dispatch store and the real factory. Each answer or dismissal that resumes goes through lib/follow-up-dispatch.js enqueueFollowUp

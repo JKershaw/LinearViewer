@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3849 — run controls render for the workspace OWNER whose workspace has a
  * live runner key or queue token, and for nobody else; key tools render with no

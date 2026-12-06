@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3098 S3 — marker pins. The served runner prompt carries a fenced
  * ```markers block of literal example lines. Each one is fed through the real

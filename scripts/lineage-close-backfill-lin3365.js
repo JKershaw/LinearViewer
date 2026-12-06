@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Lineage-close backfill (LIN-3365, slice B of LIN-3358).
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Real-MongoDB smoke + concurrency coverage (LIN-1337).
  *

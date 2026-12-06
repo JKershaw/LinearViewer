@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4179 agreement (plan W4, the rest): on one fixture corpus, the surfaces that show the same figure agree. A
  * surface that drifts fails here by name. W4's S1 = ΣS5 lives in cost-read.test.js and is not repeated.

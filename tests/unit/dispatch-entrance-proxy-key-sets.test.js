@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3601 — the exact key sets of the two proxy dispatch reads (a gap: both
  * were explicit allow-lists in routes/proxy-dispatch.js that no behaviour test

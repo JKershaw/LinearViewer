@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * scripts/figure-contact-sheet.mjs  (LIN-3351, dev tool — not wired into CI)
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3136 S6 (acceptance 15, unit half) — the client switch for M5 driver copies.
  *

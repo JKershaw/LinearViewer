@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Audit route (LIN-3883, LIN-2246: extracted from workspace-api.js): GET /api/audit,
  * the workspace audit. `registerAuditRoutes` puts it on the router

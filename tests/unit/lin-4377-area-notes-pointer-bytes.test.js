@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4377 / LIN-4383 (witness A7): the area notes pointer renders the same bytes when
  * the registry path stops being a literal in `formatAreaNotesPointer` and is read from

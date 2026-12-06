@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3385 — guard: no page-wide, label-keyed listener drives an action.
  *

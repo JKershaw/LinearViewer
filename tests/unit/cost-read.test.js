@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4177 witnesses: the cost read core, the surfaces it now feeds, and the change list.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-4420: the stability measures' core (scripts/stability-measures-core.mjs). Pure inputs in, rows out: the row
 // contract's three states, the counting rule against the code-shape kit's own counter, churn's scope and denominator,
 // CI matching, and the measures' order (the Waiting readings are tests/unit/lin-4505-waiting-series.test.js). The live run on the 8 Nov window needs

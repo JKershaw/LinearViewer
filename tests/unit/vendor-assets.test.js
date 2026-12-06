@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3787: DOMPurify, marked and Chart.js are npm dependencies served from
  * node_modules at their historical URLs, not files committed under public/.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4565 (LIN-4342 piece 4): Tools on the frame. Dispatch, KPIs, Escalation, Effort, Prompts, Custom prompts and
  * Operator audit render through renderFrame (lib/components/frame.js), each at its key in lib/places.js:

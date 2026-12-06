@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The signed-out route census comparison (LIN-4640), over the app's one public list (LIN-4683).
  *

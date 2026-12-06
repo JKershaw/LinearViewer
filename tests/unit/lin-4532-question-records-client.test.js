@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4532 (LIN-4529 P2b): the browser handler for a question record card (public/question-records.js), run natively over the shared
  * fake DOM (importWorld, tests/unit/helpers/import-world.js). The card is the REAL markup from lib/question-record-card.js, parsed into

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Dead-class scan (LIN-4015). Lists the class names a top-level public/*.css selector styles that no non-test source emits.
 // Usage: node tests/measures/dead-classes.mjs [repoDir]  → JSON on stdout. Exits 0 whatever it finds: it reports, it does not gate.
 //

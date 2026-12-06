@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3098 S3 — the served runner prompt (`docs/runner-prompt.md`, built by
  * `lib/prompts/runner-kickoff.js`).

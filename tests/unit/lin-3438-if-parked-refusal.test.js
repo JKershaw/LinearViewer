@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3438 — `ifParked` (the parked-only abort, LIN-3436/H0) is retired.
  *

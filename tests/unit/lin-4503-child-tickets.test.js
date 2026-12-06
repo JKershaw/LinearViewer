@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4503 (P3, the outward half of LIN-4499): Harbour makes child tickets from task records and posts marked plan summaries.
  *

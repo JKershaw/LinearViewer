@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-2942 — the opened task's ladder records which way the task was taken.
 //
 // 1. Vocabulary drift pin: the store's RUNGS / NEEDS are exactly the

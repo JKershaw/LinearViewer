@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The Proxy page names every form control (WCAG 4.1.2; Design & Interface Review, 8 Nov 2026). The Agent Prompt scope
  * select is named by its wrapping <label>. Settled as LIN-4457's leftover retirement.

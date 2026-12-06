@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The decision panel's client (LIN-3962). The markup is server-rendered (lib/components/decision-panel.js) and is the
  * only authority for the panel's structure; this file never builds it. It only toggles what the server wrote, as a row

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // The product's area registry, docs/areas/areas.json (LIN-4371), read the one way every test
 // reads it: areas in order, first matching pattern wins. Before LIN-4371 three tests each carried
 // their own copy of the path and of this lookup (the registry was scripts/code-shape/areas.json).

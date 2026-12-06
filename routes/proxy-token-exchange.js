@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Group C token-exchange route (LIN-679 Stage 2 / LIN-2535: extracted from
  * routes/proxy.js).

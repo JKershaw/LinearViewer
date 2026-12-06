@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3590 — pins for the one behaviour the task page loader rebuild fixed
  * (everything else is held to today's behaviour by the rebuild's replay).

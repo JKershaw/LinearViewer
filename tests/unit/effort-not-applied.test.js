@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3857 (D3): an effort is never dropped silently. Where the harness in force has no
  * effort control (opencode), the effort that RUNS is null and the one that was asked for is

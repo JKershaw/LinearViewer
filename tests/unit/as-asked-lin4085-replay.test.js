@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4353: the LIN-4085 replay, the deterministic part. On 1 November LIN-4085 asked for "a full guide on how to
  * properly configure" Harbour; scoping thinned it, the plan budgeted it, and review

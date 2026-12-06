@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-1333: OPENROUTER_FREE_TIER_MODEL lets an operator move the model that
 // free-tier requests are clamped to, per environment, without moving DEFAULT_MODEL
 // for every workspace that has no stored preference.

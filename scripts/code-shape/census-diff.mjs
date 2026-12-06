@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Groups that disappeared / appeared between two census runs (LIN-3628, from experiments/consolidate-1-census/diff.mjs).
 // Usage: node census-diff.mjs <a.json> <b.json>   → JSON on stdout
 // Pure: no acorn, no git. A group's key ignores its statement and copy counts, so a changed count is not gone + born.

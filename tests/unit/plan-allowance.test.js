@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3706 — the plan / allowance seam (lib/plan-allowance.js): Free's answers,
  * the off-path inputs that must fall through as they did before the move, the

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2525: fetchAndPrepareProjects gains an `assigneeName` option, applied
  * ONCE — via lib/tree.js's expandToTreeContext (LIN-2524) — between the

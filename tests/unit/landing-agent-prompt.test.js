@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4085 — the agent prompt block on `/` (lib/render-landing.js), its copy script,
  * and the llms.txt entry that names the guide.

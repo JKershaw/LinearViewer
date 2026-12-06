@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3861: the move probe's layout builder (tests/probes/move-probe.mjs buildLayout) on
  * synthetic files. The probe itself is not a test and never runs in CI; this checks the

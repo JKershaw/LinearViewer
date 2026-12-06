@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Pin tests for the LIN-3578 rebuild of lib/pipeline-loops.js.
  *

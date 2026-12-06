@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2533 (LIN-679 Stage 1) — group G agent-status extraction.
  *

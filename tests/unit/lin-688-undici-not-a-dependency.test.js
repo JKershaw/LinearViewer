@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-688 — `undici` was a declared direct runtime dependency
  * (`"undici": "^7.18.2"`) that no source or test file imported. Every in-tree

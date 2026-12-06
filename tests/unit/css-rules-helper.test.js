@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The stylesheet helper the CSS pins read through (tests/helpers/css-rules.js, LIN-4015). These check the helper itself,
  * so a pin converted to it cannot go vacuous: an absent selector throws, and formatting does not change what applies.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3341 — "Go is one press".
 //
 // One press on the opened task starts the autopilot run: it fetches the

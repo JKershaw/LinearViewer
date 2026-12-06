@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3166: write one reading digest per light-routed change that a review or plan review sent back (any classifier), for coding what the full process caught on it.
 // Usage: node scripts/survey-proportional-digests.mjs [--backtest data/survey-proportional/backtest.json] [--out data/survey-proportional/digests] [--sd ../simple-dispatcher]
 // A digest is the ticket's title and description head, then every comment (leg and verdict from survey-rules-timeline.mjs's

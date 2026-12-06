@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for LIN-1353 S6/S7/S5: saved chats, custom-prompt recents/
  * favourites, and the north-star write-through all work for a session that

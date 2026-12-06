@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4531 (LIN-4529 plan D2): a signed-in person answers or dismisses an agent's question, through one route each.
  *

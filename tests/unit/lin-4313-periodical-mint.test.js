@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4313 — `POST /api/proxy/periodicals/:id/mint`: a proxy token holding `dispatch` mints a
  * Periodical run by registry id, plain or + Autopilot, as the UI's Mint and Mint + Autopilot

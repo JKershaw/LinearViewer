@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit coverage for the Ship Journey experimental-view wiring + page renderer
  * (LIN-1675 P3), mirroring tests/unit/live-console-wiring.test.js.

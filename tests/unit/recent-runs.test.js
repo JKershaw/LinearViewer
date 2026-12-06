@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3300: the stage selector reads the task's recent runs from Harbour's dispatch
  * record, as plain facts, instead of reconstructing them from the ticket's prose.

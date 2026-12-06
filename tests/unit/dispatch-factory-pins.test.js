@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Pins for the four behaviour fixes made when the dispatch factory was rebuilt
  * (LIN-3580). Each fix brings the code in line with what its own comments and

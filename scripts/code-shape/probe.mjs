@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Perturbation probe (LIN-3628): which tests depend on the text of one file rather than its behaviour?
 // Usage: node probe.mjs <repoDir> <commit> --target <path> --test-cmd '<cmd>'
 //        [--rename-map map.json] [--perturb-module file.mjs] [--node-modules dir] [--timeout ms] [--keep]

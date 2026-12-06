@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3168: systematic sample of GREEN LinearViewer CI runs, reading each E2E shard's log for tests Playwright marked flaky (failed, then passed on an in-job retry).
 // Usage: node scripts/survey-flakes-green-sample.mjs [runs=data/survey-flakes/ci-runs.json] [--since 2026-07-03] [--every 8] [--out data/survey-flakes/green] [--concurrency 3]
 // Only green runs whose logs are still retained (about 90 days) are readable, so --since defaults to the retention horizon. Cached runs are skipped.

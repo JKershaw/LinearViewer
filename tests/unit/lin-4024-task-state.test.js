@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4024 step 1 (state): Home says what needs you the same way everywhere.
  *

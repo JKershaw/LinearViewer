@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3138 S1 (LIN-3134 T2-i) — store: declared-record persistence, archive
  * allow-list, secrecy, and the three-state `getGrantDeclaration` lookup.

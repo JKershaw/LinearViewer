@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1886 (Jira Provider Phase 2: writes + status transitions) — route-level
  * composition tests for the Jira-backed consumer proxy write lane.

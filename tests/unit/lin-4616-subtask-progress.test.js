@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4616 — a parent's subtasks in plain view, with a done-of-total line, on the task page and Home's opened task.
  *

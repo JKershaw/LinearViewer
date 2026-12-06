@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The retirement censuses' one file scan (LIN-4495, shared with LIN-4502): the text files under a set of roots, minus
  * excluded path prefixes. Each census keeps its own retired words, allowances and planted-mutation proofs; this module

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4662 (LIN-1522 piece 4, plan D5/D8): session rows are encrypted, fail closed on plaintext, and a pending-pick
  * carrier lives 30 minutes. Witness W6, the carrier sweep, and the background reader families on encrypted rows.

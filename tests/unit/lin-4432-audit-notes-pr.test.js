@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4432 (piece B of LIN-4401): the after-merge audit's notes PR on an already-Done ticket.
  *

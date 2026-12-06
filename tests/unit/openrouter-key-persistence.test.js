@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for durable OpenRouter key persistence and re-auth survival (LIN-498).
  *

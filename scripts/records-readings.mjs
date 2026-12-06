@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4496 (piece 5 of LIN-4491): the records readings, read-only. Reads the records store, the records query log and the
  * dispatch queue and history of one workspace, and prints the records rows (open to project, open to stage, sit time),

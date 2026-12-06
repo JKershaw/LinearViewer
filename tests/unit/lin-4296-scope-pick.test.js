@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4296 — the Agent prompt's scope picker is a real `<select>` in the fake DOM (tests/unit/helpers/fake-dom.js), so a pick
  * that is not one of the page's options reads '' and takes public/proxy.js's 'read' fallback, as a browser does. The page's

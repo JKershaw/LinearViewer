@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2353 — the shared LLM recommendation path (`computeRecommendation` in
  * routes/proxy.js, backing GET /api/proxy/recommend/:identifier with no

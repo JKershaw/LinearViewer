@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3147: draw the growth atlas's SVG charts and print its summary numbers from the JSON the other survey-growth-* scripts wrote to data/survey/.
 // Usage: node scripts/survey-growth-chart.mjs [dataDir=data/survey] [outDir=docs/papers/harbour/figures/growth-atlas]
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';

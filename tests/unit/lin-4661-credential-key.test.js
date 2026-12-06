@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4661 (LIN-1522 piece 3), witnesses W4 and the key half of W5.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3166: per-ticket tokens from the local Claude Code transcripts of every session simple-dispatcher launched for the ticket (run logs map session to ticket; transcripts are kept about 30 days).
 // Usage: node scripts/survey-proportional-tokens.mjs [--state ~/development/simple-dispatcher/state] [--projects ~/.claude/projects] [--out data/survey-proportional/tokens.json]
 // Tokens are input + cache read + cache write + output over the session's assistant messages, each message id counted once,

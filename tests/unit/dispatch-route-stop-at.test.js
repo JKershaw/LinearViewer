@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Route-level tests for the `stopAt` run fact intake (LIN-3245 / LIN-2949 P1a).
  *

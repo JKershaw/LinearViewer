@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-2944 Phase 0 — CHARACTERIZATION tests.
 //
 // These pin the behaviours `public/prompt-section.js` exhibits at the P0

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3890: every Settings piece is designed in /styleguide before it is built.
 // Each piece carries the five anatomy parts (purpose, parts, sizes, states,
 // light and dark), and the page links public/settings.css, the one authority

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4465 (piece 1 of LIN-4448): the code routes are one ordered list, CODE_ROUTES
  * (lib/code-routes.js), and codeRouteOf iterates it. Witnesses:

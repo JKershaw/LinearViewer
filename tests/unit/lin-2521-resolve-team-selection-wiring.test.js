@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2521: resolveTeamSelection(req, workspace) lifts team persist/restore
  * out of the dashboard route alone into a shared helper, called from all five

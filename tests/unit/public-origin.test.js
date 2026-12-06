@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3692: publicOrigin() is the one place an absolute URL's origin comes from.
  *

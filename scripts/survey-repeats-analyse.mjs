@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3174: why planning, review and close-out legs repeat and what the repeats buy — the census by kind, week and repo, the coded sample's reasons and purchases with double-coding agreement, review findings by round from which-rules-pay's codes, convergence by ticket traits, and the repeats' cost.
 // Usage: node scripts/survey-repeats-analyse.mjs [--out data/survey-repeats/analysis.json]
 // Run first: survey-repeats-census.mjs, survey-repeats-sample.mjs, survey-repeats-fetch.mjs --detail … --every 3. Reads the committed

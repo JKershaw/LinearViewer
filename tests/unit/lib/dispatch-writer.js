@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3136 (plan fixture class B2): a dispatch-capable writer token for tests
  * that run the enqueue mounts over a REAL ProxyTokenStore.

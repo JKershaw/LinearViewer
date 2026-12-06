@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for public/common.js's team-filter client wiring (LIN-2520):
  *   - window.buildFilterUrl — the shared path-preserving filter-URL helper.

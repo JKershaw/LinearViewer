@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/step-groups.js (LIN-2388): the dual-shape feedback
  * readers and `groupDispatchLineages`, moved here from kpi-stats.test.js

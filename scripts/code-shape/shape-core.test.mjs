@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Shape against the section 13 definitions (docs/theseus-method-long.md), on inline fixtures.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

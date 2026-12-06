@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Route tests for the P3 close-out check + press record (LIN-3248, P3 of LIN-2949).
 //
 //   POST /workspace/:urlKey/api/run-evidence/:issueIdentifier/check

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3950: the Legal pages move onto the Plain layout, and their copy must not change. This compares
 // the visible text of every heading and section body with a snapshot taken before the move
 // (tests/fixtures/legal-copy-lin3950.json). The markup changes on purpose; the words do not.

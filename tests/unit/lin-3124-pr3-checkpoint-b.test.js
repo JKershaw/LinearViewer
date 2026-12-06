@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3124 PR3 — checkpoint B: D2 marker identity + keystone guards (T22, T23-partial).
  *

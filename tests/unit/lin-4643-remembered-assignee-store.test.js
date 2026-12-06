@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4643: the assignee filter is remembered per person per workspace, like the team filter.
  *

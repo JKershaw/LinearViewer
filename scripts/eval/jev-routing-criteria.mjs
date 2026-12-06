@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Direct Jev routing criteria for LIN-3107 — step one of the meta prompt only.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4381 — the close-out events store reaches GET /api/proxy/periodicals in
  * production (builder note 1 on LIN-4349's plan review b79ff49e).

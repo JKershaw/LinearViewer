@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2110 — ensureValidToken's proactive (expiry-triggered) refresh no
  * longer spends one OAuth exchange per request when the provider hands back

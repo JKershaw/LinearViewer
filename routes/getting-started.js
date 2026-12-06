@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The agent onboarding guide, public (LIN-4085):
  *

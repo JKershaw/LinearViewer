@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3124 PR3 — checkpoint C: connection-first read arm (D7/D12), re-keyed
  * LIN-2097 gate (D5) and mixed-case classification (D17). Dark: no

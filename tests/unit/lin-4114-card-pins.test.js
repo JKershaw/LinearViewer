@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4114 — characterization pins for the pinned reply card (lib/question-card.js renderBareBlockedCard).
  *

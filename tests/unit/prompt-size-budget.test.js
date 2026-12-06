@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Byte budget guard for the prompt surfaces (LIN-3203).
  *

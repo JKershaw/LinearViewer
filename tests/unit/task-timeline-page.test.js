@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4405 (part 2 of LIN-4395): "Steps on one clock" on the task page, end to end.
  *

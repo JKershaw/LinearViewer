@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3359: `maxTokens` and `reasoningTokens` ride every call-log row the
  * Flight Companion writes, so a `finishReason: 'length'` row can say whether

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4168: every seed seam calls the one per-key reset, once per workspace it puts in the session, after its seeding and
  * before its session save (or return). Driven through the real routes/test.js handlers with a recording stub in place of

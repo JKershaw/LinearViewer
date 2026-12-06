@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3151: classify every cached failed CI attempt by what made the branch green next (flaky / fault / pin bump / doc-prompt / test updated / infra / unresolved).
 // Usage: node scripts/survey-tests-ci-classify.mjs [runs=data/survey-tests/ci-runs.json] [--detail data/survey-tests/ci-detail] [--out data/survey-tests/ci-failures.json] [--lv ../LinearViewer] [--sd ../simple-dispatcher]
 // Reads only the caches from survey-tests-ci-runs.mjs and survey-tests-ci-fetch.mjs plus local git (a missing sha is fetched by id; the compare API is the last resort).

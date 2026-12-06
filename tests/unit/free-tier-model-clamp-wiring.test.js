@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-513 regression guard. The clamp itself lives in resolveWorkspaceModel
 // and resolveAiOperationModel (see workspace-model-clamp.test.js); this test
 // pins the WIRING — that every billed LLM call site threads `forceDefault:

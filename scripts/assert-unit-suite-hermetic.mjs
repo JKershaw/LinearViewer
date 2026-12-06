@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1880 — the acceptance witness: a full unit-suite run must open ZERO
  * non-loopback sockets.

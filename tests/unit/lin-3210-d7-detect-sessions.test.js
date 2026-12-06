@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3210 (sub-task (c) of LIN-3197): fixture tests for the D7 join to the
  * `launch.duplicate` alarm and the bucket split.

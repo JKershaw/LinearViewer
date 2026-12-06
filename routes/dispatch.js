@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Dispatch queue routes for prompt dispatch feature (rebuilt design-first in LIN-3592:
  * the same routes, bodies and refusals, each body's checks written down once as an

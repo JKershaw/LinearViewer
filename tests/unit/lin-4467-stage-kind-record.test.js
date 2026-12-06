@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4467 (piece 3 of LIN-4448): one record per stage kind, and every table that used to carry a row per kind is a
  * view of it.

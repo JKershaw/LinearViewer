@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3966: the LIN-1694 crossed pair (a model read from a row scoped to one harness, stamped
  * against another) must not reach a run from the callers that do not settle the harness first:

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Behaviour-preserving text rewrites of one source file, for the perturbation probe (LIN-3628,
 // from experiments/consolidate-4-entrance/4c/probe/perturb.cjs). A test that fails under one of
 // these depends on text, not behaviour. Only the three generic rewrites live here; the others in

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4471: the native-import world (tests/unit/helpers/import-world.js) is the seam converted page modules are tested
  * through, so its two promises are witnessed here: a fresh import shares no module state, and every global a world

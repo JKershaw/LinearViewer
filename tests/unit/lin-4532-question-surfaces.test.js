@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4532 (LIN-4529 P2b): every rulings surface shows the person's open question records, through the one reader
  * (lib/open-questions.js) and the one card (lib/question-record-card.js).

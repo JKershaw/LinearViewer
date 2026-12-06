@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4492 (plan decision 2): the lineage check is a pure function over the run's own row. These tests pin
  * its three outcomes, the refusal reasons, and that nothing falls through to a person.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2353 — `enqueueFeedbackTriage` (routes/workspace-api-feedback.js) is a
  * dispatch-queue producer, not an in-app render: it calls `generatePrompt(...)`

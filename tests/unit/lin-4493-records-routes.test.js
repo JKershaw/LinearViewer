@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4493 (piece 2): the records routes over HTTP, in process. The router (routes/proxy-records.js) is mounted by
  * tests/helpers/records-route-harness.js, behind a stand-in credential middleware that sets the same request fields

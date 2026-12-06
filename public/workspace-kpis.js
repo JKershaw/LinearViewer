@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Workspace KPIs page script (LIN-3711). The shared public/chart-helpers.js
  * loads before this file (a classic script, so it has run by the time this module does).

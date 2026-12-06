@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3700 (step 1 of LIN-3394) — every site that binds an account to a workspace
  * records `{id, urlKey, provider}` into the urlKey registry, through its REAL

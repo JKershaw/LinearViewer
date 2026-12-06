@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Group F compute routes (LIN-679 Stage 4 / LIN-2538: extracted from
  * routes/proxy.js, byte-identical handler bodies).

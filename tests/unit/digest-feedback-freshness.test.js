@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3011 (LIN-2996 Phase 3): direct unit coverage for `isFreshDigest` (and, until LIN-4623 deleted it,
  * `applyHarvestedAbortToDigest`), the two new `lib/digest-feedback.js` exports

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4496 (piece 5 of LIN-4491): the records readings reader (scripts/records-readings.mjs) on a real MangoDB store. The
  * reader reads the records, the records query log and the dispatch queue and history, and prints the readings with their

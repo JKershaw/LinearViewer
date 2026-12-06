@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3991 item 2: a task whose latest stage failed shows a pill that says so, in the error colour.
  *

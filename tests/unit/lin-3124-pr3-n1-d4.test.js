@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3124 PR3 — N1 (the re-keyed refresh core records the four LIN-2236
  * credential-lifecycle events `doOwnerRefresh` records, attributed to the

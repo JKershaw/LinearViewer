@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * A worker loop as the task page's loader reads it (LIN-4254 piece 5): the one factory the task-page suites share, so a
  * fixture is not copied between them. `over` replaces any field.

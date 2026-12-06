@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4034 — every dispatch row names its issue. The title is stamped where the row is built,
  * from a read the entrance already makes (no new tracker read, no new refusal):

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for durable favourite-custom-prompts persistence (LIN-1011).
  *

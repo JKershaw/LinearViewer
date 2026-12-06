@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4504: the plan facts of many tickets, read through the proxy for the operator scripts
  * (scripts/follow-on-ratio.mjs, scripts/plan-review-round-trips.mjs). Three reads, whatever the count:

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2216 — three related fixes for the "credential faults are
  * indistinguishable from each other and from real failures" complaint:

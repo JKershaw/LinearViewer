@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3124 PR1 (G) — pure helpers for the D6 connection-access guard suite.
  *

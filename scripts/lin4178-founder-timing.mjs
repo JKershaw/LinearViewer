@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4178: time the KPI path's founder lookup (lineageIdentityOfRows, lib/dispatch-store.js) on a seeded real MongoDB.
  *

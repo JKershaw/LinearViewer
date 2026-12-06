@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3188: per-session rows and cross-session events (proxy errors, waits, fresh launches, vigilance) from dispatched Claude Code transcripts.
 // Usage: node scripts/survey-hides-transcripts.mjs [--projects ~/.claude/projects] [--since 2026-08-29] [--out data/survey-hides]
 // Population: every main transcript of a session simple-dispatcher launched (project dirs -Users-work-development-simple-dispatcher-workspaces-*),

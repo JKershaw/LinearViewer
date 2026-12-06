@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4117 evidence maker: Home's top task sits in In Progress under a Todo context parent, with the parent's
  * "show N more" fold reaching its open sibling. Also the manual repro of the review's ledger item (a fold on an ancestor

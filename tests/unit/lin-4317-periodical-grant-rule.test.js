@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4317 — the one periodical grant rule (`declaresPeriodicalGrant`, lib/dispatch-entrance.js).
  *

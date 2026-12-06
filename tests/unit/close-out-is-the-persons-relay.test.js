@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Relay tests for the run-boundary refusal (LIN-3245 / LIN-2949 P1a).
  *

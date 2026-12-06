@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3724: KPI daily rollup, part A: counting rules, the daily job and its
  * marker gate, the bulk write, and the server.js registration.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1892 N2 (revised contract): a sign-in-mode email confirm NEVER attaches
  * an email to an already signed-in account.

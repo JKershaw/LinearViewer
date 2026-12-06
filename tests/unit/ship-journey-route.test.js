@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for routes/ship-journey.js — LIN-4647 close-out (finding-8e9647c8).
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4529: the retirement census for the rulings-as-records and ticket-section slice (LIN-4530 is its P1, the design and
  * the decision's own words; LIN-4543 is P9, which finalises the census). Each later piece of the slice adds the words it

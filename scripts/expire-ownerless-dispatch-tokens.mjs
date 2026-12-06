@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * One-off operator step for LIN-3618: list the dispatch-token rows and, with
  * `--execute`, expire the ownerless ones (set `expiresAt` to now; no row is

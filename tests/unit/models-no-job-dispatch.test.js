@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3855, review finding 5 and the ruling "No job is Dispatch suggestion only": the No job row feeds no job's
  * run. This runs the seam a queued dispatch reads (resolveDispatchDefaults, which dispatch-factory.js calls),

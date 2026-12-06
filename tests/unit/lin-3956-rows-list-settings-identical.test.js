@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3956: the rows list moved out of group() so a Plain page's `rows` section can share it. Settings
 // output must stay byte-identical. The expected strings below were captured from group() at the base
 // commit (28da5680), before the extraction, and the head renders the same bytes for the same inputs.

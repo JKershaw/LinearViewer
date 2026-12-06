@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4679 (folding in LIN-4583): the real `server.js` refuses to boot on an
  * ambiguous deployment mode, and mounts the session-forging `/test/*` routes

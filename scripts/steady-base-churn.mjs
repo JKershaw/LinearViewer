@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3143: per first-parent commit, bytes of prompt text added vs removed (word-level diff) in the prompt-bearing files, and the ticket citations that left them.
 // Usage: node scripts/steady-base-churn.mjs [rev=HEAD] [--json]
 import { execFileSync } from 'child_process';

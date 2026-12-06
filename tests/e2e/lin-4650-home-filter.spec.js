@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4650 — Search filters the page you're on. On Home, typing in the rail's search field narrows the rows already drawn
  * (Running, "In the last day", Up next), in place: no navigation, no reload, no change of URL. Clearing it brings every row

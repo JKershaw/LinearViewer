@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-1331 (Phase E) structural guard. lib/workspace-preferences.js is
 // workspace-owned and stores NO credential by design (see the module's
 // ownership header) — a personal API key/provider token follows the account

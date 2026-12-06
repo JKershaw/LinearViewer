@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4246: the opened task's repaint, at the call site (`keepTypedQuestion`, public/prompt-section.js), on the shared fake DOM.
  *

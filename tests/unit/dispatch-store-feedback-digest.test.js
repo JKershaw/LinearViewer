@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for LIN-3010 (LIN-2996 Phase 2): `feedbackVersion`/`feedbackDigest`
  * passthrough in `_formatHistoryItem` and seeding in `_archiveItem`.

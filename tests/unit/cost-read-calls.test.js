@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Unit tests for lib/cost-read-calls.js: the Harbour calls read (LIN-4179), split out of lib/cost-read.js in LIN-4457.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Jira Cloud auth routes (LIN-1885, Phase 1 of LIN-275) — the API-token
  * Basic-auth consumer of the LIN-562 provider-binding seam.

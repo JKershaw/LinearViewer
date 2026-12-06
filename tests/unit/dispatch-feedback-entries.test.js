@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2205 (LIN-1728 F6 follow-up) — the Dispatch page's history list must not render a `decision-answer` stamp as a
  * bare `{"decision_id":...}` feedback line (nor, LIN-3037, a withdrawal's stamp or its raw reason).

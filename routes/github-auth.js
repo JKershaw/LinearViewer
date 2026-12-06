@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * GitHub auth routes (LIN-541) — the GitHub consumer of the LIN-562
  * provider-binding seam, migrated to the GitHub App installation flow (LIN-703).

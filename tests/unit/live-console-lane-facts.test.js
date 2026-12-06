@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3977 — what a lane and a stream row SAY, and which runs they are about.
  *

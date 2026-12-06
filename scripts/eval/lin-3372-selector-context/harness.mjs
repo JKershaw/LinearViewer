@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3372 replay harness: rebuild the stage selector's prompt at a past decision point
 // from live ticket data (comments and runs cut at the decision time), measure its parts,
 // and replay it against the router model. Research scratch, not repo code.

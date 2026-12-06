@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3189: joins the replay's cost, test runs, hand codes and blind judgements into the per-ticket verdicts and every table in replay-small-work.md.
 // Usage: node scripts/survey-replay-analyse.mjs --subagents <replay session's subagents dir> [--cost data/survey-replay/cost.json] [--tests data/survey-replay/tests.json] [--out data/survey-replay/analysis.json]
 // Run after survey-replay-cost.mjs and survey-replay-tests.mjs. Blind judgements, review verdicts and close-out lines are read from the

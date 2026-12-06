@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-3177: the census of consequential decisions (types, roles, tiers, classes), each role's cost share around them under both charging rules, the wrong-turn table, and two-reader agreement.
 // Usage: node scripts/survey-judgement-analyse.mjs [--codes docs/papers/harbour/where-judgement-happens-codes.json] [--cycles data/survey-judgement/cycles.json] [--sample data/survey-judgement/sample.json] [--out data/survey-judgement/analysis.json]
 // Reads reader A's codes for every sampled ticket (the census) and reader B's for the blind sub-sample (agreement only). A cycle is

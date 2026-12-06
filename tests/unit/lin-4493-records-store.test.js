@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4493 (piece 2): the records store on a real MangoDB engine (tests/fixtures/mango-tmpdir.js).
  *

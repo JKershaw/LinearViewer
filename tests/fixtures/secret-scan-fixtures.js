@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Benign test fixtures for secret scanner testing (LIN-2573).
  *

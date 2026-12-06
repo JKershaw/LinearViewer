@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-3304 review addendum 1: real, checked-in byte snapshots of the router prompt.
  *

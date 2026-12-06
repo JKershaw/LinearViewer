@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-2907 — the Swipe card's "Dispatched runs [N]" counts runs only, by the rule the runs list uses.
  *

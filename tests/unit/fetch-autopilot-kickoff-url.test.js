@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // LIN-1904 close-out ledger row 3: `fetchAutopilotKickoff` (public/common.js)
 // switched its issue-scoped URL from string concatenation to `URLSearchParams`
 // so a `source` param could join a `variant` param correctly, but shipped with

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-1693 — cost-accounting and dry-run regression tests for the dense sweep
  * harness (scripts/eval/eval-dense.mjs).

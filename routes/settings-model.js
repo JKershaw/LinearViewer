@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The Settings › Models page's writes (LIN-3855). The three legacy forms (the Harbour model, the Dispatch
  * defaults and the AI model overrides) are retired: their POSTs are gone, and so is the old 307 that pointed a

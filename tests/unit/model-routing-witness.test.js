@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The witness for LIN-3853: the model-routing store answers exactly as the resolvers did
  * at 6ea1371e, for every job in the registry, over a matrix of stored preferences.
