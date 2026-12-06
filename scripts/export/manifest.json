@@ -117,6 +117,10 @@
       "why": "lib/prompts/runner-kickoff.js loads it; package.json files names it."
     },
     {
+      "path": "docs/view-tiers.md",
+      "why": "The view tiers; docs/architecture/views.md links to it (tests/unit/docs-architecture-links.test.js)."
+    },
+    {
       "path": "docs/worker-lane-prompt.md",
       "why": "lib/prompts/worker-lane-kickoff.js loads it; package.json files names it."
     },
@@ -193,6 +197,10 @@
       "why": "Imported by tests/unit/drop-funnel-events-collection.test.js."
     },
     {
+      "path": "scripts/drop-shares-collection.mjs",
+      "why": "tests/unit/task-share-store.test.js reads it to check it still targets the shares collection."
+    },
+    {
       "path": "scripts/dry-run-urlkey-duplicates.mjs",
       "why": "Imported by tests/unit/dry-run-urlkey-duplicates.test.js and account-erasure.test.js."
     },
@@ -217,8 +225,24 @@
       "why": "CI runs it (package.json test:unit); it builds its fixtures in a temp dir."
     },
     {
+      "path": "scripts/eval/meta-prompt.baseline.txt",
+      "why": "The router-prompt baseline snapshot (placeholders, no tracker text) a prompt change regenerates; docs/areas/llm-and-prompts.md cites it."
+    },
+    {
       "path": "scripts/eval/records-context.mjs",
       "why": "Imported by scripts/eval/eval-dense.mjs and tests/unit/lin-4518-eval-records.test.js."
+    },
+    {
+      "path": "scripts/eval/regen-baseline.mjs",
+      "why": "Regenerates scripts/eval/meta-prompt.baseline.txt from lib/stage-router.js; tests/unit/prompt-size-budget.test.js names it."
+    },
+    {
+      "path": "scripts/eval/regen-stage-router-snapshots.mjs",
+      "why": "Regenerates the shipped tests/fixtures/stage-router-prompts snapshots that tests/unit/stage-router-prompt-snapshots.test.js checks."
+    },
+    {
+      "path": "scripts/expire-ownerless-dispatch-tokens.mjs",
+      "why": "tests/unit/expire-ownerless-dispatch-tokens.test.js runs it as a child process."
     },
     {
       "path": "scripts/explain-paged-lists-lin3163.js",
@@ -291,6 +315,14 @@
     {
       "path": "scripts/plan-review-round-trips.mjs",
       "why": "Imported by tests/unit/plan-review-round-trips-script.test.js."
+    },
+    {
+      "path": "scripts/prompt-template-change-log.md",
+      "why": "The prompt-template change log the prompt-change process appends to; docs/areas/llm-and-prompts.md cites it."
+    },
+    {
+      "path": "scripts/purge-plaintext-credentials.mjs",
+      "why": "The credential purge operators run (lib/credential-purge.js); docs/areas/ notes and lib/connection-store.js cite it."
     },
     {
       "path": "scripts/records-readings.mjs",
@@ -688,10 +720,6 @@
       "why": "An essay on the Library shelf (lib/library-metadata.js LISTED_DOCS); held back until John clears it (decided 6 Dec, LIN-4609)."
     },
     {
-      "path": "docs/view-tiers.md",
-      "why": "A workshop analysis or experiment note, not needed to run or continue Harbour."
-    },
-    {
       "path": "experiments/",
       "why": "Experiment records and pinned historical copies (LIN-1687 Out: the experiments; finding-b9d9cca5)."
     },
@@ -710,10 +738,6 @@
     {
       "path": "scripts/drop-brief-recap-caches.mjs",
       "why": "A one-off production collection drop already run on harbour.cat; the logic is lib/drop-brief-recap-caches.js."
-    },
-    {
-      "path": "scripts/drop-shares-collection.mjs",
-      "why": "A one-off production collection drop already run on harbour.cat; the logic is lib/drop-shares-collection.js."
     },
     {
       "path": "scripts/drop-task-snapshots-collection.mjs",
@@ -920,10 +944,6 @@
       "why": "Recorded eval inputs and outputs (captured tracker text and model replies); out with the eval fixtures (LIN-1687 Out)."
     },
     {
-      "path": "scripts/eval/meta-prompt.baseline.txt",
-      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
-    },
-    {
       "path": "scripts/eval/meta-prompt.candidate.txt",
       "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
     },
@@ -934,18 +954,6 @@
     {
       "path": "scripts/eval/recommend-baseline/",
       "why": "Recorded eval inputs and outputs (captured tracker text and model replies); out with the eval fixtures (LIN-1687 Out)."
-    },
-    {
-      "path": "scripts/eval/regen-baseline.mjs",
-      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
-    },
-    {
-      "path": "scripts/eval/regen-stage-router-snapshots.mjs",
-      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
-    },
-    {
-      "path": "scripts/expire-ownerless-dispatch-tokens.mjs",
-      "why": "A one-off production pass already run on harbour.cat; the logic and its test are lib/expire-ownerless-dispatch-tokens.js."
     },
     {
       "path": "scripts/export/denylist.json",
@@ -988,16 +996,8 @@
       "why": "Tests of the workshop-only owner backfill (P2, LIN-4751); holds the pinned ids."
     },
     {
-      "path": "scripts/prompt-template-change-log.md",
-      "why": "The workshop's append-only log of prompt-template changes and their eval runs."
-    },
-    {
       "path": "scripts/proxy-decomposition-tables.mjs",
       "why": "Builds tables for a workshop paper from the live proxy."
-    },
-    {
-      "path": "scripts/purge-plaintext-credentials.mjs",
-      "why": "A one-off production purge already run on harbour.cat; the logic is lib/credential-purge.js."
     },
     {
       "path": "scripts/repair-account-merge-lin2233.js",
