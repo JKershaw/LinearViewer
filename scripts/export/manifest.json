@@ -1,0 +1,1810 @@
+{
+  "in": [
+    {
+      "path": ".env.example",
+      "why": "The documented environment for running Harbour; lib/secret-scan.js and the env checks read it."
+    },
+    {
+      "path": ".github/workflows/node-lts-scheduled.yml",
+      "why": "Scheduled CI on the next Node LTS, so the public repo keeps the workshop's check."
+    },
+    {
+      "path": ".github/workflows/secret-scan-scheduled.yml",
+      "why": "Scheduled secret scan (LIN-2573), so the public repo keeps the workshop's check."
+    },
+    {
+      "path": ".github/workflows/test.yml",
+      "why": "CI: unit, unit-proxy and e2e; the export tests gate runs exactly these steps and tests/unit/ci-workflow.test.js reads it."
+    },
+    {
+      "path": ".gitignore",
+      "why": "Keeps .env, data/ and test output out of a public clone, as in the workshop."
+    },
+    {
+      "path": ".gitleaks.toml",
+      "why": "The secret-scan allowlist; tests/unit/secret-scan.test.js checks it agrees path by path with lib/secret-scan.js."
+    },
+    {
+      "path": ".nvmrc",
+      "why": "The Node version CI sets up; tests/unit/node-version-pin.test.js reads it."
+    },
+    {
+      "path": "CLAUDE.md",
+      "why": "Agent instructions for continuing Harbour; shipped tests read it (tests/e2e/kpis.spec.js, scripts/assert-unit-suite-hermetic.mjs)."
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "why": "Inbound=outbound AGPL with a DCO sign-off (LIN-1651); every release needs it at the root."
+    },
+    {
+      "path": "LICENSE",
+      "why": "AGPL-3.0-or-later, the licence John chose (LIN-1651); every release needs it at the root."
+    },
+    {
+      "path": "README.md",
+      "why": "The project front page and licence notice; every release needs it (LIN-1687 In: the docs needed to run Harbour)."
+    },
+    {
+      "path": "bin/",
+      "why": "The npx @jkershaw/harbour entry point package.json bin names (LIN-4613)."
+    },
+    {
+      "path": "content/",
+      "why": "content/landing.md, the landing page the server renders; package.json files names it."
+    },
+    {
+      "path": "docs/agent-onboarding.md",
+      "why": "The agent onboarding guide lib/prompts/agent-onboarding.js serves; package.json files names it."
+    },
+    {
+      "path": "docs/architecture/",
+      "why": "Architecture docs CLAUDE.md cites, and docs-architecture tests resolve (LIN-1687 In: docs to run and continue)."
+    },
+    {
+      "path": "docs/areas/",
+      "why": "Area notes and the area registry docs/areas/areas.json that prompts and tests/unit/area-notes.test.js read."
+    },
+    {
+      "path": "docs/autopilot-kickoff.md",
+      "why": "The autopilot kickoff contract; tests/unit/autopilot-kickoff.test.js and tests/e2e/proxy.spec.js read it."
+    },
+    {
+      "path": "docs/autopilot-operating-manual.md",
+      "why": "The operating manual lib/prompts/autopilot-manual.js embeds in every autopilot kickoff; package.json files names it."
+    },
+    {
+      "path": "docs/autopilot-orchestrator-prompt.md",
+      "why": "The orchestrator prompt contract; tests/unit/autopilot-kickoff.test.js and lin-4382-precedence-written-once.test.js read it."
+    },
+    {
+      "path": "docs/dispatch-integration.md",
+      "why": "How a dispatcher integrates with Harbour; tests/unit/lin-3866-dispatch-doc-defaults.test.js and proxy-instructions.test.js read it."
+    },
+    {
+      "path": "docs/dispatch-protocol.md",
+      "why": "The dispatch wire protocol a dispatcher implements: needed to continue Harbour (LIN-1687 In)."
+    },
+    {
+      "path": "docs/north-star.md",
+      "why": "lib/north-star-resolver.js reads it at run time; package.json files names it."
+    },
+    {
+      "path": "docs/passage-planner-prompt.md",
+      "why": "lib/prompts/passage-planner-kickoff.js loads it; package.json files names it."
+    },
+    {
+      "path": "docs/passage-runner-prompt.md",
+      "why": "lib/prompts/passage-runner-kickoff.js loads it; package.json files names it."
+    },
+    {
+      "path": "docs/prompt-change-validation.md",
+      "why": "The prompt-change validation process CLAUDE.md cites (its citations must resolve)."
+    },
+    {
+      "path": "docs/proxy-integration.md",
+      "why": "The Workspace API Proxy contract CLAUDE.md cites; tests/unit/proxy-instructions.test.js and others read it."
+    },
+    {
+      "path": "docs/roadmap-narrative-pipeline.md",
+      "why": "The roadmap pipeline design lib/ cites; tests/unit/roadmap-pipeline-prompts.test.js reads it."
+    },
+    {
+      "path": "docs/runbooks/",
+      "why": "Operating runbooks the code points operators at (account erasure, index builds, Mongo app user, runner witness)."
+    },
+    {
+      "path": "docs/runner-prompt.md",
+      "why": "lib/prompts/runner-kickoff.js loads it; package.json files names it."
+    },
+    {
+      "path": "docs/worker-lane-prompt.md",
+      "why": "lib/prompts/worker-lane-kickoff.js loads it; package.json files names it."
+    },
+    {
+      "path": "lib/",
+      "why": "The application code (LIN-1687 In: the code)."
+    },
+    {
+      "path": "package-lock.json",
+      "why": "npm ci installs from it, in the tests gate and for anyone running the release; tests/unit/licence.test.js checks its licences."
+    },
+    {
+      "path": "package.json",
+      "why": "The npm package @jkershaw/harbour: version, bin, files and the test scripts CI runs (LIN-1687 In: the code)."
+    },
+    {
+      "path": "playwright.config.js",
+      "why": "The e2e config CI runs; tests/unit/workshop-test-home.test.js (LIN-4761) reads it (finding-750776a0)."
+    },
+    {
+      "path": "playwright.perf.config.js",
+      "why": "npm run test:home-shape runs it, and tests/unit/playwright-config-isolation.test.js imports it."
+    },
+    {
+      "path": "playwright.visual.config.js",
+      "why": "tests/unit/playwright-config-isolation.test.js imports it."
+    },
+    {
+      "path": "public/",
+      "why": "Browser assets the server serves, including the self-hosted fonts and their OFL text public/fonts/OFL.txt (LIN-1651)."
+    },
+    {
+      "path": "routes/",
+      "why": "The HTTP routes (LIN-1687 In: the code)."
+    },
+    {
+      "path": "scripts/answers-onto-tasks-lin4545.mjs",
+      "why": "Imported by tests/unit/lin-4545-answers-onto-tasks.test.js."
+    },
+    {
+      "path": "scripts/apply-deferred-indexes.mjs",
+      "why": "Imported by tests/unit/apply-deferred-indexes-script.test.js."
+    },
+    {
+      "path": "scripts/assert-unit-suite-hermetic.mjs",
+      "why": "npm run test:hermetic, the command both CI unit arms run."
+    },
+    {
+      "path": "scripts/backfill-kpi-daily-rollup.mjs",
+      "why": "Imported by tests/unit/kpi-daily-rollup-backfill.test.js."
+    },
+    {
+      "path": "scripts/backfill-task-share-expiry-lin4676.mjs",
+      "why": "Imported by tests/unit/lin-4676-share-mask-and-expiry.test.js."
+    },
+    {
+      "path": "scripts/code-shape/",
+      "why": "Code-shape census tools; CI runs scripts/code-shape/*.test.mjs, and tests/probes/move-probe.mjs imports tap.mjs."
+    },
+    {
+      "path": "scripts/codemods/",
+      "why": "add-spdx-header.mjs defines the licence-header rule tests/unit/licence.test.js and the export share; pin-test-listen-host.mjs is its sibling codemod."
+    },
+    {
+      "path": "scripts/delivery-composition.mjs",
+      "why": "tests/unit/stability-measures.test.js reads it to check it keeps no ticket regex of its own."
+    },
+    {
+      "path": "scripts/delivery-paths.mjs",
+      "why": "Imported by scripts/delivery-composition.mjs."
+    },
+    {
+      "path": "scripts/drop-funnel-events-collection.mjs",
+      "why": "Imported by tests/unit/drop-funnel-events-collection.test.js."
+    },
+    {
+      "path": "scripts/dry-run-urlkey-duplicates.mjs",
+      "why": "Imported by tests/unit/dry-run-urlkey-duplicates.test.js and account-erasure.test.js."
+    },
+    {
+      "path": "scripts/dry-run-workspace-ownership.mjs",
+      "why": "Imported by tests/unit/dry-run-workspace-ownership.test.js and mongo-smoke.test.js."
+    },
+    {
+      "path": "scripts/env-check.sh",
+      "why": "npm run env:check; tests/fixtures/env-check-harness.js runs it."
+    },
+    {
+      "path": "scripts/erase-account.mjs",
+      "why": "Imported by tests/unit/erase-account-script.test.js."
+    },
+    {
+      "path": "scripts/eval/eval-dense.mjs",
+      "why": "The dense-recommendation eval scripts/eval/eval-dense.test.mjs runs."
+    },
+    {
+      "path": "scripts/eval/eval-dense.test.mjs",
+      "why": "CI runs it (package.json test:unit); it builds its fixtures in a temp dir."
+    },
+    {
+      "path": "scripts/eval/records-context.mjs",
+      "why": "Imported by scripts/eval/eval-dense.mjs and tests/unit/lin-4518-eval-records.test.js."
+    },
+    {
+      "path": "scripts/explain-paged-lists-lin3163.js",
+      "why": "Imported by tests/unit/explain-paged-lists-lin3163.test.js."
+    },
+    {
+      "path": "scripts/export/",
+      "why": "The export tool; scripts/export/paths.mjs is read by tests/unit/workshop-test-home.test.js (LIN-4761, finding-750776a0)."
+    },
+    {
+      "path": "scripts/false-live-rows.js",
+      "why": "Imported by tests/unit/false-live-rows.test.js and lin-3433-*.test.js."
+    },
+    {
+      "path": "scripts/figure-theme.mjs",
+      "why": "npm run figures:theme; tests/unit/library.test.js imports it."
+    },
+    {
+      "path": "scripts/follow-on-ratio.mjs",
+      "why": "Imported by tests/unit/follow-on-ratio-script.test.js."
+    },
+    {
+      "path": "scripts/fossil-pass-lin2633.js",
+      "why": "Imported by tests/unit/fossil-pass-script.test.js and fossil-pass-selection.test.js."
+    },
+    {
+      "path": "scripts/gen-llms-catalogue.mjs",
+      "why": "Imported by tests/unit/lin-4467-stage-kind-record.test.js."
+    },
+    {
+      "path": "scripts/lib/",
+      "why": "scripts/lib/figure-theme.mjs, imported by scripts/figure-theme.mjs and tests/unit/library.test.js."
+    },
+    {
+      "path": "scripts/lin-4200-d13-volume-timing.mjs",
+      "why": "Imported by tests/unit/lin-4200-d13.test.js."
+    },
+    {
+      "path": "scripts/lin-4200-measure-records-vs-snapshots.mjs",
+      "why": "Imported by tests/unit/lin-4200-measure.test.js (P1 made its default path home-relative)."
+    },
+    {
+      "path": "scripts/lin3014/",
+      "why": "The LIN-3014 replay and equivalence tools; tests/unit/lin3014-*.test.js import them."
+    },
+    {
+      "path": "scripts/lineage-close-backfill-lin3365.js",
+      "why": "Imported by tests/unit/lineage-close-backfill.test.js and false-live-rows.test.js."
+    },
+    {
+      "path": "scripts/measure-ci-wall.mjs",
+      "why": "Imported by tests/unit/measure-ci-wall.test.js."
+    },
+    {
+      "path": "scripts/migrate-biscuit-sources-lin4617.mjs",
+      "why": "Imported by tests/unit/lin-4617-biscuit-run-sources.test.js."
+    },
+    {
+      "path": "scripts/pack-smoke.mjs",
+      "why": "npm run test:pack (LIN-4613); tests/unit/lin-4613-harbour-bin.test.js imports it."
+    },
+    {
+      "path": "scripts/pipeline-churn.mjs",
+      "why": "Imported by tests/unit/lin-4550-dismissed-end.test.js."
+    },
+    {
+      "path": "scripts/plan-facts-proxy.mjs",
+      "why": "Imported by scripts/follow-on-ratio.mjs and plan-review-round-trips.mjs."
+    },
+    {
+      "path": "scripts/plan-review-round-trips.mjs",
+      "why": "Imported by tests/unit/plan-review-round-trips-script.test.js."
+    },
+    {
+      "path": "scripts/records-readings.mjs",
+      "why": "Imported by tests/unit/lin-4496-records-readings.test.js and lin-4501-task-at-dispatch.test.js."
+    },
+    {
+      "path": "scripts/retention-lifetime-pass-lin3157.js",
+      "why": "Imported by tests/unit/retention-lifetime-pass-lin3157.test.js."
+    },
+    {
+      "path": "scripts/revert-connection-backed.js",
+      "why": "Imported by tests/unit/revert-connection-backed.test.js and lin-3124-pr3-review-fixes.test.js."
+    },
+    {
+      "path": "scripts/run-unit-tests.mjs",
+      "why": "The unit-test runner every npm test script and CI use."
+    },
+    {
+      "path": "scripts/scan-mis-mirrored-workspaces-lin1981.js",
+      "why": "Imported by tests/unit/scan-mis-mirrored-workspaces-lin1981.test.js."
+    },
+    {
+      "path": "scripts/scan-public-pages.mjs",
+      "why": "npm run scan:public-pages, the scheduled public-pages scan."
+    },
+    {
+      "path": "scripts/scan-same-kind-sources-lin3332.mjs",
+      "why": "Imported by tests/unit/scan-same-kind-sources-lin3332.test.js."
+    },
+    {
+      "path": "scripts/scan-secondary-binding-shapes-lin3790.mjs",
+      "why": "Imported by tests/unit/scan-secondary-binding-shapes-lin3790.test.js."
+    },
+    {
+      "path": "scripts/secret-scan.mjs",
+      "why": "npm run secret-scan, CI's secret-scan job."
+    },
+    {
+      "path": "scripts/setup.sh",
+      "why": "npm run setup."
+    },
+    {
+      "path": "scripts/stability-measures-blind.mjs",
+      "why": "Imported by tests/unit/stability-measures.test.js."
+    },
+    {
+      "path": "scripts/stability-measures-core.mjs",
+      "why": "Imported by tests/unit/stability-measures.test.js and lin-4496/lin-4505 tests."
+    },
+    {
+      "path": "scripts/stability-measures-seat.mjs",
+      "why": "Imported by tests/unit/stability-measures.test.js and lin-4559-child-agent-text-guard.test.js."
+    },
+    {
+      "path": "scripts/stability-measures-tracker.mjs",
+      "why": "Imported by tests/unit/stability-measures.test.js."
+    },
+    {
+      "path": "scripts/stability-measures-waiting.mjs",
+      "why": "Imported by tests/unit/lin-4505-waiting-series.test.js."
+    },
+    {
+      "path": "scripts/stability-measures.mjs",
+      "why": "tests/unit/stability-measures.test.js reads it to check it keeps no ticket regex of its own."
+    },
+    {
+      "path": "scripts/survey-flakes-sessions.mjs",
+      "why": "tests/unit/survey-flakes-job-names.test.js reads its job-name patterns."
+    },
+    {
+      "path": "scripts/survey-hides-d5x-lib.mjs",
+      "why": "tests/unit/lin-3210-d5x-detect-runner.test.js and lin-3210-alarm-codes.test.js import it."
+    },
+    {
+      "path": "scripts/survey-hides-d7-lib.mjs",
+      "why": "tests/unit/lin-3210-d7-detect-sessions.test.js and lin-3210-alarm-codes.test.js import it."
+    },
+    {
+      "path": "scripts/survey-hides-runner.mjs",
+      "why": "tests/unit/lin-3210-runner-summary.test.js runs it (P1 made its default path home-relative)."
+    },
+    {
+      "path": "scripts/survey-tests-mutate.mjs",
+      "why": "tests/unit/workshop-test-home.test.js (LIN-4761) imports it (finding-750776a0)."
+    },
+    {
+      "path": "scripts/ticket-closed-clear-lin3399.js",
+      "why": "Imported by tests/unit/ticket-closed-clear.test.js."
+    },
+    {
+      "path": "scripts/transcript-spend.mjs",
+      "why": "Imported by tests/unit/transcript-spend-script.test.js."
+    },
+    {
+      "path": "scripts/verdict-facts-proxy.mjs",
+      "why": "Imported by tests/unit/lin-4519-verdict-records.test.js and scripts/pipeline-churn.mjs."
+    },
+    {
+      "path": "server.js",
+      "why": "The server entry point (LIN-1687 In: the code)."
+    },
+    {
+      "path": "tests/e2e/",
+      "why": "The Playwright suite CI runs (LIN-1687 In: the tests)."
+    },
+    {
+      "path": "tests/fixed-overlay-sweep.js",
+      "why": "Imported by tests/e2e/feedback-widget.spec.js, live-console.spec.js, observation.spec.js and overlay-sweep-control.spec.js."
+    },
+    {
+      "path": "tests/fixtures/",
+      "why": "Test fixtures and harnesses the suites import (P1 removed the nickname and real ids from them; scanned by the secret scan)."
+    },
+    {
+      "path": "tests/helpers.js",
+      "why": "The e2e session and selector seam every spec imports (CLAUDE.md, LIN-215)."
+    },
+    {
+      "path": "tests/helpers/",
+      "why": "Shared test helpers the unit and e2e suites import."
+    },
+    {
+      "path": "tests/judge/",
+      "why": "The visual judge harness; tests/unit/shared-chip-css.test.js reads its page states."
+    },
+    {
+      "path": "tests/measures/",
+      "why": "CSS measures; tests/unit/css-cascade.test.js and tests/helpers/css-rules.js import tests/measures/css-cascade.mjs."
+    },
+    {
+      "path": "tests/perf/",
+      "why": "Home and search shape specs (npm run test:home-shape); e2e specs read their shared constants."
+    },
+    {
+      "path": "tests/probes/",
+      "why": "tests/unit/move-probe.test.js and tests/unit/workshop-test-home.test.js (LIN-4761) import tests/probes/move-probe.mjs (finding-750776a0)."
+    },
+    {
+      "path": "tests/unit/",
+      "why": "The unit suite CI runs (LIN-1687 In: the tests)."
+    },
+    {
+      "path": "tests/visual/",
+      "why": "Screenshot specs run by playwright.visual.config.js; e2e specs and tests/fixtures/local-harness.js read from them. Specs only, no baselines."
+    }
+  ],
+  "out": [
+    {
+      "path": ".claude/",
+      "why": "Workshop Claude Code settings and hooks for this machine; not part of Harbour."
+    },
+    {
+      "path": "ci-gate-sweep.mjs",
+      "why": "A one-off LIN-1455 enumeration script; nothing imports or runs it."
+    },
+    {
+      "path": "dispatcher/",
+      "why": "simple-dispatcher stays out of every release until its clean-up ticket adds it (LIN-4607 done-when).",
+      "pinned": "LIN-4723/LIN-4724: the dispatcher clean-up removes this pin when the code is ready to publish."
+    },
+    {
+      "path": "docs/Agentic AI Governance_ Global Requirements Crosswalk and Whitesp.md",
+      "why": "External research write-up kept for reference in the workshop."
+    },
+    {
+      "path": "docs/Monitoring and Controlling AI-Agent Software Development_ A Rese.md",
+      "why": "External research write-up kept for reference in the workshop."
+    },
+    {
+      "path": "docs/autopilot-experiment.md",
+      "why": "A workshop analysis or experiment note, not needed to run or continue Harbour."
+    },
+    {
+      "path": "docs/autopilot-operating-manual-research.md",
+      "why": "A workshop analysis or experiment note, not needed to run or continue Harbour."
+    },
+    {
+      "path": "docs/autopilot-operating-manual-v2.md",
+      "why": "An essay on the Library shelf (lib/library-metadata.js LISTED_DOCS); held back until John clears it (decided 6 Dec, LIN-4609)."
+    },
+    {
+      "path": "docs/autopilot.md",
+      "why": "An essay on the Library shelf (lib/library-metadata.js LISTED_DOCS); held back until John clears it (decided 6 Dec, LIN-4609)."
+    },
+    {
+      "path": "docs/charter/",
+      "why": "The charter and its research; charter.md is a Library essay, held back until John clears it (LIN-4609)."
+    },
+    {
+      "path": "docs/code-health-review-LIN-19.md",
+      "why": "Research or spike notes for one ticket; workshop history, not needed to run or continue Harbour."
+    },
+    {
+      "path": "docs/collective-session-2026-06-12.md",
+      "why": "An essay on the Library shelf (lib/library-metadata.js LISTED_DOCS); held back until John clears it (decided 6 Dec, LIN-4609)."
+    },
+    {
+      "path": "docs/collective-session-2026-07-03.md",
+      "why": "A session log; workshop history."
+    },
+    {
+      "path": "docs/community-answers/",
+      "why": "Drafts of answers posted to outside communities; workshop history."
+    },
+    {
+      "path": "docs/direction-layer-proposal.md",
+      "why": "An essay on the Library shelf (lib/library-metadata.js LISTED_DOCS); held back until John clears it (decided 6 Dec, LIN-4609)."
+    },
+    {
+      "path": "docs/drift-at-every-altitude.md",
+      "why": "An essay on the Library shelf (lib/library-metadata.js LISTED_DOCS); held back until John clears it (decided 6 Dec, LIN-4609)."
+    },
+    {
+      "path": "docs/drift-defense.md",
+      "why": "A workshop analysis or experiment note, not needed to run or continue Harbour."
+    },
+    {
+      "path": "docs/escalation-philosophy.md",
+      "why": "An essay on the Library shelf (lib/library-metadata.js LISTED_DOCS); held back until John clears it (decided 6 Dec, LIN-4609)."
+    },
+    {
+      "path": "docs/executive-summary-agent-dev-controls.md",
+      "why": "An essay on the Library shelf (lib/library-metadata.js LISTED_DOCS); held back until John clears it (decided 6 Dec, LIN-4609)."
+    },
+    {
+      "path": "docs/executive-summary.md",
+      "why": "A workshop analysis or experiment note, not needed to run or continue Harbour."
+    },
+    {
+      "path": "docs/flight-companion-session-2026-08-02.md",
+      "why": "An essay on the Library shelf (lib/library-metadata.js LISTED_DOCS); held back until John clears it (decided 6 Dec, LIN-4609)."
+    },
+    {
+      "path": "docs/fossil-bookkeeping-pass.md",
+      "why": "A workshop analysis or experiment note, not needed to run or continue Harbour."
+    },
+    {
+      "path": "docs/incidents/",
+      "why": "Incident write-ups of the production deployment: private operations detail, and one names the nickname."
+    },
+    {
+      "path": "docs/ladder.md",
+      "why": "An essay on the Library shelf (lib/library-metadata.js LISTED_DOCS); held back until John clears it (decided 6 Dec, LIN-4609)."
+    },
+    {
+      "path": "docs/lin-260-prompt-scaling-research.md",
+      "why": "Research or spike notes for one ticket; workshop history, not needed to run or continue Harbour."
+    },
+    {
+      "path": "docs/lin-367-research-notes.md",
+      "why": "Research or spike notes for one ticket; workshop history, not needed to run or continue Harbour."
+    },
+    {
+      "path": "docs/lin-370-research-notes.md",
+      "why": "Research or spike notes for one ticket; workshop history, not needed to run or continue Harbour."
+    },
+    {
+      "path": "docs/lin-418-llm-tracking-research.md",
+      "why": "Research or spike notes for one ticket; workshop history, not needed to run or continue Harbour."
+    },
+    {
+      "path": "docs/lin-482-ui-simplification-research.md",
+      "why": "Research or spike notes for one ticket; workshop history, not needed to run or continue Harbour."
+    },
+    {
+      "path": "docs/meta-prompt-audit-report.md",
+      "why": "A prompt audit or strategy note from the workshop; findings were applied to the code."
+    },
+    {
+      "path": "docs/north-star-v3-proposal.md",
+      "why": "A proposal or design history the code and docs/architecture/ now carry."
+    },
+    {
+      "path": "docs/north-star-v4-proposal.md",
+      "why": "A proposal or design history the code and docs/architecture/ now carry."
+    },
+    {
+      "path": "docs/observation-mockups/",
+      "why": "Design mockup images; images can show real account names (plan-4c992e32 item 6)."
+    },
+    {
+      "path": "docs/operator-execution.md",
+      "why": "A workshop analysis or experiment note, not needed to run or continue Harbour."
+    },
+    {
+      "path": "docs/papers/harbour/how-the-charter-got-complicated-transcript/",
+      "why": "The charter transcript folder (LIN-1687 Out); out even if a paper beside it is cleared."
+    },
+    {
+      "path": "docs/passage-planner-session-2026-08-03.md",
+      "why": "An essay on the Library shelf (lib/library-metadata.js LISTED_DOCS); held back until John clears it (decided 6 Dec, LIN-4609)."
+    },
+    {
+      "path": "docs/pipeline-design-history.md",
+      "why": "A proposal or design history the code and docs/architecture/ now carry."
+    },
+    {
+      "path": "docs/pipeline-hierarchy.md",
+      "why": "A proposal or design history the code and docs/architecture/ now carry."
+    },
+    {
+      "path": "docs/plan-LIN-180-dispatch-custom-prompt.md",
+      "why": "Research or spike notes for one ticket; workshop history, not needed to run or continue Harbour."
+    },
+    {
+      "path": "docs/plan-allowance-design.md",
+      "why": "A proposal or design history the code and docs/architecture/ now carry."
+    },
+    {
+      "path": "docs/plans/",
+      "why": "Feature plans (costs, KPIs, routing) and the survey programme; workshop planning the code now carries (docs/plans/survey/ is a named Out above)."
+    },
+    {
+      "path": "docs/plans/survey/",
+      "why": "The survey notes (LIN-1687 Out: the survey notes)."
+    },
+    {
+      "path": "docs/prompt-audit-instructions.md",
+      "why": "A prompt audit or strategy note from the workshop; findings were applied to the code."
+    },
+    {
+      "path": "docs/prompt-audit-report.md",
+      "why": "A prompt audit or strategy note from the workshop; findings were applied to the code."
+    },
+    {
+      "path": "docs/prompt-feedback-strategy.md",
+      "why": "A prompt audit or strategy note from the workshop; findings were applied to the code."
+    },
+    {
+      "path": "docs/prompt-obligation-audit.md",
+      "why": "A prompt audit or strategy note from the workshop; findings were applied to the code."
+    },
+    {
+      "path": "docs/prompt-pipeline/",
+      "why": "Stage descriptions from the prompt-pipeline redesign; design history the stage templates in lib/ now carry."
+    },
+    {
+      "path": "docs/prompt-system-audit.html",
+      "why": "A prompt audit or strategy note from the workshop; findings were applied to the code."
+    },
+    {
+      "path": "docs/prompt-system-audit.md",
+      "why": "A prompt audit or strategy note from the workshop; findings were applied to the code."
+    },
+    {
+      "path": "docs/recommendation-engine-redesign.md",
+      "why": "A proposal or design history the code and docs/architecture/ now carry."
+    },
+    {
+      "path": "docs/recommender-failure-patterns.md",
+      "why": "A workshop analysis or experiment note, not needed to run or continue Harbour."
+    },
+    {
+      "path": "docs/recommender-structural-drift.md",
+      "why": "A workshop analysis or experiment note, not needed to run or continue Harbour."
+    },
+    {
+      "path": "docs/reviews/",
+      "why": "Review write-ups of the workshop (LIN-1687 Out: docs/reviews)."
+    },
+    {
+      "path": "docs/roadmap-north-star-input.md",
+      "why": "A proposal or design history the code and docs/architecture/ now carry."
+    },
+    {
+      "path": "docs/roadmaps/",
+      "why": "Point-in-time roadmap pages; workshop planning, not needed to run Harbour."
+    },
+    {
+      "path": "docs/spike-LIN-192-refactoring-recommendations.md",
+      "why": "Research or spike notes for one ticket; workshop history, not needed to run or continue Harbour."
+    },
+    {
+      "path": "docs/steady-base.md",
+      "why": "A workshop analysis or experiment note, not needed to run or continue Harbour."
+    },
+    {
+      "path": "docs/the-folded-loop.md",
+      "why": "An essay on the Library shelf (lib/library-metadata.js LISTED_DOCS); held back until John clears it (decided 6 Dec, LIN-4609)."
+    },
+    {
+      "path": "docs/theseus-method-long.md",
+      "why": "An essay on the Library shelf (lib/library-metadata.js LISTED_DOCS); held back until John clears it (decided 6 Dec, LIN-4609)."
+    },
+    {
+      "path": "docs/ui-divergences.md",
+      "why": "A workshop analysis or experiment note, not needed to run or continue Harbour."
+    },
+    {
+      "path": "docs/ui-improvement-strategy.md",
+      "why": "A workshop analysis or experiment note, not needed to run or continue Harbour."
+    },
+    {
+      "path": "docs/v1.md",
+      "why": "An essay on the Library shelf (lib/library-metadata.js LISTED_DOCS); held back until John clears it (decided 6 Dec, LIN-4609)."
+    },
+    {
+      "path": "docs/view-tiers.md",
+      "why": "A workshop analysis or experiment note, not needed to run or continue Harbour."
+    },
+    {
+      "path": "experiments/",
+      "why": "Experiment records and pinned historical copies (LIN-1687 Out: the experiments; finding-b9d9cca5)."
+    },
+    {
+      "path": "plans/",
+      "why": "Early design notes (team filter, multi-workspace, swim view) superseded by the code and docs/architecture/."
+    },
+    {
+      "path": "scripts/audit-prompts.js",
+      "why": "A one-off prompt audit script; nothing imports or runs it."
+    },
+    {
+      "path": "scripts/cost-replay.mjs",
+      "why": "Records the cost-replay goldens from the workshop's data; the shipped tests read the committed goldens."
+    },
+    {
+      "path": "scripts/drop-brief-recap-caches.mjs",
+      "why": "A one-off production collection drop already run on harbour.cat; the logic is lib/drop-brief-recap-caches.js."
+    },
+    {
+      "path": "scripts/drop-shares-collection.mjs",
+      "why": "A one-off production collection drop already run on harbour.cat; the logic is lib/drop-shares-collection.js."
+    },
+    {
+      "path": "scripts/drop-task-snapshots-collection.mjs",
+      "why": "A one-off production collection drop already run on harbour.cat; the logic is lib/drop-task-snapshots-collection.js."
+    },
+    {
+      "path": "scripts/dry-run-owner-backfill.mjs",
+      "why": "Workshop-only dry run of the owner backfill (P2, LIN-4751)."
+    },
+    {
+      "path": "scripts/eval-completeness-check.mjs",
+      "why": "A paid-model eval harness run by hand against OpenRouter; no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/eval-horizontal-obligations.mjs",
+      "why": "A paid-model eval harness run by hand against OpenRouter; no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/eval-plan-review-verdict.mjs",
+      "why": "A paid-model eval harness run by hand against OpenRouter; no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/eval-recommend-baseline.mjs",
+      "why": "A paid-model eval harness run by hand against OpenRouter; no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/eval-research-routing.mjs",
+      "why": "A paid-model eval harness run by hand against OpenRouter; no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/eval-review-closeout.mjs",
+      "why": "A paid-model eval harness run by hand against OpenRouter; no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/eval/README.md",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/assessment-scaffold-findings.md",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/assessment-scaffold-out/",
+      "why": "Recorded eval inputs and outputs (captured tracker text and model replies); out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/build-har697-red.mjs",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/build-large-dense-fixtures.mjs",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/build-recommend-fixtures.mjs",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/build-routing-fixtures.mjs",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/build-widened-routing-fixtures.mjs",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/fetch-proxy-tasks.mjs",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/fixtures-widened/",
+      "why": "Recorded eval inputs and outputs (captured tracker text and model replies); out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/fixtures/",
+      "why": "The eval fixtures: captured tracker text (LIN-1687 Out: the eval fixtures)."
+    },
+    {
+      "path": "scripts/eval/har-697-divergence-findings.md",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/horizontal-obligations-results.md",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/jev-progress-README.md",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/jev-progress-analyze.mjs",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/jev-progress-eval.mjs",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/jev-progress-out/",
+      "why": "Recorded eval inputs and outputs (captured tracker text and model replies); out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/jev-progress.test.mjs",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/jev-routing-README.md",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/jev-routing-corpus.json",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/jev-routing-criteria.mjs",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/jev-routing-eval.mjs",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/jev-routing-out/",
+      "why": "Recorded eval inputs and outputs (captured tracker text and model replies); out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/jev-routing-state.mjs",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/jev-routing-state.test.mjs",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/jev-spike-out/",
+      "why": "Recorded eval inputs and outputs (captured tracker text and model replies); out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/jev-spike.mjs",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/lin-260-results.md",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/lin-263-findings.md",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/lin-263-model-benchmark-plan.md",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/lin-263-spike-out/",
+      "why": "Recorded eval inputs and outputs (captured tracker text and model replies); out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/lin-263-spike-results.md",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/lin-263-spike2-out/",
+      "why": "Recorded eval inputs and outputs (captured tracker text and model replies); out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/lin-263-spike2-results.md",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/lin-263-spike3-out/",
+      "why": "Recorded eval inputs and outputs (captured tracker text and model replies); out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/lin-263-spike3-results.md",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/lin-263-spike4-out/",
+      "why": "Recorded eval inputs and outputs (captured tracker text and model replies); out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/lin-263-spike4-results.md",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/lin-263-spike5-out/",
+      "why": "Recorded eval inputs and outputs (captured tracker text and model replies); out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/lin-263-spike5-results.md",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/lin-263-spike5c.mjs",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/lin-3309-pass-bar/",
+      "why": "Recorded eval inputs and outputs (captured tracker text and model replies); out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/lin-3372-selector-context/",
+      "why": "Recorded eval inputs and outputs (captured tracker text and model replies); out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/meta-prompt.baseline.txt",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/meta-prompt.candidate.txt",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/recommend-baseline.md",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/recommend-baseline/",
+      "why": "Recorded eval inputs and outputs (captured tracker text and model replies); out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/regen-baseline.mjs",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/eval/regen-stage-router-snapshots.mjs",
+      "why": "Eval research (a harness, a fixture builder or its results) run by hand; out with the eval fixtures (LIN-1687 Out)."
+    },
+    {
+      "path": "scripts/expire-ownerless-dispatch-tokens.mjs",
+      "why": "A one-off production pass already run on harbour.cat; the logic and its test are lib/expire-ownerless-dispatch-tokens.js."
+    },
+    {
+      "path": "scripts/export/denylist.json",
+      "why": "The rules engine's data (nickname, account ids, handle): workshop-only, never staged or locked; the export refuses if it reaches the stage."
+    },
+    {
+      "path": "scripts/export/in.lock",
+      "why": "The reviewed list of what ships, read from the workshop at release; not part of the release."
+    },
+    {
+      "path": "scripts/export/manifest.json",
+      "why": "This manifest: it describes the private workshop tree, so it stays there."
+    },
+    {
+      "path": "scripts/figure-contact-sheet.mjs",
+      "why": "Renders paper figures into a contact sheet for the workshop's papers."
+    },
+    {
+      "path": "scripts/lin-4519-window-readings.mjs",
+      "why": "A one-off LIN-4519 measurement over the workshop's records."
+    },
+    {
+      "path": "scripts/lin4178-founder-timing.mjs",
+      "why": "A one-off LIN-4178 timing measurement over the workshop's history."
+    },
+    {
+      "path": "scripts/owner-backfill-mongo-smoke.test.mjs",
+      "why": "Real-Mongo test of the workshop-only backfill (P2, LIN-4751); holds the pinned ids."
+    },
+    {
+      "path": "scripts/owner-backfill-script.test.mjs",
+      "why": "Tests of the workshop-only backfill scripts (P2, LIN-4751); holds the pinned ids."
+    },
+    {
+      "path": "scripts/owner-backfill.js",
+      "why": "The owner backfill, workshop-only (P2, LIN-4751): it holds John's Harbour account and Linear user ids."
+    },
+    {
+      "path": "scripts/owner-backfill.test.mjs",
+      "why": "Tests of the workshop-only owner backfill (P2, LIN-4751); holds the pinned ids."
+    },
+    {
+      "path": "scripts/prompt-template-change-log.md",
+      "why": "The workshop's append-only log of prompt-template changes and their eval runs."
+    },
+    {
+      "path": "scripts/proxy-decomposition-tables.mjs",
+      "why": "Builds tables for a workshop paper from the live proxy."
+    },
+    {
+      "path": "scripts/purge-plaintext-credentials.mjs",
+      "why": "A one-off production purge already run on harbour.cat; the logic is lib/credential-purge.js."
+    },
+    {
+      "path": "scripts/repair-account-merge-lin2233.js",
+      "why": "A one-off LIN-2233 repair holding the Harbour account id (finding-c0d7671f)."
+    },
+    {
+      "path": "scripts/review-consumption-recompute.mjs",
+      "why": "Recomputes a workshop paper's review-consumption figures."
+    },
+    {
+      "path": "scripts/run-owner-backfill.mjs",
+      "why": "Workshop-only erasure recovery for the owner backfill (P2, LIN-4751)."
+    },
+    {
+      "path": "scripts/steady-base-carry.mjs",
+      "why": "Measures for the steady-base paper (docs/papers/harbour/, held back); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/steady-base-check.mjs",
+      "why": "Measures for the steady-base paper (docs/papers/harbour/, held back); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/steady-base-churn.mjs",
+      "why": "Measures for the steady-base paper (docs/papers/harbour/, held back); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/steady-base-code.mjs",
+      "why": "Measures for the steady-base paper (docs/papers/harbour/, held back); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/steady-base-growth.mjs",
+      "why": "Measures for the steady-base paper (docs/papers/harbour/, held back); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/steady-base-provenance.mjs",
+      "why": "Measures for the steady-base paper (docs/papers/harbour/, held back); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/steady-base-render-history.mjs",
+      "why": "Measures for the steady-base paper (docs/papers/harbour/, held back); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/steady-base-render.mjs",
+      "why": "Measures for the steady-base paper (docs/papers/harbour/, held back); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/steady-base-rules-recompute.mjs",
+      "why": "Measures for the steady-base paper (docs/papers/harbour/, held back); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/steady-base-tracker.mjs",
+      "why": "Measures for the steady-base paper (docs/papers/harbour/, held back); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-capacity-analyse.mjs",
+      "why": "Research script for the capacity survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-capacity-fetch.mjs",
+      "why": "Research script for the capacity survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-capacity-figures.mjs",
+      "why": "Research script for the capacity survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-check-10-rows-analyse.cjs",
+      "why": "Research script for the check survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-check-10-rows.mjs",
+      "why": "Research script for the check survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-check-11.mjs",
+      "why": "Research script for the check survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-check-12.mjs",
+      "why": "Research script for the check survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-check-13.mjs",
+      "why": "Research script for the check survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-check-3.mjs",
+      "why": "Research script for the check survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-check-4-doubling.mjs",
+      "why": "Research script for the check survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-check-4-model.mjs",
+      "why": "Research script for the check survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-check-4-proportional.mjs",
+      "why": "Research script for the check survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-check-5-flakes.mjs",
+      "why": "Research script for the check survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-check-5-wake.mjs",
+      "why": "Research script for the check survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-check-6-codes.mjs",
+      "why": "Research script for the check survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-check-6-sample.mjs",
+      "why": "Research script for the check survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-check-6.mjs",
+      "why": "Research script for the check survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-check-7-held.mjs",
+      "why": "Research script for the check survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-check-7-judgement.mjs",
+      "why": "Research script for the check survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-check-8-context.mjs",
+      "why": "Research script for the check survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-check-8-overlap.mjs",
+      "why": "Research script for the check survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-check-9-landing.mjs",
+      "why": "Research script for the check survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-check-9.mjs",
+      "why": "Research script for the check survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-context-analyse.mjs",
+      "why": "Research script for the context survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-context-extract.mjs",
+      "why": "Survey research script with a personal home path (finding-1f33d46e)."
+    },
+    {
+      "path": "scripts/survey-context-figures.mjs",
+      "why": "Research script for the context survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-context-finder.mjs",
+      "why": "Research script for the context survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-costmix-analyse.mjs",
+      "why": "Research script for the costmix survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-costmix-classes.mjs",
+      "why": "Research script for the costmix survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-costmix-figures.mjs",
+      "why": "Research script for the costmix survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-costmix-tokens.mjs",
+      "why": "Research script for the costmix survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-doubling-analyse.mjs",
+      "why": "Research script for the doubling survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-doubling-figures.mjs",
+      "why": "Research script for the doubling survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-doubling-git.mjs",
+      "why": "Research script for the doubling survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-doubling-runner.mjs",
+      "why": "Research script for the doubling survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-doubling-transcripts.mjs",
+      "why": "Research script for the doubling survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-effort-analyse.mjs",
+      "why": "Research script for the effort survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-effort-fetch.mjs",
+      "why": "Research script for the effort survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-effort-fleet.mjs",
+      "why": "Research script for the effort survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-effort-git.mjs",
+      "why": "Research script for the effort survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-effort-render.mjs",
+      "why": "Research script for the effort survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-effort-runner.mjs",
+      "why": "Research script for the effort survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-flakes-analyse.mjs",
+      "why": "Research script for the flakes survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-flakes-ci-fetch.mjs",
+      "why": "Research script for the flakes survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-flakes-figures.mjs",
+      "why": "Research script for the flakes survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-flakes-green-sample.mjs",
+      "why": "Research script for the flakes survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-flakes-spec-source.mjs",
+      "why": "Research script for the flakes survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-growth-chart.mjs",
+      "why": "Research script for the growth survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-growth-ci.mjs",
+      "why": "Research script for the growth survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-growth-fleet.mjs",
+      "why": "Research script for the growth survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-growth-git.mjs",
+      "why": "Research script for the growth survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-growth-tracker.mjs",
+      "why": "Research script for the growth survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-halving-chart.mjs",
+      "why": "Research script for the halving survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-halving-git.mjs",
+      "why": "Research script for the halving survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-halving.mjs",
+      "why": "Research script for the halving.mjs survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-held-analyse.mjs",
+      "why": "Research script for the held survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-held-codes.mjs",
+      "why": "Research script for the held survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-held-extract.mjs",
+      "why": "Research script for the held survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-held-failures.mjs",
+      "why": "Research script for the held survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-held-figures.mjs",
+      "why": "Research script for the held survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-held-sample.mjs",
+      "why": "Research script for the held survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-hides-analyse.mjs",
+      "why": "Research script for the hides survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-hides-code-waits.mjs",
+      "why": "Research script for the hides survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-hides-detect-runner.mjs",
+      "why": "Survey research script with a personal home path (finding-1f33d46e)."
+    },
+    {
+      "path": "scripts/survey-hides-detect-sessions.mjs",
+      "why": "Survey research script with a personal home path (finding-1f33d46e)."
+    },
+    {
+      "path": "scripts/survey-hides-figures.mjs",
+      "why": "Research script for the hides survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-hides-periodicals.mjs",
+      "why": "Research script for the hides survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-hides-prompts.mjs",
+      "why": "Research script for the hides survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-hides-register.mjs",
+      "why": "Research script for the hides survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-hides-tracker.mjs",
+      "why": "Research script for the hides survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-hides-transcripts.mjs",
+      "why": "Research script for the hides survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-judgement-analyse.mjs",
+      "why": "Research script for the judgement survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-judgement-ci.mjs",
+      "why": "Research script for the judgement survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-judgement-codebook.md",
+      "why": "Research script for the judgement survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-judgement-codes.mjs",
+      "why": "Research script for the judgement survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-judgement-digests.mjs",
+      "why": "Research script for the judgement survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-judgement-fetch.mjs",
+      "why": "Research script for the judgement survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-judgement-figures.mjs",
+      "why": "Research script for the judgement survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-judgement-sample.mjs",
+      "why": "Research script for the judgement survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-kinds-analyse.mjs",
+      "why": "Research script for the kinds survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-kinds-fidelity.mjs",
+      "why": "Research script for the kinds survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-kinds-figures.mjs",
+      "why": "Research script for the kinds survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-kinds-transcripts.mjs",
+      "why": "Research script for the kinds survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-kinds-verdicts.mjs",
+      "why": "Research script for the kinds survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-landing-accretion.mjs",
+      "why": "Research script for the landing survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-landing-charge.mjs",
+      "why": "Research script for the landing survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-landing-figures.mjs",
+      "why": "Research script for the landing survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-landing-halfdone.mjs",
+      "why": "Research script for the landing survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-landing-history.mjs",
+      "why": "Research script for the landing survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-landing-trials.mjs",
+      "why": "Research script for the landing survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-menu-analyse.mjs",
+      "why": "Research script for the menu survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-menu-figures.mjs",
+      "why": "Research script for the menu survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-model-analyse.mjs",
+      "why": "Research script for the model survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-model-cost-fetch.mjs",
+      "why": "Research script for the model survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-model-figures.mjs",
+      "why": "Research script for the model survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-model-git.mjs",
+      "why": "Research script for the model survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-model-runner.mjs",
+      "why": "Research script for the model survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-overlap-analyse.mjs",
+      "why": "Research script for the overlap survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-overlap-codes.mjs",
+      "why": "Research script for the overlap survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-overlap-digests.mjs",
+      "why": "Research script for the overlap survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-overlap-fetch.mjs",
+      "why": "Survey fetch script holding the LinearViewer team id (finding-1f33d46e)."
+    },
+    {
+      "path": "scripts/survey-overlap-figures.mjs",
+      "why": "Research script for the overlap survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-overlap-lib.mjs",
+      "why": "Research script for the overlap survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-overlap-select.mjs",
+      "why": "Research script for the overlap survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-overlap-transcripts.mjs",
+      "why": "Research script for the overlap survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-proportional-backtest.mjs",
+      "why": "Research script for the proportional survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-proportional-chart.mjs",
+      "why": "Research script for the proportional survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-proportional-classifiers.mjs",
+      "why": "Research script for the proportional survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-proportional-codes.mjs",
+      "why": "Research script for the proportional survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-proportional-digests.mjs",
+      "why": "Research script for the proportional survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-proportional-fetch.mjs",
+      "why": "Research script for the proportional survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-proportional-tokens.mjs",
+      "why": "Research script for the proportional survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-protoconcepts-dollars.mjs",
+      "why": "Research script for the protoconcepts survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-protoconcepts-figures.mjs",
+      "why": "Research script for the protoconcepts survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-protoconcepts-harbour.mjs",
+      "why": "Research script for the protoconcepts survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-protoconcepts-lighthouse.mjs",
+      "why": "Research script for the protoconcepts survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-reliability-figures.mjs",
+      "why": "Research script for the reliability survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-reliability-git.mjs",
+      "why": "Research script for the reliability survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-reliability-github.mjs",
+      "why": "Research script for the reliability survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-reliability-tracker.mjs",
+      "why": "Survey fetch script holding the LinearViewer team id (finding-1f33d46e)."
+    },
+    {
+      "path": "scripts/survey-reliability.mjs",
+      "why": "Research script for the reliability.mjs survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-repeats-analyse.mjs",
+      "why": "Research script for the repeats survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-repeats-census.mjs",
+      "why": "Research script for the repeats survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-repeats-codes.mjs",
+      "why": "Research script for the repeats survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-repeats-digests.mjs",
+      "why": "Research script for the repeats survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-repeats-fetch.mjs",
+      "why": "Survey fetch script holding the LinearViewer team id (finding-1f33d46e)."
+    },
+    {
+      "path": "scripts/survey-repeats-figures.mjs",
+      "why": "Research script for the repeats survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-repeats-sample.mjs",
+      "why": "Research script for the repeats survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-replay-analyse.mjs",
+      "why": "Research script for the replay survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-replay-chores.mjs",
+      "why": "Research script for the replay survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-replay-cost.mjs",
+      "why": "Research script for the replay survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-replay-emit.mjs",
+      "why": "Research script for the replay survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-replay-fences.mjs",
+      "why": "Research script for the replay survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-replay-figures.mjs",
+      "why": "Research script for the replay survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-replay-prepare.mjs",
+      "why": "Research script for the replay survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-replay-select.mjs",
+      "why": "Research script for the replay survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-replay-tests.mjs",
+      "why": "Research script for the replay survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-rules-analyse.mjs",
+      "why": "Research script for the rules survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-rules-census.mjs",
+      "why": "Research script for the rules survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-rules-codes.mjs",
+      "why": "Research script for the rules survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-rules-fetch.mjs",
+      "why": "Survey fetch script holding the LinearViewer team id (finding-1f33d46e)."
+    },
+    {
+      "path": "scripts/survey-rules-timeline.mjs",
+      "why": "Research script for the rules survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-scorecard.mjs",
+      "why": "Research script for the scorecard.mjs survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-supervise-analyse.mjs",
+      "why": "Research script for the supervise survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-supervise-classify.mjs",
+      "why": "Research script for the supervise survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-supervise-extract.mjs",
+      "why": "Research script for the supervise survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-supervise-failures.mjs",
+      "why": "Research script for the supervise survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-supervise-pps.mjs",
+      "why": "Research script for the supervise survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-supervise-render.mjs",
+      "why": "Research script for the supervise survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-supervise-sample.mjs",
+      "why": "Research script for the supervise survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-tests-analyse.mjs",
+      "why": "Research script for the tests survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-tests-ci-classify.mjs",
+      "why": "Research script for the tests survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-tests-ci-fetch.mjs",
+      "why": "Research script for the tests survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-tests-ci-runs.mjs",
+      "why": "Research script for the tests survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-tests-figures.mjs",
+      "why": "Research script for the tests survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-tests-friction-git.mjs",
+      "why": "Research script for the tests survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-tests-friction-proxy.mjs",
+      "why": "Research script for the tests survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-tests-friction-tickets.mjs",
+      "why": "Research script for the tests survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-tests-local.mjs",
+      "why": "Research script for the tests survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-tests-reporter.mjs",
+      "why": "Research script for the tests survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-tests-shape.mjs",
+      "why": "Research script for the tests survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-tests-timing.mjs",
+      "why": "Research script for the tests survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-wake-analyse.mjs",
+      "why": "Research script for the wake survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-wake-extract.mjs",
+      "why": "Research script for the wake survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/survey-wake-figures.mjs",
+      "why": "Research script for the wake survey (docs/plans/survey/, out); no shipped file imports or runs it."
+    },
+    {
+      "path": "scripts/wall-clock-summary.mjs",
+      "why": "A workshop measurement CLI over the workshop's runs; the logic is lib/wall-clock-summary.js."
+    },
+    {
+      "path": "tests/e2e/workshop/",
+      "why": "Workshop-only e2e specs (LIN-4761, finding-750776a0 / finding-f1ba6ad6)."
+    },
+    {
+      "path": "tests/screenshots/",
+      "why": "Captured screenshots no shipped test compares against; images can show real account names (plan-4c992e32 item 6)."
+    },
+    {
+      "path": "tests/unit/export-checks.test.js",
+      "why": "Tests of the export tool, which only runs in the workshop; withheld from releases (plan-4c992e32 P3)."
+    },
+    {
+      "path": "tests/unit/export-cli.test.js",
+      "why": "Tests of the export tool, which only runs in the workshop; withheld from releases (plan-4c992e32 P3)."
+    },
+    {
+      "path": "tests/unit/export-lock.test.js",
+      "why": "Tests of the export tool, which only runs in the workshop; withheld from releases (plan-4c992e32 P3)."
+    },
+    {
+      "path": "tests/unit/export-manifest.test.js",
+      "why": "Tests of the export tool, which only runs in the workshop; withheld from releases (plan-4c992e32 P3)."
+    },
+    {
+      "path": "tests/unit/export-real-manifest.test.js",
+      "why": "Tests of the export tool, which only runs in the workshop; withheld from releases (plan-4c992e32 P3)."
+    },
+    {
+      "path": "tests/unit/export-release.test.js",
+      "why": "Tests of the export tool, which only runs in the workshop; withheld from releases (plan-4c992e32 P3)."
+    },
+    {
+      "path": "tests/unit/export-rules.test.js",
+      "why": "Tests of the export tool, which only runs in the workshop; withheld from releases (plan-4c992e32 P3)."
+    },
+    {
+      "path": "tests/unit/export-secrets.test.js",
+      "why": "Tests of the export tool, which only runs in the workshop; withheld from releases (plan-4c992e32 P3)."
+    },
+    {
+      "path": "tests/unit/export-staging.test.js",
+      "why": "Tests of the export tool, which only runs in the workshop; withheld from releases (plan-4c992e32 P3)."
+    },
+    {
+      "path": "tests/unit/export-tests-gate.test.js",
+      "why": "Tests of the export tool, which only runs in the workshop; withheld from releases (plan-4c992e32 P3)."
+    },
+    {
+      "path": "tests/unit/helpers/export-workshop.js",
+      "why": "The export tests' fixture workshop; only the withheld tests/unit/export-*.test.js import it."
+    },
+    {
+      "path": "tests/unit/repair-account-merge-lin2233.test.js",
+      "why": "Tests scripts/repair-account-merge-lin2233.js, which is out (it holds the Harbour account id; finding-c0d7671f)."
+    },
+    {
+      "path": "tests/unit/workshop/",
+      "why": "Workshop-only tests that read private notes (LIN-4761, finding-750776a0 / finding-f1ba6ad6)."
+    }
+  ],
+  "papers": [],
+  "exceptions": [
+    {
+      "path": "tests/unit/consumer-heartbeat.test.js",
+      "rule": "personal-path",
+      "literal": "/Users/jk/",
+      "why": "A deliberate input: the heartbeat's privacy allowlist must refuse a home path smuggled into a field (LIN-1952)."
+    },
+    {
+      "path": "tests/unit/runner-kit-broker.test.js",
+      "rule": "personal-path",
+      "literal": "/Users/someone/",
+      "why": "A deliberate input: the default socket path is built under a given home and must stay under macOS's sun_path limit."
+    },
+    {
+      "path": "tests/unit/transcript-spend.test.js",
+      "rule": "personal-path",
+      "literal": "/Users/work/",
+      "why": "A deliberate input: normalizeRepoPath strips a home-directory transcript prefix down to the repo path."
+    },
+    {
+      "path": "tests/unit/secret-scan.test.js",
+      "rule": "personal-path",
+      "literal": "/home/ops/",
+      "why": "A deliberate input: a path segment holding a placeholder word must not suppress a secret hit (PR3-B1)."
+    }
+  ],
+  "release": {
+    "name": "John Kershaw",
+    "email": "2013659+JKershaw@users.noreply.github.com"
+  }
+}
