@@ -12,11 +12,18 @@
 // (the LIN-4609 decision that cleared it) and every figure it uses. Pinned paths (item 5): an `out`
 // entry may carry `pinned` (a note naming the ticket that holds it, e.g. dispatcher/ for LIN-4723);
 // no `in` entry or paper may overlap a pinned path in either direction.
+//
+// The release identity (LIN-4753, item 9): an optional `release` object, `{ name, email }`, the
+// fixed name and GitHub noreply address every release commit and tag carry. A manifest without it
+// stages; a release refuses without it (release.mjs). When present its shape is strict.
 import { HELD_ROOTS, MANIFEST_PATH } from './paths.mjs';
 import { RULES, refuse } from './refusal.mjs';
 import { CONTENT_RULES } from './rules.mjs';
 
-export const TOP_LEVEL_KEYS = new Set(['in', 'out', 'exceptions', 'papers']);
+export const TOP_LEVEL_KEYS = new Set(['in', 'out', 'exceptions', 'papers', 'release']);
+export const RELEASE_KEYS = ['name', 'email'];
+// A GitHub noreply address: `<login>@users.noreply.github.com`, or the newer `<id>+<login>@…`.
+export const NOREPLY_EMAIL = /^(?:\d+\+)?[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})@users\.noreply\.github\.com$/;
 export const ENTRY_KEYS = { in: new Set(['path', 'why']), out: new Set(['path', 'why', 'pinned']) };
 export const PAPER_KEYS = new Set(['path', 'figures', 'cleared-by', 'why']);
 export const EXCEPTION_KEYS = ['path', 'rule', 'literal', 'why'];
@@ -79,7 +86,7 @@ export function validateManifest(manifest) {
       }
     });
   }
-  refusals.push(...validateExceptions(manifest.exceptions));
+  refusals.push(...validateExceptions(manifest.exceptions), ...validateRelease(manifest.release));
   if (Array.isArray(manifest.in) && Array.isArray(manifest.out)) {
     const wellFormed = e => e && typeof e === 'object' && typeof e.path === 'string';
     const shaped = { ...manifest, in: manifest.in.filter(wellFormed), out: manifest.out.filter(wellFormed) };
@@ -121,6 +128,25 @@ export function validateExceptions(exceptions) {
     if (seen.has(key)) at('the same path, rule and literal are already excepted');
     seen.add(key);
   });
+  return refusals;
+}
+
+/**
+ * The release identity is optional: `{ name, email }`, a one-line name with no `<` or `>` (it is
+ * written into `Name <email>`), and a GitHub noreply address, so no real address ever ships.
+ */
+export function validateRelease(release) {
+  if (release === undefined) return [];
+  const at = message => refuse(RULES.MANIFEST, MANIFEST_PATH, `release: ${message}`);
+  if (release === null || typeof release !== 'object' || Array.isArray(release)) return [at('must be an object with name and email')];
+  const refusals = [];
+  for (const key of Object.keys(release)) if (!RELEASE_KEYS.includes(key)) refusals.push(at(`unknown key "${key}"`));
+  const { name, email } = release;
+  if (typeof name !== 'string' || name.trim() === '' || name !== name.trim()) refusals.push(at('needs a name with no leading or trailing space'));
+  else if (/[<>\r\n]/.test(name)) refusals.push(at('name must be one line with no < or >'));
+  if (typeof email !== 'string' || !NOREPLY_EMAIL.test(email)) {
+    refusals.push(at('email must be a GitHub noreply address (<login>@users.noreply.github.com or <id>+<login>@users.noreply.github.com)'));
+  }
   return refusals;
 }
 
