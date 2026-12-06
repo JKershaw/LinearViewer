@@ -3761,8 +3761,8 @@ registerKeyStateHolders(keyState, {
 });
 const taskPageLoader = createTaskPageLoader({ dispatchStore: dispatchQueueStore, agentStatusStore, readRunEvidence, prStateStore, installationTokenFor, closeOutEventsStore, recordsStore, enrichLoop, deriveRunWaiting, taskFacts: { read: taskFacts.read }, gatherTaskStates, readTaskTimeline })
 // LIN-3833 / LIN-4016: Home's row states, assembled once for all three Home routes (lib/home-row-states.js): one lean
-// loop read for the workspace, grouped by task. A viewer who sees no sessions (copy-first, no `runControls`) reads
-// nothing and gets the tracker words alone. The states cover the Recent and project rows too, so a subtask that needs
+// loop read for the workspace, grouped by task. A viewer who is not the owner reads nothing and gets the tracker
+// words alone; the owner reads the questions (Waiting on you, LIN-4735), and run state only with `runControls`. The states cover the Recent and project rows too, so a subtask that needs
 // you is named on any opened row; In Progress's own states win for a task in both. `null` on a store failure, and each
 // caller falls back to plain rows, so a store hiccup never breaks the page.
 // LIN-4242: the Waiting on you reduction, shared by Home's page (above) and the live fragment route below.
@@ -4331,7 +4331,7 @@ app.get('/workspace/:urlKey/api/home-rows', workspaceFromUrl, async (req, res) =
     });
     const { showSource } = fetched;
     const states = homeStates?.states ?? new Map();
-    // LIN-4114: the same Waiting set the page's view was built with; rows are read only for a viewer with run controls.
+    // LIN-4114: the same Waiting set the page's view was built with; it is read only for the owner (LIN-4735), run state only with run controls.
     const rows = homeRowsFor({ kind, projectId, parentId, offset, trees, inProgressTrees, recentActivityTrees, orderedCards, states, topTaskId, rulingRows: homeStates?.rulingRows ?? [] });
     const urlKey = workspace.urlKey;
     const ctx = homeRowsContext({ workspace, urlKey, featureFlags, rowStates: states, showSource });
@@ -4353,7 +4353,7 @@ app.get('/workspace/:urlKey/api/home-rows', workspaceFromUrl, async (req, res) =
   }
 });
 
-// LIN-4242: the live Waiting on you fragment. Owner only, by the page's own predicate (`featureFlags.runControls === true`):
+// LIN-4242: the live Waiting on you fragment. Owner only, by the page's own predicate (`featureFlags.owner === true`, LIN-4735):
 // anyone else gets a 403 and no card text. It draws the section the page draws, over the same reduction (`waitingStanding`),
 // and answers `{ html, count }` only. The client reads each key from the markup (a card's question id), so no keys here.
 // Titles come from the held task facts when warm, so a card a refresh adds reads as the page reads it.
@@ -4361,7 +4361,7 @@ app.get('/workspace/:urlKey/api/home-waiting', workspaceFromUrl, async (req, res
   const workspace = req.workspace;
   try {
     const featureFlags = await requestFeatureFlags(req);
-    if (featureFlags.runControls !== true) return jsonError(res, 403, 'Waiting on you is for the workspace owner');
+    if (featureFlags.owner !== true) return jsonError(res, 403, 'Waiting on you is for the workspace owner');
     // LIN-4549: each question's task title comes from the held issue set when it is warm (a read, no provider call); a cold set
     // leaves the card its identifier alone.
     const titlesOf = titlesFromHeld(taskFacts.read(workspace.urlKey));

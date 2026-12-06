@@ -174,7 +174,7 @@ describe('render-run: tasks + overview', () => {
 
   // LIN-4564: the way back is the frame's (the run page is drilled in under Runs), and Runs is the one lit rail item.
   test('the way back targets the workspace observation feed, and Runs is lit', () => {
-    const html = renderRunPage({ run: fixtureSession(), urlKey: 'ws-a' }, { featureFlags: { runControls: true } });
+    const html = renderRunPage({ run: fixtureSession(), urlKey: 'ws-a' }, { featureFlags: { owner: true, runControls: true } });
     assert.match(html, /class="frame-back" href="\/workspace\/ws-a\/observation" data-testid="frame-back">← Runs</);
     assert.doesNotMatch(html, /data-testid="session-back"/, 'one way back, not two');
     assert.deepEqual([...html.matchAll(/data-place="([^"]+)" aria-current="([^"]+)"/g)].map(m => [m[1], m[2]]), [['runs', 'true']]);
@@ -447,7 +447,7 @@ describe('render-run: reply surface (LIN-1004; LIN-1163 removed the page-level b
 
 describe('render-run: not-found body', () => {
   test('a null session renders a 404 body, not a crash', () => {
-    const html = renderRunPage({ run: null, runId: 'nope', urlKey: 'ws-a' }, { featureFlags: { runControls: true } });
+    const html = renderRunPage({ run: null, runId: 'nope', urlKey: 'ws-a' }, { featureFlags: { owner: true, runControls: true } });
     assert.match(html, /data-testid="session-not-found"/);
     assert.match(html, /<h1>Run not found<\/h1>/);
     // Still has the way back so the user can return to the feed (LIN-4564: the frame's "← Runs").

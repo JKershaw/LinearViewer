@@ -84,7 +84,7 @@ test('the empty state replaces activity, funnel and kinds; stored stays', () => 
 
 // LIN-4565 (LIN-4342 piece 4): the page sits in the frame as the place KPIs.
 test('the rail marks KPIs for the owner with run controls, the one marked item', () => {
-  const html = render(stats(), { featureFlags: { runControls: true } });
+  const html = render(stats(), { featureFlags: { owner: true, runControls: true } });
   assert.match(html, /data-testid="rail-place-kpis" data-place="kpis" aria-current="page"/);
   assert.equal((html.match(/class="frame-rail__item[^"]*"[^>]*aria-current=/g) || []).length, 1, 'exactly one rail item is marked');
   assert.doesNotMatch(html, /data-testid="frame-back"/, 'a place has no way back');

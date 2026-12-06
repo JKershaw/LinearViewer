@@ -89,11 +89,22 @@ test.describe('Ambient rulings nav badge (LIN-1728 Phase 3)', () => {
     expect(body.workspaces.map(w => w.urlKey)).toContain(URL_KEY);
   });
 
-  test('absent when the workspace has no way to run (LIN-3849)', async ({ page }) => {
+  // LIN-4735: the badge sits beside the owner's Home item, key or not; a member has none.
+  test('drawn for the owner when the workspace has no way to run', async ({ page }) => {
     await page.goto(`/test/set-session?urlKey=${URL_KEY}&runnerKey=0`);
     await page.goto(`/workspace/${URL_KEY}/`);
     await page.waitForLoadState('networkidle');
+    await expect(page.locator(SELECTORS.nav.railQuestions)).toBeAttached();
+  });
+
+  test('absent for a member (not the owner)', async ({ page }) => {
+    await page.goto(`/test/set-session?urlKey=${URL_KEY}&runnerKey=0`);
+    const own = await page.request.get(`/test/set-workspace-ownership?urlKey=${encodeURIComponent(URL_KEY)}&state=foreign`);
+    expect(own.ok()).toBe(true);
+    await page.goto(`/workspace/${URL_KEY}/`);
+    await page.waitForLoadState('networkidle');
     await expect(page.locator('[data-rulings-badge]')).toHaveCount(0);
+    await page.request.get(`/test/set-workspace-ownership?urlKey=${encodeURIComponent(URL_KEY)}&state=owner`);
   });
 
   test('LIN-1728 review F7: the badge actually initializes and updates on the Observation page itself', async ({ page }) => {

@@ -7,7 +7,8 @@ import { SELECTORS } from '../helpers.js';
 // Pieces 2 to 6 moved every page onto the frame (lib/components/frame.js) and piece 7 deleted the bar, so each case is
 // read on the rail now, the person's places in their groups from lib/places.js, or retired with what it tested:
 //   - the view links and their gates → the rail's places for the owner, a new user and a member (the reach change the
-//     parent plan states: a member no longer sees Runs, KPIs, Prompts or Connect an agent in the rail; the pages work);
+//     parent plan states: a member no longer sees Runs, KPIs, Prompts or Connect an agent in the rail; the pages work).
+//     LIN-4735: the owner's rail has one shape, key or not: a new user sees what an owner with a runner sees;
 //   - the 44px tap targets and "reachable at 390 without scrolling" → the drawer behind ☰ in the phone band;
 //   - the actions' order → the rail's counts (questions beside Home, queued on Dispatch) and its foot;
 //   - the sticky pin and its clearance → the rail at 1280 and the band at 390, whose height `--nav-sticky-h` is;
@@ -32,16 +33,17 @@ test.describe('The rail\'s places (LIN-978, LIN-3849, LIN-1247 → LIN-4342)', (
       await page.goto(`/workspace/${localWorkerUrlKey}/${path}`);
       // Live is on for an owner with a runner (its flag is an opt-out, lib/run-controls.js liveConsoleOn).
       expect(await railKeys(page), path).toEqual(['home', 'backlog', 'notes', 'live', 'runs', 'swipe', 'swim', 'roadmap', 'dispatch', 'connect', 'kpis', 'prompts', 'settings']);
-      await expect(page.locator(SELECTORS.nav.railSetup), `${path}: no Set up once a key is live (LIN-4697)`).toHaveCount(0);
+      // LIN-4735: the Set up group stays once a key is live (it used to go), after Tools and above Settings.
+      await expect(page.locator(SELECTORS.nav.railSetup), `${path}: Set up stays once a key is live (LIN-4735)`).toBeVisible();
     }
     // The old footer's cross-view links never came back: the footer is the same everywhere and names no place.
     await expect(page.locator(SELECTORS.nav.footer).locator('[data-place]')).toHaveCount(0);
   });
 
-  test('a new user without a runner: no Watch or Tools, and no flagged place without its flag', async ({ page, seedLocal, localWorkerUrlKey }) => {
+  test('a new user without a runner: the same places as the owner with one (LIN-4735), and no flagged place without its flag', async ({ page, seedLocal, localWorkerUrlKey }) => {
     await seedLocal(swimLocalSeed, { features: {}, runnerKey: false });
     await page.goto(`/workspace/${localWorkerUrlKey}/project`);
-    expect(await railKeys(page)).toEqual(['home', 'backlog', 'swipe', 'swim', 'settings']);
+    expect(await railKeys(page)).toEqual(['home', 'backlog', 'notes', 'live', 'runs', 'swipe', 'swim', 'dispatch', 'connect', 'kpis', 'prompts', 'settings']);
     // LIN-4697: the owner with no way to run sees where to set up, and Taking work makes the Simple Dispatcher key.
     await expect(page.locator(SELECTORS.nav.railSetup)).toBeVisible();
     await page.locator(SELECTORS.nav.railSetupLink('taking-work')).click();
@@ -50,10 +52,11 @@ test.describe('The rail\'s places (LIN-978, LIN-3849, LIN-1247 → LIN-4342)', (
     await expect(page.locator(SELECTORS.nav.railMarked)).toHaveAttribute('data-place', 'settings');
     await page.locator(SELECTORS.nav.railSetupLink('agent-access')).click();
     await expect(page.locator('[data-testid="settings-newkey"]')).toBeVisible();
-    // The reach change: Connect an agent leaves the rail, but its page still works by URL (Settings › Agent access links it).
-    const proxy = await page.goto(`/workspace/${localWorkerUrlKey}/proxy`);
-    expect(proxy.status()).toBe(200);
+    // Connect an agent is in the new user's rail, and its page is the lit place.
+    await page.locator(SELECTORS.nav.place('connect')).click();
+    await expect(page).toHaveURL(new RegExp(`/workspace/${localWorkerUrlKey}/proxy$`));
     await expect(page.locator(SELECTORS.nav.heading)).toHaveText('Connect an agent');
+    await expect(page.locator(SELECTORS.nav.railMarked)).toHaveAttribute('data-place', 'connect');
   });
 
   test('Dispatch needs the OWNER: a member of a workspace that has a runner key sees no Tools and no queue count', async ({ page, localWorkerUrlKey }) => {
@@ -136,8 +139,18 @@ test.describe('The rail\'s counts and foot (LIN-1149, LIN-1728, LIN-2298 → LIN
     }
   });
 
-  test('both counts are absent when run controls are off', async ({ page, seedLocal, localWorkerUrlKey }) => {
+  // LIN-4735: the counts follow the items they sit beside (the owner's), never a key.
+  test('both counts are drawn for the owner with no runner', async ({ page, seedLocal, localWorkerUrlKey }) => {
     await seedLocal(swimLocalSeed, { features: {}, runnerKey: false });
+    await page.goto(`/workspace/${localWorkerUrlKey}/project`);
+    await expect(page.locator(SELECTORS.nav.place('dispatch')).locator('[data-queue-badge]')).toBeAttached();
+    await expect(page.locator(SELECTORS.nav.rail).locator('[data-place="home"] + [data-rulings-badge]')).toBeAttached();
+  });
+
+  test('both counts are absent for a member (not the owner)', async ({ page, seedLocal, localWorkerUrlKey }) => {
+    await seedLocal(swimLocalSeed, { features: {}, runnerKey: false });
+    const res = await page.request.get(`/test/set-workspace-ownership?urlKey=${localWorkerUrlKey}&state=foreign`);
+    expect(res.ok()).toBe(true);
     await page.goto(`/workspace/${localWorkerUrlKey}/project`);
     // The questions count shares the queue count's gate, deliberately (LIN-1728 Phase 3).
     await expect(page.locator('[data-queue-badge]')).toHaveCount(0);

@@ -152,11 +152,10 @@ test.describe('Feature Toggle Settings', () => {
     await page.goto(`/workspace/${localWorkerUrlKey}/`);
     await page.waitForLoadState('networkidle');
 
-    // Queue badge should not be in the DOM
-    await expect(page.locator('[data-queue-badge]')).toHaveCount(0);
-
-    // Dispatch buttons on prompts should not exist
+    // Dispatch buttons on prompts should not exist: they act on a runner.
     await expect(page.locator('.dispatch-btn')).toHaveCount(0);
+    // LIN-4735: the rail is not run controls. The owner's Dispatch item and its queue count stay, key or not.
+    await expect(page.locator('[data-queue-badge]')).toHaveCount(1);
   });
 
   test('dispatch UI is visible for the owner of a workspace with a runner key', async ({ page, seedLocal, localWorkerUrlKey }) => {
@@ -256,8 +255,11 @@ test.describe('Feature Toggle Settings', () => {
   // LIN-193: Proxy toggle affects UI visibility
   // =========================================================================
 
-  test('Connect an agent stays reachable without run controls: from Settings › Agent access, not the rail (LIN-3849, LIN-4566)', async ({ page, seedLocal, localWorkerUrlKey }) => {
+  test('Connect an agent stays reachable for a member: from Settings › Agent access, not the rail (LIN-3849, LIN-4566)', async ({ page, seedLocal, localWorkerUrlKey }) => {
     await seedLocal(workspaceApiLocalSeed, {});
+    // LIN-4735: the rail's Tools are the owner's whatever their keys, so the viewer without the rail item is a member.
+    const own = await page.request.get(`/test/set-workspace-ownership?urlKey=${encodeURIComponent(localWorkerUrlKey)}&state=foreign`);
+    expect(own.ok()).toBe(true);
 
     // LIN-3849 made the proxy link a key tool, always there. The rail (LIN-4562) shows Connect an agent to the owner with
     // run controls only (the plan's reach rule, stated in its PR); LIN-4566 moved Settings, the last page whose old bar
@@ -267,6 +269,7 @@ test.describe('Feature Toggle Settings', () => {
 
     await expect(page.locator(SELECTORS.nav.place('connect'))).toHaveCount(0);
     await expect(page.getByTestId('settings-link-agent-prompt')).toHaveAttribute('href', `/workspace/${localWorkerUrlKey}/proxy`);
+    await page.request.get(`/test/set-workspace-ownership?urlKey=${encodeURIComponent(localWorkerUrlKey)}&state=owner`);
   });
 
   test('proxy page loads with no flag set (LIN-3849)', async ({ page, seedLocal, localWorkerUrlKey }) => {

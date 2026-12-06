@@ -7,7 +7,7 @@
  * Clear and Decline need no route of their own: they end the note through the records end route (routes/task-records.js,
  * `POST /workspace/:urlKey/records/:id/end`, JSON), as Home's clear does.
  *
- * Owner only, by the Notes place's own predicate (lib/places.js `notes`, `who`: run controls, the people Home's Waiting on you is
+ * Owner only, by the Notes place's own predicate (lib/places.js `notes`, `who`: the owner, whatever their keys (LIN-4735), the people Home's Waiting on you is
  * shown to), so the rail and the route cannot disagree about who has the page: anyone else gets a 403 on
  * both routes and no note text. A note is the signed-in person's own: the reader is scoped to `person:<canonical account>`
  * (lib/open-questions.js openFindingsFor), and make-a-task admits only an open finding addressed to that same account, so a note

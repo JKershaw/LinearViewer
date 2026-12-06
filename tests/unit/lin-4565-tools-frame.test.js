@@ -47,8 +47,9 @@ const PAGES = [
 ];
 
 const VIEWERS = [
-  { name: 'owner with a runner', flags: { runControls: true } },
-  { name: 'new user without a runner', flags: { runControls: false, runSetup: true } },
+  { name: 'owner with a runner', flags: { owner: true, runControls: true } },
+  { name: 'new user without a runner', flags: { owner: true, runControls: false, runSetup: true } },
+  { name: 'member', flags: { owner: false, runControls: false, runSetup: false } },
 ];
 
 /** The marked rail items' places, in order. */
@@ -72,15 +73,16 @@ for (const viewer of VIEWERS) {
 
         assert.doesNotMatch(html, /class="nav-bar|data-testid="nav-view-|class="page-footer/, 'no old bar or old footer');
         assert.equal((html.match(/data-testid="frame-footer"/g) || []).length, 1, 'the frame footer, once');
-        if (viewer.flags.runControls) assert.match(html, /data-group="tools"/, 'the owner sees the Tools group');
-        else assert.doesNotMatch(html, /data-group="tools"/, 'a new user without a runner sees no Tools group');
+        // LIN-4735: every owner sees the Tools group, with a runner or without; a member does not.
+        if (viewer.flags.owner) assert.match(html, /data-group="tools"/, 'the owner sees the Tools group');
+        else assert.doesNotMatch(html, /data-group="tools"/, 'a member sees no Tools group');
       });
     }
   });
 }
 
 test('for the owner, the drilled-in pages light their parent: Escalation and Effort → KPIs, Custom prompts → Prompts, Operator audit → Settings', () => {
-  const flags = { runControls: true };
+  const flags = { owner: true, runControls: true };
   const parents = { escalation: 'kpis', effort: 'kpis', 'custom-prompts': 'prompts', audit: 'settings' };
   for (const [key, parent] of Object.entries(parents)) {
     const html = PAGES.find(p => p.key === key).render({ urlKey: 'acme', workspaces: WORKSPACES, featureFlags: flags });
@@ -91,7 +93,7 @@ test('for the owner, the drilled-in pages light their parent: Escalation and Eff
 
 test('the queue count is the frame\'s, on the Dispatch rail item, and no page here draws a second one', () => {
   for (const { key, render } of PAGES) {
-    const html = render({ urlKey: 'acme', workspaces: WORKSPACES, featureFlags: { runControls: true } });
+    const html = render({ urlKey: 'acme', workspaces: WORKSPACES, featureFlags: { owner: true, runControls: true } });
     assert.equal((html.match(/data-queue-badge/g) || []).length, 1, `${key}: one queue count`);
     assert.match(html, /data-testid="rail-place-dispatch"[^>]*>.*?data-testid="rail-queued"/s, `${key}: it is on the Dispatch item`);
   }
@@ -100,7 +102,7 @@ test('the queue count is the frame\'s, on the Dispatch rail item, and no page he
 test('the footer and rail status take the route\'s deploy stamp and AI source (KPIs, Escalation and Effort had none)', () => {
   const deployInfo = { version: 'v9.9.9', commit: 'abcdef1234567' };
   for (const key of ['kpis', 'escalation', 'effort']) {
-    const html = PAGES.find(p => p.key === key).render({ urlKey: 'acme', workspaces: WORKSPACES, featureFlags: { runControls: true }, deployInfo, openRouterSource: 'env' });
+    const html = PAGES.find(p => p.key === key).render({ urlKey: 'acme', workspaces: WORKSPACES, featureFlags: { owner: true, runControls: true }, deployInfo, openRouterSource: 'env' });
     assert.match(html, /data-testid="frame-footer-stamp"/, `${key}: the deploy stamp`);
     assert.match(html, /data-testid="footer-ai-status"[^>]*title="OpenRouter: [^"]*"/, `${key}: the AI status`);
     assert.doesNotMatch(html, /title="OpenRouter: off"/, `${key}: the source reached the rail`);

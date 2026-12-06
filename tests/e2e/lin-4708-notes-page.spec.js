@@ -101,8 +101,19 @@ test('at 390px a note with a very long check scrolls nothing sideways', async ({
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
 
-test('a viewer without run controls (a member, or an owner with no runner) has no Notes in the rail and no Notes page', async ({ page, seedLocal, localWorkerUrlKey: urlKey }) => {
+// LIN-4735: Notes is the owner's, key or not; a member has neither the item nor the page.
+test('the owner with no runner has Notes in the rail and its page', async ({ page, seedLocal, localWorkerUrlKey: urlKey }) => {
   await seed(page, seedLocal, urlKey, { findings: 1, runnerKey: false });
+  await page.goto(`/workspace/${urlKey}/`);
+  await page.locator(SELECTORS.nav.place('notes')).click();
+  await expect(page).toHaveURL(new RegExp(`/workspace/${urlKey}/notes$`));
+  await expect(page.locator('[data-testid="note"]')).toHaveCount(1);
+});
+
+test('a member (not the owner) has no Notes in the rail and no Notes page', async ({ page, seedLocal, localWorkerUrlKey: urlKey }) => {
+  await seed(page, seedLocal, urlKey, { findings: 1, runnerKey: false });
+  const own = await page.request.get(`/test/set-workspace-ownership?urlKey=${encodeURIComponent(urlKey)}&state=foreign`);
+  expect(own.ok()).toBe(true);
   await page.goto(`/workspace/${urlKey}/`);
   await expect(page.locator(SELECTORS.nav.place('notes'))).toHaveCount(0);
   const res = await page.request.get(notesUrl(urlKey));

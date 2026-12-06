@@ -92,7 +92,7 @@ describe('Home never reads or shows notes (witness 3)', () => {
     const fragment = waitingFragmentOf(fragmentStanding, { urlKey: URL_KEY });
     // The page: createHomeRowStates over the same standing, then the one view.
     const homeRowStates = createHomeRowStates({ ...deps(spy), deriveRunWaiting: () => ({ waiting: false }), waitingStanding: standing });
-    const states = await homeRowStates({ urlKey: URL_KEY, issues: [], runControls: true, accountId: OWNER });
+    const states = await homeRowStates({ urlKey: URL_KEY, issues: [], runControls: true, owner: true, accountId: OWNER });
 
     assert.deepEqual(findingReads(), [], 'no read of the person\'s findings');
     assert.equal(fragmentStanding.questions.length, 1, 'the question is read');
@@ -121,9 +121,9 @@ describe('Home never reads or shows notes (witness 3)', () => {
       fetchPageProjects: async () => ({ trees: [], inProgressTrees: [], recentActivityTrees: [], stateIssues: [] }),
       orderIssuesForSwipe: () => [],
       homeRowStates,
-    }, { workspace: { urlKey: URL_KEY }, teamId: null, accountId: OWNER, assigneeName: null, resolveFlags: async () => ({ runControls: true }) });
+    }, { workspace: { urlKey: URL_KEY }, teamId: null, accountId: OWNER, assigneeName: null, resolveFlags: async () => ({ owner: true, runControls: true }) });
     assert.equal('records' in gathered.homeView.waiting, false, 'the view carries no notes');
-    const html = renderPage([], [], [], 'Org', { urlKey: URL_KEY, workspaces: [], featureFlags: { runControls: true }, homeView: gathered.homeView, rowStates: new Map(), rulingCount: 0 });
+    const html = renderPage([], [], [], 'Org', { urlKey: URL_KEY, workspaces: [], featureFlags: { owner: true, runControls: true }, homeView: gathered.homeView, rowStates: new Map(), rulingCount: 0 });
     assert.doesNotMatch(html, /waiting-note|Notes for you|footer is wrong/);
     assert.match(html, /data-testid="waiting-on-you"[^>]*data-state="clear"/);
     assert.match(html, /data-testid="waiting-header" aria-expanded="false"/);

@@ -214,18 +214,19 @@ test.describe('Live Console (experimental)', () => {
       await expect(page.locator(SELECTORS.nav.heading)).toHaveText('Live');
     });
 
-    test('toggle lives in the Views section and defaults off without a runner', async ({ page }) => {
+    // LIN-4735: Live's default follows the owner, not a key, so the rail's Live does not come and go with a key.
+    test('toggle lives in the Views section and defaults on for the owner without a runner', async ({ page }) => {
       await page.goto(`/test/set-session?urlKey=${URL_KEY}`);
       await page.goto(SETTINGS_URL);
       await page.waitForLoadState('networkidle');
       await expect(page.locator(SELECTORS.settings.groupTitles, { hasText: 'Views' })).toBeVisible();
       const toggle = page.locator('[data-feature="liveConsole"]');
       await expect(toggle).toBeVisible();
-      await expect(page.locator(SELECTORS.settings.switch('liveConsole'))).toContainText('off');
+      await expect(page.locator(SELECTORS.settings.switch('liveConsole'))).toContainText('on');
     });
 
     test('settings link to the page appears only when the flag is on', async ({ page }) => {
-      await page.goto(`/test/set-session?urlKey=${URL_KEY}`);
+      await page.goto(`/test/set-session?${featuresParam({ liveConsole: false })}&urlKey=${URL_KEY}`);
       await page.goto(SETTINGS_URL);
       await page.waitForLoadState('networkidle');
       await expect(page.locator(SELECTORS.nav.place('live'))).toHaveCount(0);

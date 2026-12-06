@@ -20,7 +20,7 @@ function baseKpis(overrides = {}) {
 describe('renderEscalationKpisPage', () => {
   test('renders a complete HTML document with all four stat cards', () => {
     const html = renderEscalationKpisPage('Acme', {
-      urlKey: 'acme', workspaces: [{ urlKey: 'acme', name: 'Acme' }], featureFlags: { runControls: true },
+      urlKey: 'acme', workspaces: [{ urlKey: 'acme', name: 'Acme' }], featureFlags: { owner: true, runControls: true },
       kpis: baseKpis(), windowDays: 30, generatedAt: '2026-08-23T00:00:00.000Z',
     });
     assert.ok(html.startsWith('<!DOCTYPE') || html.includes('<html'), 'a full document');

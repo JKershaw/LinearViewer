@@ -29,8 +29,9 @@ import { escapeHtml } from '../../lib/utils/html.js';
 const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const WS = [{ urlKey: 'acme', name: 'Acme' }, { urlKey: 'beta', name: 'Beta' }];
-const OWNER = { runControls: true, liveConsole: true, feedbackWidget: true };
-const NEW_USER = { runControls: false, runSetup: true };
+const OWNER = { owner: true, runControls: true, liveConsole: true, feedbackWidget: true };
+const NEW_USER = { owner: true, runControls: false, runSetup: true };
+const MEMBER = { owner: false, runControls: false, runSetup: false };
 const DEPLOY = { version: 'v9', commit: 'abcdef1234567', createdAt: '2026-11-20T10:00:00Z' };
 
 const page = (o = {}) => renderFrame({ place: 'connect', urlKey: 'acme', workspaces: WS, featureFlags: OWNER, deployInfo: DEPLOY, content: '<p>body</p>', ...o });
@@ -72,8 +73,14 @@ describe('the frame for a signed-in page', () => {
     assert.ok(!html.includes('data-testid="frame-back"'));
   });
 
-  test('a new user on Connect an agent: Settings is marked (they came from Agent access) and is the way back', () => {
+  test('a new user (keyless owner) on Connect an agent: it is the one marked item, as for any owner (LIN-4735)', () => {
     const html = page({ featureFlags: NEW_USER });
+    assert.deepEqual(marked(html).map(t => t.match(/data-place="([^"]+)"/)[1]), ['connect']);
+    assert.ok(!html.includes('data-testid="frame-back"'));
+  });
+
+  test('a member on Connect an agent: Settings is marked (they came from Agent access) and is the way back', () => {
+    const html = page({ featureFlags: MEMBER });
     assert.deepEqual(marked(html).map(t => t.match(/data-place="([^"]+)"/)[1]), ['settings']);
     assert.match(marked(html)[0], /aria-current="true"/);
     assert.match(html, /<a class="frame-back" href="\/workspace\/acme\/settings" data-testid="frame-back">← Settings<\/a>/);
@@ -88,7 +95,7 @@ describe('the frame for a signed-in page', () => {
   });
 
   test('the rail lists what lib/places.js admits for the person, in order', () => {
-    for (const flags of [OWNER, NEW_USER, { ...OWNER, roadmap: true, shipBiscuit: true }]) {
+    for (const flags of [OWNER, NEW_USER, MEMBER, { ...OWNER, roadmap: true, shipBiscuit: true }]) {
       const html = page({ featureFlags: flags });
       assert.deepEqual(railItems(html).map(t => t.match(/data-place="([^"]+)"/)[1]), railFor(flags).flatMap(g => g.places.map(p => p.key)));
     }
@@ -126,13 +133,13 @@ describe('the rail top and foot', () => {
     const foot = html.match(/<div class="frame-rail__foot">[\s\S]*?<\/nav>/)[0];
     assert.match(foot, /data-testid="footer-ai-status"/);
     assert.match(foot, /data-testid="nav-feedback-trigger"[^>]*disabled/);
-    assert.ok(!page({ featureFlags: { runControls: true } }).includes('nav-feedback-trigger'), 'no trigger without the flag');
+    assert.ok(!page({ featureFlags: { owner: true, runControls: true } }).includes('nav-feedback-trigger'), 'no trigger without the flag');
     assert.match(html, /id="feedback-widget-root"[^>]*data-enabled="true"/, 'the panel mount rides along, as with the old footer');
   });
 });
 
 describe('the counts', () => {
-  test('with run controls: "N questions" beside Home and in the band, linking to the questions on Home; "N queued" on Dispatch', () => {
+  test('for the owner: "N questions" beside Home and in the band, linking to the questions on Home; "N queued" on Dispatch', () => {
     const html = page();
     const questions = all(html, /<a class="frame-count frame-count--needs-you rulings-badge hidden" data-rulings-badge data-url-key="acme" data-testid="(rail|band)-questions" href="\/workspace\/acme\/#waiting-on-you"/g);
     assert.deepEqual(questions.map(m => m[1]).sort(), ['band', 'rail']);
@@ -141,8 +148,14 @@ describe('the counts', () => {
     assert.match(html, /data-place="dispatch"><span class="frame-rail__label">Dispatch<\/span> <span class="frame-count queue-count-badge hidden" data-queue-badge data-url-key="acme" data-testid="rail-queued"><span class="queue-count">0<\/span> queued<\/span><\/a>/);
   });
 
-  test('without run controls, no count is drawn at all', () => {
+  test('LIN-4735: a keyless owner gets the same counts (they follow the item, not a key)', () => {
     const html = page({ featureFlags: NEW_USER });
+    assert.equal(all(html, /data-rulings-badge/g).length, 2, 'rail and band');
+    assert.equal(all(html, /data-queue-badge/g).length, 1);
+  });
+
+  test('for a member (not the owner), no count is drawn at all', () => {
+    const html = page({ featureFlags: MEMBER });
     assert.ok(!html.includes('data-rulings-badge'));
     assert.ok(!html.includes('data-queue-badge'));
   });

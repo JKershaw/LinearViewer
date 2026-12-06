@@ -135,6 +135,9 @@ test.describe('Home shows at once and fills in by itself (LIN-4707)', () => {
   test('parity, a member (no run controls, no Waiting section) with filters: the filled shell is the full page, and the selector works', async ({ page }) => {
     const resp = await page.request.post('/test/set-local-session', { data: { urlKey: URL_KEY, runnerKey: false, ...assigneeFilterLocalSeed(URL_KEY) } });
     expect(resp.ok()).toBeTruthy();
+    // LIN-4735: Waiting on you is the owner's whatever their keys, so the member is made one by ownership, not by a key.
+    const own = await page.request.get(`/test/set-workspace-ownership?urlKey=${encodeURIComponent(URL_KEY)}&state=foreign`);
+    expect(own.ok()).toBe(true);
     await page.goto(`/workspace/${URL_KEY}/?load=full`);
     await expect(page.locator('#assignee-toggle')).toBeVisible();
     const full = await homeSnapshot(page);

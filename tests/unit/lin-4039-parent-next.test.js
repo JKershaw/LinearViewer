@@ -154,6 +154,7 @@ describe('LIN-4039 — W2: a blocked first child is skipped by the seed (the row
         issue('LIN-58', 'unstarted', { parent: { id: 'id-LIN-55' } }),
       ],
       runControls: true,
+      owner: true,
     });
     assert.equal(result.states.get('LIN-55').words, null, `row says "${result.states.get('LIN-55').words}"`);
   });

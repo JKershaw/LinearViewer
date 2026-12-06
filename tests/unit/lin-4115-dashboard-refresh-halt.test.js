@@ -34,7 +34,7 @@ const DISPATCH_HREF = `/workspace/${URL_KEY}/dispatch`;
 const PAUSE_TEXT = 'Runs are paused · cleared on Dispatch ›';
 const STOP_TEXT = 'Runs are stopped · cleared on Dispatch ›';
 
-const OWNER = { runControls: true, runSetup: false };
+const OWNER = { owner: true, runControls: true, runSetup: false };
 const MEMBER = { runControls: false, runSetup: false };
 
 const bannerText = (html) => {

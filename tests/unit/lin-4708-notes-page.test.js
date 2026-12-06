@@ -226,7 +226,11 @@ async function serve({ recordsStore = store, questionTaskTitles = null, readTask
     workspaceFromUrl: session, getDeployInfo: () => ({}), getOpenRouterSource: () => null, recordsStore,
     accountStore: { resolveCanonicalAccountId: async (id) => id }, listPeople: async () => PEOPLE, questionTaskTitles,
     ...(readTaskFacts ? { readTaskFacts } : {}),
-    featureFlagsOf: async (req) => ({ runControls: req.get('x-owner') !== 'no' }),
+    // The resolver's bits (lib/run-controls.js): `x-owner: no` is a member, `x-owner: keyless` the owner with no live key.
+    featureFlagsOf: async (req) => {
+      const who = req.get('x-owner');
+      return { owner: who !== 'no', runControls: who !== 'no' && who !== 'keyless', runSetup: who === 'keyless' };
+    },
   }));
   server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
   return `http://127.0.0.1:${server.address().port}`;
@@ -331,6 +335,16 @@ describe('a note is its addressee\'s own', () => {
     assert.equal(made.status, 403);
     assert.equal((await store.current(URL_KEY, id)).state, 'open');
     assert.equal(await store.current(URL_KEY, fixedIdOf('task', id, 'make-task')), null, 'no task was made');
+  });
+
+  // LIN-4735: Notes is a rail place for every owner, so its page answers the owner with no live key too.
+  test('the owner with no live key gets the Notes page, with their note', async () => {
+    const t = await tasksFor(['LIN-8']);
+    const id = await addNote({ says: 'For the keyless owner.', inTask: t['LIN-8'] });
+    const base = await serve();
+    const page = await getPage(base, { 'x-owner': 'keyless' });
+    assert.equal(page.status, 200);
+    assert.deepEqual(recordIdsIn(await page.text()), [id]);
   });
 
   test('make-a-task on someone else\'s note is refused and writes nothing', async () => {
@@ -447,7 +461,7 @@ describe('the markup', () => {
   });
 
   test('the page is framed at notes, with the count in its heading and no note when empty', () => {
-    const html = renderNotesPage({ urlKey: URL_KEY, notes: [] }, { featureFlags: { runControls: true } });
+    const html = renderNotesPage({ urlKey: URL_KEY, notes: [] }, { featureFlags: { owner: true, runControls: true } });
     assert.match(html, /<h1[^>]*>Notes<\/h1>/);
     assert.match(html, /data-testid="notes-count-none">Nothing is waiting for you</);
     assert.match(html, /data-testid="notes-count-some" class="hidden"/);
@@ -462,7 +476,7 @@ describe('the page module: each action takes its line out', () => {
 
   async function pageWorld() {
     const world = importWorld();
-    const html = renderNotesPage({ urlKey: URL_KEY, notes: rows, now: NOW }, { featureFlags: { runControls: true } });
+    const html = renderNotesPage({ urlKey: URL_KEY, notes: rows, now: NOW }, { featureFlags: { owner: true, runControls: true } });
     world.document.body.innerHTML = html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')).replace(/^<body[^>]*>/, '').replace(/<script[\s\S]*?<\/script>/g, '');
     const mod = await world.importPage('notes-page.js');
     const lines = () => [...world.document.querySelectorAll('[data-testid="note"]')].map((el) => el.dataset.recordId);

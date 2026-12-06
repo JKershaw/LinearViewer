@@ -105,7 +105,7 @@ describe('LIN-4549 — Home (lib/home-row-states.js): the questions carry titles
       deriveRunWaiting: () => ({ waiting: false }), recordsStore: records, canonicalAccountId: async (id) => id,
     };
     const waitingStanding = createWaitingStanding(deps);
-    const page = await createHomeRowStates({ ...deps, waitingStanding })({ urlKey: URL_KEY, issues: ISSUES, runControls: true, accountId: OWNER });
+    const page = await createHomeRowStates({ ...deps, waitingStanding })({ urlKey: URL_KEY, issues: ISSUES, runControls: true, owner: true, accountId: OWNER });
     assert.deepEqual(page.questions.map((q) => q.title), ['Ship the thing']);
     // The live fragment's call: the held issue set as the lookup, the same function.
     const fragment = await waitingStanding({ urlKey: URL_KEY, accountId: OWNER, titlesOf: titlesFromIssues(ISSUES) });

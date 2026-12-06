@@ -8,7 +8,7 @@ import { AREAS } from '../../lib/settings-areas.js';
 /**
  * LIN-4562 (LIN-4342 piece 1): the walk. The rules every page in the frame keeps (docs/reviews/navigation-2026-11-07/
  * README.md, "What every page should do"), checked in a browser on every page already on the frame, for the owner with
- * a runner and a new user without one, at 1280 and 390:
+ * a runner and a new user without one (LIN-4735: the same rail for both, Set up included), at 1280 and 390:
  *   one h1, and the tab title starts with it; the h1's left edge and size are the same on every page; exactly one rail
  *   item is marked, and it is the one lib/places.js says; the footer's text is identical everywhere; no sideways scroll
  *   at 390; the rail's items are what the registry admits for this person; the first Tab stop is the skip link and it
@@ -78,10 +78,12 @@ const EVERY_VIEW_FLAG = Object.fromEntries([FEATURES.ROADMAP, ...EXPERIMENTAL_VI
 
 const VIEWERS = [
   // The seeded session account is the workspace owner; a runner key gives it run controls (lib/run-controls.js).
-  { name: 'owner', runnerKey: true, flags: { ...FEATURE_DEFAULTS, runControls: true, liveConsole: true } },
-  { name: 'new user', runnerKey: false, flags: { ...FEATURE_DEFAULTS, runControls: false, runSetup: true } },
+  // LIN-4735: the rail reads `owner` alone, so the owner with a runner and the new user without one see the same rail;
+  // Live is on by default for the owner, key or not.
+  { name: 'owner', runnerKey: true, flags: { ...FEATURE_DEFAULTS, owner: true, runControls: true, liveConsole: true } },
+  { name: 'new user', runnerKey: false, flags: { ...FEATURE_DEFAULTS, owner: true, runControls: false, runSetup: true, liveConsole: true } },
   // LIN-4564: flags on. Each flagged view adds its place in its own slot (lib/places.js), and its page keeps the rules.
-  { name: 'owner, every view flag on', runnerKey: true, features: EVERY_VIEW_FLAG, flags: { ...FEATURE_DEFAULTS, ...EVERY_VIEW_FLAG, runControls: true, liveConsole: true } },
+  { name: 'owner, every view flag on', runnerKey: true, features: EVERY_VIEW_FLAG, flags: { ...FEATURE_DEFAULTS, ...EVERY_VIEW_FLAG, owner: true, runControls: true, liveConsole: true } },
 ];
 
 const WIDTHS = [1280, 390];
@@ -89,7 +91,7 @@ const WIDTHS = [1280, 390];
 const urlOf = (urlKey, { key, path, query = '' }, seeded = {}) => `/workspace/${urlKey}${path || seeded[key] || placeFor(key).path}${query}`;
 
 /** The pages this viewer walks: a page behind a flag only when the viewer has it on; an owner-only page (LIN-4708) only for the owner. */
-const framedFor = (viewer) => FRAMED.filter(entry => (!entry.flag || viewer.flags[entry.flag] === true) && (!entry.owner || viewer.flags.runControls === true));
+const framedFor = (viewer) => FRAMED.filter(entry => (!entry.flag || viewer.flags[entry.flag] === true) && (!entry.owner || viewer.flags.owner === true));
 
 /** A run to walk: an autopilot anchor dispatched in this workspace (its page is /observation/run/<id>). */
 async function seedWalkRun(page, urlKey) {
@@ -318,7 +320,7 @@ for (const viewer of VIEWERS) {
     test('what is waiting: shown to the owner on Home\'s item and in the band, leading to the questions on Home', async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 900 });
       await page.goto(urlOf(urlKey, FRAMED[0]));
-      if (!viewer.flags.runControls) {
+      if (!viewer.flags.owner) {
         await expect(page.locator(SELECTORS.nav.railQuestions)).toHaveCount(0);
         await expect(page.locator(SELECTORS.nav.bandQuestions)).toHaveCount(0);
         return;
@@ -331,6 +333,25 @@ for (const viewer of VIEWERS) {
       await page.locator(SELECTORS.nav.bandQuestions).click();
       await expect(page).toHaveURL(new RegExp(`/workspace/${urlKey}/#waiting-on-you$`));
       await expect(page.locator('#waiting-on-you')).toBeVisible();
+    });
+
+    // LIN-4735 Done when (2): on desktop and on phone, the owner (a fresh workspace's too) finds where to set things up,
+    // in the one rail: on a phone that rail is the ☰ drawer.
+    test('the Set up group: in the rail at 1280, in the ☰ drawer at 390, and Taking work leads to Settings › Taking work', async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.goto(urlOf(urlKey, FRAMED[0]));
+      await expect(page.locator(SELECTORS.nav.railSetupLink('taking-work'))).toBeVisible();
+      await expect(page.locator(SELECTORS.nav.railSetupLink('agent-access'))).toBeVisible();
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(urlOf(urlKey, FRAMED[0]));
+      await expect(page.locator(SELECTORS.nav.railSetupLink('taking-work'))).toBeHidden();
+      await page.locator(SELECTORS.nav.bandMenu).click();
+      await expect(page.locator(SELECTORS.nav.railSetupLink('taking-work'))).toBeVisible();
+      await expect(page.locator(SELECTORS.nav.railSetupLink('agent-access'))).toBeVisible();
+      await page.locator(SELECTORS.nav.railSetupLink('taking-work')).click();
+      await expect(page).toHaveURL(new RegExp(`/workspace/${urlKey}/settings/taking-work$`));
+      await expect(page.locator('[data-testid="settings-dispatcher-new"]')).toBeVisible();
     });
   });
 }

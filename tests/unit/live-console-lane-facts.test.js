@@ -573,7 +573,7 @@ describe('the events gate: no wider than the page', () => {
       await new Promise(resolve => server.close(resolve));
     }
   }
-  const resolverFor = ({ owner, runner }) => setRunControlsResolver(async () => ({ runControls: owner && runner, runSetup: false }));
+  const resolverFor = ({ owner, runner }) => setRunControlsResolver(async () => ({ owner, runControls: owner && runner, runSetup: owner && !runner }));
 
   after(() => setRunControlsResolver(null));
 
@@ -582,9 +582,10 @@ describe('the events gate: no wider than the page', () => {
     assert.equal(await status(appFor({ accountId: 'a' })), 403);
   });
 
-  test('an owner without a runner and no stored flag gets 403', async () => {
+  // LIN-4735: Live's default follows the owner, not a key, so the rail's Live does not come and go with one.
+  test('an owner without a runner and no stored flag gets 200', async () => {
     resolverFor({ owner: true, runner: false });
-    assert.equal(await status(appFor({ accountId: 'a' })), 403);
+    assert.equal(await status(appFor({ accountId: 'a' })), 200);
   });
 
   test('an owner with a runner and no stored flag gets 200', async () => {

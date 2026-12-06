@@ -36,7 +36,7 @@ function homeHtml({ upNext = true } = {}) {
   return renderPage([], [{ projectId: 'p1', projectName: 'Alpha', roots: [n('TEST-1', 'Parent in progress', 'started', [n('TEST-2', 'Hidden child kiwi', 'unstarted', [], 1)])] }], [], 'Org', {
     urlKey: 'acme',
     workspace: { urlKey: 'acme', name: 'Acme', provider: 'local' },
-    featureFlags: { runControls: true },
+    featureFlags: { owner: true, runControls: true },
     homeView: {
       recent: { nodes: [n('TEST-3', 'Recent banana', 'unstarted', [], 0, { projectName: 'Beta', activityKind: 'created', activityAt: NOW })], remaining: 2 },
       upNext: upNext ? [{ ...n('TEST-4', 'Next cherry', 'unstarted'), projectName: 'Gamma' }] : [],
