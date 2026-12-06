@@ -184,13 +184,20 @@ jobs:
         env:
           SESSION_SECRET: test-secret-for-ci
 
+      # Failure only, and bounded (LIN-4744): a private repo's artifact storage
+      # is capped (500 MB on Free), so the three servers' data dirs stay out
+      # and a report lives two days. What is left is each failed test's trace
+      # (taken on its first retry) and error context.
       - name: Upload test artifacts
         uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: playwright-report-shard-${{ matrix.shard }}
-          path: test-results/
-          retention-days: 7
+          path: |
+            test-results/
+            !test-results/*-e2e-data/
+          retention-days: 2
+          if-no-files-found: ignore
 
   secret-scan:
     name: Secret scan (source)
