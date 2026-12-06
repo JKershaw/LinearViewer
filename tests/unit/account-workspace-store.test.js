@@ -54,12 +54,6 @@ describe('account-workspace-store', () => {
     return new AccountWorkspaceStore({ collection: freshDb().collection('account-workspaces') });
   }
 
-  // Waits until `Date.now()` is past `date`, so the next edge's `createdAt`
-  // sorts strictly after it and can't win the first-edge tie-break on `_id`.
-  async function tickPast(date) {
-    while (Date.now() <= date.getTime()) await new Promise(resolve => setTimeout(resolve, 1));
-  }
-
   // A1
   test('bindAccountToWorkspace then listWorkspacesForAccount round-trips', async () => {
     const store = freshStore();
@@ -368,33 +362,20 @@ describe('account-workspace-store', () => {
       );
     });
 
-    test('crash gap is stated, not healed: a failed owner mark leaves the workspace owner-less for good', async () => {
-      const logged = [];
-      const { collection, store } = await freshStoreWith({ logger: { error: (...args) => logged.push(args.join(' ')) } });
+    test('an owner-less workspace that has edges (a crash-gap workspace from before LIN-4758) is never given an owner by later binds', async () => {
+      const { collection, store } = await freshStoreWith();
       const accountStore = new AccountStore({ collection: freshDb().collection('accounts') });
       const first = randomUUID();
       const second = randomUUID();
       const workspaceId = randomUUID();
 
-      const realUpdateOne = collection.updateOne.bind(collection);
-      let thrown = false;
-      collection.updateOne = async (...args) => {
-        if (!thrown) {
-          thrown = true;
-          throw new Error('simulated failure between insert and owner mark');
-        }
-        return realUpdateOne(...args);
-      };
+      // The shape the crash gap left before LIN-4758: the first binder's edge
+      // landed, its separate owner mark never did. LIN-4758 writes the owner
+      // with the edge (tests/unit/lin-4758-one-write-owner-bind.test.js), so
+      // only old data looks like this now; edges alone can't tell it from a
+      // workspace whose owner erased their account.
+      await collection.insertOne({ _id: randomUUID(), accountId: first, workspaceId, createdAt: new Date(Date.now() - 60_000) });
 
-      const edge = await store.bindAccountToWorkspace(first, workspaceId);
-      assert.ok(thrown, 'the owner mark was attempted');
-      assert.ok(!('role' in edge), 'the returned edge is truthful: no mark landed');
-      assert.strictEqual(logged.length, 1, 'the failed mark is logged');
-      assert.match(logged[0], /simulated failure/);
-
-      // The plan's "later binds aren't its first edge" rests on `createdAt`
-      // order; a bind in the same millisecond could win the `_id` tie-break.
-      await tickPast(edge.createdAt);
       await store.bindAccountToWorkspace(second, workspaceId);
       await store.bindAccountToWorkspace(first, workspaceId);
 
@@ -402,21 +383,23 @@ describe('account-workspace-store', () => {
       assert.strictEqual(await store.getWorkspaceOwnerAccountId(workspaceId, accountStore), null);
     });
 
-    test('a losing owner mark (E11000 from the owner index) is swallowed: the bind resolves with a plain edge and nothing is logged', async () => {
+    test('a losing owner insert (E11000 from the owner index) is retried as a plain upsert: the bind resolves with a plain edge and nothing is logged', async () => {
       const logged = [];
-      const { collection, store } = await freshStoreWith({ logger: { error: (...args) => logged.push(args.join(' ')) } });
+      const { collection } = await freshStoreWith();
       const workspaceId = randomUUID();
 
-      // An owner edge dated an hour ahead: the newcomer's fresh edge sorts
-      // first by createdAt, so it attempts the mark, and the index rejects it.
-      // Deterministic stand-in for a lost first-binder race (LIN-1892 F3).
-      await collection.insertOne({
-        _id: randomUUID(),
-        accountId: randomUUID(),
-        workspaceId,
-        createdAt: new Date(Date.now() + 60 * 60 * 1000),
-        role: 'owner'
+      // Another binder's owner edge landed after this binder's first-edge
+      // lookup read "no edge": the lookup is answered as empty to stand in for
+      // that lost race deterministically (LIN-1892 F3, LIN-4758).
+      await collection.insertOne({ _id: randomUUID(), accountId: randomUUID(), workspaceId, createdAt: new Date(), role: 'owner' });
+      const racing = new Proxy(collection, {
+        get(target, prop) {
+          if (prop === 'findOne') return async (filter, opts) => ('accountId' in filter ? target.findOne(filter, opts) : null);
+          const value = target[prop];
+          return typeof value === 'function' ? value.bind(target) : value;
+        }
       });
+      const store = new AccountWorkspaceStore({ collection: racing, logger: { error: (...args) => logged.push(args.join(' ')) } });
 
       const newcomer = randomUUID();
       const edge = await store.bindAccountToWorkspace(newcomer, workspaceId);
@@ -424,6 +407,7 @@ describe('account-workspace-store', () => {
       assert.ok(!('role' in edge), 'the returned losing edge is plain');
       const stored = await collection.findOne({ accountId: newcomer, workspaceId });
       assert.ok(!('role' in stored), 'the stored losing edge is plain');
+      assert.deepStrictEqual(Object.keys(stored).sort(), ['_id', 'accountId', 'createdAt', 'workspaceId']);
       assert.strictEqual(await collection.countDocuments({ workspaceId, role: 'owner' }), 1);
       assert.deepStrictEqual(logged, [], 'a duplicate-key loss is expected, not logged');
     });
