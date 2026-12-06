@@ -8,7 +8,7 @@
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, existsSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { once } from 'node:events';
 import { tmpdir } from 'node:os';
@@ -16,6 +16,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, UsageError, launchEnvironment, ensureSecrets, harbourHome, shouldOpenBrowser, portIsFree, DEFAULT_PORT } from '../../bin/harbour.js';
 import { resolveCredentialKey } from '../../lib/credential-envelope.js';
+import { REQUIRED_FILES, FORBIDDEN_PREFIXES } from '../../scripts/pack-smoke.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const BIN = join(ROOT, 'bin', 'harbour.js');
@@ -160,11 +161,22 @@ describe('package.json publishes the command (LIN-4613)', () => {
     const res = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd: ROOT, encoding: 'utf8', timeout: 120000, env: { ...process.env, npm_config_loglevel: 'silent' } });
     assert.equal(res.status, 0, res.stderr);
     const files = JSON.parse(res.stdout)[0].files.map(f => f.path);
-    for (const required of ['server.js', 'bin/harbour.js', 'content/landing.md', 'public/common.js', 'lib/local-sign-in.js', 'routes/workspace.js', 'docs/archive/1.html',
-      'docs/agent-onboarding.md', 'docs/autopilot-operating-manual.md', 'docs/north-star.md', 'docs/passage-planner-prompt.md', 'docs/passage-runner-prompt.md', 'docs/runner-prompt.md', 'docs/worker-lane-prompt.md']) {
-      assert.ok(files.includes(required), `ships ${required}`);
-    }
-    const forbidden = files.filter(f => /^(tests|experiments|plans|data)\/|^docs\/(reviews|papers)\/|^routes\/test\.js$/.test(f));
+    for (const required of REQUIRED_FILES) assert.ok(files.includes(required), `ships ${required}`);
+    const forbidden = files.filter(f => FORBIDDEN_PREFIXES.some(p => f === p || f.startsWith(p)));
     assert.deepEqual(forbidden, []);
+  });
+
+  // A doc a lib/ module reads lazily (a prompt builder on first request) degrades silently when missing, so neither
+  // the boot nor the pack smoke's probes would see it left out. Every `'docs', '<name>.md'` path a lib/ module joins
+  // is on REQUIRED_FILES, which the tarball check above holds the package to.
+  test('every docs/*.md a lib/ module reads at run time is on the pack smoke\'s REQUIRED_FILES', () => {
+    const walk = (dir) => readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap(e =>
+      e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith('.js') ? [join(dir, e.name)] : []);
+    const reads = new Set();
+    for (const file of walk('lib')) {
+      for (const m of readFileSync(join(ROOT, file), 'utf8').matchAll(/'docs',\s*'([\w.-]+\.md)'/g)) reads.add(`docs/${m[1]}`);
+    }
+    assert.ok(reads.size >= 7, `the scan sees the known reads (found ${[...reads].join(', ')})`);
+    for (const doc of reads) assert.ok(REQUIRED_FILES.includes(doc), `${doc} is read at run time: add it to REQUIRED_FILES and package.json files`);
   });
 });

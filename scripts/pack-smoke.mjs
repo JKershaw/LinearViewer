@@ -24,7 +24,7 @@
  * passes, 1 otherwise, naming the failed check. `PACK_SMOKE_KEEP=1` keeps the temp folder.
  */
 import { spawn, execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -33,7 +33,10 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
-/** Files the server reads at run time; each must be in the tarball. */
+/**
+ * Files the server reads at run time; each must be in the tarball. The one list: tests/unit/lin-4613-harbour-bin.test.js
+ * imports it (and checks every `docs/*.md` a lib/ module reads is on it), so a new runtime read is added here once.
+ */
 export const REQUIRED_FILES = [
   'package.json', 'server.js', 'bin/harbour.js', 'README.md',
   'content/landing.md', 'public/common.js', 'public/llms.txt',
@@ -156,7 +159,18 @@ async function main() {
   console.log('\npack smoke: every check passed');
 }
 
-main().catch((err) => {
-  console.error(`pack smoke: ${err?.stack || err}`);
-  process.exit(1);
-});
+/** Run only as a script, so a test can import the lists above without packing anything. */
+function isMain() {
+  try {
+    return Boolean(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isMain()) {
+  main().catch((err) => {
+    console.error(`pack smoke: ${err?.stack || err}`);
+    process.exit(1);
+  });
+}

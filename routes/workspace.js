@@ -206,9 +206,10 @@ export function createWorkspaceRoutes({ localStore, accountStore, accountWorkspa
    *
    * Local has no credential exchange, so this lives here alongside the other
    * non-OAuth session lifecycle route (`/workspace/:urlKey/remove`) rather than
-   * in a provider auth router. Builds the known local session shape (mirror of
-   * the E2E harness: token === urlKey, never-expiring), seeds a minimal starter
-   * project so the workspace is usable, sets it active, and redirects in.
+   * in a provider auth router. The add itself (the local session shape, the
+   * account, the registry row, the starter seed) is `addLocalWorkspace` above,
+   * shared with the local sign-in (LIN-4613); this handler resolves the key,
+   * answers a refusal, saves the session and redirects in.
    *
    * LIN-4687: only a same-origin POST carrying a valid form nonce reaches the
    * per-address limiter, and only within its budget the handler.

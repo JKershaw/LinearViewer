@@ -271,7 +271,8 @@ const oauthEnvVars = ['LINEAR_CLIENT_ID', 'LINEAR_CLIENT_SECRET', 'LINEAR_REDIRE
 // Other environments fall back to the public default, with a warning.
 // LINEAR_ACCESS_TOKEN (LIN-4073): production refuses to start with one set, since
 // PAT auto-login would sign every signed-out visitor in as its owner.
-// HARBOUR_SIGN_IN (LIN-4702): set to email, refuses to start unless email sign-in works.
+// HARBOUR_SIGN_IN (LIN-4702): set to email, refuses to start unless email sign-in works; set to local
+// (LIN-4613), refuses to start in production or with PAT mode on.
 // CREDENTIAL_ENCRYPTION_KEY (LIN-4661): production refuses to start without a
 // valid key (missing, blank, not 32 bytes, or a published placeholder), since it
 // encrypts every stored provider credential (lib/credential-envelope.js).

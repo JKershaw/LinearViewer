@@ -51,3 +51,7 @@ Area notes for `wiring` in the registry. Format and rules: README.md.
   later restore may bring it back), `'removed'` only where the person removed it, after `markRemovedForGroup` has marked
   the edge. Never infer a removal from a Connection being gone: GitHub's is never released. The census
   `tests/unit/lin-4700-remove-workspace-cause-census.test.js` fails a drop that names neither (LIN-4700).
+- An automatic sign-in above `signedOutGate` (PAT, local: `lib/local-sign-in.js`) mints a session only on a request
+  another site cannot cause: `GET`/`HEAD` with `Sec-Fetch-Site` absent, `none` or `same-origin`. LIN-4613's plan
+  first signed in any cookieless request, so a form on another website would have posted as the owner
+  (finding-3232e195). `SameSite=Lax` guards only requests that carry a cookie.

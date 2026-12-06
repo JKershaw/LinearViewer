@@ -47,3 +47,7 @@ Area notes for `platform-and-plumbing` in the registry. Format and rules: README
   text with its markdown backslash escapes removed and maps each hit back over the original; Jira escapes every `_`, so
   seven token shapes reached `/t/` guests whole (LIN-4676). A new transform between source and reader goes into that one
   core, never a caller. The escape rule is spelled once, `lib/utils/markdown-escapes.js`, shared with the Jira codec.
+- The npm package (`npx @jkershaw/harbour`) runs from any folder with its dependencies hoisted beside it. Find a file
+  from `import.meta.url` (`PACKAGE_ROOT` in `server.js`), never the cwd or `<root>/node_modules`: both broke the
+  boot (LIN-4613). A doc read lazily degrades silently when `files` misses it: list it in `REQUIRED_FILES`
+  (`scripts/pack-smoke.mjs`); `npm run test:pack` proves the tarball.
