@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * LIN-4734: every harness fact lives in one table (lib/dispatch-harnesses.js), and every place that behaves by harness
  * reads its row. This census searches lib/, routes/, public/ and server.js for a harness id written into code as a
