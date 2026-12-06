@@ -362,25 +362,62 @@ describe('account-workspace-store', () => {
       );
     });
 
-    test('an owner-less workspace that has edges (a crash-gap workspace from before LIN-4758) is never given an owner by later binds', async () => {
-      const { collection, store } = await freshStoreWith();
-      const accountStore = new AccountStore({ collection: freshDb().collection('accounts') });
-      const first = randomUUID();
-      const second = randomUUID();
+    // Two datings of the owner-less edge. In the past: the old rule
+    // (earliest by createdAt) and the new one (any edge) agree. In the
+    // future: under the old rule a newcomer's fresh edge sorted first and
+    // was marked owner; LIN-4758's rule gives a workspace that has edges no
+    // owner, whatever their dates.
+    for (const [when, offset] of [['dated in the past', -60_000], ['dated in the future', 60 * 60 * 1000]]) {
+      test(`an owner-less workspace that has edges (a crash-gap workspace from before LIN-4758), its edge ${when}, is never given an owner by later binds`, async () => {
+        const { collection, store } = await freshStoreWith();
+        const accountStore = new AccountStore({ collection: freshDb().collection('accounts') });
+        const first = randomUUID();
+        const second = randomUUID();
+        const workspaceId = randomUUID();
+
+        // The shape the crash gap left before LIN-4758: the first binder's edge
+        // landed, its separate owner mark never did. LIN-4758 writes the owner
+        // with the edge (tests/unit/lin-4758-one-write-owner-bind.test.js), so
+        // only old data looks like this now; edges alone can't tell it from a
+        // workspace whose owner erased their account.
+        await collection.insertOne({ _id: randomUUID(), accountId: first, workspaceId, createdAt: new Date(Date.now() + offset) });
+
+        const newcomer = await store.bindAccountToWorkspace(second, workspaceId);
+        assert.ok(!('role' in newcomer), 'the newcomer\'s returned edge is plain');
+        await store.bindAccountToWorkspace(first, workspaceId);
+
+        assert.strictEqual(await collection.countDocuments({ workspaceId, role: 'owner' }), 0);
+        assert.strictEqual(await store.getWorkspaceOwnerAccountId(workspaceId, accountStore), null);
+      });
+    }
+
+    // The pre-LIN-4758 E11000 test, its setup and four assertions kept as they
+    // were. Before LIN-4758 the future-dated owner edge made the newcomer's
+    // fresh edge sort first, so it tried the owner mark and the index
+    // refused it. Now the newcomer sees an edge and writes a plain one
+    // outright; the outcome it pinned is unchanged. The E11000 path itself is
+    // pinned by the next test.
+    test('an owner edge dated ahead of the newcomer\'s: the bind resolves with a plain edge, one owner stands, and nothing is logged', async () => {
+      const logged = [];
+      const { collection, store } = await freshStoreWith({ logger: { error: (...args) => logged.push(args.join(' ')) } });
       const workspaceId = randomUUID();
 
-      // The shape the crash gap left before LIN-4758: the first binder's edge
-      // landed, its separate owner mark never did. LIN-4758 writes the owner
-      // with the edge (tests/unit/lin-4758-one-write-owner-bind.test.js), so
-      // only old data looks like this now; edges alone can't tell it from a
-      // workspace whose owner erased their account.
-      await collection.insertOne({ _id: randomUUID(), accountId: first, workspaceId, createdAt: new Date(Date.now() - 60_000) });
+      await collection.insertOne({
+        _id: randomUUID(),
+        accountId: randomUUID(),
+        workspaceId,
+        createdAt: new Date(Date.now() + 60 * 60 * 1000),
+        role: 'owner'
+      });
 
-      await store.bindAccountToWorkspace(second, workspaceId);
-      await store.bindAccountToWorkspace(first, workspaceId);
+      const newcomer = randomUUID();
+      const edge = await store.bindAccountToWorkspace(newcomer, workspaceId);
 
-      assert.strictEqual(await collection.countDocuments({ workspaceId, role: 'owner' }), 0);
-      assert.strictEqual(await store.getWorkspaceOwnerAccountId(workspaceId, accountStore), null);
+      assert.ok(!('role' in edge), 'the returned losing edge is plain');
+      const stored = await collection.findOne({ accountId: newcomer, workspaceId });
+      assert.ok(!('role' in stored), 'the stored losing edge is plain');
+      assert.strictEqual(await collection.countDocuments({ workspaceId, role: 'owner' }), 1);
+      assert.deepStrictEqual(logged, [], 'a duplicate-key loss is expected, not logged');
     });
 
     test('a losing owner insert (E11000 from the owner index) is retried as a plain upsert: the bind resolves with a plain edge and nothing is logged', async () => {

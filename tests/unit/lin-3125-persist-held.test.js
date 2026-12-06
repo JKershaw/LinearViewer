@@ -262,9 +262,11 @@ describe('LIN-3125 Phase 3 — held new workspace', () => {
 
     assert.equal(res.statusCode, 503, 'a non-owner edge is not success');
     assert.match(res.body, /Connection Not Saved/);
+    assert.equal(session.workspaces.length, 1, 'new workspace rolled back');
     assert.equal(session.workspaces.find(w => w.urlKey === NEW_KEY), undefined, 'no bound, ownerless workspace survives');
     const row = await connectionStore.collection.findOne({ _id: CONN_ID });
     assert.deepEqual(row.referents, [], 'referent removed by C2 compensation');
+    assert.ok(session.heldEntry, 'heldEntry kept for retry');
     const edges = await accountWorkspaceStore.collection.find({}).toArray();
     assert.equal(edges.length, 1, 'the plain edge insert landed');
     assert.equal(edges[0].role, undefined, 'never as an owner edge');
