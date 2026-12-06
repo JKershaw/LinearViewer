@@ -17,16 +17,14 @@ Area notes for `platform-and-plumbing` in the registry. Format and rules: README
   `tests/unit/shared-modules.test.js` sends them with `node:http`. LIN-4471's review found that a static mount of the
   repo root passed every probe the list did not name; the structure test is what catches it.
 - The code censuses that read `tests/unit/helpers/shipped-sources.js` list files with `git ls-files`, so a new file is
-  invisible to them until it is added. Run them after `git add`, not only on the working tree: a plan-heading leaf
-  module LIN-4502 added passed a comment-kind census while untracked and failed once committed (that census is
-  retired, LIN-4520).
+  invisible to them until it is added. Run them after `git add`, not only on the working tree (LIN-4502: a census
+  passed on an untracked file, failed once committed).
 - A retirement census holds only the words each piece remembered to add. At a slice's close, diff the exports its
   pieces deleted (`git diff <base>..HEAD`, lines opening `-export`) against `RETIRED`: LIN-4543 found seven words gone
   from the tree with no row keeping them gone (`tests/unit/lin-4529-retirement-census.test.js`). A row for a generic
   name catches future honest uses too, so keep those out and say why.
 - A count that a gate reads is a database document, never module memory: a deploy resets memory and no other instance
-  sees it. LIN-4624's first build kept a process-local old-name count that met "counts old-name use" in letter and gave
-  R4's 7-day gate nothing to read; the durable count it moved to retired with the names (LIN-4627).
+  sees it (LIN-4624: a process-local old-name count gave R4's 7-day gate nothing to read; LIN-4627 retired it).
 - A wire-name rename is taught only when every rendered prompt says the new name. The autopilot kickoff embeds
   `docs/autopilot-operating-manual.md`, and `docs/worker-lane-prompt.md` is a prompt too; a grep of `lib/` misses
   both: read the rendered text (LIN-4624, finding-6dd81a65).
@@ -59,6 +57,8 @@ Area notes for `platform-and-plumbing` in the registry. Format and rules: README
   from `import.meta.url` (`PACKAGE_ROOT` in `server.js`), never the cwd or `<root>/node_modules`: both broke the
   boot (LIN-4613). A doc read lazily degrades silently when `files` misses it: list it in `REQUIRED_FILES`
   (`scripts/pack-smoke.mjs`); `npm run test:pack` proves the tarball.
-- `scripts/export/tests-gate.mjs` reads `.github/workflows/test.yml` strictly and refuses a test step whose env it
-  cannot evaluate. With any workflow change, run `tests/unit/export-tests-gate.test.js` too: LIN-4744's
-  service-port Mongo URI would have refused every release.
+- The unit run covers `tests/unit/` and `tests/unit/workshop/` (private-material tests). Suite listers read both via
+  `unitSuiteFiles` (`tests/unit/lib/workshop-roots.js`), never `readdirSync('tests/unit')` (LIN-4761). A new unit-test
+  command names `tests/unit/workshop/*.test.js`; `tests/unit/workshop-test-home.test.js` fails until it does.
+- `scripts/export/tests-gate.mjs` reads `.github/workflows/test.yml` strictly and refuses a test step whose env it cannot evaluate: with any
+  workflow change run `tests/unit/export-tests-gate.test.js` (LIN-4744).

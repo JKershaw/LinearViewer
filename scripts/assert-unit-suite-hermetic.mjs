@@ -43,7 +43,8 @@
  * as a hermeticity pass).
  */
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, existsSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, existsSync, writeFileSync, rmSync } from 'node:fs';
+import { unitSuiteFiles } from '../tests/unit/lib/workshop-roots.js';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -186,7 +187,8 @@ child.on('close', (code) => {
   // check names, and an `installs === 0` threshold would have printed PASS for
   // it. (Review caught that: the guard's message described coverage the guard
   // did not have — the same overclaiming this ticket is about.)
-  const expected = readdirSync(join(ROOT, 'tests', 'unit')).filter((f) => f.endsWith('.test.js')).length;
+  // The top level and tests/unit/workshop/ (LIN-4761), the two folders the unit run globs.
+  const expected = unitSuiteFiles(join(ROOT, 'tests', 'unit')).filter((f) => f.endsWith('.test.js')).length;
   if (installs < expected) {
     console.error(
       `\n[hermetic] FAIL — the socket watcher loaded in ${installs} process(es) but there are ${expected} unit test files,\n` +

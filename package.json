@@ -41,10 +41,10 @@
   "scripts": {
     "start": "node server.js",
     "dev": "NODE_ENV=development node server.js",
-    "test": "node scripts/run-unit-tests.mjs tests/unit/*.test.js scripts/eval/eval-dense.test.mjs scripts/code-shape/*.test.mjs scripts/owner-backfill*.test.mjs && playwright test",
+    "test": "node scripts/run-unit-tests.mjs tests/unit/*.test.js tests/unit/workshop/*.test.js scripts/eval/eval-dense.test.mjs scripts/code-shape/*.test.mjs scripts/owner-backfill*.test.mjs && playwright test",
     "test:ui": "playwright test --ui",
     "test:home-shape": "playwright test --config=playwright.perf.config.js",
-    "test:unit": "node scripts/run-unit-tests.mjs tests/unit/*.test.js scripts/eval/eval-dense.test.mjs scripts/code-shape/*.test.mjs scripts/owner-backfill*.test.mjs",
+    "test:unit": "node scripts/run-unit-tests.mjs tests/unit/*.test.js tests/unit/workshop/*.test.js scripts/eval/eval-dense.test.mjs scripts/code-shape/*.test.mjs scripts/owner-backfill*.test.mjs",
     "env:check": "bash scripts/env-check.sh",
     "setup": "bash scripts/setup.sh",
     "test:hermetic": "node scripts/assert-unit-suite-hermetic.mjs",

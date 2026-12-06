@@ -109,6 +109,8 @@ self-suggesting session" disposition lives in `docs/autopilot-operating-manual.m
 
 **See [docs/dispatch-integration.md](../dispatch-integration.md)** for the full consumer integration guide.
 
+What each harness vendor's terms allow when a run drives its CLI with the person's own login, and what they forbid, is in [docs/harness-terms.md](../harness-terms.md) (LIN-4732).
+
 ## The leftover step and the held wake (LIN-4373)
 
 When an eligible build posts its terminal `[done]`, Harbour resumes the build's own session with one question, "what did your change leave behind at its edges?", and holds the build's parent wake until that step ends. An autopilot therefore cannot route `review` before the builder has answered and tidied, and the step's cost is its own `dispatches[]` entry on `GET /api/proxy/issues/{id}/cost`.

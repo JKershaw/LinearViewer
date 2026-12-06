@@ -9,15 +9,17 @@
  * `runClassic` call whose argument is not a literal sibling name, counts: the helper must not be a way round the ratchet.
  * A converted page is tested by a plain import instead (tests/unit/helpers/import-world.js), and it does not count. The list below is the baseline, written out by name as fake-dom-census.test.js does, so that "the
  * tests get simpler" is a number that moves: a new suite that loads browser scripts as classic fails, and so does a
- * listed suite that no longer does, until the list is lowered in the same change. Runs over tests/unit/*.js.
+ * listed suite that no longer does, until the list is lowered in the same change. Runs over tests/unit/*.js and
+ * tests/unit/workshop/*.js (named `workshop/<file>`), the two folders the unit run covers.
  *
  * Run with: node --test tests/unit/classic-loader-census.test.js
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { unitSuiteFiles } from './lib/workshop-roots.js';
 
 const UNIT = dirname(fileURLToPath(import.meta.url));
 
@@ -112,7 +114,7 @@ export function classicLoaderSuites(files) {
 }
 
 test('the classic-loader census matches its baseline: no new classic suite, and no stale entry', () => {
-  const found = classicLoaderSuites(readdirSync(UNIT).filter((f) => f.endsWith('.js')).sort());
+  const found = classicLoaderSuites(unitSuiteFiles(UNIT));
   const added = found.filter((f) => !CLASSIC_LOADER_SUITES.includes(f));
   const gone = CLASSIC_LOADER_SUITES.filter((f) => !found.includes(f));
   assert.deepEqual(added, [], `new suites load browser scripts as classic. Test a converted page by plain import (tests/unit/helpers/import-world.js) instead, or add the suite here in the same change: ${added.join(', ')}`);
