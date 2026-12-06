@@ -59,3 +59,6 @@ Area notes for `platform-and-plumbing` in the registry. Format and rules: README
   from `import.meta.url` (`PACKAGE_ROOT` in `server.js`), never the cwd or `<root>/node_modules`: both broke the
   boot (LIN-4613). A doc read lazily degrades silently when `files` misses it: list it in `REQUIRED_FILES`
   (`scripts/pack-smoke.mjs`); `npm run test:pack` proves the tarball.
+- The unit run covers `tests/unit/` and `tests/unit/workshop/` (private-material tests). Suite listers read both via
+  `unitSuiteFiles` (`tests/unit/lib/workshop-roots.js`), never `readdirSync('tests/unit')` (LIN-4761). A new unit-test
+  command names `tests/unit/workshop/*.test.js`; `tests/unit/workshop-test-home.test.js` fails until it does.

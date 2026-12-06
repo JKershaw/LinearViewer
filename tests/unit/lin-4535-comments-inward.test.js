@@ -39,6 +39,7 @@ import {
   recordPersonCommentFinding
 } from '../../lib/comment-ingest.js';
 import { fixedIdOf } from '../../lib/records/refs.js';
+import { unitSuiteFiles } from './lib/workshop-roots.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const T = (hm) => `2026-11-23T${hm}:00.000Z`;
@@ -383,7 +384,7 @@ describe('census: the comment seam and the authorship reader (LIN-4535)', () => 
   test('the retired authorship readers are gone from the source and the tests (the ruling mark stays until P7b)', () => {
     const retired = ['isPersonComment', 'isAgentActivity', 'reportsLandedWork', 'opensAsAgentNote', 'holdingComment'];
     const SPELLS_THE_WORDS = new Set(['tests/unit/lin-4535-comments-inward.test.js', 'tests/unit/lin-4529-retirement-census.test.js']);
-    const testFiles = readdirSync(join(ROOT, 'tests/unit')).filter((f) => f.endsWith('.js')).map((f) => `tests/unit/${f}`);
+    const testFiles = unitSuiteFiles(join(ROOT, 'tests/unit')).map((f) => `tests/unit/${f}`);
     const hits = [];
     for (const f of [...sourceFiles(), ...testFiles]) {
       if (SPELLS_THE_WORDS.has(f)) continue; // the two censuses that name the words they forbid

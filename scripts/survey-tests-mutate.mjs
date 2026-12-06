@@ -16,14 +16,17 @@ if (work === realpathSync(resolve(here, '..')) || work === realpathSync(resolve(
 const out = resolve(flag('--out', resolve(here, '..', 'data', 'survey-tests', `mutants-${which}.json`)));
 const reporter = resolve(here, 'survey-tests-reporter.mjs');
 const SUITE = {
-  lv: { args: ['--test'], glob: 'tests/unit/*.test.js' },
+  // The workshop glob matches nothing in the public tree; nullglob below drops it (LIN-4761).
+  lv: { args: ['--test'], glob: 'tests/unit/*.test.js tests/unit/workshop/*.test.js' },
   sd: { args: ['--require', './test/isolate-local-halt.js', '--test'], glob: 'test/*.test.js' },
 }[which];
 
 function runSuite() {
   const dest = resolve(dirname(out), `.mutant-${which}.jsonl`);
   if (existsSync(dest)) rmSync(dest);
-  const files = execFileSync('bash', ['-c', `ls ${SUITE.glob}`], { cwd: work, encoding: 'utf8' }).trim().split('\n');
+  const files = execFileSync('bash', ['-c', `shopt -s nullglob; printf '%s\\n' ${SUITE.glob}`], { cwd: work, encoding: 'utf8' }).trim().split('\n').filter(Boolean);
+  // A bare `node --test` would auto-discover a different set (as `ls` failing on no match used to stop).
+  if (!files.length) throw new Error(`no test files match ${SUITE.glob} in ${work}`);
   const args = [...SUITE.args, `--test-reporter=${reporter}`, `--test-reporter-destination=${dest}`, ...files];
   spawnSync(process.execPath, args, { cwd: work, encoding: 'utf8', timeout: 900_000, env: { ...process.env, HARBOUR_LOCAL_BASE: '' } });
   const rows = existsSync(dest) ? readFileSync(dest, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
