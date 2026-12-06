@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Guard: no doc tells an agent to read this repo's GitHub API anonymously (LIN-4742).
  *
