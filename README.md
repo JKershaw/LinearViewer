@@ -238,4 +238,22 @@ CREDENTIAL_ENCRYPTION_KEY=<output of: openssl rand -base64 32>
 
 ## License
 
-All rights reserved.
+Copyright (C) 2026 John Kershaw
+
+Harbour is free software: you can redistribute it and/or modify it under the terms of the
+GNU Affero General Public License as published by the Free Software Foundation, either
+version 3 of the License, or (at your option) any later version. The full text is in
+[`LICENSE`](LICENSE); each source file carries the tag `SPDX-License-Identifier: AGPL-3.0-or-later`.
+
+Harbour is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+Affero General Public License for more details.
+
+If you run a modified copy of Harbour as a network service, you must offer the users of that
+service its source code (section 13 of the licence).
+
+The self-hosted fonts in `public/fonts/` are third-party works under the SIL Open Font
+License 1.1; their notices and licence text are in [`public/fonts/OFL.txt`](public/fonts/OFL.txt).
+
+Contributions are welcome under the same licence, signed off under the Developer Certificate
+of Origin: see [`CONTRIBUTING.md`](CONTRIBUTING.md).

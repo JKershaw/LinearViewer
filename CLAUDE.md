@@ -17,26 +17,24 @@ AI agents, and verifies the work on real evidence.
 
 - `npm run env:check` - Verify environment is ready (runs automatically via Claude Code hook)
 - `npm install` - Install dependencies
-- `npx playwright install` - Install Playwright browsers (first-time setup)
+- `npx playwright install` - Install Playwright browsers (first run)
 - `npm start` - Start the server (NODE_ENV, PORT from .env; or `npm run dev`)
-- `npm test` - Run all tests (unit via `npm run test:unit`, then Playwright E2E)
-- `npm run test:unit` - Run unit tests only (`node --test` over `tests/unit/*.test.js` + the `scripts/` tests; locally at half the CPUs, `UNIT_TEST_CONCURRENCY=N` overrides; CI unchanged). Use this, not a bare `node --test` glob
-- `npm run test:hermetic` - Run the SAME unit suite under a socket-level watcher and additionally fail if any test opens a non-loopback socket (LIN-1880). CI runs its keyed form in `unit`, the proxy form in `unit-proxy`. See `tests/fixtures/network-guard.js`
+- `npm test` - All tests (`npm run test:unit`, then Playwright E2E)
+- `npm run test:unit` - Unit tests only (`node --test` over `tests/unit/*.test.js` + the `scripts/` tests; locally at half the CPUs, `UNIT_TEST_CONCURRENCY=N` overrides; CI unchanged). Use this, not a bare `node --test` glob
+- `npm run test:hermetic` - Run the SAME unit suite under a socket-level watcher and fail if any test opens a non-loopback socket (LIN-1880). CI runs its keyed form in `unit`, the proxy form in `unit-proxy`. See `tests/fixtures/network-guard.js`
 - `npm run test:hermetic:proxy` - The same check with `HTTPS_PROXY`/`HTTP_PROXY` set. A connect to the configured proxy endpoint itself counts as an escape (LIN-2992), part of LIN-1880's acceptance. `npm run test:hermetic:keyed` is the same check with dummy `OPENROUTER_API_KEY`/`OPENROUTER_FREE_TIER_KEY` set (LIN-2369, the CI keyed arm); the runner blanks both keys for every unit run, so the result must not change
-- `npm run test:ui` - Run Playwright tests with the Playwright UI
-- `npm run secret-scan` - Run secret scan over repository source in CI (LIN-2573)
-- `npm run scan:public-pages` - Run public pages secret scan on schedule (`BASE_PUBLIC_PAGES`, /archive/:n; LIN-2573)
+- `npm run test:ui` - Playwright UI mode
+- `npm run secret-scan` - Secret scan of repository source in CI (LIN-2573)
+- `npm run scan:public-pages` - Public pages secret scan on schedule (`BASE_PUBLIC_PAGES`, /archive/:n; LIN-2573)
 
 ## Code Style
 
-- ES modules (`import`/`export`)
-- 2-space indentation
-- Single quotes for strings
-- Semicolons
+- ES modules (`import`/`export`), 2-space indentation, single quotes, semicolons
+- Source files start with `// SPDX-License-Identifier: AGPL-3.0-or-later` (line 2 under a `#!`; `tests/unit/licence.test.js`)
 
 ## Design Principles
 
-- CLI/terminal *character*, not pure monospace (LIN-785 / LIN-782): a typographic split — **mono (JetBrains Mono) for machine facts** (IDs, counts, paths, tree scaffolding), **sans (Inter) for human structure/labels** (headings, prose, controls). Box-drawing (├─ └─ │) stays as subtle structural character. Both faces are self-hosted woff2 under `public/fonts/` (no build step) and head the `--font-structural` / `--font-content` stacks with robust system fallbacks.
+- CLI/terminal *character*, not pure monospace (LIN-785 / LIN-782): a typographic split — **mono (JetBrains Mono) for machine facts** (IDs, counts, paths, tree scaffolding), **sans (Inter) for human structure/labels** (headings, prose, controls). Box-drawing (├─ └─ │) stays as subtle structural character. Both faces are self-hosted woff2 under `public/fonts/` (no build step) and head the `--font-structural` / `--font-content` stacks with system fallbacks.
 - Light is the default theme; **dark is an opt-in `.theme-dark` hook** applied to `<html>` pre-paint by the shared shell (`lib/components/page.js`) from a persisted preference, chosen in Settings › Account. Themes are pure overrides of the color tokens; the semantic token layer (`--text/--muted/--card/--line/--brand/--amber/--slate` …) and structural tokens stay shared. Default (no class) output is unchanged.
 - State indicators: ✓ (done/green), ◐ (in-progress/yellow), ○ (todo/dim)
 - Mobile-responsive layout
@@ -78,7 +76,7 @@ Test servers in `tests/unit` bind `127.0.0.1` explicitly (`app.listen(0, '127.0.
 
 ## AI Agent Support
 
-The `/llms.txt` file provides guidance for AI agents navigating the site, including:
+`/llms.txt` guides AI agents navigating the site:
 - DOM selectors (`data-id`, `data-status`, `data-section`, `data-parent`)
 - Navigation patterns and interactive elements
 - Status indicators and their meanings
