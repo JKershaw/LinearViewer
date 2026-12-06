@@ -74,7 +74,7 @@ describe('export lock', () => {
 
   test('an included lock lists itself after a refresh', () => {
     shop = makeWorkshop();
-    shop.commitManifest({ ...MANIFEST, in: [...MANIFEST.in, { path: LOCK_PATH, why: 'Ships the lock.' }], out: [{ path: 'scripts/export/manifest.json', why: 'x' }] });
+    shop.commitManifest({ ...MANIFEST, in: [...MANIFEST.in, { path: LOCK_PATH, why: 'Ships the lock.' }], out: [{ path: 'scripts/export/manifest.json', why: 'x' }, { path: 'scripts/export/denylist.json', why: 'The rules data.' }] });
     shop.commit({ 'README.md': '# W\n', 'lib/a.js': 'a\n' });
     shop.run({ refreshLock: true });
     assert.equal(shop.lockOnDisk(), formatLock([LOCK_PATH, 'README.md', 'lib/a.js'].sort()));

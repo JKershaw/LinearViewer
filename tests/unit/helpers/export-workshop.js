@@ -6,8 +6,22 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { LOCK_PATH, MANIFEST_PATH } from '../../../scripts/export/paths.mjs';
+import { LOCK_PATH, MANIFEST_PATH, RULES_DATA_PATH } from '../../../scripts/export/paths.mjs';
 import { runExport } from '../../../scripts/export/pipeline.mjs';
+
+// Planted literals for the rules engine. The nickname and the personal path are built at run time so
+// this source never spells them (the repo's own release checks would read a literal here as a stray
+// occurrence); the denylisted id and handle are made up.
+export const PLANTED = Object.freeze({
+  nickname: ['Kul', 'cho'].join(''),
+  personalPath: ['', 'Users', 'plantedname', ''].join('/'),
+  id: 'acct-planted-0001',
+  handle: '@planted-handle',
+});
+export const FIXTURE_RULES_DATA = Object.freeze({
+  nicknames: [PLANTED.nickname.toLowerCase()],
+  denylist: [PLANTED.id, PLANTED.handle],
+});
 
 const GIT_IDENTITY = ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false'];
 const FIXED_DATE = '2026-01-01T00:00:00Z';
@@ -57,6 +71,12 @@ export function makeWorkshop() {
     publishOriginMain(sha = 'HEAD') {
       git('update-ref', 'refs/remotes/origin/main', git('rev-parse', sha).trim());
     },
+    /** Rewrites the lock with --refresh-lock and commits it, so a test reaches the later steps. */
+    lockAll() {
+      const res = shop.run({ refreshLock: true });
+      if (!res.ok) throw new Error('lockAll: ' + res.refusals.map(String).join('\n'));
+      return shop.commit({ [LOCK_PATH]: shop.lockOnDisk() }, 'lock');
+    },
     lockOnDisk() {
       const p = join(dir, LOCK_PATH);
       return existsSync(p) ? readFileSync(p, 'utf8') : null;
@@ -72,6 +92,8 @@ export function makeWorkshop() {
       rmSync(dir, { recursive: true, force: true });
     },
   };
+  // Every workshop starts with the rules data file the engine reads (out under scripts/export/).
+  shop.commit({ [RULES_DATA_PATH]: JSON.stringify(FIXTURE_RULES_DATA, null, 2) + '\n' }, 'rules data');
   return shop;
 }
 

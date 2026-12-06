@@ -6,15 +6,16 @@
 // Where later pieces plug in (plan-62ae5ffb):
 //   - selection filters (papers named one by one, pinned-out paths) go between `classify` and the
 //     `selection` gate, narrowing `ctx.selected` and refusing what they must;
-//   - checks on the built stage (the rules engine over contents and names, the stage checks) go
-//     after `stage`, reading `ctx.stageDir` and `ctx.shipped`.
+//   - checks on the built stage go after `stage`, reading `ctx.stageDir` and `ctx.shipped`: the rules
+//     engine (`rules`, beat 2) is the first; the stage checks follow it.
 // Callers may pass their own `steps` (built from STEPS) to run with them.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { formatLock, compareLock, parseLock } from './lock.mjs';
 import { classifyPath, entryKindRefusals, parseManifest } from './manifest.mjs';
-import { DEFAULT_SOURCE, LOCK_PATH, MANIFEST_PATH } from './paths.mjs';
+import { DEFAULT_SOURCE, LOCK_PATH, MANIFEST_PATH, RULES_DATA_PATH } from './paths.mjs';
 import { RULES, refuse } from './refusal.mjs';
+import { parseRulesData, scanStage } from './rules.mjs';
 import {
   EXECUTABLE_FILE, PLAIN_FILE, buildStage, isFreshDir, listTrackedAt, makeStageDir, readBlobs, resolveCommit, stagedPaths,
 } from './stage.mjs';
@@ -56,6 +57,24 @@ export const STEPS = [
     },
   },
   gate('manifest'),
+  {
+    // The rules data is read before anything is selected, so a missing or malformed file refuses
+    // before any work, and its blob id is known for the in-the-stage check after staging.
+    name: 'rules-data',
+    run(ctx) {
+      const entry = ctx.tracked.find(e => e.path === RULES_DATA_PATH && e.type === 'blob');
+      const text = readTrackedText(ctx, RULES_DATA_PATH);
+      if (text === null) {
+        ctx.refusals.push(refuse(RULES.RULES_DATA, RULES_DATA_PATH, `the source commit has no ${RULES_DATA_PATH}; the rules engine never runs without its data`));
+        return;
+      }
+      const { data, refusals } = parseRulesData(text);
+      ctx.rulesData = data;
+      ctx.rulesDataOid = entry.oid;
+      ctx.refusals.push(...refusals);
+    },
+  },
+  gate('rules-data'),
   {
     name: 'classify',
     run(ctx) {
@@ -114,17 +133,38 @@ export const STEPS = [
     },
   },
   gate('stage'),
+  {
+    // The data file must never ship: at its own path, or copied byte for byte under another name.
+    name: 'rules-data-absent',
+    run(ctx) {
+      for (const e of ctx.selected) {
+        if (e.path === RULES_DATA_PATH || e.oid === ctx.rulesDataOid) {
+          ctx.refusals.push(refuse(RULES.RULES_DATA, e.path, `the rules data file (${RULES_DATA_PATH}) is in the stage; it must stay out`));
+        }
+      }
+    },
+  },
+  {
+    name: 'rules',
+    run(ctx) {
+      ctx.refusals.push(...scanStage({
+        stageDir: ctx.stageDir, paths: ctx.shipped, data: ctx.rulesData, exceptions: ctx.manifest.exceptions ?? [],
+      }));
+    },
+  },
 ];
 
 /**
- * Runs the export up to and including the stage.
+ * Runs the export: selection, lock, stage, then the checks on the stage. A refusal from a check
+ * after staging leaves `stageDir` in place for inspection; `ok` is false whenever any refusal stands.
  * @param {{ repo: string, source?: string, refreshLock?: boolean, stageDir?: string, steps?: Array }} options
  * @returns {{ ok: boolean, commit: string|null, stageDir: string|null, shipped: string[], lockWritten: string|null, refusals: import('./refusal.mjs').ExportRefusal[] }}
  */
 export function runExport({ repo, source = DEFAULT_SOURCE, refreshLock = false, stageDir, steps = STEPS }) {
   const ctx = {
     repo, source, refreshLock, stageDirOption: stageDir,
-    commit: null, tracked: [], manifest: null, selected: [], stageDir: null, shipped: [], lockWritten: null,
+    commit: null, tracked: [], manifest: null, rulesData: null, rulesDataOid: null,
+    selected: [], stageDir: null, shipped: [], lockWritten: null,
     refusals: [], done: false,
   };
   for (const step of steps) {

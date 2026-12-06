@@ -12,6 +12,11 @@ export const RULES = Object.freeze({
   LOCK_MISSING: 'lock-missing', // a path the manifest includes that the lock lacks
   LOCK_STALE: 'lock-stale', // a lock line for a path that does not go
   STAGE: 'stage', // the stage could not be built exactly as selected
+  RULES_DATA: 'rules-data', // the rules data file is missing or malformed, or appears in the stage
+  NICKNAME: 'nickname', // the owner's nickname (rules.mjs)
+  PERSONAL_PATH: 'personal-path', // a home directory with a real name (rules.mjs)
+  DENYLIST: 'denylist', // a denylisted account id or handle (rules.mjs)
+  UNUSED_EXCEPTION: 'unused-exception', // a manifest exception no hit needs
 });
 
 export class ExportRefusal extends Error {

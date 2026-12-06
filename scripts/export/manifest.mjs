@@ -9,8 +9,12 @@
 import { MANIFEST_PATH } from './paths.mjs';
 import { RULES, refuse } from './refusal.mjs';
 
-export const TOP_LEVEL_KEYS = new Set(['in', 'out']);
+export const TOP_LEVEL_KEYS = new Set(['in', 'out', 'exceptions']);
 export const ENTRY_KEYS = { in: new Set(['path', 'why']), out: new Set(['path', 'why']) };
+export const EXCEPTION_KEYS = ['path', 'rule', 'literal', 'why'];
+// The rules an exception may name (rules.mjs CONTENT_RULES); spelled here so the manifest has no
+// import cycle with the engine.
+export const EXCEPTION_RULES = new Set(['nickname', 'personal-path', 'denylist']);
 
 export const isTreeEntry = path => path.endsWith('/');
 
@@ -68,6 +72,43 @@ export function validateManifest(manifest) {
       }
     });
   }
+  refusals.push(...validateExceptions(manifest.exceptions));
+  return refusals;
+}
+
+/**
+ * Exceptions are optional: `[{ path, rule, literal, why }]`, all four non-empty strings, `path` one
+ * file (an exception never covers a tree), `rule` one the engine applies, no exact duplicates.
+ */
+export function validateExceptions(exceptions) {
+  if (exceptions === undefined) return [];
+  const refusals = [];
+  if (!Array.isArray(exceptions)) {
+    return [refuse(RULES.MANIFEST, MANIFEST_PATH, '"exceptions" must be a list of { path, rule, literal, why }')];
+  }
+  const seen = new Set();
+  exceptions.forEach((e, i) => {
+    if (e === null || typeof e !== 'object' || Array.isArray(e)) {
+      refusals.push(refuse(RULES.MANIFEST, MANIFEST_PATH, `exceptions[${i}] must be an object with path, rule, literal and why`));
+      return;
+    }
+    const label = typeof e.path === 'string' && e.path !== '' ? e.path : `exceptions[${i}]`;
+    const at = message => refusals.push(refuse(RULES.MANIFEST, label, `exception: ${message}`));
+    for (const key of Object.keys(e)) if (!EXCEPTION_KEYS.includes(key)) at(`unknown key "${key}"`);
+    for (const key of EXCEPTION_KEYS) {
+      if (typeof e[key] !== 'string' || e[key].trim() === '') at(`needs a non-empty ${key}`);
+    }
+    if (typeof e.why === 'string' && /[\r\n]/.test(e.why)) at('why must be one line');
+    if (typeof e.path === 'string' && e.path !== '') {
+      const problem = pathProblem(e.path);
+      if (problem) at(problem);
+      else if (isTreeEntry(e.path)) at('an exception names one file, not a tree');
+    }
+    if (typeof e.rule === 'string' && e.rule !== '' && !EXCEPTION_RULES.has(e.rule)) at(`unknown rule "${e.rule}"`);
+    const key = JSON.stringify([e.path, e.rule, e.literal]);
+    if (seen.has(key)) at('the same path, rule and literal are already excepted');
+    seen.add(key);
+  });
   return refusals;
 }
 
