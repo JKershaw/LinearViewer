@@ -59,7 +59,7 @@ describe('vendor asset table', () => {
     const src = readFileSync(join(ROOT, 'server.js'), 'utf8');
     const mount = src.indexOf('app.use(createVendorAssetsRouter())');
     assert.ok(mount > 0);
-    assert.ok(src.slice(mount).startsWith("app.use(createVendorAssetsRouter())\napp.use(express.static('public'))"));
+    assert.ok(src.slice(mount).startsWith("app.use(createVendorAssetsRouter())\napp.use(express.static(path.join(PACKAGE_ROOT, 'public')))"));
     assert.ok(mount < src.indexOf('app.use(defaultCacheControl())'));
   });
 

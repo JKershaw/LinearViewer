@@ -58,7 +58,7 @@ Send the person this, and keep their reply:
 
 - **Full wipe is final.** Nothing in the deleted workspaces can be recovered.
 - A workspace shared with other people **loses its owner** (it becomes ownerless;
-  recovery is `lib/owner-backfill.js`, John's call).
+  recovery is assigning an owner by hand, John's call; see below).
 - Under **Standard**, the history of a workspace they own alone stays and is
   visible to **whoever next connects the same tracker workspace**. Offer Full
   wipe. (Open question for John: marking such a workspace so a new binder does not
@@ -68,6 +68,12 @@ Send the person this, and keep their reply:
   Atlassian). Removing data here does not do that.
 - Outside both levels: tracker copies, server logs, **host backups** (not verified
   to be purged; imply nothing), and the confirmation email (Resend keeps it).
+
+Recovering an ownerless shared workspace (the dry run's `FLAG owned and shared`
+line) is John's call. For a workspace bound before the LIN-3142 cutoff, the
+workshop-only owner backfill gives it John's account: `scripts/dry-run-owner-backfill.mjs`
+shows the plan and `scripts/run-owner-backfill.mjs` writes it; each header gives the
+production command. It ran at every boot until LIN-4751 and is out of every release.
 
 ## (c) Before you run
 

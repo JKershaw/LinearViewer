@@ -39,8 +39,8 @@ function makeSession(initial = {}) {
   return { ...initial, save(cb) { if (cb) cb(); } };
 }
 
-function makeReqRes({ path = '/', session = makeSession() } = {}) {
-  const req = { path, session };
+function makeReqRes({ path = '/', session = makeSession(), method = 'GET', headers = {} } = {}) {
+  const req = { path, session, method, headers };
   const res = {};
   return { req, res };
 }
@@ -120,6 +120,47 @@ describe('createEnsurePATSession', () => {
     assert.strictEqual(req.session.linearUserId, undefined);
     // LIN-1329: the account seam ran for real.
     assert.ok(req.session.accountId, 'session.accountId set by establishAccount');
+  });
+
+  // LIN-4613 (finding-788b3334): the automatic sign-in mints only on a request another site cannot cause, the same
+  // allow-list the local sign-in uses (mayStartAutomaticSession, lib/local-sign-in.js).
+  describe('cross-site requests never start a PAT session (LIN-4613)', () => {
+    const refused = [
+      ['a cookieless POST with Sec-Fetch-Site cross-site', { method: 'POST', headers: { 'sec-fetch-site': 'cross-site' } }],
+      ['a cookieless POST with Origin http://evil.example', { method: 'POST', headers: { origin: 'http://evil.example' } }],
+      ['a cookieless POST with no fetch metadata', { method: 'POST' }],
+      ['a GET with Sec-Fetch-Site cross-site', { method: 'GET', headers: { 'sec-fetch-site': 'cross-site' } }],
+      ['a GET with Sec-Fetch-Site same-site', { method: 'GET', headers: { 'sec-fetch-site': 'same-site' } }],
+    ];
+    for (const [name, opts] of refused) {
+      test(`${name}: next(), no session minted, no account, no provider call`, async () => {
+        let providerCalls = 0;
+        const original = fakeLinear.fetchOrganization;
+        fakeLinear.fetchOrganization = async (...a) => { providerCalls++; return original.apply(fakeLinear, a); };
+        try {
+          const middleware = createEnsurePATSession(freshStores());
+          const { req, res } = makeReqRes(opts);
+          let nextCalled = false;
+          await middleware(req, res, () => { nextCalled = true; });
+          assert.strictEqual(nextCalled, true);
+          assert.strictEqual(providerCalls, 0);
+          assert.strictEqual(req.session.workspaces, undefined);
+          assert.strictEqual(req.session.accountId, undefined);
+        } finally {
+          fakeLinear.fetchOrganization = original;
+        }
+      });
+    }
+
+    for (const [name, headers] of [['no Sec-Fetch-Site', {}], ['Sec-Fetch-Site none', { 'sec-fetch-site': 'none' }], ['Sec-Fetch-Site same-origin', { 'sec-fetch-site': 'same-origin' }]]) {
+      test(`a GET with ${name} still signs in`, async () => {
+        const middleware = createEnsurePATSession(freshStores());
+        const { req, res } = makeReqRes({ method: 'GET', headers });
+        await middleware(req, res, () => {});
+        assert.strictEqual(req.session.workspaces.length, 1);
+        assert.ok(req.session.accountId);
+      });
+    }
   });
 
   // LIN-4493 (decision 4, John's link-account ruling): a record's `to` can name a

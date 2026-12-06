@@ -49,6 +49,11 @@ export const ALLOW = Object.freeze({
   'scripts/dry-run-workspace-ownership.mjs': 'operator diagnostic: reads ids and urlKeys by projection and counts string-encoded rows; no token field',
   'scripts/scan-same-kind-sources-lin3332.mjs': 'operator diagnostic: reads binding providers, scopes and urlKeys for shape conflicts; no token field',
   'scripts/scan-secondary-binding-shapes-lin3790.mjs': 'operator diagnostic: classifies secondary bindings by shape (connectionId or not); no token field',
+  // LIN-4751: the owner backfill's tests moved beside the workshop module from tests/unit/, which this scan does not read.
+  // They are tests, not production code: each seeds one raw session row of canary strings into a throwaway data dir to
+  // prove the backfill and its dry run never print a session secret. Out of every release.
+  'scripts/owner-backfill.test.mjs': 'a test (LIN-3142, moved by LIN-4751): seeds a raw session row of canaries in a temp data dir to prove the backfill prints no session secret',
+  'scripts/owner-backfill-script.test.mjs': 'a test (LIN-3142, moved by LIN-4751): seeds a raw session row of canaries in a temp data dir to prove the dry run prints no session secret',
 });
 
 /** server.js hand-offs of the collection under another key, each to a receiver rule 4 keeps in its lane. */

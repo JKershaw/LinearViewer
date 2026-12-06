@@ -223,6 +223,8 @@ describe('C2 class guard over the real tree', () => {
     const mentions = SOURCE_FILES.filter(file => /\bresolveWorkspaceUrlKey\b/.test(stripComments(read(file)))).sort();
     assert.deepEqual(mentions, [
       'lib/github-install-flow.js',
+      // LIN-4613: the local sign-in asks the injected resolver for its first workspace's key, as PAT does.
+      'lib/local-sign-in.js',
       'lib/pat-session.js',
       'lib/workspace-urlkey.js',
       'routes/auth.js',

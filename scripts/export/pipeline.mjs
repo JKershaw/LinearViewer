@@ -1,0 +1,203 @@
+// The export pipeline (LIN-4752): one ordered list of steps over one context, every "no" an
+// ExportRefusal naming its rule and path. A step pushes refusals onto `ctx.refusals`; a gate step
+// stops the run when any refusal is on the list, so nothing is staged while the selection is in
+// doubt. Offline and fast: git objects only, no network, no tracker calls.
+//
+// The order (plan-62ae5ffb): resolve the source commit; read the manifest (pinned overlaps and the
+// papers' shape refuse here) and the rules data from it; classify every tracked path (papers and
+// held roots are part of classification, manifest.mjs classifyPath); check or refresh the lock;
+// build the stage and `git add` it; then the checks on the stage, reading `ctx.stageDir` and
+// `ctx.shipped`: the rules data must be absent, the rules engine, the stage checks. A new check on
+// the stage goes after `stage`. Callers may pass their own `steps` (built from STEPS).
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { formatLock, compareLock, parseLock } from './lock.mjs';
+import { classifyPath, entryKindRefusals, papersExistenceRefusals, parseManifest } from './manifest.mjs';
+import { DEFAULT_SOURCE, LOCK_PATH, MANIFEST_PATH, RULES_DATA_PATH } from './paths.mjs';
+import { RULES, refuse } from './refusal.mjs';
+import { parseRulesData, scanStage } from './rules.mjs';
+import { stageCheckRefusals } from './stage-checks.mjs';
+import {
+  EXECUTABLE_FILE, PLAIN_FILE, buildStage, isFreshDir, listTrackedAt, makeStageDir, readBlobs, resolveCommit, stagedPaths,
+} from './stage.mjs';
+
+const gate = name => ({ name, gate: true });
+
+/** A tracked file at the source commit, `{ oid, text }`, or null when the commit lacks it. */
+function readTracked(ctx, path) {
+  const entry = ctx.tracked.find(e => e.path === path && e.type === 'blob');
+  if (!entry) return null;
+  return { oid: entry.oid, text: readBlobs(ctx.repo, [entry.oid]).get(entry.oid).toString('utf8') };
+}
+
+/**
+ * The `stage` step: builds the stage and checks that `git ls-files` in it lists exactly what was
+ * selected, both ways. `build` is a seam for the tests, which swap in a builder that drops or adds a
+ * file after the real one, to witness that guard; the real pipeline always uses buildStage.
+ */
+export function stageStep(build = buildStage) {
+  return {
+    name: 'stage',
+    run(ctx) {
+      const dir = ctx.stageDirOption ?? makeStageDir();
+      if (!isFreshDir(dir)) {
+        ctx.refusals.push(refuse(RULES.STAGE, dir, 'the stage directory must be new or empty'));
+        return;
+      }
+      build(ctx.repo, ctx.selected, dir);
+      ctx.stageDir = dir;
+      ctx.shipped = stagedPaths(dir);
+      const want = ctx.selected.map(e => e.path).sort();
+      const got = new Set(ctx.shipped);
+      for (const p of want) if (!got.has(p)) ctx.refusals.push(refuse(RULES.STAGE, p, 'selected but git ls-files in the stage does not list it'));
+      const wanted = new Set(want);
+      for (const p of ctx.shipped) if (!wanted.has(p)) ctx.refusals.push(refuse(RULES.STAGE, p, 'in the stage but not selected'));
+    },
+  };
+}
+
+export const STEPS = [
+  {
+    name: 'source',
+    run(ctx) {
+      ctx.commit = resolveCommit(ctx.repo, ctx.source);
+      if (!ctx.commit) ctx.refusals.push(refuse(RULES.SOURCE, String(ctx.source), 'the source does not name a commit in this repository'));
+    },
+  },
+  gate('source'),
+  {
+    name: 'tree',
+    run(ctx) {
+      ctx.tracked = listTrackedAt(ctx.repo, ctx.commit);
+    },
+  },
+  {
+    name: 'manifest',
+    run(ctx) {
+      const file = readTracked(ctx, MANIFEST_PATH);
+      if (file === null) {
+        ctx.refusals.push(refuse(RULES.MANIFEST, MANIFEST_PATH, `the source commit has no ${MANIFEST_PATH}`));
+        return;
+      }
+      const { manifest, refusals } = parseManifest(file.text);
+      ctx.manifest = manifest;
+      ctx.refusals.push(...refusals);
+    },
+  },
+  gate('manifest'),
+  {
+    // The rules data is read before anything is selected, so a missing or malformed file refuses
+    // before any work, and its blob id is known for the in-the-stage check after staging.
+    name: 'rules-data',
+    run(ctx) {
+      const file = readTracked(ctx, RULES_DATA_PATH);
+      if (file === null) {
+        ctx.refusals.push(refuse(RULES.RULES_DATA, RULES_DATA_PATH, `the source commit has no ${RULES_DATA_PATH}; the rules engine never runs without its data`));
+        return;
+      }
+      const { data, refusals } = parseRulesData(file.text);
+      ctx.rulesData = data;
+      ctx.rulesDataOid = file.oid;
+      ctx.refusals.push(...refusals);
+    },
+  },
+  gate('rules-data'),
+  {
+    name: 'classify',
+    run(ctx) {
+      const trackedPaths = ctx.tracked.map(e => e.path);
+      ctx.refusals.push(...entryKindRefusals(ctx.manifest, trackedPaths), ...papersExistenceRefusals(ctx.manifest, trackedPaths));
+      ctx.selected = [];
+      for (const e of ctx.tracked) {
+        const { verdict } = classifyPath(ctx.manifest, e.path);
+        if (verdict === null) {
+          ctx.refusals.push(refuse(RULES.UNCLASSIFIED, e.path, 'no manifest entry covers this tracked path; add it to in or out with a why'));
+        } else if (verdict === 'in') {
+          if (e.mode !== PLAIN_FILE && e.mode !== EXECUTABLE_FILE) {
+            ctx.refusals.push(refuse(RULES.ENTRY_KIND, e.path, `git mode ${e.mode} is not a plain file; only plain files ship`));
+          } else {
+            ctx.selected.push(e);
+          }
+        }
+      }
+    },
+  },
+  gate('selection'),
+  {
+    name: 'lock',
+    run(ctx) {
+      const selectedPaths = ctx.selected.map(e => e.path);
+      if (ctx.refreshLock) {
+        const paths = new Set(selectedPaths);
+        if (classifyPath(ctx.manifest, LOCK_PATH).verdict === 'in') paths.add(LOCK_PATH);
+        const target = join(ctx.repo, LOCK_PATH);
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, formatLock([...paths]));
+        ctx.lockWritten = target;
+        ctx.done = true;
+        return;
+      }
+      const { paths, refusals } = parseLock(readTracked(ctx, LOCK_PATH)?.text ?? '');
+      ctx.refusals.push(...refusals, ...compareLock(selectedPaths, paths));
+    },
+  },
+  gate('lock'),
+  stageStep(),
+  gate('stage'),
+  {
+    // The data file must never ship: at its own path, or copied byte for byte under another name.
+    name: 'rules-data-absent',
+    run(ctx) {
+      for (const e of ctx.selected) {
+        if (e.path === RULES_DATA_PATH || e.oid === ctx.rulesDataOid) {
+          ctx.refusals.push(refuse(RULES.RULES_DATA, e.path, `the rules data file (${RULES_DATA_PATH}) is in the stage; it must stay out`));
+        }
+      }
+    },
+  },
+  {
+    name: 'rules',
+    run(ctx) {
+      ctx.refusals.push(...scanStage({
+        stageDir: ctx.stageDir, paths: ctx.shipped, data: ctx.rulesData, exceptions: ctx.manifest.exceptions ?? [],
+      }));
+    },
+  },
+  {
+    name: 'stage-checks',
+    run(ctx) {
+      ctx.refusals.push(...stageCheckRefusals({ stageDir: ctx.stageDir, shipped: ctx.shipped }));
+    },
+  },
+];
+
+/**
+ * Runs the export: selection, lock, stage, then the checks on the stage. A refusal from a check
+ * after staging leaves `stageDir` in place for inspection; `ok` is false whenever any refusal stands.
+ * @param {{ repo: string, source?: string, refreshLock?: boolean, stageDir?: string, steps?: Array }} options
+ * @returns {{ ok: boolean, commit: string|null, stageDir: string|null, shipped: string[], lockWritten: string|null, refusals: import('./refusal.mjs').ExportRefusal[] }}
+ */
+export function runExport({ repo, source = DEFAULT_SOURCE, refreshLock = false, stageDir, steps = STEPS }) {
+  const ctx = {
+    repo, source, refreshLock, stageDirOption: stageDir,
+    commit: null, tracked: [], manifest: null, rulesData: null, rulesDataOid: null,
+    selected: [], stageDir: null, shipped: [], lockWritten: null,
+    refusals: [], done: false,
+  };
+  for (const step of steps) {
+    if (step.gate) {
+      if (ctx.refusals.length) break;
+      continue;
+    }
+    step.run(ctx);
+    if (ctx.done) break;
+  }
+  return {
+    ok: ctx.refusals.length === 0,
+    commit: ctx.commit,
+    stageDir: ctx.stageDir,
+    shipped: ctx.shipped,
+    lockWritten: ctx.lockWritten,
+    refusals: ctx.refusals,
+  };
+}

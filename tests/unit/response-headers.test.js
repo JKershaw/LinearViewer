@@ -149,7 +149,9 @@ describe('source scans (LIN-3692)', () => {
 
   // LIN-4119: server.js gains the backlog route's localhost read (the same `isLocalhost` Home takes for its prompt
   // options; it builds no URL), so the server.js count is 6.
-  const LOCAL_ONLY = { 'lib/dispatch-entrance.js': 1, 'workspace-API unit': 1, 'server.js': 6 };
+  // LIN-4613: lib/local-sign-in.js reads Host twice and builds no URL from it: the local request guard refuses a host
+  // that is not localhost, and fromAnotherSite compares Origin with `http://<Host>`.
+  const LOCAL_ONLY = { 'lib/dispatch-entrance.js': 1, 'workspace-API unit': 1, 'server.js': 6, 'lib/local-sign-in.js': 2 };
 
   test('only publicOrigin, the redirect and the localhost-only reads touch Host or protocol', () => {
     const found = {};
@@ -166,7 +168,7 @@ describe('source scans (LIN-3692)', () => {
   });
 
   test('server.js mounts /health < redirect < HSTS < static < cache default < securityHeaders, each once', () => {
-    const marks = ["app.get('/health'", "req.headers['x-forwarded-proto'] !== 'https'", 'app.use(hstsHeader())', "app.use(express.static('public'))", 'app.use(defaultCacheControl())', 'app.use(securityHeaders())'];
+    const marks = ["app.get('/health'", "req.headers['x-forwarded-proto'] !== 'https'", 'app.use(hstsHeader())', "app.use(express.static(path.join(PACKAGE_ROOT, 'public')))", 'app.use(defaultCacheControl())', 'app.use(securityHeaders())'];
     let last = -1;
     for (const m of marks) {
       assert.strictEqual(server.split(m).length - 1, 1, `${m} appears once`);
@@ -186,8 +188,9 @@ describe('source scans (LIN-3692), workspace-API unit rule (LIN-3861)', () => {
   const HOST_READ = /req\.protocol|req\.hostname|req\.host\b|get\(['"]host['"]\)|headers\.host|headers\[['"]host|x-forwarded-host/gi;
   const UNIT_KEY = 'workspace-API unit';
 
-  // LIN-4119: server.js carries the backlog route's localhost read too (see the scan above): 6.
-  const LOCAL_ONLY = { 'lib/dispatch-entrance.js': 1, [UNIT_KEY]: 1, 'server.js': 6 };
+  // LIN-4119: server.js carries the backlog route's localhost read too (see the scan above): 6. LIN-4613: the local
+  // sign-in's two (see the scan above).
+  const LOCAL_ONLY = { 'lib/dispatch-entrance.js': 1, [UNIT_KEY]: 1, 'server.js': 6, 'lib/local-sign-in.js': 2 };
 
   function hostReadProblems(sources) {
     const found = {};
@@ -213,6 +216,7 @@ describe('source scans (LIN-3692), workspace-API unit rule (LIN-3861)', () => {
     'lib/public-origin.js': 'const a = req.protocol; const b = req.get("host");\n',
     'lib/dispatch-entrance.js': READ,
     'server.js': READ.repeat(6),  // LIN-4119: the live server.js count (see LOCAL_ONLY above)
+    'lib/local-sign-in.js': READ.repeat(2),  // LIN-4613
     ...unit,
   });
 

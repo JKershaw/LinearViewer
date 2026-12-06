@@ -52,3 +52,7 @@ Area notes for `platform-and-plumbing` in the registry. Format and rules: README
   `scripts/codemods/add-spdx-header.mjs`, and never drops the file from `tests/unit/licence.test.js`'s walk.
   A new production dependency's licence must be on that test's allow-list: a copyleft or missing licence is John's
   decision, not an allow-list edit.
+- The npm package (`npx @jkershaw/harbour`) runs from any folder with its dependencies hoisted beside it. Find a file
+  from `import.meta.url` (`PACKAGE_ROOT` in `server.js`), never the cwd or `<root>/node_modules`: both broke the
+  boot (LIN-4613). A doc read lazily degrades silently when `files` misses it: list it in `REQUIRED_FILES`
+  (`scripts/pack-smoke.mjs`); `npm run test:pack` proves the tarball.

@@ -6,7 +6,7 @@
  * The class grew by one site per ticket (secure cookie, HSTS, the PAT refusal,
  * the credential key …), each reading `NODE_ENV` itself and each switching off
  * silently when it was unset or misspelled. This test scans every source file
- * under `lib/`, `routes/`, `scripts/` and `server.js` (walked from disk, not
+ * under `lib/`, `routes/`, `scripts/`, `bin/` and `server.js` (walked from disk, not
  * `git ls-files`, so an untracked new file is seen too) for code reads of
  * `NODE_ENV` (tests/unit/helpers/node-env-reads.js) and fails when:
  *   - a file not in CENSUS reads it (use isProduction / isTestMode /
@@ -63,7 +63,10 @@ const CENSUS = {
   'routes/workspace-api-audit.js': 1,
   'routes/workspace-api-feedback.js': 1,
   // The unit runner declares development when the caller left NODE_ENV unset (a harness, not a check).
-  'scripts/run-unit-tests.mjs': 1
+  'scripts/run-unit-tests.mjs': 1,
+  // LIN-4613: the harbour command replaces an inherited mode with development; it only asks whether one was given,
+  // and judges it through isProduction (a launcher like the unit runner, not a check).
+  'bin/harbour.js': 1
 };
 
 function walk(dir, out = []) {
@@ -77,7 +80,7 @@ function walk(dir, out = []) {
 }
 
 function scannedFiles() {
-  return ['server.js', ...walk('lib'), ...walk('routes'), ...walk('scripts')];
+  return ['server.js', ...walk('lib'), ...walk('routes'), ...walk('scripts'), ...walk('bin')];
 }
 
 function readsByFile() {
@@ -100,6 +103,7 @@ describe('deployment-mode guard (LIN-4679)', () => {
     assert.ok(files.includes(SIGNAL));
     assert.ok(files.includes('server.js'));
     assert.ok(files.some((f) => f.startsWith('scripts/')), 'scripts/ is scanned');
+    assert.ok(files.includes('bin/harbour.js'), 'bin/ is scanned (LIN-4613)');
     assert.strictEqual(findNodeEnvReads(readFileSync(join(ROOT, SIGNAL), 'utf8')).length, 1, 'the module reads it exactly once');
     assert.ok(found.size > 0, 'the census reads are found');
   });

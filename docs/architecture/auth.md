@@ -247,6 +247,30 @@ which workspace it may act on is still each handler's check (`workspaceFromUrl` 
 - `isAuthExemptPath` (`lib/guest-task-path.js`) answers a different question (skip session mint and
   token refresh); every path it exempts has a row.
 
+### Local sign-in: `HARBOUR_SIGN_IN=local` (LIN-4613)
+
+What `npx @jkershaw/harbour` (`bin/harbour.js`) sets: a Harbour on its own machine signs its one person in with no
+email or provider step (John, 6 Dec). `lib/local-sign-in.js` holds all of it; the policy value is read through
+`lib/sign-in-policy.js` (`localSignIn`), and server.js refuses it in production and with PAT mode on.
+
+- **One lasting owner account.** `createEnsureLocalSession`, mounted beside PAT auto-login and above `signedOutGate`,
+  signs a signed-out visitor in by `establishAccount(..., 'local', LOCAL_OWNER_SCOPE, ...)`, find-or-create by
+  identity, so an expired cookie or a second browser gets the same account. Its preferences are applied and its
+  workspaces restored (`workspaceRestore.reconcile`), as at the email confirm; with none yet the first local workspace
+  is made by `addLocalWorkspace` (`routes/workspace.js`), the local-workspace create route's own body. The
+  abandoned-account sweep (`lib/abandoned-local-accounts.js`) never judges an account holding the owner identity.
+- **Only a request the browser says is not from another site.** A session is minted only on `GET` or `HEAD` with
+  `Sec-Fetch-Site` absent, `none` or `same-origin` (`mayStartLocalSession`, an allow-list). A cookieless POST is never
+  the way in, so an auto-submitting form on another website meets the gate signed out (finding-3232e195). A visitor
+  left signed out (a link from another site) sees one door on the landing, "Open your Harbour", a same-origin link to
+  `/`.
+- **Only this machine.** The server listens on `127.0.0.1` (`listenHost`). `createLocalRequestGuard`, above every
+  layer, answers 421 to a `Host` that is not `localhost`, `127.0.0.1` or `[::1]` (no DNS rebinding) and 403 to a
+  state-changing request whose `Sec-Fetch-Site` is `cross-site` or `same-site`, or (no `Sec-Fetch-Site`) whose
+  `Origin` is not `http://<Host>`: once the owner holds a cookie, `SameSite=Lax` would still send it with a POST from
+  another port on localhost.
+- **Accepted:** another user logged in to the same machine can reach `localhost` and is signed in as the owner.
+
 ### Email-only sign-in: `HARBOUR_SIGN_IN=email` (LIN-4702)
 
 One setting, off by default (`lib/sign-in-policy.js`, a zero-import leaf; predicate `emailOnlySignIn`). With
@@ -484,6 +508,6 @@ credential.
 
 ### urlKey registry (LIN-3700)
 
-Every path that binds an account to a workspace also records `{id, urlKey, provider}` in the `workspaces` collection, one row per urlKey (`_id` = urlKey), through `recordWorkspace` (`lib/workspace-registry.js`). It is step 1 of LIN-3394: best-effort and after success, so it can never change a bind, session or redirect, and no backfill or unique index uses it yet. It stays informational: a missing row keeps today's behaviour. Two read it: the people reader (`lib/workspace-people.js`, LIN-4493) and, since LIN-4688, signed-out access. With no owner session row, the connection-first arm (`resolveConnectionBackedAccess`, `lib/connection-credential.js`) reads the row by `_id` = urlKey (`WorkspaceStore.getRegistryEntry`, never `getWorkspaceByUrlKey`, which can answer a durable workspace record first) and reads Connections for its `provider` when that is `linear` or `jira`; anything else, no row or a store error keeps the `linear` fallback. Signed out, owner Connections for the provider on the urlKey that span more than one `unitId` (another org or site, so another tenant) fail closed (`owner_signed_out`), since no binding names one (decision-fa404b11, refined by decision-8a9f3612); same-unit Connections, as after an account merge, are served as before. The 13 sites are the `establishAccount` calls with a workspace id, plus the held-new owner edge (recorded only after the owner check) and the merge-confirm bind (only when a workspace is pending; `pending.workspace` carries tokens and reaches nothing but `recordWorkspace`). Email sign-in (a null workspace; email is an identity, never a provider), held add-source, the owner backfill and `routes/test.js` do not record.
+Every path that binds an account to a workspace also records `{id, urlKey, provider}` in the `workspaces` collection, one row per urlKey (`_id` = urlKey), through `recordWorkspace` (`lib/workspace-registry.js`). It is step 1 of LIN-3394: best-effort and after success, so it can never change a bind, session or redirect, and no backfill or unique index uses it yet. It stays informational: a missing row keeps today's behaviour. Two read it: the people reader (`lib/workspace-people.js`, LIN-4493) and, since LIN-4688, signed-out access. With no owner session row, the connection-first arm (`resolveConnectionBackedAccess`, `lib/connection-credential.js`) reads the row by `_id` = urlKey (`WorkspaceStore.getRegistryEntry`, never `getWorkspaceByUrlKey`, which can answer a durable workspace record first) and reads Connections for its `provider` when that is `linear` or `jira`; anything else, no row or a store error keeps the `linear` fallback. Signed out, owner Connections for the provider on the urlKey that span more than one `unitId` (another org or site, so another tenant) fail closed (`owner_signed_out`), since no binding names one (decision-fa404b11, refined by decision-8a9f3612); same-unit Connections, as after an account merge, are served as before. The 13 sites are the `establishAccount` calls with a workspace id, plus the held-new owner edge (recorded only after the owner check) and the merge-confirm bind (only when a workspace is pending; `pending.workspace` carries tokens and reaches nothing but `recordWorkspace`). Email sign-in (a null workspace; email is an identity, never a provider), held add-source and `routes/test.js` do not record (nor does the owner backfill, a workshop-only hand run outside the app since LIN-4751).
 
 Contract for the later steps: two ids binding one key (legacy Jira teammates) leave the last binder's `id`; a Linear rename makes a new row and leaves the old one; `provider` is the active provider at the last bind (informational; at five sites the write precedes `linkProvider`, so a legacy providerless workspace reads `linear`). Removing a workspace deletes nothing, so its row keeps the dead id until the key is re-bound, with one exception: a Full account erasure of an Alone workspace deletes the row, because `lib/account-erasure.js` lists `workspaces` as workspace-scoped by `urlKey`.

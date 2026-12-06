@@ -1,7 +1,32 @@
 {
-  "name": "harbour",
-  "version": "1.0.0",
+  "name": "@jkershaw/harbour",
+  "version": "0.2.0",
   "license": "AGPL-3.0-or-later",
+  "description": "Harbour: a control plane for AI-augmented software development. npx @jkershaw/harbour starts a signed-in Harbour on your machine.",
+  "bin": {
+    "harbour": "bin/harbour.js"
+  },
+  "files": [
+    "server.js",
+    "bin/",
+    "lib/",
+    "routes/",
+    "!routes/test.js",
+    "public/",
+    "content/",
+    "docs/archive/*.html",
+    "docs/agent-onboarding.md",
+    "docs/autopilot-operating-manual.md",
+    "docs/north-star.md",
+    "docs/passage-planner-prompt.md",
+    "docs/passage-runner-prompt.md",
+    "docs/runner-prompt.md",
+    "docs/worker-lane-prompt.md",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -16,15 +41,16 @@
   "scripts": {
     "start": "node server.js",
     "dev": "NODE_ENV=development node server.js",
-    "test": "node scripts/run-unit-tests.mjs tests/unit/*.test.js scripts/eval/eval-dense.test.mjs scripts/code-shape/*.test.mjs && playwright test",
+    "test": "node scripts/run-unit-tests.mjs tests/unit/*.test.js scripts/eval/eval-dense.test.mjs scripts/code-shape/*.test.mjs scripts/owner-backfill*.test.mjs && playwright test",
     "test:ui": "playwright test --ui",
     "test:home-shape": "playwright test --config=playwright.perf.config.js",
-    "test:unit": "node scripts/run-unit-tests.mjs tests/unit/*.test.js scripts/eval/eval-dense.test.mjs scripts/code-shape/*.test.mjs",
+    "test:unit": "node scripts/run-unit-tests.mjs tests/unit/*.test.js scripts/eval/eval-dense.test.mjs scripts/code-shape/*.test.mjs scripts/owner-backfill*.test.mjs",
     "env:check": "bash scripts/env-check.sh",
     "setup": "bash scripts/setup.sh",
     "test:hermetic": "node scripts/assert-unit-suite-hermetic.mjs",
     "test:hermetic:proxy": "node scripts/assert-unit-suite-hermetic.mjs --proxy",
     "test:hermetic:keyed": "OPENROUTER_API_KEY=dummy-ci-openrouter-key OPENROUTER_FREE_TIER_KEY=dummy-ci-openrouter-key npm run test:hermetic",
+    "test:pack": "node scripts/pack-smoke.mjs",
     "test:clock-shift": "CLOCK_SHIFT_DAYS=400 npm_config_update_notifier=false NODE_OPTIONS=\"--import=$PWD/tests/fixtures/clock-shift.js\" npm run test:unit",
     "secret-scan": "node scripts/secret-scan.mjs",
     "scan:public-pages": "node scripts/scan-public-pages.mjs",

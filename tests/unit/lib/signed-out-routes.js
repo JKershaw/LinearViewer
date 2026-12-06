@@ -67,6 +67,7 @@ export const GATE_LAYER = 'signedOutGate';
 export const PRE_GATE_LAYERS = Object.freeze([
   { label: 'query', reason: 'Express\'s own: parses the query string; never answers' },
   { label: 'expressInit', reason: 'Express\'s own: sets up req and res; never answers' },
+  { label: 'localRequestGuard', reason: 'LIN-4613 (lib/local-sign-in.js): only under HARBOUR_SIGN_IN=local, which production refuses at boot; answers 421 to a Host that is not localhost and 403 to a state-changing request from another site, each with no session; otherwise, and in every other mode, calls next()' },
   { label: 'route GET /health', reason: 'the deploy healthcheck, above the HTTPS redirect on purpose (LIN-1691); a public row, so the census checks it' },
   { label: 'clientAddressCheck', reason: 'production only, beside trust proxy (lib/client-address.js, LIN-4687): logs once whether req.ip matches X-Real-IP; never answers' },
   { label: '<anonymous>', reason: 'the production HTTPS redirect (server.js): answers only with a 301 to the same URL on https' },
@@ -83,10 +84,11 @@ export const PRE_GATE_LAYERS = Object.freeze([
   { label: 'hydrateConnections', reason: 'fills the session\'s Connection side-table (lib/connection-credential.js); never answers' },
   { label: 'frameViewerContext', reason: 'binds the request\'s viewer for the public frame (lib/components/frame.js); never answers' },
   { label: 'ensurePATSession', reason: 'PAT auto-login (lib/pat-session.js): local development only, refused at production boot (LIN-4073); signs in before the gate, never answers' },
+  { label: 'ensureLocalSession', reason: 'local sign-in (lib/local-sign-in.js, LIN-4613): only under HARBOUR_SIGN_IN=local, refused at production boot; signs a signed-out GET or HEAD the browser does not mark as from another site in as the owner, before the gate; never answers' },
 ]);
 
 /**
- * Static files: `express.static('public')` serves every file under `public/` to anyone. These are
+ * Static files: `express.static` over `public/` serves every file under it to anyone. These are
  * not routes, so the census checks the directory instead: every file is of a kind that is code or
  * an asset, never data. A file of another kind fails until it is listed here with a reason.
  */

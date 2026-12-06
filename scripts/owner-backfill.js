@@ -6,11 +6,18 @@
  * John's account. An existing owner is never overwritten, whoever it is, and a
  * workspace with no edge at all is out of scope.
  *
- * Runs as a non-fatal boot step straight after `ensureIndexes(db)` in
- * server.js, and read-only from scripts/dry-run-owner-backfill.mjs through the
- * same `runOwnerBackfill({ db, write: false })`, so a dry run equals the boot
- * plan. There is no migration framework (lib/db-indexes.js), no marker
- * collection, no flag and no env var.
+ * Workshop-only (LIN-4751, decision-5341c1f7): it holds John's ids as source
+ * constants, so it is out of every release and is no longer a boot step (it ran
+ * at every boot until its production run read `targets=0`). It runs by hand:
+ * read-only from scripts/dry-run-owner-backfill.mjs through
+ * `runOwnerBackfill({ db, write: false })`, and writing from
+ * scripts/run-owner-backfill.mjs through `runOwnerBackfill({ db })`, so a dry
+ * run equals the write plan. Account erasure names a hand run as the recovery
+ * for a workspace it leaves ownerless (docs/runbooks/account-erasure.md). Only
+ * those scripts import it: never server.js, lib/, routes/ or public/ (the
+ * census row in tests/unit/lin-4529-retirement-census.test.js). There is no
+ * migration framework (lib/db-indexes.js), no marker collection, no flag and
+ * no env var.
  *
  * One-shot by construction: a workspace qualifies only when its earliest
  * datable edge `createdAt` is strictly before `CUTOFF`. `createdAt` is stamped
@@ -19,7 +26,7 @@
  * A future crash-gap workspace (see `bindAccountToWorkspace`) is not given to
  * John.
  *
- * Gates, each fail-closed (nothing written, boot continues):
+ * Gates, each fail-closed (nothing written, the run still exits cleanly):
  *   1. the `account_workspaces_one_owner` partial unique index exists with the
  *      production spec, read from `listIndexes` rather than trusted from
  *      `ensureIndexes`' result. It is the only thing keeping concurrent writers
@@ -32,7 +39,7 @@
  * place; otherwise John's edge is inserted already carrying `role: 'owner'`.
  * A duplicate-key rejection (E11000) means another writer got there first and
  * counts as `raced`; any other error is `failed` and logged by code only. Each
- * workspace is independent, so a raced or failed one still matches next boot.
+ * workspace is independent, so a raced or failed one still matches next run.
  *
  * Output secrecy: every line starts `[owner-backfill]`. Workspace ids, kind
  * labels, edge counts, the pinned account id and the cutoff are printed on
@@ -43,8 +50,8 @@
 
 import { randomUUID } from 'crypto';
 import { isDeepStrictEqual } from 'util';
-import { AccountStore } from './account-store.js';
-import { toEpochMs } from './utils/time.js';
+import { AccountStore } from '../lib/account-store.js';
+import { toEpochMs } from '../lib/utils/time.js';
 
 // John's canonical account. The same id is `CANONICAL_ACCOUNT_ID` in
 // scripts/repair-account-merge-lin2233.js:41, and Harbour's dispatch records
@@ -120,7 +127,7 @@ function canonicalise(accountId, mergedInto) {
 }
 
 /**
- * Bucket edges per workspace. The ONE classification the boot step, the dry
+ * Bucket edges per workspace. The ONE classification the write run, the dry
  * run and their summary counts share.
  *
  * Owner presence is a raw `role === 'owner'` test: never "edges lack `role`"
@@ -380,9 +387,9 @@ export async function executeOwnerBackfill({ edgesCollection, plan, johnAccountI
 }
 
 /**
- * The boot entry, and the dry run's (`write: false`). Composes gate 1 → gate 2
- * → read → plan → write, and NEVER throws: any unexpected error becomes
- * `skipped=unexpected-error` so startup is never wedged.
+ * The write run's entry, and the dry run's (`write: false`). Composes gate 1 →
+ * gate 2 → read → plan → write, and NEVER throws: any unexpected error becomes
+ * `skipped=unexpected-error` and is reported on the summary line.
  *
  * In write mode a failed gate skips before the edge read (`targets=na`). In
  * dry-run mode the gate results are reported but planning continues, with
@@ -392,8 +399,8 @@ export async function executeOwnerBackfill({ edgesCollection, plan, johnAccountI
  *   [owner-backfill] owner=<id|unresolved> cutoff=<iso> targets=<N|na> assigned=N
  *     alreadyMember=N raced=N failed=N undatable=<N|na> mode=<write|dry-run>
  *     skipped=<none|owner-index-missing|identity-<reason>|unexpected-error>
- * Its keys are the post-deploy evidence contract (read from the Railway log);
- * do not rename them.
+ * Its keys are the evidence contract (read from the run's output, and from
+ * the Railway log of the boot runs before LIN-4751); do not rename them.
  *
  * @param {Object} options
  * @param {Object} options.db
@@ -474,7 +481,7 @@ export async function runOwnerBackfill({ db, write = true, logger = console }) {
       ` mode=${report.mode} skipped=${report.skipped ?? 'none'}`
     );
   } catch {
-    // A throwing logger must not wedge boot either.
+    // A throwing logger must not make the run throw either.
   }
   return report;
 }
