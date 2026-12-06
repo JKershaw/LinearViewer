@@ -2,7 +2,7 @@
  * Unit tests for scripts/dry-run-owner-backfill.mjs (LIN-3142 plan §G, G6d/G6e):
  * the read-only operator dry run of the owner backfill.
  *
- * Run with: node --test tests/unit/owner-backfill-script.test.js
+ * Run with: node scripts/run-unit-tests.mjs scripts/owner-backfill-script.test.mjs
  *
  * The script is spawned against a seeded MangoDB `HARBOUR_DATA_DIR` with
  * `MONGODB_URI` blanked (precedent: tests/unit/dry-run-workspace-ownership.test.js),
@@ -19,9 +19,10 @@ import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { MangoClient } from '@jkershaw/mangodb';
-import { ensureIndexes } from '../../lib/db-indexes.js';
+import { ensureIndexes } from '../lib/db-indexes.js';
 
-const SCRIPT_PATH = fileURLToPath(new URL('../../scripts/dry-run-owner-backfill.mjs', import.meta.url));
+const SCRIPT_PATH = fileURLToPath(new URL('./dry-run-owner-backfill.mjs', import.meta.url));
+const RUN_SCRIPT_PATH = fileURLToPath(new URL('./run-owner-backfill.mjs', import.meta.url));
 
 const PIN_ACCOUNT = 'e7e948a4-2951-4af4-b60e-572a473a491e';
 const PIN_LINEAR_SCOPE = 'beb9398c-83b5-4d06-b65e-78d19bb0d2f7';
@@ -48,6 +49,13 @@ const CANARIES = [
 
 function runScript(dataDir) {
   return spawnSync(process.execPath, [SCRIPT_PATH], {
+    env: { ...process.env, MONGODB_URI: '', HARBOUR_DATA_DIR: dataDir },
+    encoding: 'utf8'
+  });
+}
+
+function runWriteScript(dataDir) {
+  return spawnSync(process.execPath, [RUN_SCRIPT_PATH], {
     env: { ...process.env, MONGODB_URI: '', HARBOUR_DATA_DIR: dataDir },
     encoding: 'utf8'
   });
@@ -220,8 +228,85 @@ describe('dry-run-owner-backfill script (LIN-3142 G6d)', () => {
     assert.strictEqual(writes, null, `write call(s) found: ${writes}`);
     assert.ok(!/\bwrite\s*:\s*true\b/.test(source), 'no write: true');
     assert.ok(!/\bexecuteOwnerBackfill\b/.test(source), 'does not import or call executeOwnerBackfill');
-    assert.match(source, /runOwnerBackfill\(\{[^}]*\bwrite\s*:\s*false\b[^}]*\}\)/, 'calls the boot path with write: false');
-    assert.match(source, /from\s*['"]\.\.\/lib\/owner-backfill\.js['"]/, 'the one code path is the lib module');
+    assert.match(source, /runOwnerBackfill\(\{[^}]*\bwrite\s*:\s*false\b[^}]*\}\)/, 'calls the write run\'s path with write: false');
+    assert.match(source, /from\s*['"]\.\/owner-backfill\.js['"]/, 'the one code path is the workshop module beside it (LIN-4751)');
+  });
+});
+
+// LIN-4751 close-out: the write run (scripts/run-owner-backfill.mjs) and its
+// exit-code contract: 0 when complete, 1 when a gate skipped the run.
+describe('run-owner-backfill script (LIN-4751): the erasure-recovery write run', () => {
+  const dirs = [];
+
+  after(() => {
+    for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
+  });
+
+  async function ownerEdgesOf(dataDir) {
+    const client = new MangoClient(dataDir);
+    await client.connect();
+    try {
+      return await client.db('linear-viewer').collection('account-workspaces').find({ role: 'owner' }).toArray();
+    } finally {
+      if (client.close) await client.close();
+    }
+  }
+
+  describe('over the owner index, John and two pre-cutoff ownerless workspaces', () => {
+    let dataDir;
+
+    before(async () => {
+      dataDir = await withDataDir(async db => {
+        const { failed } = await ensureIndexes(db, { logger: { warn() {} } });
+        assert.deepStrictEqual(failed.filter(f => f.collection === 'account-workspaces'), []);
+        await db.collection('accounts').insertMany([
+          { _id: OTHER, identities: [{ provider: 'linear', scope: 'other-viewer', credentials: { token: 'SECRET-CRED-OTHER' } }] },
+          {
+            _id: PIN_ACCOUNT,
+            identities: [{ provider: 'linear', scope: PIN_LINEAR_SCOPE, credentials: { token: 'SECRET-CRED-JOHN' } }]
+          }
+        ]);
+        const edge = (accountId, workspaceId) => ({ _id: randomUUID(), accountId, workspaceId, createdAt: PRE });
+        await db.collection('account-workspaces').insertMany([edge(OTHER, W_INSERT), edge(OTHER, W_PROMOTE)]);
+      });
+      dirs.push(dataDir);
+    });
+
+    test('a first run exits 0, prints mode=write assigned=2 and a JSON report, and writes the owner edges', async () => {
+      const result = runWriteScript(dataDir);
+
+      assert.strictEqual(result.status, 0, result.stderr);
+      assert.match(summaryLineOf(result.stdout), / targets=2 assigned=2 .* failed=0 .* mode=write skipped=none$/);
+      const json = jsonOf(result.stdout);
+      assert.strictEqual(json.counts.assigned, 2);
+      assert.strictEqual(json.counts.failed, 0);
+      assert.strictEqual(json.skipped, null);
+      const owners = await ownerEdgesOf(dataDir);
+      assert.deepStrictEqual(owners.map(e => e.workspaceId).sort(), [W_INSERT, W_PROMOTE]);
+      assert.ok(owners.every(e => e.accountId === PIN_ACCOUNT), 'John is the owner');
+      for (const value of ['SECRET-CRED-JOHN', 'SECRET-CRED-OTHER', PIN_LINEAR_SCOPE]) {
+        assert.ok(!result.stdout.includes(value) && !result.stderr.includes(value), `no ${value}`);
+      }
+    });
+
+    test('a second run finds nothing to do: exits 0 with targets=0', () => {
+      const result = runWriteScript(dataDir);
+
+      assert.strictEqual(result.status, 0, result.stderr);
+      assert.match(summaryLineOf(result.stdout), / targets=0 assigned=0 .* mode=write skipped=none$/);
+      assert.strictEqual(jsonOf(result.stdout).counts.assigned, 0);
+    });
+  });
+
+  test('a data dir without the owner index exits 1 with skipped=owner-index-missing and writes no owner edge', async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'owner-backfill-script-write-empty-'));
+    dirs.push(dataDir);
+
+    const result = runWriteScript(dataDir);
+
+    assert.strictEqual(result.status, 1, `a gate skip must exit 1:\n${result.stdout}${result.stderr}`);
+    assert.match(summaryLineOf(result.stdout), / mode=write skipped=owner-index-missing$/);
+    assert.deepStrictEqual(await ownerEdgesOf(dataDir), []);
   });
 });
 

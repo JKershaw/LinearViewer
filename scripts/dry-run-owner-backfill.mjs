@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /**
  * Read-only operator dry run of the LIN-3142 owner backfill: which ownerless
- * workspaces the boot step would give John's account as owner.
+ * workspaces a write run (scripts/run-owner-backfill.mjs) would give John's
+ * account as owner.
  *
- * It calls the very same `runOwnerBackfill({ db, write: false })` that boot
- * runs in write mode (lib/owner-backfill.js), so the dry run equals the boot
- * plan: one code path, no copy. It prints the per-target lines
+ * It calls the very same `runOwnerBackfill({ db, write: false })` that the
+ * write run calls in write mode (scripts/owner-backfill.js), so the dry run
+ * equals the write plan: one code path, no copy. It prints the per-target lines
  * (`[owner-backfill] target workspace=… kind=… edges=… johnAlreadyMember=…
  * outcome=would-assign`), the one summary line with `mode=dry-run`, and then
  * a JSON report `{ gates, targets, undatable, summary }`.
@@ -16,13 +17,15 @@
  * `johnAlreadyMember` prints `unknown`. Nothing is ever written.
  *
  * Read-only, no flags (the ruling allows none). NOT a route and NOT imported
- * by the app. Secret-safe for the same reasons as the boot step: workspace
- * ids, kinds, edge counts, the pinned account id and the cutoff are printed;
- * credentials, tokens, emails, session data, `identities[]` contents and error
- * message text never are.
+ * by the app. Workshop-only (LIN-4751): out of every release, since the
+ * module holds John's ids. Secret-safe for the same reasons as the write run:
+ * workspace ids, kinds, edge counts, the pinned account id and the cutoff are
+ * printed; credentials, tokens, emails, session data, `identities[]` contents
+ * and error message text never are.
  *
- * The boot log is the plan of record. If John wants a dry run against
- * production, the exact command is (an agent never runs it):
+ * Run it before scripts/run-owner-backfill.mjs to see what that would write.
+ * If John wants a dry run against production, the exact command is (an agent
+ * never runs it):
  *   MONGODB_URI=<prod> node scripts/dry-run-owner-backfill.mjs
  *
  * Usage:
@@ -34,7 +37,7 @@
 
 import { MongoClient } from 'mongodb'
 import { MangoClient } from '@jkershaw/mangodb'
-import { runOwnerBackfill } from '../lib/owner-backfill.js'
+import { runOwnerBackfill } from './owner-backfill.js'
 
 async function main() {
   const dbClient = process.env.MONGODB_URI
