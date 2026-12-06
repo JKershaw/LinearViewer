@@ -4,18 +4,19 @@
 // doubt. Offline and fast: git objects only, no network, no tracker calls.
 //
 // Where later pieces plug in (plan-62ae5ffb):
-//   - selection filters (papers named one by one, pinned-out paths) go between `classify` and the
-//     `selection` gate, narrowing `ctx.selected` and refusing what they must;
+//   - selection: papers and held roots are part of classification (manifest.mjs classifyPath), and a
+//     pinned overlap refuses at manifest validation, before anything is selected;
 //   - checks on the built stage go after `stage`, reading `ctx.stageDir` and `ctx.shipped`: the rules
-//     engine (`rules`, beat 2) is the first; the stage checks follow it.
+//     engine (`rules`), then the stage checks (`stage-checks`).
 // Callers may pass their own `steps` (built from STEPS) to run with them.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { formatLock, compareLock, parseLock } from './lock.mjs';
-import { classifyPath, entryKindRefusals, parseManifest } from './manifest.mjs';
+import { classifyPath, entryKindRefusals, papersExistenceRefusals, parseManifest } from './manifest.mjs';
 import { DEFAULT_SOURCE, LOCK_PATH, MANIFEST_PATH, RULES_DATA_PATH } from './paths.mjs';
 import { RULES, refuse } from './refusal.mjs';
 import { parseRulesData, scanStage } from './rules.mjs';
+import { stageCheckRefusals } from './stage-checks.mjs';
 import {
   EXECUTABLE_FILE, PLAIN_FILE, buildStage, isFreshDir, listTrackedAt, makeStageDir, readBlobs, resolveCommit, stagedPaths,
 } from './stage.mjs';
@@ -79,6 +80,7 @@ export const STEPS = [
     name: 'classify',
     run(ctx) {
       ctx.refusals.push(...entryKindRefusals(ctx.manifest, ctx.tracked.map(e => e.path)));
+      ctx.refusals.push(...papersExistenceRefusals(ctx.manifest, ctx.tracked.map(e => e.path)));
       ctx.selected = [];
       for (const e of ctx.tracked) {
         const { verdict } = classifyPath(ctx.manifest, e.path);
@@ -150,6 +152,12 @@ export const STEPS = [
       ctx.refusals.push(...scanStage({
         stageDir: ctx.stageDir, paths: ctx.shipped, data: ctx.rulesData, exceptions: ctx.manifest.exceptions ?? [],
       }));
+    },
+  },
+  {
+    name: 'stage-checks',
+    run(ctx) {
+      ctx.refusals.push(...stageCheckRefusals({ stageDir: ctx.stageDir, shipped: ctx.shipped }));
     },
   },
 ];

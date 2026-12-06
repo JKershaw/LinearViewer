@@ -23,6 +23,31 @@ export const FIXTURE_RULES_DATA = Object.freeze({
   denylist: [PLANTED.id, PLANTED.handle],
 });
 
+// The root files every release needs (scripts/export/stage-checks.mjs REQUIRED_ROOT_FILES). Each
+// workshop starts with them; commitManifest classifies them in and commitLock lists them unless a
+// test names them itself, so a test spells out only the files it is about.
+export const BASICS = Object.freeze({
+  'README.md': '# Workshop\n',
+  'package.json': JSON.stringify({ name: 'workshop', version: '0.0.0', private: true }, null, 2) + '\n',
+  LICENSE: 'A licence for the workshop fixture.\n',
+  'CONTRIBUTING.md': '# Contributing\n',
+});
+export const BASIC_PATHS = Object.freeze(Object.keys(BASICS));
+/** The paths plus the basics, sorted: what a run ships beside the files a test names. */
+export const withBasics = paths => [...new Set([...BASIC_PATHS, ...paths])].sort();
+
+// The headings and opening of the SIL Open Font License 1.1; enough of its own text to be that licence.
+export const OFL = [
+  'Copyright (c) 2026 The Fixture Font Project Authors',
+  'This Font Software is licensed under the SIL Open Font License, Version 1.1.',
+  'SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007',
+  'PREAMBLE', 'The goals of the Open Font License (OFL) are to stimulate worldwide development of collaborative font projects.',
+  'DEFINITIONS', '"Font Software" refers to the set of files released by the Copyright Holder(s) under this license.',
+  'PERMISSION & CONDITIONS', 'Permission is hereby granted, free of charge, to any person obtaining a copy of the Font Software.',
+  'TERMINATION', 'This license becomes null and void if any of the above conditions are not met.',
+  'DISCLAIMER', 'THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.',
+].join('\n') + '\n';
+
 const GIT_IDENTITY = ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false'];
 const FIXED_DATE = '2026-01-01T00:00:00Z';
 
@@ -59,13 +84,16 @@ export function makeWorkshop() {
       git('commit', '-q', '--allow-empty', '-m', message);
       return git('rev-parse', 'HEAD').trim();
     },
-    /** Commits a manifest (an object) at the path the export reads it from. */
+    /** Commits a manifest (an object) at the path the export reads it from, with the basics in. */
     commitManifest(manifest, message = 'manifest') {
-      return shop.commit({ [MANIFEST_PATH]: JSON.stringify(manifest, null, 2) + '\n' }, message);
+      const named = new Set([...(manifest.in ?? []), ...(manifest.out ?? [])].map(e => e.path));
+      const basics = BASIC_PATHS.filter(p => !named.has(p)).map(path => ({ path, why: 'Every release needs it.' }));
+      const full = { ...manifest, in: [...basics, ...(manifest.in ?? [])] };
+      return shop.commit({ [MANIFEST_PATH]: JSON.stringify(full, null, 2) + '\n' }, message);
     },
-    /** Commits a lock listing exactly these paths, in the format the export writes. */
+    /** Commits a lock listing these paths plus the basics, in the format the export reads. */
     commitLock(paths, message = 'lock') {
-      return shop.commit({ [LOCK_PATH]: paths.map(p => p + '\n').join('') }, message);
+      return shop.commit({ [LOCK_PATH]: withBasics(paths).map(p => p + '\n').join('') }, message);
     },
     /** Points origin/main at a commit, as a fetch would, without any remote. */
     publishOriginMain(sha = 'HEAD') {
@@ -92,8 +120,9 @@ export function makeWorkshop() {
       rmSync(dir, { recursive: true, force: true });
     },
   };
-  // Every workshop starts with the rules data file the engine reads (out under scripts/export/).
-  shop.commit({ [RULES_DATA_PATH]: JSON.stringify(FIXTURE_RULES_DATA, null, 2) + '\n' }, 'rules data');
+  // Every workshop starts with the rules data file the engine reads (out under scripts/export/) and
+  // the root files every release needs.
+  shop.commit({ [RULES_DATA_PATH]: JSON.stringify(FIXTURE_RULES_DATA, null, 2) + '\n', ...BASICS }, 'rules data and basics');
   return shop;
 }
 

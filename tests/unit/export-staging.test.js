@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { makeWorkshop, refusalKeys, stagedByGit } from './helpers/export-workshop.js';
+import { makeWorkshop, refusalKeys, stagedByGit, withBasics } from './helpers/export-workshop.js';
 import { LOCK_PATH, MANIFEST_PATH } from '../../scripts/export/paths.mjs';
 
 const MANIFEST = {
@@ -38,7 +38,7 @@ describe('export staging: the source is a commit', () => {
 
     const result = shop.run();
     assert.deepEqual(refusalKeys(result), []);
-    assert.deepEqual(result.shipped, ['.gitignore', 'README.md', 'lib/a.js']);
+    assert.deepEqual(result.shipped, withBasics(['.gitignore', 'README.md', 'lib/a.js']));
     assert.equal(existsSync(join(result.stageDir, '.env')), false);
     assert.equal(existsSync(join(result.stageDir, 'data')), false);
     assert.equal(existsSync(join(result.stageDir, 'lib/untracked.js')), false);
@@ -83,7 +83,7 @@ describe('export staging: the stage is a fresh git work tree, added before anyth
     assert.deepEqual(refusalKeys(result), []);
     // .gitignore ships and says data/; a plain `git add -A` would leave data/tracked.json out of
     // git ls-files, and the censuses that read it would never see the file.
-    assert.deepEqual(stagedByGit(result.stageDir), ['.gitignore', 'README.md', 'data/tracked.json', 'lib/a.js']);
+    assert.deepEqual(stagedByGit(result.stageDir), withBasics(['.gitignore', 'README.md', 'data/tracked.json', 'lib/a.js']));
     assert.deepEqual(result.shipped, stagedByGit(result.stageDir));
   });
 
@@ -120,6 +120,6 @@ describe('export staging: the stage is a fresh git work tree, added before anyth
     shop.untracked({ [LOCK_PATH]: '' });
     const result = shop.run();
     assert.deepEqual(refusalKeys(result), []);
-    assert.deepEqual(result.shipped, ['.gitignore', 'README.md', 'lib/a.js']);
+    assert.deepEqual(result.shipped, withBasics(['.gitignore', 'README.md', 'lib/a.js']));
   });
 });

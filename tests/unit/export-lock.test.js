@@ -5,7 +5,7 @@ import { describe, test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { makeWorkshop, refusalKeys } from './helpers/export-workshop.js';
+import { makeWorkshop, refusalKeys, withBasics } from './helpers/export-workshop.js';
 import { formatLock, parseLock } from '../../scripts/export/lock.mjs';
 import { LOCK_PATH } from '../../scripts/export/paths.mjs';
 
@@ -38,7 +38,7 @@ describe('export lock', () => {
     const refreshed = shop.run({ refreshLock: true });
     assert.deepEqual(refusalKeys(refreshed), []);
     assert.equal(refreshed.stageDir, null, 'a refresh writes the lock; it stages nothing');
-    assert.equal(shop.lockOnDisk(), formatLock(['README.md', 'lib/a.js', 'lib/new.js']));
+    assert.equal(shop.lockOnDisk(), formatLock(withBasics(['README.md', 'lib/a.js', 'lib/new.js'])));
 
     // Not yet committed: the source commit's lock still lacks it.
     assert.deepEqual(refusalKeys(shop.run()), ['lock-missing lib/new.js']);
@@ -60,7 +60,7 @@ describe('export lock', () => {
     shop = makeWorkshop();
     shop.commitManifest(MANIFEST);
     shop.commit({ 'README.md': '# W\n', 'lib/a.js': 'a\n' });
-    assert.deepEqual(refusalKeys(shop.run()), ['lock-missing README.md', 'lock-missing lib/a.js']);
+    assert.deepEqual(refusalKeys(shop.run()), withBasics(['lib/a.js']).map(p => `lock-missing ${p}`).sort());
   });
 
   test('--refresh-lock does not write while a path is unclassified', () => {
@@ -77,7 +77,7 @@ describe('export lock', () => {
     shop.commitManifest({ ...MANIFEST, in: [...MANIFEST.in, { path: LOCK_PATH, why: 'Ships the lock.' }], out: [{ path: 'scripts/export/manifest.json', why: 'x' }, { path: 'scripts/export/denylist.json', why: 'The rules data.' }] });
     shop.commit({ 'README.md': '# W\n', 'lib/a.js': 'a\n' });
     shop.run({ refreshLock: true });
-    assert.equal(shop.lockOnDisk(), formatLock([LOCK_PATH, 'README.md', 'lib/a.js'].sort()));
+    assert.equal(shop.lockOnDisk(), formatLock(withBasics([LOCK_PATH, 'README.md', 'lib/a.js'])));
     shop.commit({ [LOCK_PATH]: shop.lockOnDisk() });
     const result = shop.run();
     assert.deepEqual(refusalKeys(result), []);

@@ -4,13 +4,19 @@
 // specificity, and a tracked path no entry covers is "unclassified": the export refuses it, so a new
 // file stays out until someone classifies it on purpose.
 //
-// The shape is strict (an unknown key refuses) so a typo cannot pass as an entry. A later step adds
-// its own keys (pinned paths, papers, exceptions) to the KEYS tables below and validates them.
-import { MANIFEST_PATH } from './paths.mjs';
+// The shape is strict (an unknown key refuses) so a typo cannot pass as an entry.
+//
+// Papers and essays (plan item 4): everything under a held root (HELD_ROOTS: docs/papers/,
+// docs/archive/) stays out unless a `papers` entry names it, one file at a time, with `cleared-by`
+// (the LIN-4609 decision that cleared it) and every figure it uses. Pinned paths (item 5): an `out`
+// entry may carry `pinned` (a note naming the ticket that holds it, e.g. dispatcher/ for LIN-4723);
+// no `in` entry or paper may overlap a pinned path in either direction.
+import { HELD_ROOTS, MANIFEST_PATH } from './paths.mjs';
 import { RULES, refuse } from './refusal.mjs';
 
-export const TOP_LEVEL_KEYS = new Set(['in', 'out', 'exceptions']);
-export const ENTRY_KEYS = { in: new Set(['path', 'why']), out: new Set(['path', 'why']) };
+export const TOP_LEVEL_KEYS = new Set(['in', 'out', 'exceptions', 'papers']);
+export const ENTRY_KEYS = { in: new Set(['path', 'why']), out: new Set(['path', 'why', 'pinned']) };
+export const PAPER_KEYS = new Set(['path', 'figures', 'cleared-by', 'why']);
 export const EXCEPTION_KEYS = ['path', 'rule', 'literal', 'why'];
 // The rules an exception may name (rules.mjs CONTENT_RULES); spelled here so the manifest has no
 // import cycle with the engine.
@@ -73,6 +79,11 @@ export function validateManifest(manifest) {
     });
   }
   refusals.push(...validateExceptions(manifest.exceptions));
+  if (Array.isArray(manifest.in) && Array.isArray(manifest.out)) {
+    const wellFormed = e => e && typeof e === 'object' && typeof e.path === 'string';
+    const shaped = { ...manifest, in: manifest.in.filter(wellFormed), out: manifest.out.filter(wellFormed) };
+    refusals.push(...validatePinned(shaped), ...validatePapers(shaped), ...pinnedOverlapRefusals(shaped));
+  }
   return refusals;
 }
 
@@ -125,12 +136,19 @@ export function parseManifest(text) {
 }
 
 /**
- * Classifies one tracked path: `{ verdict: 'in' | 'out' | null, entry }`. `out` wins over `in`
- * whatever the specificity; null means no entry covers it (unclassified).
+ * Classifies one tracked path: `{ verdict: 'in' | 'out' | null, entry }`, first match wins:
+ *   1. an out entry covers it: out (out wins over in whatever the specificity);
+ *   2. a papers entry names it (the paper or a figure): in;
+ *   3. it is under a held root (docs/papers/, docs/archive/): out, held back until cleared;
+ *   4. an in entry covers it: in;
+ *   5. nothing does: null, unclassified.
  */
 export function classifyPath(manifest, filePath) {
   const out = manifest.out.find(e => entryCovers(e.path, filePath));
   if (out) return { verdict: 'out', entry: out };
+  const paperEntry = (manifest.papers ?? []).find(p => p.path === filePath || p.figures.includes(filePath));
+  if (paperEntry) return { verdict: 'in', entry: paperEntry };
+  if (isHeld(filePath)) return { verdict: 'out', entry: null, held: true };
   const inEntry = manifest.in.find(e => entryCovers(e.path, filePath));
   if (inEntry) return { verdict: 'in', entry: inEntry };
   return { verdict: null, entry: null };
@@ -154,4 +172,97 @@ export function entryKindRefusals(manifest, trackedPaths) {
     }
   }
   return refusals;
+}
+
+/** True when two manifest paths (files or trees) share any file: equal, or one tree holds the other. */
+export function pathsOverlap(a, b) {
+  return a === b || (isTreeEntry(a) && b.startsWith(a)) || (isTreeEntry(b) && a.startsWith(b));
+}
+
+export const isHeld = filePath => HELD_ROOTS.some(root => filePath.startsWith(root));
+
+/** `pinned` is optional on an out entry; when present it is a one-line note naming what holds it. */
+export function validatePinned(manifest) {
+  const refusals = [];
+  for (const entry of manifest.out) {
+    if (entry.pinned === undefined) continue;
+    if (typeof entry.pinned !== 'string' || entry.pinned.trim() === '' || /[\r\n]/.test(entry.pinned)) {
+      refusals.push(refuse(RULES.MANIFEST, entry.path, 'out entry: pinned must be a one-line note naming the ticket that holds the path'));
+    }
+  }
+  return refusals;
+}
+
+/** Every path a papers entry ships: the paper and each figure. */
+export function papersPaths(manifest) {
+  return (manifest.papers ?? []).flatMap(p => [p.path, ...p.figures]);
+}
+
+/**
+ * Papers: optional list of { path, figures, cleared-by, why? }. path and each figure name one file;
+ * figures is a list (empty for a paper with none); cleared-by is the LIN-4609 decision id, one token.
+ * A path named twice refuses. An `in` entry at or inside a held root refuses: those files ship only
+ * through this list, never by a plain entry.
+ */
+export function validatePapers(manifest) {
+  const refusals = [];
+  const papers = manifest.papers;
+  if (papers !== undefined && !Array.isArray(papers)) {
+    return [refuse(RULES.PAPER, MANIFEST_PATH, '"papers" must be a list of { path, figures, cleared-by }')];
+  }
+  const seen = new Set();
+  (papers ?? []).forEach((p, i) => {
+    if (p === null || typeof p !== 'object' || Array.isArray(p)) {
+      refusals.push(refuse(RULES.PAPER, MANIFEST_PATH, `papers[${i}] must be an object with path, figures and cleared-by`));
+      return;
+    }
+    const label = typeof p.path === 'string' && p.path !== '' ? p.path : `papers[${i}]`;
+    const at = message => refusals.push(refuse(RULES.PAPER, label, `papers entry: ${message}`));
+    for (const key of Object.keys(p)) if (!PAPER_KEYS.has(key)) at(`unknown key "${key}"`);
+    const cleared = p['cleared-by'];
+    if (typeof cleared !== 'string' || cleared.trim() === '') at('needs cleared-by: the LIN-4609 decision that cleared it');
+    else if (/\s/.test(cleared)) at('cleared-by is one decision id, with no spaces');
+    if (p.why !== undefined && (typeof p.why !== 'string' || p.why.trim() === '' || /[\r\n]/.test(p.why))) at('why, when given, is one line');
+    if (!Array.isArray(p.figures)) at('needs figures: a list naming each figure it uses (empty when it has none)');
+    const files = [p.path, ...(Array.isArray(p.figures) ? p.figures : [])];
+    files.forEach(f => {
+      const problem = pathProblem(f);
+      if (problem) at(`${typeof f === 'string' ? f : String(f)}: ${problem}`);
+      else if (isTreeEntry(f)) at(`${f}: a paper or figure is one file, not a tree`);
+      else if (seen.has(f)) at(`${f} is named by another papers entry`);
+      else seen.add(f);
+    });
+  });
+  for (const entry of manifest.in) {
+    if (HELD_ROOTS.some(root => entry.path.startsWith(root))) {
+      refusals.push(refuse(RULES.PAPER, entry.path, 'in entry inside a held tree; papers and archive files ship only through the papers list'));
+    }
+  }
+  return refusals;
+}
+
+/** An in entry, a paper or a figure overlapping a pinned out entry refuses, in either direction. */
+export function pinnedOverlapRefusals(manifest) {
+  const pinned = manifest.out.filter(e => typeof e.pinned === 'string' && e.pinned.trim() !== '');
+  if (!pinned.length) return [];
+  const refusals = [];
+  const candidates = [
+    ...manifest.in.map(e => ({ path: e.path, what: 'in entry' })),
+    ...(Array.isArray(manifest.papers) ? papersPaths(manifest).filter(f => typeof f === 'string').map(f => ({ path: f, what: 'papers entry' })) : []),
+  ];
+  for (const c of candidates) {
+    for (const pin of pinned) {
+      if (pathsOverlap(c.path, pin.path)) {
+        refusals.push(refuse(RULES.PINNED, c.path, `${c.what} overlaps ${pin.path}, which is pinned out (${pin.pinned})`));
+      }
+    }
+  }
+  return refusals;
+}
+
+/** Papers entry files that are not tracked files at the source commit. */
+export function papersExistenceRefusals(manifest, trackedPaths) {
+  const tracked = new Set(trackedPaths);
+  return papersPaths(manifest).filter(f => !tracked.has(f))
+    .map(f => refuse(RULES.PAPER, f, 'a papers entry names this file, and the source commit does not track it'));
 }

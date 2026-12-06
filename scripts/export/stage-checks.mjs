@@ -1,0 +1,149 @@
+// Checks on the finished stage (LIN-4752, plan-62ae5ffb item 12). Each reads the built stage, never
+// the source, and refuses with the shared ExportRefusal:
+//
+//   import-missing  a shipped JS file imports a stage path the stage lacks (names importer and target)
+//   required-file   README.md, package.json, LICENSE or CONTRIBUTING.md missing at the root
+//   font-licence    a *.woff2 ships with no SIL Open Font License text anywhere in the stage
+//   package-files   a path package.json `files` names matches nothing in the stage
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { extname, join, posix } from 'node:path';
+import { RULES, refuse } from './refusal.mjs';
+import { isBinary } from './rules.mjs';
+
+export const REQUIRED_ROOT_FILES = Object.freeze(['README.md', 'package.json', 'LICENSE', 'CONTRIBUTING.md']);
+export const SCRIPT_EXTENSIONS = new Set(['.js', '.mjs', '.cjs']);
+// What Node's CommonJS resolver tries for an extensionless require; ESM specifiers carry their
+// extension, so for them the exact path is the only candidate that matters.
+const RESOLVE_SUFFIXES = ['', '.js', '.mjs', '.cjs', '.json', '/index.js', '/index.mjs', '/index.cjs'];
+
+const IMPORT_PATTERNS = [
+  // import x from '…', import { a } from '…', export * from '…', export { a } from '…' (multi-line too)
+  /(?:^|[\s;}])(?:import|export)\s+[^'"`;]*?\bfrom\s*(['"])([^'"\n]+)\1/g,
+  // import '…' (side effect)
+  /(?:^|[\s;}])import\s*(['"])([^'"\n]+)\1/g,
+  // import('…') and require('…') with a literal specifier (a template with ${} is not a literal)
+  /\b(?:import|require)\s*\(\s*(['"`])([^'"`\n$]+)\1\s*\)/g,
+];
+
+/** Every literal module specifier in a JS source, in order of appearance, deduplicated. */
+export function importSpecifiers(source) {
+  const found = new Set();
+  for (const re of IMPORT_PATTERNS) {
+    re.lastIndex = 0;
+    for (const m of source.matchAll(re)) found.add(m[2]);
+  }
+  return [...found];
+}
+
+/**
+ * The repo-relative path a relative specifier points at, or null when the specifier does not name a
+ * stage path: bare package names (`express`, `@scope/x`), builtins (`node:fs`), URLs, and absolute
+ * `/…` specifiers (a browser module's server URL, not a repo path).
+ */
+export function resolveSpecifier(importer, specifier) {
+  if (!specifier.startsWith('./') && !specifier.startsWith('../')) return null;
+  const clean = specifier.split(/[?#]/)[0];
+  return posix.normalize(posix.join(posix.dirname(importer), clean));
+}
+
+function importRefusals(stageDir, shipped) {
+  const present = new Set(shipped);
+  const refusals = [];
+  for (const importer of shipped) {
+    if (!SCRIPT_EXTENSIONS.has(extname(importer))) continue;
+    const buffer = readFileSync(join(stageDir, importer));
+    if (isBinary(importer, buffer)) continue;
+    for (const specifier of importSpecifiers(buffer.toString('utf8'))) {
+      const target = resolveSpecifier(importer, specifier);
+      if (target === null) continue;
+      if (target.startsWith('../') || !RESOLVE_SUFFIXES.some(s => present.has(target + s))) {
+        const r = refuse(RULES.IMPORT_MISSING, importer, `imports "${specifier}", which resolves to ${target}, and the stage lacks it`);
+        r.target = target;
+        refusals.push(r);
+      }
+    }
+  }
+  return refusals;
+}
+
+function requiredFileRefusals(shipped) {
+  const present = new Set(shipped);
+  return REQUIRED_ROOT_FILES.filter(f => !present.has(f))
+    .map(f => refuse(RULES.REQUIRED_FILE, f, `every release needs ${f} at the root`));
+}
+
+/**
+ * True when a text is the SIL Open Font License itself, not a mention of it: its title with the
+ * version, and the licence's own section headings.
+ */
+export function isOflText(text) {
+  const t = text.replace(/\s+/g, ' ').toUpperCase();
+  return /SIL OPEN FONT LICEN[CS]E,? VERSION 1\.1/.test(t)
+    && t.includes('PERMISSION & CONDITIONS')
+    && t.includes('TERMINATION')
+    && t.includes('DISCLAIMER');
+}
+
+function fontLicenceRefusals(stageDir, shipped) {
+  const fonts = shipped.filter(p => extname(p).toLowerCase() === '.woff2');
+  if (!fonts.length) return [];
+  const hasOfl = shipped.some(p => {
+    const buffer = readFileSync(join(stageDir, p));
+    return !isBinary(p, buffer) && isOflText(buffer.toString('utf8'));
+  });
+  if (hasOfl) return [];
+  return fonts.map(f => refuse(RULES.FONT_LICENCE, f, 'a .woff2 font ships but no SIL Open Font License text is in the stage'));
+}
+
+const isGlob = s => /[*?[\]{}]/.test(s);
+
+/** A package.json `files` glob as a regex over repo-relative paths (`**` any depth, `*` and `?` within a segment). */
+export function globToRegex(glob) {
+  let re = '';
+  for (let i = 0; i < glob.length; i++) {
+    const c = glob[i];
+    if (c === '*' && glob[i + 1] === '*') {
+      re += glob[i + 2] === '/' ? '(?:.*/)?' : '.*';
+      i += glob[i + 2] === '/' ? 2 : 1;
+    } else if (c === '*') re += '[^/]*';
+    else if (c === '?') re += '[^/]';
+    else re += c.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+  }
+  return new RegExp(`^${re}(?:/.*)?$`);
+}
+
+function packageFilesRefusals(stageDir, shipped) {
+  const pkgPath = join(stageDir, 'package.json');
+  if (!existsSync(pkgPath) || !statSync(pkgPath).isFile()) return []; // required-file refuses it
+  let pkg;
+  try {
+    pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+  } catch (err) {
+    return [refuse(RULES.PACKAGE_FILES, 'package.json', `package.json is not valid JSON: ${err.message}`)];
+  }
+  if (pkg.files === undefined) return [];
+  if (!Array.isArray(pkg.files) || pkg.files.some(f => typeof f !== 'string')) {
+    return [refuse(RULES.PACKAGE_FILES, 'package.json', '"files" must be a list of strings')];
+  }
+  const refusals = [];
+  for (const raw of pkg.files) {
+    if (raw.startsWith('!')) continue; // a negation removes files; it names nothing that must exist
+    const entry = raw.replace(/^\.\//, '').replace(/\/+$/, '');
+    if (entry === '' || entry === '.') continue;
+    const matches = isGlob(entry)
+      ? (re => shipped.some(p => re.test(p)))(globToRegex(entry))
+      : shipped.some(p => p === entry || p.startsWith(entry + '/'));
+    if (!matches) refusals.push(refuse(RULES.PACKAGE_FILES, raw, `package.json "files" names ${raw}, and nothing in the stage matches it`));
+  }
+  return refusals;
+}
+
+/** Every stage check over a built stage, in a fixed order. */
+export function stageCheckRefusals({ stageDir, shipped }) {
+  return [
+    ...requiredFileRefusals(shipped),
+    ...importRefusals(stageDir, shipped),
+    ...fontLicenceRefusals(stageDir, shipped),
+    ...packageFilesRefusals(stageDir, shipped),
+  ];
+}

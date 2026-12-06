@@ -4,4 +4,7 @@ export const MANIFEST_PATH = 'scripts/export/manifest.json';
 export const LOCK_PATH = 'scripts/export/in.lock';
 // The rules engine's data (nickname terms, denylisted ids and handles). Itself `out`: in the stage it refuses.
 export const RULES_DATA_PATH = 'scripts/export/denylist.json';
+// Trees held back by default (LIN-4607, decided 6 Dec): a file under one ships only when a papers
+// entry names it with its clearance; anything else under them stays out without an out entry.
+export const HELD_ROOTS = Object.freeze(['docs/papers/', 'docs/archive/']);
 export const DEFAULT_SOURCE = 'origin/main';

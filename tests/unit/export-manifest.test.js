@@ -5,7 +5,7 @@ import { describe, test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { makeWorkshop, refusalKeys } from './helpers/export-workshop.js';
+import { makeWorkshop, refusalKeys, withBasics } from './helpers/export-workshop.js';
 import { classifyPath, parseManifest, validateManifest } from '../../scripts/export/manifest.mjs';
 import { ExportRefusal } from '../../scripts/export/refusal.mjs';
 
@@ -40,7 +40,7 @@ describe('export manifest: classification through the pipeline', () => {
 
     const result = shop.run();
     assert.deepEqual(refusalKeys(result), []);
-    assert.deepEqual(result.shipped, ['README.md', 'lib/a.js']);
+    assert.deepEqual(result.shipped, withBasics(['README.md', 'lib/a.js']));
     assert.equal(existsSync(join(result.stageDir, 'lib/private.js')), false);
   });
 
@@ -55,7 +55,7 @@ describe('export manifest: classification through the pipeline', () => {
 
     const result = shop.run();
     assert.deepEqual(refusalKeys(result), []);
-    assert.deepEqual(result.shipped, ['README.md']);
+    assert.deepEqual(result.shipped, withBasics(['README.md']));
     assert.equal(existsSync(join(result.stageDir, 'notes')), false);
   });
 

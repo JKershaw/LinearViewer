@@ -17,6 +17,12 @@ export const RULES = Object.freeze({
   PERSONAL_PATH: 'personal-path', // a home directory with a real name (rules.mjs)
   DENYLIST: 'denylist', // a denylisted account id or handle (rules.mjs)
   UNUSED_EXCEPTION: 'unused-exception', // a manifest exception no hit needs
+  PAPER: 'paper', // a papers entry is malformed, uncleared or names a missing file
+  PINNED: 'pinned', // an in entry or paper overlaps a pinned-out path
+  IMPORT_MISSING: 'import-missing', // a shipped file imports a stage path the stage lacks (stage-checks.mjs)
+  REQUIRED_FILE: 'required-file', // README.md, package.json, LICENSE or CONTRIBUTING.md missing
+  FONT_LICENCE: 'font-licence', // a .woff2 ships without SIL OFL text in the stage
+  PACKAGE_FILES: 'package-files', // package.json files names a path the stage lacks
 });
 
 export class ExportRefusal extends Error {

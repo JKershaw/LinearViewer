@@ -3,7 +3,7 @@
 // literal is built at run time (tests/unit/helpers/export-workshop.js) so this source stays clean.
 import { describe, test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { FIXTURE_RULES_DATA, PLANTED, makeWorkshop, refusalKeys } from './helpers/export-workshop.js';
+import { FIXTURE_RULES_DATA, OFL, PLANTED, makeWorkshop, refusalKeys } from './helpers/export-workshop.js';
 import { checkText, isBinary, parseRulesData } from '../../scripts/export/rules.mjs';
 import { validateManifest } from '../../scripts/export/manifest.mjs';
 import { ExportRefusal } from '../../scripts/export/refusal.mjs';
@@ -169,7 +169,8 @@ describe('export rules: the rules data file', () => {
 describe('export rules: binaries', () => {
   test('a binary holding a planted literal is not read as text', () => {
     const bytes = Buffer.concat([Buffer.from([0x77, 0x4f, 0x46, 0x32, 0x00, 0x01]), Buffer.from(` ${PLANTED.nickname} ${PLANTED.id} `)]);
-    const result = plantAndRun({ 'lib/font.woff2': bytes, 'lib/blob.bin': bytes });
+    // The OFL text rides along so the font check (stage-checks.mjs) has nothing to say.
+    const result = plantAndRun({ 'lib/font.woff2': bytes, 'lib/blob.bin': bytes, 'lib/OFL.txt': OFL });
     assert.deepEqual(refusalKeys(result), []);
     assert.ok(result.shipped.includes('lib/font.woff2') && result.shipped.includes('lib/blob.bin'));
   });
