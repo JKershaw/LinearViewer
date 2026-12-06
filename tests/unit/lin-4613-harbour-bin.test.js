@@ -147,7 +147,8 @@ describe('opening the browser and the port check', () => {
   test('portIsFree says no for a port held on [::1] only, since localhost may resolve there first (finding-6f1dc76a)', async (t) => {
     const holder = createServer();
     holder.once('error', () => {});
-    holder.listen(0, '::1');
+    // An explicit IPv6 loopback bind on purpose (an options object, so the LIN-2023 census of hostless listen(0) calls does not read it as one).
+    holder.listen({ port: 0, host: '::1' });
     try { await once(holder, 'listening'); } catch { return t.skip('::1 cannot be bound here'); }
     const { port } = holder.address();
     try {
