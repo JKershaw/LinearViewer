@@ -32,28 +32,12 @@ import { DispatchQueueStore } from '../../lib/dispatch-store.js';
 import { LocalProvider } from '../../lib/providers/local/index.js';
 import { createLocalStore } from '../fixtures/local-harness.js';
 import { createMockCollection } from '../fixtures/mock-collection.js';
+// The rank spellings and the whitespace squash, shared with the workshop's survey-notes check (LIN-4763).
+import { RANK_PATTERNS, squash } from './lib/autopilot-rank-patterns.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const OWNER = 'lib/prompts/autopilot-precedence.js';
 const BASE_URL = 'https://example.com';
-
-/**
- * Ways a file spells out the ranks, old and new. Whitespace is collapsed before matching, so
- * a rewrap does not hide one. Pointers ("walk the stack under the precedence policy") and the
- * ~40 unrelated uses of the word "precedence" in lib/ match none of these.
- */
-const RANK_PATTERNS = [
-  // The old two- and three-level lists: "(1) an explicit goal from the human, else (2) ...".
-  /\(1\)\**\s*an? (explicit )?goal from the human,? else/i,
-  /overdue periodical/i,
-  /past its cadence threshold/i,
-  /supersedes the Orient/i,
-  // The new order's own distinctive clauses.
-  /no stack work can move now/i,
-  /a Periodical lane reading `due`, the weekly floor/i
-];
-
-const squash = (text) => text.replace(/\s+/g, ' ');
 
 function jsFiles(rel) {
   const out = [];
@@ -107,7 +91,8 @@ describe('AUTOPILOT_PRECEDENCE: the ranks have one spelling (LIN-4382)', () => {
 });
 
 describe('the docs point at AUTOPILOT_PRECEDENCE instead of restating it (LIN-4382)', () => {
-  const POINTER_DOCS = ['docs/autopilot.md', 'docs/autopilot-kickoff.md', 'docs/architecture/source-map.md', 'docs/plans/survey.md'];
+  // docs/plans/survey.md, the Survey notebook, is checked in the workshop (tests/unit/workshop/lin-4382-survey-notes-pointer.test.js, LIN-4763).
+  const POINTER_DOCS = ['docs/autopilot.md', 'docs/autopilot-kickoff.md', 'docs/architecture/source-map.md'];
 
   for (const doc of POINTER_DOCS) {
     test(`${doc} names the constant and spells out no ranks`, () => {

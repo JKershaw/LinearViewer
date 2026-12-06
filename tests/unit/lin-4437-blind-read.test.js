@@ -234,10 +234,11 @@ describe('the prompt is the piloted text', () => {
     assert.match(prompt, /`\[skipped\]`/);
     assert.doesNotMatch(prompt, /Repository:/);
   });
-  test('the landing\'s repository names the Repository line; the pilot file is a pointer now', () => {
+  // LIN-4763: this was one test with "the pilot file is a pointer now"; that half reads the Survey notebook and is in the
+  // workshop (tests/unit/workshop/lin-4437-blind-read-pilot-file.test.js).
+  test('the landing\'s repository names the Repository line', () => {
     const prompt = generatePrompt('blind-read', { identifier: 'LIN-9', state: {}, labels: [] }, { landingChanges: [{ id: 'change-foreign', ref: FOREIGN, head: null }, { id: 'change-pr77', ref: PR, head: null }] }).prompt;
     assert.match(prompt, /^Repository: other\/repo, JKershaw\/LinearViewer\. /m);
-    assert.doesNotMatch(read('docs/plans/survey/blind-read-prompt.md'), /^```$/m, 'no second live copy of the prompt');
   });
 });
 

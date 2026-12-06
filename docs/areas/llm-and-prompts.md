@@ -48,12 +48,12 @@ Area notes for `llm-and-prompts` in the registry. Format and rules: README.md.
   policy); map a failure via `openRouterReplyOf` (LIN-4639).
 - `lib/library.js` takes a shelf doc's summary by place (`firstParagraphAfterTitle`): an opening
   figure's alt text stays under 12 words or becomes the summary; a new first paragraph
-  re-pins `tests/unit/workshop/library-doc-summaries.json` (LIN-4428).
+  re-pins the workshop's real-shelf summaries fixture (LIN-4428).
 - A blind reader's limits are instructions, not access: with the repo checked out it still
   sees commit subjects and area notes (LIN-4436).
   Code hands a blind stage SHAs and PR URLs, never a PR body or commit log.
 - `lib/periodicals.js`: Stability names no measures; it defers to the repo's declaration (LIN-4424).
-  Edit Harbour's in `docs/reviews/stability-measures/README.md` and its script, never the shared
+  Edit Harbour's (`scripts/stability-measures.mjs` names it) and its script, never the shared
   template; a test links them.
 - A new stage kind is one record in `lib/prompts/stage-kinds.js`, with every field: its template, lead,
   signals, labels, grounding, contract, intent, catalogue line and verb-override entry follow from it, and
