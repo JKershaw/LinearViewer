@@ -485,10 +485,6 @@ a.wordmark:hover {
   display: none;
 }
 
-.rulings-count {
-  font-weight: 600;
-}
-
 .queue-item {
   padding: var(--space-2h) var(--space-3);
   border-bottom: 1px solid var(--faint);
@@ -723,8 +719,9 @@ a.wordmark:hover {
 }
 
 /* LIN-4009: one tone map for a state's colour, read from data-tone on the row's words and on each part of
-   Home's count line. Colour carries the state as well as the words: needs you is bold with a soft red tint,
-   failed is the same red without weight, running and queued are warm, ready is the brand, quiet is muted. */
+   Home's count line. Colour carries the state as well as the words: on a row, needs you is bold with a soft red tint,
+   failed is the same red without weight, running and queued are warm, quiet is muted. On the count line (and the
+   frame's questions count) needs you is Waiting on you's orange instead (LIN-4737, below). */
 .row-state[data-tone='needs-you'] { color: var(--red-dim); font-weight: 600; background: color-mix(in srgb, var(--red) 8%, transparent); border-radius: var(--radius-sm); }
 .row-state[data-tone='failed'] { color: var(--red-dim); }
 .row-state[data-tone='running'], .row-state[data-tone='queued'] { color: var(--amber-dim); }

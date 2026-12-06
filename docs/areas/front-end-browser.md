@@ -26,9 +26,9 @@ Area notes for `front-end-browser` in the registry. Format and rules: README.md.
   (`window.refreshWaitingOnYou`); `tests/unit/bridge-inventory.test.js` fails on any other write, imports included. If a
   classic script reads a converting file's function, move it to `public/common.js` or convert the reader first; never
   bridge it back.
-- A module's place in a renderer's script list means nothing: it runs after every classic script, so a classic script
-  listed after it registers its DOMContentLoaded listener first. Witness in a browser that such a page reads nothing the
-  module sets up (`tests/e2e/lin-4463-app-module-pages.spec.js`).
+- A module's place in a script list means nothing: it runs after every classic script, so a classic script listed
+  after it registers DOMContentLoaded first. Witness that the page reads nothing the module sets up
+  (`tests/e2e/lin-4463-app-module-pages.spec.js`).
 - A 390px witness compares each element's `scrollWidth` with its `clientWidth` (an ancestor's `overflow-x: hidden` clips
   text while boxes stay in view), skips a `pre`, and uses long text with no break point: LIN-4708's had hyphens and passed
   unwrapped (`tests/e2e/lin-4560-transcript-390.spec.js`).
@@ -53,11 +53,10 @@ Area notes for `front-end-browser` in the registry. Format and rules: README.md.
 - Home's waiting cards are question record cards (`question-record-card`, LIN-4538), and one answered here stays, settled.
   A selector that reads the Waiting set (keys, count, keep-typed, copies) names that card and skips `[data-settled]`;
   one naming only `session-question-card` matches nothing on Home and fails silently (LIN-4538).
-- A `<header>` rule in `public/frame.css` loses to `header:not(.page-header)` (`public/style.css`: margin, centring)
-  unless it is `header.<class>` (LIN-4631).
-- A Settings switch's state (class, `● on`/`○ off` text, `aria-checked`, posted value) lives in
-  `lib/components/settings-row.js`, `public/app.js` and `public/settings.js`: change all three (LIN-3919 fixed a
-  stale `aria-checked`).
+- `public/frame.css` loads last: it wins ties, not specificity. `header:not(.page-header)` beats a frame `<header>`
+  rule unless it is `header.<class>` (LIN-4631); `.frame-count` greyed the questions count until two classes (LIN-4737).
+- A Settings switch's state (class, `● on`/`○ off`, `aria-checked`, posted value) lives in
+  `lib/components/settings-row.js`, `public/app.js` and `public/settings.js`: change all three (LIN-3919).
 - An `armKeepalive` route sends a late failure as a 200 with `statusCode`: its browser readers use `settledStatus` or
   `flushedFailureStatus` (`public/common.js`; a flushed 201 is success), and it is listed in
   `tests/unit/lin-2712-keepalive-readers.test.js` (LIN-2712).
