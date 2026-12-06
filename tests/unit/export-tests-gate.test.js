@@ -10,13 +10,15 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  E2E_PORTS, GATE_JOBS, gateBaseEnv, isLoopbackHost, mongoUriProblem, parseWorkflowSteps, probePorts, runTestsGate, scalar, stepEnv,
+  E2E_PORTS, GATE_JOBS, GATE_SUPPLIED_ENV, gateBaseEnv, isLoopbackHost, mongoUriProblem, parseWorkflowSteps, probePorts, runTestsGate, scalar, stepEnv,
 } from '../../scripts/export/tests-gate.mjs';
 import {
   FIXTURE_WORKFLOW, RELEASE_IDENTITY, fixtureLock, fixturePackage, gateEnv, makeBareTarget, makeWorkshop, passingTestsGate, refusalKeys,
 } from './helpers/export-workshop.js';
 
 const REAL_WORKFLOW = readFileSync(fileURLToPath(new URL('../../.github/workflows/test.yml', import.meta.url)), 'utf8');
+// CI builds the unit arms' Mongo URI from the service's published port (LIN-4744); the gate replaces it.
+const CI_MONGO_URI = "mongodb://localhost:${{ job.services.mongodb.ports['27017'] }}";
 const keys = refusals => refusals.map(r => `${r.rule} ${r.path}`);
 const messages = refusals => refusals.map(r => r.message).join('\n');
 
@@ -32,8 +34,8 @@ describe('tests gate: parsing test.yml', () => {
     const { steps, refusals } = parseWorkflowSteps(REAL_WORKFLOW);
     assert.deepEqual(refusals, []);
     assert.deepEqual(steps.map(s => ({ job: s.job, run: s.run, env: s.env })), [
-      { job: 'unit', run: 'npm run test:hermetic:keyed', env: { CI: 'true', MONGODB_TEST_URI: 'mongodb://localhost:27017' } },
-      { job: 'unit-proxy', run: 'npm run test:hermetic:proxy', env: { CI: 'true', MONGODB_TEST_URI: 'mongodb://localhost:27017', CLOCK_SHIFT_DAYS: '400' } },
+      { job: 'unit', run: 'npm run test:hermetic:keyed', env: { CI: 'true', MONGODB_TEST_URI: CI_MONGO_URI } },
+      { job: 'unit-proxy', run: 'npm run test:hermetic:proxy', env: { CI: 'true', MONGODB_TEST_URI: CI_MONGO_URI, CLOCK_SHIFT_DAYS: '400' } },
       { job: 'e2e', run: 'npx playwright test', env: { SESSION_SECRET: 'test-secret-for-ci' } },
     ]);
   });
@@ -44,7 +46,7 @@ describe('tests gate: parsing test.yml', () => {
     ['the unit-proxy job is lost', ['  unit-proxy:\n', '  unit-proxy-renamed:\n'], /job unit-proxy: not found/],
     ['CLOCK_SHIFT_DAYS is lost from unit-proxy', ['          CLOCK_SHIFT_DAYS: 400\n', ''], /job unit-proxy: its test step lost env CLOCK_SHIFT_DAYS/],
     ['MONGODB_TEST_URI is lost from unit', [
-      '        run: npm run test:hermetic:keyed\n        env:\n          CI: true\n          MONGODB_TEST_URI: mongodb://localhost:27017\n',
+      `        run: npm run test:hermetic:keyed\n        env:\n          CI: true\n          MONGODB_TEST_URI: ${CI_MONGO_URI}\n`,
       '        run: npm run test:hermetic:keyed\n        env:\n          CI: true\n'], /job unit: its test step lost env MONGODB_TEST_URI/],
     ['the e2e env is lost', ['        env:\n          SESSION_SECRET: test-secret-for-ci\n', ''], /job e2e: its test step has no env/],
     ['an env the gate does not know is added', ['          SESSION_SECRET: test-secret-for-ci\n', '          SESSION_SECRET: test-secret-for-ci\n          NEW_FLAG: 1\n'], /job e2e: its test step has env NEW_FLAG, which the gate does not understand/],
@@ -62,6 +64,17 @@ describe('tests gate: parsing test.yml', () => {
       assert.deepEqual(steps, [], 'a refused parse yields no steps to run');
     });
   }
+
+  test('an expression in MONGODB_TEST_URI is not refused: the gate replaces that value with its own loopback URI', () => {
+    const { steps, refusals } = parseWorkflowSteps(REAL_WORKFLOW);
+    assert.deepEqual(refusals, []);
+    assert.deepEqual(GATE_SUPPLIED_ENV, ['MONGODB_TEST_URI']);
+    const unit = steps.find(s => s.job === 'unit');
+    assert.ok(unit.env.MONGODB_TEST_URI.includes('${{'), 'the real workflow carries the expression');
+    assert.equal(stepEnv({}, unit, 'mongodb://127.0.0.1:27017').MONGODB_TEST_URI, 'mongodb://127.0.0.1:27017', 'and the step runs on the export URI');
+    const otherKey = mutate(REAL_WORKFLOW, '          SESSION_SECRET: test-secret-for-ci', "          SESSION_SECRET: ${{ job.services.mongodb.ports['27017'] }}");
+    assert.match(messages(parseWorkflowSteps(otherKey).refusals), /job e2e: env SESSION_SECRET holds an expression/, 'the exemption is that one key only');
+  });
 
   test('the fixture workflow parses the same way (its shard expression dropped)', () => {
     const { steps, refusals } = parseWorkflowSteps(FIXTURE_WORKFLOW);

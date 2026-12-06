@@ -20,7 +20,7 @@ jobs:
     # in-process mutex makes concurrent writers serialize for free, so it can't
     # prove the properties that file exists to prove. A service container keeps
     # the "PR runs need no repo secrets" property (8c405f0): no hosted cluster,
-    # no credentials, just localhost:27017.
+    # no credentials, just a localhost port the service publishes.
     services:
       mongodb:
         # LIN-3693: mongo 8.x refuses to start on kernel 6.19 to 7.0.13
@@ -33,8 +33,12 @@ jobs:
         image: mongo:8.0.32
         env:
           GLIBC_TUNABLES: glibc.pthread.rseq=1
+        # Container port only: Docker picks a free host port and the test
+        # step reads it from job.services (LIN-4744). Two unit jobs may share
+        # one machine (self-hosted runners in one VM), so neither may claim
+        # the host's 27017.
         ports:
-          - 27017:27017
+          - 27017
         options: >-
           --health-cmd "mongosh --eval 'db.adminCommand({ping:1})'"
           --health-interval 10s
@@ -71,7 +75,7 @@ jobs:
         run: npm run test:hermetic:keyed
         env:
           CI: true
-          MONGODB_TEST_URI: mongodb://localhost:27017
+          MONGODB_TEST_URI: mongodb://localhost:${{ job.services.mongodb.ports['27017'] }}
 
   # The proxy arm (LIN-4441: split out of `unit` so it runs beside it). It alone
   # has the OpenRouter keys absent and the proxy env set, and the clock shifted
@@ -97,8 +101,12 @@ jobs:
         image: mongo:8.0.32
         env:
           GLIBC_TUNABLES: glibc.pthread.rseq=1
+        # Container port only: Docker picks a free host port and the test
+        # step reads it from job.services (LIN-4744). Two unit jobs may share
+        # one machine (self-hosted runners in one VM), so neither may claim
+        # the host's 27017.
         ports:
-          - 27017:27017
+          - 27017
         options: >-
           --health-cmd "mongosh --eval 'db.adminCommand({ping:1})'"
           --health-interval 10s
@@ -123,7 +131,7 @@ jobs:
         run: npm run test:hermetic:proxy
         env:
           CI: true
-          MONGODB_TEST_URI: mongodb://localhost:27017
+          MONGODB_TEST_URI: mongodb://localhost:${{ job.services.mongodb.ports['27017'] }}
           CLOCK_SHIFT_DAYS: 400
 
   e2e:

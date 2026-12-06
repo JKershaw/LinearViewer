@@ -13,7 +13,8 @@
 // tokens, no MONGODB_URI, CI=true for every step including e2e, then the step's own env from the
 // workflow. Three things CI's env guarantees, and each was a silent pass before:
 //   - Mongo is never skipped. CI=true makes the real-Mongo suites hard-fail without a URI, and the
-//     gate requires EXPORT_MONGODB_TEST_URI, passed on as MONGODB_TEST_URI to both unit arms. It must
+//     gate requires EXPORT_MONGODB_TEST_URI, passed on as MONGODB_TEST_URI to both unit arms (the
+//     workflow's own value, built from CI's service port, is replaced, never read). It must
 //     name only loopback hosts: a throwaway local server, never production. The two arms run one
 //     after the other against it (CI gives each its own service); every real-Mongo suite opens its
 //     own randomly named database and drops it after, so the second arm sees nothing of the first.
@@ -41,6 +42,11 @@ export const GATE_JOBS = Object.freeze({
 // playwright.config.js webServer ports.
 export const E2E_PORTS = Object.freeze([3001, 3002, 3003]);
 export const MONGO_URI_VAR = 'EXPORT_MONGODB_TEST_URI';
+// Env keys whose workflow value the gate never uses: stepEnv replaces each with the gate's own
+// value. So an expression in one is not a value the gate fails to evaluate, and it does not refuse.
+// MONGODB_TEST_URI is built from the service's published port in CI (LIN-4744: two unit jobs may
+// share one machine, so neither claims a fixed host port); here it is EXPORT_MONGODB_TEST_URI.
+export const GATE_SUPPLIED_ENV = Object.freeze(['MONGODB_TEST_URI']);
 // A step runs tests when its run line holds one of these.
 const TEST_COMMAND = /(?:^|[\s;&|(])(?:npm run test(?::|\b)|npm test\b|npx playwright test\b|node --test\b)/;
 // `--shard=<value>` or `--shard <value>`, where the value may hold `${{ … }}` expressions (with spaces).
@@ -155,7 +161,9 @@ export function parseWorkflowSteps(text) {
     const have = Object.keys(s.env).sort();
     for (const k of wantEnv) if (!have.includes(k)) at(`job ${job}`, `its test step lost env ${k}`);
     for (const k of have) if (!wantEnv.includes(k)) at(`job ${job}`, `its test step has env ${k}, which the gate does not understand; teach the gate`);
-    for (const [k, v] of Object.entries(s.env)) if (v.includes('${{')) at(`job ${job}`, `env ${k} holds an expression the gate cannot evaluate`);
+    for (const [k, v] of Object.entries(s.env)) {
+      if (v.includes('${{') && !GATE_SUPPLIED_ENV.includes(k)) at(`job ${job}`, `env ${k} holds an expression the gate cannot evaluate`);
+    }
     steps.push({ job, name: s.name, run, env: { ...s.env } });
   }
   return { steps: refusals.length ? [] : steps, refusals };
@@ -208,7 +216,7 @@ export function gateBaseEnv({ home, callerEnv = process.env, browsersPath }) {
 /** One step's env: the base, the workflow step's env, CI=true, and the export's Mongo URI for MONGODB_TEST_URI. */
 export function stepEnv(base, step, mongoUri) {
   const env = { ...base, ...step.env, CI: 'true' };
-  if ('MONGODB_TEST_URI' in step.env) env.MONGODB_TEST_URI = mongoUri;
+  if ('MONGODB_TEST_URI' in step.env) env.MONGODB_TEST_URI = mongoUri; // GATE_SUPPLIED_ENV
   return env;
 }
 
